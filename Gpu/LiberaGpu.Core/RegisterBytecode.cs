@@ -240,8 +240,63 @@ public sealed class CompiledRegisterKernel
             instructions.Add(new(GpuInstructionOpcode.WriteAttribute, MissingRegister, registers[w.Value], MissingRegister, MissingRegister, MissingRegister,
                 lookup[w.Value].Type, slot, Vector4.Zero));
         }
-        RegisterCount = nextReg;
-        Instructions = Array.AsReadOnly(instructions.ToArray()); Mappings = Array.AsReadOnly(mappings.ToArray());
+        var (compact, compactMappings, registerCount) = Compact(instructions, mappings);
+        RegisterCount = registerCount;
+        Instructions = Array.AsReadOnly(compact); Mappings = Array.AsReadOnly(compactMappings);
+    }
+
+    /// <summary>
+    /// Shares identical instructions and numbers the registers the way the packet requires: instruction i writes
+    /// register i, then the stores. Every opcode is a pure function of its operands, immediates and the particle's
+    /// state at the start of the kernel (the stores come last), so an instruction equal to an earlier one in all
+    /// but its destination reads the earlier register instead. Lowered nodes (Collide Shape, F-Curve, Goal) repeat
+    /// constants and sub-expressions; without sharing a kernel can pass the runtime's 128-register limit
+    /// (kLbGpuMaxRegisters). The numbering also drops the slots Reroute nodes held without an instruction.
+    /// </summary>
+    private static (GpuInstruction[] Instructions, InstructionMapping[] Mappings, uint Registers) Compact(
+        IReadOnlyList<GpuInstruction> instructions, IReadOnlyList<InstructionMapping> mappings)
+    {
+        var renamed = new Dictionary<uint, uint>();
+        // Keyed on the exact bits: -0 and 0 (or two NaNs) are different constants.
+        var shared = new Dictionary<(GpuInstructionOpcode, uint, uint, uint, uint, GpuType, uint, uint, uint, uint, uint, uint), uint>();
+        var kept = new List<GpuInstruction>(instructions.Count);
+        var keptMappings = new List<InstructionMapping>(instructions.Count);
+        var registers = 0u;
+        uint Rename(uint register) => register == MissingRegister ? register
+            : renamed.TryGetValue(register, out var index) ? index
+            : throw new InvalidOperationException("A GPU instruction reads a register before it is written.");
+        for (var i = 0; i < instructions.Count; i++)
+        {
+            var source = instructions[i];
+            // Sample Flow Map with a Float3 result keeps its axis selection in D, not a register.
+            var dIsImmediate = source.Opcode == (GpuInstructionOpcode)(uint)GpuOp.SampleFlowMap && source.Type == GpuType.Float3;
+            var operands = new GpuInstruction(source.Opcode, 0, Rename(source.A), Rename(source.B), Rename(source.C),
+                dIsImmediate ? source.D : Rename(source.D), source.Type, source.Aux, source.FloatImmediate, source.Integer0);
+            if (source.Destination == MissingRegister)
+            {
+                keptMappings.Add(mappings[i] with { Instruction = kept.Count });
+                kept.Add(new(operands.Opcode, MissingRegister, operands.A, operands.B, operands.C, operands.D,
+                    operands.Type, operands.Aux, operands.FloatImmediate, operands.Integer0));
+                continue;
+            }
+            var key = (operands.Opcode, operands.A, operands.B, operands.C, operands.D, operands.Type, operands.Aux,
+                BitConverter.SingleToUInt32Bits(operands.FloatImmediate.X), BitConverter.SingleToUInt32Bits(operands.FloatImmediate.Y),
+                BitConverter.SingleToUInt32Bits(operands.FloatImmediate.Z), BitConverter.SingleToUInt32Bits(operands.FloatImmediate.W),
+                operands.Integer0);
+            if (shared.TryGetValue(key, out var existing))
+            {
+                renamed[source.Destination] = existing;
+                continue;
+            }
+            var register = (uint)kept.Count;
+            renamed[source.Destination] = register;
+            shared[key] = register;
+            keptMappings.Add(mappings[i] with { Instruction = kept.Count });
+            kept.Add(new(operands.Opcode, register, operands.A, operands.B, operands.C, operands.D,
+                operands.Type, operands.Aux, operands.FloatImmediate, operands.Integer0));
+            registers++;
+        }
+        return (kept.ToArray(), keptMappings.ToArray(), registers);
     }
 
     internal static uint FieldEncoding(Fields.FieldDescriptor field) =>

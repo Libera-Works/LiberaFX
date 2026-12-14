@@ -43,6 +43,16 @@ internal static partial class Program
         var compiled = GpuCompiler.Compile(program);
         foreach (var kernel in compiled.RegisterKernels)
             Check(kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u), "Collide Shape leaves only existing opcodes.");
+        // Each Collide Shape lowers to the same constants and sub-expressions; identical instructions share one
+        // register, so a few shapes stay well inside the runtime's 128 registers (kLbGpuMaxRegisters).
+        var updateKernel = compiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Update);
+        var values = updateKernel.Instructions.Where(instruction => instruction.Destination != CompiledRegisterKernel.MissingRegister).ToList();
+        Check(values.Select((instruction, index) => instruction.Destination == index).All(ok => ok) && values.Count == updateKernel.RegisterCount,
+            "Register kernels number their registers densely.");
+        Check(values.Select(instruction => (instruction.Opcode, instruction.A, instruction.B, instruction.C, instruction.D, instruction.Type,
+            instruction.Aux, instruction.FloatImmediate, instruction.Integer0)).Distinct().Count() == values.Count,
+            "Identical instructions share one register.");
+        Check(updateKernel.RegisterCount <= 128, $"Three Collide Shapes fit in 128 registers ({updateKernel.RegisterCount}).");
         var text = GpuDsl.Emit(update).Text;
         Check(text.Contains("collideShape(\"plane:velocity\"", StringComparison.Ordinal) && text.Contains("collideShape(\"box inside:hit\"", StringComparison.Ordinal),
             "Collide Shape is written back as DSL.");

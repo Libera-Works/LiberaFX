@@ -61,7 +61,7 @@ var tooManyRegisters = new GpuProgram
     Kernels = [new() {
         Id = "spawn", Stage = KernelStage.Spawn,
         Nodes = Enumerable.Range(0, 257).Select(i => new GpuNode
-        { Id = $"n{i}", Op = GpuOp.Constant, Type = GpuType.Float, Value = [0] }).ToList()
+        { Id = $"n{i}", Op = GpuOp.Constant, Type = GpuType.Float, Value = [i] }).ToList() // distinct, or they share one register
     }],
     Flow = [new() { Id = "spawnStep", Kind = FlowKind.Spawn, Kernel = "spawn" }]
 };

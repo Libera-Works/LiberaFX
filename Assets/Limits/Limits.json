@@ -122,9 +122,9 @@
       "id": "gpu-registers",
       "class": "constraint",
       "title": "GPU interpreter registers",
-      "value": "Unreal 256, Godot 128 registers per kernel",
+      "value": "128 registers per kernel",
       "behavior": "compileError",
-      "description": "The GPU packet interpreter keeps every register of a particle in a fixed register file.",
+      "description": "The GPU packet interpreter keeps every register of a particle in a fixed register file. Identical instructions share one register.",
       "diagnosticCodes": ["BackendRegisters"],
       "fix": "Simplify the GPU graph (fewer live values at once)."
     },

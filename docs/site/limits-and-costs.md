@@ -41,7 +41,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `fields-per-effect` | real constraint | 256 Fields |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
 | `gpu-particle-capacity` | real constraint | Capacity of each GPU Particle system |
-| `gpu-registers` | real constraint | Unreal 256, Godot 128 registers per kernel |
+| `gpu-registers` | real constraint | 128 registers per kernel (identical instructions share one) |
 | `gpu-texture-slots` | real constraint | 4 textures per GPU Particle (flow maps, Fluid 2D and Fluid 3D fields, Scene Depth) |
 | `unreal-srv-64` | real constraint | 64 shader resource views per stage (GPU Particle uses 8) |
 | `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 (GPU Particle uses 4) |
