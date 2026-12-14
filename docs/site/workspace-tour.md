@@ -91,7 +91,7 @@ This browses engine assets without copying content files into the effect project
 ## 7. Play and inspect the result
 
 1. Open **Window → Timeline**.
-2. In the transport bar at the bottom, set **Preview range** to `0`–`600` and **FPS** to `60` for a ten-second range.
+2. The transport bar at the bottom shows **Auto ∞**: the fountain keeps emitting, so the preview plays on. To loop ten seconds instead, set **Preview range** to `0`–`600` at **FPS** `60` ([Preview range](editor-reference.md#preview-range)).
 3. Open the connected game engine's preview window.
 4. Play, pause and move the playhead.
 5. Set **Speed ×** to `0.25` to inspect timing slowly; `1` restores normal speed.

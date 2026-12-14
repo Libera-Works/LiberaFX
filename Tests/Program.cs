@@ -977,6 +977,19 @@ internal static class Program
             Console.WriteLine("Custom node compilation regression passed (no windows).");
             return;
         }
+        if (args is ["--preview-range"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the preview range regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            PreviewRangeTests.Run();
+            return;
+        }
+        if (args is ["--preview-range-lengths"])
+        {
+            PreviewRangeTests.ListSampleLengths();
+            return;
+        }
         if (args is ["--fixed-step"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

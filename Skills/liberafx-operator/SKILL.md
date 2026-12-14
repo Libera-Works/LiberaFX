@@ -611,6 +611,14 @@ and refreshes the graph context before the next shared message.
   `libera_view_<Name>`) or mapped with SetCameraView / MenuCamera draws those.
   The simulation runs once; view-dependent Render Graph inputs, facing and
   Camera bounds evaluate for the view's camera. A view no camera draws is logged.
+- **Preview range** (#178, effect root only): `libera_preview_range` reads it;
+  `mode: "auto"` (default) plays until the effect ends, then starts over. The
+  editor measures the length on the native runtime (root finished); effects with
+  AutoDestroyWhenIdle off, GPU particles or no end within 60 s are endless (`endless:
+  true`, no wrap). `mode: "custom"` with `start`/`end` seconds saves the range in
+  the .lfxproj (undoable) so everyone who opens the file gets it. Prefer Auto;
+  set a custom range only when the user asks for one or for GPU/endless effects.
+  The range is preview only: it never changes the runtime lifetime.
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
   reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),
   undoable. On: the CPU simulation (CPU particles, topologies, constraints, World

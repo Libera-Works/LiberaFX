@@ -3198,12 +3198,18 @@
       "id": "signal-timeline",
       "title": "Signal Timeline and Playback",
       "group": "live",
-      "summary": "Timeline keys that send signals during preview playback, curve editor and playback loop.",
+      "summary": "Timeline keys that send signals during preview playback, curve editor, playback loop and the preview range (Auto until the effect ends, or a range saved in the project).",
       "paths": [
         "Models/Graph/SignalTimeline.cs",
         "Models/Graph/FCurve.cs",
         "Services/Compilation/SignalTimelineLowering.cs",
         "Services/Preview/EditorPlayback.cs",
+        "Services/Preview/EditorPlayback.Range.cs",
+        "Services/Preview/EffectLengthMeasurement.cs",
+        "Models/Graph/PreviewTimeRange.cs",
+        "ViewModels/Main/MainViewModel.PreviewRange.cs",
+        "Services/Mcp/PreviewRangeMcpTools.cs",
+        "Tests/PreviewRangeTests.cs",
         "Views/Timeline/**",
         "ViewModels/Panels/TimelineViewModel.cs",
         "ViewModels/Panels/CurveEditorViewModel.cs",
@@ -3217,7 +3223,7 @@
       "dependsOn": ["lifecycle-signals", "live-preview"],
       "ui": ["--signal-timeline"],
       "tests": {
-        "dotnet": ["--signal-timeline", "--editor-checks"],
+        "dotnet": ["--signal-timeline", "--preview-range", "--editor-checks"],
         "unreal": ["Libera.Runtime.Spawnable.SignalTimeline"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run"]
       },
@@ -3954,6 +3960,7 @@
     }
   ],
   "unassigned": [
+    {"kind": "dotnet", "name": "--preview-range-lengths", "reason": "diagnostic listing of every sample's measured length"},
     {"kind": "dotnet", "name": "--constraint-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--cpu-particle-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--debugger-fixtures", "reason": "fixture writer"},

@@ -280,9 +280,32 @@ This view is read-only and does not merge changes or modify files.
 
 ![Timeline with the playhead at frame zero and the main preview transport below](images/editor/timeline-en.png)
 
-For Fireworks, set the preview range to **0–240** at **60 FPS** for a four-second
-preview. The initial **0–120** range loops around the point where Launch expires
-and can hide the Burst. Scrub or step the playhead to inspect timing, then connect
+#### Preview range: Auto or your own {#preview-range}
+
+By default the preview range is **Auto**: the preview plays until the effect
+ends, then starts over, so you never have to look up how long an effect is. The
+editor measures the length by playing the effect on the same runtime the engines
+use, from 0 s until it has finished (its emitters are done, its particles have
+died and nothing is pending). The **Auto** button beside the range shows the
+result, for example `Auto 3.73 s`; while it measures it shows `Auto …`. The
+length is measured again when you change the effect.
+
+An effect that does not end on its own shows `Auto ∞` and keeps playing without
+wrapping; the timeline scrolls along with the playhead. That is the case when:
+
+* **Auto Destroy When Idle** is off (the game decides when the effect ends);
+* it keeps emitting (a continuous emitter, a root Draw) and does not end within
+  60 s;
+* it has GPU particles. Their lifetimes live on the GPU, which the editor does
+  not run, so it cannot see when they end. Set your own range for these.
+
+Type a start or an end to set **your own range** (for example 0–1 s). It is saved
+in the `.lfxproj`, so everyone who opens the file gets the same range, and the
+change can be undone. Click **Auto** to go back; the saved range is removed. The
+range is kept in seconds, so changing **FPS** keeps it. The MCP tool
+`libera_preview_range` reads and sets it too.
+
+Scrub or step the playhead to inspect timing, then connect
 a supported engine viewer to see the rendered result. Use the timeline toolbar's
 **Zoom Out** / **Zoom In** buttons to adjust the visible time span and the clock
 toggle to switch ruler and key time labels between seconds (the default) and frames.

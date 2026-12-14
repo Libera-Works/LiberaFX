@@ -1215,17 +1215,17 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 
 #### Signal Timeline and Playback (`signal-timeline`)
 
-Timeline keys that send signals during preview playback, curve editor and playback loop.
+Timeline keys that send signals during preview playback, curve editor, playback loop and the preview range (Auto until the effect ends, or a range saved in the project).
 
 - Depends on: `lifecycle-signals`, `live-preview`
 - Used by: nothing
-- Files: `Models/Graph/SignalTimeline.cs`, `Models/Graph/FCurve.cs`, `Services/Compilation/SignalTimelineLowering.cs`, `Services/Preview/EditorPlayback.cs`, `Views/Timeline/**`, `ViewModels/Panels/TimelineViewModel.cs`, `ViewModels/Panels/CurveEditorViewModel.cs`, `Tests/SignalTimelineTests.cs`, `Tests/TimelineTests.cs`, `Tests/PlaybackLoopTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalTimelineTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxSignalTimelineVerification.cs`, `Assets/Nodes/FloatFCurve.json`
+- Files: `Models/Graph/SignalTimeline.cs`, `Models/Graph/FCurve.cs`, `Services/Compilation/SignalTimelineLowering.cs`, `Services/Preview/EditorPlayback.cs`, `Services/Preview/EditorPlayback.Range.cs`, `Services/Preview/EffectLengthMeasurement.cs`, `Models/Graph/PreviewTimeRange.cs`, `ViewModels/Main/MainViewModel.PreviewRange.cs`, `Services/Mcp/PreviewRangeMcpTools.cs`, `Tests/PreviewRangeTests.cs`, `Views/Timeline/**`, `ViewModels/Panels/TimelineViewModel.cs`, `ViewModels/Panels/CurveEditorViewModel.cs`, `Tests/SignalTimelineTests.cs`, `Tests/TimelineTests.cs`, `Tests/PlaybackLoopTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalTimelineTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxSignalTimelineVerification.cs`, `Assets/Nodes/FloatFCurve.json`
 - Translations: `Timeline.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--signal-timeline` (smoke) |
-| Logic | .NET | `--editor-checks` |
+| Logic | .NET | `--preview-range`, `--editor-checks` |
 | Engine | Unreal | `Libera.Runtime.Spawnable.SignalTimeline` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run` (smoke) |
 
@@ -1531,6 +1531,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 
 | Kind | Name | Why |
 | --- | --- | --- |
+| dotnet | `--preview-range-lengths` | diagnostic listing of every sample's measured length |
 | dotnet | `--constraint-fixtures` | fixture writer |
 | dotnet | `--cpu-particle-fixture` | fixture writer |
 | dotnet | `--debugger-fixtures` | fixture writer |
