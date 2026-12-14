@@ -88,7 +88,8 @@ auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error)
     format->set_array_layers(1);
     format->set_mipmaps(1);
     format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
+        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
     auto view = Ref<RDTextureView>{};
     view.instantiate();
     sort.slotImage = device.texture_create(format, view);
