@@ -64,7 +64,7 @@ internal static partial class Program
         var matrix = new GpuNode { Id = "m", Op = GpuOp.ReadUniform, Uniform = "emitterMatrix", Type = GpuType.Matrix };
         Reject(With(Kernel(matrix, new GpuNode { Id = "d", Op = GpuOp.DecomposeTransform, Type = GpuType.Float3, Inputs = ["m"], ComponentIndex = 5 })),
             "DecomposeOutput");
-        Reject(With(Kernel(matrix, new GpuNode { Id = "d", Op = GpuOp.DecomposeTransform, Type = GpuType.Float3, Inputs = ["m"], ComponentIndex = 2 })),
+        Reject(With(Kernel(matrix, new GpuNode { Id = "d", Op = GpuOp.DecomposeTransform, Type = GpuType.Float3, Inputs = ["m"], ComponentIndex = 4 })),
             "TypeMismatch");
         Reject(With(Kernel(matrix, new GpuNode { Id = "d", Op = GpuOp.Add, Type = GpuType.Matrix, Inputs = ["m", "m"] })), "TypeMismatch");
         Reject(program with { Attributes = [.. program.Attributes, new("Frame", GpuType.Matrix)] }, "AttributeAbi");
