@@ -136,6 +136,14 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.events);
             emitter.events = RID{};
         }
+        if (emitter.prepareSpawnUniforms.is_valid() && device->uniform_set_is_valid(emitter.prepareSpawnUniforms))
+            device->free_rid(emitter.prepareSpawnUniforms);
+        emitter.prepareSpawnUniforms = RID{};
+        if (emitter.spawnState.is_valid())
+        {
+            device->free_rid(emitter.spawnState);
+            emitter.spawnState = RID{};
+        }
         if (emitter.worldFields.is_valid())
         {
             device->free_rid(emitter.worldFields);
@@ -304,6 +312,7 @@ PackageGpuRenderer::Impl::~Impl()
         fieldReducePipeline.release(*device);
         fieldGatherPipeline.release(*device);
         pointSetPipelines.release(*device);
+        eventSpawnPipeline.release(*device); // #212
         release(renderPipeline);
         release(renderShader);
         release(modelPipeline);

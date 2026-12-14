@@ -2,6 +2,7 @@
 // LiberaFxGodotGpuImpl.cpp (release, stop) and LiberaFxGodotGpuSelected.cpp (test hooks).
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuEventSpawn.h"
 #include "LiberaFxGodotGpuRenderTargets.h"
 #include "LiberaFxGodotDrawVisibility.h"
 
@@ -37,6 +38,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuFieldGatherPipeline fieldGatherPipeline; // Created only when a program feeds a Particle Field (#120).
     ParticleFieldHandOff particleFieldHandOff; // Main thread: GPU Particle Field sources (#120)
     GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
+    GpuEventSpawnPipeline eventSpawnPipeline; // Created only when a program spawns per GPU event (#212).
     std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;

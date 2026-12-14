@@ -271,6 +271,11 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     for (const auto& publish : program.pointSetPublishes) // #140
         out.pointSetPublishes.push_back({publish.set, publish.topology, publish.points, publish.primitives, publish.slots,
             publish.regionWords, publish.scratchWords, publish.events});
+    if (program.eventSpawn) // #212
+    {
+        out.eventSpawnSet = program.eventSpawn->set;
+        out.eventSpawnPerEvent = program.eventSpawn->perEvent;
+    }
     return Result::Ok;
 }
 

@@ -59,3 +59,17 @@ with `SpawnCount = c` (the host's count; `| 0x80000000` on the first step after 
 - Engines: sample `GpuFireworks` (GPU rockets die → GPU sparks, 24 per rocket). Each engine reads back SpawnState and
   the sparks: the births equal 24 × the deaths of the previous snapshots, and every spark starts at its rocket's death
   position (the CPU `Fireworks` rule).
+
+## 6. Progress (work in progress, branch feat/212-indirect-gpu-spawn)
+
+- Done: shader SDK (SpawnState binding, PrepareSpawn kernel, Spawn Index uniform 13), Core reference
+  (`LbGpuEventSpawn.h`), C# twin (`GpuEventSpawn.cs`), Core `eventSpawn` parse + scope check + C ABI fields
+  (`LiberaGpuProgramInfo` 368 bytes, flag `1 << 8`), Emission lowering (`GpuEventSpawnLowering.cs`), sample
+  `GpuFireworks` + fixtures, native `liberafx_gpu_event_spawn_tests` and .NET `--gpu-event-spawn` (both pass).
+- Unity: SpawnState + PrepareSpawn + `LiberaGpuEventSpawnVerification` written (not yet run).
+- Godot: SpawnState (binding 13), PrepareSpawn pipeline (`LiberaFxGodotGpuEventSpawn.*`), test hook `spawn_state`,
+  `gpu_event_spawn_smoke.gd` written (not yet built or run).
+- Left: Unreal (SpawnState UAV on `FLiberaGpuInterpreterCS`, a PrepareSpawn shader class, the take flag when
+  `frame.PointSets` carries a new snapshot, one Spawn dispatch with `0xffffffff`, `Libera.Runtime.GpuEventSpawn`);
+  engine builds and runs; docs EN/JA (event-points §7, GPU particles, samples), node reference, MCP sample list,
+  operator skill; `Select-Tests -Check` and the full run.

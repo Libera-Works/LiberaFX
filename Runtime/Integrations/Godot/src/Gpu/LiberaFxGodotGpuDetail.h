@@ -200,7 +200,8 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
     double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t) = nullptr,
     void* prepareContext = nullptr, bool recordEmptyStep = false,
-    const GpuConstraintPipelines* constraints = nullptr, const RID& interpreterPipeline = RID{}) -> bool;
+    const GpuConstraintPipelines* constraints = nullptr, const RID& interpreterPipeline = RID{},
+    const GpuEventSpawnPipeline* eventSpawnPipeline = nullptr) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
 // compute list (the parameters are a uniform buffer updated just before). No-op without a graph.

@@ -2,6 +2,7 @@
 // setup, and the recording of simulation, Render Graph and presentation passes.
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuEventSpawn.h"
 #include "liberafx/LbPointSet.h"
 
 namespace liberafx::godot_adapter {
@@ -295,6 +296,7 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
         bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
+    bindings.append(storageUniform(13, resourceOwner.spawnState)); // #212 SpawnState
     return device.uniform_set_create(bindings, shader, 0);
 }
 
@@ -420,6 +422,8 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not allocate GPU Event Points", Result::InsufficientWork);
     }
+    resourceOwner.spawnState = createSpawnState(device, emitter); // #212
+    if (!resourceOwner.spawnState.is_valid()) return fail(error, "Could not allocate the GPU spawn state", Result::InsufficientWork);
     if (captureExecution)
     {
         auto trace = PackedByteArray{};
@@ -853,7 +857,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
     double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t),
     void* prepareContext, bool recordEmptyStep, const GpuConstraintPipelines* constraints,
-    const RID& interpreterPipeline) -> bool
+    const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
 {
     if (resourceOwner.writeSealed)
     {
@@ -926,7 +930,10 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         device.compute_list_set_push_constant(list, uniforms, kLbPushConstantBytes);
     };
     const auto groups = (emitter.capacity + 63) / 64;
-    if (count != 0)
+    // #212: the GPU decides the range from the installed Event Points (SpawnCount 0xffffffff from here).
+    const auto eventSpawn = !traced && eventSpawnPipeline &&
+        recordPrepareSpawn(device, list, *eventSpawnPipeline, emitter, resourceOwner, uniforms, count, interpreterPipeline);
+    if (count != 0 || eventSpawn)
     {
         device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[0].uniforms, 0);
         beginPass();

@@ -381,6 +381,11 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (result = impl->fieldGatherPipeline.create(*impl->device, error); result != Result::Ok) return result;
             result = preparePointSetPipelines(*impl->device, impl->pointSetPipelines, impl->emitters, impl->templates, error);
             if (result != Result::Ok) return result;
+            impl->eventSpawnPipeline.fieldSampler = impl->fieldSampler; // #212
+            impl->eventSpawnPipeline.emptyField = impl->emptyField;
+            impl->eventSpawnPipeline.standIns = &impl->standIns;
+            result = prepareEventSpawnPipeline(*impl->device, impl->eventSpawnPipeline, impl->emitters, impl->templates, error);
+            if (result != Result::Ok) return result;
             if (impl->parameters.resize(kLbPushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
@@ -1051,6 +1056,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             auto& resourceOwner = emitter.particleResources();
+            emitter.eventSpawnTake = true; // #212: this frame's first step takes the installed Event Points
             if (resourceOwner.recordsEvents &&
                 device.buffer_clear(resourceOwner.events, 0, emitter.capacity * 2u * kLbParticleStride) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
@@ -1064,7 +1070,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             auto& resourceOwner = emitter.particleResources();
             emitter.qualityTier = impl_->qualityTier;
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
-                    nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline))
+                    nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
             {
                 device.compute_list_end();
                 return fail(error, "Cannot mutate a sealed or retired GPU generation", Result::NotReady);

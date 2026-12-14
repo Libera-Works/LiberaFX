@@ -202,8 +202,10 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     const auto& emitter = impl_->emitters[emitterIndex];
     const auto& resourceOwner = emitter.particleResources();
     auto bytes = PackedByteArray{};
+    auto spawnState = PackedByteArray{}; // #212
     const auto result = impl_->runOnRenderThread([&]() {
         bytes = impl_->device->buffer_get_data(resourceOwner.particles);
+        if (resourceOwner.spawnState.is_valid()) spawnState = impl_->device->buffer_get_data(resourceOwner.spawnState);
         return bytes.size() == emitter.capacity * kLbParticleStride ? Result::Ok : Result::NotReady;
     }, error);
     if (result != Result::Ok)
@@ -218,6 +220,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     std::memcpy(values.ptrw(), bytes.ptr(), bytes.size());
     fields["capacity"] = static_cast<std::int64_t>(emitter.capacity);
     fields["state"] = values;
+    fields["spawn_state"] = spawnState; // #212: SpawnState words (LbGpuEventSpawn.h), zero without an event spawn
     fields["ownership_contract"] = verifyEmitterOwnership();
     // Test-hook-only GPU work: record the real adapter's inactive branch, then
     // observe it by readback. This is not a production completion receipt.

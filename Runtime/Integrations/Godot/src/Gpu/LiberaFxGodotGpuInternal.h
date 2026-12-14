@@ -41,6 +41,8 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
+struct GpuEventSpawnPipeline; // #212, LiberaFxGodotGpuEventSpawn.h
+
 using Textures = std::unordered_map<std::string, godot::Ref<godot::Texture2D>>;
 using Bytes = std::vector<std::uint8_t>;
 using NodeId = std::array<std::uint8_t, 16>;
@@ -137,6 +139,8 @@ struct EmitterConfig {
     std::vector<GpuParticleFieldConfig> particleFields;
     // Point Sets these particles or their publish-only topologies publish (#140); at most 8.
     std::vector<GpuPointSetPublishConfig> pointSetPublishes;
+    // #212: K children per event of the Event Points set at scope index eventSpawnSet, on the GPU (perEvent 0: none).
+    std::uint32_t eventSpawnSet = 0, eventSpawnPerEvent = 0;
     // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
     // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
     std::array<bool, kLbMaxFlowResources> fieldSlots{};
@@ -278,6 +282,8 @@ struct EmitterResources {
         swap(pointSetSnapshots, other.pointSetSnapshots);
         swap(events, other.events);
         swap(recordsEvents, other.recordsEvents);
+        swap(spawnState, other.spawnState);
+        swap(prepareSpawnUniforms, other.prepareSpawnUniforms);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
@@ -307,6 +313,8 @@ struct EmitterResources {
     // #175 GPU Event Points (binding 6): 2 x capacity copies when a publish has events, else one zeroed copy.
     godot::RID events;
     bool recordsEvents = false;
+    // #212 (binding 13): SpawnState, 16 words; a zeroed stand-in without an event spawn. PrepareSpawn's uniform set.
+    godot::RID spawnState, prepareSpawnUniforms;
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on
     // the main thread and uploaded before simulation into a buffer that grows (rebinding the kernels).
     godot::RID worldFields;
@@ -379,6 +387,8 @@ struct EmitterFrame {
     std::uint32_t spawnTotal = 0;
     // GPU constraints (#108): particles spawned since this emitter's state began, this step's included.
     std::uint32_t constraintSpawnTotal = 0;
+    // #212: the scope installed this frame's Event Points; the next step's PrepareSpawn takes them.
+    bool eventSpawnTake = false;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     std::uint32_t qualityTier = 0; // also the gpu-render-graph QualityTier constant
     // #128: this frame's Owner Discontinuity rows (FieldMappings rows 16-21): (Happened, Kind, Distance, 0), (Offset, 0), Delta Matrix rows 0-3.
