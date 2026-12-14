@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 29;
+inline constexpr std::uint32_t kLbLimitCount = 30;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
@@ -31,11 +31,12 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"particle-field-points", LimitClass::Constraint, "Particle Field particles", "65536 particles per Particle Field"},
     {"gpu-point-set-points", LimitClass::Constraint, "GPU Point Set source size", "65536 points and 65536 segments per GPU Particle Points or Topology Points"},
     {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system each frame"},
+    {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame (root and instance signals together)"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
     {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},
     {"gpu-particle-capacity", LimitClass::Constraint, "GPU particle capacity", "Capacity of each GPU Particle system (bytes and 32-bit addressing)"},
-    {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "Unreal 256, Godot 128 registers per kernel"},
+    {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "128 registers per kernel"},
     {"gpu-texture-slots", LimitClass::Constraint, "Textures per GPU Particle", "4 texture reads per GPU Particle (Spawn and Update together)"},
     {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},
     {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},

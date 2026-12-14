@@ -27,9 +27,9 @@ title: ゲーム I/O
 | ノード | 向き | 用途 |
 | --- | --- | --- |
 | **入力プロパティ** | ゲーム → エフェクト | ゲームが設定する値。**種類** は Float・Vector2・Vector3・Vector4・Color・Matrix・Bool・World Position から選びます。**Value** ピンからグラフへ値を渡します。 |
-| **入力 Signal** | ゲーム → エフェクト | ゲームが送るイベント。**Then** ピンから処理を始めます（例：Spawnable Group の **Spawn**）。 |
+| **入力 Signal** | ゲーム → エフェクト | ゲームが送るイベント。**Then** ピンから処理を始めます（例：Spawnable Group の **Spawn**）。**値の型** を選ぶと **Value** ピンも付き、その発火でゲームが送った値が出ます（[値を持つシグナル](#signal-values)）。 |
 | **出力プロパティ** | エフェクト → ゲーム | ゲームが受け取る値。値が変わるとゲームに通知されます。 |
-| **出力 Signal** | エフェクト → ゲーム | Signal が届くたびにゲームへイベントを送ります。 |
+| **出力 Signal** | エフェクト → ゲーム | Signal が届くたびにゲームへイベントを送ります。**値の型** を選ぶと、イベントに **Value** ピンの値も載ります。 |
 
 **親の行列（Owner Matrix）** と **Current Camera** もゲームから来る値ですが、エンジンが自動で渡します。[エフェクトをワールドに置く](authoring.md#world-placement) と [Render Graph](render-graph.md#camera-matrix-in-simulation-graphs) を参照してください。
 
@@ -54,8 +54,37 @@ title: ゲーム I/O
 
 Spawnable Group の **Destroy (natural)** は、同じ階層の別の Spawnable Group を起動するためだけに使えます。生成されたインスタンスの出来事をゲームへ知らせたいときは、Group の中に **Group 出力（Signal）** を置き、Group に現れたピンを出力 Signal へつなぎます。
 
+<a id="signal-values"></a>
+## 値を持つシグナル
+
+入力プロパティは「いまの状態」を保ち、入力 Signal は「何かが起きた」ことを伝えます。着弾した位置や強さのように、出来事そのものに付いた値は Signal と一緒に送ります。こうすると、1 フレームに 2 発当たってもそれぞれが自分の位置を持ちます。別のプロパティで送ると、2 発とも後から送った位置を読んでしまいます。
+
+* Signal の **値の型** を選びます：なし（既定。値を持たない）、Float、Vector2、Vector3、Vector4、Color、Matrix、World Position。その型の **Value** ピンが付きます。
+* **入力 Signal**：発火のたびに、まず値を書き込んでから **Then** を実行します。その発火が始めた処理は、その発火の値を読みます。**Value** を、**Then** で生成する Spawnable Group の **スポーン入力** につなげば、生成された各インスタンスは生成時の値を持ち続けます。途中の計算（Value × 2 など）も同じ値を見ます。
+* **出力 Signal**：イベントごとに、そのときの **Value** ピンの値がイベントの `Values` に入ります。
+* 発火はゲームが呼んだ順に実行され、どのマシンでも同じ結果になります。
+* 値を持つ Signal は、型に合った個数（1・2・3・4・16）の値で発火させます。値の型がない Signal には値を渡しません。それ以外は *InvalidValueType* を返し、何も実行しません。値はプロパティではないので、Signal の名前で *Set Game Property* を呼ぶと *NodeNotFound* になります。
+* **World Position** はプロパティと同じで、ゲームは絶対位置を送り、エフェクト内ではエフェクトの原点からの相対値になります。
+* **インスタンス入力Signal** と **インスタンス出力Signal** にも同じ値の型があり、生成された 1 つのインスタンスに対して同じように動きます。
+
+```csharp
+// Unity：1 フレームに 2 発。それぞれのワールド位置を渡す（メートル・Y が上に変換）
+fx.FireGameSignalAt("Impact", hitA.point);
+fx.FireGameSignalAt("Impact", hitB.point);
+fx.FireGameSignal("Charge", 0.8f);                       // Float の Signal。値はそのまま
+```
+
+```gdscript
+# Godot
+$LiberaEffectPlayer.fire_game_signal_at("Impact", hit_position)
+$LiberaEffectPlayer.fire_game_signal_value("Charge", PackedFloat64Array([0.8]))
+```
+
+Unreal では **Fire Game Signal At Location**（cm を 1 回だけ変換）、**Fire Game Signal With Float**・**With Color**・**With Transform**・**With Values**、**Fire Game Spatial Signal** を使います。
+
 ## 2. エディターで試す
 
+* **値を持つ Signal。** 値を持つ入力 Signal には **プレビューの値**（数値 4 つまで。Float・Vector2・Vector3 では先頭から使います）があります。プレビューSignalキーと ▶ ボタンは、この値で発火させます。書き出しには含まれず、ゲームは常に自分の値を送ります。Matrix の Signal は単位行列でプレビューします。
 * **タイムラインのキーで入力 Signal を送る。** 入力 Signal を選び、**タイムライン** で **＋ プレビューSignalキー** を使います。プレビューではその時刻に、ゲームから送られたのと同じように Signal が届きます。プレビュー用のキーは書き出されません（**＋ 実行用Signalキー** は別物で、書き出され、エフェクトを再生するたびに自動で発火します。[Signal とライフサイクル](signals-and-lifecycle.md) を参照）。
 * **送信ボタン。** エンジン接続でエンジンのビューアーがつながっていれば、入力 Signal（または Signal）ノードの ▶ ボタンで、現在の再生位置に 1 回だけ送れます。一時停止中でも使え、プロジェクトは変わりません。ビューアーがつながっていない場合は送信されません。Spawnable Group の中では使えません。
 * **入力プロパティ。** プレビュー中に入力プロパティを設定する操作はエディターにはなく、種類の既定値のまま動きます。一時的にテスト用の値をグラフにつなぐか、エンジン側から値を変えて試してください。
@@ -65,6 +94,8 @@ Spawnable Group の **Destroy (natural)** は、同じ階層の別の Spawnable 
 | | Unity（`LiberaFxSpawnableComponent`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaEffectPlayer`） |
 | --- | --- | --- | --- |
 | 入力 Signal を送る | `FireGameSignal("Impact")` | **Fire Game Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `fire_game_signal("Impact")` |
+| 値を持つ Signal を、値をそのまま渡して送る | `FireGameSignal(name, double[])`、`FireGameSignal(name, float)`、`FireGameSignal(name, Color)` | **Fire Game Signal With Values / With Float / With Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
+| 位置・向き・トランスフォームをエンジンの座標で渡して送る | `FireGameSignalAt(name, worldPosition)`、`FireGameSpatialSignal(name, kind, values)` | **Fire Game Signal At Location**、**With Transform**、**Fire Game Spatial Signal** | `fire_game_signal_at(name, position)`、`fire_game_spatial_signal(name, kind, values)` |
 | 入力プロパティを設定 | `SetGameProperty("Charge", new double[] { 0.8 })`、または `SetGameProperty(name, bool)` | **Set Game Property**（double の配列） | `set_game_property("Charge", PackedFloat64Array([0.8]))`、`set_game_bool_property(name, value)` |
 | 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**、**Set Game Location Property**、**Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
 | 出力を受け取る | `GameIoEventReceived` イベント（`GameIoEvent`：`PortName`・`Values`・`ContainerId`・`InstanceId`） | **On Game Io Event** | `game_io_event(event)` シグナル（辞書：`name`・`kind_name`・`values`・`container_id`・`instance_id`） |
@@ -115,6 +146,7 @@ $LiberaEffectPlayer.fire_game_signal("Impact")
 * **入力** にはこの 2 つの ID が必要です。生成イベント（Unity の `HostEventReceived`、Unreal の **On Host Event**）か、インスタンスの出力イベントから受け取ります。
   * Unity・Unreal：`GetInstanceTarget(container, instance, out generation)` で取得した generation を使い、`SetInstanceProperty`・`GetInstanceProperty`・`FireInstanceSignal` を呼びます。
   * Godot：`game_io_event` の UUID 文字列を使い、`set_instance_property(container_id, instance_id, name, values)` と `fire_instance_signal(container_id, instance_id, name)` を呼びます。
+  * 値の型を持つインスタンス入力Signal には値を渡します：Unity は `FireInstanceSignal(generation, container, instance, name, values, kind)`（kind が `null` ならそのまま、`SpatialValueKind` なら Unity の座標から変換）、Unreal は **Fire Instance Signal With Values**・**Fire Instance Spatial Signal**、Godot は `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)`（0〜5 で位置〜トランスフォームを Godot の座標から変換）。
 * インスタンスが終わった後の呼び出しは *InvalidHandle* を返します。
 * インスタンス別ゲーム I/O には `.lfxp` パッケージが必要です。
 
@@ -185,6 +217,7 @@ GPU のプログラムも、CPU と同じく前のステップからの Emitter 
 ## 制限
 
 * プレビュー中に入力プロパティを設定したり、特定のインスタンスを狙って送ったりする操作はエディターにありません。
+* 値を持つ Signal の発火は、エフェクト 1 つにつき 1 フレーム 256 回まで（ルートとインスタンスの Signal の合計）です。超えた呼び出しは *QueueRejected* を返し、エフェクトが進むまで何も実行しません。[制限とコスト](limits-and-costs.md) を参照してください。
 
 エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 

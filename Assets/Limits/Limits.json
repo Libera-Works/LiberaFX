@@ -82,6 +82,15 @@
       "fix": "Let fewer particles die or emit events in one frame, or spread them over more frames."
     },
     {
+      "id": "game-signal-values-per-frame",
+      "class": "constraint",
+      "title": "Signal firings with a value per frame",
+      "value": "256 firings of signals with a value per effect each frame (root and instance signals together)",
+      "behavior": "reject",
+      "description": "Each firing of a signal with a Value Type runs at once and keeps its own value. An effect accepts at most 256 of them between two advances; the next returns QueueRejected and runs nothing until the effect advances.",
+      "fix": "Fire fewer valued signals per frame, or send the values as one property when only the latest one matters."
+    },
+    {
       "id": "field-grid-cells",
       "class": "constraint",
       "title": "Field grid size",

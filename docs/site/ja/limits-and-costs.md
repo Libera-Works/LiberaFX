@@ -37,6 +37,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
 | `gpu-point-set-points` | 本当の制約 | GPU のパーティクルの点 / Topology Points 1 つにつき 65536 点・65536 線分 |
 | `event-points-per-frame` | 本当の制約 | イベントの点で、CPU パーティクルシステム 1 つにつき 1 フレーム 4096 件。それを超えた分は捨てて数える |
+| `game-signal-values-per-frame` | 本当の制約 | [値を持つシグナル](game-io.md#signal-values)の発火は、エフェクト 1 つにつき 1 フレーム 256 回まで。超えた呼び出しは *QueueRejected* を返し、何も実行しない |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |

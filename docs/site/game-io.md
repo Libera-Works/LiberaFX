@@ -27,9 +27,9 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 | Node | Direction | Use it for |
 | --- | --- | --- |
 | **Input Property** | game → effect | A value the game sets. **Type** is Float, Vector2, Vector3, Vector4, Color, Matrix, Bool or World Position. Its **Value** pin feeds the graph. |
-| **Input Signal** | game → effect | An event the game fires. Its **Then** pin starts graph work, for example a Spawnable Group's **Spawn**. |
+| **Input Signal** | game → effect | An event the game fires. Its **Then** pin starts graph work, for example a Spawnable Group's **Spawn**. With a **Value Type** it also has a **Value** pin: the value the game sent with that firing ([Signals with a value](#signal-values)). |
 | **Output Property** | effect → game | A value the game receives. The game is told when it changes. |
-| **Output Signal** | effect → game | An event the game receives each time a Signal reaches the node. |
+| **Output Signal** | effect → game | An event the game receives each time a Signal reaches the node. With a **Value Type** the event also carries the value of its **Value** pin. |
 
 **Owner Matrix** and **Current Camera** also come from the game, but the engine fills them in for you: see [Place the effect in the world](authoring.md#world-placement) and [Render Graph](render-graph.md#camera-matrix-in-simulation-graphs).
 
@@ -54,8 +54,37 @@ This example fires a burst when the game says "Impact" and reports back when it 
 
 A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Group. To tell the game that a spawned instance finished something, put a **Group Output (Signal)** inside the group and connect the new pin on the group to an Output Signal.
 
+<a id="signal-values"></a>
+## Signals with a value
+
+An Input Property keeps the latest state; an Input Signal says that something happened. When a value belongs to the happening — where the bullet hit, how hard — send it with the signal. Two hits in one frame then each keep their own position; with a separate property both would read the second one.
+
+* Set the signal's **Value Type**: None (the default, no value), Float, Vector2, Vector3, Vector4, Color, Matrix or World Position. The node gets a **Value** pin of that type.
+* **Input Signal**: every firing writes its value first, then runs **Then**. Whatever that firing starts reads its own value: wire **Value** into a **Spawn Input** of the Spawnable Group that **Then** spawns, and each spawned instance keeps the value it was spawned with. Math between them (Value × 2) sees the same value.
+* **Output Signal**: each event carries the value its **Value** pin has at that moment, in the event's `Values`.
+* Firings run in the order the game calls them, the same on every machine.
+* A valued signal must be fired with exactly its type's number of values (1, 2, 3, 4 or 16); a signal without a Value Type takes none. Anything else returns *InvalidValueType* and runs nothing. The value is not a property: *Set Game Property* with the signal's name returns *NodeNotFound*.
+* **World Position** works as for properties: the game sends an absolute position; inside the effect it is relative to the effect's origin.
+* **Instance Input Signal** and **Instance Output Signal** have the same Value Type and behave the same for one spawned instance.
+
+```csharp
+// Unity: two impacts in one frame, each with its own world position (converted to metres, Y up)
+fx.FireGameSignalAt("Impact", hitA.point);
+fx.FireGameSignalAt("Impact", hitB.point);
+fx.FireGameSignal("Charge", 0.8f);                       // a Float signal, as it is
+```
+
+```gdscript
+# Godot
+$LiberaEffectPlayer.fire_game_signal_at("Impact", hit_position)
+$LiberaEffectPlayer.fire_game_signal_value("Charge", PackedFloat64Array([0.8]))
+```
+
+In Unreal, use **Fire Game Signal At Location** (cm, converted once), **Fire Game Signal With Float**, **With Color**, **With Transform**, **With Values** or **Fire Game Spatial Signal**.
+
 ## 2. Try it in the editor
 
+* **Signal with a value.** A valued Input Signal has a **Preview Value** (up to four numbers; the first ones are used for Float, Vector2 and Vector3). Preview Signal keys and the ▶ button fire it with that value. It is not exported; the game always sends its own. A Matrix signal previews with the identity.
 * **Input Signal with timeline keys.** Select the Input Signal, then in the **Timeline** use **+ Preview Signal key**. The preview fires the signal at that time, as if the game had sent it. Preview keys are not exported. (**+ Runtime Signal key** is different: it is exported and fires on its own every time the effect plays; see [Signals and lifecycle](signals-and-lifecycle.md).)
 * **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the Signal is not sent. It is not available inside a Spawnable Group.
 * **Input Property.** The editor has no control that sets an Input Property during preview; it uses the type's default. Wire a test value into the graph temporarily, or try values from the engine.
@@ -65,6 +94,8 @@ A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Gro
 | | Unity (`LiberaFxSpawnableComponent`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
 | --- | --- | --- | --- |
 | Fire an Input Signal | `FireGameSignal("Impact")` | **Fire Game Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
+| Fire a signal with a value, as it is | `FireGameSignal(name, double[])`, `FireGameSignal(name, float)`, `FireGameSignal(name, Color)` | **Fire Game Signal With Values / With Float / With Color** | `fire_game_signal_value(name, PackedFloat64Array)` |
+| Fire a signal with a position, direction or transform in engine coordinates | `FireGameSignalAt(name, worldPosition)`, `FireGameSpatialSignal(name, kind, values)` | **Fire Game Signal At Location**, **With Transform**, **Fire Game Spatial Signal** | `fire_game_signal_at(name, position)`, `fire_game_spatial_signal(name, kind, values)` |
 | Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Game Property** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
 | Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**, **Set Game Location Property**, **Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
 | Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Game Io Event** | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
@@ -115,6 +146,7 @@ The **Instance Game I/O** group has the same four nodes for a single spawned ins
 * **Inputs** need those two IDs. Take them from a spawn event (Unity `HostEventReceived`, Unreal **On Host Event**) or from an instance output event.
   * Unity and Unreal: `GetInstanceTarget(container, instance, out generation)`, then `SetInstanceProperty`, `GetInstanceProperty` or `FireInstanceSignal` with that generation.
   * Godot: `set_instance_property(container_id, instance_id, name, values)` and `fire_instance_signal(container_id, instance_id, name)`, with the UUID string from `game_io_event`.
+  * An Instance Input Signal with a Value Type takes its value: Unity `FireInstanceSignal(generation, container, instance, name, values, kind)` (kind `null` = as it is, or a `SpatialValueKind` in Unity coordinates), Unreal **Fire Instance Signal With Values** / **Fire Instance Spatial Signal**, Godot `fire_instance_signal_value(container_id, instance_id, name, values, kind = -1)` (0–5 = position … transform in Godot coordinates).
 * Once the instance has ended, calls for it return *InvalidHandle*.
 * Instance Game I/O needs an `.lfxp` package.
 
@@ -183,6 +215,7 @@ change of the Emitter Matrix since the previous step, as on CPU.
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.
+* An effect accepts at most 256 signal firings with a value per frame (root and instance signals together); the next one returns *QueueRejected* and runs nothing until the effect advances. See [Limits and costs](limits-and-costs.md).
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
