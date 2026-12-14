@@ -87,7 +87,6 @@ internal static class EditorDocumentationCapture
             graph.SelectNode(launch);
             Settle(window);
             window.GetVisualDescendants().OfType<GraphEditorView>().First(view => view.IsEffectivelyVisible).FrameAll();
-            Settle(window);
             Save(window, "workspace");
             Save(window.GetVisualDescendants().OfType<GraphEditorView>().First(view => view.IsEffectivelyVisible), "workspace-graph");
 
@@ -135,7 +134,8 @@ internal static class EditorDocumentationCapture
             if (!main.ShowDockPanel(id)) throw new InvalidOperationException($"Missing tool: {id}");
             var tool = factory.Tools.Single(item => item.Id == id);
             var host = factory.FindRoot(tool)?.Window?.Host as Window ?? window;
-            Settle(host);
+            // Layout only: Save settles the window before the shot.
+            Pump(host);
             // The outermost visible control showing this tool (tab strip and content).
             var view = host.GetVisualDescendants().OfType<Control>()
                 .Where(control => ReferenceEquals(control.DataContext, tool) && control.IsEffectivelyVisible &&
@@ -148,7 +148,7 @@ internal static class EditorDocumentationCapture
         void Dialog(Window dialog, string name, Action<Window>? prepare = null)
         {
             dialog.Show();
-            Settle(dialog);
+            Pump(dialog);
             prepare?.Invoke(dialog);
             try { Save(dialog, name); }
             finally { dialog.Close(); }
@@ -179,7 +179,8 @@ internal static class EditorDocumentationCapture
         }
     }
 
-    // Lets transitions (root cards fade in) finish before a shot.
+    // Lets transitions (root cards fade in) finish before a shot. Save calls it once per shot; the steps before a
+    // Save only pump layout, so a shot waits once, not twice.
     private static void Settle(Window window)
     {
         var until = DateTime.UtcNow + TimeSpan.FromMilliseconds(700);
