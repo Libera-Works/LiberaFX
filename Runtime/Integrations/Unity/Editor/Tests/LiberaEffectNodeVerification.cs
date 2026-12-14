@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -18,17 +19,17 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static class LiberaEffectNodeVerification
     {
-        public static void Run()
+        public static async void Run()
         {
             Exception failure = null;
-            try { Verify(); }
+            try { await Verify(); }
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Effect node FAILED: " + failure);
             else Debug.Log("PASS: Unity Effect node: shared body, two instances, drawing and natural end");
             EditorApplication.Exit(failure == null ? 0 : 1);
         }
 
-        static void Verify()
+        static async Task Verify()
         {
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES");
             Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_EFFECT_NODE_FIXTURES.");
@@ -78,6 +79,8 @@ namespace LiberaFx.Unity.Editor
                 Require(spawned.Count == 2 && spawned.Select(key => key.Split('/')[0]).Distinct().Count() == 2,
                     "Both Effect nodes must spawn their own instance.");
                 Require(statistics.CpuParticles > 0, "The instances must run their particles.");
+                // Procedural textures and models are generated on an editor frame, like LiberaProceduralVerification.
+                await NextFrame();
                 var (left, right) = Capture(camera, target, pixels);
                 if (!string.IsNullOrEmpty(output) && Path.IsPathRooted(output))
                     File.WriteAllBytes(Path.Combine(output, "unity-effect-node.png"), pixels.EncodeToPNG());
@@ -90,6 +93,7 @@ namespace LiberaFx.Unity.Editor
                 Require(component.IsRootFinished, "The effect must end after its Effect nodes.");
                 Require(component.ActiveRenderScopeCount == 0 && component.RenderStatistics.activeSubmissions == 0,
                     "The ended effect must release its draws.");
+                await NextFrame();
                 var (afterLeft, afterRight) = Capture(camera, target, pixels);
                 Require(afterLeft + afterRight == 0, "Nothing may be drawn after the end.");
                 Require(component.Stop() == NativeResult.Ok, "Stop failed.");
@@ -106,12 +110,20 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        static Task NextFrame()
+        {
+            var completion = new TaskCompletionSource<bool>();
+            EditorApplication.delayCall += () => completion.SetResult(true);
+            return completion.Task;
+        }
+
         static (int Left, int Right) Capture(Camera camera, RenderTexture target, Texture2D pixels)
         {
             camera.Render();
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             pixels.Apply();
+            RenderTexture.active = null;
             var colors = pixels.GetPixels32();
             int left = 0, right = 0;
             for (var index = 0; index < colors.Length; ++index)
