@@ -268,15 +268,6 @@
       "fix": "Check the look in the engine; size Capacity for rate x life."
     },
     {
-      "id": "gpu-particle-sort",
-      "class": "guard",
-      "title": "Sort Mode on GPU renderers",
-      "value": "CPU renderers only",
-      "behavior": "designRule",
-      "description": "Sort Mode (#168) sorts the particles of CPU Sprite and Model renderers. GPU Sprite and Model renderers draw in slot order: the GPU sort kernels exist in the Shader SDK, but the engines do not dispatch them yet, so the GPU cards do not offer Sort Mode.",
-      "fix": "Use a CPU Particle for smoke or clouds that need back-to-front order, or Additive blending, which needs no order."
-    },
-    {
       "id": "gpu-time-per-effect",
       "class": "guard",
       "title": "GPU time per effect",

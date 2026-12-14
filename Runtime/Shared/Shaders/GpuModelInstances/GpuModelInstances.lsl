@@ -25,16 +25,18 @@ void InstancesMain(uint3 id)
     uint i = id.x;
     if (i >= LIBERA_CONST(Capacity)) return;
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    LiberaModelParticle p = LIBERA_LOAD(Particles, i);
+    uint4 more = LIBERA_CONST(MoreSlots);
+    // #168: instance i is the rank-th in draw order; with a Sort Mode the sorted table names its slot.
+    uint slot = more.z != 0u ? LIBERA_LOAD(Order, i).y : i;
+    LiberaModelParticle p = LIBERA_LOAD(Particles, slot);
     if (p.seedAlive.y == 0u)
     {
         LIBERA_STORE(Instances, i * 4u, zero); LIBERA_STORE(Instances, i * 4u + 1u, zero);
         LIBERA_STORE(Instances, i * 4u + 2u, zero); LIBERA_STORE(Instances, i * 4u + 3u, zero);
         return;
     }
-    uint row = i * LIBERA_CONST(OutputStride);
+    uint row = slot * LIBERA_CONST(OutputStride);
     uint4 slots = LIBERA_CONST(Slots);
-    uint4 more = LIBERA_CONST(MoreSlots);
     float3 position = LiberaGpuModelOutput3(row, slots.x);
     float3 scale = LiberaGpuModelOutput3(row, more.x);
     // Effect-space model columns.

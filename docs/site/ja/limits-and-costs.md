@@ -57,7 +57,6 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |
 | `gpu-backend-feature` | 未実装の機能 | エンジンのバックエンドがまだ実行しない GPU 演算 |
 | `gpu-particle-counts` | 未実装の機能 | 生きている GPU パーティクル数は読み戻さない |
-| `gpu-particle-sort` | 未実装の機能 | 並べ替え（Sort Mode）は CPU の Sprite / Model レンダラーだけ。GPU のレンダラーはスロットの順に描く |
 | `gpu-time-per-effect` | 未実装の機能 | GPU 時間はフレーム全体でのみ計測 |
 | `rule-graph-tier` | 未実装の機能 | ルールグラフは品質ティア High を読む |
 

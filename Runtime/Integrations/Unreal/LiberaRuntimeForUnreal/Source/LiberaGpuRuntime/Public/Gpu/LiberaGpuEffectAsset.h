@@ -101,6 +101,9 @@ struct FLiberaGpuFlowStep
     // Crossfade between flipbook frames (the blend channel follows the fractional frame).
     UPROPERTY()
     bool bFrameBlend = false;
+    // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
+    UPROPERTY()
+    int32 SortMode = 0;
 
     UPROPERTY()
     FString Kind;

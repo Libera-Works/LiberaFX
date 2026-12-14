@@ -28,6 +28,23 @@
       "defaultValue": "",
       "hidden": true
     },
+    {
+      "id": "sortMode",
+      "name": "Sort mode",
+      "type": "string",
+      "defaultValue": "None",
+      "displayNameKey": "ParticleSort.Parameter.Mode",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "None", "name": "None", "displayNameKey": "ParticleSort.Mode.None" },
+          { "value": "ViewDepth", "name": "View depth", "displayNameKey": "ParticleSort.Mode.ViewDepth" },
+          { "value": "Distance", "name": "Distance from camera", "displayNameKey": "ParticleSort.Mode.Distance" },
+          { "value": "OldestFirst", "name": "Oldest first", "displayNameKey": "ParticleSort.Mode.OldestFirst" },
+          { "value": "YoungestFirst", "name": "Youngest first", "displayNameKey": "ParticleSort.Mode.YoungestFirst" }
+        ]
+      }
+    },
     { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" }
   ],
   "renderGraph": {

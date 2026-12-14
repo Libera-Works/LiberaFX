@@ -26,6 +26,7 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
         : ELiberaGpuBillboardBlend::Alpha;
     step.SizeScale = static_cast<float>(renderer.sizeScale);
     step.bFrameBlend = renderer.frameBlend;
+    step.SortMode = static_cast<int32>(renderer.sortMode);
     const auto& graph = renderer.renderGraph;
     step.RenderPacket = TArray<uint8>(graph.packet.data(), static_cast<int32>(graph.packet.size()));
     step.RenderStride = static_cast<int32>(graph.stride);

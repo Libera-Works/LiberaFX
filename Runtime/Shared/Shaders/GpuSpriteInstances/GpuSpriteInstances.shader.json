@@ -4,9 +4,12 @@
   // exactly as gpu-model-instances (three host affine rows, then color = custom data 0-3); Custom
   // holds the system custom-data channels 4-19 (current rect, next rect, blend / frame position /
   // frame count / phase, age / normalized age / lifetime / random). A dead or invalid slot is all zeros.
+  // Instance i = rank * parts + part draws particle slot DrawnSlots[i]: rank itself, or with a Sort Mode (#168,
+  // particle-sort.md) Order[rank].y, the gpu-particle-sort table. Materials read the particle through DrawnSlots,
+  // never from the instance index.
   "schemaVersion": 1,
   "id": "gpu-sprite-instances",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuSprite",
   "source": "GpuSpriteInstances.lsl",
   "imports": [ "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
@@ -17,7 +20,11 @@
     // The prepared sprite timeline records (liberafx/LbParticleSprite.h); one dummy record without one.
     { "name": "Timeline", "kind": "buffer", "type": "float4" },
     { "name": "Instances", "kind": "rwBuffer", "type": "float4" },
-    { "name": "Custom", "kind": "rwBuffer", "type": "float4" }
+    { "name": "Custom", "kind": "rwBuffer", "type": "float4" },
+    // gpu-particle-sort's Keys table (key bits, slot) in draw order; one dummy entry when unsorted.
+    { "name": "Order", "kind": "buffer", "type": "uint2" },
+    // The particle slot each instance draws (Capacity * parts entries).
+    { "name": "DrawnSlots", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
@@ -26,7 +33,7 @@
     { "name": "Slots", "type": "uint4" },
     // Output offsets: x size (2 floats), y color.
     { "name": "MoreSlots", "type": "uint4" },
-    // x parts per particle (instances = Capacity * parts), y frame blending, z has a timeline.
+    // x parts per particle (instances = Capacity * parts), y frame blending, z has a timeline, w sorted (Order).
     { "name": "SpriteInfo", "type": "uint4" },
     // 0-2: effect world to host world (affine rows); 3-5: host quad space to effect model space.
     { "name": "Rows", "type": "float4", "arrayLength": 6 }

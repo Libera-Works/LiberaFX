@@ -679,7 +679,7 @@
     },
     {
       "module": "gpu-model-instances",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h",
       "sources": [
@@ -702,9 +702,14 @@
           "slot": 2
         },
         {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": 3
+        },
+        {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 3
+          "slot": 4
         },
         {
           "name": "Capacity",
@@ -1197,7 +1202,7 @@
     },
     {
       "module": "gpu-sprite-instances",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h",
       "sources": [
@@ -1230,9 +1235,19 @@
           "slot": 4
         },
         {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": 5
+        },
+        {
+          "name": "DrawnSlots",
+          "engineName": "_DrawnSlots",
+          "slot": 6
+        },
+        {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 5
+          "slot": 7
         },
         {
           "name": "Capacity",

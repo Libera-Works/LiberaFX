@@ -57,7 +57,6 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `render-config-size` | temporary limit | 4 MiB of render configuration per scope |
 | `gpu-backend-feature` | feature not available yet | A GPU operation the engine's backend does not run yet |
 | `gpu-particle-counts` | feature not available yet | The live GPU particle count is not read back |
-| `gpu-particle-sort` | feature not available yet | Sort Mode on CPU Sprite / Model renderers only; GPU renderers draw in slot order |
 | `gpu-time-per-effect` | feature not available yet | GPU time is measured for the whole frame only |
 | `rule-graph-tier` | feature not available yet | Rule graphs read the High quality tier |
 

@@ -360,6 +360,12 @@ FVector4f LiberaGpuRenderProjection(const FVector4d& hostProjection, const liber
 FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,
     const liberafx::CoordinateBasis* basis, const FVector* effectOrigin = nullptr);
 
+/// #168 the draw order of a Sprite / Model renderer with a Sort Mode (gpu-particle-sort, LiberaGpuParticleSort.cpp): the
+/// sorted (key, slot) table for the Render Graph outputs and view (LiberaGpuRenderViewMatrix), or a one-entry dummy with
+/// sorted false (no Sort Mode, fewer than two slots). The instance kernels read it as their Order input.
+FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
+    int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted);
+
 /// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();
 

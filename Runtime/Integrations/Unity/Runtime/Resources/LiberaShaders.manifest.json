@@ -639,7 +639,7 @@
     },
     {
       "module": "gpu-model-instances",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuModelInstances.compute",
       "bindings": [
@@ -656,6 +656,11 @@
         {
           "name": "Instances",
           "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
           "slot": -1
         },
         {
@@ -1128,7 +1133,7 @@
     },
     {
       "module": "gpu-sprite-instances",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuSpriteInstances.compute",
       "bindings": [
@@ -1155,6 +1160,16 @@
         {
           "name": "Custom",
           "engineName": "_Custom",
+          "slot": -1
+        },
+        {
+          "name": "Order",
+          "engineName": "_Order",
+          "slot": -1
+        },
+        {
+          "name": "DrawnSlots",
+          "engineName": "_DrawnSlots",
           "slot": -1
         },
         {

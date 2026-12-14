@@ -44,8 +44,11 @@ void InstancesMain(uint3 id)
     uint parts = max(info.x, 1u);
     uint i = id.x;
     if (i >= LIBERA_CONST(Capacity) * parts) return;
-    uint slot = i / parts;
-    uint part = i - slot * parts;
+    uint rank = i / parts;
+    uint part = i - rank * parts;
+    // #168: with a Sort Mode the rank-th entry of the sorted table names the slot drawn (dead slots sort last).
+    uint slot = info.w != 0u ? LIBERA_LOAD(Order, rank).y : rank;
+    LIBERA_STORE(DrawnSlots, i, slot);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     LiberaSpriteParticle p = LIBERA_LOAD(Particles, slot);
     if (p.seedAlive.y == 0u)

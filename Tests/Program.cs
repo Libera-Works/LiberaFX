@@ -253,6 +253,11 @@ internal static class Program
             LiberaFx.Tests.DrivenModelMaterialTests.WriteFixture(drivenModelPath);
             return;
         }
+        if (args is ["--gpu-particle-sort-fixture", var gpuSortPath])
+        {
+            LiberaFx.Tests.ParticleSortTests.WriteFixture(gpuSortPath);
+            return;
+        }
         if (args is ["--gpu-model-fixture", var gpuModelPath])
         {
             InitializeIsolatedUi();
