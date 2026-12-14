@@ -20,7 +20,7 @@ title: エンジンごとの違い
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
 | Engine Material を付けた [GPU パーティクルのリボン](ribbon-renderer.md#ribbons-of-gpu-particles) | ✓ | ✓ | △ |
-| [GPU パーティクルのコンストレイント](gpu-particles.md#ropes-and-cloth-constraints)（ロープと布） | ✓ | △ | △ |
+| [GPU パーティクルのコンストレイント](gpu-particles.md#gpu-constraints)（ロープと布） | ✓ | △ | △ |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✓ | ✓ |
 | [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | △ | ✓ | ✓ |

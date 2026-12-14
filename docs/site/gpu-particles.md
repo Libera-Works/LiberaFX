@@ -150,37 +150,41 @@ see [CPU Particles](cpu-particles.md#emit-from-a-procedural-mesh-point-sets)). I
 
 A Point Set name that is not in the Attribute Graph stops the compile with a message that names it.
 
-### Ropes and cloth (Constraints)
+### Ropes and cloth (Constraints) {#gpu-constraints}
 
 The **Constraints** card in a GPU particle's Flow (after Update) keeps the distance between particles
-that are linked by spawn order. It runs after Update and before rendering, so renderers and topology
-see the constrained positions.
+that a ◆ topology of this particle links, as the CPU [Constraint Solver](constraints.md) does. It runs after
+Update and before rendering, so renderers and topology see the constrained positions.
 
-1. Click **Add Constraints**. This also declares the `InvMass` attribute.
-2. Choose how particles link:
-   * **Chain:** each particle links to the particles spawned just before and after it, inside strands
-     of **Particles per strand**. Use this for ropes, chains and hair.
-   * **Grid:** each particle also links to the particles one row above and below, in rows of
-     **Particles per row**. Use this for cloth and nets.
-
-   Spawn the particles in that order, for example in one burst.
-3. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
+1. Build the links in the particle's **Topology Graph**: for a rope, Source → **Chain** → Topology Output
+   (set **Break longer than** so separate strands do not join); for cloth, **Custom Topology** rules that
+   link each particle to its neighbour in the row and the row below. Spatial, Shortest Path and Neighbor
+   Propagation work too; Trail and Radial join no pairs. A Merge links every branch.
+2. Click **Add Constraints**. This also declares the `InvMass` attribute.
+3. Type the topology's name under **Stretch links**, and optionally another one under **Bend links**
+   (links with **Bend compliance**, so strands and cloth resist folding). A pair in both is a Stretch link.
+4. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
    move. A negative or non-finite value also pins it. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Particle ID, 8), 1)` with math nodes to pin the first particle of every 8).
 
-4. Tune the solver:
+5. Tune the solver:
    * **Iterations** (1–32) and **Substeps** (1–8): higher values bring the links closer to the stiffness
      Compliance asks for and cost more.
    * **Compliance:** 0 is rigid. Larger values let links stretch.
-   * **Bend:** also links particles two apart, with **Bend compliance**, so strands and cloth resist
-     folding.
    * **Damping** (0–1): removes this fraction of the velocity each step.
    * **Break stretch:** 0 never breaks. Above 1, a link breaks for good once it is longer than its
      rest length × the value.
+   * **Collide Plane:** keeps linked particles on the normal's side of the plane at **Plane offset**
+     metres along **Plane normal**.
 
-Each link takes its rest length in the first step in which both of its particles are alive, from their
-positions after that step's Update. Only particles with a live link are corrected and damped; the others
-keep their Update position and velocity. CPU and GPU particles solve the same way. The card
-shows the cost as particles × links × iterations × substeps.
+The topology built at the end of a step links the next step. A link keeps its rest length while the
+topology gives it; it takes it in the first step both of its particles are alive, from their positions
+after that step's Update; it is forgotten when the topology drops it, and a broken link stays broken while
+both ends live. Optional Float attributes work as on CPU: `RestScale` scales a link's rest length (the mean of
+its ends) and `Tension` receives the largest stretch of the particle's links after each step. Only
+particles with a live link are corrected and damped; the others keep their Update position and velocity.
+A particle has at most 8 links (the lowest partner ids are kept), and a system has at most 8 Ribbon
+renderers, Topology Points and link topologies (one a merged branch) together. The card shows the cost
+as particles × 8 links × iterations × substeps.
 
 ## Open the particle program
 

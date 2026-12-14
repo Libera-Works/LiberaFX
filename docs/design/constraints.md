@@ -117,6 +117,8 @@ Notes:
 
 ## GPU progress (stage 1)
 
+> Superseded by #193 stage C (`constraint-pillar.md`): GPU links now come from ◆ topologies (Stretch / Bend link draws, Reset / Gather / Link kernels, eight partner-id link words per particle, Collide Plane, `RestScale`, `Tension`). The spawn-order patterns, slot table and `ConstraintPattern` code below are history.
+
 Done on GPU particles (compiler, Shader SDK, three engines, editor, MCP). Engine runs confirmed 2026-12-11 (see Tests).
 
 - **Program:** `GpuProgram.Constraints` (`GpuConstraintSettings`, `Gpu/LiberaGpu.Core/GpuConstraints.cs`). Validation codes `ConstraintAttribute`, `ConstraintPattern`, `ConstraintSize`, `ConstraintIterations`, `ConstraintSubsteps`, `ConstraintCompliance`, `ConstraintDamping`, `ConstraintBreak`, `ConstraintFlow`. Grid ignores `strand`; Chain ignores `width`.

@@ -669,7 +669,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Update, so multiply forces by Particle Stage Input's InvMass. Particle Stage
   Input's **Tension** reads the stretch of a particle's links. Samples:
   `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles use a Constraints
-  section on the program instead (still spawn-order Chain/Grid).
+  section on the program instead, with links from a ◆ topology the same way.
 - Constraints without particles: put **Constrain Points** (`PointSetConstrain`)
   between a Point Set's source and its Point Set Output in the Attribute graph
   (`stretchTopology`/`bendTopology` name ◆ topologies whose Source is that Point
@@ -985,15 +985,21 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   and add to Velocity with other forces), `Arrive` (position) and
   `ArriveProgress` (eased 0..1). Their unconnected inputs are constants, so
   wire Position, Velocity, Age and the attribute reads explicitly in a plan.
-- Ropes and cloth on GPU (see `gpu_describe` → `constraints`): one
-  `constraints` edit with full settings (`pattern` Chain or Grid, `strand` or
-  `width`, `bend`, `iterations` 1-32, `substeps` 1-8, `compliance`,
-  `bendCompliance`, `damping`, `breakStretch`) adds an XPBD solver after
-  Update and declares `InvMass`; `constraints-remove` removes it. Links follow
-  spawn order, so spawn each strand or grid in order (one burst is simplest).
+- Ropes and cloth on GPU (see `gpu_describe` → `constraints`): first build
+  the links in the particle's Topology Graph (rope: Source → Chain with
+  `maxSegment` → Topology Output; cloth: Custom Topology rules to the row
+  neighbour and the row below). Then one `constraints` edit with full settings
+  (`stretchTopology` = that ◆ name, optional `bendTopology`, `iterations` 1-32,
+  `substeps` 1-8, `compliance`, `bendCompliance`, `damping`, `breakStretch`,
+  `collidePlane` + `planeNormal` + `planeOffset`) adds an XPBD solver after
+  Update and declares `InvMass`; `constraints-remove` removes it. The topology
+  built at the end of a step links the next step; at most 8 links a particle
+  (lowest partner ids kept) and 8 Ribbon / Topology Points / link topologies
+  (one a merged branch) a system. Trail and Radial topologies are refused.
   Write `@InvMass = 0` in Spawn to pin a particle, and scale forces by
   `@InvMass`. Rest lengths come from the first step both ends are alive
-  (positions after that step's Update); CPU and GPU solve by the same rules.
+  (positions after that step's Update); optional Float `RestScale` and
+  `Tension` work as on CPU; CPU and GPU solve by the same rules.
   Attributes starting with `__Constraint` are reserved.
 
 ## Optimize an effect without changing its design

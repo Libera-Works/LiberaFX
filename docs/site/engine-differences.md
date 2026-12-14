@@ -21,7 +21,7 @@ checked in all three engines.
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | △ |
 | [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
-| [GPU particle Constraints](gpu-particles.md#ropes-and-cloth-constraints) (ropes and cloth) | ✓ | △ | △ |
+| [GPU particle Constraints](gpu-particles.md#gpu-constraints) (ropes and cloth) | ✓ | △ | △ |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
 | [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |

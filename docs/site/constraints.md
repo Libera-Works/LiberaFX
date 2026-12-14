@@ -87,7 +87,7 @@ Put **Constrain Points** between a Point Set's source and its **Point Set Output
 
 ## GPU particles
 
-GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It still links by spawn order (Chain or Grid) until its links come from a topology too. See [GPU particles](gpu-particles.md).
+GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It takes its links from a ◆ topology of the particle in the same way (Stretch and Bend links, Break Stretch, Collide Plane, `RestScale`, `Tension`); a GPU particle has at most 8 links. See [GPU particles](gpu-particles.md#gpu-constraints).
 
 ## Next steps
 

@@ -87,7 +87,7 @@ Attribute Graph で、Point Set のソースと **Point Set Output** の間に *
 
 ## GPU パーティクル
 
-GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりがトポロジーから来るようになるまでは、生まれた順番（Chain か Grid）でつながります。[GPU パーティクル](gpu-particles.md) を参照してください。
+GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりは同じようにパーティクルの ◆ トポロジーから来ます（Stretch と Bend のつながり、Break Stretch、Collide Plane、`RestScale`、`Tension`）。GPU パーティクルのリンクは 1 粒あたり最大 8 本です。[GPU パーティクル](gpu-particles.md#gpu-constraints) を参照してください。
 
 ## 次のステップ
 
