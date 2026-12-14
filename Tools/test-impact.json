@@ -166,6 +166,7 @@
   },
   "groups": {
     "@engines": ["unreal", "godot", "unity"],
+    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "unreal", "godot", "unity"],
     "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "packaging-verify", "unreal", "godot", "unity"]
   },
   "rules": [
@@ -178,7 +179,7 @@
     {
       "name": "Shader SDK modules",
       "globs": ["Runtime/Shared/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**"],
-      "suites": ["@all"]
+      "suites": ["@allButPackaging"]
     },
     {
       "name": "Compiler, package and format writers, node and schema definitions",
@@ -190,7 +191,7 @@
         "Gpu/LiberaGpu.Core/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
-      "suites": ["@all"]
+      "suites": ["@allButPackaging"]
     },
     {
       "name": "Live preview and package preview protocol",
@@ -307,7 +308,7 @@
     },
     {
       "name": "Packaging and SDK export tooling",
-      "globs": [
+      "globs": ["SDK/**", "docs/sdk-distribution.md", "docs/runtime-shared-simulation.md", "docs/particle-performance.md", "Runtime/examples/CustomNodes/**", 
         "Tools/Export-EngineSdk.ps1", "Tools/Stage-CopyReadyEngineFolder.ps1", "Tools/Build-UnrealBinaryPlugin.ps1",
         "Tools/Package-UnrealBinaryReleases.ps1", "Tools/Invoke-LocalVerification.ps1", "Tools/Packaging/**",
         "Tests/Verify-*.ps1", "Tests/UnrealInstallerTests.ps1", ".github/workflows/build.yml", ".config/**"
