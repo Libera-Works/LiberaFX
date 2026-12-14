@@ -2262,6 +2262,7 @@
         "Tests/WorldFieldTests.Attach.cs",
         "Tests/PointSetCompilationTests.EngineFollow.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBlueprintAssetTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectSocketAttachTests.cpp",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaEngineContentVerification.cs",
         "Runtime/Integrations/Godot/Tests/engine_content_attach_smoke.gd",
@@ -2280,7 +2281,8 @@
           "Libera.Runtime.EngineContent.SocketAttach",
           "Libera.Runtime.EngineContent.SocketAttachDirect",
           "Libera.Runtime.EngineContent.SplineFollow",
-          "Libera.Runtime.EngineContent.BlueprintCalls"
+          "Libera.Runtime.EngineContent.BlueprintCalls",
+          "Libera.Runtime.EngineContent.BlueprintAsset"
         ],
         "godot": [
           "engine_content_attach_smoke",

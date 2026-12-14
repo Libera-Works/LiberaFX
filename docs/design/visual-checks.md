@@ -38,6 +38,12 @@ is written.
 | --- | --- | --- |
 | Godot (mobile, forward_plus) | Pass: soft 0.18 against hard 0.42 near the ground; 1.00 = 1.00 at 0.8 m | Pass: 0.71 of the hard one (sRGB capture) |
 | Unreal Engine 5.9 (D3D12) | Pass: soft 0.230 against hard 0.628; 0.601 = 0.601 at 0.8 m (regenerated `M_LiberaSprite_*`, second run from the saved assets too) | Pass: 0.277 against 0.601 (0.46, linear HDR) |
+| Unity 6.3 URP (DBuffer) | Pass: soft 0.282 against hard 0.792; 1.000 = 1.000 at 0.8 m; the same at render scale 0.5 | Pass: 0.459 of the hard one (9.2 m / 20 m) |
+
+The Unity check now sets the camera's aspect to the capture's. Points are measured after the capture hands the camera
+back to the screen, whose batchmode aspect differs. Without this, the camera-fade sprite at x = +4.5 was sampled
+outside its quad. With the fixed aspect, the procedural side view reads soft 0.094 against hard 0.266 near the ground
+and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
 
 ## Results (2026-12-15)
 

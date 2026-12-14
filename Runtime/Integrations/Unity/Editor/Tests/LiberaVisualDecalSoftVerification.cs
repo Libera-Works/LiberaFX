@@ -87,6 +87,9 @@ namespace LiberaFx.Unity.Editor
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.black;
                 camera.tag = "MainCamera";
+                // Points are measured after Capture gives the camera back to the screen, whose aspect (batchmode) is not the
+                // capture's: keep the capture's aspect so WorldToScreenPoint maps onto the captured image.
+                camera.aspect = (float)Width / Height;
 
                 // Top-down, orthographic.
                 camera.orthographic = true;
