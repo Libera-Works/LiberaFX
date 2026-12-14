@@ -37,6 +37,9 @@ namespace LiberaFx.Unity.Editor
                 var component = owner.AddComponent<LiberaFxSpawnableComponent>();
                 Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok,
                     "Nested CPU setup failed.");
+                // #135: the 30 preview ticks render nothing, so the falling child's card would count as unseen and
+                // keep its render data from before the skip, out of the camera aimed at the inspected particle.
+                component.SkipUnseenDraws = false;
                 ulong parentInstance = 0, childInstance = 0;
                 component.HostEventReceived += item =>
                 {

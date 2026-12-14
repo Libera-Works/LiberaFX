@@ -79,6 +79,9 @@ namespace LiberaFx.Unity.Editor
                 typeof(LiberaFxSpawnableComponent).GetField("effect", flags).SetValue(component, asset);
                 typeof(LiberaFxSpawnableComponent).GetField("engineBindings", flags).SetValue(component, bindings);
                 typeof(LiberaFxSpawnableComponent).GetField("playOnEnable", flags).SetValue(component, false);
+                // #135: a card no camera saw for 2 frames keeps its last render data, poses included. The pose-only
+                // run renders nothing, so it reads every frame's poses with the skip off; Run renders each frame.
+                component.SkipUnseenDraws = capturePixels;
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "Package playback failed.");
                 var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
