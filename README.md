@@ -54,6 +54,18 @@
 
 <hr>
 
+<h3 align="center">Build from source</h3>
+
+Needs the .NET 10 SDK, CMake 3.16 or later and a C++17 compiler (Visual Studio 2022 with C++ on Windows). The editor build also builds the native runtime.
+
+```
+dotnet run --project LiberaFx.csproj -c Release
+```
+
+If the editor stops at start with `No precompiled XAML found for LiberaFx.App`, the XAML was not compiled into the build: delete the `bin` and `obj` folders and build again with `dotnet build LiberaFx.csproj`. Visual Studio's build acceleration causes this and is turned off in the project.
+
+<hr>
+
 <h3 align="center">Unity · Unreal Engine · Godot</h3>
 
 <p align="center">

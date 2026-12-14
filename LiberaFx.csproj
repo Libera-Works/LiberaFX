@@ -12,6 +12,9 @@
     <Product>LIBERA FX</Product>
     <RootNamespace>LiberaFx</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Visual Studio's build acceleration copies the compiled assembly before Avalonia weaves the XAML into it,
+         which starts the editor with "No precompiled XAML found for LiberaFx.App". -->
+    <AccelerateBuildsInVisualStudio>false</AccelerateBuildsInVisualStudio>
     <ApplicationIcon>Assets\Brand\LiberaFx.ico</ApplicationIcon>
     <NativeRuntimeSourceDir>$(MSBuildThisFileDirectory)Runtime</NativeRuntimeSourceDir>
     <NativeRuntimeBuildDir Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(NativeRuntimeSourceDir)\build-native</NativeRuntimeBuildDir>
