@@ -53,12 +53,14 @@ func run() -> void:
 	camera.position = Vector3(0.5, 0.5, 3.0)
 	camera.look_at(Vector3(0.5, 0.5, 0.5))
 	var player: Variant = load_player(viewport)
-	player.set_process(false)
 	var report := []
 	for sample: String in UNREAL.keys():
 		if not check(player.play_package(FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")) == 0,
 				sample + " loads: " + player.get_gpu_error()):
 			return
+		# Play turns the player's own processing on; this test steps it by hand (like Unreal's ticks), so the
+		# rendered frames awaited below must not also advance it by their real, load-dependent frame time (#188).
+		player.set_process(false)
 		if not check(player.advance(0.0) == 0, sample + " starts: " + player.get_gpu_error()):
 			return
 		var first: Dictionary = player._test_read_fluid_3d()
