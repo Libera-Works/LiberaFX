@@ -243,7 +243,9 @@ internal static class CompiledPreviewProtocolTests
             await WaitForUnityAsync("unity-live-seek.ok");
             await Dispatcher.UIThread.InvokeAsync(() => { model.Playback.TimeSeconds = 0; });
             await WaitForUnityAsync("unity-live-rewind.ok");
-            var context = await PreviewResourceBindings.ResolveAsync(graph, model.PreviewAssets, clientId, stop);
+            // #97: the model is an Engine Model node feeding a Direct Draw, as in the editor's own resolvers.
+            var context = await PreviewResourceBindings.ResolveAsync(graph, model.PreviewAssets, clientId, stop,
+                allowEffectResourceNodes: true);
             var package = SpawnableGroupPackage.Compile(graph, resourceContext: context);
             var delivered = await model.PreviewAssets.DeliverUnityBindingsAsync(clientId, project!,
                 [new(meshId, "model", replacement, []), new(materialId, "material", material, [])]);

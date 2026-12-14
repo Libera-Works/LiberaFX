@@ -521,7 +521,7 @@ namespace LiberaFx.Unity.Editor
                 Require(await Task.WhenAny(connect, Task.Delay(15000)) == connect,
                     "Timed out waiting for the real Unity preview connection.");
                 await connect;
-                Require(connection.IsConnected, "Unity resource WSS connection failed.");
+                Require(connection.IsConnected, "Unity resource WSS connection failed: " + connection.Status);
                 var identityTemp = Path.Combine(scratch, "unity-bindings.tmp");
                 File.WriteAllText(identityTemp, JsonUtility.ToJson(new MappedAssets
                 {
@@ -535,8 +535,12 @@ namespace LiberaFx.Unity.Editor
                 VerifyFramebuffer(retired, mesh, material, Path.Combine(scratch, "unity-live-first.png"));
                 File.WriteAllText(Path.Combine(scratch, "unity-live-first.ok"), "");
                 await WaitForPreview(connection, () => !connection.PreviewObject, "wrong-project map to clear the preview");
-                Require(!retired && connection.Status.Contains("Unregistered"),
-                    "Wrong-project mapping did not retire the previous effect with an explicit diagnostic.");
+                // #97: the preview keeps an authored value for a slot this engine's project has no binding for (the mesh
+                // is mapped only in another project), so Unity cannot resolve it and says which asset is unbound.
+                Require(!retired && connection.Status.Contains("No Unity asset binding exists") &&
+                    connection.Status.Contains("MissingLegacyModel"),
+                    "Wrong-project mapping did not retire the previous effect with an explicit diagnostic: retired " +
+                    !retired + ", status " + connection.Status);
                 File.WriteAllText(Path.Combine(scratch, "unity-live-rejected.ok"), "");
                 await WaitForPreview(connection, () => HasMesh(connection.PreviewObject, replacement), "replacement mapping");
                 Require(!AssetDatabase.LoadMainAssetAtPath(BindingAssetPath),
