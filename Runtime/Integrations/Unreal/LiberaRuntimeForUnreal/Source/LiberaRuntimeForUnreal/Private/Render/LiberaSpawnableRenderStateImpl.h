@@ -401,6 +401,9 @@ struct FDefinition
         // the program drawn as a surface, like a metaball's.
         bool bRibbonSurface = false;
         int32 TopologyIndex = INDEX_NONE;
+        // #181: a GPU Model Renderer's Procedural Model (the scope's resource id; Draw is then unused): its mesh is
+        // instanced with Sprite's material (its Procedural Material, or white).
+        FString ProceduralModel;
         FCpuParticleDraw Sprite;
         // #130 / #133: the renderer binding's draw order and bounds.
         FLiberaDrawPlacement Placement;
@@ -446,6 +449,8 @@ struct FInstance
     TArray<TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>> GpuMetaballSurfaces;
     // #112: GPU sprites under a Render Texture target, by Definition->GpuModels entry (null otherwise).
     TArray<TUniquePtr<FLiberaRenderTargetHandle>> GpuRenderTargets;
+    // #181: the Procedural Model mesh each GPU Model entry instances (null otherwise): rebuilt meshes recreate the primitive.
+    TArray<TWeakObjectPtr<UStaticMesh>> GpuProceduralMeshes;
     TArray<TUniquePtr<FLiberaNativeRibbonPrimitive>> GpuMetaballs;
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
@@ -596,6 +601,8 @@ struct FLiberaSpawnableRenderState::FImpl
     // projection; identity and the default projection without a camera. False when the conversion fails.
     bool ReadRenderGraphView(double view[16], double projection[4], FName renderView = FName(TEXT("Game"))) const;
     bool SpawnGpuModels(FInstance& instance);
+    // #181: (re)creates the instanced primitive of a GPU Model entry drawing a Procedural Model with mesh.
+    bool CreateGpuProceduralModel(FInstance& instance, int32 index, UStaticMesh* mesh);
     bool ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw, int32 gpuIndex, int32 topologyIndex,
         FDefinition& definition);
     void WriteGpuModels();

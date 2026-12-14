@@ -126,6 +126,8 @@ namespace LiberaFx.Unity
         public int spawnRateComponent;
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
+        // #181: a GPU Model Renderer's Procedural Model (then model is null) and its Procedural Material, if any.
+        public string proceduralModel, proceduralModelMaterial;
         // A GPU Metaball Renderer's material and Marching Cubes settings, else null.
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
         public float metaballIsoLevel = 0.5f, metaballVoxelSize = 0.1f;

@@ -3,6 +3,7 @@
 #include "liberafx/LbDrawDescription.h"
 
 class UTexture;
+class UStaticMesh;
 class ULiberaSpawnableComponent;
 struct FLiberaProceduralDefinition;
 struct FLiberaProceduralMaterialBinding;
@@ -25,6 +26,9 @@ public:
     bool PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
         TConstArrayView<FLinearColor> colors, bool visible, FString& error, const FLiberaDrawPlacement* placement = nullptr);
     UTexture* GetResourceTexture(const FString& resourceId) const;
+    // #181: a GPU Model Renderer's Procedural Model as a static mesh in host units with its pivot at the origin, rebuilt
+    // when the model's vertices or triangles change (compare the pointer). Null when it is not a model of this scope.
+    UStaticMesh* GetModelMesh(const FString& resourceId, FString& error);
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
     bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material) const;
 private:

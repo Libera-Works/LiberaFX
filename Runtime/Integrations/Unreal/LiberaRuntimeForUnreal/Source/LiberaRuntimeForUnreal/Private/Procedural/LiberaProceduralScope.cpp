@@ -13,6 +13,10 @@
 #include "TextureResource.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/StaticMesh.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
 
 struct FLiberaProceduralScope::FImpl
 {
@@ -34,6 +38,9 @@ struct FLiberaProceduralScope::FImpl
         FUpload Uploads[3];
         uint32 NextUpload = 0;
         uint64 Revision = 0, VertexRevision = 0, IndexRevision = 0, Dependencies[4]{};
+        // #181: the static mesh a GPU Model Renderer instances, and the revisions it was built from.
+        TStrongObjectPtr<UStaticMesh> GpuMesh;
+        uint64 GpuMeshVertexRevision = 0, GpuMeshIndexRevision = 0;
         FVector Pivot = FVector::ZeroVector;
         FBoxSphereBounds Bounds;
         // #162: the host basis the model's vertices were converted with (part of the cache key).
@@ -419,4 +426,72 @@ UTexture* FLiberaProceduralScope::GetResourceTexture(const FString& resourceId) 
         return nullptr;
     }
     return found->second->Gpu->GetTexture();
+}
+
+UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FString& error)
+{
+    const auto found = Impl ? Impl->Resources.find(resourceId) : decltype(Impl->Resources.end()){};
+    if (!Impl || found == Impl->Resources.end() || !found->second || !found->second->Geometry)
+    {
+        error = TEXT("A GPU Model Renderer's Procedural Model is not a model of this scope.");
+        return nullptr;
+    }
+    auto& resource = *found->second;
+    auto view = LiberaProceduralModelView{};
+    if (resource.Native->view(view) != LIBERA_OK || view.vertexCount == 0 || view.indexCount < 3)
+    {
+        error = TEXT("A GPU Model Renderer's Procedural Model has no triangles.");
+        return nullptr;
+    }
+    if (resource.GpuMesh.IsValid() && resource.GpuMeshVertexRevision == view.vertexRevision &&
+        resource.GpuMeshIndexRevision == view.indexRevision)
+        return resource.GpuMesh.Get();
+    // The same conversion as Upload (host basis, mirrored winding), with the pivot moved to the instance origin: a GPU
+    // instance's transform places the model like a CPU model's FTransform(-Pivot) * particle.
+    const auto& basis = resource.Basis;
+    const auto pivot = FVector3f(FImpl::Convert(basis, view.pivot));
+    const auto mirrors = FImpl::Mirrors(basis);
+    auto description = FMeshDescription{};
+    auto attributes = FStaticMeshAttributes(description);
+    attributes.Register();
+    attributes.GetVertexInstanceUVs().SetNumChannels(2);
+    const auto group = description.CreatePolygonGroup();
+    attributes.GetPolygonGroupMaterialSlotNames()[group] = TEXT("Procedural");
+    auto instances = TArray<FVertexInstanceID>{};
+    instances.Reserve(view.vertexCount);
+    for (auto i = 0u; i < view.vertexCount; ++i)
+    {
+        const auto& v = view.vertices[i];
+        const auto vertex = description.CreateVertex();
+        attributes.GetVertexPositions()[vertex] = FVector3f(FImpl::Convert(basis, v.position)) - pivot;
+        const auto instance = description.CreateVertexInstance(vertex);
+        attributes.GetVertexInstanceUVs().Set(instance, 0, FVector2f(v.uv[0], v.uv[1]));
+        attributes.GetVertexInstanceUVs().Set(instance, 1, FVector2f(v.uv2[0], v.uv2[1]));
+        attributes.GetVertexInstanceNormals()[instance] = FImpl::Direction(basis, v.normal);
+        attributes.GetVertexInstanceTangents()[instance] = FImpl::Direction(basis, v.tangent);
+        attributes.GetVertexInstanceBinormalSigns()[instance] = mirrors ? -v.tangent[3] : v.tangent[3];
+        attributes.GetVertexInstanceColors()[instance] = FVector4f(v.color[0], v.color[1], v.color[2], v.color[3]);
+        instances.Add(instance);
+    }
+    for (auto i = 0u; i + 2 < view.indexCount; i += 3)
+    {
+        const auto a = view.indices[i], b = view.indices[mirrors ? i + 2 : i + 1], c = view.indices[mirrors ? i + 1 : i + 2];
+        if (a >= view.vertexCount || b >= view.vertexCount || c >= view.vertexCount) continue;
+        description.CreateTriangle(group, {instances[a], instances[b], instances[c]});
+    }
+    auto* mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
+    mesh->GetStaticMaterials().Add(FStaticMaterial(nullptr, TEXT("Procedural")));
+    auto parameters = UStaticMesh::FBuildMeshDescriptionsParams{};
+    parameters.bBuildSimpleCollision = false;
+    parameters.bFastBuild = true;
+    parameters.bAllowCpuAccess = false;
+    if (!mesh->BuildFromMeshDescriptions({&description}, parameters))
+    {
+        error = TEXT("Cannot build a GPU Model Renderer's Procedural Model mesh.");
+        return nullptr;
+    }
+    resource.GpuMesh.Reset(mesh);
+    resource.GpuMeshVertexRevision = view.vertexRevision;
+    resource.GpuMeshIndexRevision = view.indexRevision;
+    return mesh;
 }

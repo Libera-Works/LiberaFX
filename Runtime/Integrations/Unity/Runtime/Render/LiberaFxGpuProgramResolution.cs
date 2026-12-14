@@ -43,7 +43,10 @@ namespace LiberaFx.Unity
             LiberaFxPreparedRenderNode model = null;
             LiberaFxPreparedMetaballMaterial metaballMaterial = null;
             ParticleSpriteAnimation spriteAnimation = null;
-            if (isModel)
+            // #181: a Procedural Model on the Model pin: the scope's mesh, drawn with its Procedural Material or white.
+            var proceduralModel = isModel && (renderer.flags & NativeDescriptions.RendererHasProceduralModel) != 0
+                ? NativeDescriptions.Guid(renderer.proceduralModel) : null;
+            if (isModel && proceduralModel == null)
             {
                 // A GPU Model Renderer draws its model (after Core's Material pin merge) with the model's materials.
                 model = ResolveRenderNode(new LiberaFxRenderNodePayload
@@ -66,7 +69,7 @@ namespace LiberaFx.Unity
                 metaballMaterial = ResolveMetaballMaterial(nodeId, proceduralMaterial, materials, textures, inputs, null,
                     "GPU Metaball Renderer " + nodeId);
             }
-            else
+            else if (!isModel)
             {
                 sizeScale = (float)renderer.sizeScale;
                 spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, 0), false,
@@ -162,7 +165,9 @@ namespace LiberaFx.Unity
                 metaballVoxelSize = (float)renderer.metaballVoxelSize,
                 metaballMaxGridResolution = (int)renderer.metaballMaxGridResolution,
                 generatedResources = generated,
-                model = model,
+                model = model, // null for a Procedural Model (configured from the scope's resources)
+                proceduralModel = proceduralModel,
+                proceduralModelMaterial = proceduralModel != null ? proceduralMaterial : null,
                 // The render configuration's bindings of this program, matched to it by Core.
                 drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.ProgramHasDrawMatrix) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,

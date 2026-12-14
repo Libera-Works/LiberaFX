@@ -27,6 +27,65 @@ namespace LiberaFx.Unity
 
         internal int ModelDrawCount { get; private set; }
 
+        // #181: a Procedural Model's draw (its scope's mesh, whose triangles may change) and its Procedural Material.
+        bool proceduralModelDraw;
+        uint proceduralModelIndexCount;
+        LiberaFxProceduralResource proceduralModelPixels;
+
+        // A GPU Model Renderer with a Procedural Model on its Model pin: the scope's mesh, drawn by procedural instancing
+        // with the Procedural GPU Model shader (its Procedural Material's pixels, or white, times the Render Graph colour).
+        internal void ConfigureProceduralModel(string modelId, string materialId,
+            System.Collections.Generic.IReadOnlyDictionary<string, LiberaFxProceduralResource> procedural)
+        {
+            if (procedural == null || !procedural.TryGetValue(modelId, out var producer) || !producer.mesh)
+                throw new InvalidOperationException("GPU model Procedural Model is outside this resource scope.");
+            LiberaFxProceduralResource pixels = null;
+            if (materialId != null && (!procedural.TryGetValue(materialId, out pixels) || pixels.definition.kind != "ProceduralMaterial"))
+                throw new InvalidOperationException("GPU model Procedural Material is outside this resource scope.");
+            var shader = Resources.Load<Shader>("LiberaProceduralGpuModel");
+            if (!shader || !shader.isSupported) throw new InvalidOperationException("The procedural GPU model shader is unavailable.");
+            var material = new Material(shader) { name = "Libera FX Procedural GPU Model", hideFlags = HideFlags.DontSave, enableInstancing = true };
+            material.SetVector("_LiberaPivot", producer.pivot);
+            if (pixels != null)
+            {
+                if (pixels.texture) material.SetTexture("_MainTex", pixels.texture);
+                pixels.BindFragment(material);
+                material.SetFloat("_DstBlend", pixels.definition.additive ? 1 : 10);
+                material.SetFloat("_Cull", pixels.definition.doubleSided ? 0 : 2);
+                material.SetFloat("_Emission", pixels.definition.emission);
+            }
+            try
+            {
+                ConfigureModel(new LiberaFxPreparedRenderNode
+                {
+                    nodeId = modelId, mesh = producer.mesh, materials = new[] { material },
+                    textures = Array.Empty<LiberaFxPreparedTextureParameter>(), inputs = Array.Empty<LiberaFxRenderInputPayload>(),
+                    materialParameterPropertyNames = Array.Empty<string>()
+                });
+            }
+            catch
+            {
+                DestroyOwnedObject(material);
+                throw;
+            }
+            ownedModelMaterials[0] = material;
+            proceduralModelDraw = true;
+            proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
+            proceduralModelPixels = pixels;
+        }
+
+        // Each frame before a Procedural Model draws: its material's pixel program, and the draw arguments when the mesh
+        // was rebuilt with another triangle count.
+        void RefreshProceduralModel()
+        {
+            if (!proceduralModelDraw || modelMesh == null) return;
+            if (proceduralModelPixels != null) proceduralModelPixels.BindFragment(modelMaterials[0]);
+            var indices = modelMesh.GetIndexCount(0);
+            if (indices == proceduralModelIndexCount) return;
+            proceduralModelIndexCount = indices;
+            modelArgs.SetData(new[] { indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0u });
+        }
+
         // Material pin inputs wired to graph values (their source resolved), set every frame by the scope.
         LiberaFxRenderInputPayload[] modelInputs = Array.Empty<LiberaFxRenderInputPayload>();
         string[] modelInputProperties = Array.Empty<string>();
@@ -165,6 +224,7 @@ namespace LiberaFx.Unity
         // After EvaluateRenderGraph: write the instances of state.
         void DispatchModel(LiberaGpuParticleResources state)
         {
+            RefreshProceduralModel();
             // Rows 0-2: effect world to Unity world. Rows 3-5: the inverse of the coordinate basis, so a
             // model keeps its own axes in Unity (the authored draw space is that basis; else identity).
             var basisInverse = Matrix4x4.identity;
@@ -217,6 +277,8 @@ namespace LiberaFx.Unity
             modelInputProperties = Array.Empty<string>();
             modelMesh = null;
             ModelDrawCount = 0;
+            proceduralModelDraw = false;
+            proceduralModelPixels = null;
         }
     }
 }

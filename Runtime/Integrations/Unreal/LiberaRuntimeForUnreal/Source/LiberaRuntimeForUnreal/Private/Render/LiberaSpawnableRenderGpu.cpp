@@ -1,6 +1,9 @@
 // GPU programs and their scopes: reading (Core's GPU payload), admission, registration and retirement.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
+#include "LiberaProceduralMaterial.h"
+#include "LiberaProceduralScope.h"
+#include "Engine/StaticMesh.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "SceneInterface.h"
@@ -200,6 +203,16 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
         entry.Sprite.TargetBlend = targetBlend;
         break;
     default:
+        // #181: a Procedural Model of the scope, drawn with its Procedural Material or white (Core checked the pair).
+        if (renderer.proceduralModel)
+        {
+            auto error = FString{};
+            entry.ProceduralModel = IdText(*renderer.proceduralModel);
+            entry.Sprite.ProceduralMaterial = procedural;
+            entry.Sprite.Material.Reset(LiberaProceduralMaterial::ResolveSprite(false, error));
+            if (!entry.Sprite.Material.IsValid()) return Fail(error);
+            break;
+        }
         // An engine model drawn by engine instancing, read like a CPU model renderer's.
         if (!renderer.model || !ReadModel(*renderer.model, definition.GpuNodeIds.IsValidIndex(gpuIndex)
                 ? definition.GpuNodeIds[gpuIndex] : FGuid{}, entry.Draw))
@@ -627,6 +640,18 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             instance.GpuSpriteMaterials.Emplace(material);
             continue;
         }
+        if (!model.ProceduralModel.IsEmpty())
+        {
+            // #181: the scope's Procedural Model as a static mesh, instanced with its material (PICD 0-3 = colour).
+            auto error = FString{};
+            auto* mesh = instance.Procedural ? instance.Procedural->GetModelMesh(model.ProceduralModel, error) : nullptr;
+            if (!mesh) return Fail(error.IsEmpty() ? TEXT("A GPU Model Renderer's Procedural Model has no scope.") : error);
+            instance.GpuSpriteMaterials.Emplace();
+            instance.GpuModels.Emplace();
+            instance.GpuModelMaterials.Emplace();
+            if (!CreateGpuProceduralModel(instance, instance.GpuModels.Num() - 1, mesh)) return false;
+            continue;
+        }
         instance.GpuSpriteMaterials.Emplace();
         auto materials = TArray<TStrongObjectPtr<UMaterialInterface>>{};
         if (!MakeModelMaterials(model.Draw, materials)) return false;
@@ -640,6 +665,26 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         instance.GpuModels.Add(MoveTemp(primitive));
         instance.GpuModelMaterials.Add(MoveTemp(materials));
     }
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& instance, int32 index, UStaticMesh* mesh)
+{
+    const auto& model = instance.Definition->GpuModels[index];
+    auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
+    auto* material = instance.GpuSpriteMaterials[index].IsValid() ? instance.GpuSpriteMaterials[index].Get()
+        : MakeSpriteMaterial(model.Sprite);
+    if (!runtime || !material) return Fail(TEXT("Could not create a GPU Procedural Model material."));
+    auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
+    auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+    primitive->Placement = model.Placement;
+    if (!primitive->CreateForCompute(Owner, mesh, overrides, runtime->GetParticleCapacity()))
+        return Fail(TEXT("Could not register a GPU Procedural Model primitive."));
+    instance.GpuModels[index] = MoveTemp(primitive);
+    instance.GpuModelMaterials[index] = {TStrongObjectPtr<UMaterialInterface>(material)};
+    instance.GpuSpriteMaterials[index].Reset(material);
+    if (instance.GpuProceduralMeshes.Num() <= index) instance.GpuProceduralMeshes.SetNum(index + 1);
+    instance.GpuProceduralMeshes[index] = mesh;
     return true;
 }
 
@@ -685,7 +730,16 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 SubmitGpuSpriteTarget(*instance, index, visible);
                 continue;
             }
-            if ((model.bSprite || model.bMetaball) && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
+            // #181: a Procedural Model whose triangles changed: its rebuilt mesh replaces the primitive.
+            if (!model.ProceduralModel.IsEmpty() && instance->Procedural)
+            {
+                auto error = FString{};
+                auto* mesh = instance->Procedural->GetModelMesh(model.ProceduralModel, error);
+                if (mesh && (!instance->GpuProceduralMeshes.IsValidIndex(index) || instance->GpuProceduralMeshes[index].Get() != mesh) &&
+                    !CreateGpuProceduralModel(*instance, index, mesh))
+                    continue;
+            }
+            if ((model.bSprite || model.bMetaball || !model.ProceduralModel.IsEmpty()) && !model.Sprite.ProceduralMaterial.IsEmpty() && instance->Procedural &&
                 instance->GpuSpriteMaterials.IsValidIndex(index) && instance->GpuSpriteMaterials[index].IsValid())
             {
                 auto* material = instance->GpuSpriteMaterials[index].Get();
@@ -725,7 +779,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 }
                 continue;
             }
-            if (!model.bSprite && instance->GpuModelMaterials.IsValidIndex(index) &&
+            if (!model.bSprite && model.ProceduralModel.IsEmpty() && instance->GpuModelMaterials.IsValidIndex(index) &&
                 !UpdateModelMaterialInputs(*instance, model.Draw, instance->GpuModelMaterials[index]))
             {
                 continue;

@@ -1,0 +1,111 @@
+// #181: a GPU Model Renderer drawing a Procedural Model: the model's mesh by procedural instancing
+// (LiberaGpuModel.hlsl), coloured by its Procedural Material's pixel program (or its texture, or white) times the
+// mesh's vertex color and the particle's Render Graph color. _LiberaPivot moves the model's pivot to the instance
+// origin (a CPU model moves it in its per-particle matrix instead).
+Shader "Libera/Procedural GPU Model"
+{
+    Properties
+    {
+        [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
+        [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
+        [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
+        _MainTex ("Generated texture", 2D) = "white" {}
+        _Emission ("Emission", Float) = 1
+        _LiberaPivot ("Pivot", Vector) = (0,0,0,0)
+        [HideInInspector] _SrcBlend ("Source blend", Float) = 5
+        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 10
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
+    }
+    SubShader
+    {
+        PackageRequirements { "com.unity.render-pipelines.universal" }
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
+        Cull [_Cull] ZWrite Off Blend [_SrcBlend] [_DstBlend]
+        Pass
+        {
+            Tags { "LightMode"="UniversalForward" }
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaGpuModelSetup
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "../LiberaGpuModel.hlsl"
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+            float _Emission;
+            float4 _LiberaPivot;
+            CBUFFER_END
+            #include "LiberaPixelProgram.hlsl"
+            #include "LiberaSceneView.hlsl"
+            int _UsePixelProgram;
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            Pixel vert(Vertex input)
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                Pixel output;
+                float3 local = input.position.xyz - _LiberaPivot.xyz;
+                output.position = TransformObjectToHClip(local);
+                output.view = TransformWorldToView(TransformObjectToWorld(local));
+                output.uv = input.uv; output.color = input.color * LiberaGpuModelCustomData(); return output;
+            }
+            half4 frag(Pixel input) : SV_Target
+            {
+                ParticleMaterialValues particle;
+                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.color=input.color;
+                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
+                particle.view=LiberaSceneView(input.position,input.view);
+                float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
+                return half4(value.rgb * _Emission, value.a);
+            }
+            ENDHLSL
+        }
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" }
+        Cull [_Cull] ZWrite Off Blend [_SrcBlend] [_DstBlend]
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaGpuModelSetup
+            #include "UnityCG.cginc"
+            #include "../LiberaGpuModel.hlsl"
+            sampler2D _MainTex;
+            float _Emission;
+            float4 _LiberaPivot;
+            #include "LiberaPixelProgram.hlsl"
+            #include "LiberaSceneView.hlsl"
+            int _UsePixelProgram;
+            struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
+            Pixel vert(Vertex input)
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                Pixel output;
+                float4 local = float4(input.position.xyz - _LiberaPivot.xyz, 1);
+                output.position=UnityObjectToClipPos(local);
+                output.view=UnityObjectToViewPos(local);
+                output.uv=input.uv; output.color=input.color*LiberaGpuModelCustomData(); return output;
+            }
+            half4 frag(Pixel input) : SV_Target
+            {
+                ParticleMaterialValues particle;
+                particle.standard=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
+                particle.color=input.color;
+                particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
+                particle.view=LiberaSceneView(input.position,input.view);
+                float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
+                return float4(value.rgb*_Emission,value.a);
+            }
+            ENDCG
+        }
+    }
+}
