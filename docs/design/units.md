@@ -106,4 +106,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
 * The Godot `LgpkBillboard` diagnostic shader sizes sprites by the draw matrix (fixture path only).
 * Unity: a shared world starts on the Unity basis until the first tick; `FieldComponents.cs` says m/s² where the value
   is host units/s².
+* Unity, manual preview time (`AdvancePreview`): the uploaded CPU sprites trail the owner by 0.05 m (3 frames at
+  1 m/s) while the simulation and Field readings use the current owner; the same at 1 and 100 units per metre, so a
+  presentation-timing question, not units. `LiberaUnitsVerification` checks spacing exactly and centres to 0.06 m.
 * Engine-mesh Point Set coordinates are #161's.

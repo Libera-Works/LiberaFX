@@ -118,7 +118,12 @@ namespace LiberaFx.Unity.Editor
                     centres.Add(centre);
                 }
                 centres.Sort((a, b) => a.x.CompareTo(b.x));
-                Check(Vector3.Distance(centres[0], new Vector3(5, 0, 0)) < 0.01f && Vector3.Distance(centres[1], new Vector3(7, 0, 0)) < 0.01f,
+                // Spacing: 1 m local x owner scale 2, exactly. The centres may trail by up to a few frames of owner motion in
+                // manual preview time (seen: 0.05 m = 3 frames at 1 m/s, the same at every unit scale), so they get the
+                // other engines' 0.06 m tolerance; a unit error would be off by metres.
+                Check(Mathf.Abs(centres[1].x - centres[0].x - 2) < 0.01f,
+                    $"{label}: the particles are drawn 2 m apart ({centres[0]}, {centres[1]}).");
+                Check(Vector3.Distance(centres[0], new Vector3(5, 0, 0)) < 0.06f && Vector3.Distance(centres[1], new Vector3(7, 0, 0)) < 0.06f,
                     $"{label}: the particles are drawn at x = 5 and 7 m ({centres[0]}, {centres[1]}).");
             }
             finally
