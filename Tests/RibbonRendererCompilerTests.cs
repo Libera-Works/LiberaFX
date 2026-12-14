@@ -88,6 +88,14 @@ public static class RibbonRendererCompilerTests
             engineDraw.GetProperty("inputs").EnumerateArray().Any(item => item.TryGetProperty("materialParameter", out var parameter) &&
                 parameter.ValueKind == JsonValueKind.Object && parameter.GetProperty("name").GetString() == "Glow"),
             "An Engine Material on the Ribbon's Material pin brings its slot, texture and parameters: " + engineDraw);
+        // #186 Loop: off by default; on, the ribbon definition says so and Core closes every strip.
+        Require(!result.GetProperty("ribbon").GetProperty("loop").GetBoolean(), "Loop must be off by default.");
+        var looped = draw with { Parameters = [Parameter("loop", "bool", true)] };
+        var loopedNodes = new[] { looped, list, position }.ToDictionary(node => node.Id);
+        var loopedDraw = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(looped, loopedNodes,
+            edges.Select(edge => edge.TargetNodeId == draw.Id ? edge with { TargetNodeId = looped.Id } : edge)
+                .ToLookup(edge => edge.TargetNodeId)), options);
+        Require(loopedDraw.GetProperty("ribbon").GetProperty("loop").GetBoolean(), "Loop must reach the ribbon definition.");
         var input = result.GetProperty("inputs").EnumerateArray().Single(item =>
             item.GetProperty("id").GetString() == "position0");
         Require(input.GetProperty("sourceNodeId").GetGuid() == position.Id &&

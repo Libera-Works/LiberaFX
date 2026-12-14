@@ -2626,6 +2626,7 @@
         "dotnet": ["--ribbon", "--cpu-particles"],
         "ctest": [
           "liberafx_ribbon_tests",
+          "liberafx_ribbon_loop_tests",
           "liberafx_ribbon_profile_tests",
           "liberafx_ribbon_topology_tests",
           "liberafx_ribbon_adapter_tests",

@@ -22,7 +22,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
-	if not check(lines.size() == 11, "Eleven GPU topology fixtures (two Custom Topologies, one placed Chain)"):
+	if not check(lines.size() == 12, "Twelve GPU topology fixtures (two Custom Topologies, a looped and a placed Chain)"):
 		return
 	var camera := Camera3D.new()
 	root.add_child(camera)
@@ -80,6 +80,8 @@ func run() -> void:
 		if not check(players[i].get_gpu_error() == "", name + " has no GPU error: " + players[i].get_gpu_error()):
 			return
 		var shown: int = mini(built, points.size() / 12)
+		if name == "gpu-chain-loop" and not check_loop(points, shown, name):
+			return
 		var mean := Vector3.ZERO
 		for p in shown:
 			mean += Vector3(points[p * 12], points[p * 12 + 1], points[p * 12 + 2]) / maxi(shown, 1)
@@ -92,6 +94,28 @@ func run() -> void:
 			return
 	print("PASS: Godot builds every GPU topology rule like Unreal")
 	quit(0)
+
+
+# #186: the Loop closes every strip of three or more points: bit 31 on its first index marks it, and its last point is
+# the seam, the first point again with U at the loop length (1, Stretch). Same check as Unreal and Unity.
+func check_loop(points: PackedFloat32Array, shown: int, name: String) -> bool:
+	var bits := points.to_byte_array()
+	var closed := 0
+	for p in shown:
+		var first_bits := bits.decode_u32((p * 12 + 10) * 4)
+		var first := first_bits & 0x7fffffff
+		var last := bits.decode_u32((p * 12 + 11) * 4)
+		if first != p or (first_bits & 0x80000000) == 0 or last >= shown:
+			continue
+		closed += 1
+		var same := true
+		for lane in 4:
+			same = same and points[last * 12 + lane] == points[p * 12 + lane]
+		if not check(same and absf(points[last * 12 + 8] - 1.0) < 1e-4,
+				name + " closes strip %d at its seam %d (u %f)" % [p, last, points[last * 12 + 8]]):
+			return false
+	print("OBS: ", name, " closed strips seen: ", closed)
+	return check(closed >= 1, name + " closes its strips")
 
 
 func check(condition: bool, message: String) -> bool:

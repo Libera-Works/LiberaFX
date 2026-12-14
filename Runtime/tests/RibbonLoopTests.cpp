@@ -3,6 +3,7 @@
 #include "liberafx/LbRibbonUv.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 #include "../Core/LbRibbonTopologyInternal.h"
+#include "TopologyComputeEmulator.h"
 #include "TestCheck.h"
 #include <array>
 #include <cmath>
@@ -270,6 +271,72 @@ void topologyRingStrip()
     libera_ribbon_topology_destroy(topology);
 }
 
+// GPU vs CPU: the gpu-topology Build kernel (GpuTopology.lsl through the C++ shim) with the Loop bit closes a Chain of
+// six particles on a hexagon exactly as the CPU generator closes the same points: one more point (the seam, the first
+// point again, bit 31 on the first index), one more segment, and the same U at every point, in every UV mode.
+void gpuBuildParity()
+{
+    using namespace lfx_topology_lsl;
+    constexpr auto count = 6u;
+    auto ring = std::array<LiberaRibbonPoint, count>{};
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto angle = index * 2.0 * 3.14159265358979 / count + 0.3 * (index % 2); // uneven sides
+        ring[index] = {static_cast<float>(2 * std::cos(angle)), static_cast<float>(0.25 * index),
+            static_cast<float>(2 * std::sin(angle)), 0.4f, 1, 1, 1, 1};
+    }
+    const float uvs[3][4] = {{0, 0, 0, 0}, {1.5f, 0, 0, 0}, {1, 2, 0.25f, 0.25f}};
+    const std::uint32_t modes[3] = {LIBERA_RIBBON_UV_STRETCH, LIBERA_RIBBON_UV_TILE, LIBERA_RIBBON_UV_THREE_SLICE_LENGTH};
+    for (auto variant = 0u; variant < 3u; ++variant)
+    {
+        for (const auto loop : {false, true})
+        {
+            auto c = Context{};
+            c.Capacity = 64;
+            c.Rule = 0; // Chain
+            c.PointCapacity = c.SegmentCapacity = 64;
+            c.Planes = 1u | (loop ? 256u : 0u);
+            c.UvMode = modes[variant];
+            c.Uv = float4(uvs[variant][0], uvs[variant][1], uvs[variant][2], uvs[variant][3]);
+            c.Tint = float4(1, 1, 1, 1);
+            c.Particles.assign(c.Capacity, LiberaTopologyParticle{});
+            for (auto index = 0u; index < count; ++index)
+            {
+                auto& p = c.Particles[index];
+                p.positionAge = float4(float3(ring[index].x, ring[index].y, ring[index].z), 10.0 - index); // younger later
+                p.sizeRotation = float4(ring[index].width, ring[index].width, 0, 0);
+                p.color = float4(1, 1, 1, 1);
+                p.seedAlive = uint4(index, 1, 0, 0);
+            }
+            c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
+            c.Points.assign(c.PointCapacity * 3, float4{});
+            c.Segments.assign(c.SegmentCapacity, 0);
+            c.Counters.assign(16, 0);
+            g = &c;
+            for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+            g = nullptr;
+            const auto stored = loop ? count + 1 : count;
+            LIBERAFX_CHECK(c.Counters[0] == stored && c.Counters[1] == stored - 1);
+            const auto strip = c.Points[2];
+            LIBERAFX_CHECK((asuint(strip.z) & 0x7fffffffu) == 0 && ((asuint(strip.z) >> 31) != 0) == loop);
+            LIBERAFX_CHECK(asuint(strip.w) == stored - 1);
+            for (auto segment = 0u; segment + 1 < stored; ++segment) LIBERAFX_CHECK(c.Segments[segment] == segment);
+            auto options = liberafx::ribbon::gpuUvOptions(modes[variant], uvs[variant]);
+            options.upY = 1;
+            const auto cpu = generate(ring.data(), count, options, 0, loop ? LIBERA_RIBBON_STRIP_CLOSED : 0u);
+            LIBERAFX_CHECK(cpu.result == LIBERA_OK && cpu.counts.vertices == stored * 2);
+            for (auto index = 0u; index < stored; ++index)
+            {
+                // Each GPU point against the CPU ring of the same place (the seam is the first point again).
+                const auto& gpu = c.Points[index * 3];
+                const auto& source = ring[index % count];
+                LIBERAFX_CHECK(gpu.x == source.x && gpu.y == source.y && gpu.z == source.z && gpu.w == source.width);
+                LIBERAFX_CHECK(near(c.Points[index * 3 + 2].x, cpu.vertices[index * 2].u));
+            }
+        }
+    }
+}
+
 }
 
 int main()
@@ -280,5 +347,6 @@ int main()
     ribbon_loop_tests::topologyLoop();
     ribbon_loop_tests::adapterLoop();
     ribbon_loop_tests::topologyRingStrip();
+    ribbon_loop_tests::gpuBuildParity();
     return 0;
 }

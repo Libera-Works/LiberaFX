@@ -56,7 +56,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     };
     const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
                             TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered"),
-                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-placed")};
+                            TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-loop"), TEXT("gpu-chain-placed")};
     constexpr auto count = int32(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -152,6 +152,28 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("%s points are finite with nonnegative widths"), names[i]), finite);
         TestTrue(FString::Printf(TEXT("%s u and the taper run along the strips"), names[i]), inStrip);
         for (auto p = 0; p < shown; ++p) means[i] += FVector3f(points[p * 3]) / float(FMath::Max(shown, 1));
+        if (FCString::Strcmp(names[i], TEXT("gpu-chain-loop")) == 0)
+        {
+            // #186: the Loop closes every strip of three or more points: bit 31 on its first index marks it, and its last
+            // point is the seam, the first point again with U at the loop length (1, Stretch). Same check as Unity and Godot.
+            const auto bits = [](float value) {
+                uint32 result = 0;
+                FMemory::Memcpy(&result, &value, sizeof result);
+                return result;
+            };
+            auto closed = 0;
+            for (auto p = 0; p < shown; ++p)
+            {
+                const auto firstBits = bits(points[p * 3 + 2].Z);
+                const auto last = bits(points[p * 3 + 2].W);
+                if ((firstBits & 0x7fffffffu) != uint32(p) || (firstBits & 0x80000000u) == 0 || last >= uint32(shown)) continue;
+                ++closed;
+                TestTrue(FString::Printf(TEXT("gpu-chain-loop closes strip %d at its seam %u (u %f)"), p, last, points[last * 3 + 2].X),
+                    points[last * 3] == points[p * 3] && FMath::Abs(points[last * 3 + 2].X - 1) < 1e-4f);
+            }
+            AddInfo(FString::Printf(TEXT("gpu-chain-loop closed strips seen: %d"), closed));
+            TestTrue(TEXT("gpu-chain-loop closes its strips"), closed >= 1);
+        }
     }
     const auto offset = means[count - 1] - means[1];
     AddInfo(FString::Printf(TEXT("gpu-chain-placed - gpu-chain mean point: %s"), *offset.ToString()));

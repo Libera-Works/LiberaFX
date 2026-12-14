@@ -318,6 +318,16 @@ public static partial class TopologyLayerTests
     }
 
     // GPU particles drawn as `rule` -> Filter(maxLength) -> Output.
+    // #186: every Ribbon renderer card of the graph (at the root or in a particle) with Loop on.
+    internal static GraphSnapshot Looped(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot Loop(GraphNodeSnapshot node) => RibbonRendererSchema.Is(node.Kind)
+            ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != "loop"),
+                new NodeParameterSnapshot("loop", "bool", JsonSerializer.SerializeToElement(true))] }
+            : node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(Loop).ToArray() } } : node;
+        return graph with { Nodes = graph.Nodes.Select(Loop).ToArray() };
+    }
+
     private static GraphSnapshot GpuFiltered(GraphNodeSnapshot rule, double maxLength)
     {
         var graph = GpuParticles(rule);
@@ -481,6 +491,10 @@ public static partial class TopologyLayerTests
         var gpu = IntoParticle(GpuParticles(trail), TopologyLayer.IsGpuParticleProducer);
         Require(GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("rule").GetString() == "trail",
             "A GPU particle's own Trail reaches its program.");
+        // #186: Loop is off unless set, and reaches the GPU topology draw when on.
+        Require(!GpuTopologyDraws(gpu, out _).EnumerateArray().Single().TryGetProperty("loop", out _) &&
+            GpuTopologyDraws(Looped(gpu), out _).EnumerateArray().Single().GetProperty("loop").GetBoolean(),
+            "The GPU Ribbon Renderer's Loop reaches its topology draw.");
 
         // Workspace: the Flow card opens it; the canvas never shows the container.
         var history = new UndoRedoManager();
@@ -541,6 +555,8 @@ public static partial class TopologyLayerTests
                      ("gpu-filtered", GpuFiltered(Node(TopologyLayer.ChainKind), 0.5)),
                      ("gpu-custom", GpuParticles(Custom())),
                      ("gpu-custom-nearest", GpuParticles(Custom(NearestRule(1000, "older")))),
+                     // #186: a small Chain whose GPU Ribbon Renderer has Loop on (every strip of 3+ points closes).
+                     ("gpu-chain-loop", Looped(GpuParticles(chain, 32))),
                      ("gpu-chain-placed", PlacedTopology(GpuParticles(chain))) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));

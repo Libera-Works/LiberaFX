@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 var lines = File.ReadAllLines(Path.Combine(directory, "gpu-topology.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(lines.Length == 11, "Eleven GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies and the placed Chain).");
+                Require(lines.Length == 12, "Twelve GPU topology fixtures (Trail, Chain, Radial, the restored rules, two Custom Topologies, the looped and the placed Chain).");
                 var camera = new GameObject("GPU topology camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
@@ -101,6 +101,7 @@ namespace LiberaFx.Unity.Editor
                         Require(along.x >= -1e-4f && along.y >= -1e-4f && along.y <= 1 + 1e-4f, names[i] + " u and the taper run along the strips.");
                     }
                     var shown = (int)Math.Min(built, (uint)(points.Length / 3));
+                    if (names[i] == "gpu-chain-loop") report += CheckLoop(points, shown, names[i]);
                     for (var p = 0; p < shown; ++p) means[i] += (Vector3)points[p * 3] / Math.Max(shown, 1);
                 }
                 var chain = Array.IndexOf(names, "gpu-chain");
@@ -116,6 +117,24 @@ namespace LiberaFx.Unity.Editor
                 Finish(null);
             }
             catch (Exception error) { Finish(error); }
+        }
+
+        // #186: the Loop closes every strip of three or more points: bit 31 on its first index marks it, and its last point
+        // is the seam, the first point again with U at the loop length (1, Stretch). Same check as Unreal and Godot.
+        static string CheckLoop(Vector4[] points, int shown, string name)
+        {
+            var closed = 0;
+            for (var p = 0; p < shown; ++p)
+            {
+                var firstBits = (uint)BitConverter.SingleToInt32Bits(points[p * 3 + 2].z);
+                var last = (uint)BitConverter.SingleToInt32Bits(points[p * 3 + 2].w);
+                if ((firstBits & 0x7fffffffu) != p || (firstBits & 0x80000000u) == 0 || last >= shown) continue;
+                ++closed;
+                Require(points[last * 3] == points[p * 3] && Math.Abs(points[last * 3 + 2].x - 1) < 1e-4f,
+                    $"{name} closes strip {p} at its seam {last} (u {points[last * 3 + 2].x}).");
+            }
+            Require(closed >= 1, name + " closes its strips.");
+            return $"{name}: closed strips seen {closed}\n";
         }
 
         static void Set(object target, string name, object value) =>
