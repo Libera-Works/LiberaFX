@@ -31,6 +31,33 @@ internal static class SpawnablePackageBinaryTests
         godotGpu.CreateNode(new("GpuParticle"));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-gpu.lfxp"),
             Verify(SpawnableGroupPackage.Compile(godotGpu.CreateSnapshot())));
+        // Unity's LiberaFxSpawnableGpuIntegrationVerification: one root GPU particle that lives until RequestNaturalEnd
+        // (AutoDestroyWhenIdle off), its node id, and the same particle with AutoDestroyWhenIdle on and initial-burst-only
+        // emission, which Unity rejects: nothing keeps it alive, so it would idle at once (continuous emission keeps a
+        // root alive and is accepted). One node id, so one Unity GPU binding serves both.
+        var rootGpu = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var rootGpuNode = rootGpu.CreateNode(new("GpuParticle"));
+        foreach (var autoDestroy in new[] { false, true })
+        {
+            rootGpu.AutoDestroyWhenIdle = autoDestroy;
+            var rootGpuSnapshot = rootGpu.CreateSnapshot();
+            if (autoDestroy)
+                rootGpuSnapshot = rootGpuSnapshot with { Nodes = rootGpuSnapshot.Nodes.Select(node =>
+                    node.Id != rootGpuNode.Id ? node : node with { ChildGraph = node.ChildGraph! with {
+                        Nodes = node.ChildGraph.Nodes.Select(stage => !ParticleEmission.IsStage(stage.Kind) ? stage :
+                            stage with { ChildGraph = stage.ChildGraph! with { Nodes = stage.ChildGraph.Nodes.Select(n =>
+                                n.Kind.Value == "EmitterRate"
+                                    ? n with { Parameters = [new("rate", "float", JsonSerializer.SerializeToElement(0d))] }
+                                    : n).ToArray() } }).ToArray() } }).ToArray() };
+            var rootGpuPackage = SpawnableGroupPackage.Compile(rootGpuSnapshot);
+            Require(rootGpuPackage.AutoDestroyWhenIdle == autoDestroy && rootGpuPackage.Templates.Count == 0 &&
+                rootGpuPackage.DynamicEmissionKeepAlive == !autoDestroy &&
+                rootGpuPackage.RootGpuContainers.Select(node => node.Id).SequenceEqual([rootGpuNode.Id]),
+                "The root GPU fixture must hold exactly its one root GPU particle.");
+            File.WriteAllBytes(Path.ChangeExtension(outputPath, autoDestroy ? ".root-gpu-autoidle.lfxp" : ".root-gpu.lfxp"),
+                Verify(rootGpuPackage));
+            if (!autoDestroy) File.WriteAllText(Path.ChangeExtension(outputPath, ".root-gpu.node.txt"), rootGpuNode.Id.ToString());
+        }
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-flow-map.lfxp"), Verify(CreateGodotFlowMapFixture()));
         var batchVariants = new List<(string Name, SpawnableGroupPackage Package)>();
         var adapter = CreateAdapterFixture(includeGpu: false, batchVariants: batchVariants);
@@ -476,8 +503,10 @@ internal static class SpawnablePackageBinaryTests
     private static (SpawnableGroupPackage Package, byte[] Identities) CreateGpuSpawnableFixture(
         bool includeDrawMatrix = false)
     {
-        // The Godot scope smoke keeps its controller after the child retires, so that fixture never auto-destroys.
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = !includeDrawMatrix };
+        // Neither fixture auto-destroys: the Godot scope smoke keeps its controller after the child retires, and with
+        // AutoDestroyWhenIdle a root that only spawns a GPU child counts as idle at once and ends that child in the
+        // frame it spawned (Unity's LiberaFxSpawnableGpuIntegrationVerification inspects the live child scope).
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
         var onStart = graph.CreateNode(new("OnStart"));
         var spawnable = graph.CreateNode(GraphNodeKind.SpawnableGroup);
         Require(graph.TryConnectNodes(onStart, spawnable, out _, "spawn", "then") &&

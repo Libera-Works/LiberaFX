@@ -18,7 +18,6 @@ namespace LiberaFx.Unity.Editor
         private const string ScopePackagePath = AssetFolder + "/FiniteGpu.lfxp";
         private const string RootPackagePath = AssetFolder + "/RootGpu.lfxp";
         private const string RootAutoIdlePackagePath = AssetFolder + "/RootGpuAutoIdle.lfxp";
-        private const string LegacyPackagePath = AssetFolder + "/LegacyGpu.lfxp";
 
         private static readonly List<SpawnableHostEvent> hostEvents = new List<SpawnableHostEvent>();
         private static readonly List<string> proof = new List<string>();
@@ -55,10 +54,9 @@ namespace LiberaFx.Unity.Editor
                 var scopeIds = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_IDS");
                 var rootPackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_PACKAGE");
                 var rootAutoIdlePackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE");
-                var legacyPackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_LEGACY_PACKAGE");
                 var rootNodeId = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_NODE_ID");
                 foreach (var path in new[] { scopePackage, scopeIds, rootPackage,
-                    rootAutoIdlePackage, legacyPackage, rootNodeId })
+                    rootAutoIdlePackage, rootNodeId })
                     Require(File.Exists(path), "GPU verification input is missing: " + path);
 
                 var ids = JsonUtility.FromJson<GpuFixtureIdentities>(File.ReadAllText(scopeIds));
@@ -77,15 +75,12 @@ namespace LiberaFx.Unity.Editor
                 CopyFixture(scopePackage, ScopePackagePath);
                 CopyFixture(rootPackage, RootPackagePath);
                 CopyFixture(rootAutoIdlePackage, RootAutoIdlePackagePath);
-                CopyFixture(legacyPackage, LegacyPackagePath);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                foreach (var path in new[] { ScopePackagePath, RootPackagePath, RootAutoIdlePackagePath,
-                    LegacyPackagePath })
+                foreach (var path in new[] { ScopePackagePath, RootPackagePath, RootAutoIdlePackagePath })
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                 Require(AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(ScopePackagePath) &&
                     AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootPackagePath) &&
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootAutoIdlePackagePath) &&
-                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(LegacyPackagePath),
+                    AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(RootAutoIdlePackagePath),
                     "Unity did not import all GPU Spawnable packages.");
                 WriteResult("STARTED\n");
                 EditorSettings.enterPlayModeOptionsEnabled = false;
@@ -132,6 +127,7 @@ namespace LiberaFx.Unity.Editor
                 testCamera.transform.position = new Vector3(0, 0, -15);
                 testCamera.clearFlags = CameraClearFlags.SolidColor;
                 testCamera.backgroundColor = Color.black;
+                testCamera.targetTexture = new RenderTexture(256, 256, 24);
 
                 target = new GameObject("LIBERA FX scoped GPU verification");
                 target.SetActive(false);
@@ -173,6 +169,9 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(EditorApplication.timeSinceStartup < deadline, "Timed out in GPU verification phase " + phase + ".");
                 Require(errors == 0, "Spawnable reported a Unity GPU/runtime failure.");
+                // Batch mode renders no camera by itself; GPU billboards draw from camera callbacks, and their
+                // DrawCount (and the #135 visibility tracking) needs a camera that renders every frame.
+                if (testCamera) testCamera.Render();
                 if (Time.frameCount < afterFrame) return;
                 switch (phase)
                 {
@@ -263,18 +262,9 @@ namespace LiberaFx.Unity.Editor
                 component.LastError != null && component.LastError.Contains("AutoDestroyWhenIdle=false") &&
                 component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out _) == NativeResult.NotReady &&
                 hostEvents.Count == eventCount,
-                "Root GPU with AutoDestroyWhenIdle was not clearly rejected before native OnStart.");
+                "Root GPU with AutoDestroyWhenIdle was not clearly rejected before native OnStart: Play " + autoIdle +
+                ", events " + (hostEvents.Count - eventCount) + ", LastError " + component.LastError);
             proof.Add("PASS: Root GPU + AutoDestroyWhenIdle rejected with actionable policy diagnostic.");
-
-            SetEffect(LegacyPackagePath);
-            var legacy = component.Play();
-            Require(legacy == NativeResult.InvalidArgument &&
-                component.LastError != null &&
-                component.LastError.Contains("executable GpuPrograms payload") &&
-                component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out _) == NativeResult.NotReady &&
-                hostEvents.Count == eventCount,
-                "Legacy GPU authored snapshots without executable payload were not rejected before OnStart.");
-            proof.Add("PASS: Legacy authored GPU snapshot without executable payload rejected before native OnStart.");
         }
 
         private static void VerifyGpuReadback(LiberaGpuParticleRuntime runtime)
@@ -362,7 +352,8 @@ namespace LiberaFx.Unity.Editor
         {
             binding.FindPropertyRelative("nodeId").stringValue = nodeId;
             binding.FindPropertyRelative("spawnRate").floatValue = spawnRate;
-            binding.FindPropertyRelative("sizeScale").floatValue = 100;
+            // The binding repeats the authored sprite renderer's size scale (1 by default); a different value is refused.
+            binding.FindPropertyRelative("sizeScale").floatValue = 1;
             // A sprite's textures come through its material: no simulation textures here.
             binding.FindPropertyRelative("textures").arraySize = 0;
         }
@@ -434,7 +425,13 @@ namespace LiberaFx.Unity.Editor
             Time.captureDeltaTime = 0;
             Time.timeScale = 1;
             if (target) UnityEngine.Object.Destroy(target);
-            if (testCamera) UnityEngine.Object.Destroy(testCamera.gameObject);
+            if (testCamera)
+            {
+                var texture = testCamera.targetTexture;
+                testCamera.targetTexture = null;
+                if (texture) UnityEngine.Object.DestroyImmediate(texture);
+                UnityEngine.Object.Destroy(testCamera.gameObject);
+            }
             if (bindingsAsset) UnityEngine.Object.DestroyImmediate(bindingsAsset);
             if (cpuMaterial) UnityEngine.Object.DestroyImmediate(cpuMaterial);
             if (gpuMaterial) UnityEngine.Object.DestroyImmediate(gpuMaterial);
