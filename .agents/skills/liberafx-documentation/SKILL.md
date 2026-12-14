@@ -13,6 +13,14 @@ description: Write or review LIBERA FX user documentation, versioned GitHub Page
 - Organize public navigation by reader task: start, create, integrate, reference, help. Keep `docs/site/_data/navigation.json` as the reviewed bilingual page allowlist; use `Tools/Stage-Documentation.py` to stage it. Preserve existing URLs and heading anchors when reorganizing.
 - Keep beginner tutorials separate from SDK internals and historical migration notes. Name the documented release in the shared layout, review both languages, and caption screenshots with the relevant controls and expected result. Verify rendered local links, anchors and the generated search indexes (`search.json`, `ja/search.json`; see `liberafx-docs-sync`) with `Tools/Test-RenderedDocumentation.py`.
 
+## How LIBERA FX describes itself (decided with the user 2026-12-14, #198)
+
+- **Position:** LIBERA FX is a standalone authoring tool (DCC) for real-time VFX, independent of any game engine. Effects are built as node graphs, not for one engine.
+- **Engines:** the Unreal Engine, Unity and Godot plugins are the runtime's official **reference implementations**. Users can use them as they are, write their own plugin on the same runtime, or integrate another engine ([custom-engine](../../../docs/site/custom-engine.md)). Do not write "a tool for Unity/Unreal/Godot" or call the engines the product's target; say "plays in", "runtime plugins", "reference implementations".
+- **Promise:** an effect means the same in every engine and is drawn with that engine's own materials and lighting; you see it as it looks in the engine while you work.
+- **Lead with the value, not a feature list.** In an opening sentence or summary, say what the reader gets. Leave names a newcomer cannot know yet (Point Set, World Field, Topology, Render Graph …) to the cards and topic pages that explain them.
+- The pillars (Attribute, Field, Topology, Constraint, geometry, drawing) are parts you connect; when describing what something can do, prefer "connect these to get that" over listing nodes.
+
 ## Versioned release notes
 
 For every release/prerelease, write dedicated English and Japanese notes under
