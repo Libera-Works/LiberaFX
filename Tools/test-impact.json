@@ -119,6 +119,7 @@
       ]
     },
     "packaging-verify": {
+      "parallel": true,
       "tier": "L2",
       "title": "SDK export and packaging verification (Core, Unity binary, Godot source, Unreal source + dry-run); no engine launch",
       "steps": [
@@ -126,6 +127,7 @@
       ]
     },
     "unreal": {
+      "parallel": true,
       "tier": "L3",
       "engine": "Unreal",
       "title": "Unreal plugin build and Libera automation against the fixtures",
@@ -141,6 +143,7 @@
       ]
     },
     "godot": {
+      "parallel": true,
       "tier": "L3",
       "engine": "Godot",
       "title": "Godot GDExtension build, GPU canonical comparison and the fixture smokes",
@@ -153,6 +156,7 @@
       ]
     },
     "unity": {
+      "parallel": true,
       "tier": "L3",
       "engine": "Unity",
       "title": "Unity package staging and the batchmode verifications",

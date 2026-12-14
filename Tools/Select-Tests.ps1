@@ -657,19 +657,20 @@ function ConvertTo-PwshLiteral($Value) {
     "'" + ([string]$Value -replace "'", "''") + "'"
 }
 
-# Engine suites of one tier that run side by side: each engine has its own lock (Tools/EngineLock.psm1).
-function Get-ParallelEngineSuites([string] $Tier) {
+# Suites marked "parallel" in test-impact.json (each engine, packaging) run side by side after every other suite:
+# each engine has its own lock (Tools/EngineLock.psm1) and they need nothing from each other. Fewer than two: no
+# group, they run in tier order as before. -SerialEngines turns this off.
+function Get-ParallelSuites {
     if ($SerialEngines -or $OnlySuite) { return @() }
-    @($selected | Where-Object {
-        $map.suites.$_.tier -eq $Tier -and $map.suites.$_.engine -and $willRun[$_] -and -not $skipReason.ContainsKey($_)
-    })
+    $group = @($selected | Where-Object { $map.suites.$_.parallel -and $willRun[$_] -and -not $skipReason.ContainsKey($_) })
+    if ($group.Count -lt 2) { return @() }
+    $group
 }
 
-# Runs each engine suite in a child Select-Tests (-OnlySuite) after doing their shared setup here once, so
+# Runs each suite of the group in a child Select-Tests (-OnlySuite) after doing their shared setup here once, so
 # two children never build the same native folder. Returns $false when a suite failed.
-function Invoke-ParallelEngineSuites([string[]] $Group) {
+function Invoke-ParallelSuites([string[]] $Group) {
     foreach ($suite in $Group) {
-        $parallelDone[$suite] = $true
         $setups = @($map.suites.$suite.setup | Where-Object { $_ })
         # Runners that get {bin} build the test binary when it is missing: build it once here instead.
         if (($map.suites.$suite.steps | ConvertTo-Json -Depth 6) -match '\{bin\}' -and $map.setup.'dotnet-bin') { $setups = @('dotnet-bin') + $setups }
@@ -697,7 +698,7 @@ function Invoke-ParallelEngineSuites([string[]] $Group) {
     $pwshPath = (Get-Process -Id $PID).Path
     $children = foreach ($suite in $Group) {
         $command = "& $(ConvertTo-PwshLiteral $scriptPath) $($common -join ' ') -Run -IncludeEngines -SkipSetup -OnlySuite '$suite'" +
-            " -Engines '$($map.suites.$suite.engine)' -Fixtures $(ConvertTo-PwshLiteral $values.fixtures) -WorkRoot $(ConvertTo-PwshLiteral $values.work)"
+            " -Engines '$(if ($map.suites.$suite.engine) { $map.suites.$suite.engine } else { 'None' })' -Fixtures $(ConvertTo-PwshLiteral $values.fixtures) -WorkRoot $(ConvertTo-PwshLiteral $values.work)"
         $log = Join-Path $logs "$suite.log"
         Write-Host "==> [$suite] $($map.suites.$suite.title) (in parallel; log $log)" -ForegroundColor Cyan
         $process = Start-Process -FilePath $pwshPath -ArgumentList @('-NoProfile', '-Command', $command) -WorkingDirectory $repository `
@@ -787,17 +788,14 @@ foreach ($lock in $buildLocks) { Enter-EngineLock -Engine $lock -Purpose "Select
 $failed = $false
 $runStarted = Get-Date
 $runWatch = [Diagnostics.Stopwatch]::StartNew()
-$parallelDone = @{}
+$parallelGroup = @(Get-ParallelSuites)
+if ($parallelGroup.Count) { Write-Host "Running side by side at the end: $($parallelGroup -join ', ')" -ForegroundColor White }
 :tiers foreach ($tier in $tierOrder) {
     foreach ($suite in @($selected | Where-Object { $map.suites.$_.tier -eq $tier })) {
         $definition = $map.suites.$suite
         if ($skipReason.ContainsKey($suite)) { Skip-Suite $suite $skipReason[$suite]; continue }
-        if ($parallelDone[$suite]) { continue }
-        $engineGroup = @(Get-ParallelEngineSuites $tier)
-        if ($engineGroup.Count -ge 2 -and $engineGroup -contains $suite) {
-            if (-not (Invoke-ParallelEngineSuites $engineGroup)) { $failed = $true; break tiers }
-            continue
-        }
+        # Suites marked "parallel" (the engines, packaging) start together once everything else has run.
+        if ($parallelGroup -contains $suite) { continue }
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $lockLog = Start-LockWaitLog $suite
         Write-Host "==> [$suite] $($definition.title)" -ForegroundColor Cyan
@@ -828,6 +826,10 @@ $parallelDone = @{}
             break tiers
         }
     }
+}
+
+if (-not $failed -and $parallelGroup.Count) {
+    if (-not (Invoke-ParallelSuites $parallelGroup)) { $failed = $true }
 }
 
 foreach ($lock in $buildLocks) { Exit-EngineLock -Engine $lock }
