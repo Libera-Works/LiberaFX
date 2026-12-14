@@ -60,17 +60,28 @@ struct Reduced final
     int quadrant = 0;
 };
 
+// floor of a float in int range, exactly (the same value as std::floor, without the library call).
+auto floorToInt(float v) noexcept -> int
+{
+    auto i = static_cast<int>(v);
+    if (static_cast<float>(i) > v) --i;
+    return i;
+}
+
 auto reduce(float x) noexcept -> Reduced
 {
-    // Each pass shrinks |x| by 2^-23 or more: six reach the reduction range from any finite float.
-    for (auto pass = 0; pass < 6; ++pass)
+    if (x > reductionLimit || x < -reductionLimit)
     {
-        if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
+        // Each pass shrinks |x| by 2^-23 or more: six reach the reduction range from any finite float.
+        for (auto pass = 0; pass < 6; ++pass)
+        {
+            if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
+        }
     }
-    const auto n = std::floor(x * twoOverPi + 0.5f);
+    const auto k = floorToInt(x * twoOverPi + 0.5f);
+    const auto n = static_cast<float>(k);
     const auto r = (x - n * halfPi1) - n * halfPi2;
-    const auto q = n - 4.0f * std::floor(n * 0.25f);
-    return {r, static_cast<int>(q)};
+    return {r, k & 3};
 }
 
 auto kernelSin(float r) noexcept -> float
@@ -96,11 +107,12 @@ auto scale(float value, int n) noexcept -> float
 
 auto expKernel(float x) noexcept -> float
 {
-    const auto n = std::floor(x * log2e + 0.5f);
+    const auto k = floorToInt(x * log2e + 0.5f);
+    const auto n = static_cast<float>(k);
     const auto r = (x - n * ln2High) - n * ln2Low;
     const auto p = (1.0f + r) + (r * r) * (4.999920177e-01f +
         r * (1.666713329e-01f + r * (4.189449810e-02f + r * 8.312040658e-03f)));
-    return scale(p, static_cast<int>(n));
+    return scale(p, k);
 }
 
 // Natural log of a finite x > 0.
@@ -145,31 +157,27 @@ auto atanUnit(float t) noexcept -> float
 
 using namespace fast_math_detail;
 
+// Quadrants select without branches (random angles would mispredict a switch): the same values as
+// q 0: s, 1: c, 2: -s, 3: -c for sine and q 0: c, 1: -s, 2: -c, 3: s for cosine.
 auto sin(float x) noexcept -> float
 {
     if (!finite(x)) return quietNaN;
     if (x == 0.0f) return x;
     const auto reduced = reduce(x);
-    switch (reduced.quadrant)
-    {
-    case 0: return kernelSin(reduced.r);
-    case 1: return kernelCos(reduced.r);
-    case 2: return -kernelSin(reduced.r);
-    default: return -kernelCos(reduced.r);
-    }
+    const auto s = kernelSin(reduced.r);
+    const auto c = kernelCos(reduced.r);
+    const auto value = (reduced.quadrant & 1) ? c : s;
+    return (reduced.quadrant & 2) ? -value : value;
 }
 
 auto cos(float x) noexcept -> float
 {
     if (!finite(x)) return quietNaN;
     const auto reduced = reduce(x);
-    switch (reduced.quadrant)
-    {
-    case 0: return kernelCos(reduced.r);
-    case 1: return -kernelSin(reduced.r);
-    case 2: return -kernelCos(reduced.r);
-    default: return kernelSin(reduced.r);
-    }
+    const auto s = kernelSin(reduced.r);
+    const auto c = kernelCos(reduced.r);
+    const auto value = (reduced.quadrant & 1) ? s : c;
+    return ((reduced.quadrant + 1) & 2) ? -value : value;
 }
 
 auto tan(float x) noexcept -> float

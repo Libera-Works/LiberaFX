@@ -2,6 +2,7 @@
 
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbFormatVersions.h"
+#include "liberafx/LbVmOperations.generated.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
 #include "liberafx/gpu/LbGpuVerificationEvents.h"
 #include <algorithm>
@@ -82,7 +83,7 @@ struct TypedProgramWriter final {
             map.insert(map.end(), {0xff, 0xff, 0, 0});
             if (node.kind == 3)
             {
-                put(code, 109u | (2u << 24)); // CallSignal node, type
+                put(code, static_cast<std::uint32_t>(vm::LbVmOp::CallSignal) | (2u << 24)); // CallSignal node, type
                 put(code, index);
                 put(code, node.type);
                 continue;
@@ -90,14 +91,14 @@ struct TypedProgramWriter final {
             valueWords = (valueWords + 3) / 4 * 4;
             if (node.kind == 2)
             {
-                put(code, 108u | (3u << 24)); // CallParameter node, type, dst
+                put(code, static_cast<std::uint32_t>(vm::LbVmOp::CallParameter) | (3u << 24)); // CallParameter node, type, dst
                 put(code, index);
                 put(code, node.type);
                 put(code, valueWords);
             }
             else
             {
-                put(code, 71u | (2u << 24)); // MoveF1 dst, constant
+                put(code, static_cast<std::uint32_t>(vm::LbVmOp::MoveF1) | (2u << 24)); // MoveF1 dst, constant
                 put(code, valueWords);
                 put(code, 0x80000000u | constantWords);
                 auto bits = std::uint32_t{};

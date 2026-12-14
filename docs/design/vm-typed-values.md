@@ -968,3 +968,81 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     1/60 f frames at one Fluid 3D substep like before.
   - Open: no GPU far-origin placement test (GPU bounds are world-wide). A world-anchored system in an effect whose O is
     far computes its draw placement as `p - O` in float, so it is as coarse as world coordinates there.
+- 2026-12-15: stage 6 (scoped, with the user via the coordinator) and the Fast math request. The rest of the original
+  stage 6 (word-major typed registers, the 32-byte GPU instruction, the declared particle layout and layout-driven
+  readers) moved to its own issue, #225.
+  - **GPU math.** `Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl` holds float-only, fixed-order sin, cos, tan, exp,
+    exp2, log, log2, pow, atan, atan2, asin and acos, plus vector helpers. Every `.lsl` calls them instead of the
+    hardware functions: 14 modules import the file. The GPU interpreter's Sin and Cos run per lane. Results no longer
+    depend on the GPU vendor's transcendental approximations. The C# twin is `Gpu/LiberaGpu.Core/GpuShaderMath.cs`;
+    `GpuMath` Exp/Log/Pow/Ease use it.
+  - **Tolerance (accurate GPU functions against Core's double-evaluated `LbDeterministicMath`), measured by
+    `liberafx_gpu_math_parity_tests`.** The `.lsl` is compiled as C++, with float literals suffixed at configure
+    time. Error is measured relative to max(|expected|, 1):
+
+    | Function | Measured error | Bound |
+    |---|---|---|
+    | sin, cos | 6e-8 | 4e-7 |
+    | tan | 2.4e-7 | 1e-6 |
+    | exp, log, atan, atan2 | 1.2e-7 | 4e-7 |
+    | asin, acos | 2.4e-7 | 4e-7 |
+    | pow | 2.1e-6 (x^2.5); 8.5e-6 (1.7^x up to x = 150) | 4e-6; 1e-5 |
+
+    pow's error grows with |y log x|: the float exponent itself rounds.
+
+    Real GPUs add their own division and subnormal behaviour. The engine math probe covers that part: Sin, Cos and
+    the nine Fast ops joined `CreateMathProbe` and `math.reference.json`, at 2e-4 absolute and 1e-4 relative.
+  - **Fast math: the FSin family. "F" means Fast: less accurate, still deterministic, faster.**
+    - Nodes: FSin, FCos, FTan, FExp, FLog, FSqrt, FRsqrt, FAtan2 and FPow, built-in type ids `0x3b`-`0x43`. They are
+      separate nodes rather than a "Fast" option on Sin. Each node stays one pure table operation with one batch
+      entry. A per-node option would be an Enum input, which keeps a stage off the batched path and makes the
+      accuracy invisible on the canvas.
+    - Implementation:
+      - Core: `LbFastMath.h/.cpp`, float-only. Two-part Cody-Waite reduction and lower-degree minimax polynomials.
+        Bits are identical on x64 and ARM64.
+      - Interpreter: the VM table group `FastFunction`, appended after the existing groups so no opcode moved.
+        System opcodes are numbered after the table, so they shifted by 9 (pre-release, `versions = 1`).
+      - GPU: opcodes 70-78, `LiberaMathF*`.
+      - C#: `GpuShaderMath.F*`.
+      - Render Graph: lowering to the same GPU ops.
+    - Every place that offers Sin offers the F nodes too (`places` as Sin).
+    - The Fast algorithms are the same in Core, `.lsl` and C#:
+      - `liberafx_gpu_math_parity_tests`: the shim gives 0 mismatches over 65,536 inputs per function.
+      - The `LiberaGpu.Core.Tests` twin test: the C# digests equal Core's per-function digests.
+      - The determinism check (`libera_math_determinism_check`) covers them. Its golden digests were re-recorded once
+        for the added functions and the bounded large-angle reduction; the 17 accurate digests did not change.
+    - Accuracy, from `liberafx_deterministic_math_tests`, against the double C library:
+
+      | Function | Measured error |
+      |---|---|
+      | FSin, FCos | 1.4e-6 (absolute near zero) |
+      | FTan | 2.1e-6 |
+      | FExp | 2.1e-7 (3 ulp) |
+      | FLog | 9.4e-8 (2 ulp) |
+      | FAtan2 | 5e-7 |
+      | FSqrt, FRsqrt | 4.7e-6 relative |
+      | FPow | 4.5e-6 to 6e-6 (grows with |y log x|) |
+
+      Angles beyond 65,536 radians are wrapped by 2π in float. This is deterministic and bounded, but coarser.
+    - Speed, in ns per call on the 16-core Windows x64 machine. Core's accurate functions against the Fast ones,
+      from `liberafx_fast_math_benchmarks`, best of 5 over 1M inputs:
+
+      | Function | Accurate (ns) | Fast (ns) | Fast speed-up |
+      |---|---|---|---|
+      | exp | 7.4 | 3.2 | 2.3x |
+      | pow | 27.4 | 11.8 | 2.3x |
+      | log | 9.6 | 6.3 | 1.5x |
+      | atan2 | 11.7 | 8.4 | 1.4x |
+      | sin, cos | 21-24 | 19 | 1.2x |
+      | tan | 18 | 19 | none |
+      | sqrt | 0.8 | 2.2 | slower |
+      | 1/sqrt | 1.3 | 1.5 | slower |
+
+      On x64, FSqrt and FRsqrt are not faster than the IEEE `sqrtss`. Their value is on the GPU, where the hardware
+      rsqrt is an approximation that differs between vendors: FRsqrt gives the same bits there as on the CPU.
+  - **All graphs, one math.** Core calls only `liberafx::math::deterministic` (now with double overloads, hypot and
+    cbrt) or `fast`; `std::sin/cos/exp/log/pow/atan2/hypot/cbrt` were replaced in particles, Matrix Euler, Point
+    Sets, Ribbon profile, World Field decay, Procedural Model/Pixel and Quaternion/Random. `ShaderSdkTests`
+    (`--shader-sdk`) scans Runtime/Core and every `.lsl` and fails on a new library or hardware call.
+  - Open in #144: the GPU far-origin placement test, the three-engine runs of the extended math probe,
+    `Measure-VmBaseline.ps1` rerun, sample/fixture re-freeze where values moved.

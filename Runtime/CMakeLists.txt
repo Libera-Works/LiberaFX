@@ -220,6 +220,8 @@ if(LIBERAFX_BUILD_BENCHMARKS)
     target_link_libraries(liberafx_math_backend_benchmarks PRIVATE liberafx_runtime)
     target_compile_definitions(liberafx_math_backend_benchmarks PRIVATE
         LIBERAFX_MATH_BENCHMARK_CONFIGURATION="$<CONFIG>")
+    add_executable(liberafx_fast_math_benchmarks benchmarks/FastMathBenchmarks.cpp)
+    target_link_libraries(liberafx_fast_math_benchmarks PRIVATE liberafx_runtime)
 endif()
 if(LIBERAFX_BUILD_TESTS)
     # Optional compiler-produced fixtures, generated in an isolated directory.
