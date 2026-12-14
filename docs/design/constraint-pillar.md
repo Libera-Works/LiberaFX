@@ -204,6 +204,9 @@ Progress (worktree feat/193-constraint-pillar, WIP commits c33c04ea, 6b53d7fd, f
   draws; C ABI `LiberaGpuConstraints` and `LIBERA_GPU_TOPOLOGY_LINKS(_BEND)`; Core payload checks; editor card, MCP
   text, translations EN/JA; `--gpu-constraints` passes with topology fixtures.
 - [x] Engines: Unreal, Godot (builds) and Unity code paths (Links buffer, link passes after the topology builds).
+- [x] Engine cloth checks: Godot and the twin take the pinned row's vertical rests after two steps of fall (0.108);
+  Unreal spawns the burst in the Play frame, so its first tick already links (rest 0.103). Links below the pinned row
+  agree in all engines (worst 6.911 %), so the engine checks measure those, within 10 %.
 - [ ] Engine runs (UE, Godot, Unity), docs EN/JA (constraints, node reference, engine differences), operator skill,
   feature graph, Select-Tests -Check and the engine run.
 
