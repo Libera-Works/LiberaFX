@@ -334,7 +334,7 @@ Spawning one effect per bullet is supported and is the simplest pattern:
    small package (for example one Direct Draw sprite card). Prepare the count
    you expect on screen at loading time. Measured costs in the runtime
    (Release, 9950X, no drawing) for a one-sprite Direct Draw effect: about
-   33 KB per playback, 0.5–1.3 µs per frame up to 1,000 playbacks and
+   21 KB per playback, 0.5–1.3 µs per frame up to 1,000 playbacks and
    2.7–3.3 µs at 10,000, and no allocation on acquire or return.
    Each playback is still drawn by its own component today (see
    [Draw batching](#draw-batching)), so draws grow with the playback count.

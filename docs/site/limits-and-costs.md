@@ -102,6 +102,11 @@ The editor has no renderer of its own, so it measures the CPU side by running th
 2. Set the seconds to run (2 s by default) and press **Measure**.
 3. Read the CPU time per frame (last, average, slowest), the CPU particles, their capacity and memory per system, and every counter that is not zero with its limit. A system's memory grows with its live particles, in steps of 64 up to the capacity, and is kept while the effect plays (a prepared playback holds the full capacity from the start).
 
+What one prepared playback holds besides its particles:
+- A system whose spawn or update graph keeps state per particle also keeps a small interpreter state per particle slot (a few hundred bytes plus that graph's working memory), so a large capacity of such a system costs megabytes per playback. Graphs without per-particle state keep nothing per slot.
+- A procedural Point Set that is not animated and reads no Engine Texture is built once and shared by every playback of the effect; animated ones, Engine Meshes and Point Sets that read Engine Textures are per playback.
+- Event and signal queues, spawn queues and Game IO event queues exist only when the effect can fill them.
+
 GPU particles, fluids and drawing cost are measured in the engines, below.
 
 ## Read the numbers in an engine

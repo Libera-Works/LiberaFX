@@ -16,6 +16,16 @@ bool CpuParticleWorld::publishesFields(double time) const noexcept
     });
 }
 
+namespace cpu_particle_detail {
+// #153: a recycled frame buffer (Frame::beginSource) serves whichever source takes its slot next frame, so it grows
+// at least geometrically: a steady scene stops reallocating after a few frames.
+template <class T>
+void reserveGrowing(std::vector<T>& values, std::size_t count)
+{
+    if (values.capacity() < count) values.reserve(std::max(count, values.capacity() * 2));
+}
+} // namespace cpu_particle_detail
+
 // Owner thread, between steps: publish this world's tagged particles (effect world: each system's
 // positions through its Draw Matrix, #92) and attractor fields (authored in effect world) into the
 // frame snapshot.
@@ -35,6 +45,9 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         auto& points = source.points;
         auto& ids = source.ids;
         auto& colors = source.colors;
+        reserveGrowing(points, system->live * 3);
+        reserveGrowing(ids, system->live);
+        reserveGrowing(colors, system->live);
         const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
         const auto placement = world_field::multiply(world, system->drawMatrix);
         for (auto slot = std::size_t{}; slot < slots; ++slot)
@@ -88,8 +101,9 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                     if (segments > 0) add(segments - 1, 1.0f);
                     continue;
                 }
-                points.reserve(std::size_t{count} * 3);
-                ids.reserve(count);
+                reserveGrowing(points, std::size_t{count} * 3);
+                reserveGrowing(ids, count);
+                reserveGrowing(colors, count);
                 for (auto index = 0u; index < count; ++index)
                 {
                     double position[4];
