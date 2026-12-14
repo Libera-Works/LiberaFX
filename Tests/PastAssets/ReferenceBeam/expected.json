@@ -1,0 +1,299 @@
+{
+  "asset": "ReferenceBeam",
+  "load": {
+    "problems": [],
+    "nodes": 398,
+    "connections": 435,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 3,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 5,
+      "proceduralResources": 12,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 110096,
+    "packageSha256": "1a1e31eae1699120b7636b2abba817a5aa31411fdeb6cf9c7aab46ed02f0b442"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact flash",
+            "count": 3,
+            "min": [
+              -0.0087,
+              -0.0102,
+              10.0079
+            ],
+            "max": [
+              -0.0007,
+              0.0096,
+              10.0135
+            ],
+            "mean": [
+              -0.0053,
+              0.0016,
+              10.0099
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 24,
+            "min": [
+              -0.406,
+              -0.4064,
+              9.5165
+            ],
+            "max": [
+              0.5004,
+              0.178,
+              9.9983
+            ],
+            "mean": [
+              -0.0654,
+              -0.0605,
+              9.7696
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Source glow",
+            "count": 4,
+            "min": [
+              -0.0087,
+              -0.0102,
+              0.0005
+            ],
+            "max": [
+              -0.0007,
+              0.0096,
+              0.0135
+            ],
+            "mean": [
+              -0.0051,
+              -0.0012,
+              0.0076
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact flash",
+            "count": 3,
+            "min": [
+              -0.0162,
+              -0.0101,
+              9.9817
+            ],
+            "max": [
+              0.0013,
+              0.0017,
+              9.9955
+            ],
+            "mean": [
+              -0.0064,
+              -0.0029,
+              9.9881
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 25,
+            "min": [
+              -0.4673,
+              -0.5442,
+              9.4658
+            ],
+            "max": [
+              0.5763,
+              0.3799,
+              10.0129
+            ],
+            "mean": [
+              -0.0061,
+              -0.1193,
+              9.7855
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Source glow",
+            "count": 5,
+            "min": [
+              -0.0162,
+              -0.0101,
+              -0.0183
+            ],
+            "max": [
+              0.0069,
+              0.0093,
+              0.0031
+            ],
+            "mean": [
+              -0.0015,
+              0,
+              -0.0085
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact flash",
+            "count": 3,
+            "min": [
+              -0.0142,
+              -0.0069,
+              9.9852
+            ],
+            "max": [
+              0.0016,
+              -0.0049,
+              10.0044
+            ],
+            "mean": [
+              -0.0052,
+              -0.0058,
+              9.9951
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 22,
+            "min": [
+              -0.3898,
+              -0.3553,
+              9.4164
+            ],
+            "max": [
+              0.5786,
+              0.2906,
+              10.0048
+            ],
+            "mean": [
+              0.0765,
+              -0.0165,
+              9.8004
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Source glow",
+            "count": 4,
+            "min": [
+              -0.0142,
+              -0.0069,
+              -0.0148
+            ],
+            "max": [
+              0.0024,
+              0.0069,
+              0.0168
+            ],
+            "mean": [
+              -0.0033,
+              -0.0026,
+              0.0005
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact flash",
+            "count": 4,
+            "min": [
+              -0.012,
+              -0.0104,
+              9.9813
+            ],
+            "max": [
+              0.0114,
+              0.0179,
+              10.0036
+            ],
+            "mean": [
+              0.001,
+              0.0006,
+              9.9939
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 23,
+            "min": [
+              -0.2614,
+              -0.5737,
+              9.4445
+            ],
+            "max": [
+              0.4899,
+              0.3539,
+              9.9979
+            ],
+            "mean": [
+              0.0514,
+              -0.0876,
+              9.7854
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Source glow",
+            "count": 4,
+            "min": [
+              -0.012,
+              -0.0104,
+              -0.0187
+            ],
+            "max": [
+              0.0114,
+              0.0179,
+              0.0036
+            ],
+            "mean": [
+              0.001,
+              0.0006,
+              -0.0061
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "asset": "ReferenceSplash",
+  "load": {
+    "problems": [],
+    "nodes": 272,
+    "connections": 297,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 7,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 74575,
+    "packageSha256": "0d84df8043b768a2d856b307e487cd2dc365965623bead2bb66a11478e5e4d57"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Droplets",
+            "count": 60,
+            "min": [
+              -1.104,
+              0.0175,
+              -0.1764
+            ],
+            "max": [
+              1.0749,
+              2.1246,
+              0.179
+            ],
+            "mean": [
+              0.1369,
+              0.7157,
+              -0.0061
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Spray mist",
+            "count": 20,
+            "min": [
+              -0.2896,
+              0.0851,
+              -0.1414
+            ],
+            "max": [
+              0.3515,
+              0.6596,
+              0.153
+            ],
+            "mean": [
+              0.0598,
+              0.3032,
+              0.0252
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Droplets",
+            "count": 51,
+            "min": [
+              -1.5998,
+              0.0175,
+              -0.3174
+            ],
+            "max": [
+              1.7853,
+              1.5697,
+              0.341
+            ],
+            "mean": [
+              0.1166,
+              0.1378,
+              -0.0139
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Spray mist",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Droplets",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Spray mist",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Droplets",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Spray mist",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

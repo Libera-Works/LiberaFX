@@ -310,7 +310,8 @@ active document as undoable edits and leaves existing nodes alone.
   World Topology and Attribute graphs. Read the tool description for the
   current style list; `CpuFountain` is the simple starter.
   The `Reference*` styles (fire, smoke, sparks, explosion, hit impact, muzzle
-  flash, magic circle, rain and snow, portal, trail) use the Effect Graph only and
+  flash, magic circle, rain and snow, portal, trail, landing dust, water splash,
+  aura, beam) use the Effect Graph only and
   show how modules from other tools are built from nodes. For a user coming
   from Niagara, VFX Graph, Unity's Particle System or Godot, read
   `moving-from-niagara.md`, `moving-from-vfx-graph.md`,

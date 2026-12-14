@@ -15,7 +15,8 @@ public static partial class ParticleSamples
     // A computed property: Names (another part of this class) reads it while its own static fields initialise.
     public static IReadOnlyList<string> ReferenceNames =>
         ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
-         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail"];
+         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail",
+         "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam"];
 
     private enum EmitShape { Point, Sphere, Box, Circle }
     private enum Look { Glow, Smoke }
@@ -47,6 +48,9 @@ public static partial class ParticleSamples
         public (double Time, double Value)[] Alpha { get; init; } = [(0, 1), (1, 0)];
         public bool Additive { get; init; } = true;
         public bool AlongVelocity { get; init; }
+        // Collide Plane on the ground (y = 0 in the effect's space) after Integrate Motion; null = no collision.
+        public double? GroundBounce { get; init; }
+        public double GroundFriction { get; init; } = .4;
         public Look Texture { get; init; } = Look.Glow;
     }
 
@@ -231,6 +235,91 @@ public static partial class ParticleSamples
                     "光の頭が回りながら上下し（位置は Effect Age から）、Ribbon Point History が最大の長さ 3 m で通り道を覚え、" +
                     "Direct Ribbon Renderer がタイル（ワールド）で描きます。Render Graph で末尾へ向かって細く暗くします。頭の光と火花は頭から出る CPU パーティクルです。");
                 break;
+            case "ReferenceLandingDust":
+                loop = false;
+                AddLayer(root, new Layer("Dust ring")
+                {
+                    Burst = 40, Shape = EmitShape.Circle, ShapeSize = [.3], ShapeCenter = [0, .05, 0], RadialSpeed = (2, 3.5),
+                    Velocity = [0, .4, 0], VelocitySpread = [.1, .15, .1], Life = (.8, 1.4), Size = [.45, .45], SizeRandom = .3,
+                    SizeOverLife = (.5, 2.2), Drag = 3.5, Gravity = [0, -.3, 0], ColorStart = [.45, .38, .3, 1], ColorEnd = [.55, .5, .45, 1],
+                    Alpha = [(0, 0), (.1, .7), (1, 0)], Additive = false, Texture = Look.Smoke
+                });
+                AddLayer(root, new Layer("Pebbles")
+                {
+                    Burst = 14, Shape = EmitShape.Circle, ShapeSize = [.2], ShapeCenter = [0, .05, 0], RadialSpeed = (1, 2.5),
+                    Velocity = [0, 2.5, 0], VelocitySpread = [.3, .8, .3], Life = (.8, 1.2), Size = [.04, .04], SizeRandom = .4,
+                    Gravity = [0, -9.81, 0], GroundBounce = .35, GroundFriction = .5, ColorStart = [.25, .2, .16, 1],
+                    ColorEnd = [.25, .2, .16, 1], Alpha = [(0, 1), (.85, 1), (1, 0)], Additive = false
+                });
+                root.Comment("Reference · Landing dust (one shot)\nA dust ring pushed out along the ground (radial speed from a " +
+                    "circle, strong drag, puffs that grow) and a few pebbles that bounce on the ground (Collide Plane, no Field).\n" +
+                    "着地の土ぼこり。地面に沿って広がる土煙（円から外向きの速さ、強い減速、大きくなる煙）と、地面で跳ねる小石（Collide Plane、Field なし）。");
+                break;
+            case "ReferenceSplash":
+                loop = false;
+                AddLayer(root, new Layer("Droplets")
+                {
+                    Burst = 60, Shape = EmitShape.Circle, ShapeSize = [.15], ShapeCenter = [0, .02, 0], RadialSpeed = (.8, 2),
+                    Velocity = [0, 4, 0], VelocitySpread = [.4, 1.2, .4], Life = (.9, 1.3), Size = [.035, .12], Gravity = [0, -9.81, 0],
+                    Drag = .2, GroundBounce = .1, GroundFriction = .8, ColorStart = [.8, .9, 1, 1], ColorEnd = [.7, .85, 1, 1],
+                    Alpha = [(0, .9), (.8, .8), (1, 0)], Additive = false, AlongVelocity = true
+                });
+                AddLayer(root, new Layer("Spray mist")
+                {
+                    Burst = 20, Shape = EmitShape.Circle, ShapeSize = [.2], Velocity = [0, 1.2, 0], VelocitySpread = [.5, .4, .5],
+                    Life = (.6, 1), Size = [.35, .35], SizeRandom = .3, SizeOverLife = (.5, 1.8), Drag = 2,
+                    ColorStart = [.85, .92, 1, 1], ColorEnd = [.9, .95, 1, 1], Alpha = [(0, 0), (.1, .5), (1, 0)], Additive = false,
+                    Texture = Look.Smoke
+                });
+                AddRing(root, "Ripple", [.6, .8, 1.1], growth: 2.5, startScale: .2, duration: .9, height: .01);
+                root.Comment("Reference · Water splash (one shot)\nDroplets thrown up and stretched along their velocity, falling " +
+                    "under gravity and stopping on the ground (Collide Plane), a soft spray mist and a ripple ring on the surface.\n" +
+                    "水しぶき。上に飛んで速度の向きに伸びるしずく（重力で落ち、Collide Plane で地面に止まる）、柔らかい霧、水面の波紋。");
+                break;
+            case "ReferenceAura":
+                AddLayer(root, new Layer("Rising wisps")
+                {
+                    Rate = 50, Shape = EmitShape.Circle, ShapeSize = [.55], Velocity = [0, 1.2, 0], VelocitySpread = [.05, .3, .05],
+                    Life = (.8, 1.3), Size = [.3, .6], SizeRandom = .3, SizeOverLife = (1, .3), NoiseStrength = 1.2, NoiseFrequency = 1.2,
+                    NoiseFlow = .8, ColorStart = [.5, 1.4, 3, 1], ColorEnd = [.3, .6, 2, 1], Alpha = [(0, 0), (.25, .7), (1, 0)],
+                    Texture = Look.Smoke
+                });
+                AddLayer(root, new Layer("Aura sparks")
+                {
+                    Rate = 25, Shape = EmitShape.Circle, ShapeSize = [.5], Velocity = [0, 2, 0], VelocitySpread = [.2, .6, .2],
+                    Life = (.5, .9), Size = [.03, .03], NoiseStrength = 3, NoiseFrequency = 1.5, NoiseFlow = 1,
+                    ColorStart = [2, 3, 5, 1], ColorEnd = [1, 1.5, 4, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
+                });
+                AddCircle(root, "Ground ring", shape: 4, radius: .7, color: [.6, 1.2, 3], degreesPerSecond: 40);
+                root.Comment("Reference · Aura (looping)\nAround a character standing at the effect origin: additive wisps rising " +
+                    "from a 0.55 m circle and swayed by curl noise, small sparks and a turning ring at the feet. Attach it to the " +
+                    "character (Owner Matrix) to follow it.\n" +
+                    "オーラ。エフェクトの原点に立つキャラクターの周り：半径 0.55 m の円から上がり、カールノイズで揺れる加算の炎、小さな火花、足元で回るリング。キャラクターに付けると追従します。");
+                break;
+            case "ReferenceBeam":
+                AddBeam(root, "Beam core", diameter: .08, length: 10, color: [2.5, 3, 5]);
+                AddBeam(root, "Beam glow", diameter: .3, length: 10, color: [.5, .8, 2]);
+                AddLayer(root, new Layer("Source glow")
+                {
+                    Rate = 30, Life = (.1, .15), Size = [.5, .5], SizeRandom = .2, ColorStart = [3, 3.5, 5, 1], ColorEnd = [2, 2.5, 5, 1],
+                    Alpha = [(0, 1), (1, 0)]
+                });
+                AddLayer(root, new Layer("Impact flash")
+                {
+                    Rate = 30, ShapeCenter = [0, 0, 10], Life = (.08, .12), Size = [.8, .8], SizeRandom = .3,
+                    ColorStart = [3, 3.5, 5, 1], ColorEnd = [2, 2.5, 5, 1], Alpha = [(0, 1), (1, 0)]
+                });
+                AddLayer(root, new Layer("Impact sparks")
+                {
+                    Rate = 80, ShapeCenter = [0, 0, 10], Velocity = [0, 0, -2], VelocitySpread = [3, 3, 1.5], Life = (.2, .4),
+                    Size = [.02, .2], Gravity = [0, -4, 0], Drag = 3, ColorStart = [3, 3.5, 5, 1], ColorEnd = [1, 1.5, 4, 1],
+                    Alpha = [(0, 1), (1, 0)], AlongVelocity = true
+                });
+                root.Comment("Reference · Beam (looping)\nA 10 m beam along the emitter's +Z (forward): a thin core and a wide glow " +
+                    "(Direct Draw of a procedural Cylinder whose width pulses with Effect Age), a glow at the source and a flash and " +
+                    "sparks where it hits. Wire the muzzle's matrix to the Draw Matrix / Emitter Matrix to aim it.\n" +
+                    "ビーム。エミッターの +Z（前）へ 10 m：細い芯と太い光（Procedural の Cylinder を Direct Draw、太さは Effect Age で脈打つ）、根元の光、当たった所の閃光と火花。");
+                break;
             default:
                 throw new ArgumentException("Unknown reference effect.", nameof(name));
         }
@@ -310,14 +399,24 @@ public static partial class ParticleSamples
         update.Wire(input, motion, "position", "position");
         update.Wire(moving, motion, "velocity", movingPort);
         update.Wire(input, motion, "delta", "stepDelta");
+        var (placed, placedPort, landed, landedPort) = (motion, "position", motion, "velocity");
+        if (layer.GroundBounce is { } bounce)
+        {
+            // Collide Plane: the ground at y = 0 (no Field). Radius = half the sprite width so it rests on the ground.
+            var ground = update.Add("CollidePlane", "Ground", ("normal", "vector3", new double[] { 0, 1, 0 }),
+                ("radius", "float", layer.Size[0] * .5), ("bounce", "float", bounce), ("friction", "float", layer.GroundFriction));
+            update.Wire(motion, ground, "position", "position");
+            update.Wire(motion, ground, "velocity", "velocity");
+            (placed, placedPort, landed, landedPort) = (ground, "value", ground, "velocity");
+        }
         var size = update.Module(Assets.CpuParticleModuleLibrary.SizeOverLifeId, null, ("Size", layer.Size),
             ("Size Random", layer.SizeRandom), ("Start Scale", layer.SizeOverLife.Start), ("End Scale", layer.SizeOverLife.End));
         var colour = update.Module(Assets.CpuParticleModuleLibrary.ColorOverLifeId, null, ("Start Color", layer.ColorStart),
             ("End Color", layer.ColorEnd), ("Alpha Curve", layer.Alpha));
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updated, "signal", "then");
-        update.Wire(motion, updated, "position", "position");
-        update.Wire(motion, updated, "velocity", "velocity");
+        update.Wire(placed, updated, "position", placedPort);
+        update.Wire(landed, updated, "velocity", landedPort);
         update.Wire(size.Node.Id, updated, "size", size.Out("Size"));
         update.Wire(colour.Node.Id, updated, "color", colour.Out("Color"));
 
@@ -518,5 +617,31 @@ public static partial class ParticleSamples
         {
             Shape = shape, SegmentsU = 96, SegmentsV = 2, Size = [2, 1, 2], InnerRadius = .82f, PivotMode = 3, Turns = 3
         }, color, turn);
+    }
+
+    // A beam along +Z: a procedural Cylinder (centre pivot) laid on Z, length metres long from the origin, whose
+    // diameter pulses ±20 % with Effect Age. Scale = (d, length, d) before the Transform lays the Y axis on Z.
+    private static void AddBeam(Builder root, string name, double diameter, double length, double[] color)
+    {
+        var age = root.Add("EffectAge", name + " age");
+        var phase = root.Add("Multiply", name + " pulse speed", ("b", "float", 30d));
+        root.Wire(age, phase, "a", "value");
+        var wave = root.Add("Sin", name + " pulse");
+        root.Wire(phase, wave, "a");
+        var width = root.Add("Mad", name + " width", ("b", "float", diameter * .2), ("c", "float", diameter));
+        root.Wire(wave, width, "a", "value");
+        var uniform = root.Add("ScalarToVector3", name + " width ×3");
+        root.Wire(width, uniform, "a", "value");
+        var across = root.Add("MultiplyVector3", name + " width on X and Z", ("b", "vector3", new[] { 1, 0, 1d }));
+        root.Wire(uniform, across, "a");
+        var scale = root.Add("AddVector3", name + " length on Y", ("b", "vector3", new[] { 0, length, 0 }));
+        root.Wire(across, scale, "a");
+        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, 0, length * .5 }),
+            ("rotation", "vector3", new[] { 90d, 0, 0 }));
+        root.Wire(scale, placement, "scale");
+        AddDirectModel(root, name, new ProceduralRecipe
+        {
+            Shape = 8, SegmentsU = 24, SegmentsV = 1, Size = [1, 1, 1], PivotMode = 0
+        }, color, placement);
     }
 }

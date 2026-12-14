@@ -114,6 +114,10 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
 | `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
 | `ReferenceTrail.lfxproj` | 軌跡：光る頭が回りながら上下し、テクスチャがワールドに固定された 3 m の軌跡と、頭の光と火花を残す。 |
+| `ReferenceLandingDust.lfxproj` | 着地の土ぼこり（1 回）：地面に沿って広がる土煙と、地面で跳ねる小石（Collide Plane）。 |
+| `ReferenceSplash.lfxproj` | 水しぶき（1 回）：速度の向きに伸びて落ち、地面で止まるしずく、霧、波紋のリング。 |
+| `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
+| `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を Direct Draw）、根元の光、当たった所の火花。 |
 
 ほかの軌跡や帯は [リボンレンダラー](ribbon-renderer.md) を参照してください。
 

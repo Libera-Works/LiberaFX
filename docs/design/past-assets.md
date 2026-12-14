@@ -41,6 +41,8 @@ Added later (each frozen at the commit that added the sample):
 - 2026-12-13: `CpuGlowTrails`, `GpuGlowTrails` and `ReferenceTrail` (#149; trails with Max Length and Tile (World)
   UVs, tapered by Normalized Age along the strip, frozen at a21d5c2a). The same change grows the package of every
   topology ribbon sample by the Trail's `maxLength` field (info only).
+- 2026-12-15: `ReferenceLandingDust`, `ReferenceSplash`, `ReferenceAura` and `ReferenceBeam` (#163; the rest of the
+  reference list, Effect Graph only: ground bounce with Collide Plane, a procedural Cylinder beam; frozen at f6a5b8fd).
 ## What one run does
 
 For each folder, `--past-assets`:

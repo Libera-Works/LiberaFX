@@ -1,0 +1,219 @@
+{
+  "asset": "ReferenceAura",
+  "load": {
+    "problems": [],
+    "nodes": 294,
+    "connections": 319,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 7,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 73246,
+    "packageSha256": "7181306a50741f6286ac05eee73afb8e2b74ca359722e2391913e81a67a8b013"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Aura sparks",
+            "count": 12,
+            "min": [
+              -0.4951,
+              -0.2646,
+              -0.0871
+            ],
+            "max": [
+              0.5058,
+              1.0944,
+              0.044
+            ],
+            "mean": [
+              0.0963,
+              0.3443,
+              0.0003
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rising wisps",
+            "count": 24,
+            "min": [
+              -0.5583,
+              -0.3991,
+              -0.0315
+            ],
+            "max": [
+              0.5524,
+              1.0466,
+              0.0261
+            ],
+            "mean": [
+              0.0769,
+              0.215,
+              0.0012
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Aura sparks",
+            "count": 17,
+            "min": [
+              -0.5109,
+              -0.0171,
+              -0.2168
+            ],
+            "max": [
+              0.5211,
+              1.2978,
+              0.1462
+            ],
+            "mean": [
+              0.1004,
+              0.5769,
+              0.007
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rising wisps",
+            "count": 49,
+            "min": [
+              -0.5292,
+              -0.4915,
+              -0.1052
+            ],
+            "max": [
+              0.5484,
+              1.8426,
+              0.0863
+            ],
+            "mean": [
+              0.1031,
+              0.5106,
+              0.0015
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Aura sparks",
+            "count": 19,
+            "min": [
+              -0.4796,
+              -0.3487,
+              -0.1664
+            ],
+            "max": [
+              0.4902,
+              2.1032,
+              0.085
+            ],
+            "mean": [
+              0.0692,
+              0.8134,
+              -0.0164
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rising wisps",
+            "count": 55,
+            "min": [
+              -0.5079,
+              -0.4734,
+              -0.1124
+            ],
+            "max": [
+              0.5399,
+              1.6623,
+              0.1158
+            ],
+            "mean": [
+              0.1061,
+              0.5727,
+              -0.0032
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Aura sparks",
+            "count": 18,
+            "min": [
+              -0.3701,
+              -0.4326,
+              -0.1554
+            ],
+            "max": [
+              0.4753,
+              2.2805,
+              0.1877
+            ],
+            "mean": [
+              0.1096,
+              0.5286,
+              -0.0048
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rising wisps",
+            "count": 51,
+            "min": [
+              -0.5752,
+              -0.3821,
+              -0.0777
+            ],
+            "max": [
+              0.5158,
+              2.1405,
+              0.1094
+            ],
+            "mean": [
+              -0.1062,
+              0.6319,
+              0.0057
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
