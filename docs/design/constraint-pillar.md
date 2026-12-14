@@ -188,3 +188,37 @@ cannot pull a point through a wall. The shapes are explicit inputs of the Constr
   Tension written through Point Attributes columns. Sample DirectRubberBand; tests `--constraints`,
   `--constrain-points`, `liberafx_constraint_parity_tests`, `liberafx_constraint_tests`. Not yet: Link-broke Event
   Points, GPU (stage C).
+- 2026-12-15: stage B made landable: full .NET suite, past assets re-frozen (rope, cloth) and DirectRubberBand frozen,
+  Unreal build + automation, Unity and Godot (77 smokes) green.
+
+### Stage C plan (not started)
+
+What the GPU side has today: `GpuConstraintSettings` (Pattern/Strand/Width/Bend) and `GpuConstraint.lsl` derive a
+particle's eight partners from its spawn id (`LiberaConstraintPartner`); a particle stores its bound spawn id, its
+step start and eight rest lengths in hidden custom attributes. The GPU topology (`GpuTopology.lsl`, W6-2) writes only
+draw geometry (Points, Segments), driven from the ribbon draw in each engine.
+
+1. **Link buffer from the GPU topology.** `GpuTopology` Build (and `GpuTopologyCustom`) also appends each joined pair
+   as two spawn-id words to a `Links` rwBuffer (count in a counter word, capacity = the constraint's link capacity),
+   the same rules as the CPU `addLink` (Chain, Spatial, Propagation, Shortest Path, Sequential, Custom; Trail and Radial
+   none). Spawn ids, not slots, so a recycled slot never inherits a link.
+2. **Bind kernel instead of the pattern.** A new `Link` kernel in `GpuConstraint.lsl` walks the link buffer of the
+   previous frame and writes the partner spawn ids into the particle's eight link slots (atomic slot claim at both
+   ends; a link past eight is dropped and counted). A slot whose partner is no longer in the list is released unless
+   broken, matching the CPU lifecycle (forgotten / broken stays broken while both live / dead end dropped). The slots
+   store the partner id next to the rest length (hidden attributes `__ConstraintLink0/1` as uint4 + the rest rows).
+   Solve reads partners from the slots; `LiberaConstraintPartner` and the degree from the pattern go (degree = the
+   particle's live slot count, relaxation 1.5 / max degree as on CPU).
+3. **Settings.** `GpuConstraintSettings`: `StretchTopology`, `BendTopology` (◆ names of GPU topologies over this
+   system), Collide Plane (normal, offset) and the existing solver settings; Pattern/Strand/Width/Bend removed
+   (prerelease). Validation codes renamed accordingly. Collide Plane projected inside Solve, as on CPU. A Tension word
+   written in Finish.
+4. **Engines.** The order per frame stays Begin → Update → Link → Solve × passes → Finish, with the topology Build of
+   the previous frame feeding Link (one-step delay, the CPU contract). Each engine binds the topology's `Links`
+   buffer to the constraint dispatch: Unreal (`LiberaGpuConstraints.*`, RDG), Godot (`LiberaFxGodotGpuConstraints.*`),
+   Unity (`LiberaGpuConstraints.cs`, `LiberaGpuParticleRuntime.Constraints.cs`). A system whose constraint names a
+   topology that no draw builds needs the topology built anyway (the constraint is a reader).
+5. **Tests.** The C# twin (`Gpu/LiberaGpu.Core.Tests` ConstraintTests) reads links instead of the pattern; the
+   GpuConstraintSamples rope/cloth use a Chain / Custom GPU topology; `--gpu-constraints`; engine tests
+   `Libera.Runtime.GpuConstraints`, `gpu_constraint_smoke`, `LiberaGpuConstraintVerification` (Unity batch:
+   `Time.captureFramerate = 60`); CPU/GPU parity within float precision on the rope.
