@@ -89,7 +89,7 @@ struct NamedIo::Impl final {
     NamedIoIdentity identity{};
     std::array<double, 3> origin{};
 
-    explicit Impl(Instance& value, std::size_t capacity) : instance(value), events(capacity) {}
+    explicit Impl(Instance& value) : instance(value) {}
 
     auto find(const char* name, NamedIoKind kind) noexcept -> named_io_detail::Port*
     {

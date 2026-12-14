@@ -135,6 +135,21 @@ void Frame::addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const 
     }
 }
 
+SourceSet &Frame::beginSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+                              bool *collected)
+{
+    auto &source = nextSourceSlot();
+    source.instance = instance;
+    source.system = system;
+    source.tags = &tags;
+    source.collected = collected;
+    source.points.clear();
+    source.ids.clear();
+    source.colors.clear();
+    source.gatherValues.clear();
+    return source;
+}
+
 std::uint32_t packColor(const double rgba[4]) noexcept
 {
     auto packed = std::uint32_t{};

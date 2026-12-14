@@ -58,8 +58,6 @@ struct Rule final {
     std::shared_ptr<const RenderGraphProgram> program;
     std::unique_ptr<RenderGraphEvaluator> evaluator;
     std::uint32_t colorOffset = 0;
-    std::vector<RenderParticle> particles;
-    std::vector<double> custom, outputs;
 };
 
 auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
@@ -209,12 +207,14 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
     {
         const auto n = std::size_t{count};
         const auto slots = rule.slots.size();
-        rule.particles.assign(n, RenderParticle{});
-        rule.custom.assign(n * slots, 0.0);
+        // #153: the per-point scratch lives only for this run (a rule runs when a set is built, not every frame);
+        // kept on the rule it held about a megabyte a Point Set in every prepared host.
+        auto particles = std::vector<RenderParticle>(n);
+        auto custom = std::vector<double>(n * slots, 0.0);
         for (auto index = std::size_t{}; index < n; ++index)
         {
             const auto* v = vertices + index * kLbVertexFloats;
-            auto& p = rule.particles[index];
+            auto& p = particles[index];
             for (auto lane = 0u; lane < 3; ++lane)
             {
                 p.position[lane] = v[lane];
@@ -245,17 +245,17 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                     break;
                 }
                 }
-                rule.custom[index * slots + slot] = value;
+                custom[index * slots + slot] = value;
             }
         }
         const auto stride = rule.program->stride();
-        rule.outputs.assign(n * stride, 0.0);
-        if (rule.evaluator->evaluate(rule.particles.data(), n, slots ? rule.custom.data() : nullptr, slots,
-                rule.outputs.data()) != Result::Ok)
+        auto outputs = std::vector<double>(n * stride, 0.0);
+        if (rule.evaluator->evaluate(particles.data(), n, slots ? custom.data() : nullptr, slots,
+                outputs.data()) != Result::Ok)
             return false;
         for (auto index = std::size_t{}; index < n; ++index)
         {
-            const auto* value = rule.outputs.data() + index * stride + rule.colorOffset;
+            const auto* value = outputs.data() + index * stride + rule.colorOffset;
             for (auto lane = 0u; lane < 4; ++lane)
             {
                 // A non-finite result keeps the point's own colour.
@@ -265,7 +265,7 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
             }
             // User columns: 4 floats a point a column (unused lanes and non-finite results are 0).
             if (!user) continue;
-            const auto* row = rule.outputs.data() + index * stride;
+            const auto* row = outputs.data() + index * stride;
             for (auto c = std::size_t{}; c < rule.columns.size(); ++c)
             {
                 const auto& column = rule.columns[c];

@@ -65,12 +65,15 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   if (host.rootFinished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;
-    auto &points = host.captureGpuPoints;
+    // #153: transformed straight into the frame's recycled source buffers (no per-host staging copy).
+    auto &source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, &gpu->collected);
+    auto &points = source.points;
     points.assign(gpu->points.size(), 0.0);
     const auto placement = world_field::multiply(offset, gpu->drawMatrix);
     for (std::size_t i = 0; i + 2 < gpu->points.size(); i += 3)
       world_field::transformPoint(placement, &gpu->points[i], &points[i]);
-    frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, points, gpu->ids, {}, &gpu->collected);
+    source.ids.assign(gpu->ids.begin(), gpu->ids.end());
+    source.colors.assign(points.size() / 3, 0xFFFFFFFFu);
   }
   for (const auto &item : host.fluidFieldSources) {
     item->collected = false;

@@ -4,6 +4,8 @@
 // links liberafx_runtime statically. Every Core allocation goes through operator new (plain or aligned).
 // Set gTraceBytesAtLeast to print every allocation of at least that many bytes to stderr; a Windows build with
 // LIBERAFX_TRACE_STACKS defined (RelWithDebInfo, so symbols resolve) prints its call stack too.
+// The same build can also report what is still held (#153 survey): set gLiveSitesAtLeast, run the operation, then call
+// printLiveSites(), which groups the blocks still alive by their call stack (fixed table, no allocation while tracking).
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +16,10 @@
 #include <windows.h>
 #include <dbghelp.h>
 #pragma comment(lib, "dbghelp.lib")
+#include <algorithm>
+#include <iterator>
+#include <string>
+#include <vector>
 #endif
 
 namespace liberafx::counting_allocator
@@ -21,6 +27,7 @@ namespace liberafx::counting_allocator
 inline std::atomic<std::int64_t> gLiveBytes{0};
 inline std::atomic<std::uint64_t> gAllocations{0};
 inline std::size_t gTraceBytesAtLeast = 0; // 0 = no trace; owner-thread setting, read without locking
+inline std::size_t gLiveSitesAtLeast = 0;  // 0 = off; blocks of at least this size are remembered until freed
 
 // Header in front of every block: the raw pointer and the requested size.
 struct Header final
@@ -56,6 +63,95 @@ inline void trace(std::size_t size) noexcept
 #endif
     gTraceBytesAtLeast = threshold;
 }
+#if defined(LIBERAFX_TRACE_STACKS) && defined(_WIN32)
+// Live blocks by address (open addressing, tombstones); the stacks are resolved only when printed.
+inline constexpr std::size_t kLbLiveSlots = 1u << 18, kLbLiveFrames = 12;
+struct LiveBlock final
+{
+    void *pointer;
+    std::size_t size;
+    void *frames[kLbLiveFrames];
+};
+inline LiveBlock *liveTable()
+{
+    static auto *table = static_cast<LiveBlock *>(std::calloc(kLbLiveSlots, sizeof(LiveBlock)));
+    return table;
+}
+inline void *const kLbLiveTombstone = reinterpret_cast<void *>(1);
+inline std::size_t liveSlot(const void *pointer) noexcept
+{
+    return (reinterpret_cast<std::uintptr_t>(pointer) >> 4) * 0x9E3779B97F4A7C15ull >> (64 - 18);
+}
+inline void rememberLive(void *pointer, std::size_t size) noexcept
+{
+    auto *table = liveTable();
+    for (auto probe = liveSlot(pointer), tries = std::size_t{}; tries < kLbLiveSlots; ++tries, probe = (probe + 1) % kLbLiveSlots)
+    {
+        if (table[probe].pointer && table[probe].pointer != kLbLiveTombstone) continue;
+        table[probe].pointer = pointer;
+        table[probe].size = size;
+        std::fill(std::begin(table[probe].frames), std::end(table[probe].frames), nullptr);
+        CaptureStackBackTrace(2, static_cast<DWORD>(kLbLiveFrames), table[probe].frames, nullptr);
+        return;
+    }
+}
+inline void forgetLive(void *pointer) noexcept
+{
+    auto *table = liveTable();
+    for (auto probe = liveSlot(pointer), tries = std::size_t{}; tries < kLbLiveSlots; ++tries, probe = (probe + 1) % kLbLiveSlots)
+    {
+        if (!table[probe].pointer) return;
+        if (table[probe].pointer != pointer) continue;
+        table[probe].pointer = kLbLiveTombstone;
+        return;
+    }
+}
+// Prints the live blocks grouped by the first `depth` liberafx frames of their stacks, largest first.
+inline void printLiveSites(std::size_t depth = 3, std::size_t lines = 20)
+{
+    const auto threshold = gLiveSitesAtLeast;
+    gLiveSitesAtLeast = 0;
+    gTraceBytesAtLeast = 0;
+    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+    static const auto symbols = SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+    (void)symbols;
+    struct Site final
+    {
+        std::string name;
+        std::size_t bytes = 0, blocks = 0;
+    };
+    auto sites = std::vector<Site>{};
+    auto *table = liveTable();
+    alignas(SYMBOL_INFO) char storage[sizeof(SYMBOL_INFO) + 256];
+    auto *symbol = reinterpret_cast<SYMBOL_INFO *>(storage);
+    for (auto index = std::size_t{}; index < kLbLiveSlots; ++index)
+    {
+        const auto &block = table[index];
+        if (!block.pointer || block.pointer == kLbLiveTombstone) continue;
+        auto name = std::string{};
+        auto kept = std::size_t{};
+        for (auto *frame : block.frames)
+        {
+            if (!frame || kept == depth) break;
+            symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+            symbol->MaxNameLen = 255;
+            if (!SymFromAddr(GetCurrentProcess(), reinterpret_cast<DWORD64>(frame), nullptr, symbol)) continue;
+            const auto text = std::string(symbol->Name);
+            if (text.rfind("liberafx::", 0) != 0 || text.find("counting_allocator") != std::string::npos) continue;
+            name += (kept++ ? " < " : "") + text.substr(10);
+        }
+        if (name.empty()) name = "(outside liberafx)";
+        auto found = std::find_if(sites.begin(), sites.end(), [&](const Site &site) { return site.name == name; });
+        if (found == sites.end()) found = sites.insert(sites.end(), Site{name});
+        found->bytes += block.size;
+        ++found->blocks;
+    }
+    std::sort(sites.begin(), sites.end(), [](const Site &a, const Site &b) { return a.bytes > b.bytes; });
+    for (auto index = std::size_t{}; index < sites.size() && index < lines; ++index)
+        std::fprintf(stderr, "live %10zu bytes %6zu blocks  %s\n", sites[index].bytes, sites[index].blocks, sites[index].name.c_str());
+    gLiveSitesAtLeast = threshold;
+}
+#endif
 inline void *allocate(std::size_t size, std::size_t alignment) noexcept
 {
     if (alignment < kLbHeaderSpace) alignment = kLbHeaderSpace;
@@ -69,12 +165,18 @@ inline void *allocate(std::size_t size, std::size_t alignment) noexcept
     gLiveBytes.fetch_add(static_cast<std::int64_t>(size), std::memory_order_relaxed);
     gAllocations.fetch_add(1, std::memory_order_relaxed);
     if (gTraceBytesAtLeast && size >= gTraceBytesAtLeast) trace(size);
+#if defined(LIBERAFX_TRACE_STACKS) && defined(_WIN32)
+    if (gLiveSitesAtLeast && size >= gLiveSitesAtLeast) rememberLive(reinterpret_cast<void *>(address), size);
+#endif
     return reinterpret_cast<void *>(address);
 }
 inline void release(void *pointer) noexcept
 {
     if (!pointer) return;
     auto *header = reinterpret_cast<Header *>(static_cast<unsigned char *>(pointer) - kLbHeaderSpace);
+#if defined(LIBERAFX_TRACE_STACKS) && defined(_WIN32)
+    forgetLive(pointer); // also blocks remembered before tracking was switched off
+#endif
     gLiveBytes.fetch_sub(static_cast<std::int64_t>(header->size), std::memory_order_relaxed);
     std::free(header->raw);
 }

@@ -4,6 +4,7 @@
 // Bytes and allocations come from a counting global operator new (exact for Core, which allocates only through it).
 // LIBERAFX_TRACE_ALLOC=<bytes> prints the preparation's allocations of at least that size, LIBERAFX_TRACE_FRAMES=1
 // every allocation of the last cycle's frames (with call stacks in a LIBERAFX_TRACE_STACKS RelWithDebInfo build).
+// LIBERAFX_TRACE_LIVE=<bytes> (that build only) prints what the prepared pool still holds, grouped by call site.
 #include "../tests/CountingAllocator.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include <algorithm>
@@ -70,10 +71,20 @@ int main(int argc, char **argv)
         auto pool = std::unique_ptr<SpawnableHostPool>{};
         const auto packageBytes = counting::liveBytes() - baseBytes;
         if (const char *trace = std::getenv("LIBERAFX_TRACE_ALLOC")) counting::gTraceBytesAtLeast = std::stoul(trace);
+#if defined(LIBERAFX_TRACE_STACKS) && defined(_WIN32)
+        if (const char *live = std::getenv("LIBERAFX_TRACE_LIVE")) counting::gLiveSitesAtLeast = std::stoul(live);
+#endif
         auto start = Clock::now();
         check(SpawnableHostPool::create(package, options, pool), "prepare");
         const auto prepareUs = microseconds(start);
         counting::gTraceBytesAtLeast = 0;
+#if defined(LIBERAFX_TRACE_STACKS) && defined(_WIN32)
+        if (counting::gLiveSitesAtLeast)
+        {
+            counting::printLiveSites(4, 25);
+            counting::gLiveSitesAtLeast = 0;
+        }
+#endif
         const auto restBytes = counting::liveBytes() - baseBytes - packageBytes;
         const auto restStats = pool->stats();
 

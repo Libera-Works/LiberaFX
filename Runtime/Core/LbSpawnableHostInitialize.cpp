@@ -243,17 +243,17 @@ auto SpawnableHost::Impl::initialize() -> Result {
       }
     }
 
-    auto maxCaptureLanes = std::size_t{16};
-    const auto extended =
-        data.inputs.size() > 4 ||
+    // #153: the pool's spawn queue keeps maxCaptureLanes captures per queued command (eventCapacity commands), and
+    // only enqueueSpawn fills it: one capture per input component when the inputs fit its 16 lanes (4 inputs of at
+    // most 4), none otherwise (extended inputs, captured and live inputs reach the instance through applyCaptures).
+    // Size it to those lanes instead of 256 (128 commands x 256 x 32 bytes = 1 MiB per template).
+    const auto inputLanes =
         std::accumulate(data.inputs.begin(), data.inputs.end(), std::size_t{},
                         [](std::size_t total, const auto &input) {
                           return total + input.width;
-                        }) > 16;
-    if (extended || (data.capturedInputs && !data.capturedInputs->empty()) ||
-        (data.liveInputs && !data.liveInputs->empty())) {
-      maxCaptureLanes = 256;
-    }
+                        });
+    const auto extended = data.inputs.size() > 4 || inputLanes > 16;
+    const auto maxCaptureLanes = std::max<std::size_t>(1, extended ? 0 : inputLanes);
     result = GeneratorPool::createWithCaptureLimit(
         state.program, data.containerId.data(), options.maxActivePerTemplate,
         options.memoryBudgetBytesPerTemplate, options.eventCapacity,

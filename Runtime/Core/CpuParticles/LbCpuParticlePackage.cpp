@@ -680,7 +680,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // The most this system may hold at full capacity: float columns (position, velocity, colour, size, life and the
     // custom channels), double age and start time, id, active flag, active index and the per-slot VMs.
     auto totalMemory = (std::size_t{(13 + static_cast<std::size_t>(customCount)) * sizeof(float) + 2 * sizeof(double) +
-        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} + sizeof(ParticleVM)) * capacity;
+        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} + 2 * sizeof(Instance)) * capacity;
     customUpdateAge = false;
     usesReadById = false;
     usesNeighbors = false;

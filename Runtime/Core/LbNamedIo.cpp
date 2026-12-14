@@ -1,5 +1,6 @@
 #include "LbNamedIoInternal.h"
 
+#include <algorithm>
 #include <new>
 #include <utility>
 
@@ -135,7 +136,7 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
     }
     try
     {
-        auto impl = std::make_unique<Impl>(instance, eventCapacity);
+        auto impl = std::make_unique<Impl>(instance);
         impl->identity = identity;
         impl->ports.reserve(count);
         for (auto i = std::size_t{}; i < count; ++i)
@@ -163,6 +164,12 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
         {
             return Result::InvalidArgument;
         }
+        // #153: only output signals and output properties queue events; an effect without them keeps no ring
+        // (eventCapacity events of 160 bytes, 20 KiB a prepared host by default).
+        const auto outputs = std::any_of(impl->ports.begin(), impl->ports.end(), [](const auto& port) {
+            return port.kind == NamedIoKind::OutputProperty || port.kind == NamedIoKind::OutputSignal;
+        });
+        impl->events.resize(outputs ? eventCapacity : 0);
         out.reset(new NamedIo(std::move(impl)));
         auto result = instance.setSignalObserver(&NamedIo::observeSignal, out->impl_.get());
         if (result != Result::Ok)

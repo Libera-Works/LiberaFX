@@ -616,6 +616,11 @@ class Frame final
     void addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                        const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
                        const std::vector<std::uint32_t> &colors, bool *collected = nullptr);
+    // #153: a source the caller fills in place: a recycled slot with empty points, ids and colours (their buffers
+    // kept from earlier frames), so no per-world staging copy is needed. Fill colours one per point, or leave them
+    // empty for white. The reference stays valid until the next source is added or the frame is cleared.
+    SourceSet &beginSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+                           bool *collected = nullptr);
     // A published Field at effect time `time`; nothing when its time shape is over.
     // firstBurst: this is the frame a Burst with physics sends its one impulse.
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,

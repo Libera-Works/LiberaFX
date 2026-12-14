@@ -27,8 +27,8 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
                     chunk->work[stage].allocate(stages[stage].workStride * kLbSlotChunk, stages[stage].program.workAlignment());
                     chunk->defaults[stage].allocate(stages[stage].defaultStride * sizeof(double) * kLbSlotChunk,
                         stages[stage].program.defaultsAlignment());
+                    chunk->vms[stage] = std::make_unique<Instance[]>(kLbSlotChunk);
                 }
-                chunk->vms = std::make_unique<ParticleVM[]>(kLbSlotChunk);
                 slotChunks.push_back(std::move(chunk));
             }
         }
@@ -48,9 +48,9 @@ auto System::memoryBytes() const noexcept -> std::uint64_t
     for (const auto& chunk : slotChunks)
     {
         if (!chunk) continue;
-        bytes += sizeof(ParticleVM) * kLbSlotChunk;
         for (auto stage = 0u; stage < 2; ++stage)
         {
+            if (chunk->vms[stage]) bytes += sizeof(Instance) * kLbSlotChunk;
             if (chunk->work[stage].data) bytes += stages[stage].workStride * kLbSlotChunk;
             if (chunk->defaults[stage].data) bytes += stages[stage].defaultStride * sizeof(double) * kLbSlotChunk;
         }

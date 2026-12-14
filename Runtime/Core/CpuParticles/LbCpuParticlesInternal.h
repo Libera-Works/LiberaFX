@@ -176,9 +176,6 @@ inline auto moveParticle(ParticleStorage& data, std::uint32_t slot, const float*
     }
     return Result::Ok;
 }
-struct ParticleVM final {
-    Instance stages[2];
-};
 // #152 Event Points (docs/design/event-points.md): the kinds a particle event can be (bit mask of a source), and the
 // most events one system keeps per advance (the rest are dropped and counted).
 inline constexpr std::uint8_t kLbEventDeath = 1, kLbEventEmitted = 2, kLbEventKinds = 3;
@@ -200,9 +197,10 @@ inline auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept ->
         kLbParticleSeedStream) >> 8;
 }
 // Per-slot VMs of the stages that run in the interpreter, one chunk of kLbSlotChunk slots at a time. A chunk never
-// moves, so an Instance keeps its work buffer while later chunks are added.
+// moves, so an Instance keeps its work buffer while later chunks are added. #153: only a stage without a shared VM
+// has per-slot VMs (vms[stage] stays null for a stage the batch plan's shared VM runs).
 struct SlotChunk final {
-    std::unique_ptr<ParticleVM[]> vms;
+    std::unique_ptr<Instance[]> vms[2];
     Buffer work[2], defaults[2];
 };
 struct Inbound final {
@@ -496,6 +494,10 @@ struct PointSetSource final {
 };
 struct PointSetLibrary final {
     std::vector<std::unique_ptr<PointSetSource>> sources;
+    // #101/#152 the pick counts (two a source) and event totals (one a source) the root instance reads; sized at
+    // load (at most Instance::kMaxPointSetCounts values), rewritten before each evaluation.
+    std::vector<std::uint32_t> counts;
+    std::vector<double> eventTotals;
     bool gpu = false;            // a GPU particle of the scope reads them
     std::uint64_t revision = 0;  // increases whenever any set's geometry changes
     std::uint64_t poseRevision = 0; // increases when only a skinned set's pose changes
@@ -599,7 +601,11 @@ struct System final {
     std::vector<std::unique_ptr<SlotChunk>> slotChunks;
     bool slotVms = false;
     std::vector<std::uint32_t> activeIndices;
-    auto slotVm(std::uint32_t slot) noexcept -> ParticleVM& { return slotChunks[slot / kLbSlotChunk]->vms[slot % kLbSlotChunk]; }
+    // The slot's VM of a stage without a shared VM.
+    auto slotVm(std::uint32_t slot, std::uint32_t stage) noexcept -> Instance&
+    {
+        return slotChunks[slot / kLbSlotChunk]->vms[stage][slot % kLbSlotChunk];
+    }
     auto slotWork(std::uint32_t stage, std::uint32_t slot) noexcept -> double*
     {
         auto* base = static_cast<std::uint8_t*>(slotChunks[slot / kLbSlotChunk]->work[stage].data);
@@ -652,7 +658,7 @@ struct System final {
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
     Result publish(const Io& io, const double* values, double time) noexcept;
-    Result collect(std::uint32_t slot, std::uint32_t stage, double time) noexcept;
+    Result collect(Instance& instance, std::uint32_t stage, double time) noexcept;
     static Result invoke(CustomNodeInvocation& call) noexcept;
     static Result observe(void* context, const std::uint8_t nodeId[16]) noexcept;
 };
@@ -688,12 +694,6 @@ struct CpuParticleWorld::Impl final {
     Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     double lastCaptureTime = 0;
-    // captureWorldFields' scratch for one source (3 world coordinates, an id and a colour a point), reserved for the
-    // largest tagged system at creation; Frame::addSourceCopy copies it into the frame's recycled buffers, so a
-    // steady capture does not allocate. Point Sets grow it once to their size.
-    std::vector<double> capturePoints;
-    std::vector<std::uint64_t> captureIds;
-    std::vector<std::uint32_t> captureColors;
     bool gpuFields = false;
     bool usesWorldFields = false;
     // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).

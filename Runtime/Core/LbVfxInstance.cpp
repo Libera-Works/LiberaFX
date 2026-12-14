@@ -131,6 +131,7 @@ auto Instance::deinitialize() noexcept -> Result {
   initializedStateCount_=0;
   signalObserver_=nullptr; signalObserverContext_=nullptr;
   curveOverrides_=nullptr; curveOverrideCount_=0;
+  pointSetCounts_=nullptr; pointSetEventTotals_=nullptr; pointSetCountSize_=pointSetEventTotalSize_=0;
   deferredSignals_=nullptr; deferredCapacity_=deferredCount_=0;
   logicalQueueHead_=logicalQueueCount_=0;
   generatedQueueSeeded_=generatedSignalsPending_=false;
@@ -256,13 +257,9 @@ void Instance::cleanupStates() noexcept {
 
 void Instance::setPointSetCounts(const std::uint32_t *counts, std::uint32_t size, const double *eventTotals) noexcept {
   pointSetCountSize_ = counts ? (size < kMaxPointSetCounts ? size : kMaxPointSetCounts) : 0;
-  for (auto i = 0u; i < pointSetCountSize_; ++i) {
-    pointSetCounts_[i] = counts[i];
-  }
+  pointSetCounts_ = pointSetCountSize_ ? counts : nullptr;
   pointSetEventTotalSize_ = eventTotals ? pointSetCountSize_ / 2 : 0;
-  for (auto i = 0u; i < pointSetEventTotalSize_; ++i) {
-    pointSetEventTotals_[i] = eventTotals[i];
-  }
+  pointSetEventTotals_ = pointSetEventTotalSize_ ? eventTotals : nullptr;
 }
 
 auto Instance::setHostQuality(const HostQualitySnapshot &snapshot) noexcept

@@ -26,15 +26,15 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
     auto world = world_field::kLbIdentity;
     if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
     const auto pointSetPlacement = world_field::multiply(world, impl_->pointSets.placement);
-    auto& points = impl_->capturePoints;
-    auto& ids = impl_->captureIds;
-    auto& colors = impl_->captureColors;
+    // #153: the points go straight into the frame's recycled source buffers (Frame::beginSource), which grow to the
+    // largest source once and are reused; no per-world staging copy sized to the system's capacity.
     for (const auto& system : impl_->systems)
     {
         if (system->tags.empty()) continue;
-        points.clear();
-        ids.clear();
-        colors.clear();
+        auto& source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags);
+        auto& points = source.points;
+        auto& ids = source.ids;
+        auto& colors = source.colors;
         const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
         const auto placement = world_field::multiply(world, system->drawMatrix);
         for (auto slot = std::size_t{}; slot < slots; ++slot)
@@ -51,7 +51,6 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                 system->particleData.color[2][slot], system->particleData.color[3][slot]};
             colors.push_back(world_field::packColor(color));
         }
-        frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags, points, ids, colors);
         captureGatherValues(*system, impl_->worldFields, frame);
     }
     // Tagged Point Sets (#103): their points, as of this time, are a source like a tagged system.
@@ -63,9 +62,10 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
             {
                 if (source->tags.empty() || !source->set) continue;
                 const auto count = source->set->count(point_set::Domain::Point);
-                points.clear();
-                ids.clear();
-                colors.clear();
+                auto& captured = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags);
+                auto& points = captured.points;
+                auto& ids = captured.ids;
+                auto& colors = captured.colors;
                 if (source->set->curve())
                 {
                     // A curve (#105, Curve Field) publishes points along it, kCurveSampleSteps a segment, so a ribbon
@@ -86,7 +86,6 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                         for (auto step = 0u; step < kCurveSampleSteps; ++step)
                             add(segment, static_cast<float>(step) / kCurveSampleSteps);
                     if (segments > 0) add(segments - 1, 1.0f);
-                    frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, points, ids, colors);
                     continue;
                 }
                 points.reserve(std::size_t{count} * 3);
@@ -106,7 +105,6 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                     source->set->read({0, point_set::Domain::Point, index, 0, 0}, 5, color);
                     colors.push_back(world_field::packColor(color));
                 }
-                frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, points, ids, colors);
             }
     }
     // Going back in time (restart, seek) lets a Burst send its impulse again.
@@ -332,6 +330,12 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         }
         if (const auto result = impl->pointSets.load(impl->pointSetTableBytes); result != Result::Ok) return result;
         impl->hasPointSets = !impl->pointSets.sources.empty();
+        // #153: the counts the root reads (Instance::setPointSetCounts keeps a pointer), sized once to the sources.
+        {
+            const auto values = std::min<std::size_t>(impl->pointSets.sources.size() * 2, Instance::kMaxPointSetCounts);
+            impl->pointSets.counts.assign(values, 0);
+            impl->pointSets.eventTotals.assign(values / 2, 0.0);
+        }
         // Particle Points and particle Topology Points name a CPU system of this scope.
         for (const auto& source : impl->pointSets.sources)
             if ((source->particles || (source->topology && source->topologyKind == 0)) && std::none_of(impl->systems.begin(), impl->systems.end(),
@@ -380,16 +384,11 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 impl->signals.push_back(descriptor);
             }
         }
-        auto largestTagged = std::size_t{};
         for (auto& system : impl->systems)
         {
             system->worldFields = &impl->worldFields;
             impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
-            if (!system->tags.empty()) largestTagged = std::max<std::size_t>(largestTagged, system->capacity);
         }
-        impl->capturePoints.reserve(largestTagged * 3);
-        impl->captureIds.reserve(largestTagged);
-        impl->captureColors.reserve(largestTagged);
         impl->usesWorldFields |= !impl->worldFields.empty();
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         impl->rebuildGpuData();
@@ -439,17 +438,17 @@ auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
             if (const auto result = library.refresh(library.lastTime); result != Result::Ok) return result;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
-    std::uint32_t counts[Instance::kMaxPointSetCounts]{};
-    double eventTotals[Instance::kMaxPointSetCounts / 2]{};
+    auto& counts = library.counts;
+    auto& eventTotals = library.eventTotals;
     auto size = std::uint32_t{};
     for (const auto& source : library.sources)
     {
-        if (size + 2 > Instance::kMaxPointSetCounts) break;
+        if (size + 2 > counts.size()) break;
         eventTotals[size / 2] = source->eventTotal;
         counts[size++] = source->set ? source->set->pickCount(point_set::Domain::Point) : 0;
         counts[size++] = source->set ? source->set->pickCount(point_set::Domain::Primitive) : 0;
     }
-    root.setPointSetCounts(counts, size, eventTotals);
+    root.setPointSetCounts(counts.data(), size, eventTotals.data());
     return Result::Ok;
 }
 
@@ -1276,10 +1275,12 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
     for (auto& source : impl_->pointSets.sources) source->eventTotal = 0;
     for (auto& pointer : impl_->systems) {
         auto& system=*pointer;
-        for (auto i=0u;i<system.slotChunks.size()*kLbSlotChunk;++i) for (auto stage=0u;stage<2;++stage) {
-            auto& instance=system.slotVm(i).stages[stage];
-            const auto status=instance.deinitialize();
-            if (status!=Result::Ok) return status;
+        for (auto& chunk : system.slotChunks) for (auto stage=0u;stage<2;++stage) {
+            if (!chunk->vms[stage]) continue;
+            for (auto i=0u;i<kLbSlotChunk;++i) {
+                const auto status=chunk->vms[stage][i].deinitialize();
+                if (status!=Result::Ok) return status;
+            }
         }
         for (auto stage=0u;stage<2;++stage) {
             auto& shared=stage==0 ? system.sharedSpawn : system.sharedUpdate;

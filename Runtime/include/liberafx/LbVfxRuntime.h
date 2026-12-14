@@ -365,6 +365,8 @@ public:
     Result setHostQuality(const HostQualitySnapshot& snapshot) noexcept;
     // #101 Point Set Count (Emission): the scope's Point Set pick counts, two a set (points, primitives); at most
     // kMaxPointSetCounts values (the rest are dropped). The particle world publishes them before each evaluation.
+    // #153: the instance keeps the pointers, not a copy (every per-particle VM carried two fixed 512-byte arrays it
+    // never used): the arrays stay valid and unchanged until the next call or until the instance is destroyed.
     static constexpr std::uint32_t kMaxPointSetCounts = 128;
     // #152: `eventTotals` (size / 2 values, may be null) are the events each set has held so far (Event Points).
     void setPointSetCounts(const std::uint32_t* counts, std::uint32_t size, const double* eventTotals = nullptr) noexcept;
@@ -467,9 +469,9 @@ private:
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
     HostQualitySnapshot quality_{};
-    std::uint32_t pointSetCounts_[kMaxPointSetCounts]{};
+    const std::uint32_t* pointSetCounts_ = nullptr;
     std::uint32_t pointSetCountSize_ = 0;
-    double pointSetEventTotals_[kMaxPointSetCounts / 2]{};
+    const double* pointSetEventTotals_ = nullptr;
     std::uint32_t pointSetEventTotalSize_ = 0;
     DeferredSignal* deferredSignals_ = nullptr;
     std::size_t deferredCapacity_ = 0;
