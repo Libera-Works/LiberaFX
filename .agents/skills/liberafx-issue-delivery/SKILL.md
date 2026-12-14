@@ -12,9 +12,10 @@ change looks small — skipped phases are where leftovers come from.
 ## Phase 1 — Read and plan
 
 1. Read the issue, every comment and linked work (`gh issue view <n> --comments`). Reconcile it with the current code: a merged commit or a closed label is not evidence that a requirement works.
-2. Turn each agreed requirement into an observable outcome (a checkbox). Separate deferred scope from blockers.
-3. Open design questions belong in the issue: post a Japanese comment with the trigger, the proposal, why, and "決めること" checkboxes. A later change of mind gets a short superseding comment, not an edit. Do not start code that depends on an undecided point.
-4. Decide who does what. If part of it goes to another AI or worker, follow `liberafx-parallel-work` (reserved areas, branch rules, handover note). For batches, track each issue and its prerequisites in session todos and give every shared file (CMake, test runners, graph mappings, localization dictionaries) one owner.
+2. For a new feature, check the design against `liberafx-new-feature` (pillars stay independent and connect only through data; write the input/output contract first).
+3. Turn each agreed requirement into an observable outcome (a checkbox). Separate deferred scope from blockers.
+4. Open design questions belong in the issue: post a Japanese comment with the trigger, the proposal, why, and "決めること" checkboxes. A later change of mind gets a short superseding comment, not an edit. Do not start code that depends on an undecided point.
+5. Decide who does what. If part of it goes to another AI or worker, follow `liberafx-parallel-work` (reserved areas, branch rules, handover note). For batches, track each issue and its prerequisites in session todos and give every shared file (CMake, test runners, graph mappings, localization dictionaries) one owner.
 
 ## Phase 2 — Implement
 
