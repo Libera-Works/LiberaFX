@@ -4,8 +4,15 @@
 // (_LiberaSceneDepthReady): otherwise the scene counts as far and Depth Fade is 1.
 #ifndef LIBERA_SCENE_VIEW_INCLUDED
 #define LIBERA_SCENE_VIEW_INCLUDED
+#if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
+// URP: its declaration (a texture array per eye under XR single-pass instancing) and LoadSceneDepth, read at the
+// fragment's own pixel: SV_POSITION.xy is a pixel of the camera target, which the depth texture matches, so URP's
+// render scale and dynamic resolution need no uv scaling (_ScreenParams is the unscaled size there).
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+#else
 Texture2D<float4> _CameraDepthTexture;
 SamplerState libera_point_clamp_sampler;
+#endif
 float _LiberaSceneDepthReady;
 // 1 / the effect's units per metre (#162), set with the procedural material binding; 0 (unset) counts as 1.
 float _LiberaMetresPerUnit;
@@ -16,8 +23,12 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
     float behind = 65504.0;
     if (_LiberaSceneDepthReady > 0.5)
     {
+#if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
+        float raw = LoadSceneDepth(uint2(svPosition.xy));
+#else
         float2 uv = svPosition.xy / _ScreenParams.xy;
         float raw = _CameraDepthTexture.SampleLevel(libera_point_clamp_sampler, uv, 0).r;
+#endif
         float scene = 1.0 / (_ZBufferParams.z * raw + _ZBufferParams.w);
         behind = max(scene + viewPosition.z, 0.0);
     }

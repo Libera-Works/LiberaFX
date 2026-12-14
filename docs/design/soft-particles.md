@@ -59,5 +59,8 @@ The rule is **no fade, never a guess**: an unknown depth counts as far (65504) a
 - **Built-in sprite material settings** (soft distance, camera fade start / length, default off) on
   `builtin:default-sprite-alpha` / `additive` in the three engines, and their editor UI. Today a soft sprite
   uses a Procedural Material.
-- Unity XR single-pass (the depth texture is an array there) and URP render scale (`_ScreenParams` vs the
-  scaled target).
+- Unity XR single-pass instanced. Under URP the depth read now uses `DeclareDepthTexture.hlsl`
+  (`TEXTURE2D_X`, `LoadSceneDepth` at the fragment's own pixel), which picks the slice by `unity_StereoEyeIndex`. The
+  sprite and procedural passes do not set the eye index yet (no `UNITY_VERTEX_OUTPUT_STEREO`), and procedural
+  instancing does not double the instances per eye. It is not verified, because batch runs have no XR device.
+  URP Render Scale is done: the pixel load needs no uv scaling, and the visual check passes at 0.5.

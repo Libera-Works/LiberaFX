@@ -55,3 +55,8 @@ an isolated game world with a gray default-lit ground and no lights, and orthogr
 The decal footprint is read from **Base Color**, where a deferred decal shows without lights. The marker's Procedural
 Material is unlit, so it is not in Base Color; its footprint is read from **Scene Color HDR** of the same view, where
 the unlit ground is black. The sprites are read from Scene Color HDR from the side.
+
+Later Unity additions:
+- The check also asserts the fixture's red decal tint. The mean decal colour is (0.78, 0.09, 0.09).
+- The side view also runs at URP Render Scale 0.5: soft 0.027 against hard 0.067, and 0.129 = 0.129. Under URP,
+  `LiberaSceneView.hlsl` loads the depth at the fragment's pixel; the old uv from `_ScreenParams` is unscaled.

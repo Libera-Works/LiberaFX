@@ -117,6 +117,22 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // The mean colour of the pixels in columns [x0, x1) that differ from the ground (black when none do).
+        internal static Color MeanDifferent(Texture2D image, int x0, int x1, Color ground)
+        {
+            var sum = Color.clear;
+            var n = 0;
+            for (var y = 0; y < image.height; y++)
+                for (var x = Math.Max(0, x0); x < Math.Min(image.width, x1); x++)
+                {
+                    var colour = image.GetPixel(x, y);
+                    if (Math.Abs(colour.r - ground.r) + Math.Abs(colour.g - ground.g) + Math.Abs(colour.b - ground.b) < .15f) continue;
+                    sum += colour;
+                    n++;
+                }
+            return n == 0 ? Color.black : sum / n;
+        }
+
         // Pixels in columns [x0, x1) that differ from the ground: count, principal-axis angle (degrees) and elongation.
         internal static (int Count, double Angle, double Elongation) Footprint(Texture2D image, int x0, int x1, Color ground)
         {

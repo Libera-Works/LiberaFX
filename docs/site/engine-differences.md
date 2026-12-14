@@ -153,8 +153,11 @@ checked in all three engines.
   three engines (Unity with URP). Unreal Engine has no Max angle: a decal projects on every surface in
   its box. Unity draws decals with URP only (a URP Decal Renderer Feature on
   the renderer); the built-in pipeline draws nothing and logs a warning once.
-  Unity cannot tint a decal by Color: only Color's alpha reaches the decal
-  (its fade), and the Engine Material's inputs are not set per decal. Unity
+  In Unity a decal whose Color is not white draws with its own copy of the
+  material, so it does not batch with the others. The default decal takes
+  the colour as its Base_Map. An Engine Material receives it only through a
+  Color property named `_LiberaDecalColor`; without that property it is not
+  tinted. Unity
   fades a decal out between 90 % of Max angle and Max angle. Godot cannot
   tell surfaces facing away from the box, so a Max angle of 90 or more
   projects on every surface in the box; Godot takes a StandardMaterial3D's
@@ -179,7 +182,11 @@ and works wherever the material draws. How each engine reads the depth:
 * **Unity:** the camera depth texture `_CameraDepthTexture`. In the built-in
   pipeline LIBERA FX turns on the camera's depth texture once a material with
   Depth Fade is bound. In URP turn on **Depth Texture** on the URP asset (or the
-  camera); without it Depth Fade is 1. HDRP is not a target.
+  camera); without it Depth Fade is 1. URP's Render Scale works (checked at
+  0.5). XR single-pass instanced is not supported yet: the depth is read
+  from URP's per-eye texture, but the sprite and Procedural Material passes
+  do not pick the eye yet. It is not checked, because batch runs have no XR
+  device. HDRP is not a target.
 * **Godot:** the depth texture (`hint_depth_texture`) in Forward+, Mobile and
   Compatibility, converted with the inverse projection.
 * **No scene:** the editor's preview, texture bakes and passes that draw into a

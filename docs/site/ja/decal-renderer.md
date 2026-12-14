@@ -45,7 +45,7 @@ Render Graph（[Decal の契約](render-graph.md#decal-contract)）が、パー�
 | Position | 位置 | パーティクルの位置 | 箱の中心。 |
 | X Axis・Y Axis・Z Axis | 方向 | X・Y・Z | 箱の軸。デカールは **−Y Axis** の向きに投影します。Y Axis が貼り付く面の法線なので、既定の箱は地面に寝ています。 |
 | Size | Vector3 | `[1, 0.5, 1]` | 幅（X）・投影の深さ（Y）・長さ（Z）。単位はメートル。 |
-| Color | 色 | パーティクルの色 | デカールの色を掛けます。アルファで薄くなります。 |
+| Color | 色 | パーティクルの色 | デカールの色を掛けます。アルファで薄くなります。Unity の Engine Material に色が届くのは、`_LiberaDecalColor` という名前の Color のプロパティを持つときだけです（[エンジンの違い](engine-differences.md#notes)）。 |
 
 デカールは箱の中のすべての面に貼り付きます。下の階の床や上の天井まで届かないよう、箱は必要な深さだけにしてください。
 

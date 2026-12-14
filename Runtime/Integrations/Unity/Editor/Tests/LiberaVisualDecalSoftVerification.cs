@@ -13,7 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// Libera.Runtime.VisualDecalSoft (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray ground:
     /// top-down, the Direct Decal (2 x 0.5 m box, default material) lies along a flat Box model of the same footprint
     /// (both turned 30 degrees about Y), and is long and narrow like it; from the side, the soft twin sprite (Depth Fade)
-    /// is fainter than the hard one where they cut the ground and matches it higher up.
+    /// is fainter than the hard one where they cut the ground and matches it higher up, at URP render scale 1 and 0.5.
+    /// The decal takes the fixture's red Color tint.
     /// Fixtures: LiberaFx.Tests --visual-check-fixtures DIR; set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES=DIR.
     /// Needs com.unity.render-pipelines.universal (the check builds a URP asset with a Decal renderer feature and the
     /// depth texture). Run LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run (no -quit); it exits the Editor.
@@ -111,28 +112,41 @@ namespace LiberaFx.Unity.Editor
                 Require(marker.Count > 200, "The marker model draws: " + report);
                 Require(Math.Abs(marker.Angle) > 15 && Math.Abs(decal.Angle - marker.Angle) < 8, "The decal lies along the marker: " + report);
                 Require(decal.Elongation > 2, "The decal is long and narrow like its box: " + report);
+                // The fixture tints the decal red (1, 0.1, 0.1): Color's RGB reaches the decal.
+                var tint = decalAt < split ? LiberaVisualScene.MeanDifferent(top, 0, split, groundColor) : LiberaVisualScene.MeanDifferent(top, split, Width, groundColor);
+                report += $"decal mean colour {tint}\n";
+                Require(tint.r > .3f && tint.r > 3 * tint.g && tint.r > 3 * tint.b, "The decal takes Color's red tint: " + report);
 
                 // Side view: twin sprites cutting the ground.
                 camera.orthographic = false;
                 camera.fieldOfView = 60;
                 camera.transform.position = World(0, 1.2, 2);
                 camera.transform.LookAt(World(0, .4, -6), Vector3.up);
-                var side = LiberaVisualScene.Capture(camera, Width, Height, "visual-side");
-                float Lift(double x, double y)
+                // The same view at URP render scale 1 and 0.5 (the camera renders at half size and is upscaled):
+                // the soft sprite reads the depth at its own pixel either way.
+                var renderScale = GraphicsSettings.currentRenderPipeline.GetType().GetProperty("renderScale");
+                foreach (var scale in new[] { 1f, .5f })
                 {
-                    float Luminance(Vector3 point)
+                    renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, scale);
+                    var side = LiberaVisualScene.Capture(camera, Width, Height, scale == 1 ? "visual-side" : "visual-side-half");
+                    float Lift(double x, double y)
                     {
-                        var screen = camera.WorldToScreenPoint(point);
-                        var colour = side.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight));
-                        return .2126f * colour.r + .7152f * colour.g + .0722f * colour.b;
+                        float Luminance(Vector3 point)
+                        {
+                            var screen = camera.WorldToScreenPoint(point);
+                            var colour = side.GetPixel((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight));
+                            return .2126f * colour.r + .7152f * colour.g + .0722f * colour.b;
+                        }
+                        return Luminance(World(x, y, -6)) - Luminance(World(0, y, -6));
                     }
-                    return Luminance(World(x, y, -6)) - Luminance(World(0, y, -6));
+                    var (nearSoft, nearHard, highSoft, highHard) = (Lift(-1.5, .03), Lift(1.5, .03), Lift(-1.5, .8), Lift(1.5, .8));
+                    report += $"render scale {scale}: sprite lift near ground soft {nearSoft:F3} hard {nearHard:F3}; 0.8 m up soft {highSoft:F3} hard {highHard:F3}\n";
+                    Require(renderScale != null || scale == 1, "The URP asset has a render scale: " + report);
+                    Require(nearHard > .05f && highHard > .05f, "The hard sprite shows: " + report);
+                    Require(nearSoft < .6f * nearHard, "The soft sprite fades where it meets the ground: " + report);
+                    Require(highSoft > .8f * highHard, "Away from the ground the soft sprite matches the hard one: " + report);
                 }
-                var (nearSoft, nearHard, highSoft, highHard) = (Lift(-1.5, .03), Lift(1.5, .03), Lift(-1.5, .8), Lift(1.5, .8));
-                report += $"sprite lift near ground soft {nearSoft:F3} hard {nearHard:F3}; 0.8 m up soft {highSoft:F3} hard {highHard:F3}\n";
-                Require(nearHard > .05f && highHard > .05f, "The hard sprite shows: " + report);
-                Require(nearSoft < .6f * nearHard, "The soft sprite fades where it meets the ground: " + report);
-                Require(highSoft > .8f * highHard, "Away from the ground the soft sprite matches the hard one: " + report);
+                renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, 1f);
                 File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker and soft sprites fade at the ground\n");
                 Finish(null);
             }

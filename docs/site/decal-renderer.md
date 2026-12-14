@@ -45,7 +45,7 @@ The Render Graph ([Decal contract](render-graph.md#decal-contract)) places one b
 | Position | Position | the particle's position | Centre of the box. |
 | X Axis, Y Axis, Z Axis | Direction | X, Y, Z | The box's axes. The decal projects along **−Y Axis**: Y Axis is the normal of the surface it lands on, so the default box lies on the ground. |
 | Size | Vector3 | `[1, 0.5, 1]` | Width (X), projection depth (Y) and length (Z) in metres. |
-| Color | Color | the particle's color | Tints the decal. Its alpha fades it out. |
+| Color | Color | the particle's color | Tints the decal. Its alpha fades it out. In Unity an Engine Material receives the tint only through a Color property named `_LiberaDecalColor` ([Engine differences](engine-differences.md#notes)). |
 
 The decal covers every surface inside the box. Make the box only as deep as needed, so it does not reach a floor below or a ceiling above.
 
