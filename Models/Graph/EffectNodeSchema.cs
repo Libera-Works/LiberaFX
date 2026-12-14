@@ -3,11 +3,11 @@ using System.Text.Json;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
-/// #180: an Effect node plays another effect (.lfxproj) inside this one. It is a Spawnable Group whose hidden
-/// "effectAsset" parameter links the source file, and whose child graph is a converted copy of that effect
-/// (EffectNodeAssets.ToTemplate): Game I/O became Spawn Inputs/Outputs, the effect's Owner Matrix became the node's
-/// Matrix input, and the instance ends when idle like the effect's root. Everything after that is a Spawnable Group,
-/// so compilation, packages and the runtimes need nothing new besides the end-when-idle flag (docs/design/effect-node.md).
+/// #180/#184: an Effect node plays another effect (.lfxproj) inside this one. It is a Spawnable Group whose hidden
+/// "effectAsset" parameter references the source file. The file is the only source of the content: the project saves
+/// just the reference and the node's pins (its interface), and the editor and the converter expand the child graph from
+/// the file (EffectNodeAssets.Expand / ToTemplate): Game I/O became Spawn Inputs/Outputs, the effect's Owner Matrix
+/// became the node's Matrix input, and the instance ends when idle like the effect's root (docs/design/effect-node.md).
 /// </summary>
 public static class EffectNodeSchema
 {
@@ -15,14 +15,21 @@ public static class EffectNodeSchema
     /// <summary>The hidden Spawn Input (Matrix) parameter that marks the Effect node's Matrix input.</summary>
     public const string OwnerParameterId = "effectOwner";
     public const string MatrixInputName = "Matrix";
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
 
     /// <param name="Path">The source effect, relative to the parent project's folder ('/' separators), or absolute when the
     /// parent has never been saved.</param>
     /// <param name="AssetId">The source's asset identity (#141), so a moved file can be recognised; Empty when it had none.</param>
-    /// <param name="Revision">The content hash of the source file the embedded copy was made from.</param>
-    /// <param name="Locked">Locked keeps the embedded copy; unlocked follows the file when it changes.</param>
-    public sealed record Link(string Path, Guid AssetId, string Revision, bool Locked);
+    /// <param name="Revision">In memory only: the content hash of the file (and the files it plays) the expanded child
+    /// graph was made from. Null while the node holds only its interface (saved, or its file was not found).</param>
+    public sealed record Link(string Path, Guid AssetId, string? Revision = null)
+    {
+        /// <summary>The child graph was expanded from the file (it is more than the saved interface).</summary>
+        public bool IsExpanded => !string.IsNullOrEmpty(Revision);
+    }
 
     public static Link? Read(GraphNodeSnapshot node) =>
         node.Kind == GraphNodeKind.SpawnableGroup ? Parse(Value(node.Parameters)) : null;
@@ -34,8 +41,8 @@ public static class EffectNodeSchema
         if (string.IsNullOrEmpty(json)) return null;
         var link = JsonSerializer.Deserialize<Link>(json, Options)
             ?? throw new InvalidDataException("Invalid Effect node link.");
-        if (string.IsNullOrWhiteSpace(link.Path) || string.IsNullOrEmpty(link.Revision))
-            throw new InvalidDataException("An Effect node link needs a path and a revision.");
+        if (string.IsNullOrWhiteSpace(link.Path))
+            throw new InvalidDataException("An Effect node link needs a path.");
         return link;
     }
 

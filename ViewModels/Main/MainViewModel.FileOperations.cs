@@ -288,7 +288,8 @@ public sealed partial class MainViewModel
             // #141: Save As writes a new asset with its own identity.
             if (saveAs && document.FileKey is not null) document.RenewAssetId();
             await using var buffer = new MemoryStream();
-            var savedProject = await _projectFiles.SaveAsync(buffer, document.Workspace);
+            var previousPath = document.Workspace.ProjectFilePath;
+            var savedProject = await _projectFiles.SaveAsync(buffer, document.Workspace, file.TryGetLocalPath());
             await WriteStorageFileAtomicallyAsync(file, buffer.GetBuffer().AsMemory(0, checked((int)buffer.Length)));
 
             var fileKey = GetFileKey(file);
@@ -300,6 +301,7 @@ public sealed partial class MainViewModel
                 fileKey,
                 savedProject.Graph,
                 savedProject.History);
+            AfterProjectSaved(document, previousPath);
             if (oldFileKey is not null &&
                 oldFileKey != fileKey &&
                 !Documents.Any(openDocument => openDocument != document && openDocument.FileKey == oldFileKey))

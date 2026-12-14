@@ -5,7 +5,8 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
-/// <summary>#180: Effect nodes, another effect (.lfxproj) played inside this one (docs/design/effect-node.md).</summary>
+/// <summary>#180/#184: Effect nodes, another effect (.lfxproj) played inside this one. The node references the file;
+/// its content is expanded from the file and never saved in this project (docs/design/effect-node.md).</summary>
 public sealed partial class GraphWorkspaceViewModel
 {
     /// <summary>Asks the window to open an effect file in its own tab (double-click on an Effect node).</summary>
@@ -52,38 +53,65 @@ public sealed partial class GraphWorkspaceViewModel
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    /// <summary>Each Effect node in the project and how its copy compares with its file.</summary>
+    /// <summary>Each Effect node in the project and how its content compares with its file.</summary>
     public IReadOnlyList<EffectNodeAssets.EffectStatus> EffectStatuses() =>
         EffectNodeAssets.Statuses(CreateSnapshot(), ProjectFilePath);
 
-    /// <summary>Rebuilds Effect node copies whose files changed: every unlocked one, or <paramref name="only"/> (also
-    /// when locked). One undoable edit; returns how many copies changed.</summary>
+    // #184: the files the Effect nodes were last expanded from; undo and redo expand from these (no file reads).
+    private EffectNodeAssets.EffectFiles _effectFiles = new();
+
+    /// <summary>#184: expands every Effect node from its file (re-reading the files). Runs when the document is opened,
+    /// when you come back to it, and when another document is saved, so edits to an effect reach the effects that play
+    /// it. Not an edit of this project: only when a file lost a pin (its wires are removed) or moved (the path is
+    /// updated) does it become one undoable step. Returns how many nodes changed.</summary>
     public int RefreshEffectNodes(Guid? only = null)
     {
+        Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+        if (!HasEffectNodes(_document._rootSnapshot)) return 0;
         var before = CreateSnapshot();
-        if (only is null && !EffectNodeAssets.Statuses(before, ProjectFilePath).Any(item => item.UpdateAvailable && !item.Locked))
-            return 0;
-        var after = EffectNodeAssets.Refresh(before, ProjectFilePath, AssetId, out var notes, only);
+        _effectFiles = new EffectNodeAssets.EffectFiles();
+        var after = EffectNodeAssets.Expand(before, ProjectFilePath, AssetId, _effectFiles, out var notes, force: only is not null);
         foreach (var note in notes) SetConnectionStatus("Effect.Note", note);
         if (ReferenceEquals(before, after)) return 0;
         var count = CountChanged(before, after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Update Effect nodes"));
-        SetConnectionStatus("Effect.Updated", count);
+        if (GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(before), EffectNodeAssets.StripCopies(after)))
+            RestoreSnapshotForCommand(after);
+        else
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Update Effect nodes"));
+        if (count > 0) SetConnectionStatus("Effect.Updated", count);
         return count;
     }
 
-    /// <summary>Locks (keeps the saved copy) or unlocks (follows the file) an Effect node.</summary>
-    public void SetEffectLocked(Guid nodeId, bool locked) =>
-        RewriteNode(nodeId, node => EffectNodeSchema.Read(node) is { } link
-            ? EffectNodeSchema.WithLink(node, link with { Locked = locked })
-            : throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect")),
-            locked ? "Lock Effect node" : "Unlock Effect node");
+    /// <summary>#184: after this project was saved to another folder (<paramref name="previousProjectPath"/> was its
+    /// file before), its Effect node paths are rewritten to stay relative to the new folder, as the file was saved.</summary>
+    public void RebaseEffectLinks(string? previousProjectPath)
+    {
+        if (ProjectFilePath is not { } current || !HasEffectNodes(_document._rootSnapshot)) return;
+        var before = CreateSnapshot();
+        var after = EffectNodeAssets.RebaseLinks(before, previousProjectPath, current);
+        if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
+    }
 
-    /// <summary>Make Unique: the node keeps its copy as an ordinary, editable Spawnable Group without a file.</summary>
+    // Undo and redo restore the saved form (interfaces only); this puts the effects' content back from the files read
+    // last time. A failure leaves the interface (the node shows as missing) instead of breaking the undo.
+    private GraphSnapshot ExpandForHistory(GraphSnapshot snapshot)
+    {
+        if (!HasEffectNodes(snapshot)) return snapshot;
+        try { return EffectNodeAssets.Expand(snapshot, ProjectFilePath, AssetId, _effectFiles, out _); }
+        catch (InvalidDataException) { return snapshot; }
+    }
+
+    private static bool HasEffectNodes(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        EffectNodeSchema.IsEffect(node) || node.ChildGraph is { } child && HasEffectNodes(child));
+
+    /// <summary>Make Unique: copies the effect's content into this project as an ordinary, editable Spawnable Group; it
+    /// no longer references the file.</summary>
     public void MakeEffectUnique(Guid nodeId) =>
-        RewriteNode(nodeId, node => EffectNodeSchema.IsEffect(node)
-            ? EffectNodeSchema.WithLink(node, null)
-            : throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect")), "Make Effect node unique");
+        RewriteNode(nodeId, node => EffectNodeSchema.Read(node) is not { } link
+            ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect"))
+            : !link.IsExpanded
+                ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueMissing", node.Name))
+                : EffectNodeSchema.WithLink(node, null), "Make Effect node unique");
 
     /// <summary>Opens the Effect node's file in its own tab.</summary>
     public bool OpenEffectFile(GraphNodeViewModel node)

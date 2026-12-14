@@ -10,21 +10,23 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         libraries.Append(new GroupAssetLibrary(StandardGroupAssetLibrary.DefaultDirectory)).ToArray();
     private readonly Dictionary<Guid, GroupAsset> _assets = [];
 
-    /// <summary>#180: what the last Resolve noted about Effect nodes (a missing file plays the saved copy).</summary>
+    /// <summary>#180/#184: what the last Resolve noted about Effect nodes (a file found again by its asset id).</summary>
     public IReadOnlyList<string> EffectNotes { get; private set; } = [];
 
-    /// <param name="projectPath">#180: the compiled project's file. With it, unlocked Effect nodes play their file's
-    /// current content (EffectNodeAssets.Refresh); without it, and for locked ones, the copy saved in the project plays.</param>
+    /// <param name="projectPath">#184: the compiled project's file. With it, every Effect node is expanded from its
+    /// file (EffectNodeAssets.Expand), relative to the project's folder; without it, the graph must already be expanded
+    /// (the editor's). An Effect node whose file is missing stops the build.</param>
     public GraphSnapshot Resolve(GraphSnapshot graph, string? projectPath = null)
     {
         GraphValidator.Validate(graph);
         _assets.Clear();
         EffectNotes = [];
-        if (!useEmbedded && projectPath is not null)
+        if (projectPath is not null)
         {
-            graph = EffectNodeAssets.Refresh(graph, projectPath, graph.AssetId, out var notes);
+            graph = EffectNodeAssets.Expand(graph, projectPath, graph.AssetId, new EffectNodeAssets.EffectFiles(), out var notes);
             EffectNotes = notes;
         }
+        EffectNodeAssets.RequireExpanded(graph);
         var result = ResolveGraph(graph, new HashSet<Guid>(), 0);
         GraphValidator.Validate(result);
         return result;

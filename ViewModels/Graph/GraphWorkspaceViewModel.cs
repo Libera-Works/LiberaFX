@@ -625,7 +625,8 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         };
         if (document is null)
         {
-            _history.Configure(CreateSnapshot, RestoreFromHistory, ValidateSnapshot,
+            // #184: the history keeps Effect nodes as their interface only (their content is the file's).
+            _history.Configure(() => Services.Assets.EffectNodeAssets.StripCopies(CreateSnapshot()), RestoreFromHistory, ValidateSnapshot,
                 action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         }
 
@@ -685,6 +686,12 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         foreach (var (nodeId, message) in AvailabilityProblems(snapshot))
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
+        }
+        // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
+        foreach (var node in snapshot.Nodes)
+        {
+            if (EffectNodeSchema.Read(node) is { IsExpanded: false } link && byId.TryGetValue(node.Id, out var effect))
+                problems.Add(new GraphProblemViewModel(effect, LocalizationService.Shared.Get("Effect.MissingProblem", node.Name, link.Path)));
         }
         // #117: nodes that use a missing asset, and owners whose graphs hold such nodes.
         foreach (var (nodeId, message) in MissingAssetProblems(snapshot))

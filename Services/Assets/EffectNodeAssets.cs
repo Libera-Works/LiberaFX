@@ -7,37 +7,28 @@ using LiberaFx.Services.Project;
 namespace LiberaFx.Services.Assets;
 
 /// <summary>
-/// #180: turns a saved effect into the child graph of an Effect node (EffectNodeSchema) and keeps it in step with its
-/// file. See docs/design/effect-node.md.
+/// #180/#184: turns a saved effect into the child graph of an Effect node (EffectNodeSchema). The file is the only
+/// source of that content: projects save the node's interface only, and Expand (EffectNodeAssets.Expand.cs) builds the
+/// child graph from the file whenever a project is opened, edited or compiled. See docs/design/effect-node.md.
 /// </summary>
-public static class EffectNodeAssets
+public static partial class EffectNodeAssets
 {
     /// <summary>Effect nodes inside Effect nodes: the copies nest at most this deep (Spawnable Groups nest 12 levels).</summary>
     public const int MaxDepth = 4;
     private static readonly Guid OwnerInputSeed = Guid.Parse("0e7f1a80-6c1d-4a59-9b1e-180000000001");
     private static readonly JsonSerializerOptions SortGroupOptions = new(JsonSerializerDefaults.Web);
 
-    public sealed record LoadedEffect(string FullPath, GraphSnapshot Root, string Revision);
+    /// <param name="Root">The effect's root graph with its own Effect nodes expanded.</param>
+    /// <param name="Revision">A hash of the file and of every effect file it plays (so a change two levels down is
+    /// also a new revision).</param>
+    /// <param name="Notes">What could not be expanded inside it (a file it plays is missing).</param>
+    public sealed record LoadedEffect(string FullPath, GraphSnapshot Root, string Revision, IReadOnlyList<string>? Notes = null);
 
     /// <summary>The content hash that names a revision of an effect file.</summary>
     public static string Revision(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes).AsSpan(0, 16));
 
-    public static LoadedEffect Load(string fullPath)
-    {
-        byte[] bytes;
-        try { bytes = File.ReadAllBytes(fullPath); }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            throw new InvalidDataException($"Effect file '{fullPath}' was not found.", exception);
-        }
-        // Off the caller's synchronization context (the UI thread), so the blocking wait cannot deadlock.
-        var loaded = Task.Run(async () =>
-        {
-            using var stream = new MemoryStream(bytes);
-            return await ProjectDocumentReader.LoadAsync(stream);
-        }).GetAwaiter().GetResult();
-        return new(Path.GetFullPath(fullPath), loaded.Graph, Revision(bytes));
-    }
+    /// <summary>Reads an effect file and expands the Effect nodes it holds (relative to its own folder).</summary>
+    public static LoadedEffect Load(string fullPath) => new EffectFiles().Get(Path.GetFullPath(fullPath), []);
 
     /// <summary>The link's file: relative paths are under the parent project's folder.</summary>
     public static string ResolvePath(string linkPath, string? parentDirectory) =>
@@ -58,7 +49,7 @@ public static class EffectNodeAssets
         var nodeId = id ?? Guid.NewGuid();
         var parentDirectory = parentPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(parentPath));
         var link = new EffectNodeSchema.Link(LinkPath(effect.FullPath, parentDirectory), effect.Root.AssetId ?? Guid.Empty,
-            effect.Revision, false);
+            effect.Revision);
         var definition = GraphNodeDefinition.Find(GraphNodeKind.SpawnableGroup)!;
         var node = new GraphNodeSnapshot(nodeId, definition.Kind, Path.GetFileNameWithoutExtension(effect.FullPath), x, y,
             definition.PortType, definition.PortCategory);
@@ -155,13 +146,17 @@ public static class EffectNodeAssets
         return copy with { ResourceIdentities = RemapResources(root.ResourceIdentities, ids) };
     }
 
-    public sealed record EffectStatus(Guid NodeId, string Name, string FullPath, bool Locked, bool Missing,
-        bool UpdateAvailable, string? Error);
+    /// <param name="UpdateAvailable">The file (or an effect it plays) changed since the node was expanded; the editor
+    /// takes it when you return to the document, or with Update.</param>
+    public sealed record EffectStatus(Guid NodeId, string Name, string FullPath, bool Missing, bool UpdateAvailable,
+        string? Error);
 
-    /// <summary>Each Effect node in <paramref name="graph"/> (any depth) and how its copy compares with its file.</summary>
+    /// <summary>Each Effect node in <paramref name="graph"/> (any depth) and how its expanded content compares with its
+    /// file.</summary>
     public static IReadOnlyList<EffectStatus> Statuses(GraphSnapshot graph, string? parentPath)
     {
         var directory = parentPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(parentPath));
+        var files = new EffectFiles();
         var result = new List<EffectStatus>();
         void Visit(GraphSnapshot scope)
         {
@@ -171,62 +166,20 @@ public static class EffectNodeAssets
                 {
                     var full = ResolvePath(link.Path, directory);
                     string? revision = null, error = null;
-                    try { revision = Revision(File.ReadAllBytes(full)); }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { error = exception.Message; }
-                    result.Add(new(node.Id, node.Name, full, link.Locked, revision is null,
+                    if (!File.Exists(full)) error = $"The file '{full}' was not found.";
+                    else
+                    {
+                        try { revision = files.Get(full, parentPath is null ? [] : [Path.GetFullPath(parentPath)]).Revision; }
+                        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)
+                        { error = exception.Message; }
+                    }
+                    result.Add(new(node.Id, node.Name, full, !File.Exists(full),
                         revision is not null && revision != link.Revision, error));
                 }
                 else if (node.ChildGraph is { } child) Visit(child);
             }
         }
         Visit(graph);
-        return result;
-    }
-
-    /// <summary>Rebuilds the copies of Effect nodes whose file changed: the unlocked ones, or only
-    /// <paramref name="only"/> (also when locked). A file that is missing or cannot be read keeps the copy and is
-    /// listed in <paramref name="notes"/>; a file that now contains the parent (a cycle) is an error.</summary>
-    public static GraphSnapshot Refresh(GraphSnapshot graph, string? parentPath, Guid? parentAssetId,
-        out IReadOnlyList<string> notes, Guid? only = null)
-    {
-        var directory = parentPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(parentPath));
-        var messages = new List<string>();
-        GraphSnapshot Visit(GraphSnapshot scope)
-        {
-            var nodes = scope.Nodes.ToList();
-            IReadOnlyList<GraphConnectionSnapshot> edges = scope.Connections;
-            var changed = false;
-            for (var index = 0; index < nodes.Count; index++)
-            {
-                var node = nodes[index];
-                if (EffectNodeSchema.Read(node) is { } link)
-                {
-                    if (only is { } id ? node.Id != id : link.Locked) continue;
-                    LoadedEffect effect;
-                    try { effect = Load(ResolvePath(link.Path, directory)); }
-                    catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException or JsonException)
-                    {
-                        messages.Add($"Effect node '{node.Name}': {exception.Message} The saved copy plays instead.");
-                        continue;
-                    }
-                    if (effect.Revision == link.Revision && only is null) continue;
-                    var updated = Refresh(node, link, effect, parentPath, parentAssetId);
-                    edges = RemapConnections(node, updated, edges, out var dropped);
-                    if (dropped.Count > 0)
-                        messages.Add($"Effect node '{node.Name}': its file no longer has {string.Join(", ", dropped.Select(name => $"'{name}'"))}; those wires were removed.");
-                    nodes[index] = updated;
-                    changed = true;
-                }
-                else if (node.ChildGraph is { } child)
-                {
-                    var visited = Visit(child);
-                    if (!ReferenceEquals(visited, child)) { nodes[index] = node with { ChildGraph = visited }; changed = true; }
-                }
-            }
-            return changed ? scope with { Nodes = nodes.AsReadOnly(), Connections = edges.ToArray() } : scope;
-        }
-        var result = Visit(graph);
-        notes = messages;
         return result;
     }
 
@@ -240,6 +193,7 @@ public static class EffectNodeAssets
         ids = null;
         var child = node.ChildGraph!;
         if (EffectNodeSchema.Read(node) is not { } link || HasScopes(child)) return child;
+        if (!link.IsExpanded) RequireExpanded(new GraphSnapshot([node], []));
         var key = (link.AssetId != Guid.Empty ? link.AssetId.ToString("N") : link.Path) + "|" + link.Revision;
         if (!bodies.TryGetValue(key, out var body))
         {
@@ -316,7 +270,7 @@ public static class EffectNodeAssets
         {
             if (parentFull is not null && string.Equals(path, parentFull, StringComparison.OrdinalIgnoreCase) ||
                 parentAssetId is { } parent && parent != Guid.Empty && assetId == parent)
-                throw new InvalidDataException($"Effect '{name}' plays this effect, so it cannot be placed in it (an effect cannot contain itself).");
+                throw CycleError($"Effect '{name}' plays this effect, so it cannot be placed in it (an effect cannot contain itself).");
         }
         Check(effect.FullPath, effect.Root.AssetId, Path.GetFileNameWithoutExtension(effect.FullPath));
         var directory = Path.GetDirectoryName(effect.FullPath);

@@ -59,7 +59,8 @@ public partial class MainViewModel
             }
             CheckTarget();
             using var buffer = new MemoryStream();
-            var saved = await _projectFiles.SaveAsync(buffer, document.Workspace);
+            var previousPath = document.Workspace.ProjectFilePath;
+            var saved = await _projectFiles.SaveAsync(buffer, document.Workspace, path);
             temporary = Path.Combine(Path.GetDirectoryName(path)!, $".liberafx-{Guid.NewGuid():N}.tmp");
             await File.WriteAllBytesAsync(temporary, buffer.ToArray());
             CheckTarget();
@@ -67,6 +68,7 @@ public partial class MainViewModel
             temporary = null;
             var oldKey = document.FileKey;
             document.MarkSaved(Path.GetFileName(path), key, saved.Graph, saved.History);
+            AfterProjectSaved(document, previousPath);
             if (oldKey is not null && oldKey != key &&
                 !Documents.Any(other => other != document && other.FileKey == oldKey))
                 ReleaseStorageFile(oldKey);

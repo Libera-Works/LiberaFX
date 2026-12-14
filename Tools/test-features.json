@@ -657,6 +657,7 @@
       "paths": [
         "Models/Graph/EffectNodeSchema.cs",
         "Services/Assets/EffectNodeAssets.cs",
+        "Services/Assets/EffectNodeAssets.Expand.cs",
         "Services/Mcp/EffectNodeMcpTools.cs",
         "ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",

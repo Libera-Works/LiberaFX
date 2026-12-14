@@ -22,14 +22,19 @@ public sealed class ProjectFileService
         WriteIndented = true
     };
 
-    public async Task<SavedLiberaFxProject> SaveAsync(Stream stream, GraphWorkspaceViewModel workspace)
+    /// <param name="targetPath">#184: the file being written, when known. Effect node paths are relative to the
+    /// project's folder, so saving to another folder (or an unsaved project for the first time) rewrites them.</param>
+    public async Task<SavedLiberaFxProject> SaveAsync(Stream stream, GraphWorkspaceViewModel workspace, string? targetPath = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(workspace);
 
         // #141: a saved asset always has an identity; the packages exported from it carry the same one.
         workspace.AssetId ??= Guid.NewGuid();
-        var snapshot = workspace.CreateSnapshot();
+        // #184: an Effect node saves only its reference and its interface; its content stays in its own file.
+        var snapshot = EffectNodeAssets.StripCopies(workspace.CreateSnapshot());
+        if (targetPath is not null)
+            snapshot = EffectNodeAssets.RebaseLinks(snapshot, workspace.ProjectFilePath, targetPath);
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);

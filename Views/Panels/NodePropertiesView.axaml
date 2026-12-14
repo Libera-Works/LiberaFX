@@ -282,9 +282,6 @@
                             <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Effect.Card}" VerticalAlignment="Center" />
                             <TextBlock Classes="editor-label" Text="{Binding EffectRevision}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <viewsControls:IconButton x:Name="EffectLockButton" Classes="editor-tool" Grid.Column="1" Icon="{Binding EffectLockIcon}"
-                                          Command="{Binding ToggleEffectLockCommand}"
-                                          ToolTip.Tip="{Binding EffectLockHint}" AutomationProperties.Name="{Binding EffectLockHint}" />
                         <Button x:Name="EffectOpenButton" Grid.Column="2" Classes="editor-action" Content="{DynamicResource Text.Effect.Open}"
                                 Command="{Binding OpenEffectCommand}" ToolTip.Tip="{DynamicResource Text.Effect.OpenHint}" />
                         <Button x:Name="EffectUniqueButton" Grid.Column="3" Classes="editor-action" Content="{DynamicResource Text.Effect.MakeUnique}"

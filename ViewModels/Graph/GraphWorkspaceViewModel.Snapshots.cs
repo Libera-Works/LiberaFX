@@ -375,7 +375,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void RestoreFromHistory(GraphSnapshot snapshot)
     {
-        snapshot = ParticleEmission.Migrate(snapshot);
+        snapshot = ExpandForHistory(ParticleEmission.Migrate(snapshot));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;

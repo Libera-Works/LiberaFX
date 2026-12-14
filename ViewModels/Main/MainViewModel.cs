@@ -398,7 +398,16 @@ public partial class MainViewModel : ViewModelBase
         RefreshEffectNodes(document);
     }
 
-    // #180: unlocked Effect nodes follow their files; coming back to a document picks up effects saved meanwhile.
+    // #184: after a save, the saved project keeps its Effect node paths relative to its (maybe new) folder, and every
+    // other open effect that plays the saved file takes its new content now.
+    private void AfterProjectSaved(GraphDocumentViewModel document, string? previousPath)
+    {
+        document.Workspace.RebaseEffectLinks(previousPath);
+        foreach (var other in Documents.Where(other => !ReferenceEquals(other, document)).ToArray())
+            RefreshEffectNodes(other);
+    }
+
+    // #180/#184: Effect nodes play their files; coming back to a document picks up effects saved meanwhile.
     private void RefreshEffectNodes(GraphDocumentViewModel document)
     {
         try { document.Workspace.RefreshEffectNodes(); }

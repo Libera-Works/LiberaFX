@@ -110,8 +110,10 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
             _savedHistoryNodeId != Workspace.History.CurrentNodeId;
     }
 
+    // #184: an Effect node's content is its file's, so only its saved form (the interface) counts as a change here.
     private static bool GraphSnapshotsEqual(GraphSnapshot left, GraphSnapshot right) =>
-        GraphSnapshot.ContentEquals(left, right);
+        GraphSnapshot.ContentEquals(Services.Assets.EffectNodeAssets.StripCopies(left),
+            Services.Assets.EffectNodeAssets.StripCopies(right));
 
 
 

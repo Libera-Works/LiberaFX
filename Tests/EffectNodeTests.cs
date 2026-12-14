@@ -8,9 +8,10 @@ using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 
-// #180 Effect node (docs/design/effect-node.md): another effect file played inside this one as a Spawnable Group copy.
-// Covers the copy (Game I/O pins, Matrix, end when idle), the file link (update, remap, missing file, lock), cycle
-// refusal, the package (one template per Effect node, header flag 4) and, natively, that a played effect ends by itself.
+// #180/#184 Effect node (docs/design/effect-node.md): another effect file played inside this one as a Spawnable Group.
+// Covers the expansion (Game I/O pins, Matrix, end when idle), the reference (saved as the interface only, follows the
+// file, remap, moved file found by asset id, missing file stops the build, nested files, Make Unique, Save As), cycle
+// refusal, the package (one template per Effect node, header flags 4 and 8) and, natively, that a played effect ends.
 internal static class EffectNodeTests
 {
     private static readonly JsonSerializerOptions Options = new() { Converters = { new JsonStringEnumConverter() } };
@@ -24,6 +25,7 @@ internal static class EffectNodeTests
         {
             Copy(folder);
             Link(folder);
+            Nested(folder);
             Cycles(folder);
             Package(folder);
             Playback(folder);
@@ -53,7 +55,7 @@ internal static class EffectNodeTests
         var effect = EffectNodeAssets.Load(path);
         var node = EffectNodeAssets.CreateNode(effect, Path.Combine(folder, "parent.lfxproj"), Guid.NewGuid(), 0, 0);
         var link = EffectNodeSchema.Read(node) ?? throw Fail("The node carries its link.");
-        Require(link.Path == "child.lfxproj" && !link.Locked && link.Revision == effect.Revision, "The link is relative and unlocked.");
+        Require(link.Path == "child.lfxproj" && link.Revision == effect.Revision, "The link is relative and expanded.");
         var child = node.ChildGraph!;
         Require(child.EndWhenIdle && child.Nodes.All(item => !GameIoSchema.IsNode(item.Kind) || GameIoSchema.IsInstanceNode(item.Kind)),
             "Game I/O became Spawn I/O and the copy ends when idle.");
@@ -87,36 +89,108 @@ internal static class EffectNodeTests
         var sink = Node("OutputProperty", "Out", Guid.NewGuid(), ("name", "string", "Out"));
         var parent = new GraphSnapshot([source, node, sink],
             [new(source.Id, node.Id, size, null), new(node.Id, sink.Id, "value", heat)]);
-        Require(EffectNodeAssets.Statuses(parent, parentPath).Single() is { UpdateAvailable: false, Missing: false }, "A fresh copy is current.");
+        Require(EffectNodeAssets.Statuses(parent, parentPath).Single() is { UpdateAvailable: false, Missing: false }, "A fresh node is current.");
 
-        // The file changes (a new input): the unlocked node follows and keeps its wires.
+        // #184: the project saves the reference and the pins only; expanding the saved form gives the same graph.
+        var saved = EffectNodeAssets.StripCopies(parent);
+        var savedNode = saved.Nodes.Single(item => item.Id == node.Id);
+        Require(EffectNodeSchema.Read(savedNode) is { IsExpanded: false, Path: "linked.lfxproj" } &&
+                savedNode.ChildGraph!.Connections.Count == 0 &&
+                savedNode.ChildGraph.Nodes.All(item => SpawnableGroupSchema.IsInput(item.Kind) || SpawnableGroupSchema.IsSignalInput(item.Kind) ||
+                    SpawnableGroupSchema.IsOutput(item.Kind) || SpawnableGroupSchema.IsSignalOutput(item.Kind)),
+            "The saved node holds only its interface and the reference.");
+        GraphValidator.ValidateDocument(saved);
+        var opened = EffectNodeAssets.Expand(saved, parentPath, null, new EffectNodeAssets.EffectFiles(), out var openNotes);
+        Require(openNotes.Count == 0 && GraphSnapshot.ContentEquals(opened, parent), "Opening the saved form expands the same content and wires.");
+        Require(Throws(() => EffectNodeAssets.RequireExpanded(saved), "linked.lfxproj"), "The saved form alone cannot be built.");
+
+        // The file changes (a new input): the node follows and keeps its wires.
         var changed = Child(Guid.NewGuid()) with { Nodes = [.. Child(Guid.NewGuid()).Nodes, Node("InputProperty", "Speed", Guid.NewGuid(), ("name", "string", "Speed"))] };
         Write(folder, "linked.lfxproj", changed);
-        Require(EffectNodeAssets.Statuses(parent, parentPath).Single().UpdateAvailable, "A changed file offers an update.");
-        var refreshed = EffectNodeAssets.Refresh(parent, parentPath, null, out var notes);
+        Require(EffectNodeAssets.Statuses(parent, parentPath).Single().UpdateAvailable, "A changed file is reported.");
+        var refreshed = EffectNodeAssets.Expand(parent, parentPath, null, new EffectNodeAssets.EffectFiles(), out var notes);
         var updated = refreshed.Nodes.Single(item => item.Id == node.Id);
-        Require(notes.Count == 0 && updated.ChildGraph!.Nodes.Any(item => item.Name == "Speed"), "The copy follows the file.");
+        Require(notes.Count == 0 && updated.ChildGraph!.Nodes.Any(item => item.Name == "Speed"), "The node plays the file as it is now.");
         Require(refreshed.Connections.Count(edge => edge.TargetPortId == size || edge.SourcePortId == heat) == 2,
-            "Wires keep their pins across the update (ids derive from the node).");
+            "Wires keep their pins across the change (ids derive from the node).");
+        // The saved form of the old project opens with the new content too (nothing of the old content was saved).
+        Require(GraphSnapshot.ContentEquals(EffectNodeAssets.Expand(saved, parentPath, null, new EffectNodeAssets.EffectFiles(), out _), refreshed),
+            "An old save opens with the file's current content.");
 
-        // A locked node keeps its copy; Update (only) takes the file.
-        var locked = refreshed with { Nodes = refreshed.Nodes.Select(item => item.Id == node.Id
-            ? EffectNodeSchema.WithLink(item, EffectNodeSchema.Read(item)! with { Locked = true }) : item).ToArray() };
+        // A pin the file no longer has drops its wires, with a note.
         Write(folder, "linked.lfxproj", Child(Guid.NewGuid(), withHeat: false));
-        Require(ReferenceEquals(EffectNodeAssets.Refresh(locked, parentPath, null, out _), locked), "A locked node keeps its copy.");
-        var taken = EffectNodeAssets.Refresh(locked, parentPath, null, out var dropped, node.Id);
+        var taken = EffectNodeAssets.Expand(refreshed, parentPath, null, new EffectNodeAssets.EffectFiles(), out var dropped);
         Require(dropped.Single().Contains("'Heat'", StringComparison.Ordinal) && taken.Connections.Count == 1,
             "A pin the file no longer has drops its wires with a note.");
 
-        // A missing file keeps the copy (and says so).
-        File.Delete(path);
-        Require(EffectNodeAssets.Statuses(taken, parentPath).Single().Missing, "A missing file is reported.");
-        var kept = EffectNodeAssets.Refresh(taken with { Nodes = taken.Nodes.Select(item => item.Id == node.Id
-            ? EffectNodeSchema.WithLink(item, EffectNodeSchema.Read(item)! with { Locked = false, Revision = "0" }) : item).ToArray() },
-            parentPath, null, out var missing);
-        Require(missing.Count == 1 && kept.Nodes.Single(item => item.Id == node.Id).ChildGraph is not null, "The saved copy plays.");
-        // The converter's resolver takes the file when given the project path (and the copy without it).
-        Require(new GroupCompilationResolver([]).Resolve(kept, parentPath) is not null, "The resolver resolves with a missing file.");
+        // A moved file is found again by its asset id (the path follows).
+        var assetId = Guid.NewGuid();
+        Write(folder, "linked.lfxproj", Child(assetId));
+        taken = EffectNodeAssets.Expand(taken, parentPath, null, new EffectNodeAssets.EffectFiles(), out _);
+        Directory.CreateDirectory(Path.Combine(folder, "moved"));
+        File.Move(path, Path.Combine(folder, "moved", "renamed.lfxproj"));
+        var found = EffectNodeAssets.Expand(EffectNodeAssets.StripCopies(taken), parentPath, null, new EffectNodeAssets.EffectFiles(), out var movedNotes);
+        Require(EffectNodeSchema.Read(found.Nodes.Single(item => item.Id == node.Id)) is { IsExpanded: true, Path: "moved/renamed.lfxproj" } &&
+                movedNotes.Single().Contains("moved", StringComparison.Ordinal), "A moved file is found by its asset id: " + string.Join(" ", movedNotes));
+
+        // A missing file keeps the pins and wires, says so, and stops the build.
+        File.Delete(Path.Combine(folder, "moved", "renamed.lfxproj"));
+        Require(EffectNodeAssets.Statuses(found, parentPath).Single().Missing, "A missing file is reported.");
+        var missing = EffectNodeAssets.Expand(found, parentPath, null, new EffectNodeAssets.EffectFiles(), out var missingNotes);
+        var missingNode = missing.Nodes.Single(item => item.Id == node.Id);
+        Require(missingNotes.Count == 1 && EffectNodeSchema.Read(missingNode) is { IsExpanded: false } &&
+                missing.Connections.Count == found.Connections.Count, "A missing file leaves the interface and the wires.");
+        Require(Throws(() => new GroupCompilationResolver([]).Resolve(missing, parentPath), "was not found"),
+            "The converter's resolver refuses a missing file.");
+        Require(Throws(() => SpawnableGroupPackage.Compile(missing), "was not found"), "Compiling a missing Effect node is refused.");
+
+        // Make Unique: the content is copied into the project; it is saved with it and no longer references a file.
+        var unique = EffectNodeSchema.WithLink(updated, null);
+        var uniqueSaved = EffectNodeAssets.StripCopies(new GraphSnapshot([unique], []));
+        Require(uniqueSaved.Nodes.Single().Kind == GraphNodeKind.SpawnableGroup &&
+                GraphSnapshot.ContentEquals(uniqueSaved.Nodes.Single().ChildGraph!, updated.ChildGraph!),
+            "Make Unique keeps the content in the project as an ordinary Spawnable Group.");
+
+        // Saving to another folder keeps the paths relative to the new folder.
+        var rebased = EffectNodeAssets.RebaseLinks(parent, parentPath, Path.Combine(folder, "sub", "parent.lfxproj"));
+        Require(EffectNodeSchema.Read(rebased.Nodes.Single(item => item.Id == node.Id))!.Path == "../linked.lfxproj",
+            "Save As to another folder rewrites the relative path.");
+    }
+
+    // #184: a child that plays a grandchild: both expand from their files when the parent is built, and a change two
+    // levels down is a new revision of the child.
+    private static void Nested(string folder)
+    {
+        var grandPath = Write(folder, "grand.lfxproj", Child(Guid.NewGuid()));
+        var midPath = Path.Combine(folder, "mid.lfxproj");
+        var inner = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(grandPath), midPath, null, 0, 0);
+        Write(folder, "mid.lfxproj", EffectNodeAssets.StripCopies(new GraphSnapshot([inner], []) { AssetId = Guid.NewGuid() }));
+        var parentPath = Path.Combine(folder, "top.lfxproj");
+        var mid = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(midPath), parentPath, null, 0, 0);
+        var nested = mid.ChildGraph!.Nodes.Single(item => EffectNodeSchema.IsEffect(item));
+        Require(EffectNodeSchema.Read(nested) is { IsExpanded: true } && nested.ChildGraph!.Nodes.Any(item => item.Name == "Size"),
+            "The grandchild is expanded from its file inside the child.");
+        var top = EffectNodeAssets.StripCopies(new GraphSnapshot([mid], []));
+        Require(top.Nodes.Single().ChildGraph!.Nodes.All(item => !EffectNodeSchema.IsEffect(item)), "The parent saves none of the child's content.");
+        var resolved = new GroupCompilationResolver([]).Resolve(top, parentPath);
+        EffectNodeAssets.RequireExpanded(resolved);
+        Write(folder, "grand.lfxproj", Child(Guid.NewGuid(), withHeat: false));
+        Require(EffectNodeAssets.Statuses(new GraphSnapshot([mid], []), parentPath).Single().UpdateAvailable,
+            "A change in the grandchild is a new revision of the child.");
+        // Built twice from the saved form: the same package (the converter is reproducible).
+        var first = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new GroupCompilationResolver([]).Resolve(top, parentPath)));
+        var second = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new GroupCompilationResolver([]).Resolve(top, parentPath)));
+        Require(first.AsSpan().SequenceEqual(second), "Building the saved form twice gives the same package.");
+        // Two files that play each other: an error, not a note.
+        var aPath = Path.Combine(folder, "loop-a.lfxproj");
+        var bPath = Path.Combine(folder, "loop-b.lfxproj");
+        Write(folder, "loop-a.lfxproj", Child(Guid.NewGuid()));
+        var aNode = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(aPath), bPath, null, 0, 0);
+        Write(folder, "loop-b.lfxproj", EffectNodeAssets.StripCopies(new GraphSnapshot([aNode], []) { AssetId = Guid.NewGuid() }));
+        var bNode = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(bPath), null, null, 0, 0); // written behind the editor's back
+        Write(folder, "loop-a.lfxproj", EffectNodeAssets.StripCopies(new GraphSnapshot([bNode], []) { AssetId = Guid.NewGuid() }));
+        Require(Throws(() => EffectNodeAssets.Expand(new GraphSnapshot([aNode], []), Path.Combine(folder, "outer.lfxproj"), null,
+            new EffectNodeAssets.EffectFiles(), out _), "itself"), "Files that play each other are refused.");
     }
 
     private static void Cycles(string folder)
