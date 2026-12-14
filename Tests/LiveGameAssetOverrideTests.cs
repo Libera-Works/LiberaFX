@@ -234,8 +234,9 @@ internal static class LiveGameAssetOverrideTests
         {
             var id = Guid.NewGuid();
             var graph = Graph(id);
+                // The deadline is not under test here; 5 s was too short on a loaded machine running suites in parallel.
             var model = new LiveGameWindowViewModel(() => new(graph.CreateSnapshot(), "magic.fire.lfxproj"),
-                TimeSpan.FromSeconds(5));
+                TimeSpan.FromSeconds(30));
             try
             {
                 model.EndpointDirectory = endpointDirectory;

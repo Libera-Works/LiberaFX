@@ -230,8 +230,18 @@ internal static class LiveGameEditorUiTests
                 {
                     var path = Path.Combine(Directory, "request.json");
                     if (PauseResponses || !File.Exists(path)) { await Task.Delay(10, stop.Token); continue; }
-                    var text = await File.ReadAllTextAsync(path, stop.Token);
-                    File.Delete(path);
+                    // Windows can hold a freshly moved file for a moment (a virus scanner or indexer under load): retry.
+                    string text;
+                    for (var attempt = 0; ; attempt++)
+                    {
+                        try
+                        {
+                            text = await File.ReadAllTextAsync(path, stop.Token);
+                            File.Delete(path);
+                            break;
+                        }
+                        catch (IOException) when (attempt < 200) { await Task.Delay(10, stop.Token); }
+                    }
                     using var command = JsonDocument.Parse(text);
                     var root = command.RootElement;
                     var sequence = root.GetProperty("sequence").GetString()!;

@@ -105,7 +105,11 @@ public static class ParticleRandomTests
         var first = Positions(graph, system.Id);
         Require(first.Count == 64, $"The burst makes 64 particles ({first.Count}).");
         Require(first.Distinct().Count() == first.Count, "Every particle gets its own random position without a Seed wire.");
-        Require(first.All(p => Math.Abs(p.X) <= 1 && Math.Abs(p.Y) <= 1 && Math.Abs(p.Z) <= 1), "Positions stay within Min..Max.");
+        // The host advances one 1/60 s step before the read, so a particle drawn at the Min/Max edge has already moved a little
+        // (gravity pulls Y down by ~0.002): the bound is Min..Max plus that step, not Min..Max exactly.
+        const double Drift = 0.01;
+        Require(first.All(p => Math.Abs(p.X) <= 1 + Drift && Math.Abs(p.Y) <= 1 + Drift && Math.Abs(p.Z) <= 1 + Drift),
+            "Positions stay within Min..Max (plus one step of motion): " + string.Join(";", first.Where(p => Math.Abs(p.X) > 1 + Drift || Math.Abs(p.Y) > 1 + Drift || Math.Abs(p.Z) > 1 + Drift).Take(3)));
         Require(Positions(graph, system.Id).SequenceEqual(first), "The same graph plays the same positions again.");
     }
 

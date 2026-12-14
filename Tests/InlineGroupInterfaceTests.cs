@@ -81,7 +81,7 @@ internal static class InlineGroupInterfaceTests
             nodeView = editor.GetVisualDescendants().OfType<GraphNodeView>()
                 .Single(view => view.DataContext is GraphNodeViewModel node && node.Id == scalarId);
             Click(nodeView, window);
-            PressKey(window, Key.Delete);
+            InProcessInput.PressKey(window, Key.Delete);
             Pump(window);
             Require(child.Nodes.Count == 0 && rootNodeIds.SetEquals(root.Nodes.Select(node => node.Id)),
                 "Delete from the focused inline canvas affected its parent or did not execute.");
@@ -159,13 +159,6 @@ internal static class InlineGroupInterfaceTests
         releaseSource.RaiseEvent(new PointerReleasedEventArgs(releaseSource, pointer, window, end, 4,
             new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
         Pump(window);
-    }
-
-    private static void PressKey(Window window, Key key)
-    {
-        var focused = (InputElement?)window.FocusManager?.GetFocusedElement() ?? window;
-        focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = focused });
-        focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key, Source = focused });
     }
 
     private static void Require(bool condition, string message)
