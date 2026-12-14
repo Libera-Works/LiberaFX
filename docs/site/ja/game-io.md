@@ -68,6 +68,7 @@ Spawnable Group の **Destroy (natural)** は、同じ階層の別の Spawnable 
 | 入力プロパティを設定 | `SetGameProperty("Charge", new double[] { 0.8 })`、または `SetGameProperty(name, bool)` | **Set Game Property**（double の配列） | `set_game_property("Charge", PackedFloat64Array([0.8]))`、`set_game_bool_property(name, value)` |
 | 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**、**Set Game Location Property**、**Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
 | 出力を受け取る | `GameIoEventReceived` イベント（`GameIoEvent`：`PortName`・`Values`・`ContainerId`・`InstanceId`） | **On Game Io Event** | `game_io_event(event)` シグナル（辞書：`name`・`kind_name`・`values`・`container_id`・`instance_id`） |
+| 出力の位置・向き・トランスフォームをエンジンの座標にする | `ConvertEffectToWorld(kind, values, out world)`、`EffectPositionToWorld(position)` | **Convert Effect To World**（kind、values）、**Effect Location To World** | `convert_coordinates(values, kind, true)` のあと、位置には `get_effect_origin()` を足す |
 | ポートの一覧 | — | — | `get_game_io_ports()` |
 
 ```csharp
@@ -93,6 +94,8 @@ $LiberaEffectPlayer.fire_game_signal("Impact")
 どの呼び出しも結果を返します。OK 以外のときは何も反映されていません。存在しない名前は *NodeNotFound*、値の個数違いは *InvalidValueType*、再生していないエフェクトは *NotReady* です。イベントはエフェクトが進むときに、エンジンのメイン（ゲーム）スレッドで届きます。Godot では `play_package` の後、最初の process tick を待ってから入力 Signal を送ってください。その結果のイベントは次の更新で届きます。
 
 **出力プロパティ** は、最初に評価されたときと値が変わったときにだけイベントを送ります。毎フレームではありません。
+
+出力の値はエフェクトが計算したままの値です。メートル・Y が上で、位置はエフェクトの原点からの相対値です（[単位](engine-differences.md#units)）。位置や向きでない数値はそのまま使えます。Unreal では **Effect Location To World** が位置を cm のワールド座標にし、**Convert Effect To World** が Position・Vector・Direction・Transform（16 個、行優先）を同じように変換します。位置とトランスフォームにはエフェクトの原点が足され、ベクトルと向きは回転だけします。Unity にも同じ組（`ConvertEffectToWorld`、`EffectPositionToWorld`）があります。Godot では `convert_coordinates(values, kind, true)` で座標系を変換し、位置には `get_effect_origin()` の最初の 3 つの値を足します。
 
 ## エフェクトからゲームのコードを呼ぶ（スクリプトアクション）
 

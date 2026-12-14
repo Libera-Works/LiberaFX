@@ -207,7 +207,9 @@ authors do not need to add it separately. GPU-only assets remain available as
 `ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
 for complete compiled effects. A GPU-only asset is imported from a `.lfxgpu`
 file: one GPU program delivery, as the `gpu_export_bundle` MCP tool returns it
-for a GPU Particle, read through Core's `readGpuProgram`.
+for a GPU Particle, read through Core's `readGpuProgram`. It plays in metres
+like a `.lfxp`: the component converts it to Unreal units and axes
+([Units](engine-differences.md#units)).
 
 ### Godot
 

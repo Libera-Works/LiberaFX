@@ -130,6 +130,17 @@ namespace LiberaFx.Unity.Editor
                     $"{label}: the particles are drawn 2 m apart ({centres[0]}, {centres[1]}).");
                 Check(Vector3.Distance(centres[0], new Vector3(5, 0, 0)) < 1e-3f && Vector3.Distance(centres[1], new Vector3(7, 0, 0)) < 1e-3f,
                     $"{label}: the particles are drawn at x = 5 and 7 m ({centres[0]:F5}, {centres[1]:F5}).");
+                // Game I/O outputs back to the world: effect (1, 2, 3) m relative to O is O + (1, 2, 3) x units; a vector
+                // has no O.
+                var origin = component.EffectPositionToWorld(Vector3.zero);
+                Check(Vector3.Distance(component.EffectPositionToWorld(new Vector3(1, 2, 3)) - origin,
+                        new Vector3(1, 2, 3) * (float)units) < 1e-3f * (float)units,
+                    $"{label}: an effect position is a Unity world position (origin {origin}).");
+                Check(component.ConvertEffectToWorld(SpatialValueKind.Vector, new double[] { 1, 2, 3 }, out var vector) ==
+                        NativeResult.Ok && Math.Abs(vector[0] - units) < 1e-9 && Math.Abs(vector[2] - 3 * units) < 1e-9,
+                    $"{label}: an effect vector only scales.");
+                Check(component.ConvertEffectToWorld(SpatialValueKind.Position, new double[] { 1, 2 }, out _) ==
+                    NativeResult.InvalidArgument, $"{label}: a wrong width is refused.");
             }
             finally
             {

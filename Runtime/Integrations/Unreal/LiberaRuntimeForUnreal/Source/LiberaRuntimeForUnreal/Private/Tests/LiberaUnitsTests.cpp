@@ -226,18 +226,18 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     AddInfo(FString::Printf(TEXT("Effect origin %s cm"), *origin.ToString()));
     TestTrue(TEXT("An effect position is an Unreal world location"),
         effect->EffectLocationToWorld(FVector(1, 2, 3)).Equals(origin + FVector(300, 100, 200), 1e-6));
-    TArray<double> world;
-    TestEqual(TEXT("Convert a vector"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Vector, {1, 2, 3}, world),
+    TArray<double> converted;
+    TestEqual(TEXT("Convert a vector"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Vector, {1, 2, 3}, converted),
         ELiberaRuntimeResult::Ok);
-    TestTrue(TEXT("A vector has no origin"), world.Num() == 3 && FVector(world[0], world[1], world[2]).Equals(
+    TestTrue(TEXT("A vector has no origin"), converted.Num() == 3 && FVector(converted[0], converted[1], converted[2]).Equals(
         FVector(300, 100, 200), 1e-6));
     TestEqual(TEXT("Convert a transform"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Transform,
-        {1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1}, world), ELiberaRuntimeResult::Ok);
-    TestTrue(TEXT("A transform's translation is a world location"), world.Num() == 16 &&
-        FVector(world[3], world[7], world[11]).Equals(origin + FVector(300, 100, 200), 1e-6) && world[0] == 1 &&
-        world[5] == 1 && world[10] == 1);
+        {1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1}, converted), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("A transform's translation is a world location"), converted.Num() == 16 &&
+        FVector(converted[3], converted[7], converted[11]).Equals(origin + FVector(300, 100, 200), 1e-6) && converted[0] == 1 &&
+        converted[5] == 1 && converted[10] == 1);
     TestEqual(TEXT("A wrong width is refused"), effect->ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {1, 2},
-        world), ELiberaRuntimeResult::InvalidArgument);
+        converted), ELiberaRuntimeResult::InvalidArgument);
     return !HasAnyErrors();
 }
 #endif

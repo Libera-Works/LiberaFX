@@ -27,9 +27,9 @@ Every place that builds the values fills it:
 
 | Place | view |
 |---|---|
-| Unreal `M_Procedural_*` masters (Custom node) | Scene Depth − Pixel Depth, Distance(World Position, Camera Position), ×0.01 (cm → m) |
-| Godot procedural shaders | `LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX)` from `hint_depth_texture` (reversed-Z NDC; Compatibility −1..1) |
-| Unity `LiberaSprite.shader`, `LiberaProcedural.shader` | `LiberaSceneView(SV_POSITION, view position)` from `_CameraDepthTexture` and `_ZBufferParams` when `_LiberaSceneDepthReady` |
+| Unreal `M_Procedural_*` masters (Custom node) | Scene Depth − Pixel Depth, Distance(World Position, Camera Position), × scalar parameter `MetresPerUnit` (default 0.01; set to 1 ÷ the effect's units per metre, #162) |
+| Godot procedural shaders | `LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX)` from `hint_depth_texture` (reversed-Z NDC; Compatibility −1..1), × uniform `libera_metres_per_unit` |
+| Unity `LiberaSprite.shader`, `LiberaProcedural.shader` | `LiberaSceneView(SV_POSITION, view position)` from `_CameraDepthTexture` and `_ZBufferParams` when `_LiberaSceneDepthReady`, × `_LiberaMetresPerUnit` |
 | Texture bakes, render-target passes, the post-process billboard | (65504, 65504): far, nothing fades |
 | Core CPU reference (`libera_procedural_pixel_sample*`) | both operations return 1 |
 

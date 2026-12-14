@@ -208,8 +208,9 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
                 component->EffectAxes.Z}, component->HostUnitsPerMetre};
             TestTrue(TEXT("The component's basis converts"), liberafx::convertCoordinates(basis,
                 liberafx::SpatialValueKind::Position, true, corner, 3, corner) == liberafx::Result::Ok);
-            const auto far = FVector(corner[0], corner[1], corner[2]);
-            const auto expected = FBox(far.ComponentMin(FVector::ZeroVector), far.ComponentMax(FVector::ZeroVector));
+            const auto hostCorner = FVector(corner[0], corner[1], corner[2]);
+            const auto expected = FBox(hostCorner.ComponentMin(FVector::ZeroVector),
+                hostCorner.ComponentMax(FVector::ZeroVector)).ShiftBy(actor->GetActorLocation());
             auto bounds = FBox(ForceInit);
             TestTrue(TEXT("Standalone GPU framing bounds"), standalone[0]->GetPreviewBounds(bounds));
             TestTrue(FString::Printf(TEXT("Standalone GPU bounds are in host units (%s, expected %s)"),

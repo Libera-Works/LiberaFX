@@ -68,6 +68,7 @@ A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Gro
 | Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Game Property** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
 | Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**, **Set Game Location Property**, **Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
 | Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Game Io Event** | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
+| Turn an output position, direction or transform into engine coordinates | `ConvertEffectToWorld(kind, values, out world)`, `EffectPositionToWorld(position)` | **Convert Effect To World** (kind, values), **Effect Location To World** | `convert_coordinates(values, kind, true)`, then add `get_effect_origin()` to a position |
 | List the ports | — | — | `get_game_io_ports()` |
 
 ```csharp
@@ -93,6 +94,8 @@ $LiberaEffectPlayer.fire_game_signal("Impact")
 Each call returns a result. Anything other than OK means nothing was applied: an unknown name returns *NodeNotFound*, a wrong number of values *InvalidValueType*, and an effect that is not playing *NotReady*. Events are delivered on the engine's main/game thread while the effect advances. In Godot, wait for the first process tick after `play_package` before firing an input signal; the events it causes arrive on the next advance.
 
 An **Output Property** sends an event the first time it is evaluated and then whenever its value changes, not every frame.
+
+Output values are what the effect computed: metres, Y up, and positions relative to the effect's origin (see [Units](engine-differences.md#units)). Numbers that are not positions or directions need nothing. In Unreal, **Effect Location To World** turns a position into a world location in cm, and **Convert Effect To World** does the same for a Position, Vector, Direction or Transform (16 values, row-major): positions and transforms get the effect's origin back, vectors and directions only turn. Unity has the same pair (`ConvertEffectToWorld`, `EffectPositionToWorld`). In Godot, `convert_coordinates(values, kind, true)` converts the basis; add the first three values of `get_effect_origin()` to a position.
 
 ## Call game code from the effect (script actions)
 

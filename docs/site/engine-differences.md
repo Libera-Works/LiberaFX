@@ -210,10 +210,19 @@ so the same `.lfxp` looks the same size everywhere:
 * **Render Graphs see metres:** a Render Graph is evaluated in the effect's
   world in metres in every engine, so a camera-distance fade, a velocity
   stretch or a decal size reads the same numbers whatever the owner's scale
-  and the engine's units. Decal and metaball sizes are metres.
+  and the engine's units. Decal and metaball sizes are metres. Soft particles
+  (Depth Fade, Camera Fade) measure in metres too.
 * **Fixed lengths in metres:** bounds padding (not scaled by the owner), one
   Draw Stack position (1 mm toward the camera) and ribbon widths become the
   engine's units the same way.
+* **Debug draw is in the engine world:** a Debug Text or Debug Model Matrix is
+  effect space; it is shown at the matching place in the engine's units and
+  axes, and a Debug Text's size is metres.
+* **Values the effect hands out are effect space:** Output Property values and
+  root values are metres, Y up, relative to the effect's origin.
+  **Convert Effect To World** / **Effect Location To World** (Unreal) and
+  `ConvertEffectToWorld` / `EffectPositionToWorld` (Unity) give them in the
+  engine world. See [Game I/O](game-io.md).
 * **One world, one basis:** effects that share a world (World Fields) must use
   the same axes and units per metre. If they do not, the engine warns once
   and the world uses the first effect's basis.

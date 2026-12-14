@@ -77,6 +77,30 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   velocity, decal size and metaball radius followed the owner's scale (unlike Unreal and Unity); now in effect world
   with the Draw Matrix applied once to the outputs.
 
+2026-12-14, second pass (the rest of the first pass's "Left"):
+
+* **Soft particles (all three engines)** read scene depth and camera distance in host units: Unreal multiplied by a
+  fixed 0.01, Godot and Unity by 1. Each material now gets the effect's metres per unit (Unreal scalar parameter
+  `MetresPerUnit`, Godot uniform `libera_metres_per_unit`, Unity `_LiberaMetresPerUnit`; Unity's procedural material
+  cache key includes the units). The shipped `M_Procedural_*` materials are regenerated.
+* **Unreal `ULiberaEffectComponent` GpuEffect slot** (`.lfxgpu`, documented in Engine integration) played without a
+  basis. It now sets the component's basis: the emitter sits at the actor location converted to effect space, the
+  unconnected draw transform is effect → host, and preview bounds go through it.
+* **Godot GPU cull box** without fixed bounds was 1e5 host units; now 1e5 m in host units (`gpuDrawBounds`).
+* **Unity shared world** started on the Unity basis until the first tick; the first effect queued (or played with
+  the shared world in play mode) now sets it. `FieldComponents.cs` says host units/s².
+* **Unity manual preview "3-frame trail"** was not a timing bug: with no camera rendering in a batch test the #135
+  visibility skip stops uploading after 2 unseen frames and refreshes every 8, so the last upload was frame 57 of 60.
+  `LiberaUnitsVerification` renders a camera after each step and checks centres to 1 mm.
+* **Debug draw matrices** (Unreal `LiberaDebugDrawScope`, Unity `LiberaFxDebugDrawInstance`) were used as host world.
+  Rule: debug draw shows where things are in the engine world, so the Matrix (effect space, relative to O) is
+  converted like an engine mesh placement (conjugation, O added) and a text's size is metres. Godot has no debug draw
+  scope.
+* **Unreal Game I/O outputs** are effect space (metres, Y up, relative to O). `ConvertEffectToWorld` and
+  `EffectLocationToWorld` on `ULiberaSpawnableComponent` and `ULiberaEffectComponent` give them in the Unreal world
+  (Unity: `LiberaFxSpawnableComponent.ConvertEffectToWorld` / `EffectPositionToWorld`);
+  Core `effectToWorld` (`LbCoordinateBasis.h`) converts once and adds O to positions and transforms.
+
 ## Tests
 
 * Core `liberafx_units_basis_parity_tests` (`Runtime/tests/UnitsBasisParityTests.cpp`): the same effect under the
@@ -92,21 +116,16 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   * Unity `LiberaUnitsVerification`: readings and each uploaded sprite's centre (5 and 7 m) and height, at 1 and 100
     units per metre.
   * Unreal `Libera.Runtime.Units` (`-LiberaUnitsFixtures`): readings, CPU sprite primitive box (cm → m).
+  * Unreal `Libera.Runtime.Units.Decal`: units-decal.lfxp (Reference Magic Circle) — the engine decal's half size is
+    the Render Graph size in metres × 50 cm (`decal x y z` in units.txt); then `ConvertEffectToWorld` /
+    `EffectLocationToWorld` for a position, vector and transform.
+* Core `spatialGameIo` also checks `effectToWorld` (O added to positions and transforms only).
+* Unreal `Libera.Editor.DebugDraw.WorldAndCleanup` and Unity `LiberaFxDebugDrawVerification`: a debug text at effect
+  (17, 23, 31) m is at the converted host position, its size × units.
+* Unreal `Libera.Runtime.Spawnable.RootGpuFixture`: the standalone GpuEffect's preview bounds go through the basis.
 
 ## Left
 
-* Godot soft-particle Depth / Camera Fade read Godot units as metres (`LiberaProceduralMaterialShader.cpp`); correct
-  at Godot's default 1 unit per metre only. Needs a `libera_metres_per_unit` uniform on the material sites.
-* The Unreal procedural material hard-codes `* 0.01` for cm → m (`LiberaProceduralMaterial.cpp`); correct at 100 only.
-* Debug draw matrices are used as host world without the basis (Unreal `LiberaDebugDrawScope.cpp`, Unity); design
-  question (debug overlays are authored in world space today).
-* Unreal Game I/O outputs and root values are returned in effect space; there is no Blueprint helper to convert them.
-* The old Unreal `ULiberaEffectComponent` GPU path never sets the basis.
-* Godot GPU cull extent is a fixed 1e5 host units (`LiberaFxGodotGpuDrawOrder.cpp`, `LiberaFxGodotGpuMetaball.cpp`).
 * The Godot `LgpkBillboard` diagnostic shader sizes sprites by the draw matrix (fixture path only).
-* Unity: a shared world starts on the Unity basis until the first tick; `FieldComponents.cs` says m/s² where the value
-  is host units/s².
-* Unity, manual preview time (`AdvancePreview`): the uploaded CPU sprites trail the owner by 0.05 m (3 frames at
-  1 m/s) while the simulation and Field readings use the current owner; the same at 1 and 100 units per metre, so a
-  presentation-timing question, not units. `LiberaUnitsVerification` checks spacing exactly and centres to 0.06 m.
 * Engine-mesh Point Set coordinates are #161's.
+* Godot has no "effect → world" call that adds O; `convert_coordinates` plus `get_effect_origin()` does it.

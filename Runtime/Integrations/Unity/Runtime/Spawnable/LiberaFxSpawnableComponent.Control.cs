@@ -150,6 +150,38 @@ namespace LiberaFx.Unity
             return result == NativeResult.Ok ? result : Report(result, "Game property update failed: " + result + ".");
         }
 
+        // #162 the other way: a value the effect hands out (Output Property values, root values) is effect space
+        // (metres, Y up, relative to the effect's origin O). This gives it in Unity world coordinates with this
+        // component's basis: Position and Transform also get O back; Vector and Direction only turn (Vector scales).
+        // 3 values (16 row-major for Transform). Before the effect plays O is the world origin.
+        public NativeResult ConvertEffectToWorld(SpatialValueKind kind, double[] effectValues, out double[] worldValues)
+        {
+            worldValues = null;
+            var width = kind == SpatialValueKind.Transform || kind == SpatialValueKind.CanonicalDrawTransform ? 16 : 3;
+            if (effectValues == null || effectValues.Length != width) return NativeResult.InvalidArgument;
+            var current = host;
+            var basis = current != null ? current.CoordinateBasis : coordinateBasis;
+            double[] converted;
+            try { converted = basis.Convert(kind, true, effectValues); }
+            catch (ArgumentException) { return NativeResult.InvalidArgument; }
+            var origin = new double[3];
+            if (current != null && current.GetHostOrigin(origin, out _) != NativeResult.Ok) origin = new double[3];
+            if (kind == SpatialValueKind.Position)
+                for (var axis = 0; axis < 3; ++axis) converted[axis] += origin[axis];
+            else if (width == 16)
+                for (var axis = 0; axis < 3; ++axis) converted[axis * 4 + 3] += origin[axis];
+            worldValues = converted;
+            return NativeResult.Ok;
+        }
+
+        // #162 an effect-space position (metres, Y up, relative to the effect's origin) as a Unity world position.
+        public Vector3 EffectPositionToWorld(Vector3 effectPosition)
+        {
+            ConvertEffectToWorld(SpatialValueKind.Position,
+                new double[] { effectPosition.x, effectPosition.y, effectPosition.z }, out var world);
+            return new Vector3((float)world[0], (float)world[1], (float)world[2]);
+        }
+
         public NativeResult SetOwnerMatrix(double[] values)
         {
             var current = host;

@@ -199,7 +199,8 @@ GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用で
 **GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
 GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムの配信ひとつ
 （MCP ツール `gpu_export_bundle` が GPU パーティクルに対して返すもの）で、Core の
-`readGpuProgram` で読み取ります。
+`readGpuProgram` で読み取ります。`.lfxp` と同じくメートルで再生され、コンポーネントが
+Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
 
 ### Godot
 
