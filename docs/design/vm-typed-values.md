@@ -165,6 +165,16 @@ One fountain, defined once. `Tests --engine-comparison-fixtures <dir>` (`Tests/E
 
 The engine-native fountains are built from that spec, so the LIBERA FX side of the benchmark is the sample itself, not a tuned graph. The plan is to make the sample mirror the Niagara Fountain template once the template is inventoried on Unreal 5.9 (`LiberaComparison.Niagara.Inventory`). The spec and every engine side then follow automatically.
 
+### Unreal: Niagara (manual runs only)
+
+The Unreal side is the `LiberaEngineComparison` plugin (`Tools/Benchmarks/Unreal/LiberaEngineComparison`, not shipped). Junction it into an isolated project's `Plugins` folder and run its tests by name, one group at a time, on an idle machine:
+
+- `LiberaComparison.Niagara.Inventory` (`-LiberaComparisonOutput=<dir>`): writes the Fountain template's emitter inventory.
+- `LiberaComparison.Niagara.CreateAssets` (`-LiberaComparisonSpawnRates=<1k rate>,<10k rate>`, from `engine-fountain-spec.json`): saves `/Game/LiberaComparison/NS_LiberaFountain_*` into the project.
+- `LiberaComparison.Fountain.Timing`, `.Lifecycle`, `.Instances` and `.Capture` (`-LiberaComparisonFixtures=<Tests --engine-comparison-fixtures output>`, `-LiberaComparisonOutput=<dir>`): need the assets above; write CSVs and the side-by-side picture.
+
+They are measurements, not correctness checks, so the automatic Unreal run leaves them out: `run-ue-tests.ps1` and `Tools/Select-Tests.ps1` filter with `StartsWith:Libera`, which matches `Libera.*` only. The engine behaviour they touch is covered by the `Libera.*` tests.
+
 ### Unity: Particle System (Shuriken)
 
 Rerun (one heavy job at a time, idle machine):

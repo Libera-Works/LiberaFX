@@ -421,7 +421,7 @@ if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
 $scopeValues = @{
     dotnetSwitches = if ($scope.ContainsKey('dotnet')) { @($scope.dotnet) } else { @() }
     ctestRegex     = if ($scope.ContainsKey('ctest') -and $scope.ctest.Count) { '^(' + (($scope.ctest | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$' } else { '.' }
-    ueFilter       = if ($scope.ContainsKey('unreal') -and $scope.unreal.Count) { $scope.unreal -join '+' } else { 'Libera' }
+    ueFilter       = if ($scope.ContainsKey('unreal') -and $scope.unreal.Count) { $scope.unreal -join '+' } else { 'StartsWith:Libera' }
     godotSmokes    = if ($scope.ContainsKey('godot') -and $scope.godot.Count) { $scope.godot -join ',' } else { 'all' }
     unityMethods   = if ($scope.ContainsKey('unity') -and $scope.unity.Count) { $scope.unity -join ',' } else { 'all' }
 }

@@ -1,13 +1,18 @@
 # Run Unreal automation for LIBERA FX with every fixture argument mapped.
 # Fixtures come from regen-fixtures.sh. Example:
-#   run-ue-tests.ps1 -Project C:\UE\Test\Test.uproject -Fixtures G:\libera_agent_test_work_space\fx -Output G:\libera_agent_test_work_space\fx-out -Filter Libera
+#   run-ue-tests.ps1 -Project C:\UE\Test\Test.uproject -Fixtures G:\libera_agent_test_work_space\fx -Output G:\libera_agent_test_work_space\fx-out -Filter StartsWith:Libera
 # LiveDisconnect reads -LiberaDebugTextFixture (text-preview.lfxp), so one run covers it and EngineAssetPreview.
+# The default filter "StartsWith:Libera" (Unreal appends the dot) is every product test, Libera.*. A plain filter is a
+# case-insensitive substring match, so a bare "Libera" also picked up the manual LiberaComparison.* benchmarks (when that plugin is junctioned in) and
+# unrelated engine tests whose names contain "deliberate".
+# -LiberaInitializeResourceProject: the project is the dedicated verification copy, so Libera.Editor.Resources.Identity
+# may register it or keep the identity it was copied with (the adapter never decides that on its own).
 param(
     [Parameter(Mandatory)] [string]$Project,
     [Parameter(Mandatory)] [string]$Fixtures,
     [Parameter(Mandatory)] [string]$Output,
     [string]$Engine = "C:\Program Files\Epic Games\UE_5.9",
-    [string]$Filter = "Libera",
+    [string]$Filter = "StartsWith:Libera",
     [string]$Log = "",
     [ValidateSet("engine", "text")] [string]$DebugPreview = "engine",
     [string]$Extra = "")
@@ -31,7 +36,7 @@ $a = @(
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
  "-LiberaWorldFieldFixtures=$S\wf", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph",
- "-LiberaResourceProject=`"$Project`"", "-LiberaModelDrawVerificationProject=`"$Project`"")
+ "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""
 # PowerShell 7 re-quotes native arguments; one joined string keeps them intact.

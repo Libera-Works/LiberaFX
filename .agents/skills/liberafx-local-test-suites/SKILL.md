@@ -32,7 +32,7 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
      - Every step's full output is in `<out>/_logs`. The script exits 1 and lists the failed steps when any generator, the converter or another tool fails; never use a partial folder.
    - A package format change (for example a new scope table) also breaks:
      - the hand-built packages in native tests (`CpuParticleTests.cpp` and `ScopedTerminationTests.cpp` append the scope tables and trim them with `resize(size() - N)`);
-     - the saved Unreal demo map that `Libera.Editor.ModelDraw.SavedScenePlay` loads. Move the old saved assets aside, then re-save them by running `Libera.Editor.ModelDraw.CubePackage` with `-Extra "-LiberaModelDrawSaveDemo"`.
+     - the hand-saved Unreal demo map (`/Game/LiberaFxModelDrawSample`). Move the old saved assets aside, then re-save them by running `Libera.Editor.ModelDraw.CubePackage` with `-Extra "-LiberaModelDrawSaveDemo"`. `Libera.Editor.ModelDraw.SavedScenePlay` does not read that demo: it saves its own scene from the current `model-draw` fixture into `/Game/LiberaTestSavedScene`, unloads it and reloads the map from disk before Play, so it follows format changes by itself.
    - A staged Unity project with a broken URP package cache fails URP checks with BlueNoise "Incorrect path". Stage into a fresh project instead of debugging the runtime.
    - Fixtures from older commits fail with misleading errors, such as "GPU particle delivery is missing" or "lost its procedural scope".
 5. **Engines.** Rebuild the engine plugin and run its automation against those fixtures (see below). Run UE first; Godot and Unity use the same fixture folders.
@@ -99,6 +99,9 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - `FParse::Value` takes the first match, so a later duplicate argument does not override a mapped one.
   - `Libera.Editor.DebugDraw.LiveDisconnect` reads text-preview.lfxp from `-LiberaDebugTextFixture=`; EngineAssetPreview reads engine-preview.lfxp from `-LiberaDebugFixture=`. Pass both, and one full run covers both tests.
   - The live-session test needs its `-LiberaLiveSessionRoot` folder to exist. The script creates it.
+  - `Libera.Editor.Resources.Identity` needs a Ready project identity. The script passes `-LiberaResourceProject=<project>` with `-LiberaInitializeResourceProject`, the explicit decision for the dedicated verification copy: the test registers an unregistered project and keeps the identity of a copied one (`CloneDecisionRequired`, no `Saved/LiberaFxProjectIdentity.marker`). The adapter itself never picks a clone policy.
+- **Filter.** The default is `StartsWith:Libera` (Unreal adds the dot: every `Libera.*` test). A plain filter is a case-insensitive substring match, so a bare `Libera` also ran engine tests whose names contain "deliberate" and the `LiberaComparison.*` benchmarks.
+- **Benchmarks are not in the automatic run.** `LiberaComparison.*` (`Tools/Benchmarks/Unreal/LiberaEngineComparison`, junctioned in only for benchmark work) are manual measurements, not correctness tests: `Niagara.CreateAssets` writes Niagara systems into the project from `-LiberaComparisonSpawnRates`, `Fountain.Timing`/`Lifecycle`/`Instances` time the two runtimes on an idle machine and write CSVs, and `Fountain.Capture` writes a side-by-side picture to look at. Run them by name with `-Filter LiberaComparison.<group>` and their arguments (`docs/design/vm-typed-values.md`, Engine comparison).
 - **Frame stepping.** Step frames as Tick → `OnWorldPostActorTick.Broadcast` → `FlushRenderingCommands`. GPU frames are staged and only issued later.
 - **Visual checks.**
   - Use a real RHI (`-d3d12` or `-d3d11`) for anything visual, never NullRHI.
