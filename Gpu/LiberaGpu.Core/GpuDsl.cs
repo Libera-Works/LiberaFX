@@ -473,7 +473,7 @@ public static class GpuDsl
                 // #182: decompose("position|rotation|quaternion|scale|valid", matrix), as the CPU Decompose Transform.
                 var output = GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(c.Parameter ?? "");
                 if (c.Arguments.Count != 1 || output < 0)
-                    throw Error("decompose needs \"position\", \"rotation\", \"quaternion\", \"scale\" or \"valid\" and one Matrix (emitterMatrix, emitterDeltaMatrix or discontinuityDeltaMatrix).", c.Span, id);
+                    throw Error("decompose needs \"position\", \"rotation\", \"quaternion\", \"scale\" or \"valid\" and one Matrix (emitterMatrix or discontinuityDeltaMatrix).", c.Span, id);
                 var matrix = Expression(c.Arguments[0]);
                 if (matrix.Type != GpuType.Matrix) throw Error("decompose reads a Matrix.", c.Span, id, matrix.Id);
                 return New(new() { Op = GpuOp.DecomposeTransform, Type = GpuOperationRegistry.DecomposeType(output), Inputs = [matrix.Id], ComponentIndex = output }, c.Span);

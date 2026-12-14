@@ -242,7 +242,7 @@ internal static class GpuParticleEditorTests
         var matrixInputs = new KernelGraph { Id = "matrixInputs", Nodes =
         [
             new() { Id = "matrix", Op = GpuOp.ReadUniform, Uniform = "emitterMatrix", Type = GpuType.Matrix },
-            new() { Id = "delta", Op = GpuOp.ReadUniform, Uniform = "emitterDeltaMatrix", Type = GpuType.Matrix },
+            new() { Id = "delta", Op = GpuOp.ReadUniform, Uniform = "discontinuityDeltaMatrix", Type = GpuType.Matrix },
             new() { Id = "consumer", Op = GpuOp.DecomposeTransform, Type = GpuType.Float3, ComponentIndex = 0, Inputs = ["matrix"] }
         ] };
         var matrixLayout = GpuGraphLayout.CreatePositions(matrixInputs);
@@ -520,11 +520,11 @@ internal static class GpuParticleEditorTests
             nodeLabels.Any(text => text.Contains("DeltaTime", StringComparison.Ordinal)) &&
             nodeLabels.All(text => !text.Contains("in0", StringComparison.Ordinal)),
             "GPU graph labels expose particle attributes, uniforms and semantic math inputs");
-        // #182: Emitter Matrix and Delta Matrix are Matrix pins with the CPU Emitter Input's names; no row pins.
-        Check(new[] { "emitterMatrix", "emitterDeltaMatrix", "discontinuityDeltaMatrix" }.All(key => nodeLabels.Any(label =>
+        // #182: Emitter Matrix and the Discontinuity Delta Matrix are Matrix pins; no row pins.
+        Check(new[] { "emitterMatrix", "discontinuityDeltaMatrix" }.All(key => nodeLabels.Any(label =>
                 label.Contains(LocalizationService.Shared.Get("Gpu.Uniform." + key) + " (Matrix)", StringComparison.Ordinal))) &&
               nodeLabels.All(label => !label.Contains("Row 0", StringComparison.Ordinal)),
-            "The Emitter State Input card shows Emitter Matrix, Delta Matrix and the Discontinuity Delta Matrix as Matrix pins, without rows.");
+            "The Emitter State Input card shows Emitter Matrix and the Discontinuity Delta Matrix as Matrix pins, without rows.");
         foreach (var (language, expected) in new[] { ("en", "Kernel Graph"), ("ja", "カーネルグラフ") })
         {
             using var strings = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/Translations/Gpu.{language}.json"));

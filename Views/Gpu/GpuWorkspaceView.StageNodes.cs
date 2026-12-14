@@ -262,14 +262,14 @@ public partial class GpuWorkspaceView
         }
         particleItems.Add(("particleId", "Particle ID", GpuType.Float, true));
 
-        // #182: the same names and order as the CPU Emitter Input; matrices are one Matrix pin each (rows exist only
-        // after compilation).
+        // #182: the CPU Emitter Input's names; matrices are one Matrix pin each (rows exist only after compilation).
+        // The engines do not pass an Emitter Delta Matrix to GPU programs; the Discontinuity Delta Matrix is the
+        // jump's change.
         var emitterItems = new List<(string Key, string Label, GpuType Type, bool IsUniform)>
         {
             ("deltaTime", "DeltaTime", GpuType.Float, true),
             ("time", "Time", GpuType.Float, true),
             ("emitterMatrix", LocalizationService.Shared.Get("Gpu.Uniform.emitterMatrix"), GpuType.Matrix, true),
-            ("emitterDeltaMatrix", LocalizationService.Shared.Get("Gpu.Uniform.emitterDeltaMatrix"), GpuType.Matrix, true),
             ("emitterPosition", "Emitter Position", GpuType.Float3, true),
             ("emitterDeltaPosition", "Emitter Delta Position", GpuType.Float3, true)
         };

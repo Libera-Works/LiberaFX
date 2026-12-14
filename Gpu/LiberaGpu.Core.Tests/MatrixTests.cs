@@ -9,7 +9,7 @@ internal static partial class Program
     private static void VerifyMatrices()
     {
         // 1. Types: matrices exist only as stage uniforms and Decompose / Transform inputs.
-        Check(ParticleAbi.Uniforms["emitterMatrix"] == GpuType.Matrix && ParticleAbi.Uniforms["emitterDeltaMatrix"] == GpuType.Matrix &&
+        Check(ParticleAbi.Uniforms["emitterMatrix"] == GpuType.Matrix && !ParticleAbi.Uniforms.ContainsKey("emitterDeltaMatrix") &&
               ParticleAbi.Uniforms["discontinuityDeltaMatrix"] == GpuType.Matrix && !ParticleAbi.Uniforms.ContainsKey("emitterRow0"),
             "The Emitter State Input offers Matrix uniforms, not rows.");
         Check(GpuOperationRegistry.TypesMatch(GpuOp.DecomposeTransform, GpuType.Float3, [GpuType.Matrix]) &&
@@ -25,7 +25,7 @@ internal static partial class Program
 
         // 2. DSL and lowering: one Matrix in the graph, four rows and opcode 66 in the packet.
         var update = GpuDsl.Compile("""
-            @Position = transformPoint(emitterDeltaMatrix, @Position);
+            @Position = transformPoint(discontinuityDeltaMatrix, @Position);
             @Velocity = transformDirection(emitterMatrix, @Velocity) + decompose("scale", emitterMatrix);
             @Color = decompose("quaternion", discontinuityDeltaMatrix);
             @Rotation = decompose("valid", matrix(1, 0, 0, 5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1));
@@ -44,7 +44,7 @@ internal static partial class Program
         var lowered = GpuCompiler.Lower(program).Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
         Check(lowered.Nodes.All(node => node.Type != GpuType.Matrix) && lowered.Nodes.All(node => node.Op is not (GpuOp.TransformPoint or GpuOp.TransformDirection)),
             "Lowering leaves no Matrix value and no Transform op.");
-        Check(new[] { "emitterRow0", "emitterRow2", "emitterDeltaRow0", "discontinuityDeltaRow3" }
+        Check(new[] { "emitterRow0", "emitterRow2", "discontinuityDeltaRow0", "discontinuityDeltaRow3" }
                 .All(row => lowered.Nodes.Any(node => node.Op == GpuOp.ReadUniform && node.Uniform == row)),
             "Matrix uniforms lower to their four row uniforms.");
         Check(lowered.Nodes.Where(node => node.Op == GpuOp.DecomposeTransform).All(node => node.Inputs.Count == 4),

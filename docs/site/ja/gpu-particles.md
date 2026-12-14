@@ -204,7 +204,7 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 2. 計算を追加するときは、キャンバスで `Space` キーを押す（または右クリック）と演算を検索でき、出力を互換性のある入力へつなぎます。
    ノードを選ぶと、**インスペクター** で設定（`X / Y / Z / W` のベクトル成分、結果の型、カスタム属性など）を確認・編集できます。
 3. **Particle Stage Input** のピン（`Position`・`Velocity`・`Age`・カスタム属性・**Particle ID**）と
-   **Emitter State Input** のピン（`DeltaTime`・`Time`・`Emitter Matrix`・`Delta Matrix`・`Emitter Position`）から計算ノードへつなぎ、
+   **Emitter State Input** のピン（`DeltaTime`・`Time`・`Emitter Matrix`・`Emitter Position`）から計算ノードへつなぎ、
    結果を **ステージ出力** のピン（`Position`・`Velocity`・`Color`・`Size`・`Rotation`・`Age`・`Lifetime`・カスタム属性）へつなぎます。
    ノードを選んでいないときは、**インスペクター** にステージの設定が出ます。Update では **Age 更新をノード化**（しなければ Age は自動で進みます）、
    **カスタム属性** の一覧（**+ カスタム属性を追加** で名前と型を付けて追加）、**Alive** です。
@@ -219,12 +219,12 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 
 ### 行列
 
-**Emitter State Input** は **Emitter Matrix** と **Delta Matrix** を行列のピンで出します。名前は CPU の Emitter Input と同じです（不連続のピンには Owner Discontinuity の **Delta Matrix** もあります）。行列のピンをつなげるのは次の演算だけです。
+**Emitter State Input** は **Emitter Matrix** を行列のピンで出します（名前は CPU の Emitter Input と同じ）。不連続のピンには Owner Discontinuity の **Delta Matrix** があります。GPU のプログラムには Emitter Delta Matrix がないので、跳んだときの変化には不連続の Delta Matrix を使います。行列のピンをつなげるのは次の演算だけです。
 
 * **Decompose Transform**: 出力をインスペクターで選びます。**Position**・**Rotation（度）**（X ロール、Y ピッチ、Z ヨー）・**Rotation（Quaternion XYZW）**・**Scale**（鏡像は X が負）・**Valid**。CPU のノードと同じ値になります。移動・回転・拡大縮小で表せない行列（せん断や透視）では 0、単位 Quaternion、Valid 0 になります。
 * **Transform Point**（行列全体で点を動かす）と **Transform Direction**（回転と拡大縮小だけ）。
 
-つないでいない行列の入力は単位行列です。テキストでは `decompose("quaternion", emitterMatrix)`、`transformPoint(emitterDeltaMatrix, @Position)`、`matrix(16 個の数, 行の順)` と書きます。同じ Decompose Transform は GPU レンダラーの [Render Graph](render-graph.md) でも使えます。
+つないでいない行列の入力は単位行列です。テキストでは `decompose("quaternion", emitterMatrix)`、`transformPoint(discontinuityDeltaMatrix, @Position)`、`matrix(16 個の数, 行の順)` と書きます。同じ Decompose Transform は GPU レンダラーの [Render Graph](render-graph.md) でも使えます。
 
 弱いハードウェアで処理を減らすには、**Scalability**（品質ティアごとに 1 つの値）を置くか、**品質ティア** のユニフォームを読みます。どちらもゲームの品質設定にその場で追従します。[品質とプラットフォームの上限](scalability.md#in-gpu-particles) を参照してください。
 
