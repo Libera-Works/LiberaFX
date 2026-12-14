@@ -2,7 +2,7 @@
   "asset": "GpuFluidVelocity",
   "load": {
     "problems": [],
-    "nodes": 18,
+    "nodes": 20,
     "connections": 17,
     "historyEntries": 1
   },
@@ -22,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 73739,
-    "packageSha256": "085fe3bd1cc51bb94d67afa708e3855bfd415df3d56f436efd905f9edc44b149"
+    "packageBytes": 73556,
+    "packageSha256": "0b4df2fa554a70b4351c5c3ca8ea90ec8412ba7f98cb769779c2a7631d00e126"
   },
   "play": {
     "step": "1/60",

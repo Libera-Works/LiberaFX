@@ -549,7 +549,7 @@ internal static class Fluid2DAuthoringTests
             Parameters = GpuParticleEditorService.RemapReferences(source, new Dictionary<Guid, Guid> { [producer.Id] = copy, [consumer.Id] = Guid.NewGuid() })
         });
         Require(remapped.Program.Fields!.Single().Provider!.ProducerNodeId == copy, "Copying a provider with its consumer remaps the field.");
-        graph.DeleteNode(fluidGraph.GetNode(producer.Id));
+        fluidGraph.DeleteNode(fluidGraph.GetNode(producer.Id));
         Require(GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Any(item => item.Diagnostic.Code == "FieldProvider"),
             "A field without its Fluid 2D provider is diagnosed.");
     }

@@ -2,7 +2,7 @@
   "asset": "FluidWater",
   "load": {
     "problems": [],
-    "nodes": 3,
+    "nodes": 4,
     "connections": 1,
     "historyEntries": 1
   },
@@ -18,8 +18,8 @@
     }
   },
   "info": {
-    "packageBytes": 10450,
-    "packageSha256": "4aa720dc2845776359a597e71ce9b9a0dd3696013d571e971c64f0fa7fa41f5b"
+    "packageBytes": 10466,
+    "packageSha256": "be065555c9c9d3f111f399c82bac7f0fb0c857736489f8b9b105fae0e3f26dff"
   },
   "play": {
     "step": "1/60",

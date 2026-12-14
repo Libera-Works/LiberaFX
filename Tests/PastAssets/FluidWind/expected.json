@@ -2,7 +2,7 @@
   "asset": "FluidWind",
   "load": {
     "problems": [],
-    "nodes": 6,
+    "nodes": 7,
     "connections": 1,
     "historyEntries": 1
   },
@@ -18,8 +18,8 @@
     }
   },
   "info": {
-    "packageBytes": 10869,
-    "packageSha256": "a43b5327b7d382b40c4e198f0da4e5e4d9b749713c4db6076f873e99ffbf648a"
+    "packageBytes": 10885,
+    "packageSha256": "cbad0995d16306ca15da83d80e684267168682d036edefa6c65adf9e1ac99f08"
   },
   "play": {
     "step": "1/60",

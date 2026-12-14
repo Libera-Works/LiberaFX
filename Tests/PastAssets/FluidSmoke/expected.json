@@ -2,7 +2,7 @@
   "asset": "FluidSmoke",
   "load": {
     "problems": [],
-    "nodes": 3,
+    "nodes": 4,
     "connections": 1,
     "historyEntries": 1
   },
@@ -18,8 +18,8 @@
     }
   },
   "info": {
-    "packageBytes": 10278,
-    "packageSha256": "0415b41959766c82ab6cb3ce34c4a459d66247e2bd262b4ed725a212f7956a2b"
+    "packageBytes": 10294,
+    "packageSha256": "508cce775f6e7544af0f74f48af4476fd4f92eb61e33c2bfa02ce8152fe2a00c"
   },
   "play": {
     "step": "1/60",

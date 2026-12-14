@@ -2,7 +2,7 @@
   "asset": "FluidInk",
   "load": {
     "problems": [],
-    "nodes": 3,
+    "nodes": 4,
     "connections": 1,
     "historyEntries": 1
   },
@@ -18,8 +18,8 @@
     }
   },
   "info": {
-    "packageBytes": 10324,
-    "packageSha256": "396a7dc6a341c5a18ebd56068b4c3bea6d1880db282e4bad8761ffa4f25eed86"
+    "packageBytes": 10340,
+    "packageSha256": "dee9e86ded42827dc349c3ab1c031dac32893f8b079a09a727a3785e629fe669"
   },
   "play": {
     "step": "1/60",

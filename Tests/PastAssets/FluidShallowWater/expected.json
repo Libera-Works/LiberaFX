@@ -2,7 +2,7 @@
   "asset": "FluidShallowWater",
   "load": {
     "problems": [],
-    "nodes": 3,
+    "nodes": 4,
     "connections": 1,
     "historyEntries": 1
   },
@@ -18,8 +18,8 @@
     }
   },
   "info": {
-    "packageBytes": 10461,
-    "packageSha256": "04f793fd3b320ae213424a6f311eb342a39421aef3a90d96eb4f0d1cee730a96"
+    "packageBytes": 10477,
+    "packageSha256": "c6c3707a1b62e550fc605ffa641e74b5ffc0d4e119b573c671611d93ba110964"
   },
   "play": {
     "step": "1/60",

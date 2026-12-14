@@ -2,7 +2,7 @@
   "asset": "FluidFire",
   "load": {
     "problems": [],
-    "nodes": 3,
+    "nodes": 4,
     "connections": 1,
     "historyEntries": 1
   },
@@ -18,8 +18,8 @@
     }
   },
   "info": {
-    "packageBytes": 10533,
-    "packageSha256": "8f5b54c925ce99c40253feca0fd736a1f3f2d4166bc3738acdb095d351d949d0"
+    "packageBytes": 10549,
+    "packageSha256": "7a2daeaa14118d82dac44913775a6b7350829464fd64bde4d96289dc8daff1f6"
   },
   "play": {
     "step": "1/60",
