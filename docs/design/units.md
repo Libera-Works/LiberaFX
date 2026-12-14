@@ -116,7 +116,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   * Unity `LiberaUnitsVerification`: readings and each uploaded sprite's centre (5 and 7 m) and height, at 1 and 100
     units per metre.
   * Unreal `Libera.Runtime.Units` (`-LiberaUnitsFixtures`): readings, CPU sprite primitive box (cm → m).
-  * Unreal `Libera.Runtime.Units.Decal`: units-decal.lfxp (Reference Magic Circle) — the engine decal's half size is
+  * Unreal `Libera.Runtime.DecalUnits` (not `Units.Decal`: Unreal would then treat `Libera.Runtime.Units` as a group and skip it): units-decal.lfxp (Reference Magic Circle) — the engine decal's half size is
     the Render Graph size in metres × 50 cm (`decal x y z` in units.txt); then `ConvertEffectToWorld` /
     `EffectLocationToWorld` for a position, vector and transform.
 * Core `spatialGameIo` also checks `effectToWorld` (O added to positions and transforms only).

@@ -644,7 +644,7 @@
       "tests": {
         "dotnet": ["--matrix-nodes", "--solar-system", "--billboard-groups"],
         "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests"],
-        "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units"],
+        "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units", "Libera.Runtime.DecalUnits"],
         "godot": ["units_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run", "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
       },

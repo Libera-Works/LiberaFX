@@ -423,7 +423,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 | --- | --- | --- |
 | Logic | .NET | `--matrix-nodes` (smoke), `--solar-system`, `--billboard-groups` |
 | Native | ctest | `liberafx_coordinate_time_tests` (smoke), `liberafx_units_basis_parity_tests` |
-| Engine | Unreal | `Libera.Runtime.Matrix.WorldBillboards` (smoke), `Libera.Runtime.Units` |
+| Engine | Unreal | `Libera.Runtime.Matrix.WorldBillboards` (smoke), `Libera.Runtime.Units`, `Libera.Runtime.DecalUnits` |
 | Engine | Godot | `units_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses`, `LiberaFx.Unity.Editor.LiberaUnitsVerification.Run` |
 

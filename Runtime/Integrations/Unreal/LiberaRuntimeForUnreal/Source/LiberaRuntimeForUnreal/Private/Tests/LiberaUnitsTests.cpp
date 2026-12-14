@@ -155,7 +155,7 @@ bool FLiberaUnitsTest::RunTest(const FString&)
 // Decal Renderer with a constant Render Graph size in metres ("decal x y z" in units.txt). The decal box's columns are
 // lengths, so the basis multiplies them by 100 exactly once (CanonicalDrawTransform): the engine decal's half size is
 // (y, x, z) x 50 cm (Unreal projects along the box's -Y, local Y follows its X). A conjugation drew it 100x too small.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaUnitsDecalTest, "Libera.Runtime.Units.Decal",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaUnitsDecalTest, "Libera.Runtime.DecalUnits",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaUnitsDecalTest::RunTest(const FString&)
