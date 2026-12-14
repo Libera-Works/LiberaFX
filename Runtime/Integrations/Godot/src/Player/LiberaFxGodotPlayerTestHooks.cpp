@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter {
 
@@ -80,6 +81,21 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_point_sets(std::int64_t emitter)
     const auto result = playback_->gpu->testReadPointSets(static_cast<std::size_t>(emitter), fields, detail);
     fields["result"] = code(result);
     fields["error"] = detail;
+    return fields;
+}
+
+// #168/#175: one case of gpu-particle-sort.json through the GPU sort passes. info: capacity, stride, position offset, mode.
+Dictionary LiberaEffectPlayer::_test_gpu_particle_sort(const godot::PackedByteArray& particles,
+    const godot::PackedFloat32Array& outputs, const godot::PackedFloat32Array& camera, const godot::PackedInt64Array& info)
+{
+    auto fields = Dictionary{};
+    auto detail = String{};
+    auto order = godot::PackedInt64Array{};
+    const auto result = info.size() != 4 ? Result::InvalidArgument : gpu_runtime_detail::testParticleSort(particles, outputs,
+        camera, std::uint32_t(info[0]), std::uint32_t(info[1]), std::uint32_t(info[2]), std::uint32_t(info[3]), order, detail);
+    fields["result"] = code(result);
+    fields["error"] = detail;
+    fields["order"] = order;
     return fields;
 }
 

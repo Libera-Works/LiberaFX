@@ -346,6 +346,11 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
                     return std::any_of(definition.emitters.begin(), definition.emitters.end(), constrained); }))
                 if (result = impl->constraintPipelines.create(*impl->device, error); result != Result::Ok) return result;
+            const auto sorts = [](const EmitterConfig& config) { return config.sortMode != 0; }; // #168
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), sorts) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
+                    return std::any_of(definition.emitters.begin(), definition.emitters.end(), sorts); }))
+                if (result = impl->sortPipelines.create(*impl->device, error); result != Result::Ok) return result;
             const auto hasFieldSources = [](const std::vector<EmitterConfig>& configs) {
                 return std::any_of(configs.begin(), configs.end(), [](const auto& config) { return !config.fieldSource.tags.empty(); });
             };
@@ -533,6 +538,13 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         resourceOwner.spriteChannelTexture.instantiate();
         resourceOwner.spriteChannelTexture->set_texture_rd_rid(resourceOwner.spriteChannels);
         material->set_shader_parameter("libera_sprite_data", resourceOwner.spriteChannelTexture);
+        if (resourceOwner.particleSort.slotImage.is_valid())
+        {
+            resourceOwner.particleSort.slotTexture.instantiate();
+            resourceOwner.particleSort.slotTexture->set_texture_rd_rid(resourceOwner.particleSort.slotImage);
+            material->set_shader_parameter("libera_slots", resourceOwner.particleSort.slotTexture);
+            material->set_shader_parameter("libera_sorted", resourceOwner.particleSort.size != 0);
+        }
         const auto instances = emitter.capacity * spriteParts(emitter);
         auto quad = godot::Ref<godot::QuadMesh>{};
         quad.instantiate();
@@ -961,6 +973,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 {
                     return fail(error, "Could not build the GPU metaball surface", Result::NotReady);
                 }
+            }
+            if (!recordParticleSort(device, impl_->sortPipelines, emitter))
+            {
+                return fail(error, "Could not sort the GPU particles", Result::NotReady);
             }
             if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
             {

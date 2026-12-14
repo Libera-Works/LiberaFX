@@ -23,6 +23,8 @@ namespace LiberaFx.Unity
         ComputeShader spriteKernel;
         int spriteKernelIndex, spriteParts = 1;
         ComputeBuffer spriteInstances, spriteCustom;
+        // #168: the particle slot each quad instance draws (gpu-sprite-instances DrawnSlots); the material reads it when sorted.
+        ComputeBuffer spriteDrawnSlots;
         bool spriteFrameBlend;
         readonly Vector4[] spriteRows = new Vector4[6];
 
@@ -66,7 +68,7 @@ namespace LiberaFx.Unity
             var instanceCount = checked(program.capacity * parts);
             var next = new ComputeBuffer(data.Length, 16, ComputeBufferType.Structured);
             Mesh nextQuad = null;
-            ComputeBuffer nextArgs = null, nextInstances = null, nextCustom = null;
+            ComputeBuffer nextArgs = null, nextInstances = null, nextCustom = null, nextDrawnSlots = null;
             ComputeShader nextKernel = null;
             try
             {
@@ -84,6 +86,8 @@ namespace LiberaFx.Unity
                     nextInstances.SetData(new Vector4[instanceCount * 4]);
                     nextCustom = new ComputeBuffer(instanceCount * 4, 16);
                     nextCustom.SetData(new Vector4[instanceCount * 4]);
+                    nextDrawnSlots = new ComputeBuffer(instanceCount, 4);
+                    nextDrawnSlots.SetData(new uint[instanceCount]);
                 }
             }
             catch
@@ -92,6 +96,7 @@ namespace LiberaFx.Unity
                 nextArgs?.Release();
                 nextInstances?.Release();
                 nextCustom?.Release();
+                nextDrawnSlots?.Release();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
                 if (nextKernel != null) DestroyOwnedObject(nextKernel);
                 throw;
@@ -103,12 +108,14 @@ namespace LiberaFx.Unity
             spriteKernel = nextKernel;
             spriteInstances = nextInstances;
             spriteCustom = nextCustom;
+            spriteDrawnSlots = nextDrawnSlots;
             if (spriteKernel == null) return;
             spriteKernelIndex = spriteKernel.FindKernel("Instances");
             var slots = gpuProgram.renderSlots;
             spriteKernel.SetBuffer(spriteKernelIndex, OutputsId, renderOutputs);
             spriteKernel.SetBuffer(spriteKernelIndex, SpriteInstancesId, spriteInstances);
             spriteKernel.SetBuffer(spriteKernelIndex, SpriteCustomId, spriteCustom);
+            spriteKernel.SetBuffer(spriteKernelIndex, DrawnSlotsId, spriteDrawnSlots);
             spriteKernel.SetInt(CapacityId, program.capacity);
             spriteKernel.SetInt(OutputStrideId, gpuProgram.renderStride);
             spriteKernel.SetInts(SpriteSlotsId, slots[0], slots[1], slots[2], 0);
@@ -126,7 +133,9 @@ namespace LiberaFx.Unity
             }
             spriteKernel.SetBuffer(spriteKernelIndex, ParticlesId, state.particles);
             spriteKernel.SetBuffer(spriteKernelIndex, SpriteTimelineId, presentation.sprite);
-            spriteKernel.SetInts(SpriteInfoId, spriteParts, spriteFrameBlend ? 1 : 0, spriteAnimation != null ? 1 : 0, 0);
+            // #168: rank r draws slot Order[r].y when sorted (SpriteInfo.w).
+            spriteKernel.SetBuffer(spriteKernelIndex, OrderId, DispatchSort(state));
+            spriteKernel.SetInts(SpriteInfoId, spriteParts, spriteFrameBlend ? 1 : 0, spriteAnimation != null ? 1 : 0, IsSorted ? 1 : 0);
             spriteKernel.SetVectorArray(RowsId, spriteRows);
             state.MarkSubmitted();
             spriteKernel.Dispatch(spriteKernelIndex, (SpriteInstanceCount + 63) / 64, 1, 1);
@@ -139,6 +148,8 @@ namespace LiberaFx.Unity
             properties.SetBuffer(DrawParticlesId, state.particles);
             properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
             properties.SetInt(SpritePartsId, spriteParts);
+            properties.SetBuffer(SpriteSlotsId, spriteDrawnSlots);
+            properties.SetInt(SpriteSortedId, IsSorted ? 1 : 0);
             if (spritePrepared != null) LiberaFxSpriteMaterialInstance.Apply(spritePrepared, properties);
             BindOperationsStandIn(properties);
         }
@@ -181,6 +192,8 @@ namespace LiberaFx.Unity
                 draw.properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
                 draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);
                 draw.properties.SetInt(SpritePartsId, spriteParts);
+                draw.properties.SetBuffer(SpriteSlotsId, spriteDrawnSlots);
+                draw.properties.SetInt(SpriteSortedId, IsSorted ? 1 : 0);
             }
             draw.instanceCount = SpriteInstanceCount;
             draw.particlesPerPart = 0;
@@ -211,7 +224,8 @@ namespace LiberaFx.Unity
         {
             spriteInstances?.Release();
             spriteCustom?.Release();
-            spriteInstances = spriteCustom = null;
+            spriteDrawnSlots?.Release();
+            spriteInstances = spriteCustom = spriteDrawnSlots = null;
             if (spriteKernel != null) DestroyOwnedObject(spriteKernel);
             spriteKernel = null;
         }

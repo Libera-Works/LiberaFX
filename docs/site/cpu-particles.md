@@ -258,7 +258,8 @@ See [Animate particle textures](sprite-animation.md) for the full steps. The bui
 ## Draw smoke back to front
 
 Alpha-blended smoke, clouds and dust look wrong when a near puff is drawn before a far one. Select the **CPU Sprite
-Renderer** or **CPU Model Renderer** (or its Direct card) and set **Sort particles**:
+Renderer** or **CPU Model Renderer** (or its Direct card), or the **GPU Sprite Renderer** or **GPU Model Renderer** card
+of a GPU Particle, and set **Sort particles**:
 
 | Choice | Draws first |
 | --- | --- |
@@ -270,7 +271,8 @@ Renderer** or **CPU Model Renderer** (or its Direct card) and set **Sort particl
 
 The sort uses the position the renderer's [Render Graph](render-graph.md) draws (an offset or a Camera Wrap included)
 and the camera of the scope's Render View. Particles at the same depth keep a fixed order, so every engine draws the
-same image. In a sprite composition each part is drawn for all particles in this order, then the next part.
+same image, and a GPU renderer draws the same order as a CPU one. In a CPU sprite composition each part is drawn for
+all particles in this order, then the next part; a GPU sprite draws each particle's parts together.
 
 Sorting costs time every frame: about 0.7 ms for 10,000 particles and 9 ms for 100,000 (see
 [Limits and costs](limits-and-costs.md#sorting-cost)). Additive sprites look the same in any order, so leave them at
@@ -296,7 +298,6 @@ writing (no blending), camera-facing sprites instead of crossed quads, or soft p
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.
-* GPU Sprite and Model renderers do not offer **Sort particles** yet; they draw in slot order.
 * Use an editor and engine SDK from the same release.
 
 ## Next steps

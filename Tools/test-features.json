@@ -3182,7 +3182,7 @@
       "id": "particle-sort",
       "title": "Sort particles",
       "group": "render",
-      "summary": "#168 Sort Mode on the CPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity) and the GPU sort kernels (shader SDK gpu-particle-sort, not dispatched yet) with their CPU twin.",
+      "summary": "#168 Sort Mode on the CPU and GPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity), and the GPU sort (shader SDK gpu-particle-sort, dispatched by all three engines before the instance kernels) with its CPU twin and a shared fixture every engine must order identically (#175).",
       "paths": [
         "Models/Graph/ParticleSort.cs",
         "Assets/Translations/ParticleSort.*.json",
@@ -3197,15 +3197,27 @@
         "Gpu/LiberaGpu.Core/GpuParticleSort.cs",
         "Gpu/LiberaGpu.Core.Tests/ParticleSortTests.cs",
         "Tests/ParticleSortTests.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleSort.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuParticleSortTests.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSort.*",
+        "Runtime/Integrations/Godot/Tests/gpu_particle_sort_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Sort.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuParticleSortVerification.cs",
         "docs/design/particle-sort.md"
       ],
-      "dependsOn": ["render-graph", "cpu-particles", "draw-order", "shader-sdk"],
+      "dependsOn": ["render-graph", "cpu-particles", "gpu-particles", "draw-order", "shader-sdk"],
       "tests": {
         "dotnet": ["--particle-sort"],
-        "ctest": ["liberafx_particle_sort_tests", "liberafx_interop_draw_rules_tests"]
+        "ctest": ["liberafx_particle_sort_tests", "liberafx_interop_draw_rules_tests"],
+        "unreal": ["Libera.GPU.Compute.ParticleSort"],
+        "godot": ["gpu_particle_sort_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run"]
       },
       "smoke": {
-        "dotnet": ["--particle-sort"]
+        "dotnet": ["--particle-sort"],
+        "unreal": ["Libera.GPU.Compute.ParticleSort"],
+        "godot": ["gpu_particle_sort_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run"]
       }
     },
     {
@@ -4121,6 +4133,7 @@
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-model-fixture", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--gpu-particle-sort-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-procedural-model-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--driven-model-material-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--issue71-e2e-fixtures", "reason": "fixture writer"},

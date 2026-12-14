@@ -1,0 +1,63 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #168/#175 GPU per-particle sort (docs/design/particle-sort.md): every case of gpu-particle-sort.json (View depth,
+    /// Distance, Oldest and Youngest first; dead slots, ties and a capacity that is not a power of two) goes through the
+    /// production Keys and Step dispatches (LiberaGpuParticleRuntime.RunSortForVerification), and the slots in draw order
+    /// must equal the fixture's, which the CPU twin (LiberaGpu.Core.GpuParticleSort) computed. Same cases as Unreal's
+    /// Libera.Runtime.GpuParticleSort and Godot's gpu_particle_sort_smoke.gd, so the three engines draw the same order.
+    /// Fixture: dotnet run --project Tests -- --gpu-particle-sort-fixture PATH; set LIBERAFX_GPU_PARTICLE_SORT_FIXTURE=PATH.
+    /// Edit mode; returns on success (run with -quit), throws on failure.
+    /// </summary>
+    public static class LiberaGpuParticleSortVerification
+    {
+        [Serializable]
+        sealed class SortCase
+        {
+            public string name;
+            public int mode, capacity, stride, positionSlot;
+            public float[] camera, particles, outputs;
+            public int[] alive, expected;
+        }
+
+        [Serializable]
+        sealed class Fixture
+        {
+            public SortCase[] cases;
+        }
+
+        public static void Run()
+        {
+            var path = Environment.GetEnvironmentVariable("LIBERAFX_GPU_PARTICLE_SORT_FIXTURE");
+            if (!Path.IsPathRooted(path ?? "") || !File.Exists(path))
+                throw new InvalidOperationException("Set LIBERAFX_GPU_PARTICLE_SORT_FIXTURE to gpu-particle-sort.json.");
+            var fixture = JsonUtility.FromJson<Fixture>(File.ReadAllText(path));
+            if (fixture?.cases == null || fixture.cases.Length == 0) throw new InvalidOperationException("The fixture has no cases.");
+            foreach (var item in fixture.cases)
+            {
+                // LiberaSortParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
+                var words = new uint[item.capacity * 20];
+                for (var slot = 0; slot < item.capacity; ++slot)
+                {
+                    for (var lane = 0; lane < 16; ++lane)
+                        words[slot * 20 + lane] = BitConverter.ToUInt32(BitConverter.GetBytes(item.particles[slot * 16 + lane]), 0);
+                    words[slot * 20 + 17] = (uint)item.alive[slot];
+                }
+                var camera = new[] { item.camera[0], item.camera[1], item.camera[2], item.camera[4], item.camera[5], item.camera[6] };
+                var order = LiberaGpuParticleRuntime.RunSortForVerification(words, item.outputs, camera, item.capacity, item.stride,
+                    item.positionSlot, (uint)item.mode);
+                Debug.Log($"[LiberaGpuParticleSortVerification] {item.name} capacity {item.capacity} first " +
+                    string.Join(",", order.Take(8)));
+                if (!order.Select(slot => (int)slot).SequenceEqual(item.expected))
+                    throw new InvalidOperationException($"GPU sort {item.name} differs from the CPU twin: got " +
+                        string.Join(",", order.Take(32)) + " expected " + string.Join(",", item.expected.Take(32)));
+            }
+            Debug.Log("[LiberaGpuParticleSortVerification] PASS: every fixture case matches the CPU twin.");
+        }
+    }
+}

@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotGpuConstraints.h"
+#include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotGpuPointSets.h"
@@ -80,6 +81,8 @@ struct EmitterConfig {
     // its resolved material: the default or Engine Material (null for a procedural one).
     sprites::MaterialSource spriteSource;
     bool frameBlend = false;
+    // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
+    std::uint32_t sortMode = 0;
     sprites::MaterialChoice spriteMaterial;
     std::array<godot::Ref<godot::Texture2D>, kLbMaxFlowResources> flowTextures;
     // The sprite's Render Graph (renderer bindings): a stage-2 LGPK packet, its output row
@@ -221,6 +224,7 @@ struct EmitterResources {
         swap(spriteChannels, other.spriteChannels);
         swap(spriteChannelUniforms, other.spriteChannelUniforms);
         swap(spriteChannelTexture, other.spriteChannelTexture);
+        swap(particleSort, other.particleSort);
         swap(fieldMappingStorage, other.fieldMappingStorage);
         swap(worldFields, other.worldFields);
         swap(worldFieldBytes, other.worldFieldBytes);
@@ -288,6 +292,8 @@ struct EmitterResources {
     // instance (4 float4 each) and their RGBA32F copy the material reads (sprites::kLbInstancesPerRow).
     godot::RID spriteTimeline, spriteCustom, spriteChannels, spriteChannelUniforms;
     godot::Ref<godot::Texture2DRD> spriteChannelTexture;
+    // #168 the draw order (LiberaFxGodotGpuSort.cpp): the sorted table, the slot each sprite instance draws and its copy.
+    GpuParticleSortResources particleSort;
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on

@@ -67,6 +67,11 @@ struct LiberaSpriteGpuParticle
 };
 StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
 uint _LiberaSpriteParts;
+#if defined(LIBERA_GPU_SPRITE)
+// #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots).
+StructuredBuffer<uint> _LiberaSpriteSlots;
+uint _LiberaSpriteSorted;
+#endif
 #include "LiberaGpuParticleCustom.hlsl"
 #else
 StructuredBuffer<float4> _LiberaSpriteMaterial;
@@ -93,7 +98,7 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     {
 #if defined(LIBERA_GPU_SPRITE)
         // GPU instances are part-minor: instance = slot * parts + part.
-        uint slot = varyings.index / max(_LiberaSpriteParts, 1u);
+        uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[varyings.index] : varyings.index / max(_LiberaSpriteParts, 1u);
         LiberaSpriteGpuParticle p = _LiberaParticles[slot];
         particle.color = p.color;
         particle.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);

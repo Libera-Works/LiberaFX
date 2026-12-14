@@ -30,10 +30,15 @@ auto makeSpriteProceduralShader(bool additive) -> Ref<Shader>
             (additive ? "blend_add;\n" : "blend_mix;\n") + sprites::includeText() +
             kLbParticleCustomSource + procedural_shader::kLbMaterial + R"(
 uniform int libera_parts = 1;
+// #168 with a Sort Mode: the slot each instance draws (gpu-sprite-instances DrawnSlots), 1024 instances per row.
+uniform bool libera_sorted = false;
+uniform sampler2D libera_slots : filter_nearest, repeat_disable;
 void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
     // The particle slot of this quad instance (a composition draws parts quads per slot).
-    int slot = LiberaInstance() / max(libera_parts, 1);
+    int instance = LiberaInstance();
+    int slot = libera_sorted ? int(texelFetch(libera_slots, ivec2(instance % 1024, instance / 1024), 0).r + 0.5)
+        : instance / max(libera_parts, 1);
     ivec2 base = ivec2((slot % particle_state_columns) * particle_state_stride, slot / particle_state_columns);
     vec4 position_age = texelFetch(particle_state, base, 0);
     vec4 velocity_life = texelFetch(particle_state, base + ivec2(1, 0), 0);
@@ -85,16 +90,20 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
         bindings.append(storageUniform(2, resourceOwner.spriteTimeline));
         bindings.append(storageUniform(3, buffer));
         bindings.append(storageUniform(4, resourceOwner.spriteCustom));
+        bindings.append(storageUniform(5, resourceOwner.particleSort.order)); // #168 the draw order
+        bindings.append(storageUniform(6, resourceOwner.particleSort.drawnSlots));
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(5);
+        parameters->set_binding(7);
         parameters->add_id(resourceOwner.modelParameters);
         bindings.append(parameters);
         resourceOwner.modelUniforms = device.uniform_set_create(bindings, shader, 0);
         auto channelBindings = TypedArray<RDUniform>{};
         channelBindings.append(storageUniform(0, resourceOwner.spriteCustom));
         channelBindings.append(imageUniform(1, resourceOwner.spriteChannels));
+        channelBindings.append(storageUniform(2, resourceOwner.particleSort.drawnSlots));
+        channelBindings.append(imageUniform(3, resourceOwner.particleSort.slotImage));
         resourceOwner.spriteChannelUniforms = device.uniform_set_create(channelBindings, channelShader, 0);
         if (!resourceOwner.modelUniforms.is_valid() || !resourceOwner.spriteChannelUniforms.is_valid()) return false;
     }
@@ -111,6 +120,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     putWord(data + 48, std::max(1u, parts));
     putWord(data + 52, emitter.frameBlend ? 1u : 0u);
     putWord(data + 56, emitter.hasSpriteAnimation ? 1u : 0u);
+    putWord(data + 60, resourceOwner.particleSort.size != 0 ? 1u : 0u); // SpriteInfo.w: sorted (#168)
     // Rows 0-2: effect world to host world; rows 3-5: the identity (the quad is authored in effect units).
     const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
     for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, rows[index]);

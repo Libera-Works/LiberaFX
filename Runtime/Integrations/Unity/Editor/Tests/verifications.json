@@ -596,6 +596,14 @@
       ],
       "$comment": "Reads references, metadata and .lgpk packets from the project folder (LiberaGpu.Core.Tests --export)."
     },
+    "LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run": {
+      "env": {
+        "LIBERAFX_GPU_PARTICLE_SORT_FIXTURE": "{fixtures}/gpu-particle-sort.json"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run": {
       "env": {
         "LIBERAFX_GPU_MODEL_FIXTURE": "{fixtures}/gpu-model.lfxp"

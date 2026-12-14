@@ -203,6 +203,9 @@ GPU Particle の描画のカードには、それぞれ GPU Particle 上に自�
 
 GPU Model Renderer では、モデルとマテリアルの種類をそろえます。Engine Model には Engine Material（またはなし）、Procedural Model には Procedural Material（またはなし）です。Engine Model と Procedural Material、Procedural Model と Engine Material の組み合わせは、ビルドがメッセージを出して止まります。GPU のリボンの詳細は [リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles) を参照してください。
 
+通常合成の GPU のスプライトやモデルも、カードの **パーティクルの並べ替え** で奥から順に描けます。CPU のレンダラーと
+同じです（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
+
 カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出ます。マテリアルの **ParticleParam** ごとに、どのパーティクルの値を渡すかを選びます。Metaball のカードには出ません（面が多くのパーティクルを融合するため）。面の色は Render Graph の Color で決めます。
 
 ## Spriteエディターのアニメーションとパーツ合成を使う

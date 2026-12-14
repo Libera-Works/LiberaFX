@@ -215,6 +215,9 @@ Each renderer card in a GPU Particle has its own **Material** pin on the GPU Par
 
 A GPU Model Renderer pairs models and materials of the same kind: an Engine Model with an Engine Material (or none), a Procedural Model with a Procedural Material (or none). An Engine Model with a Procedural Material, or a Procedural Model with an Engine Material, stops the build with a message. See [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles) for the GPU ribbon details.
 
+Alpha-blended GPU sprites and models can be drawn back to front with **Sort particles** on the card, as on CPU
+renderers ([Draw smoke back to front](cpu-particles.md#sort-particles)).
+
 With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**: pick which particle attribute feeds each **ParticleParam** of the material. Metaball cards have no such links (their surface fuses many particles); drive the surface through the Render Graph's Color.
 
 ## Use Sprite editor animation and layered parts

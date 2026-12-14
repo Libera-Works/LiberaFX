@@ -824,14 +824,16 @@ and refreshes the graph context before the next shared message.
   owner's position, 1 mm per stack place, Global Order = engine priority;
   engines that do not apply it yet are listed in docs `engine-differences.md`.
 - **Sort particles** (#168, docs `cpu-particles.md#sort-particles`): the CPU
-  Sprite / Model renderer cards (and their Direct cards) have `sortMode`
+  Sprite / Model renderer cards (and their Direct cards) and the GPU Sprite /
+  Model renderer cards have `sortMode`
   (`None` default, `ViewDepth`, `Distance`, `OldestFirst`, `YoungestFirst`):
   the order of that renderer's particles, back to front for the two camera
   modes, keyed by the Render Graph's drawn position and the scope's Render
   View; ties keep a fixed order. Set `ViewDepth` for alpha-blended smoke;
   leave Additive sprites at `None` (cost ~0.7 ms per 10,000 particles per
-  frame). GPU renderers, ribbons and metaballs have no Sort Mode yet.
-  Package: `sortMode` (`viewDepth`, …) next to `target`, absent for None.
+  frame on the CPU; on GPU cards the sort runs on the GPU). Ribbons and
+  metaballs have no Sort Mode. Package: `sortMode` (`viewDepth`, …) next to
+  `target` (GPU: in the renderer binding), absent for None.
 - **Bounds** (#133, docs `draw-order.md#bounds`): every renderer card has
   Advanced parameters `boundsMode` (`Auto` = the engine measures the drawn
   instances, or `Fixed`), `boundsPadding` (float m >= 0 on every side;

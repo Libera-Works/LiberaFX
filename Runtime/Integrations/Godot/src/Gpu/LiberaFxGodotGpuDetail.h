@@ -105,12 +105,15 @@ constexpr auto kLbModelParameterBytes = 144u;
 inline constexpr auto& kLbSpriteInstancesSource = liberafx::gpu::shaders::kLbGpuSpriteInstances;
 constexpr auto kLbSpriteParameterBytes = 160u;
 // Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
-// material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h).
+// material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h), and each
+// instance's drawn slot (#168) into the R32F texture the procedural sprite material reads when sorted.
 constexpr auto kLbSpriteChannelsSource = R"GLSL(
 #version 450
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 layout(set = 0, binding = 0, std430) readonly buffer CustomBlock { vec4 custom[]; };
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D channels;
+layout(set = 0, binding = 2, std430) readonly buffer DrawnBlock { uint drawn[]; };
+layout(set = 0, binding = 3, r32f) uniform writeonly image2D slots;
 layout(push_constant, std430) uniform Parameters { uint count; uint pad0; uint pad1; uint pad2; } parameters;
 void main()
 {
@@ -118,6 +121,8 @@ void main()
     if (texel >= parameters.count * 4u) return;
     uint instance = texel / 4u;
     imageStore(channels, ivec2(int((instance % 1024u) * 4u + texel % 4u), int(instance / 1024u)), custom[texel]);
+    // #168 the slot the instance draws, for the procedural sprite material.
+    if (texel % 4u == 0u) imageStore(slots, ivec2(int(instance % 1024u), int(instance / 1024u)), vec4(float(drawn[instance])));
 }
 )GLSL";
 constexpr auto kLbBillboardSource =
@@ -199,6 +204,18 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
 // compute list (the parameters are a uniform buffer updated just before). No-op without a graph.
 auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
+// #168 the draw order (LiberaFxGodotGpuSort.cpp): its buffers at emitter setup, and per frame after the Render Graph
+// the Keys and Step passes when the renderer has a Sort Mode.
+auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error) -> Result;
+void releaseParticleSort(RenderingDevice& device, gpu_detail::GpuParticleSortResources& sort);
+auto recordParticleSort(RenderingDevice& device, const gpu_detail::GpuParticleSortPipelines& pipelines, Emitter& emitter) -> bool;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+// Verification: the production sort passes on a local RenderingDevice over one case of the shared fixture
+// (gpu-particle-sort.json); order gets the slots in draw order. particles: kLbParticleStride bytes per slot.
+auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array& outputs, const PackedFloat32Array& camera,
+    std::uint32_t capacity, std::uint32_t stride, std::uint32_t positionOffset, std::uint32_t mode, PackedInt64Array& order,
+    String& error) -> Result;
+#endif
 auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool;
 // GPU sprites: quad instances into the MultiMesh buffer, then channels 4-19 into their data texture.
 auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, const RID& channelShader,

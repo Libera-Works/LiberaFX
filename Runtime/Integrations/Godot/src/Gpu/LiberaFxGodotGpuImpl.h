@@ -29,6 +29,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.
     GpuMetaballPipelines metaballPipelines; // Created only when a program has a GPU Metaball Renderer.
     GpuConstraintPipelines constraintPipelines; // Created only when a program has GPU constraints (#108).
+    GpuParticleSortPipelines sortPipelines; // Created only when a renderer has a Sort Mode (#168).
     GpuFieldReducePipeline fieldReducePipeline; // Created only when a program is a World Field source.
     // Main thread: GPU Field sources handed to the host, and those that currently have points.
     std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;

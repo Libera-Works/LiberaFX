@@ -222,6 +222,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     // The sprite material and model resolvers shared with the CPU renderers (engine materials, textures and Material
     // pin inputs are Godot resources).
     if (renderer.proceduralMaterial) out.proceduralMaterial = sprites::idText(*renderer.proceduralMaterial);
+    out.sortMode = static_cast<std::uint32_t>(renderer.sortMode); // #168
     if (out.model)
     {
         if (!renderer.model) return fail(error, "Invalid GPU model renderer binding");

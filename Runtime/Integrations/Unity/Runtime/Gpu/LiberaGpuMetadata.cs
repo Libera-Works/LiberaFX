@@ -54,6 +54,8 @@ namespace LiberaFx.Unity
         internal readonly int[] metaballSlots = new int[4];
         public bool IsModel { get; }
         public bool IsMetaball { get; }
+        // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
+        public uint SortMode { get; }
         public bool HasRenderGraph => renderWords != null;
         // Texture2D resources: never sampled by the simulation and never bound (a sprite's or model's textures come
         // through its material).
@@ -126,6 +128,7 @@ namespace LiberaFx.Unity
                 "libera_gpu_payload_renderer");
             IsModel = renderer.kind == NativeDescriptions.RendererModel;
             IsMetaball = renderer.kind == NativeDescriptions.RendererMetaball;
+            SortMode = IsMetaball || renderer.sortMode > 4 ? 0u : renderer.sortMode;
             var slots = IsMetaball ? metaballSlots : IsModel ? modelSlots : renderSlots;
             for (var slot = 0; slot < slots.Length; ++slot) slots[slot] = renderer.renderSlots[slot];
             renderStride = (int)renderer.renderStride;

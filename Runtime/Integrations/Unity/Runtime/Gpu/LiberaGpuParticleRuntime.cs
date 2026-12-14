@@ -885,6 +885,7 @@ namespace LiberaFx.Unity
             ReleaseMetaball();
             ReleaseConstraints();
             ReleaseSprite();
+            ReleaseSort();
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.
             previous?.CloseScope();

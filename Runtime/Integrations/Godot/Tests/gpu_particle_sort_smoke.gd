@@ -1,0 +1,53 @@
+extends SceneTree
+
+# #168/#175 GPU per-particle sort (docs/design/particle-sort.md), as Unreal's Libera.Runtime.GpuParticleSort and
+# Unity's GpuParticleSortVerification: every case of gpu-particle-sort.json (View depth, Distance, Oldest and Youngest
+# first; dead slots, ties and a capacity that is not a power of two) goes through the production Keys and Step passes
+# on a local RenderingDevice, and the slots in draw order must equal the fixture's, which the CPU twin
+# (LiberaGpu.Core.GpuParticleSort) computed. Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; copy
+# gpu-particle-sort.json next to this script. Needs a real RenderingDevice and test hooks.
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
+				"Extension library loaded"):
+			return
+	var fixture = JSON.parse_string(FileAccess.get_file_as_string("res://gpu-particle-sort.json"))
+	if not check(fixture is Dictionary and fixture.has("cases"), "Fixture exists"):
+		return
+	var player = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(player)
+	for item in fixture["cases"]:
+		var capacity: int = item["capacity"]
+		var particles := PackedByteArray()
+		particles.resize(capacity * 80)
+		for slot in capacity:
+			for lane in 16:
+				particles.encode_float(slot * 80 + lane * 4, item["particles"][slot * 16 + lane])
+			particles.encode_u32(slot * 80 + 68, int(item["alive"][slot]))
+		var outputs := PackedFloat32Array(item["outputs"])
+		var camera := PackedFloat32Array([item["camera"][0], item["camera"][1], item["camera"][2],
+			item["camera"][4], item["camera"][5], item["camera"][6]])
+		var info := PackedInt64Array([capacity, int(item["stride"]), int(item["positionSlot"]), int(item["mode"])])
+		var result: Dictionary = player.call("_test_gpu_particle_sort", particles, outputs, camera, info)
+		if not check(result["result"] == 0, "Sort %s ran (%s)" % [item["name"], result["error"]]):
+			return
+		var expected := PackedInt64Array(item["expected"])
+		print("OBS: ", item["name"], " capacity ", capacity, " first ", Array(result["order"]).slice(0, 8))
+		if not check(result["order"] == expected, "Sort %s matches the CPU twin" % item["name"]):
+			return
+	print("PASS: Godot GPU particle sort orders every fixture case as the CPU twin")
+	quit(0)
+
+
+func check(condition: bool, label: String) -> bool:
+	if not condition:
+		printerr("FAIL: ", label)
+		quit(1)
+	return condition

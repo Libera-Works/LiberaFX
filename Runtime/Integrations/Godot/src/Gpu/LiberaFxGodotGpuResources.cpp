@@ -606,6 +606,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
             device.texture_clear(resourceOwner.spriteChannels, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
             return fail(error, "Could not allocate the GPU sprite channels", Result::InsufficientWork);
     }
+    if (const auto sorted = setupParticleSort(device, emitter, error); sorted != Result::Ok) return sorted; // #168
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(storageUniform(0, resourceOwner.particles));
     bindings.append(imageUniform(1, resourceOwner.output));
@@ -948,10 +949,11 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
         bindings.append(storageUniform(0, resourceOwner.particles));
         bindings.append(storageUniform(1, resourceOwner.renderOutputs));
         bindings.append(storageUniform(2, instances));
+        bindings.append(storageUniform(3, resourceOwner.particleSort.order)); // #168 the draw order
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(3);
+        parameters->set_binding(4);
         parameters->add_id(resourceOwner.modelParameters);
         bindings.append(parameters);
         resourceOwner.modelUniforms = device.uniform_set_create(bindings, shader, 0);
@@ -966,6 +968,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     for (auto slot = 0u; slot < 4; ++slot) putWord(data + 16 + slot * 4, emitter.modelSlots[slot]);
     putWord(data + 32, emitter.modelSlots[4]);
     putWord(data + 36, emitter.modelSlots[5]);
+    putWord(data + 40, resourceOwner.particleSort.size != 0 ? 1u : 0u); // MoreSlots.z: sorted
     // Rows 0-2: effect to host (affine); rows 3-5: its inverse's linear part (host model space to effect).
     const auto e = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
     const auto basis = Basis(Vector3(e[0], e[1], e[2]), Vector3(e[4], e[5], e[6]), Vector3(e[8], e[9], e[10]));

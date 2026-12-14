@@ -21,6 +21,11 @@ struct LiberaSpriteGpuParticle
 };
 StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
 uint _LiberaSpriteParts;
+#if defined(LIBERA_GPU_SPRITE)
+// #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots); else instance / parts.
+StructuredBuffer<uint> _LiberaSpriteSlots;
+uint _LiberaSpriteSorted;
+#endif
 #include "LiberaGpuParticleCustom.hlsl"
 // A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
 #include "LiberaGpuSelectedFrame.hlsl"
@@ -83,7 +88,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
     {
         uint instance = LiberaSpriteInstance();
 #if defined(LIBERA_GPU_SPRITE)
-        uint slot = instance / max(_LiberaSpriteParts, 1u);
+        uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance / max(_LiberaSpriteParts, 1u);
         LiberaSpriteGpuParticle p = _LiberaParticles[slot];
         o.particleColor = p.color;
         o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
