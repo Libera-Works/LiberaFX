@@ -219,8 +219,11 @@ public static class MorphColorTests
             Check(setTexture(host, TextureIdentity, 2, 2, [255, 255, 255, 0, 255, 255, 255, 255, 255, 255, 255, 0, 255, 255, 255, 255], 0));
             Run(.5);
             var young = Read().Where(item => item.Age < .1).ToList();
-            Require(young.Count > 10 && young.All(item => item.Position[0] > -1e-3 && item.Color[2] > .99),
-                "After the texture changes, new particles are born on its opaque half with its colour.");
+            // The texture is read bilinearly (texel centres at u = 0.25 and 0.75), so points just left of the middle still
+            // have some weight: nearly all, not all, new particles are on the right half (#213 changed which ones are drawn).
+            var right = young.Count(item => item.Position[0] > -1e-3);
+            Require(young.Count > 10 && right >= young.Count * 9 / 10 && young.All(item => item.Color[2] > .99),
+                $"After the texture changes, new particles are born on its opaque half with its colour ({right} of {young.Count}).");
         }
         finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
     }

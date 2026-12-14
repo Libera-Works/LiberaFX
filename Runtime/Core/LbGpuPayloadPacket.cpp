@@ -59,7 +59,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     const auto registers = word(bytes + 16);
     if (stage > 1 || word(bytes + 8) != kBlock || word(bytes + 20) != stage ||
         word(bytes + 24) != gpu::kLbGpuParticleStrideBytes || word(bytes + 28) != gpu::kLbGpuUniformBufferBytes ||
-        word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) ||
+        word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
         count < registers || count - registers > std::uint64_t{customStride} + gpu::kLbGpuAttributeTypes.size() ||
         (std::uint64_t{count} + 1) * kBlock != static_cast<std::uint64_t>(size))
         return failed(message, "invalid LGPK layout or stage");

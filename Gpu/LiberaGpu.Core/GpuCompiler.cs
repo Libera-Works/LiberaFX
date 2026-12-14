@@ -132,6 +132,7 @@ public static class GpuCompiler
         if (p.InitialBurst is { } burst && burst > p.Capacity)
             Add("InitialBurst", "Initial burst must not exceed particle capacity.");
         if (!ValidId(p.Id)) Add("Id", "Program ID must contain 1–128 non-control characters.");
+        if (p.Seed is >= 1u << 24) Add("Seed", "The system Seed must be below 16777216 (#213), as a CPU Particle's.");
         if (p.Capacity == 0 || (ulong)p.Capacity * ParticleAbi.Stride > limits.MaxParticleBytes ||
             (ulong)p.Capacity * ParticleAbi.Stride > uint.MaxValue)
             Add("Capacity", "Particle allocation is zero or exceeds byte/address limits.");
