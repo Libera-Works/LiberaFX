@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
@@ -80,9 +81,7 @@ internal static class InlineGroupInterfaceTests
             nodeView = editor.GetVisualDescendants().OfType<GraphNodeView>()
                 .Single(view => view.DataContext is GraphNodeViewModel node && node.Id == scalarId);
             Click(nodeView, window);
-            var handle = window.TryGetPlatformHandle()!.Handle;
-            SendMessage(handle, 0x0100, 0x2e, 0);
-            SendMessage(handle, 0x0101, 0x2e, 0);
+            PressKey(window, Key.Delete);
             Pump(window);
             Require(child.Nodes.Count == 0 && rootNodeIds.SetEquals(root.Nodes.Select(node => node.Id)),
                 "Delete from the focused inline canvas affected its parent or did not execute.");
@@ -129,7 +128,6 @@ internal static class InlineGroupInterfaceTests
 
     private static void Drag(Control control, Window window, Point start, Vector delta)
     {
-        var handle = window.TryGetPlatformHandle()!.Handle;
         // Input hit testing reads the rendered scene, which trails layout until the next frame is committed.
         // A canvas rebuilt by Undo can be laid out but not yet rendered; a click sent then lands on what was
         // drawn before. Wait until the press point reaches the control itself.
@@ -140,32 +138,36 @@ internal static class InlineGroupInterfaceTests
             Require(waited.Elapsed < TimeSpan.FromSeconds(5), "The control never became the hit target of its press point.");
             Pump(window);
         }
-        var from = Position(start);
-        var to = Position(start + delta);
-        SendMessage(handle, 0x0200, 0, from);
-        SendMessage(handle, 0x0201, 1, from);
+        // In-process Avalonia pointer events, routed from the control the hit test found: no OS cursor, focus or
+        // window message is involved, so another window or the user's mouse cannot disturb the run.
+        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        var source = (InputElement)window.InputHitTest(target)!;
+        var end = target + delta;
+        source.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, source, pointer, window, target, 1,
+            new(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
+        source.RaiseEvent(new PointerPressedEventArgs(source, pointer, window, target, 2,
+            new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
         Pump(window);
-        if (from != to)
+        if (delta != default)
         {
-            SendMessage(handle, 0x0200, 1, to);
+            var moveSource = pointer.Captured as InputElement ?? source;
+            moveSource.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, moveSource, pointer, window, end, 3,
+                new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), KeyModifiers.None));
             Pump(window);
         }
-        SendMessage(handle, 0x0202, 0, to);
+        var releaseSource = pointer.Captured as InputElement ?? source;
+        releaseSource.RaiseEvent(new PointerReleasedEventArgs(releaseSource, pointer, window, end, 4,
+            new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
         Pump(window);
+    }
 
-        nint Position(Point relative)
-        {
-            var point = control.PointToScreen(relative);
-            var client = new NativePoint { X = point.X, Y = point.Y };
-            Require(ScreenToClient(handle, ref client), "The isolated window has no native input coordinates.");
-            return (nint)((client.Y << 16) | (client.X & 0xffff));
-        }
+    private static void PressKey(Window window, Key key)
+    {
+        var focused = (InputElement?)window.FocusManager?.GetFocusedElement() ?? window;
+        focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = focused });
+        focused.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key, Source = focused });
     }
 
     private static void Require(bool condition, string message)
     { if (!condition) throw new InvalidOperationException(message); }
-    [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
-    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint handle, ref NativePoint point);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern nint SendMessage(nint handle, uint message, nuint wParam, nint lParam);
 }
