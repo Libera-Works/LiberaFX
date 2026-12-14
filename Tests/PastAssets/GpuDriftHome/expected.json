@@ -1,0 +1,55 @@
+{
+  "asset": "GpuDriftHome",
+  "load": {
+    "problems": [],
+    "nodes": 18,
+    "connections": 14,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 105516,
+    "packageSha256": "43df2cc413c3768d339df63f5131a2f15876bbf69f8a6944b2d9e6dc0fa0591c"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}
