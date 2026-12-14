@@ -2,6 +2,7 @@
 #include "liberafx/math/LbMathDeterminism.h"
 #include "liberafx/LbVmReference.h"
 #include "liberafx/math/LbDeterministicMath.h"
+#include "liberafx/math/LbFastMath.h"
 #include "liberafx/math/LbTypedMath.h"
 
 #include <array>
@@ -17,9 +18,10 @@ namespace liberafx::math
 namespace math_determinism_detail
 {
 // Recorded on Windows x64 (MSVC 19.52, /fp:precise) when the library was written, 2026-12-12. Change them only
-// together with a deliberate change of a formula, and say so in the commit.
-constexpr std::uint64_t goldenFunctions = 0x729edef3d4759c88ull;
-constexpr std::uint64_t goldenOperations = 0xf8f9a8551fa4c625ull;
+// together with a deliberate change of a formula, and say so in the commit. 2026-12-15: re-recorded once for the Fast
+// functions (FSin family) added to both lists; the 17 accurate function digests did not change.
+constexpr std::uint64_t goldenFunctions = 0xa9161589c74f20a0ull;
+constexpr std::uint64_t goldenOperations = 0x87043c7fdea5cd61ull;
 constexpr auto functionSamples = 4096u;
 constexpr auto operationSamples = 256u;
 constexpr auto fnvOffset = 14695981039346656037ull;
@@ -98,6 +100,7 @@ auto sample(Generator& generator, std::uint32_t index) noexcept -> float
 auto functionDigest(std::uint32_t function) noexcept -> std::uint64_t
 {
     namespace det = deterministic;
+    namespace fst = fast;
     auto first = Generator{0x1000u + function};
     auto second = Generator{0x2000u + function};
     auto digest = Digest{};
@@ -123,6 +126,15 @@ auto functionDigest(std::uint32_t function) noexcept -> std::uint64_t
         case 13: digest.floatBits(det::cbrt(x)); break;
         case 14: digest.floatBits(det::hypot(x, y)); break;
         case 15: digest.floatBits(det::sqrt(x)); break;
+        case 17: digest.floatBits(fst::sin(x)); break;
+        case 18: digest.floatBits(fst::cos(x)); break;
+        case 19: digest.floatBits(fst::tan(x)); break;
+        case 20: digest.floatBits(fst::exp(x)); break;
+        case 21: digest.floatBits(fst::log(x)); break;
+        case 22: digest.floatBits(fst::pow(x, y)); break;
+        case 23: digest.floatBits(fst::atan2(x, y)); break;
+        case 24: digest.floatBits(fst::sqrt(x)); break;
+        case 25: digest.floatBits(fst::rsqrt(x)); break;
         default:
         {
             auto sine = 0.0f, cosine = 0.0f;
@@ -237,7 +249,8 @@ auto contractionOff() noexcept -> bool
 auto mathFunctionName(std::uint32_t index) noexcept -> const char*
 {
     constexpr const char* names[kLbMathFunctionCount] = {"sin", "cos", "tan", "asin", "acos", "atan", "atan2",
-        "exp", "exp2", "log", "log2", "log10", "pow", "cbrt", "hypot", "sqrt", "sinCosDegrees"};
+        "exp", "exp2", "log", "log2", "log10", "pow", "cbrt", "hypot", "sqrt", "sinCosDegrees", "FSin", "FCos", "FTan",
+        "FExp", "FLog", "FPow", "FAtan2", "FSqrt", "FRsqrt"};
     return index < kLbMathFunctionCount ? names[index] : "";
 }
 

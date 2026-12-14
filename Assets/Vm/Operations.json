@@ -253,6 +253,20 @@
         "TransformPointM33: M33,F3 -> value:F3,w:F1",
         "TransformDirectionM33: M33,F3 -> value:F3,w:F1"
       ]
+    },
+    {
+      "operation": "FastFunction",
+      "signatures": [
+        "FSin: F1 -> F1",
+        "FCos: F1 -> F1",
+        "FTan: F1 -> F1",
+        "FExp: F1 -> F1",
+        "FLog: F1 -> F1",
+        "FSqrt: F1 -> F1",
+        "FRsqrt: F1 -> F1",
+        "FAtan2: F1,F1 -> F1",
+        "FPow: F1,F1 -> F1"
+      ]
     }
   ],
   "system": [

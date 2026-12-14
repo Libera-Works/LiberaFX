@@ -38,6 +38,7 @@ add_library(liberafx_runtime STATIC
     Core/LbBuiltinTimeNodes.cpp
     Core/LbMatrixMath.cpp
     Core/LbDeterministicMath.cpp
+    Core/LbFastMath.cpp
     Core/LbTicks.cpp
     Core/LbTypedMath.cpp
     Core/LbTypedRotation.cpp
@@ -355,6 +356,18 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_constraint_parity_tests tests/ConstraintParityTests.cpp)
     target_link_libraries(liberafx_constraint_parity_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_constraint_parity_tests COMMAND liberafx_constraint_parity_tests)
+    # #144 GPU math (Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl) compiled as C++: Fast functions bit-identical to
+    # Core's LbFastMath, accurate functions within the stated tolerance of LbDeterministicMath. The .lsl literals get an
+    # f suffix first, so the C++ build evaluates in float as the shader does.
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/LiberaMath.lsl" LIBERAFX_MATH_LSL)
+    string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3" LIBERAFX_MATH_LSL "${LIBERAFX_MATH_LSL}")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaMath.lsl.inl" "${LIBERAFX_MATH_LSL}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/LiberaMath.lsl")
+    add_executable(liberafx_gpu_math_parity_tests tests/GpuMathParityTests.cpp)
+    target_include_directories(liberafx_gpu_math_parity_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    target_link_libraries(liberafx_gpu_math_parity_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_gpu_math_parity_tests COMMAND liberafx_gpu_math_parity_tests)
     add_executable(liberafx_topology_compute_parity_tests tests/TopologyComputeParityTests.cpp)
     target_link_libraries(liberafx_topology_compute_parity_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_topology_compute_parity_tests COMMAND liberafx_topology_compute_parity_tests)

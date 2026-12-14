@@ -1,6 +1,7 @@
 #include "liberafx/math/LbFloatPolicy.h"
 #include "liberafx/LbVmReference.h"
 #include "liberafx/math/LbDeterministicMath.h"
+#include "liberafx/math/LbFastMath.h"
 #include "liberafx/math/LbTypedMath.h"
 
 #include <array>
@@ -14,6 +15,7 @@ namespace vm_reference_detail
 {
 using namespace liberafx::math;
 namespace det = liberafx::math::deterministic;
+namespace fast = liberafx::math::fast;
 
 template <std::size_t size>
 auto load(const float* words) noexcept -> std::array<float, size>
@@ -284,6 +286,15 @@ auto evaluate(LbVmOp op, const float* const* in, float* out) noexcept -> bool
     case LbVmOp::Atan2: out[0] = det::atan2(in[0][0], in[1][0]); return true;
     case LbVmOp::Pow: out[0] = det::pow(in[0][0], in[1][0]); return true;
     case LbVmOp::Hypot: out[0] = det::hypot(in[0][0], in[1][0]); return true;
+    case LbVmOp::FSin: out[0] = fast::sin(in[0][0]); return true;
+    case LbVmOp::FCos: out[0] = fast::cos(in[0][0]); return true;
+    case LbVmOp::FTan: out[0] = fast::tan(in[0][0]); return true;
+    case LbVmOp::FExp: out[0] = fast::exp(in[0][0]); return true;
+    case LbVmOp::FLog: out[0] = fast::log(in[0][0]); return true;
+    case LbVmOp::FSqrt: out[0] = fast::sqrt(in[0][0]); return true;
+    case LbVmOp::FRsqrt: out[0] = fast::rsqrt(in[0][0]); return true;
+    case LbVmOp::FAtan2: out[0] = fast::atan2(in[0][0], in[1][0]); return true;
+    case LbVmOp::FPow: out[0] = fast::pow(in[0][0], in[1][0]); return true;
     case LbVmOp::MoveF1: copyWords(in[0], out, 1); return true;
     case LbVmOp::MoveF2: copyWords(in[0], out, 2); return true;
     case LbVmOp::MoveF3: copyWords(in[0], out, 3); return true;

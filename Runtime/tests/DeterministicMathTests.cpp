@@ -1,8 +1,10 @@
 // #144: Core's deterministic float math. Special values, accuracy against the C library in double (used only as a
 // reference here), the contraction probe and the golden bits that every platform and compiler must reproduce.
 #include "liberafx/math/LbDeterministicMath.h"
+#include "liberafx/math/LbFastMath.h"
 #include "liberafx/math/LbMathDeterminism.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cinttypes>
 #include <cmath>
@@ -16,6 +18,7 @@
 namespace
 {
 namespace det = liberafx::math::deterministic;
+namespace fast = liberafx::math::fast;
 auto failures = 0;
 
 void require(bool condition, const char* what)
@@ -150,6 +153,64 @@ void checkAccuracy()
     }
 }
 
+// #144 Fast math: measured error per function, as the docs state it. "mixed" is |actual - expected| / max(|expected|, 1):
+// relative for large results, absolute near zero (where sin/atan2 approach 0).
+void checkFastAccuracy()
+{
+    struct FastCase final
+    {
+        const char* name;
+        std::function<float(float)> actual;
+        std::function<double(double)> reference;
+        float low, high;
+        double bound;
+    };
+    const FastCase functions[] = {
+        {"FSin", [](float x) { return fast::sin(x); }, [](double x) { return std::sin(x); }, -1e4f, 1e4f, 4e-6},
+        {"FCos", [](float x) { return fast::cos(x); }, [](double x) { return std::cos(x); }, -1e4f, 1e4f, 4e-6},
+        {"FTan", [](float x) { return fast::tan(x); }, [](double x) { return std::tan(x); }, -1.5f, 1.5f, 8e-6},
+        {"FExp", [](float x) { return fast::exp(x); }, [](double x) { return std::exp(x); }, -87.0f, 88.0f, 1e-6},
+        {"FLog", [](float x) { return fast::log(x); }, [](double x) { return std::log(x); }, 1e-30f, 1e30f, 1e-6},
+        {"FPow2.5", [](float x) { return fast::pow(x, 2.5f); }, [](double x) { return std::pow(x, 2.5); }, 1e-10f, 1e10f, 2e-5},
+        {"FPow-x", [](float x) { return fast::pow(1.7f, x); }, [](double x) { return std::pow(double{1.7f}, x); }, -150.0f, 150.0f, 2e-5},
+        {"FAtan2", [](float x) { return fast::atan2(x, -0.75f); }, [](double x) { return std::atan2(x, -0.75); }, -1e3f, 1e3f, 4e-6},
+        {"FAtan2y", [](float x) { return fast::atan2(1.25f, x); }, [](double x) { return std::atan2(1.25, x); }, -1e3f, 1e3f, 4e-6},
+        {"FSqrt", [](float x) { return fast::sqrt(x); }, [](double x) { return std::sqrt(x); }, 1e-40f, 1e38f, 1e-5},
+        {"FRsqrt", [](float x) { return fast::rsqrt(x); }, [](double x) { return 1.0 / std::sqrt(x); }, 1e-40f, 1e38f, 1e-5},
+    };
+    for (const auto& function : functions)
+    {
+        auto worst = 0.0;
+        auto worstUlp = std::int64_t{};
+        for (auto index = 0u; index <= 200000; ++index)
+        {
+            const auto t = static_cast<double>(index) / 200000.0;
+            auto x = static_cast<float>(function.low + (function.high - function.low) * t);
+            if (function.low > 0)
+            {
+                x = static_cast<float>(std::exp(std::log(double{function.low}) +
+                                                (std::log(double{function.high}) - std::log(double{function.low})) * t));
+            }
+            const auto expected = function.reference(x);
+            if (std::isnan(expected) || std::isinf(expected) || std::fabs(expected) > 3e38) continue;
+            const auto actual = function.actual(x);
+            const auto error = std::fabs(double{actual} - expected) / std::max(std::fabs(expected), 1.0);
+            if (error > worst) worst = error;
+            const auto rounded = static_cast<float>(expected);
+            if (std::fabs(rounded) >= FLT_MIN) worstUlp = std::max(worstUlp, ulps(actual, rounded));
+        }
+        std::printf("fast accuracy %-8s worst %.3g (bound %.0e), %" PRId64 " ulp\n", function.name, worst,
+                    function.bound, worstUlp);
+        require(worst <= function.bound, function.name);
+    }
+    require(fast::sin(0.0f) == 0.0f && std::signbit(fast::sin(-0.0f)), "FSin keeps the sign of zero");
+    require(std::isnan(fast::log(-1.0f)) && fast::log(0.0f) == -std::numeric_limits<float>::infinity(), "FLog domain");
+    require(fast::exp(-200.0f) == 0.0f && std::isinf(fast::exp(100.0f)), "FExp range");
+    require(fast::pow(-2.0f, 3.0f) == -8.0f && std::isnan(fast::pow(-2.0f, 0.5f)) && fast::pow(0.0f, 0.0f) == 1.0f, "FPow signs");
+    require(fast::rsqrt(0.0f) == std::numeric_limits<float>::infinity() && fast::sqrt(0.0f) == 0.0f, "FRsqrt / FSqrt at 0");
+    require(std::isnan(fast::sin(std::numeric_limits<float>::infinity())), "FSin of infinity");
+}
+
 void checkGoldenBits()
 {
     const auto report = liberafx::math::checkMathDeterminism();
@@ -168,6 +229,7 @@ int main()
 {
     checkSpecialValues();
     checkAccuracy();
+    checkFastAccuracy();
     checkGoldenBits();
     if (failures) return EXIT_FAILURE;
     std::puts("deterministic math tests passed");

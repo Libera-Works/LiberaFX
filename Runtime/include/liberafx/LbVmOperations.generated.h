@@ -123,21 +123,30 @@ enum class LbVmOp : std::uint16_t {
     MatrixAxesM44 = 99,
     TransformPointM33 = 100,
     TransformDirectionM33 = 101,
-    Time = 102,
-    PhaseTime = 103,
-    CurrentPhase = 104,
-    BranchTime = 105,
-    Curve = 106,
-    EnumSelect = 107,
-    CallParameter = 108,
-    CallSignal = 109,
-    Logical = 110,
+    FSin = 102,
+    FCos = 103,
+    FTan = 104,
+    FExp = 105,
+    FLog = 106,
+    FSqrt = 107,
+    FRsqrt = 108,
+    FAtan2 = 109,
+    FPow = 110,
+    Time = 111,
+    PhaseTime = 112,
+    CurrentPhase = 113,
+    BranchTime = 114,
+    Curve = 115,
+    EnumSelect = 116,
+    CallParameter = 117,
+    CallSignal = 118,
+    Logical = 119,
 };
 
 // Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Runtime/BYTECODE.md) follow them.
-inline constexpr std::uint16_t kLbVmOpCount = 102;
-inline constexpr std::uint16_t kLbVmFirstSystemOp = 102;
-inline constexpr std::uint16_t kLbVmOpLimit = 111;
+inline constexpr std::uint16_t kLbVmOpCount = 111;
+inline constexpr std::uint16_t kLbVmFirstSystemOp = 111;
+inline constexpr std::uint16_t kLbVmOpLimit = 120;
 inline constexpr std::uint8_t kLbVmMaxInputs = 4;
 inline constexpr std::uint8_t kLbVmMaxOutputs = 4;
 
@@ -259,6 +268,15 @@ inline constexpr LbVmOperationInfo kLbVmOperations[kLbVmOpCount] = {
     {"MatrixAxesM44", "MatrixAxes", 1, {LbVmType::Matrix4x4, LbVmType::None, LbVmType::None, LbVmType::None}, 4, {LbVmType::Float3, LbVmType::Float3, LbVmType::Float3, LbVmType::Float3}, {0, 4, 8, 12}, {"xAxis", "yAxis", "zAxis", "translation"}, 16, 15, true},
     {"TransformPointM33", "TransformPoint3x3", 2, {LbVmType::Matrix3x3, LbVmType::Float3, LbVmType::None, LbVmType::None}, 2, {LbVmType::Float3, LbVmType::Float, LbVmType::None, LbVmType::None}, {0, 3, 0, 0}, {"value", "w", nullptr, nullptr}, 12, 4, true},
     {"TransformDirectionM33", "TransformPoint3x3", 2, {LbVmType::Matrix3x3, LbVmType::Float3, LbVmType::None, LbVmType::None}, 2, {LbVmType::Float3, LbVmType::Float, LbVmType::None, LbVmType::None}, {0, 3, 0, 0}, {"value", "w", nullptr, nullptr}, 12, 4, true},
+    {"FSin", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FCos", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FTan", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FExp", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FLog", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FSqrt", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FRsqrt", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
+    {"FAtan2", "FastFunction", 2, {LbVmType::Float, LbVmType::Float, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 2, 1, true},
+    {"FPow", "FastFunction", 2, {LbVmType::Float, LbVmType::Float, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 2, 1, true},
 };
 
 } // namespace liberafx::vm

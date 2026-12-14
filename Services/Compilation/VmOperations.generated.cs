@@ -120,15 +120,24 @@ public enum VmOp : ushort
     MatrixAxesM44 = 99,
     TransformPointM33 = 100,
     TransformDirectionM33 = 101,
-    Time = 102,
-    PhaseTime = 103,
-    CurrentPhase = 104,
-    BranchTime = 105,
-    Curve = 106,
-    EnumSelect = 107,
-    CallParameter = 108,
-    CallSignal = 109,
-    Logical = 110,
+    FSin = 102,
+    FCos = 103,
+    FTan = 104,
+    FExp = 105,
+    FLog = 106,
+    FSqrt = 107,
+    FRsqrt = 108,
+    FAtan2 = 109,
+    FPow = 110,
+    Time = 111,
+    PhaseTime = 112,
+    CurrentPhase = 113,
+    BranchTime = 114,
+    Curve = 115,
+    EnumSelect = 116,
+    CallParameter = 117,
+    CallSignal = 118,
+    Logical = 119,
 }
 
 public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,
@@ -136,7 +145,7 @@ public readonly record struct VmOperationInfo(string Id, string Operation, VmTyp
 
 public static class VmOperations
 {
-    public const ushort FirstSystemOp = 102;
+    public const ushort FirstSystemOp = 111;
     public static readonly int[] TypeWords = [0, 1, 2, 3, 4, 1, 9, 12, 16];
 
     /// <summary>Indexed by <see cref="VmOp"/>; only the table operations (1 .. FirstSystemOp - 1).</summary>
@@ -244,5 +253,14 @@ public static class VmOperations
         new("MatrixAxesM44", "MatrixAxes", [VmType.Matrix4x4], [VmType.Float3, VmType.Float3, VmType.Float3, VmType.Float3], [0, 4, 8, 12], ["xAxis", "yAxis", "zAxis", "translation"], 15, true),
         new("TransformPointM33", "TransformPoint3x3", [VmType.Matrix3x3, VmType.Float3], [VmType.Float3, VmType.Float], [0, 3], ["value", "w"], 4, true),
         new("TransformDirectionM33", "TransformPoint3x3", [VmType.Matrix3x3, VmType.Float3], [VmType.Float3, VmType.Float], [0, 3], ["value", "w"], 4, true),
+        new("FSin", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FCos", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FTan", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FExp", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FLog", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FSqrt", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FRsqrt", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FAtan2", "FastFunction", [VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
+        new("FPow", "FastFunction", [VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
     ];
 }
