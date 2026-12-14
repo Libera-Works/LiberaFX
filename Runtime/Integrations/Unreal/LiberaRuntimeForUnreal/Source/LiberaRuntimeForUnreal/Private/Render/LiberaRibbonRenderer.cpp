@@ -270,20 +270,17 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     for (auto index = 0u; index < counts.vertices; ++index)
     {
         auto vertex = geometry_.vertices()[index];
-        if (definition_.native.particles)
+        if (!FMath::IsFinite(vertex.r) || !FMath::IsFinite(vertex.g) || !FMath::IsFinite(vertex.b) || !FMath::IsFinite(vertex.a))
         {
-            // Particle colors may be HDR; the dynamic mesh stores 8-bit vertex colors.
-            vertex.r = FMath::Clamp(vertex.r, 0.f, 1.f);
-            vertex.g = FMath::Clamp(vertex.g, 0.f, 1.f);
-            vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
-            vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
-        }
-        if (vertex.r < 0 || vertex.r > 1 || vertex.g < 0 || vertex.g > 1 ||
-            vertex.b < 0 || vertex.b > 1 || vertex.a < 0 || vertex.a > 1)
-        {
-            error = TEXT("Unreal Ribbon vertex colors must be in [0,1] for the dynamic mesh.");
+            error = TEXT("Unreal Ribbon vertex colors must be finite.");
             return false;
         }
+        // Colors may be HDR (particle trails, Direct and Topology ribbons alike); the dynamic mesh stores 8-bit vertex
+        // colors, so they are clamped to [0,1] (engine-integration.md, "Ribbon, no material").
+        vertex.r = FMath::Clamp(vertex.r, 0.f, 1.f);
+        vertex.g = FMath::Clamp(vertex.g, 0.f, 1.f);
+        vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
+        vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
         const auto pair = index & ~1u;
         const auto other = pair + 2 < counts.vertices ? pair + 2 : pair - 2;
         const auto& left = geometry_.vertices()[pair];

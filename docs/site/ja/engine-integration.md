@@ -446,7 +446,7 @@ GPU Model Renderer では、Procedural Model に Engine Material、Engine Model 
 
 | リボン（マテリアルなし） | Unity | Unreal | Godot |
 |---|---|---|---|
-| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。割り当ては不要です。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
+| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。割り当ては不要です。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1。白より明るい（HDR）リボンの色は白に切り詰めます）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
 
 カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。平行投影のカメラでは、カメラの位置ではなく視線の向きに向きます。
 

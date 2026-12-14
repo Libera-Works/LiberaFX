@@ -483,7 +483,7 @@ With nothing on the pin each engine draws its built-in ribbon:
 
 | Ribbon, no material | Unity | Unreal | Godot |
 |---|---|---|---|
-| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial`; nothing to bind. | The material bound to `builtin:ribbon`, with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
+| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial`; nothing to bind. | The material bound to `builtin:ribbon`, with a global `Texture` parameter that uses vertex color (8-bit, 0–1: brighter-than-white (HDR) ribbon colors are clamped to white). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
 
 Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot). Under an orthographic camera they face the view direction instead of the camera position.
 
