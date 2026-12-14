@@ -53,7 +53,8 @@ internal static class StandardModuleInterfaceTests
             text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
             text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == "en");
             Pump(window);
-            list.GetVisualDescendants().OfType<TextBox>().Single().Text = "Tree Billboard";
+            // The unified Billboard: the Spherical and Tree Billboard modules are legacy and no longer creatable.
+            list.GetVisualDescendants().OfType<TextBox>().Single().Text = "Billboard";
             Pump(window);
             var row = list.GetVisualDescendants().OfType<Border>().Single(control =>
                 control.DataContext is NodeCatalogEntryViewModel { GroupAssetId: not null } &&
@@ -66,8 +67,8 @@ internal static class StandardModuleInterfaceTests
             var assetId = group.GroupAsset!.Id;
             workspace.SelectNode(group);
             Pump(window);
-            Require(pane.IsStandardGroup && pane.Parameters.Count == 8 && !pane.CanCloneGroup,
-                "A fresh project's actual inspector must show eight published fields and disable cloning without a project library.");
+            Require(pane.IsStandardGroup && pane.Parameters.Count == 9 && !pane.CanCloneGroup,
+                "A fresh project's actual inspector must show nine published fields and disable cloning without a project library.");
             var view = editor.GetVisualDescendants().OfType<GraphNodeView>().Single();
             Require(view.GetVisualDescendants().OfType<Border>().Count(border => border.Tag is GraphOutputPortDefinition) == 2,
                 "World Matrix and Valid must be actual visible output pins.");
@@ -89,8 +90,7 @@ internal static class StandardModuleInterfaceTests
             text.SelectedLanguage = text.Languages.Single(item => item.Id == "ja");
             Pump(window);
             Require(pane.Parameters.Any(item => item.Description == text.Get(metadata.DescriptionKey)) &&
-                list.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Text ==
-                    "Tree Billboard"),
+                list.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Text == "Billboard"),
                 "The module name must stay English while parameter descriptions switch to Japanese.");
             Capture("standard-library-ja.png");
             Require(profiles.Save(null, "Isolated module review", Path.Combine(directory, "project-library")), profiles.Status);
@@ -103,7 +103,7 @@ internal static class StandardModuleInterfaceTests
                 workspace.EnterGraph(workspace.GetNode(id)), "The actual Clone button must produce an editable independent project asset.");
             File.WriteAllText(Path.Combine(directory, "module-ui-observations.json"), JsonSerializer.Serialize(new
             {
-                nativeSearchDragDrop = true, visibleMatrixAndValidPins = true, publishedFields = 8,
+                nativeSearchDragDrop = true, visibleMatrixAndValidPins = true, publishedFields = 9,
                 lockedInstanceEditable = true, undoRedo = true, localizedSearchAndDescriptions = true,
                 explicitClone = true
             }));
