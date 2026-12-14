@@ -147,10 +147,17 @@ if ($shardCount -gt 1) {
         $shardProject = $UnityProject
         if ($i -gt 0) {
             $shardProject = Join-Path $Output "worker-$i-project"
-            if (Test-Path -LiteralPath $shardProject) { Remove-Item -LiteralPath $shardProject -Recurse -Force }
-            foreach ($folder in @('Assets', 'Packages', 'ProjectSettings', 'Library')) {
+            # The copy is kept between runs (the work folder is reused): its Library holds the shaders and imports it
+            # compiled last time, and a cold Library compiles the Fluid kernels for minutes. Assets, Packages and
+            # ProjectSettings mirror the staged project; the Library is seeded from it only for a new copy, because
+            # copying it over a warm one would replace the copy's artifact database with another project's.
+            foreach ($folder in @('Assets', 'Packages', 'ProjectSettings')) {
                 $source = Join-Path $UnityProject $folder
-                if (Test-Path -LiteralPath $source) { robocopy $source (Join-Path $shardProject $folder) /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+                if (Test-Path -LiteralPath $source) { robocopy $source (Join-Path $shardProject $folder) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null }
+            }
+            $library = Join-Path $shardProject 'Library'
+            if (-not (Test-Path -LiteralPath $library) -and (Test-Path -LiteralPath (Join-Path $UnityProject 'Library'))) {
+                robocopy (Join-Path $UnityProject 'Library') $library /E /NFL /NDL /NJH /NJS /NP | Out-Null
             }
         }
         $env:LIBERAFX_UNITY_SHARD = "$i"
