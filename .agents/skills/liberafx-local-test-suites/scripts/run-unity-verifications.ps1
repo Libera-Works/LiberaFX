@@ -20,7 +20,7 @@ param(
     [Parameter(Mandatory)][string] $Output,
     [string[]] $Methods = @('all'),
     [string] $TestBin = '',
-    [ValidateRange(1, 8)] [int] $Workers = $(if ($env:LIBERAFX_UNITY_WORKERS) { [int]$env:LIBERAFX_UNITY_WORKERS } else { 3 }),
+    [ValidateRange(1, 8)] [int] $Workers = $(if ($env:LIBERAFX_UNITY_WORKERS) { [int]$env:LIBERAFX_UNITY_WORKERS } else { 1 }),
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
