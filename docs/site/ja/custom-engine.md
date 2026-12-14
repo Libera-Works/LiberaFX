@@ -80,7 +80,7 @@ ctest --test-dir build -C Release
 ```
 
 - `id` は、アダプターが接続するときに名乗るエンジン名です（[ライブプレビュー](#live-preview) を参照）。
-- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`LbInteropPackage.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
+- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`LbInteropPackage.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ。フラグには `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` や、放出が続けられる間ルートが生き続けることを示す `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE` があります）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
 - `binding` は `path`（アセットをパス文字列で参照し、`pathPrefix` を付ける）か `engine`（エンジンが不透明な識別子を解決する）です。
 - `preview`（任意）は、[ライブプレビュー](#live-preview) があなたのエンジンへどう届くかを決めます。
   - `capability`：パッケージプレビューを求める hello の機能名。

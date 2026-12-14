@@ -14,7 +14,10 @@ enum {
     LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE = 1u << 0,
     LIBERA_PACKAGE_HAS_DEFERRED_SIGNALS = 1u << 1,
     LIBERA_PACKAGE_HAS_ON_START = 1u << 2,
-    LIBERA_PACKAGE_HAS_ON_DESTROY = 1u << 3
+    LIBERA_PACKAGE_HAS_ON_DESTROY = 1u << 3,
+    /* The root keeps itself alive while its particle emission can continue, so AutoDestroyWhenIdle does not end it
+       at once. A host that cannot drain root GPU particles on its own accepts AutoDestroyWhenIdle only with this. */
+    LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE = 1u << 4
 };
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageInfo {
     uint32_t structSize;

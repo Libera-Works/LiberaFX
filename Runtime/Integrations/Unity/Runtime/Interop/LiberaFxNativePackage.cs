@@ -24,8 +24,11 @@ namespace LiberaFx.Unity
         /// <summary>Child templates (the root is not counted).</summary>
         public uint TemplateCount { get; }
         public uint GameIoPortCount { get; }
-        /// <summary>LIBERA_PACKAGE_* bits (auto destroy when idle, deferred signals, On Start, On Destroy).</summary>
+        /// <summary>LIBERA_PACKAGE_* bits (auto destroy when idle, deferred signals, On Start, On Destroy, root emission keep-alive).</summary>
         public uint Flags { get; }
+        public bool AutoDestroyWhenIdle => (Flags & 1u) != 0;
+        /// <summary>The root stays alive while its emission can continue (LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE).</summary>
+        public bool RootEmissionKeepAlive => (Flags & (1u << 4)) != 0;
         /// <summary>The engine the package was exported for ("" when not engine-specific).</summary>
         public string TargetEngine { get; }
     }

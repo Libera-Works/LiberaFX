@@ -24,7 +24,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     full.flags = (package.autoDestroyWhenIdle ? LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE : 0u) |
         (package.hasDeferredSignals ? LIBERA_PACKAGE_HAS_DEFERRED_SIGNALS : 0u) |
         (package.onStartNodeId ? LIBERA_PACKAGE_HAS_ON_START : 0u) |
-        (package.onDestroyNodeId ? LIBERA_PACKAGE_HAS_ON_DESTROY : 0u);
+        (package.onDestroyNodeId ? LIBERA_PACKAGE_HAS_ON_DESTROY : 0u) |
+        (package.dynamicEmissionKeepAlive ? LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE : 0u);
     // The loader caps the id at 64 bytes, so it always fits with its NUL.
     const auto length = std::min<std::size_t>(package.targetEngine.size(), sizeof(full.targetEngine) - 1);
     full.targetEngineLength = static_cast<std::uint32_t>(length);

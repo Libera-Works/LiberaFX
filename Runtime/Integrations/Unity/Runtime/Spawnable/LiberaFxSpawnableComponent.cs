@@ -749,7 +749,8 @@ namespace LiberaFx.Unity
 
         private PlaybackPlan Preflight(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
         {
-            var autoDestroyWhenIdle = ReadAutoDestroyWhenIdle(packageBytes);
+            // Core reads the package header (#139): Unity keeps no parser of its own.
+            var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
             var bindings = new LiberaFxUnityBindingLookup(engineBindings, effect);
             // A transferred package may name engine assets the asset's import never resolved.
             if (overridden) LiberaFxAssetOverride.AddMissingBindings(bindings, packageBytes, engineBindings);
@@ -762,10 +763,9 @@ namespace LiberaFx.Unity
             var countResult = candidate.GetTemplateCount(out var count);
             if (countResult != NativeResult.Ok || count > MaximumTemplates)
                 throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
-            var rootKeepAlive = ReadRootDynamicEmissionKeepAlive(packageBytes, count);
             var rootPrograms = GetGpuProgramsPayload(candidate, null);
             var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
-            if (autoDestroyWhenIdle && !rootKeepAlive && root.gpuContainerCount != 0)
+            if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive && root.gpuContainerCount != 0)
                 throw new NotSupportedException(
                     "Root GPU programs cannot auto-drain with AutoDestroyWhenIdle. Set AutoDestroyWhenIdle=false " +
                     "and call RequestNaturalEnd or Stop explicitly.");
@@ -841,28 +841,6 @@ namespace LiberaFx.Unity
                 bytes[14].ToString("x2", CultureInfo.InvariantCulture) +
                 bytes[15].ToString("x2", CultureInfo.InvariantCulture);
             return true;
-        }
-
-        private static bool ReadAutoDestroyWhenIdle(byte[] package)
-        {
-            if (package == null || package.Length < 25 || package[0] != (byte)'L' ||
-                package[1] != (byte)'F' || package[2] != (byte)'X' || package[3] != (byte)'P')
-                throw new InvalidOperationException("Spawnable package header is invalid.");
-            var format = package[4] | package[5] << 8;
-            var headerSize = package[6] | package[7] << 8;
-            if (format < 1 || format > 6 || headerSize != 24 || package[24] > 1)
-                throw new InvalidOperationException("Spawnable package header version or flags are unsupported.");
-            return package[24] != 0;
-        }
-
-        private static bool ReadRootDynamicEmissionKeepAlive(byte[] package, ulong templateCount)
-        {
-            var format = package[4] | package[5] << 8;
-            if (format != 6) return false;
-            var position = (long)package.Length - (long)templateCount - 1;
-            if (position < 25 || package[(int)position] > 1)
-                throw new InvalidOperationException("Invalid dynamic emission keep-alive metadata.");
-            return package[(int)position] != 0;
         }
 
         private void OnDisable()
