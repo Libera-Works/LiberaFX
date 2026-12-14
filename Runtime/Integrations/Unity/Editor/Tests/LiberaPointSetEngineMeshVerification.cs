@@ -11,6 +11,8 @@ namespace LiberaFx.Unity.Editor
     /// its sphere replaced by the Engine Mesh "/Engine/BasicShapes/Cube.Cube", bound here to Unity's 1 m cube. Every
     /// GPU particle starts on a face with the face's normal; Point Set Info counts the cube's 12 triangles.
     /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
+    /// #161: engine-mesh-tip.lfxp emits from the tip of "/Engine/BasicShapes/Cone.Cone" only (Point Set Weight on the
+    /// effect's height), bound here to a Y-up 1 m cone; every CPU particle must sit on the tip at effect (0, 0.5, 0).
     /// Run LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -58,6 +60,7 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                CheckTip(directory);
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -92,6 +95,57 @@ namespace LiberaFx.Unity.Editor
                 Finish(null);
             }
             catch (Exception error) { Finish(error); }
+        }
+
+        // #161: the cone's tip only (CPU particles, manual time, launched at 0 m/s without gravity).
+        static void CheckTip(string directory)
+        {
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cone.Cone", mesh = Cone() } });
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "engine-mesh-tip.lfxp")));
+            var owner = new GameObject("Cone tip");
+            owner.SetActive(false);
+            var tip = owner.AddComponent<LiberaFxSpawnableComponent>();
+            Require(tip.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure the tip effect: " + tip.LastError);
+            owner.SetActive(true);
+            Require(tip.Play() == NativeResult.Ok, "Play the tip effect: " + tip.LastError);
+            Require(tip.AdvancePreview(1 / 60d) == NativeResult.Ok, "Advance the tip effect: " + tip.LastError);
+            var nodeId = new NativeSignal(File.ReadAllText(Path.Combine(directory, "engine-mesh-tip.system.txt")).Trim()).Id;
+            Require(tip.InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok, "Count the tip particles.");
+            var onTip = 0;
+            for (var index = 0u; index < count; ++index)
+            {
+                Require(tip.InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok, "Read a tip particle.");
+                var position = new Vector3(particle.PositionX, particle.PositionY, particle.PositionZ);
+                if (Mathf.Abs(position.y - 0.5f) < 1e-3f && new Vector2(position.x, position.z).magnitude < 1e-3f) onTip++;
+                if (index == 0) Debug.Log($"TIP particle 0 {position}");
+            }
+            Require(count == 256 && onTip == count, $"Every particle starts on the cone's tip: {onTip} of {count}.");
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // A 1 m cone standing on Unity's Y: apex (0, 0.5, 0), base ring of radius 0.5 at y = -0.5.
+        static Mesh Cone()
+        {
+            const int sides = 16;
+            var vertices = new Vector3[sides + 2];
+            var triangles = new int[sides * 6];
+            vertices[sides] = new Vector3(0, 0.5f, 0);
+            vertices[sides + 1] = new Vector3(0, -0.5f, 0);
+            for (var i = 0; i < sides; ++i)
+            {
+                var angle = i * Mathf.PI * 2 / sides;
+                vertices[i] = new Vector3(Mathf.Cos(angle) * 0.5f, -0.5f, Mathf.Sin(angle) * 0.5f);
+                var next = (i + 1) % sides;
+                triangles[i * 6] = i; triangles[i * 6 + 1] = sides; triangles[i * 6 + 2] = next;
+                triangles[i * 6 + 3] = i; triangles[i * 6 + 4] = next; triangles[i * 6 + 5] = sides + 1;
+            }
+            var mesh = new Mesh { name = "LiberaTipCone", vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            return mesh;
         }
 
         static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

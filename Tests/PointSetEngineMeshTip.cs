@@ -1,0 +1,56 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Samples;
+
+namespace LiberaFx.Tests;
+
+// #161 engine fixture: emit only from the tip of a cone that stands on the host's up axis (Unreal's
+// /Engine/BasicShapes/Cone is Z up, in cm; Unity and Godot bind a Y-up cone of the same size). The CpuMeshSurface
+// sample picks mesh points (not the surface), keeps those with effect-space height Position.y >= 0.45 m (Point Set
+// Weight, a step at 0.45) and does not move them. Every engine checks that every particle sits on the tip, on the
+// effect's up axis: a wrong axis or unit conversion puts the selection on the base rim or nowhere.
+// Libera.Runtime.PointSetEngineMeshTip (UE), point_set_engine_mesh_tip_smoke.gd (Godot) and
+// LiberaPointSetEngineMeshTipVerification (Unity) read it.
+internal static class PointSetEngineMeshTip
+{
+    public const string ConeIdentity = "/Engine/BasicShapes/Cone.Cone";
+    public const double TipHeight = .45;
+
+    public static GraphSnapshot Graph()
+    {
+        var graph = PointSetGpuTests.EngineMesh(ParticleSamples.Create("CpuMeshSurface"), ConeIdentity);
+        graph = PointSetCompilationTests.Weighted(graph, "Position", "y", TipHeight, TipHeight);
+        return Rewrite(graph);
+    }
+
+    public static void Write(string directory)
+    {
+        var graph = Graph();
+        File.WriteAllBytes(Path.Combine(directory, "engine-mesh-tip.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, "engine-mesh-tip.system.txt"),
+            graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+    }
+
+    // Pick mesh points rather than places on the surface (a weighted triangle that touches the tip would spread the
+    // particles down the cone's side), and launch them at 0 m/s without gravity so each engine reads them where they were born.
+    private static GraphSnapshot Rewrite(GraphSnapshot graph) => graph with
+    {
+        Nodes = graph.Nodes.Select(node =>
+        {
+            var next = node;
+            if (node.Kind.Value == "PointSetSample") next = With(next, "domain", "string", "vertex");
+            if (node.Kind.Value == "MultiplyVector3" && node.Name == "Outward speed") next = With(next, "b", "vector3", new double[] { 0, 0, 0 });
+            if (node.Kind.Value == "CpuParticleIntegrateMotion") next = With(next, "acceleration", "vector3", new double[] { 0, 0, 0 });
+            return next.ChildGraph is { } child ? next with { ChildGraph = Rewrite(child) } : next;
+        }).ToArray()
+    };
+
+    private static GraphNodeSnapshot With(GraphNodeSnapshot node, string id, string type, object value)
+    {
+        var parameters = (node.Parameters ?? []).Where(parameter => parameter.Id != id).ToList();
+        parameters.Add(new NodeParameterSnapshot(id, type, JsonSerializer.SerializeToElement(value)));
+        return node with { Parameters = parameters };
+    }
+}

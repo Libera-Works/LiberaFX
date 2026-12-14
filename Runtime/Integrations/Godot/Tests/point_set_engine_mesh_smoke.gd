@@ -5,8 +5,11 @@ extends SceneTree
 # bound here to a 1 m BoxMesh. Every CPU and GPU particle starts on a face of the cube.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy engine-mesh.lfxp, engine-mesh.system.txt
 # and gpu-engine-mesh.lfxp next to this script. Needs a real RenderingDevice (not headless).
+# #161: engine-mesh-tip.lfxp emits only from the tip of a 1 m cone (Point Set Weight on the effect's height), bound here
+# to a Y-up CylinderMesh with top radius 0. Godot's right-handed basis mirrors Z; every particle must sit on the tip.
 
 const IDENTITY = "/Engine/BasicShapes/Cube.Cube"
+const CONE = "/Engine/BasicShapes/Cone.Cone"
 
 
 func _initialize() -> void:
@@ -72,6 +75,34 @@ func run() -> void:
 	if not check(count == 256 and on_face == count and top > 0 and bottom > 0, "Every CPU particle starts on a face of the cube"):
 		return
 	cpu.stop()
+
+	# #161: the cone's tip only, on the effect's up axis (0, 0.5, 0).
+	var tip: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(tip)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.5
+	cone.height = 1.0
+	if not check(tip.set_mesh_binding(CONE, cone) == 0, "Bind the cone"):
+		return
+	if not check(tip.play_package(FileAccess.get_file_as_bytes("res://engine-mesh-tip.lfxp")) == 0, "Play the tip effect"):
+		return
+	if not check(tip.advance(0.0) == 0, "Advance the tip effect"):
+		return
+	var tip_system := FileAccess.get_file_as_string("res://engine-mesh-tip.system.txt").strip_edges()
+	var tip_values: PackedFloat64Array = tip.call("_test_read_cpu_particles", tip_system)
+	var tip_count := tip_values.size() / 10
+	var on_tip := 0
+	for i in tip_count:
+		var p := Vector3(tip_values[i * 10 + 1], tip_values[i * 10 + 2], tip_values[i * 10 + 3])
+		if absf(p.y - 0.5) < 1e-3 and Vector2(p.x, p.z).length() < 1e-3:
+			on_tip += 1
+		if i == 0:
+			print("OBS: tip particle ", p)
+	print("OBS: tip ", tip_count, " particles, ", on_tip, " on the tip")
+	if not check(tip_count == 256 and on_tip == tip_count, "Every particle starts on the cone's tip"):
+		return
+	tip.stop()
 
 	var gpu: Variant = spawn("res://gpu-engine-mesh.lfxp", true)
 	if gpu == null:

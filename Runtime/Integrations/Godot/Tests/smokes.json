@@ -1211,6 +1211,14 @@
         {
           "from": "point-set/gpu-engine-mesh.lfxp",
           "to": "gpu-engine-mesh.lfxp"
+        },
+        {
+          "from": "point-set/engine-mesh-tip.lfxp",
+          "to": "engine-mesh-tip.lfxp"
+        },
+        {
+          "from": "point-set/engine-mesh-tip.system.txt",
+          "to": "engine-mesh-tip.system.txt"
         }
       ],
       "repoFiles": [],

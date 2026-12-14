@@ -305,6 +305,8 @@ internal static class PointSetGpuTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(cpuMesh)));
         File.WriteAllText(Path.Combine(directory, "engine-mesh.system.txt"),
             cpuMesh.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+        // #161: the same CPU particles from the tip of each engine's Z-up (Unreal) or Y-up cone only.
+        PointSetEngineMeshTip.Write(directory);
         // #105 Engine Spline: CPU particles spread along the spline each engine sends to slot Rail.
         var spline = PointSetCompilationTests.EngineSplineFixture();
         File.WriteAllBytes(Path.Combine(directory, "engine-spline.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(spline)));

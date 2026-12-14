@@ -19,6 +19,7 @@
 // their sphere replaced by the Engine Mesh /Engine/BasicShapes/Cube.Cube (100 cm). The component reads
 // the Static Mesh (MeshDescription in the editor), bakes it, and Core converts it with the Unreal basis
 // (cm, Z up) to a 1 m cube in effect space, so every particle starts on a face (|coordinate| max 0.5).
+// #161: engine-mesh-tip.lfxp emits from the tip of /Engine/BasicShapes/Cone only (Point Set Weight on effect height).
 // Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPointSetEngineMeshTest, "Libera.Runtime.PointSetEngineMesh",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -120,6 +121,57 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     TestEqual(TEXT("Every CPU particle starts on a face of the 1 m cube"), onFace, static_cast<int32>(count));
     TestTrue(TEXT("CPU particles cover the top and the bottom"), positive > 0 && negative > 0);
     cpu->Stop();
+
+    // #161: the CPU particles from the tip of /Engine/BasicShapes/Cone (Z up, cm) only: Point Set Weight keeps the
+    // points at effect height >= 0.45 m. Each particle must be a baked vertex at host Z >= 45 cm turned into effect
+    // space (cm -> m, host Z -> effect Y), and those vertices lie on the cone's axis (the tip, not the base rim).
+    if (!FPaths::FileExists(FPaths::Combine(directory, TEXT("engine-mesh-tip.lfxp"))))
+    {
+        AddError(TEXT("engine-mesh-tip.lfxp is missing: regenerate the Point Set fixtures."));
+        return false;
+    }
+    FString tipText;
+    FGuid tipSystem;
+    if (!TestTrue(TEXT("Read tip system id"), FFileHelper::LoadFileToString(tipText, *FPaths::Combine(directory, TEXT("engine-mesh-tip.system.txt")))) ||
+        !TestTrue(TEXT("Parse tip system id"), FGuid::Parse(tipText.TrimStartAndEnd(), tipSystem)))
+        return false;
+    auto *tip = SpawnEngineMeshEffect(*this, *world, FPaths::Combine(directory, TEXT("engine-mesh-tip.lfxp")), false);
+    if (!tip) return false;
+    if (!TestEqual(TEXT("The component baked the cone"), tip->PointSetMeshBakes.Num(), 1)) return false;
+    Step(*world, *tip, 1);
+    TestTrue(FString::Printf(TEXT("Tip no error (%s)"), *tip->LastError), tip->LastError.IsEmpty());
+    TArray<FVector3f> tipVertices;
+    auto top = -1e9f;
+    const auto &cone = tip->PointSetMeshBakes[0].Vertices;
+    for (auto v = 0; v + 18 <= cone.Num(); v += 18)
+    {
+        top = FMath::Max(top, cone[v + 2]);
+        if (cone[v + 2] >= 45.0f) tipVertices.Add(FVector3f(cone[v + 1] / 100, cone[v + 2] / 100, cone[v] / 100));
+    }
+    AddInfo(FString::Printf(TEXT("Cone: %d vertices, top %.2f cm, %d at or above 45 cm"), cone.Num() / 18, top, tipVertices.Num()));
+    TestTrue(TEXT("The cone stands on Unreal's Z (its top is at least 45 cm up)"), tipVertices.Num() > 0);
+    auto onAxis = 0;
+    for (const auto &vertex : tipVertices) onAxis += FVector2f(vertex.X, vertex.Z).Size() < 0.05f ? 1 : 0;
+    TestEqual(TEXT("Every vertex at or above 45 cm is on the cone's axis (the tip)"), onAxis, tipVertices.Num());
+    count = 0;
+    TestEqual(TEXT("Read tip particles"), tip->ReadCpuParticleBatch(FGuid(), 0, tipSystem, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count),
+              ELiberaRuntimeResult::Ok);
+    auto atTip = 0;
+    for (SIZE_T i = 0; i < count; ++i)
+    {
+        const auto position = FVector3f(snapshots[i].position[0], snapshots[i].position[1], snapshots[i].position[2]);
+        for (const auto &vertex : tipVertices)
+            if (FVector3f::Distance(position, vertex) < 1e-3f)
+            {
+                ++atTip;
+                break;
+            }
+        if (i == 0) AddInfo(FString::Printf(TEXT("Tip particle 0: %f %f %f"), position.X, position.Y, position.Z));
+    }
+    AddInfo(FString::Printf(TEXT("Tip: %d particles, %d on the tip"), static_cast<int32>(count), atTip));
+    TestEqual(TEXT("The tip burst is alive"), static_cast<int32>(count), 256);
+    TestEqual(TEXT("Every particle starts on the cone's tip, on the effect's up axis"), atTip, static_cast<int32>(count));
+    tip->Stop();
 
     if (GUsingNullRHI)
     {
