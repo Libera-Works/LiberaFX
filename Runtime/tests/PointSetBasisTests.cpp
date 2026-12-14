@@ -1,5 +1,6 @@
 #include "ProgramFixture.h"
 #include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbSpawnableHost.h"
@@ -72,6 +73,9 @@ struct EngineTreeSpec {
     std::array<float, 3> upNormal;
     std::array<float, 3> rightDir;
     std::array<float, 3> upShift1m;
+    std::array<float, 3> forwardDir;
+    // The binormal (normal x tangent * tangent.w) the host mesh has at the tip, in effect space.
+    std::array<double, 3> binormal;
 };
 
 void verifyBasis(const EngineTreeSpec& spec) {
@@ -104,6 +108,12 @@ void verifyBasis(const EngineTreeSpec& spec) {
     // Normal and tangent on tip vertex (index 3) in effect space.
     LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 3, 0, 0}, 1, p) == Result::Ok && near3(p, 0, 1, 0));
     LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 3, 0, 0}, 2, p) == Result::Ok && near3(p, 1, 0, 0));
+
+    // #161 Binormal: the host's normal x tangent * w, turned into effect space. On a mirroring basis (Godot) the
+    // tangent sign flips so the binormal keeps its direction on the mesh.
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 3, 0, 0},
+        static_cast<std::uint32_t>(point_set::CurveAttribute::Binormal), p) == Result::Ok &&
+        near3(p, spec.binormal[0], spec.binormal[1], spec.binormal[2]));
 
     // Point Set Weight height (effect-space Y in [1.8, 2.1]): selects only the tip vertex (index 3).
     {
@@ -155,6 +165,44 @@ void verifyBasis(const EngineTreeSpec& spec) {
         LIBERAFX_CHECK(posed != nullptr);
         LIBERAFX_CHECK(posed->read({0, point_set::Domain::Point, 3, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 3, 0));
     }
+
+    // Pivot: points are relative to the mesh's own origin. A tree whose origin is at its middle (1 m below and above)
+    // reads -1 and +1 m; the effect is placed where its owner is, never where the mesh's own actor stands.
+    {
+        auto centred = std::vector<LiberaProceduralModelVertex>(2);
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            centred[0].position[lane] = -spec.upShift1m[lane];
+            centred[1].position[lane] = spec.upShift1m[lane];
+        }
+        for (auto& v : centred) v.tangent[3] = 1.0f;
+        LIBERAFX_CHECK(host->setPointSetMesh("mesh:centred", centred.data(), 2, nullptr, 0) == Result::Ok);
+        auto set = SpawnableHostTestAccess::mesh(*host, "mesh:centred");
+        LIBERAFX_CHECK(set != nullptr);
+        LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, 0, 0, 0}, 0, p) == Result::Ok && near3(p, 0, -1, 0));
+        LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 1, 0));
+    }
+
+    // Engine Spline: two knots 2 m apart along the host's right, the second with a 0.5 m leave handle, up = the host's
+    // forward. In effect space: along +X, handle 0.5 m, the frame's normal = +Z (the up, perpendicular to travel).
+    {
+        float knots[32] = {};
+        for (auto lane = 0; lane < 3; ++lane)
+        {
+            knots[16 + lane] = 2 * spec.right1m[lane];
+            knots[6 + lane] = 0.5f * spec.right1m[lane];
+            knots[9 + lane] = spec.forwardDir[lane];
+            knots[16 + 9 + lane] = spec.forwardDir[lane];
+            knots[13 + lane] = knots[16 + 13 + lane] = 1.0f;
+        }
+        LIBERAFX_CHECK(host->setPointSetCurve("Rail", 0, 0, false, knots, 2) == Result::Ok);
+        auto rail = SpawnableHostTestAccess::mesh(*host, pointSetCurveKey("Rail", 0).c_str());
+        LIBERAFX_CHECK(rail != nullptr);
+        auto frame = point_set::CurveFrame{};
+        LIBERAFX_CHECK(rail->curveFrame({0, point_set::Domain::Point, 1, 0, 0}, frame) == Result::Ok);
+        LIBERAFX_CHECK(near3(frame.position, 2, 0, 0) && near3(frame.tangent, 1, 0, 0, 1e-3) && near3(frame.normal, 0, 0, 1, 1e-3));
+        LIBERAFX_CHECK(near(frame.length, 2, 1e-3));
+    }
 }
 
 } // namespace point_set_basis_tests_detail
@@ -173,7 +221,9 @@ int main() {
         {0, 0, 50},
         {0, 0, 1},
         {0, 1, 0},
-        {0, 0, 100}
+        {0, 0, 100},
+        {1, 0, 0},
+        {0, 0, -1}
     });
 
     // Unity: Y-up, m, left-handed -> axes {1, 2, 3}, 1 m/m
@@ -185,7 +235,9 @@ int main() {
         {0, 0.5f, 0},
         {0, 1, 0},
         {1, 0, 0},
-        {0, 1, 0}
+        {0, 1, 0},
+        {0, 0, 1},
+        {0, 0, -1}
     });
 
     // Godot: Y-up, m, right-handed -> axes {1, 2, -3}, 1 m/m (+Z_eff=-Z_gd)
@@ -197,7 +249,9 @@ int main() {
         {0, 0.5f, 0},
         {0, 1, 0},
         {1, 0, 0},
-        {0, 1, 0}
+        {0, 1, 0},
+        {0, 0, -1},
+        {0, 0, 1}
     });
 
     return 0;

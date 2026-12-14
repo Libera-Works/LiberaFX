@@ -2,6 +2,7 @@
 #include "liberafx/LbPointSet.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 // #103 Engine and Skeletal Mesh Point Sets and #105 Engine Splines / External Points: what the host supplies.
@@ -96,6 +97,20 @@ std::shared_ptr<const point_set::PointSet> findPointSetMesh(const std::shared_pt
         if (name == identity) return set;
     return {};
 }
+// #161: a basis with an odd number of swaps and negated axes mirrors (Godot's right-handed space to the effect's
+// left-handed one). Every engine forms the binormal as normal x tangent * tangent.w, and a mirror turns that cross
+// product round, so the sign flips with it to keep the binormal pointing where it did on the host mesh.
+bool mirrors(const CoordinateBasis& basis) noexcept
+{
+    auto odd = false;
+    for (auto i = 0; i < 3; ++i)
+    {
+        if (basis.axes[i] < 0) odd = !odd;
+        for (auto j = i + 1; j < 3; ++j)
+            if (std::abs(basis.axes[i]) > std::abs(basis.axes[j])) odd = !odd;
+    }
+    return odd;
+}
 } // namespace cpu_particle_host_point_sets_detail
 using namespace cpu_particle_host_point_sets_detail;
 
@@ -108,8 +123,10 @@ auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProcedural
     {
         // Host space (the engine's mesh units and axes) to effect space through the host's coordinate basis.
         auto converted = std::vector<LiberaProceduralModelVertex>(vertices, vertices + vertexCount);
+        const auto handedness = mirrors(impl_->coordinateBasis) ? -1.0f : 1.0f;
         for (auto& vertex : converted)
         {
+            vertex.tangent[3] *= handedness;
             double position[3] = {vertex.position[0], vertex.position[1], vertex.position[2]};
             double normal[3] = {vertex.normal[0], vertex.normal[1], vertex.normal[2]};
             double tangent[3] = {vertex.tangent[0], vertex.tangent[1], vertex.tangent[2]};
