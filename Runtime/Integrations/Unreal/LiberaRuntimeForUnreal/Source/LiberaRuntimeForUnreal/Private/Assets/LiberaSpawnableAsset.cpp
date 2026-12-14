@@ -330,8 +330,9 @@ bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& container
     {
         for (const auto& resource : program.resources)
             if (!add(resource.path, EKind::Texture)) return false;
+        // #181: a ribbon's Engine Material (its texture comes only through its material).
         for (const auto& draw : program.topologyDraws)
-            if (!add(draw.texture, EKind::Texture)) return false;
+            if (!addMaterials(draw.materials, draw.textures)) return false;
         for (const auto& renderer : program.renderers)
         {
             if (!addMaterials(renderer.materials, renderer.textures)) return false;

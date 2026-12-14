@@ -6,6 +6,7 @@
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 #include "Shaders/LiberaGpuTopologySurface.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
