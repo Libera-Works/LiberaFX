@@ -15,7 +15,7 @@ shader, and dispatches it on a local Vulkan RenderingDevice. A real Vulkan
 device is required; software adapters should not be mistaken for hardware proof.
 The caller may delete the artifact directory after inspection.
 
-The test checks all 54 math cases/18 kernels, 16 noise cases, computed parameter
+The test checks all 79 math cases/23 kernels (18 math operations and the five Decompose Transform outputs), 16 noise cases, computed parameter
 guards, alive flags, seed variation and central-difference curl divergence,
 with the same tolerances as the canonical Unreal readback. Unexpected case or
 kernel counts fail, so update the test when the canonical suite expands.

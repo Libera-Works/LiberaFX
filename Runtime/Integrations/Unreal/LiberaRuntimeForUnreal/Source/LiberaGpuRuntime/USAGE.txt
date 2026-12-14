@@ -238,7 +238,7 @@ New real-GPU tests:
   Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence
   Libera.GPU.Compute.FlowMapTextureSampling
 The math/noise cases initialize test-only particle buffers from Core reference
-inputs and compare actual GPU results: 54 math cases/18 kernels; 16 noise cases,
+inputs and compare actual GPU results: 79 math cases/23 kernels (incl. Decompose Transform); 16 noise cases,
 seed/domain/parameter guards and central curl divergence. Production simulation
 never uploads per-particle updates or performs readback.
 
