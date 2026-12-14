@@ -1026,6 +1026,23 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "visual_decal_soft_smoke": {
+      "files": [
+        {
+          "from": "visual-check/visual-check.lfxp",
+          "to": "visual-check.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "gpu_modules_smoke": {
       "files": [
         {

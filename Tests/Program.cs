@@ -217,6 +217,12 @@ internal static class Program
             LiberaFx.Tests.GpuModuleTests.Run();
             return;
         }
+        if (args is ["--visual-check-fixtures", var visualCheckDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.VisualCheckFixtures.Write(visualCheckDirectory);
+            return;
+        }
         if (args is ["--gpu-modules-fixtures", var gpuModulesDirectory])
         {
             InitializeIsolatedUi();

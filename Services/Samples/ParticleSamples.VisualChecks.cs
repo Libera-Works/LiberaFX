@@ -1,0 +1,92 @@
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+
+namespace LiberaFx.Services.Samples;
+
+public static partial class ParticleSamples
+{
+    /// <summary>The decal's and the marker's turn about Y (degrees) in <see cref="DecalSoftVisualCheck"/>.</summary>
+    public const double VisualCheckTurn = 30;
+    public const string VisualCheckSoftName = "Soft sprite", VisualCheckHardName = "Hard sprite";
+
+    /// <summary>
+    /// #175 box 7 visual check (test fixture, not a bundled sample). Engine tests put it on a ground plane (y = 0) and
+    /// capture two views:
+    /// <list type="bullet">
+    /// <item>Top-down: a Direct Decal Renderer (box 2 × 0.5 × 0.5 m, default material) at (−2.5, 0, 0) and a Direct
+    /// Draw of a flat procedural Box of the same width and length at (+2.5, 0.03, 0), both turned 30° about Y by their
+    /// Draw Matrix. The decal's footprint must lie along the box's: a flipped axis or a wrong turn shows as a different
+    /// angle, a missing default material as no footprint.</item>
+    /// <item>Side view: two sprites 2 m across, centred 0.4 m above the ground so they cut it, at z = −6 (outside the top-down view) and x = −1.5 (Depth Fade
+    /// 0.6 m: soft) and x = +1.5 (Depth Fade 0.0001 m: hard), same texture. Near the ground the soft one is fainter
+    /// than the hard one; 0.8 m up they match.</item>
+    /// </list>
+    /// </summary>
+    public static GraphSnapshot DecalSoftVisualCheck()
+    {
+        var root = new Builder();
+        var turn = new[] { 0, VisualCheckTurn, 0 };
+        // The decal: red tint (engines that cannot tint still show the default material).
+        var decalChild = DirectDrawSchema.CreateDecalChild(out var card, out _);
+        var render = decalChild.Nodes.Single(node => node.Id == card).ChildGraph!;
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var sizeDefinition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "FloatX3");
+        var sizeNode = new GraphNodeSnapshot(Guid.NewGuid(), sizeDefinition.Kind, "Decal size", 600, 300,
+            sizeDefinition.PortType, sizeDefinition.PortCategory,
+            Parameters: [new("value", "vector3", System.Text.Json.JsonSerializer.SerializeToElement(new[] { 2, .5, .5 }))]);
+        render = render with
+        {
+            Nodes = [.. render.Nodes, sizeNode],
+            Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId == "size")),
+                new(sizeNode.Id, output.Id, "size")]
+        };
+        decalChild = decalChild with { Nodes = decalChild.Nodes.Select(node => node.Id == card ? node with { ChildGraph = render } : node).ToArray() };
+        var decal = root.AddChild(DirectDrawSchema.KindName, "Decal", decalChild);
+        root.Replace(decal, DirectDrawAuthoring.WithFade(root.Node(decal), 1e6, [1, .1, .1]));
+        root.Wire(root.Add("Transform", "Decal placement", ("position", "vector3", new[] { -2.5, 0, 0 }), ("rotation", "vector3", turn)),
+            decal, "drawMatrix", "value");
+        // The marker: a flat box of the same footprint, drawn as a model.
+        AddDirectModel(root, "Marker", new ProceduralRecipe { Shape = 15, Size = [2, .05f, .5f], SegmentsU = 1, SegmentsV = 1 }, [.1, 1, .1],
+            root.Add("Transform", "Marker placement", ("position", "vector3", new[] { 2.5, .03, 0 }), ("rotation", "vector3", turn)));
+        // The twin sprites.
+        var texture = root.Add("ProceduralTexture", "Sprite texture");
+        AddStillSprite(root, VisualCheckSoftName, -1.5, texture, SoftSmokeMaterial);
+        AddStillSprite(root, VisualCheckHardName, 1.5, texture, SoftSmokeMaterial with
+        {
+            Operations = SoftSmokeMaterial.Operations.Select(operation => operation.Kind == ProceduralResourceSchema.DepthFadeKind
+                ? operation with { Values = [.0001f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } : operation).ToArray()
+        });
+        return root.Graph;
+    }
+
+    // One CPU particle that stays at (x, 0.4, −6): size 2 m, white, alpha blended, with the given material recipe.
+    private static void AddStillSprite(Builder root, string name, double x, Guid texture, ProceduralRecipe recipe)
+    {
+        var spawn = new Builder();
+        var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
+        var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
+        spawn.Wire(entry, output, "signal", "then");
+        spawn.Wire(spawn.Add("FloatX3", "Position", ("value", "vector3", new[] { x, .4, -6 })), output, "position");
+        spawn.Wire(spawn.Add("Float", "Life", ("value", "float", 1000d)), output, "life");
+        spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { 2d, 2d })), output, "size");
+        spawn.Wire(spawn.Add("Color", "Colour", ("value", "color", new[] { 1d, 1, 1, 1 })), output, "color");
+        var update = new Builder();
+        var tick = update.Add("CpuParticleStageEvent", "Update");
+        var updated = update.Add("CpuParticleAttributesOutput", "Update output");
+        update.Wire(tick, updated, "signal", "then");
+        var input = update.Add("CpuParticleAttributesInput", "Particle attributes");
+        foreach (var port in new[] { "position", "size", "color" }) update.Wire(input, updated, port, port);
+        var particle = new Builder();
+        particle.AddChild("ParticleEmission", "Emission", ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!);
+        particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
+        particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
+        var material = particle.Add("CpuParticleInputMaterial", "Material");
+        var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
+        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", RenderGraphSchema.CreateDefault(sprite.Kind));
+        particle.Wire(material, draw, "material", "value");
+        var node = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 1));
+        var procedural = ProceduralNode(root, "ProceduralMaterial", name + " material", recipe);
+        root.Wire(texture, procedural, "texture0", "value");
+        root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
+    }
+}
