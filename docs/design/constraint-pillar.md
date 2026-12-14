@@ -191,7 +191,22 @@ cannot pull a point through a wall. The shapes are explicit inputs of the Constr
 - 2026-12-15: stage B made landable: full .NET suite, past assets re-frozen (rope, cloth) and DirectRubberBand frozen,
   Unreal build + automation, Unity and Godot (77 smokes) green.
 
-### Stage C plan (not started)
+### Stage C plan (in progress)
+
+Progress (worktree feat/193-constraint-pillar, WIP commits c33c04ea, 6b53d7fd, fa8916f6):
+
+- [x] Shader: GpuConstraint v2 (Reset / Gather / Link kernels, link words in the particle, Tension, RestScale, Collide
+  Plane, relaxation 1.5 / max degree); GpuTopologyCustom identify bit (Layout.w bit 1). Link topologies are extra
+  publish-only topology draws (`links` 1 Stretch / 2 Bend) built with the identify bit, so GpuTopology needs no new
+  bindings. Native parity test (CPU vs GPU on topology links) and the C# twin pass.
+- [x] Model and services: `GpuConstraintSettings` StretchTopology / BendTopology / Collide Plane (Pattern etc.
+  removed); `GpuConstraintLinks` binds the routes (one draw a merged branch, 8 draws a system) and delivers the link
+  draws; C ABI `LiberaGpuConstraints` and `LIBERA_GPU_TOPOLOGY_LINKS(_BEND)`; Core payload checks; editor card, MCP
+  text, translations EN/JA; `--gpu-constraints` passes with topology fixtures.
+- [x] Engines: Unreal, Godot (builds) and Unity code paths (Links buffer, link passes after the topology builds).
+- [ ] Engine runs (UE, Godot, Unity), docs EN/JA (constraints, node reference, engine differences), operator skill,
+  feature graph, Select-Tests -Check and the engine run.
+
 
 What the GPU side has today: `GpuConstraintSettings` (Pattern/Strand/Width/Bend) and `GpuConstraint.lsl` derive a
 particle's eight partners from its spawn id (`LiberaConstraintPartner`); a particle stores its bound spawn id, its
