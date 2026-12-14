@@ -55,6 +55,7 @@ param(
     [string] $UnityExe,
     [string] $UnityProject,
     [switch] $SerialEngines,
+    [switch] $FreshWorkRoot,
     [string] $OnlySuite,
     [switch] $SkipSetup,
     [string] $MapPath = (Join-Path $PSScriptRoot 'test-impact.json'),
@@ -460,9 +461,14 @@ $placeholderParameters = @{
 
 function New-Placeholders {
     if (-not $WorkRoot) {
-        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        # The process id keeps two runs started in the same second out of each other's folders (and build folder).
-        $script:WorkRoot = if ($IsWindows) { "G:\libera_agent_test_work_space\select-$stamp-$PID" } else { Join-Path ([IO.Path]::GetTempPath()) "lfx-select-$stamp-$PID" }
+        # Default: one work folder per checkout, reused run after run, so the test binary, liberafx_native and the
+        # fixtures build incrementally (a fresh folder costs 100-180 s of setup). The per-folder build lock keeps two
+        # runs out of one folder. -FreshWorkRoot starts from an empty, time-stamped folder instead.
+        $name = if ($FreshWorkRoot) { "select-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$PID" } else {
+            $key = $repository.TrimEnd('\', '/').ToLowerInvariant()
+            'select-' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key))).Substring(0, 12).ToLowerInvariant()
+        }
+        $script:WorkRoot = if ($IsWindows) { "G:\libera_agent_test_work_space\$name" } else { Join-Path ([IO.Path]::GetTempPath()) "lfx-$name" }
     }
     $work = [IO.Path]::GetFullPath($WorkRoot)
     $nativeBuild = Join-Path $work 'native'
@@ -686,7 +692,7 @@ function Invoke-ParallelSuites([string[]] $Group) {
             $doneSetup[$setup] = $true
         }
     }
-    $skip = @('Run', 'IncludeEngines', 'OnlySuite', 'SkipSetup', 'Fixtures', 'WorkRoot', 'ShowCommands', 'SerialEngines', 'Engines', 'Check')
+    $skip = @('Run', 'IncludeEngines', 'OnlySuite', 'SkipSetup', 'Fixtures', 'WorkRoot', 'FreshWorkRoot', 'ShowCommands', 'SerialEngines', 'Engines', 'Check')
     $common = foreach ($key in $scriptParameters.Keys) {
         if ($skip -contains $key) { continue }
         $value = $scriptParameters[$key]
