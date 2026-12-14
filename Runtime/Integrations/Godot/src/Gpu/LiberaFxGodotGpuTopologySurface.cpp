@@ -23,8 +23,8 @@ using namespace godot;
 namespace {
 
 // The gpu-topology-surface push constant block (std430): SimToHost (mat4, column-major), Camera, Up, Facing, Planes,
-// Subdivisions, SegmentCapacity, WidthToHost, MaxVertices, padded to 16 bytes.
-constexpr auto surfacePushBytes = 128u;
+// Subdivisions, SegmentCapacity, WidthToHost, MaxVertices: 120 bytes (Godot wants the block's exact size, no padding).
+constexpr auto surfacePushBytes = 120u;
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
 {

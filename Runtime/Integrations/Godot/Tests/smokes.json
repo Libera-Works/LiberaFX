@@ -762,6 +762,45 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "gpu_procedural_model_smoke": {
+      "files": [
+        {
+          "from": "gpu-procedural-model.lfxp",
+          "to": "gpu-procedural-model.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
+    "gpu_ribbon_material_smoke": {
+      "files": [
+        {
+          "from": "topo/gpu-ribbon-engine.lfxp",
+          "to": "gpu-ribbon-engine.lfxp"
+        },
+        {
+          "from": "topo/gpu-ribbon-procedural.lfxp",
+          "to": "gpu-ribbon-procedural.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#181: the GPU Ribbon's Engine Material (red, with libera_metaball.gdshaderinc) draws the strips as a surface; a Procedural Material's strips are visible."
+    },
     "gpu_point_set_source_smoke": {
       "files": [
         {
