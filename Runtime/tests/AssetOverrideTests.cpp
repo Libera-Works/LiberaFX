@@ -99,7 +99,7 @@ void identity()
     std::fill(zero.end() - 16, zero.end(), std::uint8_t{0});
     require(loadSpawnablePackage(zero.data(), zero.size(), loaded) == Result::InvalidBinary);
     auto unknown = plain;
-    unknown[20] = 2;
+    unknown[20] = 32; // no such flag (1, 2, 4, 8 and 16 are known)
     require(loadSpawnablePackage(unknown.data(), unknown.size(), loaded) == Result::InvalidBinary &&
         packageAssetId(unknown.data(), unknown.size(), asset) == Result::InvalidBinary);
     auto flagged = plain;

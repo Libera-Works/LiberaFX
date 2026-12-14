@@ -72,6 +72,8 @@ public partial class MainViewModel
         if (missing.Count == 0) SetFileStatus("Messages.BinaryExported", string.Join(", ", written));
         else SetFileStatus("Messages.BinaryExportedMissingAssets", string.Join(", ", written), missing.Count,
             string.Join("; ", MissingAssets.Describe(missing)));
+        // #203: the effect's dependency warnings (reads nothing publishes, …) do not stop the export either.
+        FileStatus += DependencyExportWarnings(snapshot, ActiveDocument?.Workspace.ProjectFilePath);
     }
 
     // A failed export says which assets are missing too: often the reason (a reference no package can hold).

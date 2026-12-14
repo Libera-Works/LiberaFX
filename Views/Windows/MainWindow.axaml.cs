@@ -188,6 +188,13 @@ public partial class MainWindow : Window
     private async void OnCompareGraphFilesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunWindowActionAsync(() => new GraphFileComparisonWindow().ShowDialog(this));
 
+    // #203: the active effect's dependencies (minimal; the UI phase designs the real view).
+    private async void OnDependenciesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel model)
+            await RunWindowActionAsync(() => new DependenciesWindow(model).ShowDialog(this));
+    }
+
     private async void OnHelpClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunWindowActionAsync(() => new HelpWindow().ShowDialog(this));
 

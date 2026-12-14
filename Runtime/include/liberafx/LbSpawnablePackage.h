@@ -104,6 +104,22 @@ inline constexpr std::uint32_t kLbPackageHeaderTemplateEndWhenIdle = 4u;
 // programs it shares. A sharing template stores those blobs empty; loading copies the body in.
 inline constexpr std::uint32_t kLbPackageHeaderTemplateBodies = 8u;
 inline constexpr std::uint16_t kLbTemplateOwnBody = 0xFFFFu;
+// #203: header flag: the effect's dependency table (docs/design/dependency-graph.md §7) follows the template-bodies
+// block, before the asset identity (which always closes the package).
+inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
+inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
+inline constexpr std::uint32_t kLbPackageMaxDependencyNameBytes = 512u;
+
+// #203: one entry of the dependency table. kind 1 = embedded effect, 2 = resource, 3 = read, 4 = publish; strength
+// 0 = hard, 1 = soft, 2 = copy; category 0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game. id is a big-endian
+// GUID (all zero for a channel or a path fallback); name is a channel's tag or a reference's display name.
+struct SpawnablePackageDependency final {
+    std::uint8_t kind = 0;
+    std::uint8_t strength = 0;
+    std::uint8_t category = 0;
+    std::array<std::uint8_t, 16> id{};
+    std::string name;
+};
 // #147: the fixed-step rates an effect may choose (whole tick counts, liberafx/LbTicks.h) and the steps-per-advance cap.
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
@@ -137,6 +153,8 @@ struct SpawnablePackage final {
     std::vector<SpawnablePackageTemplate> templates;
     std::vector<SpawnablePackageDestroyRoute> destroyRoutes;
     std::vector<SpawnablePackageSignalRoute> signalRoutes;
+    // #203: what the effect references, reads and publishes; empty when the package carries no table.
+    std::vector<SpawnablePackageDependency> dependencies;
 };
 
 // Loads an LFXP package without engine or JSON dependencies. The output changes

@@ -54,6 +54,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // key asset overrides ("tune while playing") by it.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Guid AssetId { get; init; }
+    // #203: what the effect references, reads and publishes (dependency-graph.md §7; header flag 16 in the binary).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public IReadOnlyList<PackageDependency> Dependencies { get; init; } = [];
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
@@ -112,6 +115,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     {
         // #141: the saved asset's identity, taken before the lowerings rebuild the root.
         var assetId = graph.AssetId ?? Guid.Empty;
+        // #203: the effect's own dependencies (Effect nodes' content included: it is compiled into this package).
+        var dependencies = PackageDependency.From(graph);
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
@@ -344,6 +349,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
             AssetId = assetId,
+            Dependencies = dependencies,
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             WarmupTime = graph.WarmupTime,
             WarmupFps = graph.WarmupFps,

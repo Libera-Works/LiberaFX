@@ -42,7 +42,9 @@ auto readHeader(const std::uint8_t* bytes, std::size_t count, std::uint32_t& fla
         readLe(bytes + 8, 8) != count || readLe(bytes + 16, 4) != formatVersions::kLbSpawnablePackage)
         return false;
     flags = static_cast<std::uint32_t>(readLe(bytes + 20, 4));
-    return (flags & ~kLbPackageHeaderAssetId) == 0 &&
+    // Every known flag; the identity is always the last 16 bytes, so the other blocks need no parsing here.
+    return (flags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
+               kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies)) == 0 &&
         (!(flags & kLbPackageHeaderAssetId) || count >= kHeaderBytes + sizeof(AssetId));
 }
 
@@ -170,7 +172,7 @@ auto withAssetId(const std::uint8_t* bytes, std::size_t count, const AssetId& as
     auto copy = std::vector<std::uint8_t>(bytes, bytes + body);
     if (!isZero(asset)) copy.insert(copy.end(), asset.begin(), asset.end());
     writeLe(copy.data() + 8, copy.size(), 8);
-    writeLe(copy.data() + 20, isZero(asset) ? 0u : kLbPackageHeaderAssetId, 4);
+    writeLe(copy.data() + 20, (flags & ~kLbPackageHeaderAssetId) | (isZero(asset) ? 0u : kLbPackageHeaderAssetId), 4);
     auto check = SpawnablePackage{};
     const auto result = loadSpawnablePackage(copy.data(), copy.size(), check);
     if (result != Result::Ok) return result;

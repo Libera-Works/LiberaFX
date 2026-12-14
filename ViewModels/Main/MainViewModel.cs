@@ -405,6 +405,7 @@ public partial class MainViewModel : ViewModelBase
         document.Workspace.RebaseEffectLinks(previousPath);
         foreach (var other in Documents.Where(other => !ReferenceEquals(other, document)).ToArray())
             RefreshEffectNodes(other);
+        ScheduleDependencyRefresh();
     }
 
     // #180/#184: Effect nodes play their files; coming back to a document picks up effects saved meanwhile.
@@ -463,6 +464,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnDocumentsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        ScheduleDependencyRefresh();
         if (e.OldItems is null) return;
         foreach (var item in e.OldItems)
         {

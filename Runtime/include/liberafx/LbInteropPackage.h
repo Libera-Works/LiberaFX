@@ -33,12 +33,45 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageInfo {
     /* #141: the saved editor asset the package was exported from (big-endian GUID bytes); all zero when it carries
        none. Asset overrides are keyed by it (liberafx/LbInteropAssetOverrides.h). */
     uint8_t assetId[16];
+    /* #203: entries in the package's dependency table (libera_package_read_dependency); 0 when it carries none. */
+    uint32_t dependencyCount;
 } LiberaPackageInfo;
+
+/* #203 (docs/design/dependency-graph.md §7): one entry of a package's dependency table. structSize first, as above. */
+enum {
+    LIBERA_PACKAGE_DEPENDENCY_EMBEDDED_EFFECT = 1,
+    LIBERA_PACKAGE_DEPENDENCY_RESOURCE = 2,
+    LIBERA_PACKAGE_DEPENDENCY_READ = 3,
+    LIBERA_PACKAGE_DEPENDENCY_PUBLISH = 4
+};
+enum { LIBERA_DEPENDENCY_HARD = 0, LIBERA_DEPENDENCY_SOFT = 1, LIBERA_DEPENDENCY_COPY = 2 };
+enum {
+    LIBERA_DEPENDENCY_CHANNEL_NONE = 0,
+    LIBERA_DEPENDENCY_CHANNEL_PARTICLES = 1,
+    LIBERA_DEPENDENCY_CHANNEL_FIELDS = 2,
+    LIBERA_DEPENDENCY_CHANNEL_FLUIDS = 3,
+    LIBERA_DEPENDENCY_CHANNEL_GAME = 4
+};
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageDependency {
+    uint32_t structSize;
+    uint8_t kind;      /* LIBERA_PACKAGE_DEPENDENCY_* */
+    uint8_t strength;  /* LIBERA_DEPENDENCY_HARD / SOFT / COPY */
+    uint8_t category;  /* LIBERA_DEPENDENCY_CHANNEL_* (reads and publishes) */
+    uint8_t reserved;
+    uint8_t id[16];    /* asset or resource id, big-endian GUID bytes; all zero for a channel or a path fallback */
+    uint32_t nameLength;
+    char name[516];    /* UTF-8, NUL-terminated: a channel's tag, a reference's display name (at most 512 bytes) */
+} LiberaPackageDependency;
 
 /* Reads an LFXP package's metadata. LIBERA_INVALID_BINARY / LIBERA_UNSUPPORTED_BINARY when the package does not load;
    LIBERA_INVALID_ARGUMENT for null pointers or a structSize smaller than the first field. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* info);
+
+/* #203: entry index (0 .. dependencyCount-1) of the package's dependency table. LIBERA_INVALID_ARGUMENT for null
+   pointers, a structSize smaller than the first field or an index past the table. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageDependency* dependency);
 
 #ifdef __cplusplus
 }

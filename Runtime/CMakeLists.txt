@@ -628,6 +628,11 @@ if(LIBERAFX_BUILD_TESTS)
         target_link_libraries(liberafx_interop_package_info_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_package_info_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_package_info_tests COMMAND liberafx_interop_package_info_tests)
+        # #203: the package's dependency table through the C ABI.
+        add_executable(liberafx_package_dependency_tests tests/PackageDependencyTests.cpp)
+        target_link_libraries(liberafx_package_dependency_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_package_dependency_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_package_dependency_tests COMMAND liberafx_package_dependency_tests)
         # #139: the engine-less reference adapter, in C against the C ABI only (examples/MinimalAdapter).
         enable_language(C)
         add_executable(liberafx_minimal_adapter examples/MinimalAdapter/MinimalAdapter.c)

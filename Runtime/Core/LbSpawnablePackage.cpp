@@ -220,6 +220,23 @@ auto readOptionalList(Reader& reader, std::optional<std::vector<T>>& out, ReadIt
     return true;
 }
 
+auto readDependencies(Reader& reader, std::vector<SpawnablePackageDependency>& out) -> bool
+{
+    auto count = std::uint32_t{};
+    if (!reader.readU32(count) || count == 0 || count > kLbPackageMaxDependencies) return false;
+    out.resize(count);
+    for (auto& item : out)
+    {
+        auto reserved = std::uint8_t{};
+        if (!reader.readU8(item.kind) || !reader.readU8(item.strength) || !reader.readU8(item.category) ||
+            !reader.readU8(reserved) || reserved != 0 || item.kind < 1 || item.kind > 4 || item.strength > 2 ||
+            item.category > 4 || !reader.readGuid(item.id) || !reader.readString(item.name) ||
+            item.name.size() > kLbPackageMaxDependencyNameBytes)
+            return false;
+    }
+    return true;
+}
+
 auto readTemplate(Reader& reader, SpawnablePackageTemplate& out) -> bool
 {
     if (!reader.readGuid(out.containerId) || !reader.readGuid(out.signalTypeId) ||
@@ -292,7 +309,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
-            kLbPackageHeaderTemplateBodies)) != 0)
+            kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -438,6 +455,12 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 item.gpuProgramsJson = body.gpuProgramsJson;
                 item.cpuPrograms = body.cpuPrograms;
             }
+        }
+        // #203: the dependency table, present only with its header flag (never empty).
+        if (headerFlags & kLbPackageHeaderDependencies)
+        {
+            if (!readDependencies(reader, package.dependencies))
+                return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

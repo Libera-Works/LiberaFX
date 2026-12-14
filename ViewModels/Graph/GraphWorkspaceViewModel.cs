@@ -698,6 +698,9 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
+        // #203: project dependency checks on the reading nodes (or their owners on this level).
+        foreach (var (nodeId, message) in DependencyProblems(byId.Keys.ToHashSet()).Distinct())
+            problems.Add(new GraphProblemViewModel(byId[nodeId], message));
 
         var byTarget = problems.ToLookup(problem => problem.Node);
         foreach (var node in Nodes.Where(n => GpuParticleEditorService.IsGpu(n.Definition.Kind)))

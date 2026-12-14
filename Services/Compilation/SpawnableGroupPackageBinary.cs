@@ -6,7 +6,7 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Compilation;
 
-public static class SpawnableGroupPackageBinary
+public static partial class SpawnableGroupPackageBinary
 {
     private const ushort FormatVersion = LiberaFx.Models.FormatVersions.SpawnablePackageBinary;
     private const ushort HeaderSize = 24;
@@ -25,6 +25,8 @@ public static class SpawnableGroupPackageBinary
     // shares; a sharing template stores those five blobs empty. Effect nodes of the same file share one body.
     private const uint HeaderTemplateBodies = 8;
     private const ushort OwnBody = 0xFFFF;
+    // #203: the effect's dependency table (dependency-graph.md §7) follows the template bodies, before the identity.
+    private const uint HeaderDependencies = 16;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -49,7 +51,8 @@ public static class SpawnableGroupPackageBinary
         var bodies = BodyIndices(package.Templates);
         writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep) |
             (package.Templates.Any(template => template.EndWhenIdle) ? HeaderTemplateEndWhenIdle : 0u) |
-            (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u));
+            (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u) |
+            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -110,6 +113,7 @@ public static class SpawnableGroupPackageBinary
         if (bodies.Any(index => index != OwnBody))
             foreach (var index in bodies)
                 writer.Write(index);
+        if (package.Dependencies.Count != 0) WriteDependencies(writer, package.Dependencies);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -144,7 +148,7 @@ public static class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -232,6 +236,7 @@ public static class SpawnableGroupPackageBinary
                 };
             }
         }
+        var dependencies = (headerFlags & HeaderDependencies) != 0 ? ReadDependencies(reader) : [];
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -243,6 +248,7 @@ public static class SpawnableGroupPackageBinary
         {
             TargetEngine = targetEngine,
             AssetId = assetId,
+            Dependencies = dependencies,
             AutoDestroyWhenIdle = autoDestroyWhenIdle,
             HasDeferredSignals = hasDeferredSignals,
             HasChildDeferredSignals = hasChildDeferredSignals,

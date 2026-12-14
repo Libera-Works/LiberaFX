@@ -68,6 +68,7 @@ public sealed class McpHost
             builder.Services.AddSingleton(documents);
             mcp.WithTools<ProjectFileMcpTools>();
             mcp.WithTools<GraphDocumentationMcpTools>();
+            mcp.WithTools<DependencyMcpTools>();
         }
 
         var app = builder.Build();
