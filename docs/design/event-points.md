@@ -68,8 +68,9 @@ Event Points of a GPU system reuse the #140 GPU Point Set source path (`gpu-poin
 - **Differences from a CPU source.** Order is Emit Events then deaths, each in slot order (the CPU keeps event order). The cap is the capacity, not 4096. CPU readers see the events 2–3 frames late and miss a frame whose readback is busy, so **Point Set Count "events so far"** is rejected at compile time on a GPU source (`PointSetCountBinding`); "points" (this frame's events) works.
 - **Tests.** Native `liberafx_gpu_point_set_tests` (kinds and halves); .NET `--gpu-point-set-sources` (compile, packet flag, op 69, Core load, the rejected count); engines: Unreal `Libera.Runtime.GpuEventPoints`, Unity `LiberaGpuEventPointsVerification`, Godot `gpu_event_points_smoke`. Each runs `ParticleSamples.GpuEventPointSources` (fixture `gpu-event-points.lfxp`) for 90 frames at 1/60 s and checks every frame's regions against the reference over the read-back Events copies (the header exactly, the written points within 1e-5), that each of the 16 sparks dies exactly once at its own position, that Emit Event copies appear, that GPU Copy sits on a death + (0, 1, 0), and that only the CPU-read set is read back.
 
+- **GPU Collide `Hit` → Emit Event (#167).** Collide Shape's `hit` output wires into `emitEvent`; `Lifetime × (1 − hit)` ends the particle. Nothing new runs: the lowered collide math feeds op 69. The event is the particle at the start of its landing step (up to one step above the surface), as on the CPU. Sample `GpuCollideSplash` (GPU rain → "Drop hits" → CPU Splash); checks: .NET `--collide-shapes` (op 69 once, events 2 published), past asset, Unreal `Libera.Runtime.GpuCollideSplash`, Unity `LiberaGpuCollideSplashVerification`, Godot `gpu_collide_splash_smoke` (every frame's region vs the reference, every hit within 0.15 m above the ground, the CPU Splash spawns).
+
 ## 7. Follow-ups
 
-- **Indirect GPU spawn** from GPU events (K particles a GPU event without the CPU).
-- **GPU Collide `Hit` → Emit Event** (#167).
+- **Indirect GPU spawn** from GPU events (K particles a GPU event without the CPU): issue #212.
 - **Per-event Signal with payload** to a Spawnable or Direct Draw.

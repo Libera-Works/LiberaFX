@@ -42,6 +42,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 | `GpuFluidVelocity.lfxproj` | Fluid2D の煙の速度出力をパーティクルが読み取ります。 |
 | `GpuCurl100k.lfxproj` | より大きなカールノイズの例。上限 100,000、毎秒 12,500 パーティクルです。負荷を確認してから試してください。 |
 | `GpuCollideDebris.lfxproj` | **Collide Shape** で、Field を使わずに破片を地面と箱で跳ね返します。 |
+| `GpuCollideSplash.lfxproj` | GPU の雨。当たった粒の **Hit** で **Emit Event** を出して粒を消し、その場所から CPU のしぶきを出します（[イベント](#gpu-events)）。 |
 
 ### カールとタービュランスでパーティクルを動かす
 
@@ -116,9 +117,11 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 Spawn か Update の **Collide Shape** は、Field もシーンの深度も使わずに、パーティクルを平面・球・箱で跳ね返します。Inspector で **形**（平面、球、箱、球の中、箱の中）と **出力**（position、velocity、hit）を選びます。出力ごとに 1 つのノードを使い、入力は同じものをつなぎます：動いたあとの **position**、**velocity**、**settings**（半径, Bounce, Friction）、**center**（平面の点か形の中心）、**size**（平面の法線、（球の半径, 0, 0）、箱の半分の大きさ）。カーネルのテキストでは `collideShape("box inside:velocity", next, @Velocity, float3(0.05, 0.5, 0.1), center, halfSize)` と書きます。CPU の [平面に衝突・球に衝突・箱に衝突](cpu-particles.md#collide-with-planes-spheres-and-boxes) と同じ結果になり、普通の GPU の計算になるので、どのエンジンでも動きます。`GpuCollideDebris` を開いてみてください。
 
-### イベント：死亡と Emit Event
+### イベント：死亡と Emit Event {#gpu-events}
 
 GPU システムを [イベントの点](point-sets.md#gpu-event-points) の元にできます。死亡はそのまま記録されます。それ以外の時点で記録するには、Spawn か Update に **Emit Event** を置きます。入力が 0.5 より大きいと、そのステップの始めの状態のパーティクルがイベントになります。カーネルのテキストでは `let fired = emitEvent(saturate((@Age - 0.1) * 1000));` と書きます。GPU の読み手には 1 フレーム後に、CPU の読み手には 2〜3 フレーム後に届きます。
+
+**当たった所から生む。** Collide Shape の **hit** 出力は、形に触れたステップで 1 になります。これを Emit Event につなぐと当たりがイベントになり、Lifetime に 1 − hit を掛けるとそこでパーティクルが消えます：`let fired = emitEvent(hit); @Lifetime = @Lifetime * (1 - hit);`。イベントは当たったステップの始めのパーティクルなので、表面から最大 1 ステップ分の移動だけ上にあります。`GpuCollideSplash` が雨粒でこれを行い、CPU の Splash が当たりを読みます。
 
 ### シーンに当てて跳ね返らせる
 

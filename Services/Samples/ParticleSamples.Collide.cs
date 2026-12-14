@@ -12,10 +12,14 @@ namespace LiberaFx.Services.Samples;
 //                     and each hit becomes splash droplets through Event Points (#152).
 //   GpuCollideDebris  the GPU twin of the sparks: Collide Shape (plane, box) in the GPU Update.
 //   CpuCollideSceneDepth  #175: sparks bounce off whatever the camera sees (Collide Scene Depth, the engine's depth).
+//   GpuCollideSplash  #175: GPU rain; a ground Hit fires Emit Event and ends the drop; GPU Event Points feed CPU splashes.
 public static partial class ParticleSamples
 {
-    public static IReadOnlyList<string> CollideNames => ["CpuCollideSparks", "CpuCollideRain", "GpuCollideDebris", "CpuCollideSceneDepth"];
-    public const string CollideRainEventSet = "Ground hits";
+    public static IReadOnlyList<string> CollideNames => ["CpuCollideSparks", "CpuCollideRain", "GpuCollideDebris", "CpuCollideSceneDepth", "GpuCollideSplash"];
+    public const string CollideRainEventSet = "Ground hits", GpuSplashEventSet = "Drop hits";
+    /// <summary>GpuCollideSplash: the drops' radius (the height of a resting hit), the most a drop moves in one 1/60 s step
+    /// before it lands (it falls from 3 m), and the CPU splash particles spawned a second while there are hits.</summary>
+    public const double GpuSplashRadius = 0.01, GpuSplashStepFall = 0.14, GpuSplashRate = 240;
 
     /// <summary>The crate the sparks and the debris bounce off, and the roof the rain hits (centre, half size). The roof is
     /// thicker than a drop's step (about 0.17 m at 10 m/s, 60 Hz), so no drop passes through it between two steps.</summary>
@@ -57,6 +61,14 @@ public static partial class ParticleSamples
                 "火花は 1.2 m の高さから飛び散り、カメラに映っている物で跳ね返ります。エンジンがシーンの深度を 1 フレーム遅れで CPU パーティクルに渡します。当たるのは画面に映っている物だけです。床が映る所に置いてください。");
             CollideSystem(root, "Sparks", rate: 0, burst: 160, origin: [0, 1.2, 0], speed: 3.5, up: 3, life: 3, size: .04,
                 color: [1, .7, .25, 1], bounce: .55, friction: .25, crate: false, roof: false, groundEvent: false, scene: true);
+            return root.Graph;
+        }
+        if (name == "GpuCollideSplash")
+        {
+            root.Comment("GpuCollideSplash · GPU Update: collideShape(\"plane:hit\") → emitEvent(hit), Life × (1 − Hit) → Event Points \"Drop hits\" → CPU Splash\n" +
+                "GPU drops fall from 3 m onto the ground. A drop's Hit fires Emit Event and ends it; the GPU Event Points \"Drop hits\" reach the CPU through the readback (2–3 frames), where Splash puffs spawn at the hits.\n" +
+                "GPU の雨粒が 3 m から地面に落ちます。当たった粒は Hit でイベントを出して消えます。GPU のイベントの点「Drop hits」は読み戻しで CPU に届き（2〜3 フレーム）、Splash がその場所にしぶきを出します。");
+            GpuSplash(root);
             return root.Graph;
         }
         root.Comment("GpuCollideDebris · GPU Update: collideShape(\"plane:…\") then collideShape(\"box:…\")\n" +
@@ -137,6 +149,41 @@ public static partial class ParticleSamples
         var procedural = root.Add("ProceduralMaterial", name + " material");
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, system, CpuParticleSchema.PortId(material), "value");
+    }
+
+    private static void GpuSplash(Builder root)
+    {
+        var program = GpuSamples.CreateEmitter(256);
+        var spawn = GpuDsl.Compile("""
+            @Position = float3(random(@Seed + 1u) * 4 - 2, 3, random(@Seed + 2u) * 4 - 2);
+            @Velocity = float3(0, -2, 0);
+            @Lifetime = 3;
+            @Size = float2(0.02, 0.06);
+            @Color = float4(0.6, 0.75, 1, 0.8);
+            """, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile(FormattableString.Invariant($$"""
+            @Velocity += float3(0, -9.81, 0) * dt;
+            let settings = float3({{GpuSplashRadius}}, 0, 0.6);
+            let moved = @Position + @Velocity * dt;
+            let hit = collideShape("plane:hit", moved, @Velocity, settings, float3(0, 0, 0), float3(0, 1, 0));
+            @Position = collideShape("plane:position", moved, @Velocity, settings, float3(0, 0, 0), float3(0, 1, 0));
+            @Velocity = collideShape("plane:velocity", moved, @Velocity, settings, float3(0, 0, 0), float3(0, 1, 0));
+            let fired = emitEvent(hit);
+            @Lifetime = @Lifetime * (1 - hit);
+            """), "update", KernelStage.Update);
+        program = program with { Id = "collideSplash", Kernels = [spawn, update] };
+        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+        var emission = ParticleEmission.Create(Guid.NewGuid(), 60, 0);
+        var child = new GraphSnapshot([emission], []);
+        state = GpuParticleEditorService.WithEmissionDefaults(state, child);
+        root.AddChild("GpuParticle", "Drops", child,
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        root.System(false, 0, GpuSplashRate, .4, [.7, .85, 1, .9], pointSet: GpuSplashEventSet, pointSetDomain: "vertex", name: "Splash", size: .03);
+        var attributes = new Builder();
+        var points = attributes.Add(PointSetTable.EventsKind, "Drop hits", ("system", "string", "Drops"), ("events", "string", "emitted"));
+        var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", GpuSplashEventSet));
+        attributes.Wire(points, output, "model", "points");
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
     }
 
     private static void GpuDebris(Builder root)

@@ -172,6 +172,21 @@ internal static class CollideShapeTests
             Require(compiled.RegisterKernels.All(kernel => kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u)) &&
                 state.Program.Kernels.Any(kernel => kernel.Nodes.Count(node => node.Op == LiberaGpu.Core.GpuOp.CollideShape) == 4),
                 "GpuCollideDebris collides with existing opcodes only.");
+
+            // 4. #175 GpuCollideSplash: the GPU Hit fires Emit Event (op 69); the Drops publish their Emit Events.
+            var splash = ParticleSamples.Create("GpuCollideSplash");
+            var dropState = GpuParticleEditorService.ReadState(splash.Nodes.Single(node => node.Kind.Value == "GpuParticle"))!;
+            var splashKernels = LiberaGpu.Core.GpuCompiler.Compile(dropState.Program).RegisterKernels;
+            Require(splashKernels.Any(kernel => kernel.Instructions.Count(instruction => (uint)instruction.Opcode == 69u) == 1),
+                "GpuCollideSplash's Update runs Emit Event once.");
+            var table = PointSetTable.Extract(splash);
+            var hits = table.IndexOf(ParticleSamples.GpuSplashEventSet);
+            Require(hits >= 0 && table.Sets[hits].Events == 2 && table.Sets[hits].ParticleSystem == "Drops" && table.Sets[hits].CpuRead,
+                "Drop hits: the Emit Events of GPU Drops, read on the CPU by Splash.");
+            var package = SpawnableGroupPackage.Compile(splash);
+            var programs = System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms);
+            Require(programs.Contains("\"events\":2", StringComparison.Ordinal), "The Drops program publishes its Emit Events (events 2).");
+            Console.WriteLine("  GpuCollideSplash: the GPU Hit fires Emit Event; Drop hits is published for the CPU Splash");
         }
         finally
         {

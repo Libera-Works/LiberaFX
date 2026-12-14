@@ -543,7 +543,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   (> 0.5 records the particle as at the step's start); GPU readers see the
   previous frame, CPU readers get a 2-3 frame late readback that can skip a
   frame; Point Set Count `events` is rejected on a GPU source (use `points`);
-  at most the capacity (≤ 65536) points, Emit Events before deaths.
+  at most the capacity (≤ 65536) points, Emit Events before deaths. Spawn from
+  GPU hits: `let fired = emitEvent(collideShape("plane:hit", ...));
+  @Lifetime = @Lifetime * (1 - hit);` (sample `GpuCollideSplash`).
 - Texture colour per point (#102): inside a Point Attributes graph,
   **Point Texture** (`PointSetTexture`; a Procedural Texture wired into its
   `proceduralTexture` pin, or an engine texture identity in `texture`, not

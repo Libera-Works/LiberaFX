@@ -2221,7 +2221,11 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventPointsTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_event_points_smoke.gd",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventPointsVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventPointsVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuCollideSplashTests.cpp",
+        "Runtime/Integrations/Godot/Tests/gpu_collide_splash_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuCollideSplashVerification.cs",
+        "Assets/Samples/GpuCollideSplash.lfxproj"
       ],
       "dependsOn": [
         "point-sets",
@@ -2233,9 +2237,9 @@
           "--gpu-point-set-sources"
         ],
         "ctest": ["liberafx_gpu_point_set_tests"],
-        "unreal": ["Libera.Runtime.GpuEventPoints"],
-        "godot": ["gpu_event_points_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run"]
+        "unreal": ["Libera.Runtime.GpuEventPoints", "Libera.Runtime.GpuCollideSplash"],
+        "godot": ["gpu_event_points_smoke", "gpu_collide_splash_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuCollideSplashVerification.Run"]
       },
       "smoke": {
         "dotnet": [

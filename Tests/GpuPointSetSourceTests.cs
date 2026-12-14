@@ -202,6 +202,12 @@ internal static class GpuPointSetSourceTests
         File.WriteAllLines(Path.Combine(directory, "gpu-event-points.nodes.txt"),
             events.Nodes.Where(node => node.Name is ParticleSamples.GpuEventSparks or ParticleSamples.GpuPointSetCopy or "Echo")
                 .Select(node => $"{node.Name} {node.Id:D}"));
+        // #175 GPU Collide Hit → Emit Event: the GpuCollideSplash sample, "Drops <id>", "Splash <id>".
+        var splash = ParticleSamples.Create("GpuCollideSplash");
+        File.WriteAllBytes(Path.Combine(directory, "gpu-collide-splash.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(splash)));
+        File.WriteAllLines(Path.Combine(directory, "gpu-collide-splash.nodes.txt"),
+            splash.Nodes.Where(node => node.Name is "Drops" or "Splash").Select(node => $"{node.Name} {node.Id:D}"));
     }
 
     // 64 slots, every fourth alive: Swarm's particle i (slot 4i) at (0.25 i - 2, 1, 0), still, size (0.1, 0.2).

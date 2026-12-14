@@ -976,15 +976,15 @@ One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set
 
 - Depends on: `point-sets`, `cpu-particles`
 - Used by: `collide-shapes`
-- Files: `Assets/Nodes/PointSetEvents.json`, `Assets/Nodes/CpuParticleEmitEvent.json`, `Assets/Nodes/CpuParticleSpawnIndex.json`, `Services/Samples/ParticleSamples.EventPoints.cs`, `Assets/Samples/CpuEventFireworks.lfxproj`, `Assets/Samples/CpuEventRainSplash.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `docs/design/event-points.md`, `Runtime/Shared/Shaders/GpuParticle/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventPointsTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_event_points_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventPointsVerification.cs`
+- Files: `Assets/Nodes/PointSetEvents.json`, `Assets/Nodes/CpuParticleEmitEvent.json`, `Assets/Nodes/CpuParticleSpawnIndex.json`, `Services/Samples/ParticleSamples.EventPoints.cs`, `Assets/Samples/CpuEventFireworks.lfxproj`, `Assets/Samples/CpuEventRainSplash.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `docs/design/event-points.md`, `Runtime/Shared/Shaders/GpuParticle/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventPointsTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_event_points_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventPointsVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuCollideSplashTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_collide_splash_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuCollideSplashVerification.cs`, `Assets/Samples/GpuCollideSplash.lfxproj`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--event-points` (smoke), `--gpu-point-set-sources` |
 | Native | ctest | `liberafx_gpu_point_set_tests` |
-| Engine | Unreal | `Libera.Runtime.GpuEventPoints` |
-| Engine | Godot | `gpu_event_points_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run` |
+| Engine | Unreal | `Libera.Runtime.GpuEventPoints`, `Libera.Runtime.GpuCollideSplash` |
+| Engine | Godot | `gpu_event_points_smoke`, `gpu_collide_splash_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuCollideSplashVerification.Run` |
 
 #### Splines and Curves (`splines-curves`)
 
