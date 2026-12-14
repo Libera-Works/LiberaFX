@@ -334,9 +334,16 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
   return Result::InstructionBudgetExceeded;
 }
 
-auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container) const
-    -> bool {
+auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container,
+                                       const std::vector<std::uint8_t> &gpuContainersJson) const -> bool {
   if (!cpu || !cpu->lifetimeless()) {
+    return false;
+  }
+  // The compiler writes the scope's GPU containers as a JSON array; "[]" (or nothing) means none.
+  const auto gpu = std::count_if(gpuContainersJson.begin(), gpuContainersJson.end(), [](std::uint8_t byte) {
+    return byte != '[' && byte != ']' && byte != ' ' && byte != '\t' && byte != '\r' && byte != '\n';
+  });
+  if (gpu != 0) {
     return false;
   }
   return std::none_of(templates.begin(), templates.end(), [container](const auto &state) {
@@ -352,7 +359,7 @@ auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &
   if (instance.retiring || state.data->dynamicEmissionKeepAlive || std::isfinite(instance.life)) {
     return Result::Ok;
   }
-  if (lifetimeless(instance.cpuParticles.get(), &state.data->containerId)) {
+  if (lifetimeless(instance.cpuParticles.get(), &state.data->containerId, state.data->gpuContainersJson)) {
     return Result::Ok;
   }
   if (instance.cpuParticles && (instance.cpuParticles->canEmit() || instance.cpuParticles->holdsIdle() ||

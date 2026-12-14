@@ -893,8 +893,10 @@ struct SpawnableHost::Impl final {
   // #194: the one definition of a lifetime-less scope. A scope (the root: container null; or a template's instance)
   // whose particle programs are all Direct Draw items (or that has none, like Direct Ribbons of a Point Set topology)
   // and which has no Spawnable or Effect node template of its own has nothing that ends by itself: End automatically
-  // when idle never ends it, it stays until stopped. Waiting Signals and Field publishing are checked as before.
-  auto lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container) const -> bool;
+  // when idle never ends it, it stays until stopped. GPU particles have lifetimes, so a scope with GPU containers
+  // (gpuContainersJson, a JSON array) is never lifetime-less. Waiting Signals and Field publishing are checked as before.
+  auto lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container,
+                    const std::vector<std::uint8_t> &gpuContainersJson) const -> bool;
   using RetirementCursor = topology::detail::CpuTopologyContinuation::RetirementCursor;
   using FinishCursor = topology::detail::CpuTopologyContinuation::FinishCursor;
   auto finishIfQuiescent() -> Result;

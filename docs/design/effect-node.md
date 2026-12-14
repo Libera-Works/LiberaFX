@@ -67,8 +67,8 @@ keep the source effect's behaviour, an Effect node template carries `endWhenIdle
   - it owns no running child instances;
   - it has no deferred Signal waiting;
   - it is not lifetime-less (#194, `SpawnableHost::Impl::lifetimeless`, the same rule as the root's auto-end): an
-    instance whose particle programs are all Direct Draw items (or none) and which has no Spawnable or Effect node
-    template of its own has nothing that ends by itself, so it never counts as idle and lasts until its owner ends it.
+    instance whose particle programs are all Direct Draw items (or none), with no GPU particles and no Spawnable or
+    Effect node template of its own has nothing that ends by itself, so it never counts as idle and lasts until its owner ends it.
 
   When idle, it calls `GeneratorPool::endNow`, which sets the slot's lifetime to its current age. The next evaluate
   then expires it like a Life Time running out. Its particles finish while it retires, and Destroy (natural) fires
