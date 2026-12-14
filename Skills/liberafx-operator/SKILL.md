@@ -138,19 +138,24 @@ graph or assuming hidden behavior.
 - **Scopes and groups.** The root and each Spawnable Group are scopes. A Graph
   Group only organizes nodes; a **Spawnable Group** is a template whose Signals
   create independent runtime instances with their own time and lifetime.
-- **Effect nodes** (#180). An Effect node plays another `.lfxproj` inside this
-  effect: a Spawnable Group whose contents are a linked copy of that file. Add it
-  with `libera_effect_node_add` (absolute path); its pins are the other effect's
-  Game I/O (Input/Output Property, Input/Output Signal), **Matrix** (unconnected =
-  this effect's owner), Spawn, Then (immediate), Destroy (natural). The instance
-  ends by itself when idle. Unlocked copies follow the file (when the tab is
-  revisited, or with `libera_effect_node_update`); locked ones keep the copy;
-  `libera_effect_node_status` lists file, lock, missing, updateAvailable. The
-  copy is read-only here: edit the file, or Make Unique (`makeUnique: true`).
-  Refused: cycles (an effect containing itself, by path or asset id), sources
-  with Field/Topology/Attribute graphs or On Destroy. Nodes of the same file and
+- **Effect nodes** (#180, #184). An Effect node plays another `.lfxproj` inside
+  this effect: a Spawnable Group that *references* that file. The project saves
+  only the path, the asset id and the wired pin values; the content is read from
+  the file on open, on tab return, after another document is saved, and at
+  convert/package time. Add it with `libera_effect_node_add` (absolute path); its
+  pins are the other effect's Game I/O (Input/Output Property, Input/Output
+  Signal), **Matrix** (unconnected = this effect's owner), Spawn, Then
+  (immediate), Destroy (natural). The instance ends by itself when idle.
+  `libera_effect_node_status` lists file, missing, updateAvailable;
+  `libera_effect_node_update` re-reads now. The content is read-only here: edit
+  the file, or Make Unique (`makeUnique: true`) to copy it into this project as
+  an ordinary Spawnable Group. A moved file is found by asset id in the project
+  folder; a missing one keeps pins/wires, gets a red frame and fails the build.
+  No Lock (Graph Group libraries keep their own copy/lock model). Refused: cycles
+  (an effect containing itself, by path or asset id), sources with
+  Field/Topology/Attribute graphs or On Destroy. Nodes of the same file and
   revision share one body in the package (each keeps its own inputs/Matrix);
-  Make Unique or another revision stores its own.
+  Make Unique stores its own.
 - **Signals.** A Signal says "do this now" and carries no value. Each Signal
   output has at most one destination; use **Sequence** to branch. Signal inputs
   run on every arrival and do not synchronize.

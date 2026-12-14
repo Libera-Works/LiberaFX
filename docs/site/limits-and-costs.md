@@ -74,7 +74,7 @@ one core. It allocates nothing once the particle count stops growing. **No** cos
 
 Each placed [Effect node](groups.md#effect-nodes) is one more Spawnable template in the package. Effect nodes that
 play the same file at the same revision share one copy of its programs: the second and later ones add only their
-pins and routes, a few hundred bytes. An Effect node you Make Unique, one locked at another revision, or one whose
+pins and routes, a few hundred bytes. An Effect node you Make Unique, or one whose
 effect has Effect nodes of its own or uses engine assets (models, materials, textures) stores its own copy. Each running instance costs what the other effect costs on its
 own. Effect nodes nest at most 4 deep.
 

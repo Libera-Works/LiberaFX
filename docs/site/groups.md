@@ -33,7 +33,7 @@ This page shows how to build both, how values and Signals cross their boundary, 
 | Time | The parent's time | Its own: **Time** starts at 0 for each instance | Its own, like a Spawnable Group |
 | Lifetime | None of its own | **Life Time**, then **Destroy (natural)** | Ends by itself when idle, as the effect does on its own, then **Destroy (natural)** |
 | Pins | **Group Input** / **Group Output** nodes | **Spawn Input** / **Group Output** nodes, plus **Spawn**, **Then (immediate)**, **Destroy (natural)** | The other effect's Game I/O, plus **Matrix**, **Spawn**, **Then (immediate)**, **Destroy (natural)** |
-| Contents | Edited here, or a linked library asset | Edited here | Another `.lfxproj`, linked; edited in its own file |
+| Contents | Edited here, or a linked library asset | Edited here | Another `.lfxproj`, referenced; edited in its own file, never copied here |
 | Typical use | A reusable "wobble", a colour ramp, a matrix chain | A burst per hit, a firework shell, an impact that can overlap the previous one | A finished splash, an explosion S/M/L or a muzzle flash reused in this effect |
 
 Do not use a Graph Group to make copies of an effect at run time; only a Spawnable Group (or an Effect node) creates instances.
@@ -123,22 +123,23 @@ The node is named after the file. Connect a Signal to **Spawn**, as for a Spawna
 * Each **Output Property** and **Output Signal** becomes an output pin.
 * **Matrix** places the effect. The other effect's **Owner Matrix** reads it. Left unconnected, the effect plays where this effect's owner is.
 
-### Link, update and lock
+### The file stays the effect
 
-The node keeps a copy of the other effect in this project, so this project opens, previews and exports on its own. The Inspector's **Effect** card shows the file, its revision and whether the copy is current.
+An Effect node is a reference: this project saves the file's path, its asset id and the values you wire into its pins, nothing of its content. The other effect belongs to its own file; how this effect is played (its fixed step, Render View and quality) belongs to this project.
 
-* **Unlocked** (the default): when you save the other effect and come back to this tab, the copy is updated (one undo step). Wires keep their pins by Game I/O name; a pin the file no longer has loses its wires, with a note in the log.
-* **Locked** (padlock): the copy stays; the card says when the file has changed, and **Update** takes it.
-* **Open** (or double-click the node) opens the other effect in its own tab. The copy cannot be edited here.
-* **Make Unique** keeps the copy as an ordinary Spawnable Group that you can edit here; it no longer follows the file.
-* If the file is missing, the saved copy plays and the card says so.
-* The converter command line (`convert`) also takes the files of unlocked Effect nodes when it compiles.
+* The content is read from the file when this project opens, and again whenever you come back to this tab or save the other effect in another tab. Wires keep their pins by Game I/O name; a pin the file no longer has loses its wires, with a note in the log. The Inspector's **Effect** card shows the file, its revision and whether it is current; **Update** reads it now.
+* **Open** (or double-click the node) opens the other effect in its own tab. Its content cannot be edited here.
+* **Make Unique** copies the other effect's content into this project as an ordinary Spawnable Group that you can edit here; it no longer references the file.
+* If the file moved, it is found again by its asset id in this project's folder and its subfolders, and the path is fixed.
+* If the file cannot be found, the node keeps its pins and wires and shows a red frame, and the effect cannot be previewed or exported (the error names the node and the file) until the file is back or the node is removed.
+* Saving this project to another folder keeps the paths pointing at the same files.
+* The converter command line (`convert`) reads the files of Effect nodes the same way when it compiles; a missing file is an error there too.
 
 ### Limits
 
 * An effect cannot contain itself, directly or through another effect's Effect nodes; adding or updating one that would is refused. Effect nodes nest at most 4 deep.
 * The other effect cannot have a Field, Topology or Attribute graph, or **On Destroy**, yet.
-* Effect nodes that play the same file at the same revision store its programs once in the package. Each one is still its own instance, with its own inputs and Matrix. An Effect node you Make Unique, or one locked at an older revision, stores its own copy ([Limits and costs](limits-and-costs.md#effect-nodes)).
+* Effect nodes that play the same file at the same revision store its programs once in the package. Each one is still its own instance, with its own inputs and Matrix. An Effect node you Make Unique stores its own copy ([Limits and costs](limits-and-costs.md#effect-nodes)).
 * The other effect's engine assets (models, materials, textures) come with it when this effect is exported.
 
 ## Rules and limits

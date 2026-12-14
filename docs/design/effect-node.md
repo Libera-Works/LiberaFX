@@ -1,19 +1,22 @@
-# Effect node (#180)
+# Effect node (#180, #184)
 
 An **Effect node** plays another effect (`.lfxproj`) inside this one. A finished, general-purpose effect (a fishing
 splash, an explosion S/M/L) is dropped into an Effect Graph and spawned there, so the game does not have to be told to
 play it alongside.
 
-## Model: a Spawnable Group with a file link
+## Model: a Spawnable Group that references a file
 
 An Effect node is not a new kind of node. It is a **Spawnable Group** (`SpawnableGroup`) with two differences:
 
-- The hidden parameter `effectAsset` holds the link (`EffectNodeSchema.Link`), a small JSON object:
+- The hidden parameter `effectAsset` holds the reference (`EffectNodeSchema.Link`), a small JSON object:
   - `path`: the source file, relative to this project's folder (absolute while this project is unsaved).
-  - `assetId`: the source's asset identity (#141).
-  - `revision`: a content hash of the file the copy was made from.
-  - `locked`: whether the link is locked.
-- Its child graph is a **copy** of the source effect's root, converted by `EffectNodeAssets.ToTemplate`.
+  - `assetId`: the source's asset identity (#141), used to find a moved file.
+  - `revision`: in memory only, never saved. A content hash of the file and of the effects it plays, set when the
+    node is expanded. Empty means the file could not be read.
+- In memory, its child graph is the source effect's root, converted by `EffectNodeAssets.ToTemplate`. On disk it is
+  only the **interface**: the Spawn Input/Output, Signal I/O and owner Matrix nodes, with no wires
+  (`EffectNodeAssets.Interface`). The interface keeps the node's pins, and the wires to them, valid while the file
+  is missing; it carries no content.
 
 Everything after that is ordinary Spawnable machinery: the Spawn signal, Then (immediate), Destroy (natural),
 templates, the package, preview, and all three runtimes. That machinery is in `Models/Graph/SpawnableGroupSchema.cs`
@@ -68,22 +71,53 @@ keep the source effect's behaviour, an Effect node template carries `endWhenIdle
   then expires it like a Life Time running out. Its particles finish while it retires, and Destroy (natural) fires
   on the node.
 
-## Link, update, lock
+## Data ownership and the compile flow
 
-This follows the Graph Group library (linked group assets):
+The source effect's content (its graph, its natural end) belongs to the source file. The parent owns only the
+reference and the values it wires into the pins. The playback environment (fixed step, Render View, quality) belongs
+to the parent, the effect that is actually played.
 
-- **Unlocked** (the default): the node follows its file.
-  - The editor rebuilds the copy when you return to a document tab, as one undoable edit
-    (`GraphWorkspaceViewModel.RefreshEffectNodes`).
-  - The converter CLI does the same at compile time (`GroupCompilationResolver.Resolve(graph, projectPath)`).
-- **Locked**: the copy stays. The Inspector shows that an update is available, and **Update** takes it.
-- **Missing file**: the saved copy plays, with a note in the log and in the Inspector.
-- **Wires across updates**: they keep their pins by Game I/O name (`EffectNodeAssets.RemapConnections`). A pin the
-  file no longer has drops its wires, with a note.
-- **Make Unique**: removes the link. The copy becomes an ordinary, editable Spawnable Group that keeps the same
-  behaviour.
-- **Read-only copy**: the copy cannot be edited inside the parent. Double-click (or **Open**) opens the source file
-  in its own tab.
+```
+ parent.lfxproj (saved)                      child.lfxproj
+ ┌───────────────────────────────┐          ┌────────────────────┐
+ │ Effect node                   │  path /  │ root graph         │
+ │   effectAsset {path, assetId} │ ───────► │ Game I/O, systems, │
+ │   interface (pins only)       │  assetId │ its own Effect     │
+ │ wires to the pins             │          │ nodes (references) │
+ └───────────────┬───────────────┘          └─────────┬──────────┘
+                 │ open / tab return / other save /   │
+                 │ convert / package                  │
+                 ▼                                    ▼
+      EffectNodeAssets.Expand ◄──── EffectFiles (cache: read, expand nested, hash)
+                 │  missing file → find by assetId in the project folder, fix path
+                 │  still missing → interface stays, red node, RequireExpanded fails the build
+                 │  cycle → error
+                 ▼
+      expanded graph (in memory) ──► SpawnableGroupPackage.Compile ──► .lfxp (shared bodies, flag 8)
+                 │
+                 └── save / undo history: EffectNodeAssets.StripCopies ──► interface only
+```
+
+- **Editor**: `RefreshEffectNodes` re-reads the files on document activation (also right after open) and after any
+  other document is saved. Content-only changes replace the document's state without an undo step or a dirty mark,
+  because what is saved does not change. A change that drops wires, or a fixed path, is one undoable edit.
+- **Undo history**: snapshots are stored stripped; `ExpandForHistory` expands them from the workspace's file cache
+  on undo and redo.
+- **Dirty tracking** compares stripped forms.
+- **Converter CLI**: `GroupCompilationResolver.Resolve(graph, projectPath)` expands from the files, then
+  `RequireExpanded` refuses a node whose file could not be read, naming the node and the path.
+- **Wires across changes**: child ids derive from the node id, so pins are stable. When ids differ (after paste),
+  `EffectNodeAssets.RemapConnections` maps them by Game I/O name. A pin the file no longer has drops its wires, with
+  a note.
+- **Moved files**: `EffectFiles.FindByAssetId` scans the parent's folder (up to 3 levels, 500 files) for the asset
+  id and rewrites the path. **Save As** to another folder rewrites the paths so they stay relative to the new
+  folder (`EffectNodeAssets.RebaseLinks`).
+- **Make Unique**: removes the reference. The expanded content becomes an ordinary, editable Spawnable Group that is
+  saved with the parent. A missing file cannot be made unique.
+- **Read-only content**: the content cannot be edited inside the parent. Double-click (or **Open**) opens the source
+  file in its own tab.
+- **No Lock**: an Effect node always plays its file. Graph Group libraries keep their copy / modify / lock model;
+  they are modules, not finished effects.
 
 ### Cycles
 
@@ -93,8 +127,8 @@ deep. Spawnable nesting stays limited to 12 levels.
 
 ## Packaging and resources
 
-- **The project file**: the copy is saved in the parent `.lfxproj`. The parent therefore opens, previews and exports
-  without the source file.
+- **The project file**: only the reference and the interface are saved in the parent `.lfxproj`. The source file
+  is needed to preview and to export; the package expands it at build time, so the `.lfxp` needs no file at run time.
 - **Engine assets**: the source effect's resource identity document is kept on the copy. On export,
   `ResourceIdentityExport.MergeEmbedded` merges the source's resources, engine bindings and uses into the export,
   under the Effect node's instance path. Resources keep their ids.
@@ -114,8 +148,7 @@ deep. Spawnable nesting stays limited to 12 levels.
     without shared bodies are byte-identical to before.
   - **Core:** `loadSpawnablePackage` checks the indices (earlier, own body, blobs empty, at least one shared) and
     copies the body in. Each template is still its own container: own instances, inputs, Matrix and routes.
-  - Make Unique clears the link, and a node locked at another revision has another key, so either stores its own
-    body.
+  - Make Unique clears the reference, so that node stores its own body.
 
 ## Editor and tools
 
@@ -123,9 +156,11 @@ deep. Spawnable nesting stays limited to 12 levels.
   - drop a `.lfxproj` from the file explorer onto the canvas;
   - pick one under **Add Node ▸ Effects** (the effects in this project's folder and up to 2 levels of subfolders);
   - or drag that entry from the Node List.
-- **Inspector**: the Effect card shows the source path, revision, update state, Lock, Open, Make Unique and Update.
+- **Inspector**: the Effect card shows the source path, revision, state (current, changed, missing), Open, Make Unique
+  and Update.
+- **Missing file**: the node gets a red frame and a problem entry (`Effect.MissingProblem`).
 - **MCP**: `libera_effect_node_add`, `libera_effect_node_status` and `libera_effect_node_update`.
-- **Preview**: preview plays the copy like any Spawnable Group.
+- **Preview**: preview plays the expanded content like any Spawnable Group.
 
 ## Limits
 
@@ -134,9 +169,9 @@ deep. Spawnable nesting stays limited to 12 levels.
   - On Destroy;
   - Current Camera;
   - root Game I/O that has no Spawn I/O kind.
-- The parent previews and exports the copy, not the file. An unlocked node picks up file changes when you return to
-  its tab, or at CLI compile time.
+- The parent needs the source file to preview and export. Edits to the file reach open parents when the file is
+  saved or the parent's tab is shown again, and always at CLI compile time.
 - Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound
   per node id and instance path), do not share bodies.
-- The child's warm-up, fixed step and Render View come from the parent (the warm-up time is kept on the copy). The
+- The child's warm-up, fixed step and Render View come from the parent (the warm-up time is kept on the expanded content). The
   child's own Sort Groups apply inside the node.
