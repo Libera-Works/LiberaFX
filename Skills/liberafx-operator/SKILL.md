@@ -218,7 +218,7 @@ force one pattern; ask or offer the samples as starting points:
   GPU Particle: burst, plus Discontinuity inputs (Happened, Kind, Distance,
   Offset, Delta Matrix) read in Spawn/Update as uniforms `discontinuity`,
   `discontinuityKind`, `discontinuityDistance`, `discontinuityOffset`,
-  `discontinuityDeltaRow0..3`; unconnected ones auto-wire to Owner
+  `discontinuityDeltaMatrix` (Matrix; `transformPoint(discontinuityDeltaMatrix, @Position)`); unconnected ones auto-wire to Owner
   Discontinuity when read; spare newborns with `greaterthan(@Age, dt)`; no GPU
   Emitter Delta Matrix (wire the anchor change into Delta Matrix). Names
   starting `__LFX_DISCONTINUITY` are reserved.

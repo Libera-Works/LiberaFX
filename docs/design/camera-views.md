@@ -116,7 +116,7 @@ policy:
 - **GPU particles** (done): besides the Emission burst, the GPU Particle has Discontinuity inputs (Happened, Kind,
   Distance, Offset, Delta Matrix; `GpuDiscontinuityLowering`). Spawn / Update read them as uniforms
   `discontinuity`, `discontinuityKind`, `discontinuityDistance` (slots 24-26), `discontinuityOffset` (27) and
-  `discontinuityDeltaRow0..3` (28-31). An unconnected input whose uniform the program reads is wired to an Owner
+  `discontinuityDeltaMatrix` (a Matrix, #182; the compiler lowers it to `discontinuityDeltaRow0..3`, slots 28-31). An unconnected input whose uniform the program reads is wired to an Owner
   Discontinuity node; a connected one wins (the snow's far-jump gate). After matrix lowering the values are composed into
   six FloatX4 rows (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix, identity when unwired)
   listed in render_config `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six

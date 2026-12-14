@@ -230,7 +230,7 @@ Renderer to crossfade frames in slow motion.
 2. To add a calculation, press `Space` (or right-click) on the canvas, search for the operation,
    and connect its output to a compatible input. Select a node to inspect and edit its
    settings (including `X / Y / Z / W` vector components, result type, and custom attributes) in the main **Inspector** panel.
-3. Drag from **Particle Stage Input** pins (`Position`, `Velocity`, `Age`, custom attributes, **Particle ID**) and **Emitter State Input** pins (`DeltaTime`, `Time`, `Emitter Position`) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
+3. Drag from **Particle Stage Input** pins (`Position`, `Velocity`, `Age`, custom attributes, **Particle ID**) and **Emitter State Input** pins (`DeltaTime`, `Time`, `Emitter Matrix`, `Delta Matrix`, `Emitter Position`) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
    When no node is selected, the **Inspector** shows the stage settings: in Update, **Customize Age Update** (Age otherwise advances by itself); the **Custom Attributes** list, where **+ Add Custom Attribute** adds a named, typed attribute; and **Alive**. How many particles are born is set in the [Emission](cpu-particles.md#emission-host-graph) graph, not here.
    Check **Diagnostics** for mismatched types, missing inputs, or invalid flow.
 
@@ -240,6 +240,15 @@ change the particles: check that its result reaches another calculation or the
 **Stage Output**.
 
 To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Particle Goals](particle-goals.md#gpu-particles).
+
+### Matrices
+
+**Emitter State Input** gives **Emitter Matrix** and **Delta Matrix** as Matrix pins, with the same names as the CPU Emitter Input (and the Owner Discontinuity **Delta Matrix** among the Discontinuity pins). A Matrix pin connects only to these operations:
+
+* **Decompose Transform**: pick the output in the Inspector: **Position**, **Rotation (degrees)** (X roll, Y pitch, Z yaw), **Rotation (Quaternion XYZW)**, **Scale** (a mirror shows as a negative X) or **Valid**. It gives the same values as the CPU node. A matrix that is not move, rotate and scale (a shear or a perspective) gives zeros, the identity quaternion and Valid 0.
+* **Transform Point** (moves a point by the whole matrix) and **Transform Direction** (rotation and scale only).
+
+An unconnected Matrix input is the identity. In the text form, write `decompose("quaternion", emitterMatrix)`, `transformPoint(emitterDeltaMatrix, @Position)` and `matrix(16 numbers, row by row)`. The same Decompose Transform also works in a GPU renderer's [Render Graph](render-graph.md).
 
 To use less on weaker hardware, add **Scalability** (one value per quality tier) or read the **Quality Tier** uniform; both follow the game's quality setting live. See [Quality and Platform Limits](scalability.md#in-gpu-particles).
 

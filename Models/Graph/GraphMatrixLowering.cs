@@ -364,8 +364,10 @@ public static class GraphMatrixLowering
                         case "DecomposeTransform":
                             {
                                 var inputs = RowInputs(Matrix("matrix"));
-                                // #182: the quaternion row form exists for the GPU Render Graph (opcode 66 output 2).
-                                foreach (var port in new[] { "position", "rotation", "quaternion", "scale", "valid" })
+                                // #182: the quaternion row form exists for the GPU Render Graph (opcode 66 output 2). Only
+                                // the outputs in use are built (each is one opcode 66); position keeps the node's id.
+                                foreach (var port in new[] { "position", "rotation", "quaternion", "scale", "valid" }.Where(port => port == "position" ||
+                                             current.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == port)))
                                     Output(port, Emit($"MatrixRuntimeDecompose{char.ToUpperInvariant(port[0])}{port[1..]}",
                                         port, inputs: inputs, keepId: port == "position"));
                                 break;

@@ -1847,8 +1847,8 @@ title: 標準ノード図鑑
 `DecomposeTransform` — 変換行列から位置・回転・スケールを取り出します。
 
 - **入力:** Matrix `matrix`: `Matrix`
-- **出力:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **出力:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`, Rotation (Quaternion XYZW) `quaternion`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-extracttrmatrix"></span>
 #### TR 行列を抽出 (Scale なし)

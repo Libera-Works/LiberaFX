@@ -18,7 +18,8 @@ public static class GpuRenderKernel
         GpuOp.Sin, GpuOp.Cos, GpuOp.Clamp, GpuOp.Min, GpuOp.Max, GpuOp.Normalize, GpuOp.Length,
         GpuOp.Compose, GpuOp.Select, GpuOp.Component, GpuOp.Abs, GpuOp.Floor, GpuOp.Ceil, GpuOp.Round,
         GpuOp.Frac, GpuOp.Mod, GpuOp.Sign, GpuOp.Pow, GpuOp.Sqrt, GpuOp.Exp, GpuOp.Log, GpuOp.Lerp,
-        GpuOp.Smoothstep, GpuOp.Dot, GpuOp.Cross, GpuOp.Distance, GpuOp.Saturate, GpuOp.GreaterThan, GpuOp.LessThan, GpuOp.Ease
+        GpuOp.Smoothstep, GpuOp.Dot, GpuOp.Cross, GpuOp.Distance, GpuOp.Saturate, GpuOp.GreaterThan, GpuOp.LessThan, GpuOp.Ease,
+        GpuOp.DecomposeTransform // #182 opcode 66, the row form of Decompose Transform
     ];
 
     private static readonly HashSet<string> Uniforms =

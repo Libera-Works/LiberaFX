@@ -1847,8 +1847,8 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 `DecomposeTransform` — Read position, rotation and scale from a transform matrix.
 
 - **Inputs:** Matrix `matrix`: `Matrix`
-- **Outputs:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Outputs:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`, Rotation (Quaternion XYZW) `quaternion`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-extracttrmatrix"></span>
 #### Extract TR Matrix (No Scale)

@@ -165,7 +165,8 @@ in its own axes.
 Particle has Discontinuity inputs (**Happened**, **Kind**, **Distance**,
 **Offset**, **Delta Matrix**) that reach its Spawn and Update programs every
 frame as `discontinuity`, `discontinuityKind`, `discontinuityDistance`,
-`discontinuityOffset` and `discontinuityDeltaRow0`..`3`. An input you leave
+`discontinuityOffset` and `discontinuityDeltaMatrix` (a Matrix: move a point with
+`transformPoint(discontinuityDeltaMatrix, @Position)`). An input you leave
 unconnected takes Owner Discontinuity's own value when the program reads it;
 wire your own value to gate or change it (for example the far-jump gate).
 Update ages a particle before its program runs, so a particle born this step

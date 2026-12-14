@@ -167,7 +167,8 @@ Full rotation で、自分の軸での Offset を足せます。
 GPU Particle には不連続の入力（**Happened**、**Kind**、**Distance**、
 **Offset**、**Delta Matrix**）があり、毎フレーム Spawn と Update のプログラムに
 `discontinuity`、`discontinuityKind`、`discontinuityDistance`、
-`discontinuityOffset`、`discontinuityDeltaRow0`〜`3` として届きます。
+`discontinuityOffset`、`discontinuityDeltaMatrix`（行列。点は
+`transformPoint(discontinuityDeltaMatrix, @Position)` で動かします）として届きます。
 つないでいない入力は、プログラムが読んでいれば Owner Discontinuity の値に
 自動でつながります。判定を絞ったり値を変えたりしたいとき（遠くへの跳びの判定
 など）は自分の値をつなぎます。Update はプログラムの前にパーティクルの年齢を

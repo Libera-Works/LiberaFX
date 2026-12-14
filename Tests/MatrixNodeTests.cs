@@ -23,6 +23,7 @@ internal static class MatrixNodeTests
         VerifyAuthoring();
         VerifyCpuEmitterDeltaAuthoring();
         VerifyLowering(fixtureDirectory);
+        MatrixDecomposeParityTests.Run();
         VerifyParentInput(fixtureDirectory);
         VerifyDefaultsAndFailures(fixtureDirectory);
         VerifyPointOperations(fixtureDirectory);
