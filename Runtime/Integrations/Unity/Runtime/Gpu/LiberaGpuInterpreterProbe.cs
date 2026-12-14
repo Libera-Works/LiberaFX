@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
             ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,
-                volume = null, world = null, mappings = null, trace = null;
+                volume = null, world = null, mappings = null, trace = null, events = null;
             try
             {
                 var count = particles.Length;
@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
                 mappings = new ComputeBuffer(LiberaGpuParticleRuntime.FieldMappingRowCount, 16);
                 mappings.SetData(LiberaGpuParticleRuntime.NewFieldMappings());
                 trace = new ComputeBuffer(1, 4);
+                events = new ComputeBuffer(count * 2, 80); // #175: room for packets that record Event Points
                 var kernel = compute.FindKernel("Simulate");
                 compute.SetBuffer(kernel, "_Particles", particleBuffer);
                 compute.SetBuffer(kernel, "_CustomData", custom);
@@ -51,6 +52,7 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
                 compute.SetBuffer(kernel, "_Trace", trace);
+                compute.SetBuffer(kernel, "_Events", events);
                 for (var slot = 0; slot < LiberaGpuParticleRuntime.MaxTextureSlots; ++slot)
                 {
                     var texture = flowMaps != null && slot < flowMaps.Length ? flowMaps[slot] : null;
@@ -75,7 +77,7 @@ namespace LiberaFx.Unity
             finally
             {
                 particleBuffer?.Release(); custom?.Release(); registers?.Release(); instructions?.Release();
-                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release();
+                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release(); events?.Release();
                 UnityEngine.Object.DestroyImmediate(compute);
             }
         }

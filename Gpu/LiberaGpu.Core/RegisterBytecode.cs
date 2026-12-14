@@ -24,11 +24,11 @@ public enum GpuInstructionOpcode : uint
     SceneDepth = 55, SceneCollide = 56,
     // Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.
     PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
-    // #175: a = Float condition; records the particle into the Events buffer (header word 14).
-    EmitEvent = 60,
     // #182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale,
     // 3 valid, 4 quaternion), in the CPU Decompose Transform's port order.
-    DecomposeTransform = 66
+    DecomposeTransform = 66,
+    // #175: a = Float condition; records the particle into the Events buffer (header word 14).
+    EmitEvent = 69
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint

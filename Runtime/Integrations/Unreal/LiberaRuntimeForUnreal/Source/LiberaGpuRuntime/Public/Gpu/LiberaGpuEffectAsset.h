@@ -210,6 +210,8 @@ struct FLiberaGpuParticleFieldGather
 // Set is the index in its scope's Point Set table; the source is the particles (Topology = -1) or the publish-only
 // GetTopologyDraws()[Topology]. Points / Primitives are the region's capacities, Slots the elements the publish kernels
 // walk (the particle capacity or the topology's point buffer), RegionWords + ScratchWords the snapshot buffer's words.
+// Events (#175, docs/design/event-points.md §6): the event kinds of an Event Points publish (1 deaths | 2 Emit Event),
+// 0 for Particle Points; an events publish walks the system's Events buffer (Slots = 2 x capacity).
 USTRUCT()
 struct FLiberaGpuPointSetPublishDesc
 {
@@ -221,6 +223,7 @@ struct FLiberaGpuPointSetPublishDesc
     UPROPERTY() uint32 Slots = 0;
     UPROPERTY() uint32 RegionWords = 0;
     UPROPERTY() uint32 ScratchWords = 0;
+    UPROPERTY() uint32 Events = 0;
 };
 
 // #108 stage 1: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime

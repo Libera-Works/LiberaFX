@@ -299,7 +299,8 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         desc.Slots = publish.slots;
         desc.RegionWords = publish.regionWords;
         desc.ScratchWords = publish.scratchWords;
-        const auto slots = desc.Topology < 0 ? program.capacity
+        desc.Events = publish.events;
+        const auto slots = desc.Topology < 0 ? program.capacity * (desc.Events != 0 ? 2u : 1u)
             : newTopologyDraws.IsValidIndex(desc.Topology) && newTopologyDraws[desc.Topology].bPublishOnly
                 ? FMath::Max(newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)), 2u) : 0u;
         if (slots == 0 || slots != desc.Slots || desc.RegionWords == 0)

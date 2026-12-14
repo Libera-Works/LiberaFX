@@ -53,7 +53,7 @@ void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBuffer
     // Count (a chunk of 64 elements a thread), Scan (one thread over the chunks), Write: RDG puts the UAV barriers between.
     if (!fromTopology)
     {
-        const auto source = FUintVector4(Desc.Slots, Desc.Points, chunks, 0);
+        const auto source = FUintVector4(Desc.Slots, Desc.Points, chunks, Desc.Events);
         const auto pass = [&](auto shader, const TCHAR* name, FIntVector count)
         {
             auto parameters = graph.AllocParameters<FLiberaGpuPointSetParticlesParameters>();

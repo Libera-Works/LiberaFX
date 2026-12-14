@@ -984,7 +984,7 @@
     },
     {
       "module": "gpu-point-set-particles",
-      "moduleVersion": 2,
+      "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuPointSetParticles.usf",
       "bindings": [

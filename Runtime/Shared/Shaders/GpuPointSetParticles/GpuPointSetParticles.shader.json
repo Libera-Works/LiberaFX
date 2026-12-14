@@ -8,14 +8,14 @@
   // Scratch: chunk counts, then chunk offsets (Source.z words each).
   // #175 Event Points (Source.w = kinds, 1 deaths | 2 Emit Event): Particles is the system's Events buffer (2 x capacity
   // copies, Source.x of them: Emit Event copies, then deaths); a copy is live when its alive word is set and its half is
-  // a wanted kind. Write clears every copy it walked, so the next frame starts empty. publishEvents is the reference.
+  // a wanted kind. The simulation clears the Events buffer before its first step of a frame (after the snapshot read it).
   "schemaVersion": 1,
   "id": "gpu-point-set-particles",
-  "version": 2,
+  "version": 1,
   "prefix": "LiberaGpuPointSetParticles",
   "source": "GpuPointSetParticles.lsl",
   "resources": [
-    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaPointSetParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaPointSetParticle" },
     { "name": "Region", "kind": "rwBuffer", "type": "uint" },
     { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
   ],

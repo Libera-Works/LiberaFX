@@ -28,8 +28,9 @@
     // then the scope's Point Sets (point_set::packGpu, header word 26).
     { "name": "WorldFieldData", "kind": "buffer", "type": "uint" },
     // #175 GPU Event Points (docs/design/event-points.md §6): 2 x Capacity particle copies when header word 14
-    // (Instructions[3].z) is 1, else one unused element. [i] = slot i at its Emit Event (op 60), [Capacity + i] =
-    // slot i as it died; the copy's alive word is 1 until the Point Set publisher has written and cleared it.
+    // (Instructions[3].z) is 1, else one unused element. [i] = slot i at its Emit Event (op 69), [Capacity + i] =
+    // slot i as it died; a copy's alive word is 1. The runtime clears the buffer (zeros, or the ClearEvents kernel)
+    // before a frame's first step, after that frame's Point Set snapshot read it.
     { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
@@ -68,7 +69,9 @@
     { "name": "EmitterRows", "type": "float4", "arrayLength": 4 }
   ],
   "kernels": [
-    { "name": "Simulate", "threads": [64, 1, 1] }
+    { "name": "Simulate", "threads": [64, 1, 1] },
+    // #175: zeroes the 2 x Capacity Events copies before a frame's first step (engines without a buffer clear).
+    { "name": "ClearEvents", "threads": [64, 1, 1] }
   ],
   "profiles": {
     "compute": {

@@ -89,11 +89,12 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // Generated from the shader SDK modules GpuParticle (Simulate) and GpuRenderGraph (Render): the
 // same interpreter as every other engine. Bindings follow declaration order (gpu-particle:
 // 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields, 5 WorldFieldData,
-// 6 Trace, 7 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 8..11 FlowMap0..3; 3-5 and 7 are readonly; 128-byte
+// 6 Events (#175), 7 Trace, 8 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 9..12 FlowMap0..3; 3-5 and 8 are
+// readonly; 128-byte
 // push constants).
-inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticle;
+inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticleSimulate;
 inline constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
-constexpr auto kLbFlowMapBinding = 8;
+constexpr auto kLbFlowMapBinding = 9;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ViewProjection at 160 (#124, effect space), 176 bytes.

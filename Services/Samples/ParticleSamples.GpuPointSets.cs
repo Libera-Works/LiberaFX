@@ -62,12 +62,62 @@ public static partial class ParticleSamples
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
 
-        static GpuEditorState State(string id, int capacity, string spawnCode, string updateCode)
+        static GpuEditorState State(string id, int capacity, string spawnCode, string updateCode) => GpuPointSetState(id, capacity, spawnCode, updateCode);
+    }
+
+    public const string GpuEventSparks = "Sparks", GpuEventDeaths = "Spark deaths", GpuEventEmits = "Spark emits";
+
+    /// <summary>
+    /// #175 GPU Event Points (test fixture): 16 GPU sparks in a row (x = id × 0.25 − 2, y = 1) that each fire Emit Event
+    /// once they are older than 0.1 s and die at 0.2 + id × 0.01 s. "Spark deaths" (deaths) and "Spark emits" (Emit Event)
+    /// are their Event Points; GPU Copy moves particle i to the i-th death of the previous frame (y + 1), CPU Echo is born
+    /// from the deaths read back.
+    /// </summary>
+    public static GraphSnapshot GpuEventPointSources()
+    {
+        var root = new Builder();
+        root.System(false, 0, 30, 1, [1, .6, .2, 1], pointSet: GpuEventDeaths, pointSetDomain: "vertex", name: "Echo", size: .05);
+        var sparks = root.AddChild("GpuParticle", GpuEventSparks, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuPointSetState("sparks", 64, """
+                @Position = float3(particleId * 0.25 - 2, 1, 0);
+                @Velocity = float3(0, 0, 0);
+                @Lifetime = 0.2 + particleId * 0.01;
+                @Size = float2(0.1, 0.1);
+                @Color = float4(1, 0.5, 0.1, 1);
+                """, """
+                let fired = emitEvent(saturate((@Age - 0.1) * 1000));
+                @Velocity = float3(0, 0, 0);
+                """), GpuParticleEditorService.Json)));
+        root.SetParameter(sparks, TopologyLayer.ProducerParameter, "string", GpuEventSparks);
+        root.AddChild("GpuParticle", GpuPointSetCopy, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuPointSetState("copy", GpuPointSetParticles, """
+                @Position = float3(0, -5, 0);
+                @Velocity = float3(0, 0, 0);
+                @Lifetime = 1000;
+                @Size = float2(0.05, 0.05);
+                @Color = float4(1, 1, 1, 1);
+                """, $$"""
+                let at = pointSetSample("{{GpuEventDeaths}}:vertex", particleId);
+                let count = pointSetCount("{{GpuEventDeaths}}:points");
+                @Position = select(lessthan(particleId, count), pointSetRead("Position", at) + float3(0, 1, 0), @Position);
+                @Velocity = float3(0, 0, 0);
+                """), GpuParticleEditorService.Json)));
+        var attributes = new Builder();
+        foreach (var (name, kind) in new[] { (GpuEventDeaths, "death"), (GpuEventEmits, "emitted") })
         {
-            var spawn = GpuDsl.Compile(spawnCode, "spawn", KernelStage.Spawn);
-            var update = GpuDsl.Compile(updateCode, "update", KernelStage.Update);
-            var program = GpuSamples.CreateEmitter((uint)capacity) with { Id = id, InitialBurst = GpuPointSetParticles, SpawnRate = 0, Kernels = [spawn, update] };
-            return new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+            var events = attributes.Add(PointSetTable.EventsKind, name, ("system", "string", GpuEventSparks), ("events", "string", kind));
+            var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", name));
+            attributes.Wire(events, output, "model", "points");
         }
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
+        return root.Graph;
+    }
+
+    private static GpuEditorState GpuPointSetState(string id, int capacity, string spawnCode, string updateCode)
+    {
+        var spawn = GpuDsl.Compile(spawnCode, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile(updateCode, "update", KernelStage.Update);
+        var program = GpuSamples.CreateEmitter((uint)capacity) with { Id = id, InitialBurst = GpuPointSetParticles, SpawnRate = 0, Kernels = [spawn, update] };
+        return new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
     }
 }

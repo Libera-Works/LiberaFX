@@ -287,8 +287,9 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(3, packet));
     bindings.append(storageUniform(4, resourceOwner.volumeFields.is_valid() ? resourceOwner.volumeFields : standIns[0]));
     bindings.append(storageUniform(5, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[1]));
-    bindings.append(storageUniform(6, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
-    bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
+    bindings.append(storageUniform(6, resourceOwner.events));
+    bindings.append(storageUniform(7, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
+    bindings.append(storageUniform(8, resourceOwner.fieldMappingStorage));
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
@@ -409,6 +410,15 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (!resourceOwner.fieldMappingStorage.is_valid())
     {
         return fail(error, "Could not allocate field mappings", Result::NotReady);
+    }
+    // #175: the Event Points copies (cleared before every frame's first step), or one zeroed copy for binding 6.
+    resourceOwner.recordsEvents = std::any_of(emitter.pointSetPublishes.begin(), emitter.pointSetPublishes.end(),
+        [](const auto& publish) { return publish.events != 0; });
+    const auto eventBytes = (resourceOwner.recordsEvents ? emitter.capacity * 2u : 1u) * kLbParticleStride;
+    resourceOwner.events = device.storage_buffer_create(eventBytes);
+    if (!resourceOwner.events.is_valid() || device.buffer_clear(resourceOwner.events, 0, eventBytes) != OK)
+    {
+        return fail(error, "Could not allocate GPU Event Points", Result::InsufficientWork);
     }
     if (captureExecution)
     {

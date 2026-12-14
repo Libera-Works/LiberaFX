@@ -111,7 +111,7 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeGpuPointSetPublish
     {
-        public uint structSize, set, topology, points, primitives, slots, regionWords, scratchWords;
+        public uint structSize, set, topology, points, primitives, slots, regionWords, scratchWords, events;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -402,7 +402,7 @@ namespace LiberaFx.Unity
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(64);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(248);
-            Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(32); Check<NativeGpuFluid2DSettings>(572);
+            Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(304);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);

@@ -1024,6 +1024,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         // #140: Point Set snapshots of the previous frame, installed into the readers' uploaded World Field data.
         if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters))
             return fail(error, "Could not publish GPU Point Sets", Result::NotReady);
+        // #175: the snapshots read the Event Points the last frame recorded; this frame's steps start from none.
+        for (auto& emitter : impl_->emitters)
+        {
+            auto& resourceOwner = emitter.particleResources();
+            if (resourceOwner.recordsEvents &&
+                device.buffer_clear(resourceOwner.events, 0, emitter.capacity * 2u * kLbParticleStride) != OK)
+                return fail(error, "Could not clear GPU Event Points", Result::NotReady);
+        }
         const auto list = device.compute_list_begin();
         if (list < 0) {
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);

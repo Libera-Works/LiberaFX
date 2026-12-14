@@ -2,5 +2,6 @@
 #pragma once
 // The text of each constant is in LiberaGpuParticle.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
-extern const char* const kLbGpuParticle;
+extern const char* const kLbGpuParticleSimulate;
+extern const char* const kLbGpuParticleClearEvents;
 }

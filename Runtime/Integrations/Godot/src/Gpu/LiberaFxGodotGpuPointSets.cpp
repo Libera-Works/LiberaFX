@@ -203,7 +203,7 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
                 return fail(error, "A GPU Point Set names a topology this system does not build", Result::InvalidBinary);
             topology = &topologies[config.topology];
         }
-        const auto slots = topology ? topology->pointCapacity : emitter.capacity;
+        const auto slots = topology ? topology->pointCapacity : emitter.capacity * (config.events != 0 ? 2u : 1u);
         if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives) ||
             config.scratchWords != gpu_point_set::scratchWords(slots, topology ? slots : 0u))
             return fail(error, "A GPU Point Set's sizes do not match its source", Result::InvalidBinary);
@@ -231,7 +231,7 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
             }
             else
             {
-                bindings.append(gpu_runtime_detail::storageUniform(0, emitter.particles));
+                bindings.append(gpu_runtime_detail::storageUniform(0, config.events != 0 ? emitter.events : emitter.particles));
                 bindings.append(gpu_runtime_detail::storageUniform(1, snapshot->region));
                 bindings.append(gpu_runtime_detail::storageUniform(2, snapshot->scratch));
             }
@@ -251,7 +251,7 @@ auto recordPointSetSnapshot(RenderingDevice& device, const GpuPointSetPipelines&
     const auto& config = snapshot.config;
     const auto particles = config.particles();
     const auto chunks = gpu_point_set::chunks(config.slots);
-    const auto constants = particles ? push(config.slots, config.points, chunks, 0)
+    const auto constants = particles ? push(config.slots, config.points, chunks, config.events)
                                      : push(config.slots, config.points, config.primitives, chunks);
     const auto first = particles ? ParticleCount : TopologyCount;
     const auto list = device.compute_list_begin();

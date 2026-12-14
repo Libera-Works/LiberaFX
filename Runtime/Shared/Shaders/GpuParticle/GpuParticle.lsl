@@ -378,7 +378,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
         else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step).
-        else if (op == 60u)
+        else if (op == 69u)
         {
             if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p);
         }
@@ -406,4 +406,16 @@ void SimulateMain(uint3 id)
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     LiberaGpuRunParticle(id.x, tracing);
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
+}
+
+void ClearEventsMain(uint3 id)
+{
+    if (id.x >= LIBERA_CONST(Capacity) * 2u) return;
+    LiberaParticle p;
+    p.positionAge = float4(0.0, 0.0, 0.0, 0.0);
+    p.velocityLifetime = float4(0.0, 0.0, 0.0, 0.0);
+    p.color = float4(0.0, 0.0, 0.0, 0.0);
+    p.sizeRotation = float4(0.0, 0.0, 0.0, 0.0);
+    p.seedAlive = uint4(0u, 0u, 0u, 0u);
+    LIBERA_STORE(Events, id.x, p);
 }

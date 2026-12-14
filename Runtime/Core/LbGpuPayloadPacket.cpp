@@ -40,7 +40,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
     if ((op >= 38 && op <= 40) || op == 66) return 4;
     if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58) return 1;
     if (op == 59) return 0;
-    if (op == 60) return 1;
+    if (op == 69) return 1;
     if (op == 56) return 3;
     return op >= 7 ? 1u : 0u;
 }
@@ -85,8 +85,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
-        // Opcodes 0..43, 48 (Ease, #99), 52..60 (60 Emit Event, #175) and 66 (Decompose Transform, #182).
-        if ((op > 43 && op != 48 && (op < 52 || op > 60) && op != 66) || type > 6)
+        // Opcodes 0..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182) and 69 (Emit Event, #175).
+        if ((op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && op != 69) || type > 6)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
         const auto operands = arity(op, type);
@@ -249,7 +249,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             else
                 valid = aux < 64u && selector <= 1 && type == 0;
         }
-        else if (op == 60)
+        else if (op == 69)
             // #175 Emit Event: a Float condition; the result is unused (0).
             valid = aux == 0 && type == 0 && argType(0) == 0;
         else if (op == 55 || op == 56)

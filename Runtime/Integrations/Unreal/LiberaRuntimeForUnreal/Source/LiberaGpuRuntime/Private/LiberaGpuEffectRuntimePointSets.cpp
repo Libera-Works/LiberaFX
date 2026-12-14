@@ -5,22 +5,30 @@
 #include "LiberaGpuPointSetPublish.h"
 #include "RenderGraphUtils.h"
 
+bool FLiberaGpuState::RecordsEvents() const
+{
+    return PointSetPublishes.ContainsByPredicate([](const auto& publish) { return publish->Desc.Events != 0; });
+}
+
 void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,
     TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>& leases)
 {
     if (PointSetPublishes.IsEmpty() || PrivateSelection.load()) return;
-    // The particles as the last step left them; the topologies as the last step built them.
+    // The particles as the last step left them; the topologies as the last step built them; #175 the Event Points copies
+    // the last step recorded (the next step clears them).
     auto particles = FRDGBufferRef{};
+    auto events = FRDGBufferRef{};
     if (const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(ParticleResources); consumer && consumer->Owner->Particles)
     {
         particles = graph.RegisterExternalBuffer(consumer->Owner->Particles);
+        if (consumer->Owner->Events) events = graph.RegisterExternalBuffer(consumer->Owner->Events);
         leases.Add(consumer);
     }
     for (const auto& publish : PointSetPublishes)
     {
         const auto topology = publish->Desc.Topology;
-        publish->AddSnapshotPasses(graph, particles, Topologies.IsValidIndex(topology) ? &Topologies[topology] : nullptr,
-            *ProfileName, readBack);
+        publish->AddSnapshotPasses(graph, publish->Desc.Events != 0 ? events : particles,
+            Topologies.IsValidIndex(topology) ? &Topologies[topology] : nullptr, *ProfileName, readBack);
     }
 }
 
@@ -113,7 +121,9 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         const auto topologyIndex = publish->Desc.Topology;
         const auto* topology = state->Topologies.IsValidIndex(topologyIndex) ? &state->Topologies[topologyIndex] : nullptr;
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
-        if (!consumer || !consumer->Owner->Particles || (topologyIndex >= 0 && (!topology || !topology->bBuilt)))
+        const auto source = !consumer ? TRefCountPtr<FRDGPooledBuffer>{}
+            : publish->Desc.Events != 0 ? consumer->Owner->Events : consumer->Owner->Particles;
+        if (!source || (topologyIndex >= 0 && (!topology || !topology->bBuilt)))
         {
             report = TEXT("The source has no particles or no built topology yet.");
             return;
@@ -123,11 +133,11 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         FRHIGPUBufferReadback segmentReadback(TEXT("LiberaGpu.TestPointSetSegments"));
         FRHIGPUBufferReadback counterReadback(TEXT("LiberaGpu.TestPointSetCounters"));
         const auto regionBytes = publish->Desc.RegionWords * 4u;
-        const auto sourceBytes = topologyIndex < 0 ? uint32(state->Capacity) * 80u : publish->Desc.Slots * 48u;
+        const auto sourceBytes = topologyIndex < 0 ? publish->Desc.Slots * 80u : publish->Desc.Slots * 48u;
         const auto segmentBytes = topologyIndex < 0 ? 0u : publish->Desc.Slots * 4u;
         {
             FRDGBuilder graph(commandList);
-            auto particleBuffer = graph.RegisterExternalBuffer(consumer->Owner->Particles);
+            auto particleBuffer = graph.RegisterExternalBuffer(source);
             publish->AddSnapshotPasses(graph, particleBuffer, topology, *state->ProfileName, false);
             AddEnqueueCopyPass(graph, &regionReadback, publish->RegisterRegion(graph), regionBytes);
             if (topologyIndex < 0)

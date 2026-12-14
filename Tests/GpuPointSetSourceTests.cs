@@ -129,6 +129,61 @@ internal static class GpuPointSetSourceTests
             "Particle Points of GPU Swarm note the readback (64 points = 4.5 KB): " + particleCard.FieldReadbackSummary);
         Require(topologyCard.FieldReadbackSummary == text.Get("PointSet.Gpu.Lag"), "Topology Points of GPU Swarm note the GPU lag: " + topologyCard.FieldReadbackSummary);
         Console.WriteLine("GPU Point Set sources: compile, package, reserved regions, readback hand-off, reference regions and card notes passed.");
+        RunEvents();
+    }
+
+    // #175 GPU Event Points: the program publishes them from its Events buffer and its packets record events.
+    private static void RunEvents()
+    {
+        var graph = ParticleSamples.GpuEventPointSources();
+        var table = PointSetTable.Extract(graph);
+        var deaths = table.IndexOf(ParticleSamples.GpuEventDeaths);
+        var emits = table.IndexOf(ParticleSamples.GpuEventEmits);
+        Require(deaths >= 0 && emits >= 0 && table.Sets[deaths].Events == 1 && table.Sets[emits].Events == 2, "Event Points of GPU Sparks: deaths and Emit Event.");
+        var package = SpawnableGroupPackage.Compile(graph);
+        var json = JsonDocument.Parse(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms)).RootElement;
+        var sparks = FindProgram(json, "pointSetPublishes") ?? throw new InvalidOperationException("Sparks publishes no Point Sets.");
+        var publishes = sparks.GetProperty("pointSetPublishes").EnumerateArray().ToArray();
+        Require(publishes.Length == 2 && publishes.All(row => row.GetProperty("topology").GetInt32() == -1 && row.GetProperty("points").GetInt32() == 64) &&
+            publishes.Single(row => row.GetProperty("set").GetInt32() == deaths).GetProperty("events").GetInt32() == 1 &&
+            publishes.Single(row => row.GetProperty("set").GetInt32() == emits).GetProperty("events").GetInt32() == 2,
+            "Sparks publishes its deaths (events 1) and Emit Events (events 2), 64 points each: " + sparks.GetProperty("pointSetPublishes"));
+        foreach (var kernel in sparks.GetProperty("registerKernels").EnumerateArray())
+        {
+            var packet = Convert.FromBase64String(kernel.GetProperty("base64").GetString()!);
+            Require(BitConverter.ToUInt32(packet, 56) == 1, "Both Sparks packets record events (header word 14).");
+        }
+        var copy = FindProgram(json, "registerKernels", skip: 1)!.Value;
+        foreach (var kernel in copy.GetProperty("registerKernels").EnumerateArray())
+            Require(BitConverter.ToUInt32(Convert.FromBase64String(kernel.GetProperty("base64").GetString()!), 56) == 0, "Copy records no events.");
+        Require(sparks.GetProperty("registerKernels").EnumerateArray().Any(kernel =>
+            Convert.FromBase64String(kernel.GetProperty("base64").GetString()!) is var bytes &&
+            Enumerable.Range(1, bytes.Length / 64 - 1).Any(block => BitConverter.ToUInt32(bytes, block * 64) == 69)), "The Update packet runs Emit Event (op 69).");
+
+        // Core loads it (the packets and the publishes agree) and reserves the two regions.
+        var bytesOut = SpawnableGroupPackageBinary.Serialize(package);
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        Check(Export<Create>("libera_spawnable_host_create")(bytesOut, (ulong)bytesOut.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        Check(Export<Release>("libera_spawnable_host_release")(host));
+
+        // The running count of GPU events is not available on the CPU; this frame's points are.
+        Expect(() => PointSetCountBinding.Bind(WithEventCount(graph, "events"), table), "running count (Events) is not available on the CPU");
+        PointSetCountBinding.Bind(WithEventCount(graph, "points"), table);
+        Console.WriteLine("GPU Event Points: compile, packet flag, Core load and the CPU-only count passed.");
+    }
+
+    // A Point Set Count of Spark deaths (domain "events" or "points") next to the systems.
+    private static GraphSnapshot WithEventCount(GraphSnapshot graph, string domain)
+    {
+        var template = graph.Nodes.First(node => node.ChildGraph is null);
+        var count = template with
+        {
+            Id = Guid.NewGuid(), Name = "Count", Kind = new GraphNodeKind(PointSetCountBinding.Kind), ChildGraph = null,
+            Parameters = [new NodeParameterSnapshot("pointSet", "string", JsonSerializer.SerializeToElement(ParticleSamples.GpuEventDeaths)),
+                new NodeParameterSnapshot("domain", "string", JsonSerializer.SerializeToElement(domain))]
+        };
+        return graph with { Nodes = [.. graph.Nodes, count] };
     }
 
     public static void WriteFixture(string directory)

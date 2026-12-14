@@ -214,6 +214,26 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         volumeFields = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 2), TEXT("LiberaGpu.NoVolumeFields"));
         AddClearUAVPass(graph, graph.CreateUAV(volumeFields), 0u);
     }
+    // #175 GPU Event Points: the copies the last frame recorded were read by this frame's snapshot (recorded before the
+    // systems step), so the frame's first step starts from a cleared buffer; a cleared stand-in without events.
+    auto events = FRDGBufferRef{};
+    if (RecordsEvents())
+    {
+        if (!resourceOwner->Events)
+        {
+            events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, uint32(Capacity) * 2u), TEXT("LiberaGpu.Events"));
+            resourceOwner->Events = graph.ConvertToExternalBuffer(events);
+        }
+        else
+        {
+            events = graph.RegisterExternalBuffer(resourceOwner->Events);
+        }
+    }
+    else
+    {
+        events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, 1), TEXT("LiberaGpu.NoEvents"));
+    }
+    AddClearUAVPass(graph, graph.CreateUAV(events), 0u);
     // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step).
     const auto constraintScratch = Constraints.bEnabled ? CreateLiberaGpuConstraintScratch(graph, uint32(Capacity)) : FRDGBufferRef{};
     const auto spawnTotal = Constraints.bEnabled
@@ -242,6 +262,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuCustomData = graph.CreateUAV(customData);
             parameters->LiberaGpuRegisters = graph.CreateUAV(registers);
             parameters->LiberaGpuInstructions = graph.CreateSRV(program);
+            parameters->LiberaGpuEvents = graph.CreateUAV(events);
             parameters->LiberaGpuTrace = graph.CreateUAV(traceBuffer);
             parameters->LiberaGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
             parameters->LiberaGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 4 ? executionTrace->Desc.NumElements / 2 : 0;

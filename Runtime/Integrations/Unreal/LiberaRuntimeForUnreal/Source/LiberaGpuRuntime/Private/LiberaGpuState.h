@@ -192,6 +192,8 @@ struct FLiberaGpuParticleResources
     TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
     TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
+    // #175: the GPU Event Points copies (2 x capacity) when a publish of the program has events.
+    TRefCountPtr<FRDGPooledBuffer> Events;
     TRefCountPtr<FRDGPooledBuffer> IdentityIds, ExpectedBirths, ParticleReceipt, FrameSelector;
     // Shared immutable input refs, retained even if recording later aborts.
     TArray<TRefCountPtr<FRDGPooledBuffer>> RecordedPrograms;
@@ -345,6 +347,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<TUniquePtr<FLiberaGpuParticleFieldReadback>> ParticleFields;
     // #140: the Point Sets this program publishes (pointSetPublishes, in order); shared with the readers of its scope.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetPublishes;
+    // #175: a publish has Event Points, so the packets record events into the Events buffer.
+    bool RecordsEvents() const;
     // #140 render thread: records every publish's snapshot from the particles of the last step and the topologies it
     // built; the particle lease is kept in `leases` until the graph executes.
     void AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,

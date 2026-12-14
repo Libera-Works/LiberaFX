@@ -7,11 +7,12 @@ namespace LiberaFx.Unity
     // GpuProgramDelivery.pointSetPublishes (#140, docs/design/gpu-point-set-sources.md §3), read and checked by Core
     // (libera_gpu_payload_point_set_publish): set = the Point Set's index in the scope table, topology = the
     // publish-only topologyDraws entry (0xffffffff: the particles), points / primitives = the region's capacities,
-    // slots = the elements the kernels walk, regionWords / scratchWords = the snapshot's sizes.
+    // slots = the elements the kernels walk, regionWords / scratchWords = the snapshot's sizes. #175 events = the Event
+    // Points kinds (1 deaths | 2 Emit Event): the kernels walk the system's Events buffer (slots = 2 x capacity).
     internal sealed class LiberaGpuPointSetPublishPayload
     {
         internal const uint NoTopology = 0xffffffffu;
-        public uint set, topology, points, primitives, slots, regionWords, scratchWords;
+        public uint set, topology, points, primitives, slots, regionWords, scratchWords, events;
 
         internal bool IsTopology => topology != NoTopology;
 
@@ -22,7 +23,7 @@ namespace LiberaFx.Unity
             return new LiberaGpuPointSetPublishPayload
             {
                 set = value.set, topology = value.topology, points = value.points, primitives = value.primitives,
-                slots = value.slots, regionWords = value.regionWords, scratchWords = value.scratchWords
+                slots = value.slots, regionWords = value.regionWords, scratchWords = value.scratchWords, events = value.events
             };
         }
     }
@@ -83,12 +84,13 @@ namespace LiberaFx.Unity
 
         static int Chunks(uint elements) => (int)((elements + 63) / 64);
 
-        /// <summary>GpuPointSetParticles over the system's particle buffer (80-byte particles, slots of them).</summary>
+        /// <summary>GpuPointSetParticles over the system's particle buffer (80-byte particles, slots of them), or for Event
+        /// Points over its Events buffer (2 x capacity copies).</summary>
         internal void SnapshotParticles(ComputeBuffer particles)
         {
             if (disposed || particles == null || particles.count < payload.slots) return;
             var chunks = Chunks(payload.slots);
-            publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, chunks, 0);
+            publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, chunks, (int)payload.events);
             foreach (var kernel in new[] { countKernel, scanKernel, writeKernel })
             {
                 publish.SetBuffer(kernel, ParticlesId, particles);

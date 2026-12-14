@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace LiberaFx.Unity
 {
@@ -8,6 +9,9 @@ namespace LiberaFx.Unity
     {
         internal const int WorldFieldGpuWrittenWord = 27; // world_field::pack header: first GPU-written word (0 = none)
         LiberaGpuPointSetPublish[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublish>();
+        // #175 GPU Event Points: 2 x capacity copies the steps record (Emit Event, then deaths) when a publish has events.
+        ComputeBuffer events;
+        int clearEventsKernel = -1;
 
         /// <summary>The program's validated pointSetPublishes entries (null or empty: publishes none).</summary>
         internal void ConfigurePointSetPublishes(LiberaGpuPointSetPublishPayload[] publishes)
@@ -23,7 +27,7 @@ namespace LiberaFx.Unity
                     var publish = publishes[index];
                     if (publish.IsTopology && (publish.topology >= topologies.Count || !topologies[(int)publish.topology].PublishOnly))
                         throw new InvalidOperationException("A GPU Topology Points source names no publish-only topology draw.");
-                    if (!publish.IsTopology && publish.slots != (uint)program.capacity)
+                    if (!publish.IsTopology && publish.slots != (uint)program.capacity * (publish.events != 0 ? 2u : 1u))
                         throw new InvalidOperationException("A GPU Particle Points source does not walk the system's capacity.");
                     created[index] = new LiberaGpuPointSetPublish(publish);
                 }
@@ -34,6 +38,12 @@ namespace LiberaFx.Unity
                 throw;
             }
             pointSetPublishes = created;
+            if (Array.Exists(publishes, publish => publish.events != 0))
+            {
+                events = new ComputeBuffer(program.capacity * 2, 80);
+                events.SetData(new byte[program.capacity * 2 * 80]);
+                clearEventsKernel = simulate.FindKernel("ClearEvents");
+            }
         }
 
         internal int PointSetPublishCount => pointSetPublishes.Length;
@@ -52,10 +62,21 @@ namespace LiberaFx.Unity
                 else
                 {
                     resources.MarkSubmitted();
-                    publish.SnapshotParticles(resources.particles);
+                    publish.SnapshotParticles(publish.Payload.events != 0 ? events : resources.particles);
                 }
             }
+            // #175: the snapshots read what the last frame recorded; this frame's steps start from no events.
+            if (events != null)
+            {
+                simulate.SetBuffer(clearEventsKernel, EventsId, events);
+                simulate.SetInt(CapacityId, program.capacity);
+                simulate.Dispatch(clearEventsKernel, (program.capacity * 2 + 63) / 64, 1, 1);
+            }
         }
+
+        // The Events buffer the simulation binds: the system's copies (packets that record events index 2 x capacity of
+        // them, traced steps too), or the one-copy stand-in.
+        ComputeBuffer EventsBinding => events ?? eventsStandIn;
 
         /// <summary>Copies a snapshot into this system's World Field data (after its upload, before it steps).</summary>
         internal void InstallPointSet(LiberaGpuPointSetPublish publish)
@@ -68,6 +89,8 @@ namespace LiberaFx.Unity
         {
             foreach (var publish in pointSetPublishes) publish.Dispose();
             pointSetPublishes = Array.Empty<LiberaGpuPointSetPublish>();
+            events?.Release();
+            events = null;
         }
     }
 }

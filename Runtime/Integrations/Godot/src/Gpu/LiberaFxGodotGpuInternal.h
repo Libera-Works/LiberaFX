@@ -270,6 +270,8 @@ struct EmitterResources {
         swap(fieldReadback, other.fieldReadback);
         swap(particleGathers, other.particleGathers);
         swap(pointSetSnapshots, other.pointSetSnapshots);
+        swap(events, other.events);
+        swap(recordsEvents, other.recordsEvents);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
@@ -296,6 +298,9 @@ struct EmitterResources {
     GpuParticleSortResources particleSort;
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;
+    // #175 GPU Event Points (binding 6): 2 x capacity copies when a publish has events, else one zeroed copy.
+    godot::RID events;
+    bool recordsEvents = false;
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on
     // the main thread and uploaded before simulation into a buffer that grows (rebinding the kernels).
     godot::RID worldFields;

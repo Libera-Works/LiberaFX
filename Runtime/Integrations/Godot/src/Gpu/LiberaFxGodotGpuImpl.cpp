@@ -130,6 +130,11 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.fieldMappingStorage);
             emitter.fieldMappingStorage = RID{};
         }
+        if (emitter.events.is_valid())
+        {
+            device->free_rid(emitter.events);
+            emitter.events = RID{};
+        }
         if (emitter.worldFields.is_valid())
         {
             device->free_rid(emitter.worldFields);

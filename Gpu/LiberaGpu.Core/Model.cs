@@ -37,9 +37,6 @@ public enum GpuOp
     // PointSetRead: input Location; ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color, 6 Binormal, 7 Scale).
     // PointSetCount: no input; ComponentIndex 0 points, 1 triangles.
     PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
-    // #175 Emit Event: input condition; when it is > 0.5 the particle as it is now (the step's start, after aging, as
-    // on the CPU) becomes a GPU Event Points event. The result is 0 and unused.
-    EmitEvent = 60,
     // Particle Goal (#99, docs/design/particle-goal.md): authoring ops lowered to existing math before packets
     // (GpuGoalLowering), so no interpreter opcode exists for them.
     // Spring: inputs position, velocity, target (Float3), stiffness, damping ratio; the Float3 acceleration.
@@ -66,7 +63,10 @@ public enum GpuOp
     DecomposeTransform = 66,
     // Transform Point / Direction (#182): inputs Matrix, Float3; the Float3 rows · (v, 1) / (v, 0), as on the CPU.
     // Lowered to Dot and Compose before packets, so no interpreter opcode exists for them.
-    TransformPoint = 67, TransformDirection = 68
+    TransformPoint = 67, TransformDirection = 68,
+    // #175 Emit Event (interpreter opcode 69): input condition; when it is > 0.5 the particle as it is now (the step's
+    // start, after aging, as on the CPU) becomes a GPU Event Points event. The result is 0 and unused.
+    EmitEvent = 69
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
@@ -236,8 +236,10 @@ public sealed record GpuDiagnostic(string Code, string Message, string? KernelId
 public sealed class GpuValidationException : Exception
 {
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; }
-    public GpuValidationException(IEnumerable<GpuDiagnostic> diagnostics) : base("GPU program validation failed.")
-        => Diagnostics = Array.AsReadOnly(diagnostics.ToArray());
+    public GpuValidationException(IEnumerable<GpuDiagnostic> diagnostics) : this(diagnostics.ToArray()) { }
+    private GpuValidationException(GpuDiagnostic[] diagnostics)
+        : base("GPU program validation failed" + (diagnostics.Length == 0 ? "." : ": " + string.Join("; ", diagnostics.Take(3).Select(d => $"{d.Code}: {d.Message}"))))
+        => Diagnostics = Array.AsReadOnly(diagnostics);
 }
 public sealed record GpuLimits
 {

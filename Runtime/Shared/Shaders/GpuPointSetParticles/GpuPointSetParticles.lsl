@@ -85,17 +85,10 @@ void WriteMain(uint3 id)
     uint written = LIBERA_LOAD(Scratch, source.z + chunk);
     uint end = min(source.x, (chunk + 1u) * 64u);
     uint points = source.y;
-    LIBERA_LOOP for (uint slot = chunk * 64u; slot < end; ++slot)
+    LIBERA_LOOP for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
         LiberaPointSetParticle p = LIBERA_LOAD(Particles, slot);
-        if (source.w != 0u && p.seedAlive.y != 0u)
-        {
-            // Events are published once: clear the copy (written or dropped by the cap).
-            LiberaPointSetParticle cleared = p;
-            cleared.seedAlive.y = 0u;
-            LIBERA_STORE(Particles, slot, cleared);
-        }
-        if (written >= points || !LiberaPointSetParticleTaken(p, slot, source)) continue;
+        if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         float3 velocity = p.velocityLifetime.xyz;
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         float3 normal = speed > 0.0 ? velocity / speed : float3(0.0, 1.0, 0.0);
