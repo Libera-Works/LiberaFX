@@ -587,6 +587,9 @@ public static partial class TopologyLayerTests
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web))));
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Without(web, webDraw.Id)))));
+        // #183: Point Set → Point Order (closed) → four Direct Ribbons, no particle system (DirectPointSetRings).
+        File.WriteAllBytes(Path.Combine(directory, "point-set-rings.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName))));
     }
 
     // The graph without one node and its wires.

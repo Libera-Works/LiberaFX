@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 386 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 388 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,11 +65,11 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (11)](#family-group-point-sets)
+  - [Point Set (12)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
-  - [Topology (12)](#family-group-topology)
+  - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
 
 <span id="category-control"></span>
@@ -4341,6 +4341,27 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - スケルタルメッシュ アセット `mesh` (`string`): `""`
 
+<span id="node-pointsetsort"></span>
+#### Sort Points
+
+`PointSetSort` — 点の順番を決め、ストリップに分けます。順番どおりにつなぐトポロジー（Point Order）で使います。並べ方: ソースが作った順のまま、軸に沿って、Center を通る軸のまわりの角度（軸の先から見て反時計回り）、Center からの距離、アトリビュートの値。同じ値の点は元の順を保ちます。ストリップ分け: 1 本、並べた点を Parts 等分、アトリビュートのチャンネルを Strip step で丸めた値ごとに 1 本（たとえば Disk の UV0.y で、輪 1 つずつ）。点そのものがセット内で並び替わるので、ほかの読み手（Index 指定や GPU パーティクル）も新しい順で読みます。スプラインはもともと曲線に沿った順なので並べ替えできません。例: Procedural Model（Disk）→ Sort Points（軸のまわりの角度・Y）→ Point Set Output とし、World Topology の Point Order で縁を輪につなぎます。
+
+- **入力:** ソース `value`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - 並べ方 `sortBy` (`string`): `"angle"`
+  - 軸 `axis` (`string`): `"y"`
+  - 中心 `center` (`vector3`): `[0, 0, 0]`
+  - アトリビュート `attribute` (`string`): `"UV0"`
+  - チャンネル `lane` (`string`): `"x"`
+  - 降順 `descending` (`bool`): `false`
+  - ストリップ分け `strips` (`string`): `"one"`
+  - 分割数 `parts` (`int`): `2`
+  - ストリップのアトリビュート `stripAttribute` (`string`): `"UV0"`
+  - ストリップのチャンネル `stripLane` (`string`): `"y"`
+  - ストリップの刻み `stripStep` (`float`): `0.1`
+
 <span id="node-pointsettopology"></span>
 #### Topology Points
 
@@ -4608,6 +4629,20 @@ title: 標準ノード図鑑
 - **使える場所:** Topology
 - **設定と既定値:**
   - Topology 名 `name` (`string`): `"Trail"`
+
+<span id="node-topologypointorder"></span>
+#### 点の順
+
+`TopologyPointOrder` — Point Set の点を、セット自身の順番どおりにつなぎます（順番は Attribute Graph の Sort Points で決めます）。Sort Points が分けたストリップごとに 1 本になります。前の点と同じ位置にある点（輪の継ぎ目）は 1 回だけつなぎます。Point Set のソース専用です（パーティクルは生まれた順の Chain を使います）。セットが変わらない間、トポロジーは一度だけ作られます。Direct Ribbon Renderer で描き、Direct Draw の Matrix で動かします。「閉じる」をオンにすると、各ストリップが輪になります。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
+- **設定と既定値:**
+  - 閉じる `closed` (`bool`): `false`
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+  - なめらかさ `smoothing` (`int`): `1`
 
 <span id="node-topologypropagation"></span>
 #### 伝搬

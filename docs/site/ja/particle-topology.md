@@ -48,6 +48,7 @@ Effect Graph に[Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Dr
 | **最短経路** | いちばん古いパーティクルから近傍のつながりをたどり、届くパーティクルまでの最短経路を描きます。**到達距離**（0 で無制限）で範囲を、**距離の測り方** で長さか段数かを、**距離で薄くする** で遠い端の明るさを決めます。 | 枝分かれする稲妻、広がるひび |
 | **伝搬** | パーティクルの色を近傍へ 1〜4 **回** 広げ（平均・最大・最小・合計を **混ぜる量** で混ぜる）、広がった色で近傍のつながりを描きます。 | 群れの中を伝わる光 |
 | **生成順** | 生きているパーティクルを生まれた順につなぎ、古い方を赤、新しい方を青で描きます。 | 生成順の確認 |
+| **点の順** | [Point Set](point-sets.md) の点を、セット自身の順番どおりにつなぎます。[Sort Points](point-sets.md#sort-points) が分けたストリップごとに 1 本です。前の点と同じ位置にある点（円の継ぎ目）は 1 回だけつなぎます。**閉じる** をオンにすると各ストリップが輪になります。Point Set のソース専用です。 | 形の輪郭、輪、らせん（[パーティクルなしで輪を描く](point-sets.md#rings-without-particles)） |
 
 つなぎ方を組み合わせるノードもあります。
 
@@ -60,9 +61,9 @@ Effect Graph に[Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Dr
 
 多くのつなぎ方には **尾の幅** と **尾の不透明度**（1 で一定のまま）があり、詳細設定に **なめらかさ**（1 でオフ、最大 16）があります。
 
-トポロジーの線は閉じていない帯です。円に沿ったチェーンも、最初のパーティクルの 1 つ手前で終わります。輪にするには、そのトポロジーを描く Ribbon レンダラーの **ループ** をオンにします。点が 3 個以上の帯は、それぞれ最後の点が最初の点につながります（[輪にする](ribbon-renderer.md#loop)）。なめらかさもつなぎ目まで丸めます。除去や「これより離れたら切る」で切れた帯は閉じません。
+トポロジーの線は閉じていない帯です。円に沿ったチェーンも、最初のパーティクルの 1 つ手前で終わります。**点の順** には専用の **閉じる** があり、それを描くすべてのレンダラーで輪になります。ほかのつなぎ方では、そのトポロジーを描く Ribbon レンダラーの **ループ** をオンにします。点が 3 個以上の帯は、それぞれ最後の点が最初の点につながります（[輪にする](ribbon-renderer.md#loop)）。なめらかさもつなぎ目まで丸めます。除去や「これより離れたら切る」で切れた帯は閉じません。
 
-すべてのつなぎ方が、CPU パーティクル、World Field が覚えたもの、[Point Set](point-sets.md)、GPU パーティクルで動きます。制限は次のとおりです。
+点の順以外のすべてのつなぎ方が、CPU パーティクル、World Field が覚えたもの、[Point Set](point-sets.md)、GPU パーティクルで動きます。点の順は Point Set 専用です（パーティクルの生まれた順はチェーンを使います）。制限は次のとおりです。
 
 * パーティクルの Topology が扱えるのは、容量 1〜65,536 のシステムです。
 * GPU で近傍・最短経路・伝搬・カスタムトポロジーを使うパーティクルの容量は 8192 までで、最短経路は始点から 32 本先までのパーティクルをつなぎます。
@@ -101,9 +102,9 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 | その **ソース名** を持つ **リボン点リスト** / **リボン点履歴** | すでに線なので、ソースを Topology の出力に直接つなぎます（つなぎ方も除去も入れません）。 |
 | その **ソース名** を持つ CPU / GPU パーティクル | 間につなぎ方が必要です。パーティクルシステムは、その ◆ 名前を描くリボンレンダラーと同じグラフに置きます。 |
 | その名前の [World Field](fields.md) | Field の **入ったものを覚える** をオンにし、間につなぎ方を入れます。リボンレンダラーの隣に CPU パーティクルシステムが必要です（Field は CPU パーティクルと一緒に動くため）。 |
-| その名前の [Point Set](point-sets.md) | 間につなぎ方が必要です。Field と Point Set が同じ名前のときは、どちらかの名前を変えます。 |
+| その名前の [Point Set](point-sets.md) | 間につなぎ方が必要です。Field と Point Set が同じ名前のときは、どちらかの名前を変えます。パーティクルシステムは要りません。Direct Ribbon Renderer だけで描けます。セットが変わらない間、トポロジーは一度だけ作られます。つなぎ方はセット自身の空間で動き、Direct Draw の **Draw Matrix** が毎フレーム結果を動かし・回し・拡大縮小するので、複数の Direct Ribbon で同じ ◆ 名前を別の場所に描けます。ファイルの概要では、World Topology のソースが読む Point Set の名前が Attribute Graph カードからの矢印に出ます。 |
 
-同梱サンプルの `CpuTopologyRibbons.lfxproj`（パーティクル）、`CpuPointSetFieldTopology.lfxproj`（覚える Field）、`CpuPointSetTopology.lfxproj`（Point Set）で、それぞれのソースを確かめられます。Attribute Graph の **Topology Points** を使うと、◆ トポロジーを Point Set に戻せます。[Point Set](point-sets.md) を参照してください。
+同梱サンプルの `CpuTopologyRibbons.lfxproj`（パーティクル）、`CpuPointSetFieldTopology.lfxproj`（覚える Field）、`CpuPointSetTopology.lfxproj`（Point Set）、`DirectPointSetRings.lfxproj`（点の順の Point Set、パーティクルなし）で、それぞれのソースを確かめられます。概要の World Topology カードには、自分の Topology Graph を持つパーティクルシステムも並びます。Attribute Graph の **Topology Points** を使うと、◆ トポロジーを Point Set に戻せます。[Point Set](point-sets.md) を参照してください。
 
 ## 古い下書き
 

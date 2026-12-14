@@ -24,7 +24,9 @@ namespace LiberaFx.Unity.Editor
             // #92: the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon renderer's own.
             "chain-placed",
             // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
-            "point-set-topology-plain", "point-set-topology" };
+            "point-set-topology-plain", "point-set-topology",
+            // #183: a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
+            "point-set-rings" };
         static LiberaFxSpawnableComponent[] effects;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "topology-ribbon-verification.txt");
@@ -97,6 +99,7 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[9] > uploaded[2] && uploaded[9] > uploaded[5], "The Merge draws both branches: " + report);
                 Require(uploaded[10] == uploaded[2], "Placement moves the Chain, not its shape: " + report);
                 Require(uploaded[12] > uploaded[11], "The Point Set topology draws geometry: " + report);
+                Require(uploaded[13] > 0, "The Point Set rings draw without a particle system: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon renderer\n");
                 Finish(null);
             }

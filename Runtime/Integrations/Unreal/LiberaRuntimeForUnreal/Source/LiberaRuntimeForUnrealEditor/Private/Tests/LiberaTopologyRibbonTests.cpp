@@ -65,7 +65,9 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain"), TEXT("spatial"), TEXT("shortest-path"),
                             TEXT("propagation"), TEXT("sequential"), TEXT("merged"), TEXT("chain-placed"),
                             // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
-                            TEXT("point-set-topology-plain"), TEXT("point-set-topology")};
+                            TEXT("point-set-topology-plain"), TEXT("point-set-topology"),
+                            // #183: a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
+                            TEXT("point-set-rings")};
     constexpr auto count = static_cast<int32>(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -127,13 +129,14 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         int32 logical = 0, primitives = 0, opaque = 0, batches = 0, live = 0, capacity = 0;
         effects[i]->GetNativeRenderSubmissionStats(logical, primitives, opaque, batches, live, capacity, bytes[i]);
         AddInfo(FString::Printf(TEXT("%s: primitives=%d live=%d bytes=%llu"), names[i], primitives, live, bytes[i]));
-        TestTrue(FString::Printf(TEXT("%s has live particles"), names[i]), live > 2);
+        if (i != count - 1) TestTrue(FString::Printf(TEXT("%s has live particles"), names[i]), live > 2);
     }
     TestTrue(TEXT("The Trail ribbon submits geometry"), bytes[1] > bytes[0]);
     TestTrue(TEXT("The Chain ribbon submits geometry"), bytes[2] > bytes[0]);
     for (auto i = 3; i < 9; ++i)
         TestTrue(FString::Printf(TEXT("The %s ribbon submits geometry"), names[i]), bytes[i] > bytes[0]);
     TestTrue(TEXT("The Point Set topology submits geometry"), bytes[10] > bytes[9]);
+    TestTrue(TEXT("The Point Set rings submit geometry without a particle system"), bytes[11] > 0);
     // The Merge draws a Spatial and a Chain: more than the Chain alone.
     TestTrue(TEXT("The merged ribbon submits both branches"), bytes[7] > bytes[2] && bytes[7] > bytes[3]);
     // Placement moves the strips, not their shape: the placed Chain submits as much as the Chain.

@@ -146,7 +146,35 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 * `CpuPointSetField.lfxproj`：Attribute → Field。火花が球の殻を通る間だけ光ります。
 * `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
+* `DirectPointSetRings.lfxproj`：Attribute → Topology → Direct Ribbon、パーティクルなし（[パーティクルなしで輪を描く](#rings-without-particles)）。
 * `CpuEventFireworks.lfxproj`、`CpuEventRainSplash.lfxproj`：**イベントの点**（Event Points）。消えたりイベントを発行したりしたパーティクルから、別のパーティクルを出します（[イベントを点にする](#event-points)）。
+
+## パーティクルなしで輪を描く {#rings-without-particles}
+
+Point Set はそのまま描けます。**Attribute Graph → World Topology → Direct Ribbon** で、パーティクルシステムは要りません。`Assets/Samples/DirectPointSetRings.lfxproj` を開きます。
+
+1. **Attribute Graph：** プロシージャルの **Disk** → **Sort Points**（Y 軸まわりの角度で並べ、UV0.y で輪ごとにストリップを分ける）→ Point Set **Disk**。
+2. **World Topology：** ソース名 **Disk** の **ソース** → **閉じる** をオンにした **点の順** → **◆ Rim**。
+3. **Effect Graph：** 4 つの Direct Draw。それぞれの **Direct Ribbon Renderer** が **◆ Rim** を描きます。各 Draw Matrix が輪の大きさ・傾き・回転（Effect Time × 毎秒の角度）を決めます。
+
+Point Set が変わらない間、輪は一度だけ作られ、動くのは行列だけです。Disk の中心は 1 点にまとまり、何も描きません。このエフェクトは **アイドル時に自動終了** がオフなので（Direct Draw だけのエフェクトは、オンだとすぐに終わります）、ゲームが止めるまで輪は回り続けます。
+
+### 形の点の順番
+
+プロシージャルの形は、決まった順番で行ごとに点を出します。**Disk** と **Ring** では 1 行が 1 つの半径の円で、角度 0（+X）から +Z の向きに進み、行の最後の点は最初の点と同じ位置です（継ぎ目）。行は内側から外側へ並び、UV0.y はその行の位置（内側 0、外側 1）です。スプラインは曲線に沿って点を出します。点の順はこの順番どおりにつなぐので、行を別々の線にしたいときは Sort Points で分けます。
+
+### Sort Points {#sort-points}
+
+**Sort Points**（Attribute Graph）は Point Set の点の順番を変え、ストリップに分けることもできます。形（またはアトリビュートのカード）の後、Point Set Output の前に置きます。Point Set 1 つにつき 1 枚です。
+
+| 設定 | すること |
+| --- | --- |
+| **並べ方** | **元の順のまま**、**軸に沿って**（X・Y・Z に沿った位置）、**中心** を通る **軸のまわりの角度**（軸の先から見て反時計回り。次の軸から始まり、Y 軸まわりなら +Z から）、**中心からの距離**、**アトリビュートの値**（1 チャンネル）。 |
+| **軸**、**中心** | 軸に沿って・角度で使う軸、角度・距離で使う中心。 |
+| **降順** | 大きい順。同じ値の点は元の順番のままです。 |
+| **ストリップ分け** | **1 本**、**等分**（**分割数**、並べた点を 2〜65,536 等分）、**アトリビュートの値ごと**（**ストリップのアトリビュート** / **ストリップのチャンネル** を **ストリップの刻み** で丸めた値ごとに 1 本）。点は各ストリップの中で並べられます。 |
+
+点の順は、ストリップごとに 1 本の線を描きます。Sort Points はセットを作るときに一度だけ行う CPU の処理です。曲線（点がもう曲線に沿って並んでいる）と GPU パーティクルのソースには使えません。
 
 ## イベントを点にする：死亡とイベントの発行 {#event-points}
 

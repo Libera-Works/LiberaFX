@@ -5,7 +5,8 @@ extends SceneTree
 # the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
 # copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
-# point-set-topology/point-set-topology-plain .lfxp next to this script.
+# point-set-topology/point-set-topology-plain/point-set-rings .lfxp next to this script.
+# point-set-rings (#183): a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
 # chain-placed (#92): the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon renderer's own.
 
 
@@ -29,7 +30,7 @@ func run() -> void:
 	# 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
 	# 11, 12 (#103): a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
 	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed",
-			"point-set-topology-plain", "point-set-topology"]
+			"point-set-topology-plain", "point-set-topology", "point-set-rings"]
 	var players: Array = []
 	for name: String in names:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
@@ -52,7 +53,7 @@ func run() -> void:
 		print("OBS: ", names[i], " ribbon_vertices=", stats.get("ribbon_vertices", -1),
 				" updates=", stats.get("ribbon_surface_updates", -1),
 				" cpu_records=", stats.get("cpu_particle_active_records", -1))
-		if not check(stats.get("cpu_particle_active_records", 0) > 2, names[i] + " has live particles"):
+		if names[i] != "point-set-rings" and not check(stats.get("cpu_particle_active_records", 0) > 2, names[i] + " has live particles"):
 			return
 		vertices.append(stats.get("ribbon_vertices", 0))
 	if not check(vertices[0] == 0 and vertices[3] == 0, "Effects without Ribbon renderer draw no ribbon"):
@@ -71,6 +72,8 @@ func run() -> void:
 	if not check(vertices[10] == vertices[2], "Placement moves the Chain, not its shape"):
 		return
 	if not check(vertices[11] == 0 and vertices[12] > 0, "The Point Set topology draws geometry"):
+		return
+	if not check(vertices[13] > 0, "The Point Set rings draw without a particle system"):
 		return
 	for player in players:
 		player.stop()

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 386 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 388 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,11 +65,11 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (11)](#family-group-point-sets)
+  - [Point Sets (12)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
-  - [Topology (12)](#family-group-topology)
+  - [Topology (13)](#family-group-topology)
 - [Standard Group Modules (44)](#standard-modules)
 
 <span id="category-control"></span>
@@ -4341,6 +4341,27 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Skeletal mesh asset `mesh` (`string`): `""`
 
+<span id="node-pointsetsort"></span>
+#### Sort Points
+
+`PointSetSort` — Sets the order of the points, and splits them into strips, for a topology that joins them in order (Point Order). Sort by: keep the order the source made, along an axis, the angle around an axis through Center (counter-clockwise seen from the axis tip), the distance from Center, or an attribute value. Equal values keep the order they had. Split into strips: one strip, Parts equal runs of the sorted points, or one strip for each value of an attribute channel rounded to Strip step (for example UV0.y of a Disk, one ring each). The points themselves move in the set, so every reader (Index picks, GPU particles) sees the new order. Splines are already in order along the curve and cannot be sorted. Example: Procedural Model (Disk) → Sort Points (Angle around Y) → Point Set Output, then Point Order in the World Topology joins the rim into a ring.
+
+- **Inputs:** Source `value`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Sort by `sortBy` (`string`): `"angle"`
+  - Axis `axis` (`string`): `"y"`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Attribute `attribute` (`string`): `"UV0"`
+  - Channel `lane` (`string`): `"x"`
+  - Descending `descending` (`bool`): `false`
+  - Split into strips `strips` (`string`): `"one"`
+  - Parts `parts` (`int`): `2`
+  - Strip attribute `stripAttribute` (`string`): `"UV0"`
+  - Strip channel `stripLane` (`string`): `"y"`
+  - Strip step `stripStep` (`float`): `0.1`
+
 <span id="node-pointsettopology"></span>
 #### Topology Points
 
@@ -4608,6 +4629,20 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Topology
 - **Settings and defaults:**
   - Topology name `name` (`string`): `"Trail"`
+
+<span id="node-topologypointorder"></span>
+#### Point Order
+
+`TopologyPointOrder` — Joins the points of a Point Set in the set's own order (set it with Sort Points in the Attribute Graph), one strip for each strip Sort Points made. A point at the same place as the one before it (the seam of a ring) is joined once. Only for Point Set sources: particles have Chain (birth order). The topology is built once while the set does not change; a Direct Ribbon Renderer draws it, moved by its Direct Draw's Matrix. With Closed, every strip becomes a ring.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
+- **Settings and defaults:**
+  - Closed `closed` (`bool`): `false`
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+  - Smoothing `smoothing` (`int`): `1`
 
 <span id="node-topologypropagation"></span>
 #### Neighbor Propagation

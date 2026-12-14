@@ -79,13 +79,14 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 * **ターゲット**：Direct Draw のカードも、パーティクルと同じく Target カードの下に並びます。**+ ターゲットを追加** で **Direct Sprite Renderer** を Render Texture スロットの下に置くと、マテリアルの RGBA をそこへ書きます。たとえば **ディストーションリング (組み込み)** のマテリアルで、衝撃波を 1 つ作れます。[レンダーターゲット](render-targets.md)を参照してください。
 * **World Field に書き込む**：エフェクトにタグがあるとき、描かれるものを World Field へ公開します（既定はオフ）。[World Field](fields.md) を参照してください。
 * **スプライトアニメーション**：**スプライトアニメーション** エディターで作ったセルアニメーションを Direct Draw に適用できます。何も選んでいなければ、エディターが新しい Direct Draw を追加します。[パーティクルのアニメーション](sprite-animation.md) を参照してください。
+* **Point Set のリボン**：**Direct Ribbon Renderer** は、[Point Set](point-sets.md#rings-without-particles) から作った World Topology を、隣にパーティクルシステムを置かずに描けます。セットが変わらない間トポロジーは一度だけ作られ、Draw Matrix が配置するので、複数の Direct Draw で同じ ◆ 名前を別の大きさ・速さで描けます（`DirectPointSetRings.lfxproj`）。
 * **モデルの色**：Render Graph の Color は、インスタンスごとのカスタムデータとしてモデルのマテリアルに届きます。読まないマテリアルでは無視されます（[Model の契約](render-graph.md#model-contract)）。
 * **ゲームでのエンジンアセット**：エフェクトが使う名前で、モデル・マテリアル・テクスチャをエンジン側に割り当てておく必要があります。マテリアルがない・合わないときは、代わりのものを出さずにエラーで描画を止めます。[エンジンのマテリアル](engine-integration.md#engine-materials) と [接続からゲームでの再生まで](production-workflow.md) を参照してください。
 
 ## 制限
 
 * Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは [CPU](cpu-particles.md) か [GPU パーティクル](gpu-particles.md) を使います。
-* 描かれるものに寿命はなく、スコープが動いている間だけ描かれ、スコープの終わりに従います。Spawnable インスタンスは自分の **寿命（LifeTime）** で終わり、その中の Direct Draw も一緒に消えます。ルートの Direct Draw はエフェクトを引き止めません。**アイドル時に自動終了** なら、パーティクルと Spawnable が終われば Direct Draw があってもエフェクトは終わります。自然終了や停止でも、すぐに消えます（[エフェクトの終わり方](signals-and-lifecycle.md)）。Direct Draw だけのエフェクトには自分で終わるものがないので、ゲームから止めるまで残ります。早めに消したいときは、Render Graph でフェードアウトさせるか、寿命を付けた Spawnable Group に入れます。
+* 描かれるものに寿命はなく、スコープが動いている間だけ描かれ、スコープの終わりに従います。Spawnable インスタンスは自分の **寿命（LifeTime）** で終わり、その中の Direct Draw も一緒に消えます。ルートの Direct Draw はエフェクトを引き止めません。**アイドル時に自動終了** なら、パーティクルと Spawnable が終われば Direct Draw があってもエフェクトは終わります。自然終了や停止でも、すぐに消えます（[エフェクトの終わり方](signals-and-lifecycle.md)）。そのため Direct Draw だけのエフェクトは、**アイドル時に自動終了** がオンだとすぐに終わります。ゲームから止めるまで残すには、これをオフにします。早めに消したいときは、Render Graph でフェードアウトさせるか、寿命を付けた Spawnable Group に入れます。
 * ルート、Graph Group、Spawnable Group に置けます。パーティクルのステージの中には置けません。
 * ゲームコードからメッシュやテクスチャを割り当てる方法は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 

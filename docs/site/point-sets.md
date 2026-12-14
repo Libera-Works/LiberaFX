@@ -146,7 +146,35 @@ The shorter routes have their own samples:
 * `CpuPointSetField.lfxproj`: Attribute → Field. Sparks glow while they cross a sphere's shell.
 * `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
 * `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
+* `DirectPointSetRings.lfxproj`: Attribute → Topology → Direct Ribbon, no particles ([Rings without particles](#rings-without-particles)).
 * `CpuEventFireworks.lfxproj`, `CpuEventRainSplash.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
+
+## Rings without particles {#rings-without-particles}
+
+A Point Set can be drawn directly: **Attribute Graph → World Topology → Direct Ribbon**, with no particle system. Open `Assets/Samples/DirectPointSetRings.lfxproj`:
+
+1. **Attribute Graph:** a procedural **Disk** → **Sort Points** (by the angle around Y, one strip a ring by UV0.y) → the Point Set **Disk**.
+2. **World Topology:** a **Source** named **Disk** → **Point Order** with **Closed** on → **◆ Rim**.
+3. **Effect Graph:** four Direct Draws, each with a **Direct Ribbon Renderer** that draws **◆ Rim**. Each Draw Matrix sizes, tilts and turns its ring (Effect Time × degrees a second).
+
+The ring is built once while the Point Set does not change; only the matrices move it. The disk's centre collapses to one point and draws nothing. The effect has **End automatically when idle** off (an effect of only Direct Draws otherwise ends at once), so the rings turn until the game stops it.
+
+### The order of a shape's points
+
+Procedural shapes give their points in a fixed order, row by row. On a **Disk** and a **Ring** each row is one circle at one radius, from the angle 0 (+X) towards +Z, and the row's last point repeats its first (the seam). The rows run from the inside out, and UV0.y is the row's place from the inside (0) to the outside (1). Splines give their points along the curve. Point Order joins the points in exactly this order, so for a shape whose rows you want as separate lines, split them with Sort Points.
+
+### Sort Points {#sort-points}
+
+**Sort Points** (Attribute Graph) changes the order of a Point Set's points and can split them into strips. Put it after the shape (or after the attribute cards), before the Point Set Output. One Sort Points card per Point Set.
+
+| Setting | What it does |
+| --- | --- |
+| **Sort by** | **Keep the order**; **Along an axis** (the position along X, Y or Z); **Angle around an axis** through **Center** (counter-clockwise seen from the axis tip, starting from the next axis: around Y it starts at +Z); **Distance from the center**; an **Attribute value** (one channel). |
+| **Axis**, **Center** | The axis for Along an axis and Angle; the centre for Angle and Distance. |
+| **Descending** | Largest first. Points with the same value keep their order. |
+| **Split into strips** | **One strip**; **Equal parts** (**Parts**, 2–65,536 runs of the sorted points); **By attribute value** (one strip for each value of **Strip attribute** / **Strip channel** rounded to **Strip step**). The points are sorted within each strip. |
+
+Point Order then draws one line per strip. Sort Points is CPU work done once when the set is built; it is not available on curves (their points are already in order) or for GPU particle sources.
 
 ## Events as points: deaths and Emit Event {#event-points}
 

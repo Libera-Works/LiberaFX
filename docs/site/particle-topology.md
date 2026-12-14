@@ -48,6 +48,7 @@ A Ribbon renderer with no topology picked draws nothing. If its ◆ topology use
 | **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. | Branching lightning, spreading cracks |
 | **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. | Glow passing through a swarm |
 | **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). | Checking the spawn order |
+| **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. Only for Point Set sources. | A shape's outline, rings, spirals ([Rings without particles](point-sets.md#rings-without-particles)) |
 
 Two more nodes combine rules:
 
@@ -60,9 +61,9 @@ For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)
 
 Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant) and, under advanced settings, **Smoothing** (1 is off, up to 16).
 
-A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. To close them into rings, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Smoothing then also rounds the join. A strip that Filter or Break longer than cuts stays open.
+A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Smoothing then also rounds the join. A strip that Filter or Break longer than cuts stays open.
 
-Every rule runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles. Limits:
+Every rule except Point Order runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles; Point Order is for Point Sets (particles have Chain for their birth order). Limits:
 
 * A topology of particles supports systems with a capacity of 1 to 65,536.
 * On the GPU, a particle using Spatial, Shortest Path, Neighbor Propagation or Custom Topology can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
@@ -108,9 +109,9 @@ The **World Topology** graph (a card on the file's overview) builds topologies f
 | A **Ribbon Point List** or **Ribbon Point History** with that **Source name** | Already a line: connect the Source straight to the Topology Output (no rule, no Filter). |
 | A CPU or GPU Particle with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon renderer that draws the ◆ name. |
 | A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon renderer needs a CPU particle system beside it (Fields run with the CPU particles). |
-| A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. |
+| A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. No particle system is needed: a Direct Ribbon Renderer alone draws it. While the set does not change, the topology is built once; the rule runs in the set's own space and the Direct Draw's **Draw Matrix** moves, turns and scales the result every frame, so several Direct Ribbons can draw one ◆ name in different places. On the file's overview an arrow from the Attribute Graph card names the Point Sets a World Topology Source reads. |
 
-The bundled `CpuTopologyRibbons.lfxproj` (particles), `CpuPointSetFieldTopology.lfxproj` (a remembering Field) and `CpuPointSetTopology.lfxproj` (a Point Set) samples show these Sources. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).
+The bundled `CpuTopologyRibbons.lfxproj` (particles), `CpuPointSetFieldTopology.lfxproj` (a remembering Field), `CpuPointSetTopology.lfxproj` (a Point Set) and `DirectPointSetRings.lfxproj` (a Point Set with Point Order, no particles) samples show these Sources. The World Topology card on the overview also lists the particle systems that have a Topology Graph of their own. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).
 
 ## Older drafts
 

@@ -1677,6 +1677,10 @@
         {
           "from": "topo/point-set-topology.lfxp",
           "to": "point-set-topology.lfxp"
+        },
+        {
+          "from": "topo/point-set-rings.lfxp",
+          "to": "point-set-rings.lfxp"
         }
       ],
       "repoFiles": [],

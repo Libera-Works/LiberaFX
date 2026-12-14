@@ -1362,6 +1362,36 @@
       }
     },
     {
+      "id": "point-set-ribbons",
+      "title": "Point Set Ribbons",
+      "group": "particles",
+      "summary": "Sort Points (order and strips of a Point Set), the Point Order topology rule with Closed (#186's strip flag), Point Set topologies drawn by Direct Ribbons with no particle system, built once and placed by the Draw Matrix, and the overview's Attribute → World Topology arrow (#183).",
+      "paths": [
+        "Assets/Nodes/PointSetSort.json",
+        "Assets/Nodes/TopologyPointOrder.json",
+        "Runtime/Core/LbPointSetSort.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetSort.cpp",
+        "Services/Samples/ParticleSamples.PointSetRings.cs",
+        "Assets/Samples/DirectPointSetRings.lfxproj",
+        "Views/Graph/EffectOverviewView.axaml",
+        "Views/Graph/EffectOverviewView.axaml.cs",
+        "Tests/PointSetSortTests.cs",
+        "Runtime/tests/PointSetSortTests.cpp"
+      ],
+      "dependsOn": ["point-sets", "direct-draw", "topology"],
+      "tests": {
+        "dotnet": ["--point-set-sort"],
+        "ctest": ["liberafx_point_set_sort_tests"],
+        "unreal": ["Libera.Runtime.TopologyRibbon"],
+        "godot": ["topology_ribbon_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--point-set-sort"],
+        "ctest": ["liberafx_point_set_sort_tests"]
+      }
+    },
+    {
       "id": "morph-colors",
       "title": "Morph Colours",
       "group": "particles",

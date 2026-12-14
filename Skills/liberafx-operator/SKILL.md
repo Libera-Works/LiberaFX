@@ -462,6 +462,19 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Chain round a circle or a Point List ring; not for trails. Samples
   `CpuCurveRibbon`, `CpuCurveOrbit`, `CpuRibbonFace*`.
   `libera_graph_particle_capabilities` lists the current node kinds.
+- Point Set outlines without particles (#183): in the Attribute graph put
+  **Sort Points** (`PointSetSort`: `sortBy` keep|axis|angle|distance|attribute,
+  `axis`, `center`, `attribute`/`lane`, `descending`, `strips`
+  one|parts|attribute with `parts` or `stripAttribute`/`stripLane`/`stripStep`)
+  before the Point Set Output; in World Topology wire `TopologySource` (the set
+  name) → `TopologyPointOrder` (`closed` makes every strip a ring) →
+  `TopologyOutput`; draw the ◆ name with Direct Ribbon Renderers, placed and
+  turned by each Direct Draw's `drawMatrix`. No particle system is needed; the
+  topology is built once. Procedural Disk/Ring points run row by row from +X
+  towards +Z (UV0.y = the row), splines along the curve. Point Order is for
+  Point Set sources only; Sort Points not on curves or GPU sources. A Direct
+  Draw-only effect needs `AutoDestroyWhenIdle` false to keep playing. Sample
+  `DirectPointSetRings`.
 - Trail / Chain *drafts* and the topology "DAG" from early previews cannot
   compile, and the tools that write them are legacy. Use
   `libera_graph_inspect_particle_topology` only to find drafts; remove a draft
