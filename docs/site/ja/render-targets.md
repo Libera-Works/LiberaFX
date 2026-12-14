@@ -110,10 +110,16 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 - **Engine Material：** マテリアルの出力そのものです。スロットでの扱いは [エンジンごとの違い](engine-differences.md) を参照してください。
 - **既定のスプライトマテリアル：** パーティクルの色（RGBA）です。
 
-## レンダーターゲットのスロット（プロジェクト設定）
+## レンダーターゲットのスロット（プロジェクト設定） {#render-target-slots-project-settings}
 
 **設定** ▸ **レンダーターゲット** を開きます。一覧はアクティブなチームプロジェクトのもので、
 スロットは最大 8 つです。**既定に戻す** で Distortion スロットに戻り、**スロットを保存** で一覧を反映します。
+
+一覧は、プロジェクトの **グループライブラリのフォルダー**（**設定** ▸ **プロジェクト**）にある `project.lfxsettings` に、
+グループ資産と並んで保存されます。グループ資産と一緒にコミットしてください。そのフォルダーを開いた人はみな同じスロットを見ます。
+エディターは、ドキュメントを開いたとき・保存したとき・アクティブにしたときにファイルを読み直します。
+グループライブラリのフォルダーがないプロジェクトでは、ファイルはこのマシンにだけ置かれます。
+同じファイルに[共有名](point-sets.md#shared-points)も入ります。
 
 | 設定 | 意味 |
 | --- | --- |
@@ -148,7 +154,7 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 ### Unity でのスロット {#slots-in-unity}
 
 パッケージには既定のスロット一覧（`Runtime/Resources/LiberaRenderTargets.json`）が入っています。
-実行時の API は `LiberaFxRenderTargetSlots` にあります。`SetSlotDefinitions(json)` はスロット一覧を置き換え、
+実行時の API は `LiberaFxRenderTargetSlots` にあります。`SetSlotDefinitions(json)` はスロット一覧を置き換え（エディターの `project.lfxsettings` の中身、`RenderTargets.json`、スロットの配列のどれか）、
 `AutoCreateDefaultSlots`（既定でオン）はすべてのスロットをランタイムが持つテクスチャに結び付けます
 （使うチャンネルが 2 つまでなら RG16F、それより多ければ RGBA16F）。`RegisterRenderTargetFormat(slot, format, scale)`
 はフォーマットと解像度の倍率を選び、`RegisterRenderTarget(slot, texture)` は毎フレーム スロットをあなたの
@@ -162,7 +168,7 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 入っています。**プロジェクト設定** ▸ **プラグイン** ▸ **Libera Render Targets** の設定は 2 つです。
 
 - **Slot Definitions：** 既定と違うスロット一覧を使うときの、プロジェクトのスロット一覧です。
-  `RenderTargets.json` か、エディターのチームプロジェクトが保存するスロットの配列を指定します。
+  エディターの `project.lfxsettings`（その `renderTargetSlots`）、`RenderTargets.json`、スロットの配列のどれかを指定します。
 - **Auto Create Default Slots**（既定でオン）：ワールドごとに、すべてのスロットをビューと同じ大きさの
   テクスチャに割り当てます（R と G だけを使うスロットは RG16F、それ以外は RGBA16F）。サンプルや試作向けです。
   スロットを自分で割り当てるときはオフにします。
@@ -185,8 +191,8 @@ GDExtension には既定のスロット一覧（エディターと同じ Distort
 サンプルでは準備はいりません。スロットの割り当ては **LiberaRenderTargets** の static メソッドで行います
 （GDScript では `ClassDB.class_call_static("LiberaRenderTargets", ...)`）。
 
-- `set_slot_definitions(json)`：プロジェクトのスロット一覧（`RenderTargets.json` か、チームプロジェクトの
-  スロットの配列）。
+- `set_slot_definitions(json)`：プロジェクトのスロット一覧（エディターの `project.lfxsettings` の中身、
+  `RenderTargets.json`、スロットの配列のどれか）。
 - `set_auto_create_default_slots(enabled)`（既定でオン）：すべてのスロットを、ビューごとにビューと同じ大きさの
   テクスチャに割り当てます（R と G だけを使うスロットは RG16F、それ以外は RGBA16F）。
 - `register_render_target_format(slot, format, resolution_scale)`：ビューごとのテクスチャを使います

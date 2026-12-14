@@ -25,7 +25,9 @@ namespace LiberaFx.Unity.Editor
 
         static void SlotChecks(string pipeline)
         {
-            LiberaFxRenderTargetSlots.SetSlotDefinitions(SlotJson);
+            // #216: the slots come as the editor's project.lfxsettings stores them (an object with renderTargetSlots).
+            LiberaFxRenderTargetSlots.SetSlotDefinitions("{ \"version\": 1, \"renderTargetSlots\": " + SlotJson + ", \"sharedPointNames\": [] }");
+            Check(LiberaFxRenderTargetSlots.Find("Keep") != null, pipeline + ": project.lfxsettings sets the slot list.");
             camera.transform.position = new Vector3(0, 0, -20);
             camera.orthographicSize = 8;
             var owner = new GameObject("Slot sprites");

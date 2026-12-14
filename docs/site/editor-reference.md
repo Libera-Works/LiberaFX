@@ -114,7 +114,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history or a maximum number of entries. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports. Update the corresponding client connection when needed. |
-| Settings → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. |
+| Settings → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. The slots are saved in `project.lfxsettings` in the project's Group library directory, so the team shares them through the repository. |
 | Settings → Projects | **Edit → Settings** | Choose a profile and supply its node directory and group asset directory. Switching profiles changes future discovery, not the contents of open graphs. |
 | Settings → Inspectors / Extensions | **Edit → Settings** | Manage extensions, inspector providers, default inspectors, and plugin commands. Review the trust prompt before enabling third-party code. |
 | Window layouts | **Window → Window layouts** | Save, select, or manage docking presets, or restore the default layout from the layout menu. Layout changes do not edit the effect graph. |
@@ -173,7 +173,8 @@ definition files (`nodes/`; two files with the same name keep both, one under a 
 one empty folder with `archive.json`, which lists the dependencies and what could not be
 collected (engine assets stay in the engine project; standard groups ship with the editor). To use an archive on
 another machine, point a team profile's node folder at `nodes/` and its group
-folder at `groups/`, then open the project. A node whose definition is still
+folder at `groups/`, then open the project. `groups/` also holds the project's
+`project.lfxsettings` (render target slots and shared names). A node whose definition is still
 missing opens as an unknown node (see
 [Troubleshooting](troubleshooting.md#a-node-shows-unknown-node)).
 

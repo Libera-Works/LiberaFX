@@ -157,9 +157,11 @@ bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTarge
     const TArray<TSharedPtr<FJsonValue>>* list = nullptr;
     if (root->Type == EJson::Object)
     {
-        if (!root->AsObject()->TryGetArrayField(TEXT("defaultSlots"), list))
+        // #216: the editor's project.lfxsettings carries "renderTargetSlots"; RenderTargets.json "defaultSlots".
+        if (!root->AsObject()->TryGetArrayField(TEXT("renderTargetSlots"), list) &&
+            !root->AsObject()->TryGetArrayField(TEXT("defaultSlots"), list))
         {
-            OutError = TEXT("A RenderTargets.json object needs \"defaultSlots\".");
+            OutError = TEXT("A slot list object needs \"defaultSlots\" (RenderTargets.json) or \"renderTargetSlots\" (project.lfxsettings).");
             return false;
         }
     }

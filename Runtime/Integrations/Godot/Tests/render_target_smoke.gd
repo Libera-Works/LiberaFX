@@ -39,6 +39,18 @@ func run() -> void:
 	var names: PackedStringArray = ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names")
 	if not check(names == PackedStringArray([SLOT]), "The default slot list is Distortion (%s)" % [names]):
 		return
+	# #216: the editor's project.lfxsettings (an object with renderTargetSlots) is a slot list as it is.
+	var project := '{"version":1,"renderTargetSlots":[{"name":"Glow","channels":[{},{},{},{}],"blend":"Add","clear":[0,0,0,0]}],"sharedPointNames":[]}'
+	if not check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", project) and
+			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray(["Glow"]),
+			"project.lfxsettings sets the slot list"):
+		return
+	# Back to the shipped default (Distortion) for the drawing checks below.
+	var defaults := '[{"name":"Distortion","channels":[{"label":"U offset","range":"signed"},{"label":"V offset","range":"signed"},{"label":"","range":"unit"},{"label":"","range":"unit"}],"blend":"Add","clear":[0,0,0,0],"clearMode":"EveryFrame","depthTest":true,"consumer":"builtin:distortion-composite"}]'
+	if not check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", defaults) and
+			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray([SLOT]),
+			"The default slot list is restored"):
+		return
 	if not await framebuffer():
 		return
 	for name in ["cpu-distortion", "gpu-distortion", "direct-distortion"]:

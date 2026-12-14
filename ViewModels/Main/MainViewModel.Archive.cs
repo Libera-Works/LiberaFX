@@ -49,6 +49,14 @@ public sealed partial class MainViewModel
         return ProjectArchive.Export(folder, projectName, bytes, loaded.Dependencies!,
             id => Optional(() => GroupAssets.Load(id)),
             (id, revision) => Optional(() => GroupAssets.LoadRevision(id, revision)),
-            loaded.Graph);
+            loaded.Graph, ProjectSettingsBytes());
+    }
+
+    // #216: the active project's file as it is on disk, so the archive keeps its slots and shared names.
+    private byte[]? ProjectSettingsBytes()
+    {
+        var path = TeamProfiles.ProjectSettingsPath(TeamProfiles.Active);
+        try { return File.Exists(path) ? File.ReadAllBytes(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 }

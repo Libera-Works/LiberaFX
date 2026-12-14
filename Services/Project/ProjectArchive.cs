@@ -8,7 +8,8 @@ namespace LiberaFx.Services.Project;
 /// <summary>
 /// #117: "Export Archive" gathers a project and what it depends on into one folder, so it can be opened years later
 /// on another machine: the project file, its group assets as a group library (groups/, with the older revisions the
-/// project or its groups still link to under groups/.versions/; point a team profile's group folder there), the
+/// project or its groups still link to under groups/.versions/, and the project file with the render target slots and
+/// shared names, #216; point a team profile's group folder there), the
 /// definition files of its custom nodes (nodes/*.json; point a team profile's node folder there), and archive.json
 /// with the dependency list and what could not be collected. Engine assets stay in the engine project; their paths
 /// are listed.
@@ -24,8 +25,10 @@ public static class ProjectArchive
     /// <param name="loadGroup">The current revision of a group asset, or null when it is not available.</param>
     /// <param name="loadRevision">An older revision of a group asset, or null when it is not available.</param>
     /// <param name="graph">The project's graph: the group revisions it links to (the dependency list keeps one each).</param>
+    /// <param name="projectSettings">#216: the team project's file (render target slots, shared names), or null.</param>
     public static Manifest Export(string folder, string projectFileName, byte[] projectBytes, ProjectDependencies dependencies,
-        Func<Guid, GroupAsset?> loadGroup, Func<Guid, long, GroupAsset?>? loadRevision = null, GraphSnapshot? graph = null)
+        Func<Guid, GroupAsset?> loadGroup, Func<Guid, long, GroupAsset?>? loadRevision = null, GraphSnapshot? graph = null,
+        byte[]? projectSettings = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!Path.IsPathFullyQualified(folder)) throw new ArgumentException("Choose a full folder path.", nameof(folder));
@@ -46,6 +49,7 @@ public static class ProjectArchive
         }
         Write(projectFileName, projectBytes);
         WriteGroups(dependencies, graph, loadGroup, loadRevision, Write, missing);
+        if (projectSettings is not null) Write(Path.Combine("groups", Settings.ProjectSettingsFile.FileName), projectSettings);
         // #145: one file a definition; two definitions whose files share a name both keep theirs (the later one gets
         // its type id in the name). The node folder loads every *.json, whatever its name.
         var nodeFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

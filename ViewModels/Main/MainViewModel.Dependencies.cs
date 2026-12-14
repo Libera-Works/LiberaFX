@@ -41,7 +41,12 @@ public partial class MainViewModel
         return ProjectDependencyService.Shared.RefreshAsync(DependencyRoots(), open);
     }
 
-    private void ScheduleDependencyRefresh() => _ = RefreshDependenciesAsync();
+    // #216: the same triggers read the project file again, so slots and shared names someone committed show up.
+    private void ScheduleDependencyRefresh()
+    {
+        TeamProfiles.ReloadProjectSettings();
+        _ = RefreshDependenciesAsync();
+    }
 
     // §5: the exported effect's dependency warnings, for the export status (empty when there are none).
     private string DependencyExportWarnings(Models.Graph.GraphSnapshot snapshot, string? path)

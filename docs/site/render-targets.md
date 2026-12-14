@@ -134,6 +134,13 @@ Open **Settings** ▸ **Render Targets**. The list belongs to the active team
 project and holds at most 8 slots. **Restore defaults** brings back the
 Distortion slot; **Save slots** applies the list.
 
+The list is saved in `project.lfxsettings` in the project's **Group library
+directory** (**Settings** ▸ **Projects**), next to the group assets. Commit it
+with them: everyone who opens that folder sees the same slots, and the editor
+reads the file again when a document opens, is saved or becomes active. A
+project without a Group library directory keeps the file on this machine only.
+The same file holds the [shared names](point-sets.md#shared-points).
+
 | Setting | Meaning |
 | --- | --- |
 | Name | Shown on Target cards and in + Add Target. Starts with a letter; letters, digits and `_`. |
@@ -170,7 +177,8 @@ See [Engine differences](engine-differences.md) for what differs between engines
 
 The package ships the default slot list (`Runtime/Resources/LiberaRenderTargets.json`).
 `LiberaFxRenderTargetSlots` holds the runtime API:
-`SetSlotDefinitions(json)` replaces the slot list,
+`SetSlotDefinitions(json)` replaces the slot list (the text of the editor's
+`project.lfxsettings`, a `RenderTargets.json` or a slot array),
 `AutoCreateDefaultSlots` (on by default) binds every slot to a runtime-owned
 texture (RG16F up to two used channels, else RGBA16F),
 `RegisterRenderTargetFormat(slot, format, scale)` picks a format and
@@ -186,8 +194,8 @@ same Distortion slot as the editor). **Project Settings** ▸ **Plugins** ▸
 **Libera Render Targets** has two settings:
 
 - **Slot Definitions:** your project's slot list, when it differs from the
-  defaults. Point it at a `RenderTargets.json` or at a slot array as the
-  editor's team project stores it.
+  defaults. Point it at the editor's `project.lfxsettings` (its
+  `renderTargetSlots`), at a `RenderTargets.json` or at a slot array.
 - **Auto Create Default Slots** (on by default): each world binds every slot
   to a texture of the view's size (RG16F when the slot uses only R and G,
   otherwise RGBA16F). This suits samples and prototypes. Turn it off to bind
@@ -215,8 +223,8 @@ setup for samples. Bind slots with the static methods of
 **LiberaRenderTargets** (from GDScript:
 `ClassDB.class_call_static("LiberaRenderTargets", ...)`):
 
-- `set_slot_definitions(json)`: your project's slot list (a
-  `RenderTargets.json` or the team project's slot array).
+- `set_slot_definitions(json)`: your project's slot list (the text of the
+  editor's `project.lfxsettings`, a `RenderTargets.json` or a slot array).
 - `set_auto_create_default_slots(enabled)` (on by default): every slot is
   bound to a texture of each view's size (RG16F when the slot uses only R and
   G, otherwise RGBA16F).

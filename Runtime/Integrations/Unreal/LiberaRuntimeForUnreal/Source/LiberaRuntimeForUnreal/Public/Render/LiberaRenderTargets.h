@@ -65,9 +65,9 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaRenderTargetSettings final : public UDev
     GENERATED_BODY()
 
 public:
-    /** The project's slot list when it differs from the plugin's defaults: a RenderTargets.json (an object with
-        "defaultSlots", as the plugin's Resources/RenderTargets.json) or a slot array as the editor's team project
-        stores it. Relative paths are relative to the project directory. Empty = the plugin's default list. */
+    /** The project's slot list when it differs from the plugin's defaults: the editor's project.lfxsettings (its
+        "renderTargetSlots"), a RenderTargets.json (an object with "defaultSlots", as the plugin's
+        Resources/RenderTargets.json) or a slot array. Relative paths are relative to the project directory. Empty = the plugin's default list. */
     UPROPERTY(Config, EditAnywhere, Category = "Render Targets")
     FFilePath SlotDefinitions;
 
@@ -86,7 +86,7 @@ LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetL
     created afterwards bind and draw the new list; packages are checked against it when they load. */
 LIBERARUNTIMEFORUNREAL_API void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots);
 
-/** Parses a slot list (RenderTargets.json object with "defaultSlots", or a slot array). False with Error on invalid
+/** Parses a slot list (project.lfxsettings "renderTargetSlots", RenderTargets.json "defaultSlots", or a slot array). False with Error on invalid
     data (the editor's rules: at most 8 slots, unique names, Add / Max / Alpha / Multiply, EveryFrame / InUse, four
     channels, finite clear). */
 LIBERARUNTIMEFORUNREAL_API bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots,

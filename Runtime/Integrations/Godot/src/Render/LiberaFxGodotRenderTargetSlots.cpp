@@ -151,7 +151,8 @@ auto readSlot(const godot::Variant& value, SlotDefinition& slot, std::string& er
     return true;
 }
 
-// A slot list: a RenderTargets.json object ("defaultSlots") or a slot array (as the editor's team project stores it).
+// A slot list: a RenderTargets.json object ("defaultSlots"), the editor's project.lfxsettings ("renderTargetSlots",
+// #216) or a slot array.
 auto parseSlots(const godot::String& json, std::vector<SlotDefinition>& slots, std::string& error) -> bool
 {
     slots.clear();
@@ -159,10 +160,12 @@ auto parseSlots(const godot::String& json, std::vector<SlotDefinition>& slots, s
     auto list = godot::Array{};
     if (root.get_type() == godot::Variant::DICTIONARY)
     {
-        const auto value = godot::Dictionary(root).get("defaultSlots", godot::Variant{});
+        const auto object = godot::Dictionary(root);
+        const auto value = object.has("renderTargetSlots") ? object.get("renderTargetSlots", godot::Variant{})
+                                                           : object.get("defaultSlots", godot::Variant{});
         if (value.get_type() != godot::Variant::ARRAY)
         {
-            error = "A RenderTargets.json object needs \"defaultSlots\".";
+            error = "A slot list object needs \"defaultSlots\" (RenderTargets.json) or \"renderTargetSlots\" (project.lfxsettings).";
             return false;
         }
         list = value;

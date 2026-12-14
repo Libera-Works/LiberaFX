@@ -40,7 +40,11 @@ internal static class ProjectArchiveTests
         var graph = new GraphSnapshot(nodes, []);
         var dependencies = ProjectDependencyCollector.Collect(graph, []);
         var archive = Path.Combine(root, "archive-nodes");
-        var manifest = ProjectArchive.Export(archive, "Glow", [1], dependencies, _ => null, graph: graph);
+        var settings = "{\n  \"version\": 1\n}\n"u8.ToArray();
+        var manifest = ProjectArchive.Export(archive, "Glow", [1], dependencies, _ => null, graph: graph, projectSettings: settings);
+        Require(File.ReadAllBytes(Path.Combine(archive, "groups", ProjectSettingsFile.FileName)).AsSpan().SequenceEqual(settings) &&
+                manifest.Files.Contains("groups/" + ProjectSettingsFile.FileName),
+            "#216: the archive carries the project file (slots, shared names) in its group library.");
         var files = Directory.GetFiles(Path.Combine(archive, "nodes"), "*.json");
         Require(files.Length == 2, $"Two definitions named glow.json must both be archived ({files.Length} files).");
         foreach (var source in sources)

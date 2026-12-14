@@ -84,6 +84,8 @@
   "Messages.ProjectRequired": "少なくとも 1 つのプロジェクトが必要です。",
   "Messages.ProfilesNeedRepair": "チームプロファイルを読み込めませんでした。保存する前に設定ファイルを復元または修復してください。",
   "Messages.SaveProfilesFailed": "チームプロファイルを保存できませんでした: {0}",
+  "Messages.LoadProjectSettingsFailed": "プロジェクトのファイル（Render Target のスロット、共有の名前）を読めなかったので、既定の一覧を使います: {0}",
+  "Messages.SaveProjectSettingsFailed": "プロジェクトのファイルを保存できませんでした: {0}",
   "Messages.ServerRestartRequired": "変更は LIBERA FX の再起動後に適用されます。",
   "Messages.LoadServerSettingsFailed": "サーバー設定を読み込めませんでした: {0} 既定値を使用します。",
   "Messages.EnterServerPorts": "1024 ～ 65535 の異なる 2 つのポート番号を入力してください。",

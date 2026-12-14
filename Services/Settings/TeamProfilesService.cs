@@ -5,20 +5,22 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Settings;
 
 /// <summary>
-/// A team project. RenderTargetSlots is the project's render target slot list (post-process.md §1.3); null is the
-/// default list (Distortion). SharedPointNames is the project's registry of shared Point Set names (#201,
-/// shared-point-sets.md §3); null is none.
+/// A team project on this machine: its name and folders. The lists the team shares (render target slots #112,
+/// shared Point Set names #201) are not stored here: they live in the project file in the Group library directory
+/// (#216, <see cref="ProjectSettingsFile"/>) and are read into <see cref="Settings"/>.
 /// </summary>
-public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "",
-    IReadOnlyList<RenderTargetSlot>? RenderTargetSlots = null, IReadOnlyList<SharedPointName>? SharedPointNames = null)
+public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "")
 {
-    public IReadOnlyList<SharedPointName> EffectiveSharedPointNames => SharedPointNames ?? [];
-    public IReadOnlyList<RenderTargetSlot> EffectiveRenderTargetSlots => RenderTargetSlots ?? RenderTargets.DefaultSlots;
+    /// <summary>The project file's lists as last read (<see cref="TeamProfilesService.ReloadProjectSettings"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public ProjectSettings Settings { get; init; } = ProjectSettings.Empty;
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<SharedPointName> EffectiveSharedPointNames => Settings.EffectiveSharedPointNames;
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<RenderTargetSlot> EffectiveRenderTargetSlots => Settings.EffectiveRenderTargetSlots;
 }
 
 public sealed class TeamProfilesService : ObservableObject
 {
     private readonly string _path;
+    private readonly string _localRoot;
     private IReadOnlyList<TeamProfile> _profiles;
     private TeamProfile _active;
     private string? _statusKey;
@@ -33,8 +35,10 @@ public sealed class TeamProfilesService : ObservableObject
     public TeamProfilesService(string? path = null)
     {
         _path = path ?? Path.Combine(AppDataDirectory.Root, "LiberaFx", "team-profiles.json");
+        _localRoot = Path.GetDirectoryName(Path.GetFullPath(_path))!;
         MessageLocalization.Observe(this, static service => service.OnPropertyChanged(nameof(Status)));
         var fallback = new TeamProfile(Guid.NewGuid(), LocalizationService.Shared.Get("Messages.DefaultProject"), string.Empty);
+        fallback = WithSettings(fallback);
         _profiles = [fallback];
         _active = fallback;
         ApplyRenderTargets();
@@ -48,8 +52,8 @@ public sealed class TeamProfilesService : ObservableObject
                 file.Profiles.Select(profile => profile.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != file.Profiles.Count ||
                 file.Profiles.FirstOrDefault(profile => profile.Id == file.ActiveId) is not { } active)
                 throw new InvalidDataException("Invalid team profiles.");
-            _profiles = file.Profiles.AsReadOnly();
-            _active = active;
+            _profiles = file.Profiles.Select(WithSettings).ToArray();
+            _active = _profiles.First(profile => profile.Id == active.Id);
             ApplyRenderTargets();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
@@ -63,8 +67,13 @@ public sealed class TeamProfilesService : ObservableObject
     {
         var selected = Profiles.FirstOrDefault(profile => profile.Id == id);
         if (selected is null) return false;
-        if (selected.Id == Active.Id) return true;
-        return Commit(Profiles, selected, "Messages.ActiveProject", selected.Name);
+        if (selected.Id == Active.Id)
+        {
+            ReloadProjectSettings();
+            return true;
+        }
+        selected = WithSettings(selected);
+        return Commit(Profiles.Select(item => item.Id == id ? selected : item).ToArray(), selected, "Messages.ActiveProject", selected.Name);
     }
 
     public bool Save(Guid? id, string name, string directory, string? nodeDirectory = null)
@@ -89,16 +98,18 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.UniqueProjectNames");
             return false;
         }
-        var previous = Profiles.FirstOrDefault(item => item.Id == id);
-        var profile = new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory, previous?.RenderTargetSlots,
-            previous?.SharedPointNames);
+        // A new Group library directory brings that folder's project file (#216); the lists are never copied along.
+        var profile = WithSettings(new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory));
         var profiles = id is null
             ? Profiles.Append(profile).ToArray()
             : Profiles.Select(item => item.Id == id ? profile : item).ToArray();
         return Commit(profiles, profile, "Messages.TeamProjectSaved", profile.Name);
     }
 
-    /// <summary>Replaces a project's render target slot list (at most 8 slots; see RenderTargets.Validate).</summary>
+    /// <summary>
+    /// Replaces a project's render target slot list (at most 8 slots; see RenderTargets.Validate) in its project file
+    /// (#216). The file is read again first, so a list another person committed is kept.
+    /// </summary>
     public bool SaveRenderTargets(Guid id, IReadOnlyList<RenderTargetSlot> slots)
     {
         try { RenderTargets.Validate(slots); }
@@ -107,15 +118,7 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.RenderTargetsInvalid", ex.Message);
             return false;
         }
-        var existing = Profiles.FirstOrDefault(profile => profile.Id == id);
-        if (existing is null)
-        {
-            SetStatus("Messages.ProjectMissing");
-            return false;
-        }
-        var profile = existing with { RenderTargetSlots = slots.ToArray() };
-        var profiles = Profiles.Select(item => item.Id == id ? profile : item).ToArray();
-        return Commit(profiles, Active.Id == id ? profile : Active, "Messages.RenderTargetsSaved", profile.Name);
+        return SaveProjectSettings(id, settings => settings with { RenderTargetSlots = slots.ToArray() }, "Messages.RenderTargetsSaved");
     }
 
     /// <summary>
@@ -130,15 +133,71 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.SharedPointNamesInvalid", ex.Message);
             return false;
         }
+        return SaveProjectSettings(id, settings => settings with { SharedPointNames = names.ToArray() }, "Messages.SharedPointNamesSaved");
+    }
+
+    /// <summary>The project file a profile reads (#216): Group library directory, else this machine's settings folder.</summary>
+    public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
+
+    /// <summary>
+    /// Reads the active project's file again (someone may have changed it through the repository). True when it read;
+    /// a bad file keeps the previous lists and reports the error.
+    /// </summary>
+    public bool ReloadProjectSettings()
+    {
+        ProjectSettings settings;
+        try { settings = ProjectSettingsFile.Load(ProjectSettingsPath(Active)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            SetStatus("Messages.LoadProjectSettingsFailed", ex.Message);
+            return false;
+        }
+        if (settings == Active.Settings) return true;
+        var profile = Active with { Settings = settings };
+        _profiles = Profiles.Select(item => item.Id == profile.Id ? profile : item).ToArray();
+        _active = profile;
+        ApplyRenderTargets();
+        OnPropertyChanged(nameof(Profiles));
+        OnPropertyChanged(nameof(Active));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private bool SaveProjectSettings(Guid id, Func<ProjectSettings, ProjectSettings> change, string statusKey)
+    {
         var existing = Profiles.FirstOrDefault(profile => profile.Id == id);
         if (existing is null)
         {
             SetStatus("Messages.ProjectMissing");
             return false;
         }
-        var profile = existing with { SharedPointNames = names.ToArray() };
-        var profiles = Profiles.Select(item => item.Id == id ? profile : item).ToArray();
-        return Commit(profiles, Active.Id == id ? profile : Active, "Messages.SharedPointNamesSaved", profile.Name);
+        var path = ProjectSettingsPath(existing);
+        ProjectSettings settings;
+        try
+        {
+            settings = change(ProjectSettingsFile.Load(path));
+            ProjectSettingsFile.Save(path, settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            SetStatus("Messages.SaveProjectSettingsFailed", ex.Message);
+            return false;
+        }
+        // The profile is saved too, so a first-run project keeps its id (and with it a local project file's folder).
+        var profile = existing with { Settings = settings };
+        return Commit(Profiles.Select(item => item.Id == id ? profile : item).ToArray(), Active.Id == id ? profile : Active,
+            statusKey, profile.Name);
+    }
+
+    // A bad project file leaves the defaults and reports it; the profile itself still loads.
+    private TeamProfile WithSettings(TeamProfile profile)
+    {
+        try { return profile with { Settings = ProjectSettingsFile.Load(ProjectSettingsPath(profile)) }; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            SetStatus("Messages.LoadProjectSettingsFailed", ex.Message);
+            return profile with { Settings = ProjectSettings.Empty };
+        }
     }
 
     public bool Remove(Guid id)
@@ -202,7 +261,7 @@ public sealed class TeamProfilesService : ObservableObject
         SharedPointNames.Current = Active.EffectiveSharedPointNames;
     }
 
-        private void SetStatus(string key, params object?[] args)
+    private void SetStatus(string key, params object?[] args)
     {
         _statusKey = key;
         _statusArgs = args;
@@ -212,30 +271,7 @@ public sealed class TeamProfilesService : ObservableObject
     private static bool IsValid(TeamProfile? profile) =>
         profile is not null && profile.Id != Guid.Empty && !string.IsNullOrWhiteSpace(profile.Name) &&
         profile.Name.Length <= 100 && profile.GroupDirectory is { Length: <= 4096 } directory &&
-        (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory) &&
-        ValidSlots(profile.RenderTargetSlots) && ValidSharedNames(profile.SharedPointNames);
-
-    private static bool ValidSharedNames(IReadOnlyList<SharedPointName>? names)
-    {
-        if (names is null) return true;
-        try
-        {
-            SharedPointNames.Validate(names);
-            return true;
-        }
-        catch (InvalidDataException) { return false; }
-    }
-
-    private static bool ValidSlots(IReadOnlyList<RenderTargetSlot>? slots)
-    {
-        if (slots is null) return true;
-        try
-        {
-            RenderTargets.Validate(slots);
-            return true;
-        }
-        catch (InvalidDataException) { return false; }
-    }
+        (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory);
 
     private static bool IsValidDirectory(string? directory) =>
         directory is { Length: <= 4096 } && (directory.Length == 0 || Path.IsPathFullyQualified(directory));

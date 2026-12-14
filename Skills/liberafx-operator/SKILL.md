@@ -415,7 +415,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   with the name's attributes and `Alive` as user columns. The card stores the
   registry id (`shared`) and the name it last saw (`sharedName`). Manage the
   registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
-  needs `confirm=true` while effects read the name). An unregistered name is an
+  needs `confirm=true` while effects read the name). The registry and the
+  render target slots are saved in `project.lfxsettings` in the project's Group
+  library directory (#216): the team commits it, so everyone reads the same
+  lists. An unregistered name is an
   `UnregisteredName` dependency warning and stops the compile. The game
   publishes with a Libera Point Source (Unreal `ULiberaPointSourceComponent`,
   Unity `LiberaFxPointSource`, Godot `LiberaPointSource`) on the owning object;

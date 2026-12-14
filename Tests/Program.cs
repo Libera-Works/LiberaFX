@@ -1197,6 +1197,12 @@ internal static class Program
             LiberaFx.Tests.RenderTargetTests.Run();
             return;
         }
+        if (args is ["--project-settings"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ProjectSettingsTests.Run();
+            return;
+        }
         if (args is ["--render-target-fixtures", var renderTargetDirectory])
         {
             InitializeIsolatedUi();

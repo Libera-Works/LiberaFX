@@ -3200,6 +3200,24 @@
       }
     },
     {
+      "id": "project-settings",
+      "title": "Project Settings File",
+      "group": "authoring",
+      "summary": "#216: the render target slots and the shared Point Set names live in project.lfxsettings in the team project's Group library directory (committed with the repository), so everyone who opens the folder sees the same lists; the per-user team profile keeps only names and folders.",
+      "paths": [
+        "Services/Settings/ProjectSettingsFile.cs",
+        "Services/Settings/TeamProfilesService.cs",
+        "Tests/ProjectSettingsTests.cs"
+      ],
+      "dependsOn": ["render-targets", "shared-point-sets"],
+      "tests": {
+        "dotnet": ["--project-settings", "--render-targets", "--shared-chandelier", "--project-archive"]
+      },
+      "smoke": {
+        "dotnet": ["--project-settings"]
+      }
+    },
+    {
       "id": "render-targets",
       "title": "Render Targets",
       "group": "render",
@@ -3211,7 +3229,6 @@
         "Models/Graph/RendererCards.cs",
         "Services/Compilation/RenderTargetCompilation.cs",
         "Services/Compilation/ProceduralPixelCompilation.cs",
-        "Services/Settings/TeamProfilesService.cs",
         "Views/Windows/SettingsWindow.RenderTargets.cs",
         "Views/Graph/CpuParticleFlowView.axaml*",
         "Views/Gpu/GpuWorkspaceView.Flow.cs",

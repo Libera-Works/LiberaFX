@@ -63,7 +63,7 @@ namespace LiberaFx.Unity
             public bool depthTest = true;
             public string consumer;
         }
-        [Serializable] sealed class FileJson { public SlotJson[] defaultSlots; public SlotJson[] slots; }
+        [Serializable] sealed class FileJson { public SlotJson[] defaultSlots; public SlotJson[] slots; public SlotJson[] renderTargetSlots; }
 
         static LiberaFxRenderTargetSlotDefinition[] definitions;
         static readonly Dictionary<string, Binding> bindings = new Dictionary<string, Binding>(StringComparer.Ordinal);
@@ -90,8 +90,9 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// Replaces the slot definitions with a project's own: the editor's RenderTargets.json ("defaultSlots"), an
-        /// object with "slots", or the slot array as the team project stores it. null restores the shipped defaults.
+        /// Replaces the slot definitions with a project's own: the editor's project.lfxsettings ("renderTargetSlots",
+        /// #216), RenderTargets.json ("defaultSlots"), an object with "slots", or a slot array. null restores the
+        /// shipped defaults.
         /// Bindings of slots that no longer exist are dropped.
         /// </summary>
         public static void SetSlotDefinitions(string json)
@@ -222,7 +223,8 @@ namespace LiberaFx.Unity
             if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException("The render target slot list is empty.");
             var text = json.TrimStart();
             var file = JsonUtility.FromJson<FileJson>(text.StartsWith("[", StringComparison.Ordinal) ? "{\"slots\":" + json + "}" : json);
-            var slots = file?.slots ?? file?.defaultSlots ?? throw new InvalidOperationException("No slot list (defaultSlots or slots).");
+            var slots = file?.renderTargetSlots ?? file?.slots ?? file?.defaultSlots ??
+                throw new InvalidOperationException("No slot list (renderTargetSlots, defaultSlots or slots).");
             if (slots.Length > MaximumSlots) throw new InvalidOperationException("At most " + MaximumSlots + " render target slots.");
             var result = new List<LiberaFxRenderTargetSlotDefinition>();
             foreach (var slot in slots)
