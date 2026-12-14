@@ -46,7 +46,7 @@ void readDraw(LiberaRenderDescriptionHandle handle, uint32_t index)
 {
     auto info = LiberaDrawInfo{};
     info.structSize = sizeof(info);
-    require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_DEBUG_MODEL);
+    require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_DECAL);
     for (auto which = 0u; which <= LIBERA_DRAW_STRING_MODEL_ASSET; ++which) text(libera_render_description_draw_string, handle, index, which);
     auto graph = std::uint64_t{};
     const auto graphResult = libera_render_description_draw_render_graph(handle, index, nullptr, 0, &graph);
