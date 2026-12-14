@@ -182,7 +182,8 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     if (kind == "builtin:sprite") out.kind = RendererKind::Sprite;
     else if (kind == "builtin:model") out.kind = RendererKind::Model;
     else if (kind == "builtin:metaball") out.kind = RendererKind::Metaball;
-    else return reader.fail(where + ".renderer", "expected builtin:sprite, builtin:model or builtin:metaball");
+    else if (kind == "builtin:decal") out.kind = RendererKind::Decal;
+    else return reader.fail(where + ".renderer", "expected builtin:sprite, builtin:model, builtin:metaball or builtin:decal");
     out.material = std::string(item["material"].string());
     if (!item["material"].isString() || out.material.size() > kLbMaxIdentityBytes)
         return reader.fail(where + ".material", "expected a material");
@@ -192,7 +193,14 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         return false;
     // A sprite quad or a metaball surface draws with the built-in default, a procedural or an engine material; a model
     // draws with its own engine materials.
-    if (out.kind != RendererKind::Model)
+    if (out.kind == RendererKind::Decal)
+    {
+        // #175: a decal takes the engine's default decal or an Engine Material (a decal material), never a procedural one.
+        if (out.proceduralMaterial || out.proceduralTexture ||
+            !(out.material == "builtin:default-decal" || (out.material == "builtin:engine-material" && !out.materials.empty())))
+            return reader.fail(where + ".material", "a decal renderer draws with builtin:default-decal or an engine material");
+    }
+    else if (out.kind != RendererKind::Model)
     {
         const auto& material = out.material;
         const auto known = material == "builtin:default-sprite-alpha" || material == "builtin:default-sprite-additive" ||
@@ -212,7 +220,7 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     {
         const auto text = std::string(item["sortMode"].string());
         if (!parseParticleSortMode(text.c_str(), out.sortMode) ||
-            (out.sortMode != ParticleSortMode::None && out.kind == RendererKind::Metaball))
+            (out.sortMode != ParticleSortMode::None && (out.kind == RendererKind::Metaball || out.kind == RendererKind::Decal)))
             return reader.fail(where + ".sortMode", "must be none, viewDepth, distance, oldestFirst or youngestFirst (Sprite / Model)");
     }
     if (!spriteAnimation(reader, item["spriteAnimation"], where + ".spriteAnimation", out.spriteAnimation) ||
@@ -226,6 +234,15 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         if (!settings.isObject() || !settings.has("isoLevel") || !settings.has("voxelSize") || !settings.has("maxGridResolution"))
             return reader.fail(where + ".metaball", "a metaball renderer needs isoLevel, voxelSize and maxGridResolution");
         if (!reader.metaball(settings, where + ".metaball", out.metaball)) return false;
+    }
+    if (out.kind == RendererKind::Decal)
+    {
+        const auto& settings = item["decal"];
+        if (!settings.isObject() || !reader.finite(settings["maxAngle"], out.decal.maxAngle) || out.decal.maxAngle <= 0 ||
+            out.decal.maxAngle > 180)
+            return reader.fail(where + ".decal", "a decal renderer needs maxAngle in (0, 180]");
+        if (out.target.kind != draw::TargetKind::Framebuffer || out.frameBlend || out.spriteAnimation)
+            return reader.fail(where, "a decal renderer draws into the scene only, without sprite data");
     }
     if (out.kind == RendererKind::Model)
     {

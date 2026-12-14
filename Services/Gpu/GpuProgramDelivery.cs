@@ -11,6 +11,8 @@ namespace LiberaFx.Services.Gpu;
 
 public sealed record GpuKernelPacket(string Id, KernelStage Stage, string Base64);
 public sealed record GpuMetaballSettings(double IsoLevel, double VoxelSize, int MaxGridResolution);
+/// <summary>#175 "builtin:decal": the GPU Decal Renderer's Max angle (degrees, (0, 180]).</summary>
+public sealed record GpuDecalSettings(double MaxAngle);
 public sealed record GpuRendererBinding(string FlowId, string Renderer, string Material, double SizeScale,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ParticleSpriteAnimation? SpriteAnimation = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture = null,
@@ -32,6 +34,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>"builtin:metaball": GPU Marching Cubes metaball surface settings.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuMetaballSettings? Metaball { get; init; }
+    /// <summary>#175 "builtin:decal": an engine decal per live particle, placed by the read-back Render Graph rows.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuDecalSettings? Decal { get; init; }
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
@@ -868,6 +873,31 @@ public static class GpuProgramDeliveryService
                     renderGraph)
                 {
                     Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution),
+                    Target = target,
+                    Bounds = bounds
+                };
+            }
+            if (settings.Renderer == GpuSpriteRenderer.Decal)
+            {
+                // #175 (#171 on the GPU): the Render Graph rows are read back and each engine places its own decals.
+                var maxAngle = renderer.Parameters?.FirstOrDefault(p => p.Id == "maxAngle")?.Value is { ValueKind: JsonValueKind.Number } angle
+                    ? angle.GetDouble() : DecalRenderer.DefaultMaxAngle;
+                if (!double.IsFinite(maxAngle) || maxAngle <= 0 || maxAngle > 180)
+                    throw new InvalidDataException($"Decal renderer '{renderer.Name}' needs a Max angle in (0, 180] degrees.");
+                if (proceduralMaterial is not null)
+                    throw new InvalidDataException(DecalRenderer.ProceduralMaterialUnsupported(renderer.Name));
+                if (ParticleMaterialBindings.Read(renderer.Parameters).Count > 0)
+                    throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
+                if (target.Kind != "framebuffer")
+                    throw new InvalidDataException($"Decal renderer '{renderer.Name}' draws into the scene only (no render target).");
+                return new GpuRendererBinding(f.Id, "builtin:decal", drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-decal",
+                    1, null, null, null,
+                    hasMaterials ? drawMaterials!.Materials : null,
+                    drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
+                    drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
+                    renderGraph)
+                {
+                    Decal = new GpuDecalSettings(maxAngle),
                     Target = target,
                     Bounds = bounds
                 };

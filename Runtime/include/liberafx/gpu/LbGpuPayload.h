@@ -113,6 +113,7 @@ struct Constraints final {
 //   Sprite:   position 3, right 3, up 3, size 2, color 4
 //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
 //   Metaball: position 3, radius 1, weight 1, color 4
+//   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (#175, read back for engine decals)
 //   Ribbon:   position 3 at 0, size 2 at 3, color 4 at 5, normal 3 at 9 (stride 12)
 struct RenderProgram final {
     std::vector<std::uint8_t> packet;
@@ -120,13 +121,13 @@ struct RenderProgram final {
     std::array<std::int32_t, 6> slots{-1, -1, -1, -1, -1, -1};
 };
 
-enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2 };
+enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, Decal = 3 };
 
 // A renderer binding (rendererBindings): one per RenderSprite flow step, in flow order.
 struct Renderer final {
     std::string flowId;
     RendererKind kind = RendererKind::Sprite;
-    // "builtin:default-sprite-alpha", "builtin:default-sprite-additive", "builtin:default-metaball",
+    // "builtin:default-sprite-alpha", "builtin:default-sprite-additive", "builtin:default-metaball", "builtin:default-decal",
     // "builtin:procedural-material", "builtin:engine-material" (with materials); a model's own text is kept as is.
     std::string material;
     draw::Blend blend = draw::Blend::Alpha; // Additive for builtin:default-sprite-additive
@@ -141,6 +142,9 @@ struct Renderer final {
     std::optional<draw::SpriteAnimation> spriteAnimation; // checked with ParticleSpriteAnimation (GPU precision too)
     RenderProgram renderGraph;
     draw::Metaball metaball;          // Metaball
+    // #175 Decal: Max angle. The engine reads the Render Graph rows back (2-3 frames late) and places one engine decal
+    // per live particle, as for the CPU Decal Renderer (docs/site/decal-renderer.md).
+    draw::Decal decal;
     std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler
     // #181 Model: a Procedural Model of the scope on the Model pin (then model has no asset path, and the material is
     // "builtin:procedural-material" with proceduralMaterial, or white).

@@ -452,6 +452,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     full.sortMode = static_cast<std::uint32_t>(item->sortMode);
     full.metaballIsoLevel = item->metaball.isoLevel;
     full.metaballVoxelSize = item->metaball.voxelSize;
+    full.decalMaxAngle = item->decal.maxAngle;
     if (item->spriteAnimation)
     {
         full.spriteAnimationVersion = item->spriteAnimation->version;

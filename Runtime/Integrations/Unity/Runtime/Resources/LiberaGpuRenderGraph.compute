@@ -628,7 +628,14 @@ void RenderMain(uint3 id)
     uint i = id.x;
     if (i >= _Capacity) return;
     LiberaParticle p = _Particles[i];
-    if (p.seedAlive.y == 0u) return;
+    if (p.seedAlive.y == 0u)
+    {
+        // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
+        // sees size 0 there and places nothing. Live rows are unchanged.
+        uint deadBase = i * _OutputStride;
+        [loop] for (uint k = 0u; k < _OutputStride; ++k) _Outputs[deadBase + k]=0.0;
+        return;
+    }
     uint registerBase = i * LiberaGpuRegisterCount();
     [loop] for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {

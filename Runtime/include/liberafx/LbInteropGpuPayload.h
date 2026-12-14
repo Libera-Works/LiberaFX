@@ -27,7 +27,8 @@ enum { LIBERA_GPU_RESOURCE_TEXTURE2D = 0, LIBERA_GPU_RESOURCE_FLOW_MAP2D = 1, LI
 /* The fluid output a generated resource or draw binding reads. */
 enum { LIBERA_GPU_OUTPUT_NONE = 0, LIBERA_GPU_OUTPUT_DYE = 1, LIBERA_GPU_OUTPUT_COLOR = 2, LIBERA_GPU_OUTPUT_FIELD = 3,
     LIBERA_GPU_OUTPUT_VOLUME = 4 };
-enum { LIBERA_GPU_RENDERER_SPRITE = 0, LIBERA_GPU_RENDERER_MODEL = 1, LIBERA_GPU_RENDERER_METABALL = 2 };
+enum { LIBERA_GPU_RENDERER_SPRITE = 0, LIBERA_GPU_RENDERER_MODEL = 1, LIBERA_GPU_RENDERER_METABALL = 2,
+    LIBERA_GPU_RENDERER_DECAL = 3 /* #175: Render Graph rows read back, one engine decal per live particle */ };
 enum { LIBERA_GPU_TOPOLOGY_CHAIN = 0, LIBERA_GPU_TOPOLOGY_TRAIL = 1, LIBERA_GPU_TOPOLOGY_RADIAL = 2,
     LIBERA_GPU_TOPOLOGY_SPATIAL = 3, LIBERA_GPU_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_GPU_TOPOLOGY_PROPAGATION = 5,
     LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6, LIBERA_GPU_TOPOLOGY_CUSTOM = 7 };
@@ -195,6 +196,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
     uint32_t sortMode; /* #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first */
     uint32_t reserved;
+    /* #175 Decal: surfaces tilted further (degrees) from the box's Y Axis get no decal; 180 = all. */
+    double decalMaxAngle;
 } LiberaGpuRendererInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {

@@ -1,5 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Samples;
 
@@ -54,7 +58,98 @@ public static class DecalRendererTests
         RequireRejected(() => SpawnableGroupPackage.Compile(wired), DecalRenderer.ProceduralMaterialUnsupported(
             direct.ChildGraph.Nodes.Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == DecalRenderer.TypeName).Name),
             "A Procedural Material");
+
+        Gpu();
     }
+
+    // #175 (#171 on the GPU): the GPU Decal Renderer card, its "builtin:decal" binding (Render Graph contract, Max angle,
+    // default decal material), the rejections, and Core reading the binding as a decal renderer (kind 3).
+    private static void Gpu()
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == GpuRenderGraph.DecalRendererName);
+        Require(definition.Card(RendererCardContext.GpuParticle)?.Name == "GPU Decal Renderer" &&
+            definition.Card(RendererCardContext.GpuParticle)!.Targets.SequenceEqual(["framebuffer"]),
+            "The GPU Decal Renderer declares its gpuParticle card, framebuffer only.");
+        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalSplats);
+        GraphValidator.ValidateDocument(graph);
+        var original = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
+        var gpu = original with { ChildGraph = GpuRenderGraph.Synchronize(original.ChildGraph, GpuParticleEditorService.ReadState(original)!, original.Id) };
+        graph = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node)] };
+        var renderer = gpu.ChildGraph!.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind));
+        Require(GraphNodeDefinition.Find(renderer.Kind)!.TypeName == GpuRenderGraph.DecalRendererName,
+            "GpuDecalSplats draws through a GPU Decal Renderer node.");
+        var package = SpawnableGroupPackage.Compile(graph);
+        var binding = JsonNode.Parse(JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0]
+            .GetProperty("delivery").GetProperty("rendererBindings")[0].GetRawText())!;
+        Require((string)binding["renderer"]! == "builtin:decal" && (string)binding["material"]! == "builtin:default-decal" &&
+            (double)binding["decal"]!["maxAngle"]! == DecalRenderer.DefaultMaxAngle &&
+            binding["renderGraph"]!["outputs"]!.AsArray().Select(output => (string)output!["id"]!).Order()
+                .SequenceEqual(["color", "position", "size", "xAxis", "yAxis", "zAxis"]),
+            "The GPU Decal Renderer packages builtin:decal, the default decal, Max angle and the decal contract: " + binding.ToJsonString());
+
+        GraphSnapshot WithRendererParameter(string id, string type, object value)
+        {
+            var child = gpu.ChildGraph!;
+            var changed = gpu with
+            {
+                ChildGraph = child with
+                {
+                    Nodes = [.. child.Nodes.Select(node => node.Id == renderer.Id
+                        ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != id), new(id, type, JsonSerializer.SerializeToElement(value))] }
+                        : node)]
+                }
+            };
+            return graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? changed : node)] };
+        }
+        var sixty = JsonNode.Parse(JsonDocument.Parse(SpawnableGroupPackage.Compile(WithRendererParameter("maxAngle", "float", 60d)).RootGpuPrograms)
+            .RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetRawText())!;
+        Require((double)sixty["decal"]!["maxAngle"]! == 60, "Max angle 60 is packaged on the GPU card.");
+        foreach (var bad in new[] { 0d, 181 })
+            RequireRejected(() => SpawnableGroupPackage.Compile(WithRendererParameter("maxAngle", "float", bad)), "Max angle in (0, 180]",
+                $"GPU Max angle {bad}");
+        RequireRejected(() => SpawnableGroupPackage.Compile(WithRendererParameter(ParticleMaterialBindings.ParameterId, "string",
+                JsonSerializer.Serialize(new[] { new ParticleMaterialBinding(Guid.NewGuid(), "Age") }, new JsonSerializerOptions(JsonSerializerDefaults.Web)))),
+            "Particle material links are not available on a Decal Renderer", "GPU particle material links");
+
+        // Core reads the binding as a decal renderer with its Max angle.
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var read = Marshal.GetDelegateForFunctionPointer<PayloadRead>(NativeLibrary.GetExport(library, "libera_gpu_payload_read_program"));
+        var info = Marshal.GetDelegateForFunctionPointer<RendererInfo>(NativeLibrary.GetExport(library, "libera_gpu_payload_renderer"));
+        var destroy = Marshal.GetDelegateForFunctionPointer<Destroy>(NativeLibrary.GetExport(library, "libera_gpu_payload_destroy"));
+        foreach (var (programs, angle) in new[] { (package.RootGpuPrograms, 180d),
+            (SpawnableGroupPackage.Compile(WithRendererParameter("maxAngle", "float", 45d)).RootGpuPrograms, 45d) })
+        {
+            var message = new byte[512];
+            var delivery = System.Text.Encoding.UTF8.GetBytes(JsonDocument.Parse(programs).RootElement.GetProperty("programs")[0]
+                .GetProperty("delivery").GetRawText());
+            var result = read(delivery, (ulong)delivery.Length, out var payload, message, (ulong)message.Length);
+            Require(result == 0, "Core reads the GPU decal program: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
+            var buffer = Marshal.AllocHGlobal(4096);
+            try
+            {
+                for (var i = 0; i < 4096; i += 4) Marshal.WriteInt32(buffer, i, 0);
+                Marshal.WriteInt32(buffer, 0, 4096);
+                Require(info(payload, 0, 0, buffer) == 0, "Core returns the GPU decal renderer.");
+                var size = Marshal.ReadInt32(buffer, 0);
+                var kind = Marshal.ReadInt32(buffer, 4);
+                var maxAngle = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(buffer, size - 8));
+                Require(kind == 3 && maxAngle == angle, $"Core reads a decal renderer (kind 3, Max angle {angle}): kind {kind}, {maxAngle}.");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+                destroy(payload);
+            }
+        }
+        Console.WriteLine("  GPU Decal Renderer: builtin:decal binding, Max angle, rejections, Core reads kind 3");
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int PayloadRead(byte[] delivery, ulong deliveryBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int RendererInfo(IntPtr payload, uint program, uint renderer, IntPtr info);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void Destroy(IntPtr payload);
 
     private static IEnumerable<JsonElement> Decals(GraphSnapshot graph)
     {

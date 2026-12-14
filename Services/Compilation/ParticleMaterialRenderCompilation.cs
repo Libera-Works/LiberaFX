@@ -124,6 +124,8 @@ internal static class ParticleMaterialRenderCompilation
                 if (bindings.Count == 0) continue;
                 if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Metaball)
                     throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
+                if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Decal)
+                    throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
                 var pin = renderer is not null ? RendererInputs.OuterPin(child, renderer.Id, RendererInputs.MaterialPort) : null;
                 var material = pin is null ? null : ProceduralProgramBindings.Source(node, pin, "ProceduralMaterial", nodes,
                     incoming, new Dictionary<Guid, IReadOnlyList<Guid>>());

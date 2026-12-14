@@ -408,9 +408,13 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     static const Slot model[] = {{"position", 3, -1}, {"xAxis", 3, -1}, {"yAxis", 3, -1}, {"zAxis", 3, -1}, {"scale", 3, -1},
         {"color", 4, -1}};
     static const Slot metaball[] = {{"position", 3, -1}, {"radius", 1, -1}, {"weight", 1, -1}, {"color", 4, -1}};
+    static const Slot decal[] = {{"position", 3, -1}, {"xAxis", 3, -1}, {"yAxis", 3, -1}, {"zAxis", 3, -1}, {"size", 3, -1},
+        {"color", 4, -1}};
     static const Slot strip[] = {{"position", 3, 0}, {"size", 2, 3}, {"color", 4, 5}, {"normal", 3, 9}};
-    const Slot* slots = ribbon ? strip : kind == RendererKind::Model ? model : kind == RendererKind::Metaball ? metaball : sprite;
-    const auto count = ribbon ? 4u : kind == RendererKind::Model ? 6u : kind == RendererKind::Metaball ? 4u : 5u;
+    const Slot* slots = ribbon ? strip : kind == RendererKind::Model ? model : kind == RendererKind::Metaball ? metaball
+        : kind == RendererKind::Decal ? decal : sprite;
+    const auto count = ribbon ? 4u : kind == RendererKind::Model || kind == RendererKind::Decal ? 6u
+        : kind == RendererKind::Metaball ? 4u : 5u;
     // Outputs have unique ids; the contract outputs have their widths. Sprite and model graphs may carry more
     // outputs (custom data); metaball and ribbon graphs only theirs.
     const auto& outputs = graph["outputs"];

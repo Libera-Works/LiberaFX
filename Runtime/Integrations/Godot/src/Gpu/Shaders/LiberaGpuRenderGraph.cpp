@@ -689,7 +689,14 @@ void RenderMain(uvec3 id)
     uint i = id.x;
     if (i >= pc.Capacity) return;
     LiberaParticle p = _Particles[i];
-    if (p.seedAlive.y == 0u) return;
+    if (p.seedAlive.y == 0u)
+    {
+        // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
+        // sees size 0 there and places nothing. Live rows are unchanged.
+        uint deadBase = i * pc.OutputStride;
+        for (uint k = 0u; k < pc.OutputStride; ++k) _Outputs[deadBase + k]=0.0;
+        return;
+    }
     uint registerBase = i * LiberaGpuRegisterCount();
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -713,15 +720,15 @@ void RenderMain(uvec3 id)
             else if (aux >= 13u && aux <= 20u) result = asuint(pc.Rows[aux - 13u]);
             else if (aux == 21u) result = asuint(vec4(pc.SizeScale, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
-            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(pc.ViewProjection);
         }
         else if (op == 18u)
         {
             vec4 v = asfloat(a);
-)LFX"
-R"LFX(            uint width = type >= 4u ? type - 2u : 1u;
+            uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
