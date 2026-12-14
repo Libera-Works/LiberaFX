@@ -1,0 +1,28 @@
+{
+  "Version": 1,
+  "Project": "Glow.lfxproj",
+  "Dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [
+      {
+        "TypeId": "00000000-0000-0000-0000-000000000000",
+        "QualifiedName": "Acme.GlowBoost",
+        "Kind": "Acme.GlowBoost",
+        "RuntimeKind": null,
+        "RuntimeAbiVersion": null,
+        "Execution": null,
+        "DefinitionFile": null
+      }
+    ],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "Files": [
+    "Glow.lfxproj"
+  ],
+  "NotCollected": [
+    "custom node Acme.GlowBoost"
+  ]
+}

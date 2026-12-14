@@ -176,6 +176,10 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 
 点の順は、ストリップごとに 1 本の線を描きます。Sort Points はセットを作るときに一度だけ行う CPU の処理です。曲線（点がもう曲線に沿って並んでいる）と GPU パーティクルのソースには使えません。
 
+### Constrain Points {#constrain-points}
+
+**Constrain Points**（Attribute Graph、Point Set Output の前）を置くと、点の位置を Constraint が持ちます。毎フレーム点は Gravity で落ち、セットの ◆ トポロジー（例：閉じた Point Order）のつながりの長さに保たれ、すべての読み手は拘束後の点を見ます。Point Attributes の Float 列 **InvMass** を 0 にした点は固定されます。サンプル **DirectRubberBand** は Disk の縁をゴムひものように吊ります。[Constraint](constraints.md#point-sets-constrain-points) を参照してください。
+
 ## イベントを点にする：死亡とイベントの発行 {#event-points}
 
 **イベントの点**（Event Points、Attribute Graph）はパーティクルの点に似ていますが、CPU または GPU のシステムのうち **直前のフレームでイベントが起きたパーティクル** だけを持ちます。ロケットが消えた場所から花火を開かせる、雨粒が地面に当たった場所でしぶきを出す、といった使い方をします。

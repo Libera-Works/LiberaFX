@@ -356,5 +356,6 @@
   "Layers.Card.Sort": "Sort: {0} · {1}",
   "Layers.Card.SortStrips.One": "one strip",
   "Layers.Card.SortStrips.Parts": "{0} strips",
-  "Layers.Card.SortStrips.Attribute": "a strip per {0}.{1} step {2}"
+  "Layers.Card.SortStrips.Attribute": "a strip per {0}.{1} step {2}",
+  "Layers.Card.Constrain": "Constraint: ◆ {0}"
 }

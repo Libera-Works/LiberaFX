@@ -1,0 +1,192 @@
+{
+  "FormatVersion": 1,
+  "AutoDestroyWhenIdle": true,
+  "WarmupTime": 0,
+  "WarmupFps": 60,
+  "FixedStepRate": 0,
+  "FixedStepMaxSteps": 4,
+  "PreviewRange": null,
+  "PreviewMotion": null,
+  "Nodes": [
+    {
+      "Id": "1b22c2ff-3cb2-4818-8558-d528171ca928",
+      "Name": "Scalar",
+      "Kind": "Acme.GlowBoost",
+      "X": 80,
+      "Y": 80,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "69108604-6c5d-41a5-8a30-c65b19233bba",
+      "Name": "Add",
+      "Kind": "Add",
+      "X": 440,
+      "Y": 80,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "ea867a37-95ab-4f95-ab71-48f46998af10",
+      "Name": "Output Property",
+      "Kind": "OutputProperty",
+      "X": 840,
+      "Y": 80,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    }
+  ],
+  "Connections": [
+    {
+      "SourceNodeId": "1b22c2ff-3cb2-4818-8558-d528171ca928",
+      "TargetNodeId": "69108604-6c5d-41a5-8a30-c65b19233bba",
+      "TargetPortId": "a",
+      "SourcePortId": null
+    },
+    {
+      "SourceNodeId": "69108604-6c5d-41a5-8a30-c65b19233bba",
+      "TargetNodeId": "ea867a37-95ab-4f95-ab71-48f46998af10",
+      "TargetPortId": "value",
+      "SourcePortId": null
+    }
+  ],
+  "History": {
+    "RootId": "0a060115-7a85-49e8-ba33-34d7a4d85eed",
+    "CurrentNodeId": "0a060115-7a85-49e8-ba33-34d7a4d85eed",
+    "TimelineRevisionId": "c0693354-874b-4483-9455-c53a9bb18042",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "0a060115-7a85-49e8-ba33-34d7a4d85eed",
+        "ParentId": null,
+        "PreferredChildId": null,
+        "Description": "Start",
+        "BranchName": "Main",
+        "IsPinned": false,
+        "State": {
+          "Nodes": [
+            {
+              "Id": "1b22c2ff-3cb2-4818-8558-d528171ca928",
+              "Kind": "Acme.GlowBoost",
+              "Name": "Scalar",
+              "X": 80,
+              "Y": 80,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "69108604-6c5d-41a5-8a30-c65b19233bba",
+              "Kind": "Add",
+              "Name": "Add",
+              "X": 440,
+              "Y": 80,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "ea867a37-95ab-4f95-ab71-48f46998af10",
+              "Kind": "OutputProperty",
+              "Name": "Output Property",
+              "X": 840,
+              "Y": 80,
+              "PortType": "Float",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            }
+          ],
+          "Connections": [
+            {
+              "SourceNodeId": "1b22c2ff-3cb2-4818-8558-d528171ca928",
+              "TargetNodeId": "69108604-6c5d-41a5-8a30-c65b19233bba",
+              "TargetPortId": "a",
+              "SourcePortId": null
+            },
+            {
+              "SourceNodeId": "69108604-6c5d-41a5-8a30-c65b19233bba",
+              "TargetNodeId": "ea867a37-95ab-4f95-ab71-48f46998af10",
+              "TargetPortId": "value",
+              "SourcePortId": null
+            }
+          ],
+          "ExposedItems": null,
+          "AutoDestroyWhenIdle": true,
+          "WarmupTime": 0,
+          "WarmupFps": 60,
+          "FixedStepRate": 0,
+          "FixedStepMaxSteps": 4,
+          "PreviewRange": null,
+          "PreviewMotion": null,
+          "ResourceIdentities": null,
+          "TargetEngines": null,
+          "SortGroups": null,
+          "RenderView": null,
+          "AssetId": "621a9081-9f30-4d00-89b9-0bd8f62af035",
+          "EndWhenIdle": false
+        },
+        "ArchiveIndex": 0
+      }
+    ],
+    "Archives": []
+  },
+  "ResourceIdentities": null,
+  "TargetEngines": null,
+  "SortGroups": null,
+  "RenderView": null,
+  "AssetId": "621a9081-9f30-4d00-89b9-0bd8f62af035",
+  "Dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [
+      {
+        "TypeId": "00000000-0000-0000-0000-000000000000",
+        "QualifiedName": "Acme.GlowBoost",
+        "Kind": "Acme.GlowBoost",
+        "RuntimeKind": null,
+        "RuntimeAbiVersion": null,
+        "Execution": null,
+        "DefinitionFile": null
+      }
+    ],
+    "Groups": [],
+    "EngineAssets": []
+  }
+}

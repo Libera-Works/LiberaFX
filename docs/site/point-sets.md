@@ -176,6 +176,10 @@ Procedural shapes give their points in a fixed order, row by row. On a **Disk** 
 
 Point Order then draws one line per strip. Sort Points is CPU work done once when the set is built; it is not available on curves (their points are already in order) or for GPU particle sources.
 
+### Constrain Points {#constrain-points}
+
+**Constrain Points** (Attribute Graph, before the Point Set Output) makes the Constraint own the set's points: every frame they fall by Gravity and are held at the lengths of the links of a ◆ topology over the set (for example a closed Point Order), and every reader sees the constrained points. Pin points with a Float **InvMass** column of 0 from Point Attributes. The sample **DirectRubberBand** hangs a Disk's rim like a rubber band. See [Constraints](constraints.md#point-sets-constrain-points).
+
 ## Events as points: deaths and Emit Event {#event-points}
 
 **Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU or GPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.

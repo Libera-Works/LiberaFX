@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 393 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 394 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,7 +65,7 @@ This reference covers 393 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (12)](#family-group-point-sets)
+  - [Point Sets (13)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -3037,7 +3037,7 @@ This reference covers 393 built-in authoring definitions. Some typed variants ar
 `CpuParticleAttributesInput` — Reads the current particle's attributes at the start of a CPU Spawn/Update stage.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Tension `tension`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Usable in:** CPU stage
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3072,22 +3072,23 @@ This reference covers 393 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — Holds particles together as ropes, chains and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. Links come from the spawn order: Chain links each particle to the one before and after it within a strand of Strand particles; Grid links neighbours in rows of Width particles and the particles one row above and below. Bend adds weaker links two particles away so the shape resists folding. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link for good when it stretches past that ratio; 0 never breaks. One per particle system; Update only.
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. It does not make links itself: Stretch links picks a ◆ topology of this particle (its Topology Graph, for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Links are read as the topology was built at the end of the previous frame, so a newborn particle links from its second frame. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Collide Plane keeps linked particles on the positive side of a plane inside the same iterations, so a link cannot pull them through it. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). One per particle system; Update only.
 
 - **Inputs:** Solve `signal`: `Signal`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
 - **Settings and defaults:**
-  - Pattern `pattern` (`ConstraintPattern`): Chain (0) — Options: Chain / Grid
-  - Strand `strand` (`int`): `16`
-  - Width `width` (`int`): `8`
-  - Bend `bend` (`bool`): `false`
+  - Stretch links `stretchTopology` (`string`): `""`
+  - Bend links `bendTopology` (`string`): `""`
   - Iterations `iterations` (`int`): `8`
   - Substeps `substeps` (`int`): `1`
   - Compliance `compliance` (`float`): `0`
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
   - Break Stretch `breakStretch` (`float`): `0`
+  - Collide Plane `collidePlane` (`bool`): `false`
+  - Plane normal `planeNormal` (`vector3`): `[0, 1, 0]`
+  - Plane offset `planeOffset` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
 #### Particle Custom Attribute
@@ -4325,6 +4326,28 @@ This reference covers 393 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
 
+<span id="node-pointsetconstrain"></span>
+#### Constrain Points
+
+`PointSetConstrain` — Makes the Constraint own the points of this Point Set: every frame they move by Gravity and are pulled back to the lengths of their links, and the constrained points are published under the Point Set's name, so Topology, Draw and every other reader sees them. Stretch links (and optional Bend links) pick ◆ topologies whose Source is this Point Set, for example Source → Point Order → Topology Output; the links are the ones the topology built at the end of the previous frame, and a link's rest length is its length when it first appears. Columns from Point Attributes: InvMass (Float, 0 pins a point to its source position, default 1), RestScale (Float, scales the rest length of the links at that point, default 1) and Tension (Float, written: how far the point's links are stretched, 0 = at rest). Break Stretch above 1 breaks a link stretched past rest × Break Stretch; Collide Plane keeps the points on the positive side of the plane inside every iteration. Works on Procedural Models, Engine Meshes, External Points and frozen points; particles use the Constraint Solver in their Update. Example: Procedural Model (Disk) → Sort Points → Point Attributes (InvMass) → Constrain Points → Point Set Output, Point Order joins the rim into ◆ Band and a Direct Ribbon draws it (sample DirectRubberBand).
+
+- **Inputs:** Source `value`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Stretch links `stretchTopology` (`string`): `""`
+  - Bend links `bendTopology` (`string`): `""`
+  - Gravity `gravity` (`vector3`): `[0, -9.81, 0]`
+  - Iterations `iterations` (`int`): `8`
+  - Substeps `substeps` (`int`): `1`
+  - Compliance `compliance` (`float`): `0`
+  - Bend Compliance `bendCompliance` (`float`): `0.001`
+  - Damping `damping` (`float`): `0.01`
+  - Break Stretch `breakStretch` (`float`): `0`
+  - Collide Plane `collidePlane` (`bool`): `false`
+  - Plane normal `planeNormal` (`vector3`): `[0, 1, 0]`
+  - Plane offset `planeOffset` (`float`): `0`
+
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh
 
@@ -4363,12 +4386,15 @@ This reference covers 393 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty.
+`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty. From Shared name: the points every publisher in the world gives under a registered shared name (for example SM_Chandelier_A/Candles; a group reads all its names), relative to this effect, with the name's attributes and Alive (1 while published, 0 for a moment after a point goes). One effect lights every chandelier. No publisher: the set is empty.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
 - **Settings and defaults:**
+  - From `source` (`string`): `"slot"`
+  - Shared name id `shared` (`string`): `""`
+  - Shared name `sharedName` (`string`): `""`
   - Slot `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>

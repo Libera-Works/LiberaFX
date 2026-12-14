@@ -2,11 +2,13 @@
 title: ロープ・布（Constraint）
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology](particle-topology.md)
 
-# Constraint：ロープ・鎖・布を作る
+# Constraint：ロープ・鎖・布・ゴムひもを作る
 
-**Constraint Solver** はパーティクル同士をつなぎとめます。各粒を近くの粒とつなぎ、毎ステップ、つながった粒どうしを最初にそろったときの距離へ引き戻します。一列に並べた粒はロープや鎖に、面に並べた粒は布や旗になります。粒をその場に固定したり、伸びすぎたつながりを切ったりもできます。
+**Constraint** は点どうしをつなぎとめます。どの点がつながっているかを **トポロジー**（◆ 名前）から読み、毎ステップ、つながった点どうしをつながりが最初に現れたときの距離へ引き戻します。一列のパーティクルはロープや鎖に、面は布に、円盤の縁はゴムひもになります。点を固定したり、伸びすぎたつながりを切ったり、平面の上に乗せたりもできます。
+
+Constraint が行うのは位置の補正だけです。どの点をつなぐかは Topology、力を加えるのは Update と Field、描くのは Render Graph と Direct Draw の役目です。同じソルバーがパーティクルにも Point Set にも使われます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -20,63 +22,76 @@ title: ロープ・布（Constraint）
 
 ![Constraint の例：CpuConstraintRope（先頭を InvMass=0 で固定）と CpuConstraintCloth（上端行を固定した 14×10 の布）](../images/diagrams/constraints-rope-cloth.png)
 
-2 つのサンプルで全体の組み方がわかります。`Assets/Samples/CpuConstraintRope.lfxproj` か `Assets/Samples/CpuConstraintCloth.lfxproj` を開いてください（AI チャットや MCP クライアントに依頼して追加することもできます）。
+`Assets/Samples/CpuConstraintRope.lfxproj`、`CpuConstraintCloth.lfxproj`、`DirectRubberBand.lfxproj` を開いてください（AI チャットや MCP クライアントに依頼して追加することもできます）。
 
-- **CpuConstraintRope**：横一列に生まれる 24 個の粒。先頭が固定され、残りがロープのように振り下ろされます。
-- **CpuConstraintCloth**：一番上の行を固定した 14 × 10 の布。Bend つきで、突風にはためきます。
+- **CpuConstraintRope**：横一列に生まれる 24 個の粒。パーティクルの Topology Graph が **Chain** で ◆ Rope links につなぎます。先頭が固定され、残りがロープのように振り下ろされます。
+- **CpuConstraintCloth**：一番上の行を固定した 14 × 10 の布。◆ Cloth links が各粒を右と下の粒に（2 つの Custom Topology の Merge）、◆ Cloth bend が 2 つ先の粒につなぎ、突風にはためきます。
+- **DirectRubberBand**：パーティクルを使いません。Disk の縁を Point Set にし、**Constrain Points** で点の位置を Constraint に持たせ、Point Order で閉じた輪 ◆ Band にして Direct Ribbon で描きます。輪は 2 点で吊ったゴムひものように垂れ下がります。
 
-パーティクルの **Spawn** と **Update** のグラフを開くと、次の 3 つの部分が見られます。
+## パーティクル
 
-## 1. Spawn で粒を並べる
+### 1. Spawn で粒を並べる
 
-つながりは粒が生まれた順番で決まるので、その順番どおりに並べます。**Particle Stage Input → ID** はシステムで最初の粒を 1 として数えます。1 を引くと生まれた順番 `k`（0, 1, 2 …）になります。
+**Burst** を粒の数（Rate 0）にして一度に生むと、最初のステップから形全体がそろいます。**Particle Stage Input → ID** は最初の粒が 1 なので、1 を引くと生まれた順番 `k` になります。
 
-- **ロープ**：粒 `k` を直線上の `k × 間隔` に置きます。
-- **布**：1 行 `width` 個なら、列は `k mod width`（**Modulo**）、行は `(k − 列) / width` です。粒を `(列 × 間隔, −行 × 間隔, 0)` に置きます。
+- **ロープ：** 粒 `k` を直線上の `k × 間隔` に置きます。
+- **布：** 1 行 `width` 粒なら、列は `k mod width`（**Modulo**）、行は `(k − 列) / width`。粒を `(列 × 間隔, −行 × 間隔, 0)` に置きます。
 
-**Burst** を粒の数に（Rate は 0 に）して一度に生むと、最初のステップから形がそろいます。つながった 2 粒が最初に両方そろったステップの、Update 後の距離が「自然な長さ」になるので、並べた形がそのまま保たれる形になります。
+### 2. トポロジーでつなぐ
 
-## 2. InvMass で粒を固定する
+パーティクルの **Topology Graph**（または World Topology）で粒の ◆ トポロジーを作ります。ロープなら **Chain**、格子なら **Custom Topology**（Link To）、近くの粒どうしなら **Spatial** などです。2 点をつなぐルールはすべてつながりになります：Chain、Point Order、Spatial、Propagation、Shortest Path、Sequential、Custom。**Trail** と **Radial** は粒の組を作らないので使えません。**Merge** は複数のルールのつながりをすべて合わせます。
 
-Spawn の **Particle Stage Output** の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。既定の 1 は自由に動き、0 は固定（ソルバーが動かさない）です。間の値は重い粒（動きにくい粒）になります。負の値や有限でない値（NaN、無限大）も固定として扱います。
+Constraint はトポロジーが前のステップの終わりに作ったつながりを読むので、新しいつながりは現れた 1 ステップ後に効きます。休止長は、そのつながりを初めて使うステップ（その Update の後）での 2 粒の距離です。並べた形がそのまま保たれる形になります。
 
-- ロープの先頭を固定：`InvMass = min(k, 1)`（**Min**、B = 1）。
+### 3. InvMass で粒を固定する
+
+Spawn の **Particle Stage Output** の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。1 が既定で自由に動き、0 で固定されてソルバーは動かしません。間の値は重い粒になります。負の値や有限でない値も固定です。
+
+- ロープの先頭を固定：`InvMass = min(k, 1)`（**Min** の B = 1）。
 - 布の一番上の行を固定：`InvMass = min(行, 1)`。
 
-固定した粒も自分の Update は実行するので、アニメーションさせることができます。止めておきたいときは、Update で力に InvMass を掛けます。**Particle Stage Input → InvMass** を **Scalar To Vector3** でベクトルにし、重力（や風）に掛けてから **Integrate Motion → Acceleration** へつなぎます。
+固定した粒も自分の Update は実行されるので、アニメーションさせられます。止めておくには Update で力に InvMass を掛けます。**Particle Stage Input → InvMass** を **Scalar To Vector3** でベクトルにし、重力（と風）に掛けてから **Integrate Motion → Acceleration** へつなぎます。
 
-## 3. Update に Constraint Solver を置く
+### 4. Update に Constraint Solver を置く
 
-Update に **Constraint Solver** を追加し、チェーンの最後のノード（ふつうは **Particle Stage Output**）の **Then** を **Solve** ピンへつなぎます。すべての粒の Update が終わったあとに動くので、力で動いた位置を見て補正し、そのステップで動いた距離から、つながっている各粒の速度を決め直します。補正と減衰を受けるのは、そのステップで生きたリンクを 1 本以上持つ粒だけです。リンクのない粒（相手がまだ生まれていない、死んだ、リンクがすべて切れた）は、Update で決まった位置と速度のままです。
+Update に **Constraint Solver** を置き、チェーンの最後のノード（ふつうは **Particle Stage Output**）の **Then** を **Solve** ピンにつなぎます。全粒の Update が終わった後に動き、位置を補正し、そのステップで動いた量から速度を決めます。生きたつながりのない粒は Update で決まった位置と速度のままです。
 
 | 設定 | 意味 |
 | --- | --- |
-| **パターン** | **Chain**：前後の粒とつなぎます。**Grid**：左右の粒と、上下の行の粒とつなぎます。 |
-| **Strand**（Chain） | 1 本の紐の粒数。紐どうしはつながらないので、Strand 16 で 48 粒なら 3 本になります。 |
-| **Width**（Grid） | 1 行の粒数。 |
-| **Bend** | 2 つ先の粒（Grid では 2 行先も）と弱くつなぎ、折れ曲がりにくくします。 |
-| **Iterations**（1〜32） | サブステップごとにつながりを補正する回数。多いほど Compliance で決めた硬さに近づき、重くなります。Compliance が 0 より大きいときは、回数を変えても柔らかさは変わりません。 |
-| **Substeps**（1〜8） | ステップを細かく分けます。サブステップごとに粒を少しずつ進めてからつながりを補正し直すので、速い動きや長いロープが崩れにくくなります。ソルバーは Substeps × Iterations 回補正します。 |
-| **Compliance** | 硬さを決めます。0 で長さを保ち、大きいほどゴムのように伸びます。柔らかいつながりの伸びは、Iterations、Substeps、フレームレートを変えても同じです。 |
-| **Bend Compliance** | Bend のつながりの柔らかさ（既定 0.001、少し柔らかめ）。 |
-| **Damping**（0〜1） | 毎ステップ動きを弱めます。少し（0.01）でぶれが落ち着き、大きいと水あめの中のような動きになります。 |
-| **Break Stretch** | 0 なら切れません。1 より大きいと、自然な長さのその倍率より伸びたつながりが切れ、元に戻りません（1.5 で 50 % 伸びたら切れる）。 |
+| **Stretch links** | 長さを保つつながりの ◆ トポロジー。このシステムの粒をつなぐものです。 |
+| **Bend links** | 任意の 2 つ目の ◆ トポロジー。Bend Compliance で解きます（例：2 つ先とのつながり）。形が折れ曲がりにくくなります。 |
+| **Iterations**（1〜32） | サブステップごとにつながりを補正する回数。多いほど Compliance どおりの硬さに近づきます。 |
+| **Substeps**（1〜8） | ステップを細かく分けます。速い動きや長いロープが保ちやすくなります。Substeps × Iterations 回解きます。 |
+| **Compliance** | 硬さ。0 で長さを保ち、大きいほどゴムのように伸びます。Iterations・Substeps・フレームレートによらず同じだけ伸びます。 |
+| **Bend Compliance** | Bend links の同じ設定（既定 0.001）。 |
+| **Damping**（0〜1） | 毎ステップ動きを弱めます。少し（0.01）でぶるつきが収まります。 |
+| **Break Stretch** | 0 で切れません。1 より大きいと、休止長のその倍率を超えて伸びたつながりが切れます（1.5 = 50 % 伸び）。切れたつながりは両方の粒が生きている間切れたままです。 |
+| **Collide Plane** | 毎反復の中で、つながった点を平面（**Plane normal** と、その向きの **Plane offset**）の正の側に保ちます。つながりと床が食い違いません。 |
 
-1 粒のつながりは最大 8 本です。消えた粒へのつながりは外れ、ほかの粒へつなぎ直すことはありません。まだ生まれていない粒へのつながりは、生まれるのを待ちます。
+**Particle Stage Input → Tension** は、次の Update でその粒のつながりがどれだけ伸びていたか（`|長さ / 休止長 − 1|` の最大、休止で 0）を返します。伸びたロープの色付けなどに使えます。
+
+## Point Set：Constrain Points {#point-sets-constrain-points}
+
+Attribute Graph で、Point Set のソースと **Point Set Output** の間に **Constrain Points** を置きます。すると点の位置を Constraint が持ちます。毎フレーム **Gravity** で動かし、◆ トポロジーのつながりに沿って補正し、拘束後の点を Point Set の名前で公開します。Topology、Direct Draw、パーティクルなどすべての読み手は拘束後の点を見ます。
+
+- **Stretch links** / **Bend links** には **Source** がこの Point Set の ◆ トポロジーを選びます。例：Topology Source（その Point Set）→ **Point Order**（閉じる）→ Topology Output。
+- Point Attributes カードで Float として宣言されていれば、次の列を読み書きします：**InvMass**（0 でソースが置く位置に固定、既定 1）、**RestScale**（その点のつながりの休止長の倍率、既定 1）、**Tension**（Constraint が書き込む）。
+- そのほかの設定は Constraint Solver と同じです。
+- Procedural Model・Engine Mesh・External Points・固定した点で使えます。スプライン・Skeletal Mesh・共有ポイント・Topology Points はまだ拘束できません。パーティクルは Constraint Solver を使います。
 
 ## 制限
 
-- Constraint Solver は CPU パーティクルシステムに 1 つ、Update でのみ使えます。Spawn に置いた、2 つ置いた、チェーンにつないでいない、ソルバーなしで InvMass を使った、といった場合はコンパイラが理由を表示します。
-- つながりは生まれた順番（Chain か Grid）からだけ作られます。Topology からのつながり、目標への固定、衝突は今後の対応です。
-- 生まれ続ける粒（Rate）は、同じ紐や行の直前に生まれた粒と、両方がそろった時点の距離でつながります。
-- 処理量は 粒数 × つながり × Iterations × Substeps で増えます。数百粒で 16 回なら軽い処理です。Compliance 0 のロープが伸びるときは Iterations を上げます。長いロープほど多く必要です。
+- Constraint Solver は CPU パーティクルシステムに 1 つ、Update でのみ。Constrain Points は Point Set に 1 つ。
+- 1 点のつながりは最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
+- 処理量は 点数 × つながり × Iterations × Substeps で増えます。数百点で 16 回なら軽い処理です。Compliance 0 のロープが伸びるときは Iterations か Substeps を上げます。
 
 ## GPU パーティクル
 
-GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションで同じ設定を使います。解くこと自体が Update の中の処理ではなく、全粒に対する独立したパスだからです。[GPU パーティクル](gpu-particles.md) を参照してください。
+GPU パーティクルでは、GPU パーティクルのプログラムにある **Constraints** セクションを使います。解くこと自体が全粒に対する独立したパスだからです。つながりがトポロジーから来るようになるまでは、生まれた順番（Chain か Grid）でつながります。[GPU パーティクル](gpu-particles.md) を参照してください。
 
 ## 次のステップ
 
+- 点をつなぐルールは [Topology](particle-topology.md)。
 - Spawn と Update の基本は [CPU パーティクル](cpu-particles.md)。
 - 目標へバネで戻すには [目標へ向かわせる（Goal）](particle-goals.md)。
 - [ノードを調べる](node-reference.md)。

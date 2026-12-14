@@ -641,19 +641,30 @@ For groups and runtime mapping use `libera_graph_describe_group`,
 - Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
   (`CpuParticleConstraintSolver`) at the end of the Update chain (wire the last
   node's Then, usually Particle Stage Output, into its `signal`/Solve pin; one
-  per system, Update only). Links come from spawn order (spawn index
-  k = Particle ID − 1): `pattern` Chain (0; `strand` = particles per strand,
-  links k±1 inside a strand) or Grid (1; `width` = row length, links k±1 in
-  the row and k±width); `bend` adds weaker k±2 (and k±2·width) links with
-  `bendCompliance`. Also `iterations` 1–32, `substeps` 1–8, `compliance` (0 =
-  rigid), `damping` 0–1, `breakStretch` (0 = never, else > 1). Rest lengths are
-  captured the first step both ends are alive, so lay the particles out in
-  Spawn (Burst = count, Rate 0). Pin with the advanced **InvMass** pin of
-  Particle Stage Output (default 1, 0 = pinned; negative or non-finite also
-  pins; e.g. `min(k, 1)`); a pinned particle still runs Update, so multiply
-  forces by Particle Stage Input's InvMass. Only particles with a live link are
-  solved and damped; unlinked or fully broken ones keep their Update motion. Samples: `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles
-  use a Constraints section on the program instead.
+  per system, Update only). It builds no links: `stretchTopology` names a ◆
+  topology over this system's particles (its Topology Graph: Source → Chain /
+  Custom Topology (Link To) / Spatial … → Topology Output; Merge combines
+  rules; Trail and Radial are refused) and every pair it joins is a link;
+  optional `bendTopology` names a second, softer one (`bendCompliance`). Links
+  are read from the topology of the previous frame. Also `iterations` 1–32,
+  `substeps` 1–8, `compliance` (0 = rigid), `damping` 0–1, `breakStretch`
+  (0 = never, else > 1), `collidePlane` + `planeNormal`/`planeOffset` (solved
+  inside the iterations). Rest lengths are captured the first step a link is
+  used, so lay the particles out in Spawn (Burst = count, Rate 0). Pin with the
+  advanced **InvMass** pin of Particle Stage Output (default 1, 0 = pinned;
+  e.g. `min(k, 1)` with k = Particle ID − 1); a pinned particle still runs
+  Update, so multiply forces by Particle Stage Input's InvMass. Particle Stage
+  Input's **Tension** reads the stretch of a particle's links. Samples:
+  `CpuConstraintRope`, `CpuConstraintCloth`. GPU particles use a Constraints
+  section on the program instead (still spawn-order Chain/Grid).
+- Constraints without particles: put **Constrain Points** (`PointSetConstrain`)
+  between a Point Set's source and its Point Set Output in the Attribute graph
+  (`stretchTopology`/`bendTopology` name ◆ topologies whose Source is that Point
+  Set, e.g. closed Point Order; `gravity` vector3 plus the solver settings). The
+  Constraint then owns the points and publishes the constrained set under the
+  set's name. Point Attributes Float columns `InvMass` (0 pins), `RestScale`
+  and `Tension` (written) are used when declared. Not for splines, Skeletal
+  Meshes, shared points or Topology Points. Sample: `DirectRubberBand`.
 - The Attribute graph is shown as a top-to-bottom card flow (like World Field
   and World Topology); node positions do not matter, wires do. Its chain is
   Source → optional **Point Attributes** and **Point Set Weight** (one each,

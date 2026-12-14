@@ -42,6 +42,9 @@ public sealed partial class LayerFlowView
             case PointSetTable.SortKind:
                 lines.Add(SortLine(model));
                 break;
+            case LiberaFx.Services.Compilation.PointSetConstraintCompilation.Kind:
+                lines.Add(text.Get("Layers.Card.Constrain", Parameter(model, "stretchTopology")));
+                break;
             case PointSetTable.EngineSplineKind:
                 lines.Add(text.Get("Layers.Card.EngineSpline", Parameter(model, "slot"), Number(model, "count")));
                 break;

@@ -14,5 +14,6 @@
   "Constraint.Parameter.BreakStretch": "Break Stretch",
   "Constraint.Parameter.CollidePlane": "Collide Plane",
   "Constraint.Parameter.PlaneNormal": "Plane normal",
-  "Constraint.Parameter.PlaneOffset": "Plane offset"
+  "Constraint.Parameter.PlaneOffset": "Plane offset",
+  "Constraint.Parameter.Gravity": "Gravity"
 }

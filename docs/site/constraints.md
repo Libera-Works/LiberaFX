@@ -2,11 +2,13 @@
 title: Constraints
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Topology](particle-topology.md)
 
-# Constraints: ropes, chains and cloth
+# Constraints: ropes, chains, cloth and rubber bands
 
-A **Constraint Solver** keeps particles together. It links each particle to its neighbours and, every step, pulls linked particles back to the distance they had when they first met. A line of particles becomes a rope or a chain, and a sheet becomes cloth or a flag. Particles can be pinned in place, and links can snap when they stretch too far.
+A **Constraint** keeps points together. It reads which points are linked from a **topology** (◆ name), and every step pulls linked points back to the distance they had when the link first appeared. A line of particles becomes a rope or a chain, a sheet becomes cloth, and the rim of a disk becomes a rubber band. Points can be pinned in place, links can snap when they stretch too far, and the points can rest on a plane.
+
+The Constraint only corrects positions. It does not decide which points are linked (that is the Topology's job), add forces (Update and Field do that) or draw (Render Graph and Direct Draw do that). The same solver serves particles and Point Sets.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -20,63 +22,76 @@ A **Constraint Solver** keeps particles together. It links each particle to its 
 
 ![Constraints: CpuConstraintRope (first particle pinned) and CpuConstraintCloth (14x10 top row pinned with Bend and Wind)](images/diagrams/constraints-rope-cloth.png)
 
-Two samples show the whole setup. Open `Assets/Samples/CpuConstraintRope.lfxproj` or `Assets/Samples/CpuConstraintCloth.lfxproj` (or ask AI Chat or an MCP client to add them):
+Open `Assets/Samples/CpuConstraintRope.lfxproj`, `CpuConstraintCloth.lfxproj` or `DirectRubberBand.lfxproj` (or ask AI Chat or an MCP client to add them):
 
-- **CpuConstraintRope**: 24 particles born in a horizontal line. The first is pinned; the rest swing down like a rope.
-- **CpuConstraintCloth**: a 14 × 10 sheet hung from its pinned top row, with Bend links, blown by a gusting wind.
+- **CpuConstraintRope**: 24 particles born in a horizontal line. The particle's Topology Graph joins them with **Chain** into ◆ Rope links; the first particle is pinned and the rest swing down like a rope.
+- **CpuConstraintCloth**: a 14 × 10 sheet hung from its pinned top row. ◆ Cloth links joins each particle to its right and lower neighbours (two Custom Topologies merged), ◆ Cloth bend to the ones two away; a gusting wind blows it.
+- **DirectRubberBand**: no particles at all. A Disk's rim is a Point Set, **Constrain Points** makes the Constraint own its points, Point Order joins them into the closed ring ◆ Band, and a Direct Ribbon draws it. The ring hangs from two pinned points like a rubber band.
 
-Open the particle's **Spawn** and **Update** graphs to see the three parts below.
+## Particles
 
-## 1. Lay the particles out in Spawn
+### 1. Lay the particles out in Spawn
 
-Links are made from the order the particles are born in, so place them in that order. **Particle Stage Input → ID** counts from 1 for the first particle of the system; subtract 1 to get the spawn index `k` (0, 1, 2 …).
+Spawn them all at once with **Burst** set to the particle count (and Rate 0), so the whole shape is there from the first step. **Particle Stage Input → ID** counts from 1 for the first particle; subtract 1 to get the spawn index `k`.
 
 - **Rope:** put particle `k` at `k × spacing` along a line.
 - **Cloth:** with rows of `width` particles, the column is `k mod width` (**Modulo**) and the row is `(k − column) / width`. Put the particle at `(column × spacing, −row × spacing, 0)`.
 
-Spawn them all at once with **Burst** set to the particle count (and Rate 0), so the whole shape is there from the first step. The distance between two linked particles in the first step both are alive, measured after that step's Update, becomes their rest length, so the layout is the shape the constraint keeps.
+### 2. Link them with a topology
 
-## 2. Pin particles with InvMass
+Open the particle's **Topology Graph** (or the World Topology) and build a ◆ topology over the particles: **Chain** for a rope, **Custom Topology** (Link To) for a grid, **Spatial** for whatever is near, and so on. Every rule that joins two points gives links: Chain, Point Order, Spatial, Propagation, Shortest Path, Sequential and Custom. **Trail** and **Radial** join no particle pairs and are refused. A **Merge** of several rules gives all their links.
 
-Open the advanced pins of **Particle Stage Output** in Spawn and wire **InvMass** (inverse mass). 1 is the default: the particle moves freely. 0 pins it: the solver never moves it. Values in between make a particle heavier (it moves less). A negative or non-finite value (NaN, infinity) also pins the particle.
+The Constraint reads the links the topology built at the end of the previous step, so a new link takes hold one step after it appears. A link's rest length is the distance between its two particles in the first step it is used (after that step's Update), so the layout is the shape the constraint keeps.
+
+### 3. Pin particles with InvMass
+
+Open the advanced pins of **Particle Stage Output** in Spawn and wire **InvMass** (inverse mass). 1 is the default: the particle moves freely. 0 pins it: the solver never moves it. Values in between make a particle heavier. A negative or non-finite value also pins the particle.
 
 - Pin the first particle of a rope: `InvMass = min(k, 1)` (**Min** with B = 1).
 - Pin the top row of a cloth: `InvMass = min(row, 1)`.
 
 A pinned particle still runs its own Update, so you can animate it. To keep it still, scale your forces by InvMass in Update: read **Particle Stage Input → InvMass**, turn it into a vector with **Scalar To Vector3**, and multiply gravity (and wind) by it before **Integrate Motion → Acceleration**.
 
-## 3. Add the Constraint Solver to Update
+### 4. Add the Constraint Solver to Update
 
-Add **Constraint Solver** to Update and wire **Then** of the last node in the chain (usually **Particle Stage Output**) into its **Solve** pin. It runs after every particle has finished Update, so it sees where forces moved them, corrects the positions, and sets each linked particle's velocity from how far it moved in the step. Only particles with at least one live link in the step are corrected and damped; a particle without links (its partners not born yet, dead, or every link broken) keeps the position and velocity its Update gave it.
+Add **Constraint Solver** to Update and wire **Then** of the last node in the chain (usually **Particle Stage Output**) into its **Solve** pin. It runs after every particle has finished Update, corrects the positions, and sets each linked particle's velocity from how far it moved in the step. A particle without live links keeps the position and velocity its Update gave it.
 
 | Setting | Meaning |
 | --- | --- |
-| **Pattern** | **Chain**: each particle links to the one before and after it. **Grid**: each particle links to its left and right neighbours and to the particles one row above and below. |
-| **Strand** (Chain) | Particles per strand. Strands never join, so 3 strands of 16 are 48 particles with Strand 16. |
-| **Width** (Grid) | Particles per row. |
-| **Bend** | Adds weaker links two particles away (and two rows away on Grid), so the shape resists folding. |
-| **Iterations** (1–32) | How many times each substep corrects the links. More iterations bring the links closer to the stiffness Compliance asks for, and cost more. With Compliance above 0, the softness stays the same whatever the count. |
-| **Substeps** (1–8) | Splits the step into smaller ones: each substep moves the particles part of the way and corrects the links again, so fast motion and long ropes hold better. The solver runs Substeps × Iterations passes. |
-| **Compliance** | Sets the stiffness: 0 keeps the links at their length, larger values let them stretch like elastic. A soft link stretches the same amount at any Iterations, Substeps or frame rate. |
-| **Bend Compliance** | The same for Bend links (default 0.001, a little soft). |
-| **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter; large values feel like moving through syrup. |
-| **Break Stretch** | 0 never breaks. Above 1, a link breaks for good when it stretches past that ratio of its rest length (1.5 = 50 % longer). |
+| **Stretch links** | The ◆ topology whose links keep their length. It must join this system's particles. |
+| **Bend links** | Optional second ◆ topology, solved with Bend Compliance (for example links two apart), so the shape resists folding. |
+| **Iterations** (1–32) | How many times each substep corrects the links. More iterations bring the links closer to the stiffness Compliance asks for. |
+| **Substeps** (1–8) | Splits the step into smaller ones, so fast motion and long ropes hold better. The solver runs Substeps × Iterations passes. |
+| **Compliance** | Stiffness: 0 keeps the links at their length, larger values let them stretch like elastic, the same amount at any Iterations, Substeps or frame rate. |
+| **Bend Compliance** | The same for Bend links (default 0.001). |
+| **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter. |
+| **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. |
+| **Collide Plane** | Keeps the linked points on the positive side of the plane (**Plane normal**, **Plane offset** along it) inside every iteration, so links and the floor agree. |
 
-Each particle has at most eight links. A link to a particle that died is dropped and never reattaches to another particle; a link to a particle not born yet waits for it.
+**Particle Stage Input → Tension** gives, in the next Update, how far the particle's links were stretched (the largest `|length / rest − 1|`, 0 at rest), for example to colour a stretched rope.
+
+## Point Sets: Constrain Points {#point-sets-constrain-points}
+
+Put **Constrain Points** between a Point Set's source and its **Point Set Output** in the Attribute Graph. The Constraint then owns the points: every frame it moves them by **Gravity**, corrects them along the links of its ◆ topologies, and publishes the constrained points under the Point Set's name. The Topology, Direct Draw, particles and every other reader see the constrained points.
+
+- **Stretch links** / **Bend links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
+- Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1) and **Tension** (written by the Constraint).
+- The other settings are the Constraint Solver's.
+- Works on Procedural Models, Engine Meshes, External Points and frozen points. Splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet; particles use the Constraint Solver.
 
 ## Limits
 
-- One Constraint Solver per CPU particle system, in Update only. The compiler names the problem when it is placed in Spawn, placed twice, not wired into the chain, or when InvMass is used without a solver.
-- Links come only from spawn order (Chain or Grid). Links from a topology, pins to a target, and collisions come later.
-- Particles that keep spawning (Rate) link to the ones born just before them in the same strand or row, using the distance at the moment both exist.
-- Cost grows with particles × links × iterations × substeps. A few hundred particles at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations; long ropes need more than short ones.
+- One Constraint Solver per CPU particle system, in Update only; one Constrain Points card per Point Set.
+- Each point has at most 16 links; links past that (and past 262144 in all) are ignored.
+- Cost grows with points × links × iterations × substeps. A few hundred points at 16 iterations are cheap. When a rope with Compliance 0 stretches, raise Iterations or Substeps.
 
 ## GPU particles
 
-GPU particles use a **Constraints** section on the GPU particle program, with the same settings, because the solve is its own pass over all particles rather than an operation inside Update. See [GPU particles](gpu-particles.md).
+GPU particles use a **Constraints** section on the GPU particle program, because the solve is its own pass over all particles. It still links by spawn order (Chain or Grid) until its links come from a topology too. See [GPU particles](gpu-particles.md).
 
 ## Next steps
 
+- [Topology](particle-topology.md) for the rules that link points.
 - [CPU particles](cpu-particles.md) for the Spawn and Update stages.
 - [Particle Goals](particle-goals.md) to spring particles back to a target.
 - [Look up a node](node-reference.md).

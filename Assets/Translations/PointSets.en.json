@@ -185,5 +185,7 @@
   "PointSet.StripParts": "Parts",
   "PointSet.StripAttribute": "Strip attribute",
   "PointSet.StripChannel": "Strip channel",
-  "PointSet.StripStep": "Strip step"
+  "PointSet.StripStep": "Strip step",
+  "PointSet.Node.Constrain": "Constrain Points",
+  "PointSet.Help.Constrain": "Makes the Constraint own the points of this Point Set: every frame they move by Gravity and are pulled back to the lengths of their links, and the constrained points are published under the Point Set's name, so Topology, Draw and every other reader sees them. Stretch links (and optional Bend links) pick ◆ topologies whose Source is this Point Set, for example Source → Point Order → Topology Output; the links are the ones the topology built at the end of the previous frame, and a link's rest length is its length when it first appears. Columns from Point Attributes: InvMass (Float, 0 pins a point to its source position, default 1), RestScale (Float, scales the rest length of the links at that point, default 1) and Tension (Float, written: how far the point's links are stretched, 0 = at rest). Break Stretch above 1 breaks a link stretched past rest × Break Stretch; Collide Plane keeps the points on the positive side of the plane inside every iteration. Works on Procedural Models, Engine Meshes, External Points and frozen points; particles use the Constraint Solver in their Update. Example: Procedural Model (Disk) → Sort Points → Point Attributes (InvMass) → Constrain Points → Point Set Output, Point Order joins the rim into ◆ Band and a Direct Ribbon draws it (sample DirectRubberBand)."
 }

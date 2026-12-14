@@ -1,0 +1,132 @@
+{
+  "Version": 1,
+  "ActiveId": "7fcc00cb-42a9-43dd-9086-9b1760f282f2",
+  "Profiles": [
+    {
+      "Id": "b33b86b8-40e5-48de-b746-b3edd1211305",
+      "Name": "Default",
+      "GroupDirectory": "",
+      "NodeDirectory": "",
+      "RenderTargetSlots": null,
+      "SharedPointNames": null,
+      "EffectiveSharedPointNames": [],
+      "EffectiveRenderTargetSlots": [
+        {
+          "Name": "Distortion",
+          "Channels": [
+            {
+              "Label": "U offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "V offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            }
+          ],
+          "Blend": "Add",
+          "Clear": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "DepthTest": true,
+          "Consumer": "builtin:distortion-composite",
+          "ClearMode": "EveryFrame"
+        }
+      ]
+    },
+    {
+      "Id": "7fcc00cb-42a9-43dd-9086-9b1760f282f2",
+      "Name": "Conversion A",
+      "GroupDirectory": "",
+      "NodeDirectory": "G:\\libera_agent_test_work_space\\wt193\\conversion-registry-tests\\03768b163afd4b7ca7c30ddeb75b576c\\first",
+      "RenderTargetSlots": null,
+      "SharedPointNames": null,
+      "EffectiveSharedPointNames": [],
+      "EffectiveRenderTargetSlots": [
+        {
+          "Name": "Distortion",
+          "Channels": [
+            {
+              "Label": "U offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "V offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            }
+          ],
+          "Blend": "Add",
+          "Clear": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "DepthTest": true,
+          "Consumer": "builtin:distortion-composite",
+          "ClearMode": "EveryFrame"
+        }
+      ]
+    },
+    {
+      "Id": "1a02fcf9-5751-4b83-80e7-f51baa45b812",
+      "Name": "Conversion B",
+      "GroupDirectory": "",
+      "NodeDirectory": "G:\\libera_agent_test_work_space\\wt193\\conversion-registry-tests\\03768b163afd4b7ca7c30ddeb75b576c\\second",
+      "RenderTargetSlots": null,
+      "SharedPointNames": null,
+      "EffectiveSharedPointNames": [],
+      "EffectiveRenderTargetSlots": [
+        {
+          "Name": "Distortion",
+          "Channels": [
+            {
+              "Label": "U offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "V offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            }
+          ],
+          "Blend": "Add",
+          "Clear": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "DepthTest": true,
+          "Consumer": "builtin:distortion-composite",
+          "ClearMode": "EveryFrame"
+        }
+      ]
+    }
+  ]
+}

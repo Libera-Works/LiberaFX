@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 393 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 394 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (12)](#family-group-point-sets)
+  - [Point Set (13)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -3037,7 +3037,7 @@ title: 標準ノード図鑑
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Tension（張り） `tension`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3072,22 +3072,23 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは生まれた順番で決まります。Chain は Strand 個ずつの紐の中で前後の粒をつなぎます。Grid は Width 個ずつの行の中で隣どうしと、上下の行の粒をつなぎます。Bend をオンにすると 2 つ先の粒とも弱くつながり、折れ曲がりにくくなります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、元に戻りません。0 なら切れません。パーティクルシステムに 1 つ、Update でのみ使えます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは自分では作りません。Stretch links でこのパーティクルの ◆ トポロジー（Topology Graph で、たとえば Source → Chain → Topology Output）を選ぶと、そのトポロジーがつないだ粒の組がすべてつながりになります。Bend links（任意）で 2 つ目のトポロジーを選ぶと、そのつながりは柔らかく（Bend Compliance）なり、形が折れ曲がりにくくなります（例: Custom Topology で Link To = Index + 2）。つながりは前のフレームの終わりに作られたトポロジーを読むので、生まれた粒は 2 フレーム目からつながります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。Collide Plane をオンにすると、同じ反復の中でつながった粒を平面の表側に保つので、つながりに引かれて平面を突き抜けません。Tension（Particle Stage Input の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。パーティクルシステムに 1 つ、Update でのみ使えます。
 
 - **入力:** Solve `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
-  - パターン `pattern` (`ConstraintPattern`): Chain（紐） (0) — 選択肢: Chain（紐） / Grid（格子）
-  - Strand（紐の粒数） `strand` (`int`): `16`
-  - Width（行の粒数） `width` (`int`): `8`
-  - Bend（曲げ） `bend` (`bool`): `false`
+  - Stretch links（伸びのつながり） `stretchTopology` (`string`): `""`
+  - Bend links（曲げのつながり） `bendTopology` (`string`): `""`
   - Iterations（反復回数） `iterations` (`int`): `8`
   - Substeps（サブステップ） `substeps` (`int`): `1`
   - Compliance（伸びやすさ） `compliance` (`float`): `0`
   - Bend Compliance（曲げの柔らかさ） `bendCompliance` (`float`): `0.001`
   - Damping（減衰） `damping` (`float`): `0.01`
   - Break Stretch（破断の伸び率） `breakStretch` (`float`): `0`
+  - Collide Plane（平面と衝突） `collidePlane` (`bool`): `false`
+  - Plane normal（平面の法線） `planeNormal` (`vector3`): `[0, 1, 0]`
+  - Plane offset（平面の位置） `planeOffset` (`float`): `0`
 
 <span id="node-cpuparticlecustomread"></span>
 #### パーティクルカスタム属性
@@ -4325,6 +4326,28 @@ title: 標準ノード図鑑
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
 
+<span id="node-pointsetconstrain"></span>
+#### Constrain Points（点を拘束）
+
+`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity で動き、つながりの長さへ引き戻され、拘束後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は拘束後の点を見ます。Stretch links（任意で Bend links）には Source がこの Point Set の ◆ トポロジーを選びます（例: Source → Point Order → Topology Output）。つながりはトポロジーが前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。Break Stretch が 1 より大きいと、休止長 × Break Stretch を超えたつながりが切れます。Collide Plane は毎反復の中で点を平面の正の側に保ちます。Procedural Model・Engine Mesh・External Points・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ Constrain Points → Point Set Output、Point Order で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
+
+- **入力:** ソース `value`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - Stretch links（伸びのつながり） `stretchTopology` (`string`): `""`
+  - Bend links（曲げのつながり） `bendTopology` (`string`): `""`
+  - 重力 `gravity` (`vector3`): `[0, -9.81, 0]`
+  - Iterations（反復回数） `iterations` (`int`): `8`
+  - Substeps（サブステップ） `substeps` (`int`): `1`
+  - Compliance（伸びやすさ） `compliance` (`float`): `0`
+  - Bend Compliance（曲げの柔らかさ） `bendCompliance` (`float`): `0.001`
+  - Damping（減衰） `damping` (`float`): `0.01`
+  - Break Stretch（破断の伸び率） `breakStretch` (`float`): `0`
+  - Collide Plane（平面と衝突） `collidePlane` (`bool`): `false`
+  - Plane normal（平面の法線） `planeNormal` (`vector3`): `[0, 1, 0]`
+  - Plane offset（平面の位置） `planeOffset` (`float`): `0`
+
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh
 
@@ -4363,12 +4386,15 @@ title: 標準ノード図鑑
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。
+`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。 受け取り元を「共有名」にすると、登録した共有名（例：SM_Chandelier_A/Candles。グループならそのすべての名前）で世界中の出し手が出した点を、このエフェクトから見た位置で受け取ります。名前の属性と Alive（出ている間は 1、消えた点はしばらく 0）も付きます。1 つのエフェクトですべてのシャンデリアを灯せます。出し手がいなければ空です。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
 - **設定と既定値:**
+  - 受け取り元 `source` (`string`): `"slot"`
+  - 共有名の ID `shared` (`string`): `""`
+  - 共有名 `sharedName` (`string`): `""`
   - スロット `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>

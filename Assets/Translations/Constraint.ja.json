@@ -14,5 +14,6 @@
   "Constraint.Parameter.BreakStretch": "Break Stretch（破断の伸び率）",
   "Constraint.Parameter.CollidePlane": "Collide Plane（平面と衝突）",
   "Constraint.Parameter.PlaneNormal": "Plane normal（平面の法線）",
-  "Constraint.Parameter.PlaneOffset": "Plane offset（平面の位置）"
+  "Constraint.Parameter.PlaneOffset": "Plane offset（平面の位置）",
+  "Constraint.Parameter.Gravity": "重力"
 }

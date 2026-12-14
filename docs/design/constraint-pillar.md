@@ -176,3 +176,15 @@ cannot pull a point through a wall. The shapes are explicit inputs of the Constr
 ## Progress
 
 - 2026-12-15: stage A written.
+- 2026-12-15: stage B (CPU). Topology rules record id-pair links (`LiberaRibbonTopology::links`: Chain, Point Order incl.
+  the closing pair, Spatial, Propagation, Shortest Path, Sequential, Custom; Trail and Radial none). The particle
+  Constraint Solver names ◆ Stretch/Bend topologies; the compiler adds one hidden Topology Points set
+  `_libera.constraint.<topology>#<branch>` a merged branch, and the solver (op 0xC1) reads their links. `ConstraintCore`
+  is the one XPBD Jacobi solver (link table by id pair, rest captured on first bind, RestScale a point, Collide Plane in
+  the iterations, Tension a point). Pattern/Strand/Width and `ConstraintPattern` removed; rope (Chain) and cloth (two
+  Custom Topologies merged, plus a bend pair) rebuilt. Point Sets: `PointSetConstrain` (Constrain Points) makes the
+  Constraint own the set (`ConstrainedPoints`, LFPS suffix after the sort; stepped after the library refresh, before
+  the Point Set topologies are built) and publish the constrained set under the set's name; InvMass/RestScale read and
+  Tension written through Point Attributes columns. Sample DirectRubberBand; tests `--constraints`,
+  `--constrain-points`, `liberafx_constraint_parity_tests`, `liberafx_constraint_tests`. Not yet: Link-broke Event
+  Points, GPU (stage C).

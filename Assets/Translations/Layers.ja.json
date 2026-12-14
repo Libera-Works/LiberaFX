@@ -356,5 +356,6 @@
   "Layers.Card.Sort": "並べ替え: {0} · {1}",
   "Layers.Card.SortStrips.One": "1 本",
   "Layers.Card.SortStrips.Parts": "{0} 本",
-  "Layers.Card.SortStrips.Attribute": "{0}.{1} の {2} ごとに 1 本"
+  "Layers.Card.SortStrips.Attribute": "{0}.{1} の {2} ごとに 1 本",
+  "Layers.Card.Constrain": "拘束: ◆ {0}"
 }
