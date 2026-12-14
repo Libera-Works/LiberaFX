@@ -27,6 +27,17 @@ int LiberaEffectPlayer::set_mesh_binding(const String& identity, const Ref<Mesh>
     return code(Result::Ok);
 }
 
+int LiberaEffectPlayer::copy_bindings_from(godot::Node* source)
+{
+    auto* other = Object::cast_to<LiberaEffectPlayer>(source);
+    if (!Thread::is_main_thread() || !other || other == this) return code(Result::InvalidArgument);
+    if (playback_) return code(Result::Busy);
+    meshBindings_ = other->meshBindings_;
+    textureBindings_ = other->textureBindings_;
+    materialBindings_ = other->materialBindings_;
+    return code(Result::Ok);
+}
+
 bool LiberaEffectPlayer::hasResourceBinding(host::EngineAssetKind kind, const std::string& identity) const
 {
     switch (kind) {
@@ -174,6 +185,7 @@ void LiberaEffectPlayer::_bind_methods()
         &LiberaEffectPlayer::math_determinism_check);
     godot::ClassDB::bind_method(godot::D_METHOD("set_preview_transform", "values"), &LiberaEffectPlayer::set_preview_transform);
     godot::ClassDB::bind_method(godot::D_METHOD("get_preview_transform"), &LiberaEffectPlayer::get_preview_transform);
+    godot::ClassDB::bind_method(godot::D_METHOD("copy_bindings_from", "source"), &LiberaEffectPlayer::copy_bindings_from);
     godot::ClassDB::bind_method(godot::D_METHOD("set_time_scale", "ratio"), &LiberaEffectPlayer::set_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_time_scale"), &LiberaEffectPlayer::get_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_time"), &LiberaEffectPlayer::get_effect_time);

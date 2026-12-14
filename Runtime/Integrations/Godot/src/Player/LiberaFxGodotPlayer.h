@@ -294,6 +294,8 @@ public:
 
     int set_preview_transform(const PackedFloat64Array& values);
     godot::Transform3D get_preview_transform() const { return previewTransform_; }
+    // #179 preview motion copies take the previewed player's mesh, texture and material bindings.
+    int copy_bindings_from(godot::Node* source);
 
     int set_mesh_binding(const String& identity, const Ref<Mesh>& mesh);
 

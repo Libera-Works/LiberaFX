@@ -71,8 +71,7 @@ func run() -> void:
 			"Preview motion with three instances is accepted: %s" % preview.error):
 		return
 	var copies: Array = preview.get_copies()
-	if not check(copies.size() == 2 and copies.all(func(copy): return copy.is_playing()
-			and is_equal_approx(copy.get_effect_time(), player.get_effect_time())),
+	if not check(copies.size() == 2 and same_time(copies, player),
 			"Two copies play the same package at the same time"):
 		return
 	var placed: Transform3D = copies[0].get_preview_transform()
@@ -83,8 +82,7 @@ func run() -> void:
 			"Every instance gets its own matrix, rotation included: %s" % placed):
 		return
 	if not check(preview.consume(frame(2, 5, 4, 0.3))["result"] == 0 and preview.tick() == 0
-			and copies.all(func(copy): return is_equal_approx(copy.get_effect_time(), player.get_effect_time())),
-			"The copies follow the editor time"):
+			and same_time(copies, player), "The copies follow the editor time"):
 		return
 	lanes = moved.duplicate()
 	if not check(preview.consume(control_frame(JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()))["result"] == 0
@@ -146,6 +144,14 @@ func control_frame(payload: PackedByteArray) -> PackedByteArray:
 	bytes.encode_u32(44, payload.size())
 	bytes.append_array(payload)
 	return bytes
+
+
+func same_time(copies: Array, player: Node) -> bool:
+	for copy in copies:
+		var time: float = copy.get_effect_time().get("effect_time", -1.0)
+		if not copy.is_playing() or time <= 0.0 or not is_equal_approx(time, player.get_effect_time().get("effect_time", -2.0)):
+			return false
+	return true
 
 
 func check(condition: bool, label: String) -> bool:

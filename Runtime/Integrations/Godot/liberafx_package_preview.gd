@@ -110,7 +110,12 @@ func _build_copies(resources: Dictionary) -> int:
 	_free_copies()
 	var parent := _player.get_parent()
 	for index in range(1, _matrices.size()):
-		var copy: Node = _player.duplicate()
+		# A fresh player with the previewed player's settings and bindings (duplicate() would copy its render nodes).
+		var copy: Node = ClassDB.instantiate(_player.get_class())
+		for property in _player.get_property_list():
+			if property["usage"] & PROPERTY_USAGE_STORAGE and property["name"] != "name" and property["name"] != "script":
+				copy.set(property["name"], _player.get(property["name"]))
+		copy.call("copy_bindings_from", _player)
 		copy.name = "%s_preview_%d" % [_player.name, index]
 		parent.add_child(copy)
 		copy.set_process(false)
