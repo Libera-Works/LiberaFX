@@ -54,6 +54,8 @@ struct GpuTopologyDraw {
     bool loop = false; // #186: the renderer's Loop (Build closes every strip of three or more points)
     // #140: built only to publish GPU Topology Points; never drawn (no node, no image).
     bool publishOnly = false;
+    // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
+    std::uint32_t links = 0;
     // #181: the Ribbon renderer's Material pin as Core describes it and, once the player resolved it, the choice:
     // none (white strip), a Procedural Material (its texture on the strip, bindProceduralMaterials) or an Engine
     // Material, which draws the strips as a surface (LiberaFxGodotGpuTopologySurface.cpp) of surfaceVertices.
@@ -98,7 +100,7 @@ struct GpuTopologyDraw {
     auto packedRule(std::uint32_t pass) const -> std::uint32_t
     {
         return rule | metric << 8 | falloff << 10 | aggregate << 12 | (includeSelf ? 1u : 0u) << 14 |
-            (passes & 255u) << 16 | (pass & 255u) << 24;
+            (links != 0 ? 1u : 0u) << 15 | (passes & 255u) << 16 | (pass & 255u) << 24;
     }
 };
 

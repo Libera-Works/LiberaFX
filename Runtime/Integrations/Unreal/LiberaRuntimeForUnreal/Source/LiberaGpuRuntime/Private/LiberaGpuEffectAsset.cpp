@@ -127,6 +127,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     if (source.renderGraph)
         draw.RenderPacket = TArray<uint8>(source.renderGraph->packet.data(), static_cast<int32>(source.renderGraph->packet.size()));
     draw.bPublishOnly = source.publishOnly;
+    draw.Links = source.links;
     return draw;
 }
 }
@@ -324,10 +325,6 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     {
         const auto& c = *program.constraints;
         newConstraints.bEnabled = true;
-        newConstraints.Pattern = c.pattern;
-        newConstraints.Strand = c.strand;
-        newConstraints.Width = c.width;
-        newConstraints.bBend = c.bend;
         newConstraints.Iterations = c.iterations;
         newConstraints.Substeps = c.substeps;
         newConstraints.Compliance = c.compliance;
@@ -338,6 +335,10 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         newConstraints.PrevOffset = c.prevOffset;
         newConstraints.RestOffset = c.restOffset;
         newConstraints.InvMassOffset = c.invMassOffset;
+        newConstraints.LinkOffset = c.linkOffset;
+        newConstraints.RestScaleOffset = c.restScaleOffset;
+        newConstraints.TensionOffset = c.tensionOffset;
+        newConstraints.Plane = FVector4f(c.plane[0], c.plane[1], c.plane[2], c.plane[3]);
     }
     Capacity = static_cast<int32>(program.capacity);
     AuthoredSpawnRate = program.spawnRate ? static_cast<float>(*program.spawnRate) : -1.0f;

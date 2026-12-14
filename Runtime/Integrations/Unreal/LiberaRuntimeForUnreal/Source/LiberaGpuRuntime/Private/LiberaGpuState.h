@@ -328,6 +328,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // #108: the constraint solver (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
     FLiberaGpuConstraints Constraints;
     uint32 ConstraintSpawnTotal = 0;
+    // #193: the solver's persistent Links buffer (4 + 9 x capacity words), filled after each step's topology builds.
+    TRefCountPtr<FRDGPooledBuffer> ConstraintLinks;
     // Constructed once, never reassigned. GT cancellation must not read the
     // render-thread-selected ParticleResources (future adoption can replace it).
     const std::shared_ptr<liberafx::gpu::GenerationEpoch> ScopeEpoch =

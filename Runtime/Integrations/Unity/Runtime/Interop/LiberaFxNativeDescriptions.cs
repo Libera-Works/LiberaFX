@@ -41,9 +41,11 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeGpuConstraints
     {
-        public uint structSize, pattern, strand, width, bend, iterations, substeps;
+        public uint structSize, iterations, substeps;
         public float compliance, bendCompliance, damping, breakStretch;
-        public uint idOffset, prevOffset, restOffset, invMassOffset, scratchFloat4PerParticle;
+        public float planeX, planeY, planeZ, planeW; // #193 Collide Plane (unit normal, offset in metres; zero = off)
+        public uint idOffset, prevOffset, linkOffset, restOffset, invMassOffset, restScaleOffset, tensionOffset;
+        public uint scratchFloat4PerParticle, linkWordsPerParticle;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -276,7 +278,8 @@ namespace LiberaFx.Unity
             TopologyAdditive = 1u << 3, TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
             TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10,
-            TopologyLoop = 1u << 11; // #186: the renderer's Loop
+            TopologyLoop = 1u << 11, // #186: the renderer's Loop
+            TopologyLinks = 1u << 12, TopologyLinksBend = 1u << 13; // #193: a Constraint Solver link topology (Bend links)
         internal const uint FluidHasDrawMatrix = 1u << 0, FluidAutomaticPlane = 1u << 1, FluidHasFieldSource = 1u << 2;
         internal const uint StringRenderView = 0, StringProgramId = 1, StringContentHash = 2, StringKernelId = 4,
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
@@ -403,7 +406,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (layoutChecked) return;
-            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(64);
+            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(80);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(280);
             Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);

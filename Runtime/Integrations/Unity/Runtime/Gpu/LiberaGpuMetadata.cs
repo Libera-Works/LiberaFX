@@ -111,11 +111,13 @@ namespace LiberaFx.Unity
                     "libera_gpu_payload_constraints");
                 metadata.constraints = new LiberaGpuConstraintMetadata
                 {
-                    pattern = (int)c.pattern, strand = (int)c.strand, width = (int)c.width, bend = c.bend != 0,
                     iterations = (int)c.iterations, substeps = (int)c.substeps, compliance = c.compliance,
                     bendCompliance = c.bendCompliance, damping = c.damping, breakStretch = c.breakStretch,
-                    idOffset = (int)c.idOffset, prevOffset = (int)c.prevOffset, restOffset = (int)c.restOffset,
-                    invMassOffset = (int)c.invMassOffset, scratchFloat4PerParticle = (int)c.scratchFloat4PerParticle
+                    plane = new Vector4(c.planeX, c.planeY, c.planeZ, c.planeW),
+                    idOffset = (int)c.idOffset, prevOffset = (int)c.prevOffset, linkOffset = (int)c.linkOffset,
+                    restOffset = (int)c.restOffset, invMassOffset = (int)c.invMassOffset,
+                    restScaleOffset = c.restScaleOffset, tensionOffset = c.tensionOffset,
+                    scratchFloat4PerParticle = (int)c.scratchFloat4PerParticle
                 };
             }
             Metadata = metadata;

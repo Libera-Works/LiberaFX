@@ -33,7 +33,9 @@ static void AddLiberaGpuTopologyCustomPasses(FRDGBuilder& graph, const FLiberaGp
         parameters->LiberaGpuTopologyCustomPointCapacity = pointCapacity;
         parameters->LiberaGpuTopologyCustomSegmentCapacity = pointCapacity;
         parameters->LiberaGpuTopologyCustomOutputStride = draw.CustomStride;
-        parameters->LiberaGpuTopologyCustomLayout = FUintVector4(draw.CustomLinkTo, draw.CustomWidth, draw.CustomColor, draw.bCustomWrap ? 1u : 0u);
+        // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot).
+        parameters->LiberaGpuTopologyCustomLayout = FUintVector4(draw.CustomLinkTo, draw.CustomWidth, draw.CustomColor,
+            (draw.bCustomWrap ? 1u : 0u) | (draw.Links != 0 ? 2u : 0u));
         parameters->LiberaGpuTopologyCustomUvMode = draw.UvMode;
         parameters->LiberaGpuTopologyCustomInputCount = uint32(FMath::Min(draw.CustomInputs.Num(), 32));
         parameters->LiberaGpuTopologyCustomWidthScale = draw.Width;

@@ -3,10 +3,11 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // GPU constraint solver (#108 stage 1, docs/design/constraints.md): when the program's metadata has a
+    // GPU constraint solver (#108, #193, docs/design/constraints.md): when the program's metadata has a
     // "constraints" section, every simulation step runs the Shader SDK gpu-constraint kernels around the Update
     // interpreter dispatch (DispatchSimulation): Spawn -> Begin -> Update -> Solve x passes -> Finish, on the same
-    // particle and custom-data buffers, so Topology, Field readback and every renderer see constrained positions.
+    // particle and custom-data buffers, so Topology, Field readback and every renderer see constrained positions;
+    // after BuildTopologies, Reset -> Gather -> Link turn the link topologies into the next step's link slots.
     public sealed partial class LiberaGpuParticleRuntime
     {
         LiberaGpuConstraintPasses constraintPasses;

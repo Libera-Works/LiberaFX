@@ -231,18 +231,16 @@ struct FLiberaGpuPointSetPublishDesc
     UPROPERTY() uint32 Events = 0;
 };
 
-// #108 stage 1: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
+// #108, #193: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
 // dispatches LiberaGpuConstraint.usf: Begin after Spawn, then Solve Substeps x Iterations times and Finish after
-// Update. Offsets count custom words (CustomData, the custom float stride per particle).
+// Update; after the topology builds, Reset / Gather (each link topology draw, Links != 0) / Link fill the link slots
+// for the next step. Offsets count custom words (CustomData, the custom float stride per particle); RestScaleOffset
+// and TensionOffset are 0xffffffff when the program has no such attribute.
 USTRUCT()
 struct FLiberaGpuConstraints
 {
     GENERATED_BODY()
     UPROPERTY() bool bEnabled = false;
-    UPROPERTY() uint32 Pattern = 0; // 0 Chain, 1 Grid
-    UPROPERTY() uint32 Strand = 16;
-    UPROPERTY() uint32 Width = 16;
-    UPROPERTY() bool bBend = false;
     UPROPERTY() uint32 Iterations = 8;
     UPROPERTY() uint32 Substeps = 1;
     UPROPERTY() float Compliance = 0;
@@ -253,6 +251,11 @@ struct FLiberaGpuConstraints
     UPROPERTY() uint32 PrevOffset = 0;
     UPROPERTY() uint32 RestOffset = 0;
     UPROPERTY() uint32 InvMassOffset = 0;
+    UPROPERTY() uint32 LinkOffset = 0;
+    UPROPERTY() uint32 RestScaleOffset = 0xffffffffu;
+    UPROPERTY() uint32 TensionOffset = 0xffffffffu;
+    // Collide Plane: unit normal xyz, offset (metres) w; zero = off.
+    UPROPERTY() FVector4f Plane = FVector4f(0, 0, 0, 0);
     uint32 Passes() const { return bEnabled ? Iterations * Substeps : 0u; }
 };
 
@@ -332,6 +335,8 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() TArray<uint8> RenderPacket;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     UPROPERTY() bool bPublishOnly = false;
+    // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend. Built with the identify bit.
+    UPROPERTY() uint32 Links = 0;
     // #181: an Engine Material on the card's Material pin: the spawnable component draws the strips as a surface with it
     // (ULiberaGpuEffectRuntime::WriteTopologySurface); the strip pass skips it. Otherwise the strip pass draws it over a
     // white texture, or the Procedural Material's texture (SetTopologyTexture).
@@ -354,7 +359,8 @@ struct FLiberaGpuTopologyDraw
     // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
     uint32 PackedRule(uint32 pass) const
     {
-        return Rule | Metric << 8 | Falloff << 10 | Aggregate << 12 | (bIncludeSelf ? 1u : 0u) << 14 | (Passes & 255u) << 16 | (pass & 255u) << 24;
+        return Rule | Metric << 8 | Falloff << 10 | Aggregate << 12 | (bIncludeSelf ? 1u : 0u) << 14 | (Links != 0 ? 1u : 0u) << 15 |
+            (Passes & 255u) << 16 | (pass & 255u) << 24;
     }
 };
 

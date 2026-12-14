@@ -12,8 +12,8 @@ namespace LiberaFx.Unity.Editor
     ///   gpu-constraint-rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned,
     ///                         gravity; after 120 steps the pins are where they spawned, every link is within 8% of 0.1,
     ///                         the free ends hang below -0.3 and the strands stay apart.
-    ///   gpu-constraint-cloth: 8 x 8 Grid with bend in the XY plane, top row pinned; links within 12% after 120 steps.
-    ///   gpu-constraint-break: 4 pairs, the second of each pushed +X; the link breaks and after 10 steps the pushed
+    ///   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links within 12% after 120 steps.
+    ///   gpu-constraint-break: 4 pairs, the second of each pushed +X; the link (from step 2) breaks in step 3 and after 11 steps the pushed
     ///                         particle is at x = 1.0.
     ///   gpu-constraint-rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4
     ///                         without a live link (InvMass 0, drifting +X at 1 m/s, Damping 0.5): after 30 steps its
@@ -49,7 +49,7 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES.");
                 var report = VerifyRope(Play(directory, "gpu-constraint-rope", 120, 32)) +
                     VerifyCloth(Play(directory, "gpu-constraint-cloth", 120, 64)) +
-                    VerifyBreak(Play(directory, "gpu-constraint-break", 10, 8)) +
+                    VerifyBreak(Play(directory, "gpu-constraint-break", 11, 8)) +
                     VerifyRules(Play(directory, "gpu-constraint-rules", 30, 5));
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU constraints match Unreal\n");
                 Finish(null);

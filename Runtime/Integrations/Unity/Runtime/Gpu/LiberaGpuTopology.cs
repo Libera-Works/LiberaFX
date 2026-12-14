@@ -20,6 +20,8 @@ namespace LiberaFx.Unity
         public bool loop; // #186: the renderer's Loop (Build closes every strip of three or more points)
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
+        // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
+        public uint links;
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
         // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
         public uint uvMode;
@@ -54,7 +56,7 @@ namespace LiberaFx.Unity
         }
         // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
         internal uint PackedRule(uint pass) => rule | metric << 8 | falloff << 10 | aggregate << 12 |
-            (includeSelf ? 1u : 0u) << 14 | (passes & 255u) << 16 | (pass & 255u) << 24;
+            (includeSelf ? 1u : 0u) << 14 | (links != 0 ? 1u : 0u) << 15 | (passes & 255u) << 16 | (pass & 255u) << 24;
 
         internal Vector4 Uv => new Vector4(uvParams[0], uvParams[1], uvParams[2], uvParams[3]);
     }
@@ -265,7 +267,8 @@ namespace LiberaFx.Unity
             customShader.SetInt(PointCapacityId, (int)pointCapacity);
             customShader.SetInt(SegmentCapacityId, (int)pointCapacity);
             customShader.SetInt(OutputStrideId, (int)custom.stride);
-            customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, custom.wrap ? 1 : 0);
+            // Layout.w: bit 0 wrap, bit 1 identify (#193 link topologies: lane y of each point's third vector = its source slot).
+            customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, (custom.wrap ? 1 : 0) | (draw.links != 0 ? 2 : 0));
             customShader.SetInt(UvModeId, (int)draw.uvMode);
             customShader.SetInt(InputCountId, custom.InputCount);
             customShader.SetFloat(WidthScaleId, (float)draw.width);
@@ -321,6 +324,7 @@ namespace LiberaFx.Unity
         // #181: a Procedural Material's texture this frame (null: white).
         internal void SetTexture(Texture value) => texture = value ? value : Texture2D.whiteTexture;
         internal bool PublishOnly => draw.publishOnly;
+        internal uint Links => draw.links;
         // #140: the last build's buffers, read by the Topology Points snapshot (LiberaGpuPointSetPublish).
         internal GraphicsBuffer PointsBuffer => points;
         internal GraphicsBuffer SegmentsBuffer => segments;

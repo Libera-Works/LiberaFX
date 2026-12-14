@@ -507,6 +507,8 @@ namespace LiberaFx.Unity
             hasPrevEmitterTransform = true;
             DispatchSimulation(state, deltaTime, spawnStart, spawnCount);
             BuildTopologies(state, elapsed, camera);
+            // #193: the link topologies just built become the link slots the next step solves with.
+            constraintPasses?.Link(state.particles, state.custom, constraintSpawnTotal, topologies);
             ReduceFieldSource(state);
             GatherParticleFields(state); // #120
             StepDecals(state, camera); // #175

@@ -1078,6 +1078,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not build GPU topologies", Result::NotReady);
             }
+            // #193: the link topologies just built become the link slots the next step solves with.
+            auto& owner = emitter.particleResources();
+            const auto linkStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal, 0.0f};
+            if (!recordConstraintLinks(device, impl_->constraintPipelines, emitter.constraints, owner.constraintSolver, linkStep,
+                    owner.particles, owner.customStorage, emitter.topologyDraws, owner.topologies))
+            {
+                return fail(error, "Could not gather GPU constraint links", Result::NotReady);
+            }
             if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
             {
                 return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);

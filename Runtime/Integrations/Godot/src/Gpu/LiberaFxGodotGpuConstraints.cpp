@@ -1,6 +1,7 @@
 // GPU constraint solver in Godot. See LiberaFxGodotGpuConstraints.h.
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuConstraint.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
@@ -17,11 +18,17 @@ using namespace godot;
 
 namespace {
 
-// The gpu-constraint push constant block (std430, 24 x 4 bytes): Capacity, SpawnTotal, CustomStride,
-// IdOffset, PrevOffset, RestOffset, InvMassOffset, Pattern, Strand, Width, Bend, Pass (uint), DeltaTime,
-// SubstepTime, Compliance, BendCompliance, Damping, BreakStretch, Relaxation (float), Iterations, Substeps,
-// Reserved0, Reserved1, Reserved2 (uint). Godot requires the size to equal the reflected block exactly.
-constexpr auto constraintPushBytes = 96u;
+// The gpu-constraint push constant block (std430, 28 x 4 bytes): Capacity, SpawnTotal, CustomStride, IdOffset,
+// PrevOffset, RestOffset, InvMassOffset, LinkOffset, RestScaleOffset, TensionOffset, Pass, Iterations, Substeps,
+// LinkClass, SegmentCapacity, PointCapacity (uint), DeltaTime, SubstepTime, Compliance, BendCompliance, Damping,
+// BreakStretch, Relaxation (float), Reserved0 (uint), Plane (vec4 at 96). Godot requires the size to equal the
+// reflected block exactly.
+constexpr auto constraintPushBytes = 112u;
+
+// Gather's draw: its class and capacities (zero for every other kernel).
+struct GatherDraw {
+    std::uint32_t linkClass = 0, segmentCapacity = 0, pointCapacity = 0;
+};
 
 auto compile(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
 {
@@ -39,32 +46,48 @@ auto compile(RenderingDevice& device, const char* source, const char* name, RID&
     return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create ") + name, Result::NotReady);
 }
 
-auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, float deltaTime, std::uint32_t pass) -> PackedByteArray
+auto constants(const GpuConstraintConfig& c, const GpuConstraintStep& step, float deltaTime, std::uint32_t pass,
+    const GatherDraw& gather = {}) -> PackedByteArray
 {
     auto bytes = PackedByteArray{};
     if (bytes.resize(constraintPushBytes) != OK) return bytes;
     bytes.fill(0);
     auto* data = bytes.ptrw();
     const std::uint32_t words[] = {step.capacity, step.spawnTotal, step.customStride, c.idOffset, c.prevOffset, c.restOffset,
-        c.invMassOffset, c.pattern, c.strand, c.width, c.bend ? 1u : 0u, pass};
-    for (auto index = 0u; index < 12u; ++index) putWord(data + index * 4, words[index]);
+        c.invMassOffset, c.linkOffset, c.restScaleOffset, c.tensionOffset, pass, c.iterations, c.substeps, gather.linkClass,
+        gather.segmentCapacity, gather.pointCapacity};
+    for (auto index = 0u; index < 16u; ++index) putWord(data + index * 4, words[index]);
     const float reals[] = {deltaTime, c.substeps ? deltaTime / static_cast<float>(c.substeps) : deltaTime, c.compliance,
         c.bendCompliance, c.damping, c.breakStretch, 1.5f}; // Relaxation = GpuConstraints.Relaxation
-    for (auto index = 0u; index < 7u; ++index) putFloat(data + 48 + index * 4, reals[index]);
-    putWord(data + 76, c.iterations);
-    putWord(data + 80, c.substeps); // then Reserved0-2 (zero)
+    for (auto index = 0u; index < 7u; ++index) putFloat(data + 64 + index * 4, reals[index]);
+    // Reserved0 at 92 (zero), then the plane.
+    for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 96 + lane * 4, c.plane[lane]);
     return bytes;
 }
 
-void dispatch(RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines,
-    const GpuConstraintResources& resources, GpuConstraintPipelines::Kernel kernel, const PackedByteArray& push,
-    std::uint32_t capacity)
+void dispatch(RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines, const RID& uniforms,
+    GpuConstraintPipelines::Kernel kernel, const PackedByteArray& push, std::uint32_t threads)
 {
     device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[kernel]);
-    device.compute_list_bind_uniform_set(list, resources.uniforms[kernel], 0);
+    device.compute_list_bind_uniform_set(list, uniforms, 0);
     device.compute_list_set_push_constant(list, push, constraintPushBytes);
-    device.compute_list_dispatch(list, (capacity + 63u) / 64u, 1, 1);
+    device.compute_list_dispatch(list, (std::max(threads, 1u) + 63u) / 64u, 1, 1);
     device.compute_list_add_barrier(list);
+}
+
+auto bind(RenderingDevice& device, const GpuConstraintPipelines& pipelines, GpuConstraintPipelines::Kernel kernel,
+    const RID& particles, const RID& customData, const GpuConstraintResources& resources, const RID& points, const RID& segments,
+    const RID& counters) -> RID
+{
+    auto bindings = TypedArray<RDUniform>{};
+    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
+    bindings.append(gpu_runtime_detail::storageUniform(1, customData));
+    bindings.append(gpu_runtime_detail::storageUniform(2, resources.positions));
+    bindings.append(gpu_runtime_detail::storageUniform(3, resources.links));
+    bindings.append(gpu_runtime_detail::storageUniform(4, points));
+    bindings.append(gpu_runtime_detail::storageUniform(5, segments));
+    bindings.append(gpu_runtime_detail::storageUniform(6, counters));
+    return device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
 }
 
 } // namespace
@@ -83,8 +106,10 @@ auto GpuConstraintPipelines::create(RenderingDevice& device, String& error) -> R
 {
     if (ready()) return Result::Ok;
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {kLbGpuConstraintBegin, kLbGpuConstraintSolve, kLbGpuConstraintFinish};
-    const char* names[] = {"GPU constraint Begin", "GPU constraint Solve", "GPU constraint Finish"};
+    const char* sources[] = {kLbGpuConstraintBegin, kLbGpuConstraintSolve, kLbGpuConstraintFinish, kLbGpuConstraintReset,
+        kLbGpuConstraintGather, kLbGpuConstraintLink};
+    const char* names[] = {"GPU constraint Begin", "GPU constraint Solve", "GPU constraint Finish", "GPU constraint Reset",
+        "GPU constraint Gather", "GPU constraint Link"};
     for (auto index = 0u; index < Count; ++index)
     {
         const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
@@ -109,17 +134,23 @@ auto setupConstraints(RenderingDevice& device, const GpuConstraintPipelines& pip
     if (!pipelines.ready() || !particles.is_valid() || !customData.is_valid())
         return fail(error, "GPU constraint pipelines or particle storage are not ready", Result::NotReady);
     const auto bytes = std::uint64_t{std::max(capacity, 1u)} * 5u * 16u;
-    if (bytes > std::numeric_limits<std::uint32_t>::max())
+    const auto linkBytes = (4u + 9u * std::uint64_t{std::max(capacity, 1u)}) * 4u;
+    if (bytes > std::numeric_limits<std::uint32_t>::max() || linkBytes > std::numeric_limits<std::uint32_t>::max())
         return fail(error, "GPU constraint scratch exceeds the storage limit", Result::InsufficientWork);
     out.positions = device.storage_buffer_create(static_cast<std::uint32_t>(bytes));
-    if (!out.positions.is_valid()) return fail(error, "Could not allocate GPU constraint scratch", Result::InsufficientWork);
+    out.links = device.storage_buffer_create(static_cast<std::uint32_t>(linkBytes));
+    out.emptyPoints = device.storage_buffer_create(16u);
+    out.emptyWords = device.storage_buffer_create(8u);
+    if (!out.positions.is_valid() || !out.links.is_valid() || !out.emptyPoints.is_valid() || !out.emptyWords.is_valid())
+        return fail(error, "Could not allocate GPU constraint scratch", Result::InsufficientWork);
+    // No links until the first step's topologies are gathered; the stand-ins read as empty.
+    if (device.buffer_clear(out.links, 0, static_cast<std::uint32_t>(linkBytes)) != OK || device.buffer_clear(out.emptyPoints, 0, 16u) != OK ||
+        device.buffer_clear(out.emptyWords, 0, 8u) != OK)
+        return fail(error, "Could not clear GPU constraint links", Result::NotReady);
     for (auto kernel = 0u; kernel < GpuConstraintPipelines::Count; ++kernel)
     {
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(gpu_runtime_detail::storageUniform(0, particles));
-        bindings.append(gpu_runtime_detail::storageUniform(1, customData));
-        bindings.append(gpu_runtime_detail::storageUniform(2, out.positions));
-        out.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
+        out.uniforms[kernel] = bind(device, pipelines, static_cast<GpuConstraintPipelines::Kernel>(kernel), particles, customData, out,
+            out.emptyPoints, out.emptyWords, out.emptyWords);
         if (!out.uniforms[kernel].is_valid()) return fail(error, "Could not bind GPU constraint buffers", Result::NotReady);
     }
     return Result::Ok;
@@ -131,7 +162,7 @@ void recordConstraintBegin(RenderingDevice& device, std::int64_t list, const Gpu
     if (!config.enabled || step.capacity == 0 || step.customStride == 0) return;
     const auto push = constants(config, step, 0.0f, 0u);
     if (push.size() != constraintPushBytes) return;
-    dispatch(device, list, pipelines, resources, GpuConstraintPipelines::Begin, push, step.capacity);
+    dispatch(device, list, pipelines, resources.uniforms[GpuConstraintPipelines::Begin], GpuConstraintPipelines::Begin, push, step.capacity);
 }
 
 void recordConstraintSolve(RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines,
@@ -143,21 +174,67 @@ void recordConstraintSolve(RenderingDevice& device, std::int64_t list, const Gpu
     {
         const auto push = constants(config, step, step.deltaTime, pass);
         if (push.size() != constraintPushBytes) return;
-        dispatch(device, list, pipelines, resources, pass < passes ? GpuConstraintPipelines::Solve : GpuConstraintPipelines::Finish,
-            push, step.capacity);
+        const auto kernel = pass < passes ? GpuConstraintPipelines::Solve : GpuConstraintPipelines::Finish;
+        dispatch(device, list, pipelines, resources.uniforms[kernel], kernel, push, step.capacity);
     }
+}
+
+auto recordConstraintLinks(RenderingDevice& device, const GpuConstraintPipelines& pipelines, const GpuConstraintConfig& config,
+    GpuConstraintResources& resources, const GpuConstraintStep& step, const RID& particles, const RID& customData,
+    const std::vector<GpuTopologyDraw>& draws, const std::vector<GpuTopologyResources>& topologies) -> bool
+{
+    if (!config.enabled || !pipelines.ready() || !resources.ready() || step.capacity == 0 || step.customStride == 0) return true;
+    if (draws.size() != topologies.size()) return false;
+    resources.gathers.resize(draws.size());
+    // A Gather set reads one draw's buffers; Godot frees a set with any buffer it uses, so a rebuilt topology makes a new one.
+    for (auto index = std::size_t{}; index < draws.size(); ++index)
+    {
+        if (draws[index].links == 0) continue;
+        auto& set = resources.gathers[index];
+        if (set.is_valid() && device.uniform_set_is_valid(set)) continue;
+        const auto& topology = topologies[index];
+        if (!topology.points.is_valid() || !topology.segments.is_valid() || !topology.counters.is_valid()) return false;
+        set = bind(device, pipelines, GpuConstraintPipelines::Gather, particles, customData, resources, topology.points, topology.segments,
+            topology.counters);
+        if (!set.is_valid()) return false;
+    }
+    const auto list = device.compute_list_begin();
+    if (list < 0) return false;
+    const auto reset = constants(config, step, 0.0f, 0u);
+    if (reset.size() != constraintPushBytes)
+    {
+        device.compute_list_end();
+        return false;
+    }
+    dispatch(device, list, pipelines, resources.uniforms[GpuConstraintPipelines::Reset], GpuConstraintPipelines::Reset, reset, step.capacity);
+    for (auto index = std::size_t{}; index < draws.size(); ++index)
+    {
+        if (draws[index].links == 0) continue;
+        const auto capacity = topologies[index].pointCapacity;
+        const auto push = constants(config, step, 0.0f, 0u, GatherDraw{draws[index].links == 2 ? 1u : 0u, capacity, capacity});
+        dispatch(device, list, pipelines, resources.gathers[index], GpuConstraintPipelines::Gather, push, capacity);
+    }
+    dispatch(device, list, pipelines, resources.uniforms[GpuConstraintPipelines::Link], GpuConstraintPipelines::Link, reset, step.capacity);
+    device.compute_list_end();
+    return true;
 }
 
 void releaseConstraints(RenderingDevice& device, GpuConstraintResources& resources)
 {
     // Godot frees a uniform set with any resource it references: free only live sets.
-    for (auto& uniforms : resources.uniforms)
+    const auto freeSet = [&](RID& uniforms)
     {
         if (uniforms.is_valid() && device.uniform_set_is_valid(uniforms)) device.free_rid(uniforms);
         uniforms = RID{};
+    };
+    for (auto& uniforms : resources.uniforms) freeSet(uniforms);
+    for (auto& uniforms : resources.gathers) freeSet(uniforms);
+    resources.gathers.clear();
+    for (auto* buffer : {&resources.positions, &resources.links, &resources.emptyPoints, &resources.emptyWords})
+    {
+        if (buffer->is_valid()) device.free_rid(*buffer);
+        *buffer = RID{};
     }
-    if (resources.positions.is_valid()) device.free_rid(resources.positions);
-    resources.positions = RID{};
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

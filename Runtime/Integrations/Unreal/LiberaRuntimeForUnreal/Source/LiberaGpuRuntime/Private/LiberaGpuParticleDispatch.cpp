@@ -234,8 +234,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, 1), TEXT("LiberaGpu.NoEvents"));
     }
     AddClearUAVPass(graph, graph.CreateUAV(events), 0u);
-    // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step).
-    const auto constraintScratch = Constraints.bEnabled ? CreateLiberaGpuConstraintScratch(graph, uint32(Capacity)) : FRDGBufferRef{};
+    // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step); #193: the
+    // persistent Links buffer the link passes fill after the topology builds.
+    const auto constraintBuffers = Constraints.bEnabled ? CreateLiberaGpuConstraintBuffers(graph, ConstraintLinks, uint32(Capacity))
+        : FLiberaGpuConstraintBuffers{};
     const auto spawnTotal = Constraints.bEnabled
         ? LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity)) : 0u;
     if (Constraints.bEnabled) ConstraintSpawnTotal = spawnTotal;
@@ -243,7 +245,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         if (step.Kind != TEXT("Spawn") && step.Kind != TEXT("Update")) continue;
         if (step.Kind == TEXT("Update"))
-            AddLiberaGpuConstraintBeginPass(graph, Constraints, particles, customData, constraintScratch, uint32(Capacity),
+            AddLiberaGpuConstraintBeginPass(graph, Constraints, particles, customData, constraintBuffers, uint32(Capacity),
                 CustomFloatStride, spawnTotal, *ProfileName);
         const auto& kernel = Kernels[step.Index];
         auto program = graph.RegisterExternalBuffer(Programs[step.Index]);
@@ -341,7 +343,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         else
         {
             dispatch(0, 0);
-            AddLiberaGpuConstraintSolvePasses(graph, Constraints, particles, customData, constraintScratch, uint32(Capacity),
+            AddLiberaGpuConstraintSolvePasses(graph, Constraints, particles, customData, constraintBuffers, uint32(Capacity),
                 CustomFloatStride, spawnTotal, frame.Delta, *ProfileName);
         }
     }
@@ -364,6 +366,9 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             topology.PointsToEffect = topology.OwnDraw * systemDraw;
             AddLiberaGpuTopologyBuildPasses(graph, topology, particles, Capacity, frame.Time, *ProfileName);
         }
+        // #193: the link topologies just built become the link slots the next step solves with.
+        AddLiberaGpuConstraintLinkPasses(graph, Constraints, particles, customData, constraintBuffers, Topologies, uint32(Capacity),
+            CustomFloatStride, spawnTotal, *ProfileName);
         if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
         for (const auto& field : ParticleFields)
             field->AddPasses(graph, particles, customData, Capacity, CustomFloatStride, *ProfileName);

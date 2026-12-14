@@ -91,7 +91,7 @@ auto updateCustom(RenderingDevice& device, std::uint32_t capacity, float time, c
     parameters.fill(0);
     auto* bytes = parameters.ptrw();
     const std::uint32_t words[] = {capacity, topology.pointCapacity, topology.pointCapacity, draw.customStride,
-        draw.customLinkTo, draw.customWidth, draw.customColor, draw.customWrap ? 1u : 0u,
+        draw.customLinkTo, draw.customWidth, draw.customColor, (draw.customWrap ? 1u : 0u) | (draw.links != 0 ? 2u : 0u),
         draw.uvMode, static_cast<std::uint32_t>(draw.customInputs.size())};
     for (auto index = 0u; index < 10u; ++index) putWord(bytes + index * 4u, words[index]);
     const float floats[] = {draw.width, draw.filterLength, time};

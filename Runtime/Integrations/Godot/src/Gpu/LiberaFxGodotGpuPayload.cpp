@@ -105,6 +105,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.loop = in.loop;
     out.additive = in.additive;
     out.publishOnly = in.publishOnly;
+    out.links = in.links;
     if (in.custom)
     {
         out.customPacket = bytes(in.custom->packet);
@@ -160,8 +161,9 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     if (program.constraints)
     {
         const auto& c = *program.constraints;
-        out.constraints = GpuConstraintConfig{true, c.pattern, c.strand, c.width, c.bend, c.iterations, c.substeps, c.compliance,
-            c.bendCompliance, c.damping, c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset};
+        out.constraints = GpuConstraintConfig{true, c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
+            c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
+            c.tensionOffset, c.plane};
     }
     out.model = renderer.kind == payload::RendererKind::Model;
     out.metaball = renderer.kind == payload::RendererKind::Metaball;

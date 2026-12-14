@@ -307,6 +307,7 @@ namespace LiberaFx.Unity
                 loop = (info.flags & NativeDescriptions.TopologyLoop) != 0,
                 additive = (info.flags & NativeDescriptions.TopologyAdditive) != 0,
                 publishOnly = (info.flags & NativeDescriptions.TopologyPublishOnly) != 0,
+                links = (info.flags & NativeDescriptions.TopologyLinks) == 0 ? 0u : (info.flags & NativeDescriptions.TopologyLinksBend) != 0 ? 2u : 1u,
                 DrawRowBytes = (info.flags & NativeDescriptions.TopologyHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
                     payload.String(NativeDescriptions.StringTopologyTargetSlot, program, index),
