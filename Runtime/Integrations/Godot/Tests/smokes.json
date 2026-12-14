@@ -930,6 +930,10 @@
           "to": "gpu-custom-nearest.lfxp"
         },
         {
+          "from": "topo/gpu-chain-loop.lfxp",
+          "to": "gpu-chain-loop.lfxp"
+        },
+        {
           "from": "topo/gpu-chain-placed.lfxp",
           "to": "gpu-chain-placed.lfxp"
         }
