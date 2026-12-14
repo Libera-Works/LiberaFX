@@ -62,6 +62,9 @@ internal static class PreviewRangeTests
             $"Endless playback never wraps or stops, and the timeline window follows ({playback.Frame}, {playback.RangeEnd}).");
 
         playback.StopCommand.Execute(null);
+        playback.EndText = playback.EndText;
+        playback.StartText = playback.StartText;
+        Require(playback.IsAutoRange && playback.IsEndless && raised.Count == 0, "Leaving the boxes unchanged keeps Auto.");
         playback.EndText = "1";
         Require(!playback.IsAutoRange && !playback.IsEndless && playback.RangeEnd == 60 &&
                 raised.Count == 1 && raised[0] == new PreviewTimeRange(0, 1),
