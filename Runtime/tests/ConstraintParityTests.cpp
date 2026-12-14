@@ -2,7 +2,8 @@
 // source itself (Runtime/Shared/Shaders/GpuConstraint/GpuConstraint.lsl, which the Shader SDK turns into the
 // Unreal, Unity and Godot shaders), compiled here as C++ through a small HLSL shim and dispatched one thread at a
 // time like an engine does: Spawn -> Begin -> Update -> Solve x (Substeps x Iterations) -> Finish. The CPU side is
-// the CPU particle solver (LbCpuParticleConstraints.cpp) on the same particles. Both get the same Update, so any
+// the CPU particle solver (LbCpuParticleConstraints.cpp) on the same particles, its links (#193: a topology's link
+// list) set to the pairs the GPU kernel's Chain pattern joins (the GPU moves to topology links in #193 stage C). Both get the same Update, so any
 // difference is the solvers'. GPU math is float, CPU math double: results agree within a tolerance.
 //
 // The setup (Chain, strand 6, Bend, 4 substeps x 4 iterations, Break Stretch 1.5, 32 slots):
@@ -13,6 +14,7 @@
 //   k 24     alone (its partner k 25 is not born yet), falling freely; k 25 is born at step 60 below it and links.
 // Step 45 has dt = 0 (links only bind). Each step compares positions, velocities and the link words.
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include "../Core/LbRibbonTopologyInternal.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,6 +23,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
+#include <memory>
 #include <vector>
 
 // The HLSL subset GpuConstraint.lsl uses, in C++. LIBERA_* intrinsics read one global dispatch context.
@@ -87,8 +91,11 @@ inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 }
 
 namespace {
+using liberafx::cpu_particle_detail::ConstraintLinkState;
 using liberafx::cpu_particle_detail::ConstraintSolver;
 using liberafx::cpu_particle_detail::ParticleStorage;
+using liberafx::cpu_particle_detail::PointSetLibrary;
+using liberafx::cpu_particle_detail::PointSetSource;
 
 constexpr std::uint32_t kCapacity = 32, kStrand = 6, kIterations = 4, kSubsteps = 4, kSteps = 120;
 constexpr double kCompliance = 0, kBendCompliance = 0.001, kDamping = 0.02, kBreakStretch = 1.5, kGravity = -9.81;
@@ -109,15 +116,41 @@ struct Particle {
     bool driven; // Update applies gravity
 };
 
+// The Chain pattern's pairs (strand kStrand): ids k+1 and k+1+reach inside a strand (reach 1 stretch, 2 bend).
+void addPattern(LiberaRibbonTopology& topology, std::uint32_t reach)
+{
+    for (auto k = 0u; k + reach < kCapacity; ++k)
+        if (k / kStrand == (k + reach) / kStrand) liberafx::ribbon_topology::addLink(topology, k + 1, k + 1 + reach);
+}
+
 struct Cpu {
     ParticleStorage storage;
     ConstraintSolver solver;
+    PointSetLibrary library;
     std::uint64_t nextId = 1;
     Cpu()
     {
         storage.initialize(kCapacity, ConstraintSolver::channels);
         solver.reserve(kCapacity);
         if (solver.bind(storage, ConstraintSolver::channels) != liberafx::Result::Ok) std::abort();
+        for (auto reach = 1u; reach <= 2; ++reach) {
+            auto source = std::make_unique<PointSetSource>();
+            auto desc = LiberaRibbonTopologyDesc{};
+            desc.rule = LIBERA_RIBBON_TOPOLOGY_CHAIN;
+            desc.maxParticles = kCapacity;
+            desc.subdivisions = 1;
+            desc.tailWidth = desc.tailAlpha = 1;
+            if (libera_ribbon_topology_create(&desc, &source->topology) != LIBERA_OK) std::abort();
+            addPattern(*source->topology, reach);
+            library.sources.push_back(std::move(source));
+        }
+    }
+    // The link's state, or null when the solver holds none (never linked, or an end died).
+    const ConstraintLinkState* link(std::uint64_t a, std::uint64_t b) const
+    {
+        for (const auto& item : solver.core.state)
+            if (item.a == std::min(a, b) && item.b == std::max(a, b)) return &item;
+        return nullptr;
     }
     void spawn(std::uint32_t k, const Particle& particle)
     {
@@ -289,9 +322,10 @@ int main()
             });
         double updated24[3] = {cpu.storage.position[0][24], cpu.storage.position[1][24], cpu.storage.position[2][24]};
         if (step == 60) cpu.spawn(25, particles[25]);
-        const double settings[12] = {0, kStrand, 1, 0, kIterations, kSubsteps, kCompliance, kBendCompliance, kDamping, kBreakStretch, 0, 0};
+        const double settings[16] = {0, 1, 1 + 256, 0, kIterations, kSubsteps, kCompliance, kBendCompliance, kDamping, kBreakStretch, 0, 0,
+            0, 0, 0, 0};
         if (cpu.solver.configure(settings) != liberafx::Result::Ok) std::abort();
-        if (cpu.solver.solve(cpu.storage, kCapacity, dt, cpu.nextId, firstNew) != liberafx::Result::Ok) std::abort();
+        if (cpu.solver.solve(cpu.storage, kCapacity, dt, firstNew, &cpu.library) != liberafx::Result::Ok) std::abort();
         firstNew = cpu.nextId;
         // GPU: Begin (after Spawn), Update, Solve, Finish.
         gpu.begin();
@@ -329,11 +363,15 @@ int main()
             maxVelocityError = std::max(maxVelocityError, velocityError);
             check(positionError < 2e-3, "CPU and GPU positions differ", step, k);
             check(velocityError < 5e-2, "CPU and GPU velocities differ", step, k);
-            for (auto link = 0u; link < 8; ++link) {
-                const auto cpuRest = cpu.storage.custom[4 + link][k];
+            // GPU link l of k (Chain): 0 k-1, 1 k+1, 4 k-2, 5 k+2 inside k's strand.
+            for (const auto link : {0u, 1u, 4u, 5u}) {
+                const auto reach = link >= 4 ? 2 : 1;
+                const auto partner = static_cast<std::int64_t>(k) + (link % 2 == 0 ? -reach : reach);
+                if (partner < 0 || partner / kStrand != static_cast<std::int64_t>(k) / kStrand) continue;
                 const auto gpuRest = static_cast<double>(lfx_lsl::asfloat(gpu.context.CustomData[k * kStride + kRestOffset + link]));
-                const auto same = cpuRest < -1.5 ? gpuRest < -1.5 : cpuRest < -0.5 ? gpuRest < -0.5 && gpuRest > -1.5
-                    : std::abs(cpuRest - gpuRest) < 1e-4;
+                const auto* state = cpu.link(k + 1, static_cast<std::uint64_t>(partner) + 1);
+                // CPU: no state = not linked (an end is dead or not born yet); broken; or a captured rest length.
+                const auto same = !state ? gpuRest < -0.5 : state->broken ? gpuRest < -1.5 : std::abs(state->rest - gpuRest) < 1e-4;
                 check(same, "CPU and GPU link state differs", step, k);
             }
         }
@@ -354,17 +392,21 @@ int main()
             // The newborn's link captures its rest length from both ends' positions after Update (not a substep prediction).
             const auto expected = distance(updated24, particles[25].position);
             // Positions and rest lengths are float (#144 stage 4).
-            check(expected < 0.19 && std::abs(cpu.storage.custom[4 + 0][25] - expected) < 1e-6 && std::abs(cpu.storage.custom[4 + 1][24] - expected) < 1e-6,
-                "the rest length is not the Update distance", step, 25);
+            const auto* state = cpu.link(25, 26);
+            check(expected < 0.19 && state && std::abs(state->rest - expected) < 1e-6, "the rest length is not the Update distance", step, 25);
         }
         if (step >= 30) {
-            // k 16's partners 14, 15 and 17 died: its links are broken for good and it moves with Update only.
-            for (const auto link : {0u, 1u, 4u})
-                check(cpu.storage.custom[4 + link][16] < -1.5, "a link to a dead partner is not broken", step, 16);
+            // k 16's partners 14, 15 and 17 died: the solver drops those links and k 16 moves with Update only.
+            for (const auto partner : {14u, 15u, 17u})
+                check(!cpu.link(17, partner + 1), "a link to a dead partner is kept", step, 16);
             if (step > 30 && dt > 0)
                 check(cpu.storage.velocity[1][16] == static_cast<float>(velocity16 + kGravity * dt), "a particle without links was solved", step, 16);
         }
-        if (step >= 10) check(cpu.storage.custom[4 + 0][23] < -1.5 && cpu.storage.custom[4 + 4][23] < -1.5, "the kicked links did not break", step, 23);
+        if (step >= 10) {
+            const auto* near = cpu.link(23, 24);
+            const auto* far = cpu.link(22, 24);
+            check(near && near->broken && far && far->broken, "the kicked links did not break", step, 23);
+        }
         velocity16 = cpu.storage.velocity[1][16];
     }
     // The rope hanging from the NaN and negative pins really swings down.

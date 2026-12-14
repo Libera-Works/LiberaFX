@@ -303,10 +303,10 @@ public static partial class CpuParticleCompilation
                     readerId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.StageInput.v1:{nodeId:D}:{portId}")).AsSpan(0, 16), true);
                     portMap[portId] = readerId;
                     // Particle Goal: Target, Target Color and Home read custom channels placed after the Location (AssignGoalSlots).
-                    // Constraint Solver: InvMass reads a custom channel placed after the goals (AssignConstraintSlots).
-                    if (portId == "invMass")
+                    // Constraint Solver: InvMass and Tension read custom channels placed after the goals (AssignConstraintSlots).
+                    if (portId is "invMass" or "tension")
                     {
-                        nodes.Add(InvMassPlaceholder(false, readerId, inputNode));
+                        nodes.Add(portId == "tension" ? TensionPlaceholder(readerId, inputNode) : InvMassPlaceholder(false, readerId, inputNode));
                         connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
                         continue;
                     }

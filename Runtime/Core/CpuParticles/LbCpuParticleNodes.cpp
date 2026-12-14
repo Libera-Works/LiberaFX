@@ -789,8 +789,8 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     }
     if (operation == 0xC1)
     {
-        double records[12];
-        std::copy_n(call.inputs, 12, records);
+        double records[16];
+        std::copy_n(call.inputs, 16, records);
         if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
         call.selectedBranch = 0;
         return Result::Ok;

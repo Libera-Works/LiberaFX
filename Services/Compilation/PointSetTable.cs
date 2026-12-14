@@ -11,6 +11,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public IReadOnlyList<string> Tags { get; init; } = [];
     // Topology Points: the topology's name and its rule over particles, a Field or another Point Set.
     public string? Topology { get; init; }
+    // #193: the merged branch a Constraint link set builds (-1: Topology Points, one branch only).
+    public int TopologyBranch { get; init; } = -1;
     public TopologyLayer.ParticleRoute? TopologyRoute { get; init; }
     // Engine Mesh: the engine asset identity the host supplies the mesh for.
     public string? EngineMesh { get; init; }
@@ -259,9 +261,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public static PointSetTable Extract(GraphSnapshot root)
     {
         var derived = WorldFieldTable.DerivedTopologies(root);
+        // #193: the ◆ topologies Constraint Solvers link with are built by hidden Topology Points sets too.
+        var constraints = CpuParticleCompilation.ConstraintTopologies(root);
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } graph)
         {
-            if (derived.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
+            if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
@@ -269,6 +273,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
         foreach (var (hiddenName, hiddenTopology, tag) in derived)
             sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
+        foreach (var (hiddenName, hiddenTopology, branch) in constraints)
+            sets.Add(new PointSetDefinition(hiddenName, []) { Topology = hiddenTopology, TopologyBranch = branch });
         var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort)>();
         // #107: the user columns every Point Attributes card declares, numbered once for the scope.
         var columns = new List<PointAttributeColumns.Column>();
@@ -431,7 +437,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             for (var index = 0; index < sets.Count; index++)
                 if (sets[index].Topology is { } topology)
                 {
-                    var route = TopologyLayer.PointSetRoute(root, topology, sets[index].Name, table);
+                    var route = TopologyLayer.PointSetRoute(root, topology, sets[index].Name, table, sets[index].TopologyBranch);
                     if (route.PointSet >= 0 && sets[route.PointSet].Topology is not null)
                         throw new InvalidDataException($"Point Set '{sets[index].Name}': topology '{topology}' is built from Topology Points '{sets[route.PointSet].Name}'. Build it from particles, a Field or a mesh Point Set.");
                     sets[index] = sets[index] with { TopologyRoute = route };

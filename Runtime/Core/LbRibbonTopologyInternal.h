@@ -2,6 +2,7 @@
 
 #include "liberafx/LbTopologyCompute.h"
 #include "LbRibbonTopologyCustom.h"
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -59,6 +60,10 @@ struct LiberaRibbonTopology final {
     // without it (shorter vector) has no flags.
     std::vector<std::uint32_t> flags;
     std::vector<LiberaRibbonPoint> scaled;  // generate scratch
+    // #193 (constraint-pillar.md §3): the point pairs the rule joined in the last update, by stable point id (a
+    // particle's spawn id, a Point Set point's id), smaller id first, before the Filter splits strips. The Constraint
+    // pillar reads them; rules without point pairs (Radial, Trail) leave it empty.
+    std::vector<std::array<std::uint64_t, 2>> links;
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
 };
@@ -71,6 +76,12 @@ namespace liberafx::ribbon_topology {
 // the first); Subdivisions then also smooth the closing segment. A ring the Filter splits becomes open runs.
 void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin = 0,
     std::uint32_t flags = 0);
+// #193: records one link between two points by id (ignored when both are the same point).
+inline void addLink(LiberaRibbonTopology& topology, std::uint64_t a, std::uint64_t b)
+{
+    if (a == b) return;
+    topology.links.push_back({a < b ? a : b, a < b ? b : a});
+}
 // #186: strip i's flags (0 when none were recorded).
 inline auto stripFlags(const LiberaRibbonTopology& topology, std::size_t strip) noexcept -> std::uint32_t
 {

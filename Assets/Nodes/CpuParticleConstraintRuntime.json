@@ -12,15 +12,17 @@
     { "id": "signal", "name": "Solve", "portType": "Signal", "category": "Signal" },
     { "id": "layout", "name": "Layout", "portType": "FloatX4", "category": "Parameter" },
     { "id": "solve", "name": "Solve", "portType": "FloatX4", "category": "Parameter" },
-    { "id": "response", "name": "Response", "portType": "FloatX4", "category": "Parameter" }
+    { "id": "response", "name": "Response", "portType": "FloatX4", "category": "Parameter" },
+    { "id": "collide", "name": "Collide", "portType": "FloatX4", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
-    { "id": "layout", "name": "layout", "type": "vector4", "defaultValue": [0, 2, 0, 0] },
+    { "id": "layout", "name": "layout", "type": "vector4", "defaultValue": [0, -1, 0, 0] },
     { "id": "solve", "name": "solve", "type": "vector4", "defaultValue": [8, 1, 0, 0.001] },
-    { "id": "response", "name": "response", "type": "vector4", "defaultValue": [0.01, 0, 0, 0] }
+    { "id": "response", "name": "response", "type": "vector4", "defaultValue": [0.01, 0, 0, 0] },
+    { "id": "collide", "name": "collide", "type": "vector4", "defaultValue": [0, 0, 0, 0] }
   ],
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "signal" }
 }

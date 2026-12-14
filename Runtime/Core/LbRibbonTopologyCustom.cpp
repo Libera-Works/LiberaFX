@@ -238,7 +238,7 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, st
         else if (target < 0 || target >= count) continue;
         const auto other = static_cast<std::size_t>(target);
         if (other == index || !seen.insert({std::min(index, other), std::max(index, other)}).second) continue;
-        out.push_back({at(index), at(other)});
+        out.push_back({at(index), at(other), ordered[index].id, ordered[other].id});
     }
     return true;
 }

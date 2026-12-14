@@ -8,15 +8,15 @@ using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
-// Constraint System stage 1 for CPU particles (#108, docs/design/constraints.md): the Constraint Solver's
-// compile rules and channel layout, then compiled packages run in the native CPU runtime (rope length, pin,
-// break, determinism, the two samples). Runtime/tests/ConstraintTests.cpp runs the fixtures written by
+// Constraint pillar for CPU particles (#108, #193; docs/design/constraint-pillar.md): the Constraint Solver's compile
+// rules (links from a ◆ topology of the particle) and channel layout, then compiled packages run in the native CPU
+// runtime (rope length, pin, break, Collide Plane, Tension, determinism, the two samples). Runtime/tests/ConstraintTests.cpp runs the fixtures written by
 // `--constraint-fixtures <dir>` in ctest.
 public static class ConstraintTests
 {
     // The first system's custom channel count in a CPU payload (see ParticleGoalTests).
     private const int FirstCustomCountOffset = 8 + 16 + 4 + 4 + 4 + 8 + 4 + 8 + 16 + 4;
-    private const string PatternType = "enum:f5e70d1d-fedf-42c5-80f0-e9b9a9d68fa4";
+    internal const string RopeTopology = "Rope test links";
     internal const int RopeParticles = 8;
     internal const double RopeSpacing = .25;
 
@@ -54,10 +54,10 @@ public static class ConstraintTests
         return BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(FirstCustomCountOffset));
     }
 
-    // PrevPosition 3 + InvMass 1 + 8 rest lengths after the user's channels.
+    // PrevPosition 3 + InvMass 1 + Tension 1 after the user's channels.
     private static void VerifyChannelLayout()
     {
-        Require(CustomCount(Rope()) == 12, "The solver reserves twelve custom channels.");
+        Require(CustomCount(Rope()) == 5, "The solver reserves five custom channels.");
         var withCustom = EditStage(Rope(), "CpuParticleSpawn", stage =>
         {
             var output = Single(stage, "CpuParticleAttributesOutput");
@@ -69,14 +69,17 @@ public static class ConstraintTests
                 Connections = [.. stage.Connections, new(value.Id, output.Id, "custom2", null)]
             };
         });
-        Require(CustomCount(withCustom) == 15, "The solver's channels follow the user's custom channels (3 + 12).");
+        Require(CustomCount(withCustom) == 8, "The solver's channels follow the user's custom channels (3 + 5).");
         Require(CustomCount(CpuParticleCompilationTests.Fixture()) == 0, "A particle without a solver reserves nothing.");
     }
 
     private static void VerifyCompileErrors()
     {
-        Reject(EditSolver(Rope(), ("strand", "int", 1)), "Strand");
-        Reject(EditSolver(Rope(), ("pattern", PatternType, 1), ("width", "int", 1)), "Width");
+        Reject(EditSolver(Rope(), ("stretchTopology", "string", "")), "needs its links");
+        Reject(EditSolver(Rope(), ("stretchTopology", "string", "Nowhere")), "there is no topology");
+        Reject(EditSolver(Rope(), ("bendTopology", "string", RopeTopology)), "both Stretch and Bend");
+        Reject(Rope(rule: TopologyLayer.TrailKind), "joins no particle pairs");
+        Reject(EditSolver(Rope(), ("collidePlane", "bool", true), ("planeNormal", "vector3", new[] { 0d, 0, 0 })), "Plane normal");
         Reject(EditSolver(Rope(), ("iterations", "int", 0)), "Iterations");
         Reject(EditSolver(Rope(), ("substeps", "int", 9)), "Substeps");
         Reject(EditSolver(Rope(), ("damping", "float", 1.5)), "Damping");
@@ -111,7 +114,7 @@ public static class ConstraintTests
                 Nodes = stage.Nodes.Where(node => node.Id != solver.Id).ToArray(),
                 Connections = stage.Connections.Where(edge => edge.TargetNodeId != solver.Id).ToArray()
             };
-        }), "InvMass is read by the Constraint Solver");
+        }), "InvMass and Tension belong to the Constraint Solver");
     }
 
     // ---- native runtime ----
@@ -144,8 +147,14 @@ public static class ConstraintTests
         // with no break stretch the same launch is held together.
         var broken = native.Run(Rope(breakStretch: 1.5, spread: 24), 30)[^1];
         Require(Distance(broken[RopeParticles - 1], broken[RopeParticles]) > RopeSpacing * 3, "Links past Break Stretch break for good.");
+        // The links arrive one frame after the burst (the topology of the previous frame), so the rest length is captured
+        // after the first frame's Update: RopeSpacing + 12 m/s / 60.
         var held = native.Run(Rope(spread: 12), 30)[^1];
-        Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < RopeSpacing * 1.5, "Without Break Stretch the launch is held together.");
+        Require(Distance(held[RopeParticles - 1], held[RopeParticles]) < (RopeSpacing + 12 / 60.0) * 1.5, "Without Break Stretch the launch is held together.");
+        // Collide Plane inside the iterations: the swinging rope never passes below the plane 0.4 m down.
+        var floor = native.Run(Rope(plane: -.4), 120);
+        Require(floor.All(frame => frame.Values.All(position => position[1] >= -.4 - 1e-4)), "Collide Plane keeps the linked particles above it.");
+        Require(floor[^1].Values.Any(position => position[1] < -.39), "The rope rests on the plane.");
         // The samples run: finite positions, and their pins hold.
         foreach (var (name, count, pinned) in new[] { ("CpuConstraintRope", 24, 1), ("CpuConstraintCloth", 140, 14) })
         {
@@ -158,6 +167,13 @@ public static class ConstraintTests
                 Require(Distance(first[particle], end[particle]) < 1e-9, $"{name} keeps its pinned particle {particle} in place.");
             var moved = end.Keys.Where(key => key > (ulong)pinned).Max(key => Distance(first[key], end[key]));
             Require(moved > .1, $"{name} moves its free particles.");
+            // The topology's links hold: neighbours along a row (the rope is one row) and down a column stay near .12 m.
+            var width = name == "CpuConstraintRope" ? 24 : 14;
+            for (var k = 0; k < count; k++)
+                foreach (var other in new[] { k % width + 1 < width ? k + 1 : -1, k + width < count ? k + width : -1 })
+                    if (other >= 0)
+                        Require(Math.Abs(Distance(end[(ulong)k + 1], end[(ulong)other + 1]) - .12) < .12 * .25,
+                            $"{name}: the link {k}-{other} holds its length ({Distance(end[(ulong)k + 1], end[(ulong)other + 1]):F3} m).");
         }
     }
 
@@ -220,7 +236,7 @@ public static class ConstraintTests
     /// the first pinned (InvMass = min(index, 1)); gravity scaled by InvMass; a Chain solver after the Update output.
     /// <paramref name="spread"/> launches particle k at k × spread m/s along +X.
     /// </summary>
-    internal static GraphSnapshot Rope(double breakStretch = 0, double spread = 0)
+    internal static GraphSnapshot Rope(double breakStretch = 0, double spread = 0, double? plane = null, GraphNodeKind? rule = null)
     {
         var entry = Node("CpuParticleStageEvent");
         var input = Node("CpuParticleAttributesInput");
@@ -251,8 +267,9 @@ public static class ConstraintTests
         var gravity = Node("MultiplyVector3", ("a", "vector3", new[] { 0d, -9.81, 0 }));
         var motion = Node("CpuParticleIntegrateMotion");
         var update = Node("CpuParticleAttributesOutput");
-        var solver = Node(CpuParticleCompilation.ConstraintSolverKind, ("pattern", PatternType, 0), ("strand", "int", RopeParticles),
-            ("iterations", "int", 32), ("substeps", "int", 2), ("breakStretch", "float", breakStretch));
+        var solver = Node(CpuParticleCompilation.ConstraintSolverKind, ("stretchTopology", "string", RopeTopology),
+            ("iterations", "int", 32), ("substeps", "int", 2), ("breakStretch", "float", breakStretch),
+            ("collidePlane", "bool", plane is not null), ("planeNormal", "vector3", new[] { 0d, 1, 0 }), ("planeOffset", "float", plane ?? 0));
         var updateGraph = new GraphSnapshot([tick, attributes, mass, gravity, motion, update, solver],
         [
             new(tick.Id, update.Id, "signal", "then"),
@@ -277,6 +294,20 @@ public static class ConstraintTests
         var system = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
             ChildGraph: child,
             Parameters: [Parameter("rate", "float", 0d), Parameter("burst", "int", RopeParticles), Parameter("capacity", "int", 16)]);
+        // The links: the particle's Topology Graph joins it in birth order (Chain) as ◆ RopeTopology.
+        system = GraphLayers.EnsureParticleTopology(system, out var container);
+        var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
+        var join = Node((rule ?? TopologyLayer.ChainKind).Value);
+        var named = Node(TopologyLayer.OutputKind.Value, (TopologyLayer.OutputParameter, "string", RopeTopology));
+        var topology = new GraphSnapshot([source, join, named],
+            [new(source.Id, join.Id, TopologyLayer.DrawPort), new(join.Id, named.Id, TopologyLayer.DrawPort)]);
+        system = system with
+        {
+            ChildGraph = system.ChildGraph! with
+            {
+                Nodes = system.ChildGraph.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topology } : node).ToArray()
+            }
+        };
         return new GraphSnapshot([system], []);
     }
 

@@ -664,7 +664,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     descriptors.back().outputTypes[1] = 3;
     descriptors.back().outputTypes[2] = 1;
     // #108 Constraint Solver {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance}, {damping, breakStretch}.
-    add(0xC1, 0, true, {4, 4, 4}, false);
+    add(0xC1, 0, true, {4, 4, 4, 4}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
@@ -803,9 +803,11 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         totalMemory += pathBytesPerSlot * capacity;
     }
-    // Constraint Solver per slot: order, id/order pair, eight partners, two position buffers and a weight.
+    // Constraint Solver per slot: order, id/point pair, six position buffers, velocity, weight, tension, bound,
+    // adjacency start, and eight links (incoming, state twice, two adjacency entries with a multiplier each).
     constexpr std::size_t constraintBytesPerSlot = sizeof(std::uint32_t) + sizeof(std::pair<std::uint64_t, std::uint32_t>) +
-        ConstraintSolver::links * sizeof(std::int32_t) + 7 * sizeof(double) + 1;
+        20 * sizeof(double) + 1 + sizeof(std::uint32_t) +
+        8 * (sizeof(ConstraintLink) + 2 * sizeof(ConstraintLinkState) + 2 * (2 * sizeof(std::uint32_t) + sizeof(double)));
     if (constraints.used)
     {
         if (totalMemory > 512 * 1024 * 1024 || constraintBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)

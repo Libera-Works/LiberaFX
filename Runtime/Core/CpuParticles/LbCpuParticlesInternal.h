@@ -367,43 +367,88 @@ struct PathIndex final {
     // count/length are 0 and the IDs are 0.
     auto query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult;
 };
-// Constraint Solver (#108, docs/design/constraints.md; LbCpuParticleConstraints.cpp). XPBD distance links
-// named by the partner's spawn id, solved Jacobi-style on the owner, after Update. Its state lives in the
-// last twelve custom channels: PrevPosition 3, InvMass 1 (default 1, 0 = pinned), then one rest length per
-// link (default kUncaptured; kBroken once the link broke or its partner died). Link l of spawn index k:
-// 0 k-1, 1 k+1, 2 k-width, 3 k+width (Grid), 4 k-2, 5 k+2, 6 k-2 width, 7 k+2 width (Bend). Storage is
-// reserved at system creation; a step does not allocate.
+// Constraint pillar (#108, #193; docs/design/constraint-pillar.md; LbCpuParticleConstraints.cpp). XPBD distance links
+// between points named by stable id, solved Jacobi-style on the owner side. The links come from Topology (setLinks:
+// the id pairs a topology rule joined, Stretch or Bend), never from the solver itself. Per-link state (the rest length
+// captured the first step both ends are alive, broken) is a table sorted by id pair; a link the topology no longer
+// gives is forgotten, a broken one stays broken while both ends live. Storage is reserved up front; a step does not
+// allocate. ConstraintCore knows nothing of particles: the particle solver and the Constrain Points card both use it.
+struct ConstraintLink final {
+    std::uint64_t a = 0, b = 0; // a < b
+    std::uint8_t bend = 0;
+    auto key() const noexcept { return std::pair<std::uint64_t, std::uint64_t>{a, b}; }
+};
+struct ConstraintLinkState final {
+    std::uint64_t a = 0, b = 0;
+    double rest = -1; // kUncaptured until both ends are alive
+    std::uint8_t bend = 0, broken = 0;
+};
+struct ConstraintSettings final {
+    std::uint32_t iterations = 8, substeps = 1;
+    double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
+    // Collide Plane inside the iterations: points with dot(normal, x) < offset are pushed onto it (normal 0 = none).
+    double plane[4] = {};
+};
+struct ConstraintCore final {
+    static constexpr std::uint32_t kMaxLinksPerPoint = 16;
+    static constexpr std::size_t kMaxLinks = 262144;
+    static constexpr double kUncaptured = -1;
+    ConstraintSettings settings;
+    // This step's topology links (setLinks) and the per-link state carried between steps, both sorted by id pair.
+    std::vector<ConstraintLink> incoming;
+    std::vector<ConstraintLinkState> state, merged;
+    std::uint64_t ignored = 0; // links past kMaxLinks or kMaxLinksPerPoint, so far
+    std::uint64_t broke = 0;   // links broken so far
+    // Per point (the caller's order): its id, step start, free-motion end (the Update position), weight
+    // (InvMass; 0 pins), and after step: the solved position, velocity, whether it moved and its Tension.
+    std::size_t count = 0;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> ids; // sorted (id, point)
+    std::array<std::vector<double>, 3> start, end, read, write, velocity;
+    std::vector<double> weight, tension;
+    std::vector<std::uint8_t> bound;
+    // Adjacency (CSR): point p's links are first[p] .. first[p + 1]: the other point and the link's state index.
+    std::vector<std::uint32_t> first, other, link;
+    std::vector<double> lambda;
+    std::array<std::vector<double>, 3> substepStart;
+
+    // May throw std::bad_alloc.
+    void reserve(std::size_t points, std::size_t links);
+    // Replaces this step's links: `count` pairs (any order, either id first; duplicates and self-links dropped).
+    // Past kMaxLinks the rest are ignored (counted).
+    void setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, bool bend) noexcept;
+    void clearLinks() noexcept { incoming.clear(); }
+    // Prepares `points` points; the caller fills ids, start, end and weight for 0 .. points - 1.
+    auto resize(std::size_t points) noexcept -> bool;
+    // Merges the links into the state, captures rest lengths from the end positions, solves and fills read
+    // (positions), velocity, bound and tension. dt <= 0 only binds links.
+    void step(double dt) noexcept;
+};
 struct ConstraintSolver final {
-    static constexpr std::uint32_t channels = 12, links = 8;
-    static constexpr double kUncaptured = -1, kBroken = -2;
+    // PrevPosition 3, InvMass 1, Tension 1: the last five custom channels.
+    static constexpr std::uint32_t channels = 5;
+    static constexpr std::uint32_t kNoSource = UINT32_MAX;
     bool used = false;      // the Update program holds the solver op
     bool requested = false; // a particle reached it in this step
-    std::uint32_t base = 0; // first reserved channel (customCount - 12)
-    std::uint32_t pattern = 0, size = 2, iterations = 8, substeps = 1;
-    bool bend = false;
-    double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
-    std::vector<std::uint32_t> order;                          // active slots, slot order
-    std::vector<std::pair<std::uint64_t, std::uint32_t>> ids;  // (spawn id, order index), sorted by id
-    std::vector<std::int32_t> partners;                        // links per order index: partner order index or -1
-    std::array<std::vector<double>, 3> read, write;
-    std::vector<double> weight;
-    std::vector<double> lambda;                                // links per order index: this substep's multiplier
-    std::array<std::vector<double>, 3> start;                  // per order index: the substep's start position
-    std::vector<std::uint8_t> bound;                           // per order index: a link bound at the step's start
+    std::uint32_t base = 0; // first reserved channel (customCount - channels)
+    // The scope's Point Set table entries (hidden Topology Points) whose links the solver reads: Stretch and Bend.
+    // Each is `count` consecutive sets (one a merged branch of the ◆ topology).
+    std::uint32_t stretchSource = kNoSource, bendSource = kNoSource, stretchCount = 0, bendCount = 0;
+    ConstraintCore core;
+    std::vector<std::uint32_t> order; // active slots, slot order
 
     // May throw std::bad_alloc; called only while creating the system.
     void reserve(std::size_t capacity);
     // Reserves the channels and their start values. InvalidBinary when the package has too few channels.
     auto bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result;
-    // Op 0xC1: {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance},
-    // {damping, breakStretch, 0, 0}. Records the settings for this step's solve.
+    // Op 0xC1: {stretch source, bend source (-1 none), stretch sets + 256 × bend sets, base}, {iterations, substeps, compliance, bendCompliance},
+    // {damping, breakStretch, 0, 0}, {plane normal x, y, z, offset}. Records the settings for this step's solve.
     auto configure(const double* inputs) noexcept -> Result;
     // Start of a step, before Update: PrevPosition = Position of every active particle.
     void begin(ParticleStorage& storage, std::size_t capacity) noexcept;
-    // After Update and Spawn: binds links, captures rest lengths, projects, then rewrites velocities.
-    // Particles with id >= firstNew were born in this step (PrevPosition = their spawn position).
-    auto solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t nextId,
-        std::uint64_t firstNew) noexcept -> Result;
+    // After Update and Spawn: reads the links (`library`, may be null), solves, then rewrites positions, velocities
+    // and Tension. Particles with id >= firstNew were born in this step (PrevPosition = their spawn position).
+    auto solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew,
+        const struct PointSetLibrary* library) noexcept -> Result;
 };
 struct System;
 struct Callback final {

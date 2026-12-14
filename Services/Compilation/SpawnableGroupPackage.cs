@@ -163,7 +163,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (options?.WorldFields is null && (GraphLayers.Find(graph, GraphLayer.Field) is not null || localFields))
             options = (options ?? VfxCompileOptions.Distribution) with { WorldFields = WorldFieldTable.Extract(graph) };
         options?.WorldFields?.ValidateLocalReads(graph);
-        if (options?.PointSets is null && (GraphLayers.Find(graph, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(graph).Count > 0))
+        // #193: a Constraint Solver's link topologies are hidden Topology Points sets too.
+        if (options?.PointSets is null && (GraphLayers.Find(graph, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(graph).Count > 0 ||
+                CpuParticleCompilation.ConstraintTopologies(graph).Count > 0))
             options = (options ?? VfxCompileOptions.Distribution) with { PointSets = PointSetTable.Extract(graph) };
         if (localFields) graph = GraphLayers.StripLocalFields(graph);
         // GPU particles reading Fields (W6-1); a read with no World Field graph fails here with the Field's name.

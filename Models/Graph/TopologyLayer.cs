@@ -401,19 +401,27 @@ public static class TopologyLayer
     /// #103 Topology Points: the rule a Point Set built from topology <paramref name="topology"/> runs in Core, with the
     /// same Source lookup as a Ribbon renderer at the root (CPU particles, a remembering Field or another Point Set).
     /// </summary>
+    /// <summary>#193: how many branches ◆ topology merges (0 when it does not exist), for the Constraint's link sets.</summary>
+    public static int BranchCount(GraphSnapshot root, string topology) =>
+        Resolve(HoistParticleTopologies(RibbonRendererSchema.Lift(root))).TryGetValue(topology, out var routes) ? routes.Count : 0;
+
+    // branch: -1 for Topology Points (one branch only); #193 Constraint link sets name the branch they build.
     public static ParticleRoute PointSetRoute(GraphSnapshot root, string topology, string pointSet,
-        LiberaFx.Services.Compilation.PointSetTable pointSets)
+        LiberaFx.Services.Compilation.PointSetTable pointSets, int branch = -1)
     {
         root = HoistParticleTopologies(RibbonRendererSchema.Lift(root));
         if (!Resolve(root).TryGetValue(topology, out var routes))
             throw new InvalidDataException($"Point Set '{pointSet}' uses topology '{topology}', which is not in this effect's Topology graph.");
-        if (routes.Count != 1)
+        if (branch < 0 && routes.Count != 1)
             throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' merges {routes.Count} branches. Topology Points take one branch.");
+        if (branch >= routes.Count)
+            throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' has no branch {branch}.");
+        var picked = routes[Math.Max(branch, 0)];
         var fields = GraphLayers.Find(root, GraphLayer.Field) is null
             ? LiberaFx.Services.Compilation.WorldFieldTable.Empty : LiberaFx.Services.Compilation.WorldFieldTable.Extract(root);
         var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
         var draw = new GraphNodeSnapshot(Guid.Empty, RibbonRendererSchema.CpuKind, pointSet, 0, 0, definition.PortType, definition.PortCategory, Parameters: []);
-        var lowered = LowerBranch(root.Nodes.ToList(), draw, topology, routes[0], fields, pointSets, []);
+        var lowered = LowerBranch(root.Nodes.ToList(), draw, topology, picked, fields, pointSets, []);
         var route = ParticleRoute.Decode(lowered)
             ?? throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' draws a Ribbon Point List or Point History. Topology Points need particles, a Field or a Point Set as the Source.");
         // #140: a topology built by GPU particles is published on the GPU (GpuPointSetSources); CPU readers read it back.

@@ -2,13 +2,15 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Samples;
 
-// #108 Constraint Solver samples (docs/site/constraints.md). CpuConstraintRope: 24 particles in one Chain strand,
-// the first pinned (InvMass 0), swinging down under gravity. CpuConstraintCloth: a 14 x 10 Grid hung from its
-// pinned top row, with Bend links, blown by a gusting wind.
+// #108, #193 Constraint Solver samples (docs/site/constraints.md). The links are the particle's own topologies: the
+// solver only corrects positions. CpuConstraintRope: 24 particles joined by a Chain (◆ Rope links), the first pinned
+// (InvMass 0), swinging down under gravity. CpuConstraintCloth: a 14 x 10 sheet hung from its pinned top row, linked by
+// Custom Topologies (◆ Cloth links: next in the row merged with the one below; ◆ Cloth bend: two away), blown by wind.
 public static partial class ParticleSamples
 {
     private const int RopeParticles = 24, ClothWidth = 14, ClothRows = 10;
     private const double RopeSpacing = .12, ClothSpacing = .12;
+    public const string RopeLinks = "Rope links", ClothLinks = "Cloth links", ClothBend = "Cloth bend";
 
     private static GraphSnapshot ConstraintSample(bool rope)
     {
@@ -30,13 +32,14 @@ public static partial class ParticleSamples
         root.Wire(texture, material, "texture0", "value");
         root.Wire(material, system, CpuParticleSchema.PortId(inputMat), "value");
         root.Comment(rope
-            ? "CpuConstraintRope · Constraint Solver (Chain) → CPU particles\n" +
-              "24 particles are born in a horizontal line. Spawn gives the first one InvMass 0 (pinned) and the others 1; Update scales gravity by InvMass, so the pin stays put. The Constraint Solver at the end of the Update chain links each particle to the one before and after it (Pattern Chain, Strand 24) and keeps the distances they were born with, so the line swings down like a rope. Raise Compliance to make it stretchy, or set Break Stretch to 1.5 to let it snap. Preview: 60 FPS, frames 0–600.\n" +
-              "24 個の粒が横一列に生まれます。Spawn で先頭の粒の InvMass を 0（固定）、ほかを 1 にし、Update は重力に InvMass を掛けるので固定点は動きません。Update チェーンの最後の Constraint Solver が前後の粒をつなぎ（Pattern Chain、Strand 24）、生まれたときの間隔を保つので、列はロープのように振り下ろされます。Compliance を上げると伸び、Break Stretch を 1.5 にすると切れます。"
-            : "CpuConstraintCloth · Constraint Solver (Grid) → CPU particles\n" +
-              "140 particles are born as a 14 × 10 sheet hanging in the XY plane. Spawn pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The Constraint Solver (Pattern Grid, Width 14, Bend on, 2 substeps × 16 iterations) links each particle to its row neighbours and to the particles above and below, so the sheet billows like a flag. Preview: 60 FPS, frames 0–600.\n" +
-              "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。Spawn で一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。Constraint Solver（Pattern Grid、Width 14、Bend オン、2 サブステップ × 16 反復）が行の隣どうしと上下の粒をつなぐので、布は旗のようにはためきます。");
-        return root.Graph;
+            ? "CpuConstraintRope · Topology (Chain) → Constraint Solver → CPU particles\n" +
+              "24 particles are born in a horizontal line. Spawn gives the first one InvMass 0 (pinned) and the others 1; Update scales gravity by InvMass, so the pin stays put. The particle's Topology Graph joins the particles in birth order (Chain) as ◆ Rope links, which its Ribbon renderer draws. The Constraint Solver at the end of the Update chain takes ◆ Rope links as its Stretch links and keeps the distances the particles were born with, so the line swings down like a rope. Raise Compliance to make it stretchy, or set Break Stretch to 1.5 to let it snap. Preview: 60 FPS, frames 0–600.\n" +
+              "24 個の粒が横一列に生まれます。Spawn で先頭の粒の InvMass を 0（固定）、ほかを 1 にし、Update は重力に InvMass を掛けるので固定点は動きません。パーティクルの Topology Graph が生まれた順に粒をつなぎ（Chain）、◆ Rope links としてリボンで描きます。Update チェーンの最後の Constraint Solver は ◆ Rope links を Stretch links に選び、生まれたときの間隔を保つので、列はロープのように振り下ろされます。Compliance を上げると伸び、Break Stretch を 1.5 にすると切れます。"
+            : "CpuConstraintCloth · Topology (Custom) → Constraint Solver → CPU particles\n" +
+              "140 particles are born as a 14 × 10 sheet hanging in the XY plane. Spawn pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The particle's Topology Graph builds the links with Custom Topologies: ◆ Cloth links merges 'the next particle in the row' with 'the particle below', and ◆ Cloth bend does the same two particles away. The Constraint Solver (2 substeps × 16 iterations) takes them as Stretch and Bend links, so the sheet billows like a flag. Preview: 60 FPS, frames 0–600.\n" +
+              "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。Spawn で一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。パーティクルの Topology Graph が Custom Topology でつながりを作ります。◆ Cloth links は「行の次の粒」と「下の粒」を Merge し、◆ Cloth bend は 2 つ先どうしを同じようにつなぎます。Constraint Solver（2 サブステップ × 16 反復）はそれを Stretch と Bend のつながりに使うので、布は旗のようにはためきます。");
+        var graph = root.Graph;
+        return WithConstraintTopologies(graph, system, rope);
     }
 
     // Spawn: the spawn index (ID - 1) places the particle in a line or a sheet, moved by the emitter, and pins
@@ -142,12 +145,96 @@ public static partial class ParticleSamples
         update.Wire(motion, output, "position", "position");
         update.Wire(motion, output, "velocity", "velocity");
         var solver = rope
-            ? update.Add("CpuParticleConstraintSolver", "Rope links", ("pattern", "enum:f5e70d1d-fedf-42c5-80f0-e9b9a9d68fa4", 0),
-                ("strand", "int", RopeParticles), ("iterations", "int", 16), ("substeps", "int", 2), ("damping", "float", .005))
-            : update.Add("CpuParticleConstraintSolver", "Cloth links", ("pattern", "enum:f5e70d1d-fedf-42c5-80f0-e9b9a9d68fa4", 1),
-                ("width", "int", ClothWidth), ("bend", "bool", true), ("iterations", "int", 16), ("substeps", "int", 2),
+            ? update.Add("CpuParticleConstraintSolver", "Rope solver", ("stretchTopology", "string", RopeLinks),
+                ("iterations", "int", 16), ("substeps", "int", 2), ("damping", "float", .005))
+            : update.Add("CpuParticleConstraintSolver", "Cloth solver", ("stretchTopology", "string", ClothLinks),
+                ("bendTopology", "string", ClothBend), ("iterations", "int", 16), ("substeps", "int", 2),
                 ("bendCompliance", "float", .0005), ("damping", "float", .02));
         update.Wire(output, solver, "signal", "then");
         return update.Graph;
+    }
+
+    // The particle's Topology Graph: the rope's Chain (also drawn by a Ribbon renderer), or the cloth's Custom Topologies.
+    private static GraphSnapshot WithConstraintTopologies(GraphSnapshot graph, Guid particleId, bool rope)
+    {
+        var particle = graph.Nodes.Single(node => node.Id == particleId);
+        var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
+        var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
+        var rules = new Builder();
+        var roots = new List<Guid>();
+        if (rope)
+        {
+            var chain = rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
+            var output = rules.Add(TopologyLayer.OutputKind.Value, RopeLinks, (TopologyLayer.OutputParameter, "string", RopeLinks));
+            rules.Wire(chain, output, TopologyLayer.DrawPort);
+            roots.Add(chain);
+        }
+        else
+        {
+            foreach (var (name, reach) in new[] { (ClothLinks, 1), (ClothBend, 2) })
+            {
+                var row = rules.AddChild(TopologyLayer.CustomKind.Value, $"{reach} along the row", ClothRule(reach, false));
+                var column = rules.AddChild(TopologyLayer.CustomKind.Value, $"{reach} down the column", ClothRule(reach, true));
+                var merge = rules.Add("TopologyMerge", name + " (both)");
+                var output = rules.Add(TopologyLayer.OutputKind.Value, name, (TopologyLayer.OutputParameter, "string", name));
+                rules.Wire(row, merge, "a");
+                rules.Wire(column, merge, "b");
+                rules.Wire(merge, output, TopologyLayer.DrawPort);
+                roots.Add(row);
+                roots.Add(column);
+            }
+        }
+        var ruleGraph = rules.Graph;
+        var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
+            [.. roots.Select(target => new GraphConnectionSnapshot(source.Id, target, TopologyLayer.DrawPort)), .. ruleGraph.Connections]);
+        var child = withTopology.ChildGraph!;
+        var nodes = child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topologyGraph } : node).ToList();
+        if (rope)
+        {
+            var flow = new Builder();
+            flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RopeLinks),
+                ("width", "float", .025d));
+            nodes.Add(flow.Graph.Nodes.Single() with { X = 720, Y = 600 });
+        }
+        var updated = withTopology with { ChildGraph = Builder.WithRendererInputs(child with { Nodes = nodes }) };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };
+    }
+
+    // A Custom Topology rule: Link To = the particle `reach` further along the row (-1 past the row's end), or `reach`
+    // rows down (past the last row the index is out of range, so it links nothing).
+    private static GraphSnapshot ClothRule(int reach, bool down)
+    {
+        var rule = new Builder();
+        var point = rule.Add("TopologyPoint", "This particle");
+        var output = rule.Add(RenderGraphSchema.OutputKind, "Output", (RenderGraphSchema.RendererTypeParameter, "string",
+            GraphNodeDefinition.Find(TopologyLayer.CustomKind)!.TypeId.ToString("D")));
+        if (down)
+        {
+            var below = rule.Add("Add", $"Index + {reach} × width", ("b", "float", (double)(reach * ClothWidth)));
+            rule.Wire(point, below, "a", "index");
+            rule.Wire(below, output, "linkTo");
+        }
+        else
+        {
+            // left = width − reach − column: 1 or more while the partner is in the row. Link To = min(max(left, 0), 1)
+            // × (index + reach + 1) − 1, which is index + reach inside the row and −1 past its end.
+            var column = rule.Add("Modulo", "Column", ("b", "float", (double)ClothWidth));
+            rule.Wire(point, column, "a", "index");
+            var left = rule.Add("Subtract", "Room left in the row", ("a", "float", (double)(ClothWidth - reach)));
+            rule.Wire(column, left, "b", "value");
+            var floor = rule.Add("Max", "At least 0", ("b", "float", 0d));
+            rule.Wire(left, floor, "a");
+            var inside = rule.Add("Min", "1 inside the row", ("b", "float", 1d));
+            rule.Wire(floor, inside, "a", "value");
+            var next = rule.Add("Add", $"Index + {reach + 1}", ("b", "float", (double)(reach + 1)));
+            rule.Wire(point, next, "a", "index");
+            var picked = rule.Add("Multiply", "Kept inside the row");
+            rule.Wire(inside, picked, "a", "value");
+            rule.Wire(next, picked, "b");
+            var link = rule.Add("Subtract", $"Index + {reach} or −1", ("b", "float", 1d));
+            rule.Wire(picked, link, "a");
+            rule.Wire(link, output, "linkTo");
+        }
+        return rule.Graph;
     }
 }

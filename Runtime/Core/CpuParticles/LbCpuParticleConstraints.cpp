@@ -1,52 +1,307 @@
-// Constraint Solver for CPU particles (#108, docs/design/constraints.md): XPBD distance links between
-// particles named by spawn id (Chain / Grid patterns, optional Bend links), pins through InvMass, and links
-// that break past a stretch ratio. Substeps re-predict positions from the Update velocity; each substep runs
-// Jacobi iterations on the owner side with an accumulated Lagrange multiplier per link: every particle computes
-// its own correction from the previous iteration's positions, so the result does not depend on particle order.
+// Constraint pillar (#108, #193; docs/design/constraint-pillar.md). ConstraintCore: XPBD distance links between points
+// named by stable id, the links given by Topology (setLinks), pins through InvMass, a Collide Plane inside the
+// iterations, and links that break past a stretch ratio. Substeps re-predict positions from the free-motion velocity;
+// each substep runs Jacobi iterations on the owner side with an accumulated Lagrange multiplier per link end: every
+// point computes its own correction from the previous iteration's positions, so the result does not depend on the
+// order of the points. ConstraintSolver binds the core to a CPU particle system (positions written back).
 #include "LbCpuParticlesInternal.h"
+#include "../LbRibbonTopologyInternal.h"
 
 namespace liberafx::cpu_particle_detail {
 namespace constraint_solver_detail {
-// Spawn index of link `link`'s partner for spawn index k, or -1 when the pattern has no such link.
-// Chain (size = particles per strand): 0 k-1, 1 k+1, 4 k-2, 5 k+2, all inside k's strand.
-// Grid (size = row width): 0 k-1, 1 k+1, 4 k-2, 5 k+2 inside k's row; 2 k-w, 3 k+w, 6 k-2w, 7 k+2w.
-inline auto partnerIndex(const ConstraintSolver& solver, std::uint64_t k, std::uint32_t link) noexcept -> std::int64_t
-{
-    const auto grid = solver.pattern == 1;
-    if (link >= 4 && !solver.bend) return -1;
-    const auto acrossRows = link == 2 || link == 3 || link == 6 || link == 7;
-    if (acrossRows && !grid) return -1;
-    const auto size = static_cast<std::int64_t>(solver.size);
-    const auto step = acrossRows ? size : 1;
-    const auto reach = link >= 4 ? 2 : 1;
-    const auto offset = (link % 2 == 0 ? -1 : 1) * reach * step;
-    const auto partner = static_cast<std::int64_t>(k) + offset;
-    if (partner < 0) return -1;
-    // Along a strand or row the partner stays in k's group; strands and rows never join.
-    if (!acrossRows && partner / size != static_cast<std::int64_t>(k) / size) return -1;
-    return partner;
-}
-
 inline auto whole(double value, double minimum, double maximum) noexcept -> bool
 {
     return std::isfinite(value) && std::floor(value) == value && value >= minimum && value <= maximum;
 }
+
+inline auto finiteSettings(const ConstraintSettings& s) noexcept -> bool
+{
+    auto plane = true;
+    for (const auto value : s.plane) plane = plane && std::isfinite(value);
+    return plane && s.iterations >= 1 && s.iterations <= 32 && s.substeps >= 1 && s.substeps <= 8 &&
+        std::isfinite(s.compliance) && s.compliance >= 0 && std::isfinite(s.bendCompliance) && s.bendCompliance >= 0 &&
+        std::isfinite(s.damping) && s.damping >= 0 && s.damping <= 1 && std::isfinite(s.breakStretch) &&
+        (s.breakStretch == 0 || s.breakStretch > 1);
+}
+}
+
+void ConstraintCore::reserve(std::size_t points, std::size_t links)
+{
+    links = std::min(links, kMaxLinks);
+    incoming.reserve(links);
+    state.reserve(links);
+    merged.reserve(links);
+    ids.reserve(points);
+    for (auto axis = 0u; axis < 3; ++axis)
+    {
+        start[axis].reserve(points);
+        end[axis].reserve(points);
+        read[axis].reserve(points);
+        write[axis].reserve(points);
+        velocity[axis].reserve(points);
+        substepStart[axis].reserve(points);
+    }
+    weight.reserve(points);
+    tension.reserve(points);
+    bound.reserve(points);
+    first.reserve(points + 1);
+    other.reserve(links * 2);
+    link.reserve(links * 2);
+    lambda.reserve(links * 2);
+}
+
+void ConstraintCore::setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, bool bend) noexcept
+{
+    for (auto index = std::size_t{}; index < pairCount; ++index)
+    {
+        const auto a = pairs[index][0], b = pairs[index][1];
+        if (a == b) continue;
+        if (incoming.size() >= incoming.capacity())
+        {
+            ignored += pairCount - index;
+            return;
+        }
+        incoming.push_back({std::min(a, b), std::max(a, b), static_cast<std::uint8_t>(bend ? 1 : 0)});
+    }
+}
+
+auto ConstraintCore::resize(std::size_t points) noexcept -> bool
+{
+    if (points > ids.capacity()) return false;
+    count = points;
+    ids.resize(points);
+    for (auto axis = 0u; axis < 3; ++axis)
+    {
+        start[axis].resize(points);
+        end[axis].resize(points);
+        read[axis].resize(points);
+        write[axis].resize(points);
+        velocity[axis].resize(points);
+        substepStart[axis].resize(points);
+    }
+    weight.resize(points);
+    tension.resize(points);
+    bound.resize(points);
+    first.resize(points + 1);
+    return true;
+}
+
+void ConstraintCore::step(double dt) noexcept
+{
+    // The id -> point map (ids are unique among the points).
+    std::sort(ids.begin(), ids.end());
+    const auto find = [&](std::uint64_t id) noexcept -> std::int64_t {
+        const auto found = std::lower_bound(ids.begin(), ids.end(), std::pair<std::uint64_t, std::uint32_t>{id, 0});
+        return found != ids.end() && found->first == id ? static_cast<std::int64_t>(found->second) : -1;
+    };
+    // This step's links, sorted; one link a pair (a Stretch link wins over a Bend link of the same pair).
+    std::sort(incoming.begin(), incoming.end(), [](const ConstraintLink& x, const ConstraintLink& y) {
+        return x.key() != y.key() ? x.key() < y.key() : x.bend < y.bend;
+    });
+    incoming.erase(std::unique(incoming.begin(), incoming.end(),
+        [](const ConstraintLink& x, const ConstraintLink& y) { return x.key() == y.key(); }), incoming.end());
+    // Merge with the carried state: a link the topology gives keeps its rest length (or waits to capture one); a link
+    // it no longer gives is forgotten unless broken; a link with an end that is gone is dropped.
+    merged.clear();
+    const auto alive = [&](std::uint64_t a, std::uint64_t b) { return find(a) >= 0 && find(b) >= 0; };
+    const auto keep = [&](const ConstraintLinkState& item) noexcept {
+        if (merged.size() < merged.capacity()) merged.push_back(item);
+        else ++ignored;
+    };
+    auto old = state.begin();
+    for (const auto& next : incoming)
+    {
+        while (old != state.end() && std::pair{old->a, old->b} < next.key())
+        {
+            if (old->broken && alive(old->a, old->b)) keep(*old);
+            ++old;
+        }
+        auto item = ConstraintLinkState{next.a, next.b, kUncaptured, next.bend, 0};
+        if (old != state.end() && std::pair{old->a, old->b} == next.key())
+        {
+            item.rest = old->rest;
+            item.broken = old->broken;
+            ++old;
+        }
+        if (alive(next.a, next.b)) keep(item);
+    }
+    for (; old != state.end(); ++old)
+        if (old->broken && alive(old->a, old->b)) keep(*old);
+    std::swap(state, merged);
+    // Capture rest lengths from the free-motion positions, then count each point's live links (kMaxLinksPerPoint;
+    // the links past it are left out, in id-pair order, and counted).
+    std::fill(first.begin(), first.end(), 0u);
+    for (auto& item : state)
+    {
+        if (item.broken) continue;
+        const auto a = static_cast<std::size_t>(find(item.a)), b = static_cast<std::size_t>(find(item.b));
+        if (item.rest < 0)
+        {
+            const auto x = end[0][a] - end[0][b], y = end[1][a] - end[1][b], z = end[2][a] - end[2][b];
+            const auto captured = std::sqrt(x * x + y * y + z * z);
+            if (!std::isfinite(captured)) continue;
+            item.rest = captured;
+        }
+        if (first[a + 1] >= kMaxLinksPerPoint || first[b + 1] >= kMaxLinksPerPoint)
+        {
+            item.rest = -item.rest - 2; // left out this step (decoded below)
+            ++ignored;
+            continue;
+        }
+        ++first[a + 1];
+        ++first[b + 1];
+    }
+    for (auto p = std::size_t{}; p < count; ++p) first[p + 1] += first[p];
+    const auto entries = static_cast<std::size_t>(first[count]);
+    other.resize(entries);
+    link.resize(entries);
+    lambda.resize(entries);
+    // Fill with a cursor per point (write[0] as scratch; the iterations overwrite it).
+    auto maxDegree = 1u;
+    for (auto p = std::size_t{}; p < count; ++p)
+    {
+        write[0][p] = first[p];
+        bound[p] = first[p + 1] != first[p] ? 1 : 0;
+        maxDegree = std::max(maxDegree, first[p + 1] - first[p]);
+        tension[p] = 0;
+    }
+    for (auto index = std::size_t{}; index < state.size(); ++index)
+    {
+        auto& item = state[index];
+        if (item.broken || item.rest == kUncaptured) continue;
+        if (item.rest < kUncaptured)
+        {
+            item.rest = -(item.rest + 2);
+            continue;
+        }
+        const auto a = static_cast<std::size_t>(find(item.a)), b = static_cast<std::size_t>(find(item.b));
+        const auto ca = static_cast<std::size_t>(write[0][a]), cb = static_cast<std::size_t>(write[0][b]);
+        other[ca] = static_cast<std::uint32_t>(b);
+        link[ca] = static_cast<std::uint32_t>(index);
+        other[cb] = static_cast<std::uint32_t>(a);
+        link[cb] = static_cast<std::uint32_t>(index);
+        write[0][a] += 1;
+        write[0][b] += 1;
+    }
+    for (auto p = std::size_t{}; p < count; ++p)
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            read[axis][p] = end[axis][p];
+            velocity[axis][p] = 0;
+        }
+    if (!(dt > 0) || !std::isfinite(dt) || !constraint_solver_detail::finiteSettings(settings)) return;
+    const auto substeps = settings.substeps, iterations = settings.iterations;
+    const auto h = dt / substeps;
+    const auto stretchAlpha = settings.compliance / (h * h);
+    const auto bendAlpha = settings.bendCompliance / (h * h);
+    // Jacobi over-relaxation: every link end scales its multiplier step by 1.5 / (the most links a point has this
+    // step), the same for every point. It changes only how fast a step converges, not what it converges to.
+    const auto relaxation = 1.5 / maxDegree;
+    const auto planeLength = std::sqrt(settings.plane[0] * settings.plane[0] + settings.plane[1] * settings.plane[1] +
+        settings.plane[2] * settings.plane[2]);
+    const auto collide = planeLength > 0 && std::isfinite(planeLength);
+    const double normal[3] = {collide ? settings.plane[0] / planeLength : 0, collide ? settings.plane[1] / planeLength : 0,
+        collide ? settings.plane[2] / planeLength : 0};
+    const auto offset = collide ? settings.plane[3] / planeLength : 0;
+    // Substep 0 starts at the step start x0 and predicts x0 + v h with the free-motion velocity v = (x_end - x0) / dt.
+    for (auto p = std::size_t{}; p < count; ++p)
+    {
+        auto finite = true;
+        for (auto axis = 0u; axis < 3; ++axis) finite = finite && std::isfinite(start[axis][p]);
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            const auto x0 = finite ? start[axis][p] : end[axis][p];
+            substepStart[axis][p] = x0;
+            read[axis][p] = x0 + (end[axis][p] - x0) / substeps;
+        }
+    }
+    for (auto substep = 0u; substep < substeps; ++substep)
+    {
+        std::fill(lambda.begin(), lambda.end(), 0.0);
+        for (auto iteration = 0u; iteration < iterations; ++iteration)
+        {
+            for (auto p = std::size_t{}; p < count; ++p)
+            {
+                const double xi[3] = {read[0][p], read[1][p], read[2][p]};
+                const auto wi = weight[p];
+                double sum[3] = {};
+                for (auto entry = static_cast<std::size_t>(first[p]); entry < first[p + 1]; ++entry)
+                {
+                    auto& item = state[link[entry]];
+                    if (item.broken) continue;
+                    const auto j = static_cast<std::size_t>(other[entry]);
+                    const double d[3] = {xi[0] - read[0][j], xi[1] - read[1][j], xi[2] - read[2][j]};
+                    const auto length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                    // Both ends read the same positions, so both see the break in the same pass.
+                    if (settings.breakStretch > 0 && length > item.rest * settings.breakStretch)
+                    {
+                        item.broken = 1;
+                        ++broke;
+                        continue;
+                    }
+                    if (!(length > 0)) continue;
+                    // XPBD: dlambda = (-C - alpha~ lambda) / (w_i + w_j + alpha~), dx_i = w_i dlambda grad C_i. Both
+                    // ends compute the same dlambda, so each keeps its own copy of the link's lambda.
+                    const auto alpha = item.bend ? bendAlpha : stretchAlpha;
+                    const auto denominator = wi + weight[j] + alpha;
+                    if (!(denominator > 0)) continue;
+                    auto& multiplier = lambda[entry];
+                    const auto delta = relaxation * (-(length - item.rest) - alpha * multiplier) / denominator;
+                    if (!std::isfinite(delta)) continue;
+                    multiplier += delta;
+                    for (auto axis = 0u; axis < 3; ++axis) sum[axis] += wi * delta * d[axis] / length;
+                }
+                auto finite = true;
+                double next[3];
+                for (auto axis = 0u; axis < 3; ++axis)
+                {
+                    next[axis] = xi[axis] + sum[axis];
+                    finite = finite && std::isfinite(next[axis]);
+                }
+                // The plane holds every linked point that can move, inside the same pass (pins never move).
+                if (finite && collide && wi > 0 && bound[p])
+                {
+                    const auto depth = next[0] * normal[0] + next[1] * normal[1] + next[2] * normal[2] - offset;
+                    if (depth < 0)
+                        for (auto axis = 0u; axis < 3; ++axis) next[axis] -= depth * normal[axis];
+                }
+                // A non-finite correction is dropped for this pass.
+                for (auto axis = 0u; axis < 3; ++axis) write[axis][p] = finite ? next[axis] : xi[axis];
+            }
+            std::swap(read, write);
+        }
+        if (substep + 1 == substeps) break;
+        // The next substep: velocity from this substep's motion, then predict again.
+        for (auto p = std::size_t{}; p < count; ++p)
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                const auto solved = read[axis][p];
+                const auto predicted = solved + (solved - substepStart[axis][p]);
+                substepStart[axis][p] = solved;
+                if (std::isfinite(predicted)) read[axis][p] = predicted;
+            }
+    }
+    // Velocity of the last substep: v = (x - x_substep_start) / h * (1 - damping); Tension: the largest stretch.
+    const auto kept = 1 - settings.damping;
+    for (auto p = std::size_t{}; p < count; ++p)
+    {
+        for (auto axis = 0u; axis < 3; ++axis) velocity[axis][p] = (read[axis][p] - substepStart[axis][p]) / h * kept;
+        for (auto entry = static_cast<std::size_t>(first[p]); entry < first[p + 1]; ++entry)
+        {
+            const auto& item = state[link[entry]];
+            if (item.broken || !(item.rest > 0)) continue;
+            const auto j = static_cast<std::size_t>(other[entry]);
+            const auto x = read[0][p] - read[0][j], y = read[1][p] - read[1][j], z = read[2][p] - read[2][j];
+            const auto stretch = std::abs(std::sqrt(x * x + y * y + z * z) / item.rest - 1);
+            if (std::isfinite(stretch)) tension[p] = std::max(tension[p], stretch);
+        }
+    }
 }
 
 void ConstraintSolver::reserve(std::size_t capacity)
 {
     order.resize(capacity);
-    ids.resize(capacity);
-    partners.resize(capacity * links);
-    for (auto axis = 0u; axis < 3; ++axis)
-    {
-        read[axis].resize(capacity);
-        write[axis].resize(capacity);
-    }
-    weight.resize(capacity);
-    bound.resize(capacity);
-    lambda.resize(capacity * links);
-    for (auto axis = 0u; axis < 3; ++axis) start[axis].resize(capacity);
+    core.reserve(capacity, capacity * 8);
 }
 
 auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount) noexcept -> Result
@@ -54,7 +309,7 @@ auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount)
     if (customCount < channels || storage.customDefaults.size() != customCount) return Result::InvalidBinary;
     base = customCount - channels;
     storage.customDefaults[base + 3] = 1;
-    for (auto link = 0u; link < links; ++link) storage.customDefaults[base + 4 + link] = kUncaptured;
+    storage.customDefaults[base + 4] = 0;
     requested = false;
     return Result::Ok;
 }
@@ -62,22 +317,27 @@ auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount)
 auto ConstraintSolver::configure(const double* inputs) noexcept -> Result
 {
     using constraint_solver_detail::whole;
-    // Three four-lane records: layout, solve, response.
-    const auto valid = whole(inputs[0], 0, 1) && whole(inputs[1], 2, 1000000) && whole(inputs[2], 0, 1) &&
-        whole(inputs[3], base, base) && whole(inputs[4], 1, 32) && whole(inputs[5], 1, 8) &&
-        std::isfinite(inputs[6]) && inputs[6] >= 0 && std::isfinite(inputs[7]) && inputs[7] >= 0 &&
-        std::isfinite(inputs[8]) && inputs[8] >= 0 && inputs[8] <= 1 &&
-        std::isfinite(inputs[9]) && (inputs[9] == 0 || inputs[9] > 1);
-    if (!valid) return Result::InvalidArgument;
-    pattern = static_cast<std::uint32_t>(inputs[0]);
-    size = static_cast<std::uint32_t>(inputs[1]);
-    bend = inputs[2] != 0;
-    iterations = static_cast<std::uint32_t>(inputs[4]);
-    substeps = static_cast<std::uint32_t>(inputs[5]);
-    compliance = inputs[6];
-    bendCompliance = inputs[7];
-    damping = inputs[8];
-    breakStretch = inputs[9];
+    // Four four-lane records: layout, solve, response, collide.
+    const auto sources = whole(inputs[0], 0, 0xFFFFFFFE) && (inputs[1] == -1 || whole(inputs[1], 0, 0xFFFFFFFE)) &&
+        whole(inputs[2], 1, 64 + 256 * 64);
+    if (!sources || !whole(inputs[3], base, base) || !whole(inputs[4], 1, 32) || !whole(inputs[5], 1, 8))
+        return Result::InvalidArgument;
+    const auto counts = static_cast<std::uint32_t>(inputs[2]);
+    if (counts % 256 == 0 || counts % 256 > 64 || (inputs[1] < 0) != (counts / 256 == 0)) return Result::InvalidArgument;
+    auto settings = ConstraintSettings{};
+    settings.iterations = static_cast<std::uint32_t>(inputs[4]);
+    settings.substeps = static_cast<std::uint32_t>(inputs[5]);
+    settings.compliance = inputs[6];
+    settings.bendCompliance = inputs[7];
+    settings.damping = inputs[8];
+    settings.breakStretch = inputs[9];
+    for (auto lane = 0u; lane < 4; ++lane) settings.plane[lane] = inputs[12 + lane];
+    if (!constraint_solver_detail::finiteSettings(settings)) return Result::InvalidArgument;
+    core.settings = settings;
+    stretchSource = static_cast<std::uint32_t>(inputs[0]);
+    bendSource = inputs[1] < 0 ? kNoSource : static_cast<std::uint32_t>(inputs[1]);
+    stretchCount = counts % 256;
+    bendCount = counts / 256;
     requested = true;
     return Result::Ok;
 }
@@ -92,170 +352,58 @@ void ConstraintSolver::begin(ParticleStorage& storage, std::size_t capacity) noe
     }
 }
 
-auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t nextId,
-    std::uint64_t firstNew) noexcept -> Result
+auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew,
+    const PointSetLibrary* library) noexcept -> Result
 {
     requested = false;
     auto& position = storage.position;
     auto& custom = storage.custom;
-    // The id -> slot map of this step: active slots, then their ids sorted (ids are unique in a system).
+    // The topology's links as of the end of the previous advance (constraint-pillar.md §2).
+    core.clearLinks();
+    const auto add = [&](std::uint32_t source, std::uint32_t sets, bool bend) noexcept {
+        for (auto set = std::size_t{source}; library && set < std::size_t{source} + sets && set < library->sources.size(); ++set)
+        {
+            if (!library->sources[set]->topology) continue;
+            const auto& links = library->sources[set]->topology->links;
+            core.setLinks(links.data(), links.size(), bend);
+        }
+    };
+    add(stretchSource, stretchCount, false);
+    if (bendSource != kNoSource) add(bendSource, bendCount, true);
     auto count = std::size_t{};
     for (auto slot = std::size_t{}; slot < capacity; ++slot)
-    {
         if (storage.active[slot]) order[count++] = static_cast<std::uint32_t>(slot);
-    }
-    for (auto index = std::size_t{}; index < count; ++index)
+    if (!core.resize(count)) return Result::InsufficientWork;
+    for (auto p = std::size_t{}; p < count; ++p)
     {
-        const auto slot = order[index];
-        ids[index] = {storage.id[slot], static_cast<std::uint32_t>(index)};
+        const auto slot = order[p];
+        core.ids[p] = {storage.id[slot], static_cast<std::uint32_t>(p)};
         // A particle born in this step starts the step where Spawn placed it.
         if (storage.id[slot] >= firstNew)
             for (auto axis = 0u; axis < 3; ++axis) custom[base + axis][slot] = position[axis][slot];
         const auto mass = custom[base + 3][slot];
-        weight[index] = std::isfinite(mass) && mass > 0 ? mass : 0;
-        for (auto axis = 0u; axis < 3; ++axis) read[axis][index] = position[axis][slot];
-    }
-    std::sort(ids.begin(), ids.begin() + static_cast<std::ptrdiff_t>(count));
-    const auto find = [&](std::uint64_t id) noexcept -> std::int32_t {
-        const auto end = ids.begin() + static_cast<std::ptrdiff_t>(count);
-        const auto found = std::lower_bound(ids.begin(), end, std::pair<std::uint64_t, std::uint32_t>{id, 0});
-        return found != end && found->first == id ? static_cast<std::int32_t>(found->second) : -1;
-    };
-    const auto distance = [&](std::size_t a, std::size_t b) noexcept {
-        const auto x = read[0][a] - read[0][b], y = read[1][a] - read[1][b], z = read[2][a] - read[2][b];
-        return std::sqrt(x * x + y * y + z * z);
-    };
-    // Bind each link: a partner not born yet waits, a dead one unbinds the link for good, and the rest
-    // length is captured the first step both ends are alive (both ends compute the same value).
-    for (auto index = std::size_t{}; index < count; ++index)
-    {
-        const auto slot = order[index];
-        const auto spawnIndex = storage.id[slot] - 1;
-        bound[index] = 0;
-        for (auto link = 0u; link < links; ++link)
+        core.weight[p] = std::isfinite(mass) && mass > 0 ? mass : 0;
+        for (auto axis = 0u; axis < 3; ++axis)
         {
-            auto& partner = partners[index * links + link];
-            partner = -1;
-            auto& rest = custom[base + 4 + link][slot];
-            if (rest < kUncaptured - 0.5) continue; // broken
-            const auto partnerSpawn = constraint_solver_detail::partnerIndex(*this, spawnIndex, link);
-            if (partnerSpawn < 0) continue;
-            const auto partnerId = static_cast<std::uint64_t>(partnerSpawn) + 1;
-            if (partnerId >= nextId) continue; // not born yet
-            const auto other = find(partnerId);
-            if (other < 0)
-            {
-                rest = kBroken; // died: the link never binds another particle
-                continue;
-            }
-            if (rest < 0)
-            {
-                const auto captured = distance(index, static_cast<std::size_t>(other));
-                if (!std::isfinite(captured)) continue;
-                rest = captured;
-            }
-            partner = other;
-            bound[index] = 1;
+            core.start[axis][p] = custom[base + axis][slot];
+            core.end[axis][p] = position[axis][slot];
         }
     }
+    core.step(dt);
     if (!(dt > 0) || !std::isfinite(dt)) return Result::Ok;
-    const auto h = dt / substeps;
-    const auto stretchAlpha = compliance / (h * h);
-    const auto bendAlpha = bendCompliance / (h * h);
-    // Jacobi over-relaxation (as the GPU kernel's Relaxation 1.5): both ends of a link scale its multiplier step
-    // by 1.5 / (links a particle has in the pattern), the same for every particle. It changes only how fast a
-    // step converges, not what it converges to (the XPBD fixed point C + alpha~ * lambda = 0).
-    const auto relaxation = 1.5 / ((pattern == 1 ? 4.0 : 2.0) * (bend ? 2.0 : 1.0));
-    // Substep 0 starts at the step-start position x0 and predicts x0 + v h with the Update velocity
-    // v = (x_update - x0) / dt (the Update path, cut into substeps).
-    for (auto index = std::size_t{}; index < count; ++index)
+    // Every particle with a bound link takes the solved position (a non-finite one keeps the Update position) and
+    // the last substep's velocity, as on GPU. Tension is written for every particle (0 without links).
+    const auto keep = 1 - core.settings.damping;
+    for (auto p = std::size_t{}; p < count; ++p)
     {
-        const auto slot = order[index];
-        auto finite = true;
-        for (auto axis = 0u; axis < 3; ++axis) finite = finite && std::isfinite(custom[base + axis][slot]);
+        const auto slot = order[p];
+        custom[base + 4][slot] = core.tension[p];
+        if (!core.bound[p]) continue;
+        const auto finite = std::isfinite(core.read[0][p]) && std::isfinite(core.read[1][p]) && std::isfinite(core.read[2][p]);
         for (auto axis = 0u; axis < 3; ++axis)
         {
-            const auto x0 = finite ? custom[base + axis][slot] : read[axis][index];
-            start[axis][index] = x0;
-            read[axis][index] = x0 + (read[axis][index] - x0) / substeps;
-        }
-    }
-    for (auto substep = 0u; substep < substeps; ++substep)
-    {
-        std::fill(lambda.begin(), lambda.begin() + static_cast<std::ptrdiff_t>(count * links), 0.0);
-        for (auto iteration = 0u; iteration < iterations; ++iteration)
-        {
-            for (auto index = std::size_t{}; index < count; ++index)
-            {
-                const auto slot = order[index];
-                const double xi[3] = {read[0][index], read[1][index], read[2][index]};
-                const auto wi = weight[index];
-                double sum[3] = {};
-                for (auto link = 0u; link < links; ++link)
-                {
-                    auto& partner = partners[index * links + link];
-                    if (partner < 0) continue;
-                    const auto other = static_cast<std::size_t>(partner);
-                    auto& rest = custom[base + 4 + link][slot];
-                    const double d[3] = {xi[0] - read[0][other], xi[1] - read[1][other], xi[2] - read[2][other]};
-                    const auto length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-                    // Both ends read the same positions, so both break a symmetric link in the same pass.
-                    if (breakStretch > 0 && length > rest * breakStretch)
-                    {
-                        rest = kBroken;
-                        partner = -1;
-                        continue;
-                    }
-                    if (!(length > 0)) continue;
-                    // XPBD: dlambda = (-C - alpha~ lambda) / (w_i + w_j + alpha~), dx_i = w_i dlambda grad C_i.
-                    // Both ends compute the same dlambda (same positions, weights and lambda), so each keeps
-                    // its own copy of the link's lambda; a pinned end still updates it.
-                    const auto alpha = link >= 4 ? bendAlpha : stretchAlpha;
-                    const auto denominator = wi + weight[other] + alpha;
-                    if (!(denominator > 0)) continue;
-                    auto& multiplier = lambda[index * links + link];
-                    const auto step = relaxation * (-(length - rest) - alpha * multiplier) / denominator;
-                    if (!std::isfinite(step)) continue;
-                    multiplier += step;
-                    for (auto axis = 0u; axis < 3; ++axis) sum[axis] += wi * step * d[axis] / length;
-                }
-                auto finite = true;
-                double next[3];
-                for (auto axis = 0u; axis < 3; ++axis)
-                {
-                    next[axis] = xi[axis] + sum[axis];
-                    finite = finite && std::isfinite(next[axis]);
-                }
-                // A non-finite correction is dropped for this pass.
-                for (auto axis = 0u; axis < 3; ++axis) write[axis][index] = finite ? next[axis] : xi[axis];
-            }
-            std::swap(read, write);
-        }
-        if (substep + 1 == substeps) break;
-        // The next substep: velocity from this substep's motion, then predict again.
-        for (auto index = std::size_t{}; index < count; ++index)
-            for (auto axis = 0u; axis < 3; ++axis)
-            {
-                const auto solved = read[axis][index];
-                const auto predicted = solved + (solved - start[axis][index]);
-                start[axis][index] = solved;
-                if (std::isfinite(predicted)) read[axis][index] = predicted;
-            }
-    }
-    // Every particle with a bound link takes the solved position (a non-finite one keeps the Update position)
-    // and the last substep's velocity: v = (x - x_substep_start) / h * (1 - damping), as on GPU.
-    const auto keep = 1 - damping;
-    for (auto index = std::size_t{}; index < count; ++index)
-    {
-        if (!bound[index]) continue;
-        const auto slot = order[index];
-        const auto finite = std::isfinite(read[0][index]) && std::isfinite(read[1][index]) && std::isfinite(read[2][index]);
-        if (finite)
-            for (auto axis = 0u; axis < 3; ++axis) position[axis][slot] = read[axis][index];
-        for (auto axis = 0u; axis < 3; ++axis)
-        {
-            const auto velocity = finite ? (read[axis][index] - start[axis][index]) / h * keep
-                                         : (position[axis][slot] - custom[base + axis][slot]) / dt * keep;
+            const auto velocity = finite ? core.velocity[axis][p] : (position[axis][slot] - custom[base + axis][slot]) / dt * keep;
+            if (finite) position[axis][slot] = core.read[axis][p];
             if (std::isfinite(velocity)) storage.velocity[axis][slot] = velocity;
         }
     }

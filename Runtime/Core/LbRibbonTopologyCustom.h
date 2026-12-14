@@ -18,6 +18,7 @@ struct Rule;
 struct Segment final {
     LiberaRibbonPoint from{};
     LiberaRibbonPoint to{};
+    std::uint64_t fromId = 0, toId = 0; // #193: the joined points' ids
 };
 
 // Parses and validates an LFTP binary. Returns null when it is invalid.

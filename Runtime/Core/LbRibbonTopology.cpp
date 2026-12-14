@@ -173,14 +173,15 @@ void rebuildChain(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleS
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
     auto strip = std::vector<LiberaRibbonPoint>{};
     strip.reserve(ordered.size());
-    for (const auto& particle : ordered)
+    for (auto index = std::size_t{}; index < ordered.size(); ++index)
     {
-        const auto next = point(particle);
+        const auto next = point(ordered[index]);
         if (!strip.empty() && topology.desc.maxSegment > 0 && distance(strip.back(), next) > topology.desc.maxSegment)
         {
             addStyledStrip(topology, strip);
             strip.clear();
         }
+        if (!strip.empty()) liberafx::ribbon_topology::addLink(topology, ordered[index - 1].id, ordered[index].id);
         strip.push_back(next);
     }
     addStyledStrip(topology, strip);
@@ -199,14 +200,22 @@ auto samePlace(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> bool
 // a seam) is joined once. Particles have no strips (ids below 2^32): they make one strip in birth order.
 // Closed: the strip is a ring (#186's strip flag). A last point at the first one's place (a circle's seam point) is
 // that seam, so it is dropped before the strip is added.
-void addPointOrderStrip(LiberaRibbonTopology& topology, std::vector<LiberaRibbonPoint>& strip)
+// ids: the strip's point ids (#193 links: consecutive points, and the last to the first of a closed strip).
+void addPointOrderStrip(LiberaRibbonTopology& topology, std::vector<LiberaRibbonPoint>& strip, std::vector<std::uint64_t>& ids)
 {
+    if (topology.desc.closed != 0 && strip.size() > 2 && samePlace(strip.back(), strip.front()))
+    {
+        strip.pop_back();
+        ids.pop_back();
+    }
+    for (auto index = std::size_t{1}; index < ids.size(); ++index)
+        liberafx::ribbon_topology::addLink(topology, ids[index - 1], ids[index]);
     if (topology.desc.closed == 0)
     {
         addStyledStrip(topology, strip);
         return;
     }
-    if (strip.size() > 2 && samePlace(strip.back(), strip.front())) strip.pop_back();
+    if (ids.size() > 2) liberafx::ribbon_topology::addLink(topology, ids.back(), ids.front());
     addStyledStrip(topology, strip, 0, LIBERA_RIBBON_STRIP_CLOSED);
 }
 
@@ -214,22 +223,26 @@ void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuPart
 {
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
     auto strip = std::vector<LiberaRibbonPoint>{};
+    auto ids = std::vector<std::uint64_t>{};
     strip.reserve(ordered.size());
+    ids.reserve(ordered.size());
     auto current = std::uint64_t{};
     for (const auto& particle : ordered)
     {
         const auto key = particle.id >> 32;
         if (!strip.empty() && key != current)
         {
-            addPointOrderStrip(topology, strip);
+            addPointOrderStrip(topology, strip, ids);
             strip.clear();
+            ids.clear();
         }
         current = key;
         const auto next = point(particle);
         if (!strip.empty() && samePlace(strip.back(), next)) continue;
         strip.push_back(next);
+        ids.push_back(particle.id);
     }
-    addPointOrderStrip(topology, strip);
+    addPointOrderStrip(topology, strip, ids);
 }
 
 void rebuildRadial(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
@@ -325,6 +338,7 @@ void addPairs(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticl
         for (const auto& [other, d] : edges[index])
         {
             if (other <= index) continue;
+            liberafx::ribbon_topology::addLink(topology, particles[index].id, particles[other].id);
             strip[0] = point(particles[index]);
             strip[1] = point(particles[other]);
             if (colors)
@@ -384,6 +398,7 @@ void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<Liber
     for (auto index = 1u; index < particles.size(); ++index)
     {
         if (previous[index] == UINT32_MAX) continue;
+        liberafx::ribbon_topology::addLink(topology, particles[previous[index]].id, particles[index].id);
         strip[0] = point(particles[previous[index]]);
         strip[1] = point(particles[index]);
         strip[0].a = static_cast<float>(strip[0].a * influence(distances[previous[index]]));
@@ -440,6 +455,7 @@ void rebuildSequential(LiberaRibbonTopology& topology, const std::vector<LiberaC
         p.r = static_cast<float>(std::max(0.0, 1 - 2 * t));
         p.g = static_cast<float>(1 - std::abs(2 * t - 1));
         p.b = static_cast<float>(std::max(0.0, 2 * t - 1));
+        if (index > 0) liberafx::ribbon_topology::addLink(topology, particles[index - 1].id, particles[index].id);
         strip.push_back(p);
     }
     addStyledStrip(topology, strip);
@@ -452,6 +468,7 @@ auto rebuildCustom(LiberaRibbonTopology& topology, const std::vector<LiberaCpuPa
     auto strip = std::vector<LiberaRibbonPoint>(2);
     for (const auto& segment : segments)
     {
+        liberafx::ribbon_topology::addLink(topology, segment.fromId, segment.toId);
         strip[0] = segment.from;
         strip[1] = segment.to;
         addStyledStrip(topology, strip);
@@ -660,6 +677,7 @@ void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle
     topology->points.clear();
     topology->starts.clear();
     topology->flags.clear();
+    topology->links.clear();
     topology->started = false;
     topology->lastTime = 0;
 }
@@ -677,6 +695,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
         topology->points.clear();
         topology->starts.clear();
         topology->flags.clear();
+        topology->links.clear();
         if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN)
             rebuildChain(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)

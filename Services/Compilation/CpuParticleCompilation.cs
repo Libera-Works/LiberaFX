@@ -222,8 +222,9 @@ public static partial class CpuParticleCompilation
             var renderGraphs = AssignRenderAttributeSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount,
                 out var renderChannels);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = renderGraphs[index] }).ToArray();
-            // Constraint Solver channels come last (PrevPosition 3, InvMass 1, eight rest lengths); the runtime finds them there.
-            var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
+            // Constraint Solver channels come last (PrevPosition 3, InvMass 1, Tension 1); the runtime finds them there.
+            var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount,
+                system.Id, pointSetTable, pointSetsUsed);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = constraintGraphs[index] }).ToArray();
             writer.Write((uint)customCount);
             {

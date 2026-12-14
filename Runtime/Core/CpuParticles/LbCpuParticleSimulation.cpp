@@ -417,7 +417,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
     if (constraints.used && constraints.requested)
     {
-        const auto solved = constraints.solve(particleData, particleData.slots, stepDelta, nextId, spawnFirstId);
+        const auto solved = constraints.solve(particleData, particleData.slots, stepDelta, spawnFirstId, pointSets);
         if (solved != Result::Ok) return solved;
     }
     incomingCount = 0;
