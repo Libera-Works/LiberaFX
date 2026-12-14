@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -10,15 +11,55 @@ namespace LiberaFx.Unity
     {
         public uint structSize, packageVersion, templateCount, gameIoPortCount, flags, targetEngineLength;
         public fixed byte targetEngine[68];
+        public fixed byte assetId[16];
+        public uint dependencyCount; // #203
+    }
+
+    // #203 (liberafx/LbInteropPackage.h): one entry of a package's dependency table.
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    internal unsafe struct NativePackageDependency
+    {
+        public uint structSize;
+        public byte kind, strength, category, reserved;
+        public fixed byte id[16];
+        public uint nameLength;
+        public fixed byte name[516];
+    }
+
+    public enum LiberaFxDependencyKind : byte { EmbeddedEffect = 1, Resource = 2, Read = 3, Publish = 4 }
+    public enum LiberaFxDependencyStrength : byte { Hard = 0, Soft = 1, Copy = 2 }
+    public enum LiberaFxDependencyChannel : byte { None = 0, Particles = 1, Fields = 2, Fluids = 3, Game = 4, Points = 5 }
+
+    /// <summary>#203: what a package's effect references (embedded effects, resources), reads and publishes.</summary>
+    public readonly struct LiberaFxPackageDependency
+    {
+        internal LiberaFxPackageDependency(LiberaFxDependencyKind kind, LiberaFxDependencyStrength strength,
+            LiberaFxDependencyChannel channel, Guid id, string name)
+        {
+            Kind = kind; Strength = strength; Channel = channel; Id = id; Name = name;
+        }
+
+        public LiberaFxDependencyKind Kind { get; }
+        public LiberaFxDependencyStrength Strength { get; }
+        /// <summary>The channel a read or publish uses (Points: a shared Point Set name, #201).</summary>
+        public LiberaFxDependencyChannel Channel { get; }
+        /// <summary>The asset, resource or shared name registry id; empty for a channel tag or a path fallback.</summary>
+        public Guid Id { get; }
+        /// <summary>A channel's tag or a reference's display name.</summary>
+        public string Name { get; }
     }
 
     /// <summary>What a compiled .lfxp package says about itself.</summary>
     public readonly struct LiberaFxPackageInfo
     {
-        internal LiberaFxPackageInfo(uint version, uint templates, uint ports, uint flags, string engine)
+        internal LiberaFxPackageInfo(uint version, uint templates, uint ports, uint flags, string engine, uint dependencies)
         {
             PackageVersion = version; TemplateCount = templates; GameIoPortCount = ports; Flags = flags; TargetEngine = engine;
+            DependencyCount = dependencies;
         }
+
+        /// <summary>#203: entries of the package's dependency table (<see cref="LiberaFxPackage.ReadDependencies"/>).</summary>
+        public uint DependencyCount { get; }
 
         public uint PackageVersion { get; }
         /// <summary>Child templates (the root is not counted).</summary>
@@ -42,6 +83,8 @@ namespace LiberaFx.Unity
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_info")]
         private static extern unsafe NativeResult ReadInfo(byte* bytes, ulong count, NativePackageInfo* info);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_dependency")]
+        private static extern unsafe NativeResult ReadDependency(byte* bytes, ulong count, uint index, NativePackageDependency* dependency);
 
         /// <summary>Reads a package's metadata; throws when the bytes are not a loadable .lfxp package.</summary>
         public static unsafe LiberaFxPackageInfo ReadInfo(byte[] bytes)
@@ -54,7 +97,47 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("liberafx_native refused the package: " + result);
             var length = (int)Math.Min(info.targetEngineLength, 67u);
             var engine = length == 0 ? "" : Encoding.UTF8.GetString(info.targetEngine, length);
-            return new LiberaFxPackageInfo(info.packageVersion, info.templateCount, info.gameIoPortCount, info.flags, engine);
+            return new LiberaFxPackageInfo(info.packageVersion, info.templateCount, info.gameIoPortCount, info.flags, engine,
+                info.dependencyCount);
+        }
+
+        /// <summary>#203: the package's dependency table; throws when the bytes are not a loadable .lfxp package.</summary>
+        public static unsafe IReadOnlyList<LiberaFxPackageDependency> ReadDependencies(byte[] bytes)
+        {
+            var info = ReadInfo(bytes);
+            var list = new List<LiberaFxPackageDependency>((int)info.DependencyCount);
+            for (var index = 0u; index < info.DependencyCount; ++index)
+            {
+                var entry = new NativePackageDependency { structSize = (uint)sizeof(NativePackageDependency) };
+                NativeResult result;
+                fixed (byte* data = bytes) result = ReadDependency(data, (ulong)bytes.LongLength, index, &entry);
+                if (result != NativeResult.Ok) throw new InvalidOperationException("liberafx_native refused dependency " + index + ": " + result);
+                var id = new byte[16];
+                for (var i = 0; i < 16; ++i) id[i] = entry.id[i];
+                // Big-endian GUID bytes, as the editor writes them.
+                Array.Reverse(id, 0, 4); Array.Reverse(id, 4, 2); Array.Reverse(id, 6, 2);
+                var name = Encoding.UTF8.GetString(entry.name, (int)Math.Min(entry.nameLength, 515u));
+                list.Add(new LiberaFxPackageDependency((LiberaFxDependencyKind)entry.kind, (LiberaFxDependencyStrength)entry.strength,
+                    (LiberaFxDependencyChannel)entry.category, new Guid(id), name));
+            }
+            return list;
+        }
+
+        /// <summary>#203: one line naming what the package depends on ("" when its table is empty).</summary>
+        public static string DescribeDependencies(IReadOnlyList<LiberaFxPackageDependency> dependencies)
+        {
+            if (dependencies == null || dependencies.Count == 0) return "";
+            int embedded = 0, resources = 0;
+            var reads = new List<string>();
+            var publishes = new List<string>();
+            foreach (var item in dependencies)
+            {
+                if (item.Kind == LiberaFxDependencyKind.EmbeddedEffect) ++embedded;
+                else if (item.Kind == LiberaFxDependencyKind.Resource) ++resources;
+                else (item.Kind == LiberaFxDependencyKind.Read ? reads : publishes).Add(item.Channel.ToString().ToLowerInvariant() + " " + item.Name);
+            }
+            return $"depends on {dependencies.Count}: {embedded} embedded effect(s), {resources} resource(s); " +
+                   $"reads [{string.Join(", ", reads)}]; publishes [{string.Join(", ", publishes)}]";
         }
     }
 }

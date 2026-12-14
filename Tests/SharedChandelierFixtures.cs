@@ -46,6 +46,7 @@ internal static class SharedChandelierFixtures
         static string F(double value) => value.ToString("R", CultureInfo.InvariantCulture);
         yield return "system " + System(graph).ToString("D");
         yield return "name " + ParticleSamples.SharedChandelierPoints;
+        yield return "id " + ParticleSamples.SharedChandelierId.ToString("D");
         yield return "rise " + F(ParticleSamples.SharedChandelierRise);
         yield return "life " + F(ParticleSamples.SharedChandelierLife);
         yield return "size " + F(ParticleSamples.SharedChandelierSize);

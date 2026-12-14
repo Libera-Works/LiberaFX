@@ -18,6 +18,19 @@ namespace LiberaFx.Unity
         public LiberaFxUnityMaterialBinding[] AutoResolvedMaterials => autoResolvedMaterials;
         public LiberaFxUnityMaterialBinding[] MaterialOverrides => materialOverrides;
 
+        // #203 stage C: a development player logs the dependency table when Unity loads the asset (the editor logs it,
+        // and warns about unresolved engine assets, at import).
+        private void OnEnable()
+        {
+            if (Application.isEditor || !Debug.isDebugBuild || packageBytes == null || packageBytes.Length == 0) return;
+            try
+            {
+                var summary = LiberaFxPackage.DescribeDependencies(LiberaFxPackage.ReadDependencies(packageBytes));
+                if (summary.Length > 0) Debug.Log($"LIBERA FX: {name} {summary}");
+            }
+            catch (InvalidOperationException) { }
+        }
+
         public void SetPackageBytes(byte[] bytes)
         {
             packageBytes = bytes;

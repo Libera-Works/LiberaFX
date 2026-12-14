@@ -109,6 +109,12 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_SHARED_CHANDELIER_FIXTURES": "{fixtures}/shared-chandelier"
+      },
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_MOVING_HOME_FIXTURES": "{fixtures}/moving-home"

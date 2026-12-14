@@ -48,6 +48,7 @@ namespace LiberaFx.Unity.Editor
                 asset.SetPackageBytes(bytes);
                 ResolvePackageBindings(bytes, context, out var resolvedAssets, out var resolvedMaterials);
                 asset.SetResolvedBindings(resolvedAssets, resourceOverrides, resolvedMaterials, materialOverrides);
+                ReportDependencies(bytes, context);
                 // Preserve the established local ID so scene/prefab references survive reimport.
                 context.AddObjectToAsset("package", asset);
                 context.SetMainObject(asset);
@@ -142,6 +143,58 @@ namespace LiberaFx.Unity.Editor
             var obj = LiberaFxEngineAssetIdentity.LoadInEditor(identity, out assetPath);
             if (obj != null && context != null) context.DependsOnSourceAsset(assetPath);
             return obj;
+        }
+
+        // #203 stage C (dependency-graph.md §7): the dependency table at import, and the hard dependencies Unity cannot
+        // resolve: an engine asset a renderer names that is neither in the project nor replaced by an override.
+        private void ReportDependencies(byte[] bytes, AssetImportContext context)
+        {
+            var summary = LiberaFxPackage.DescribeDependencies(LiberaFxPackage.ReadDependencies(bytes));
+            if (summary.Length > 0) Debug.Log($"LIBERA FX: {context.assetPath} {summary}");
+            foreach (var identity in RendererIdentities(bytes))
+            {
+                bool Covered(string key) =>
+                    LiberaFxEngineAssetIdentity.LoadInEditor(key, out _) != null ||
+                    Array.Exists(resourceOverrides ?? Array.Empty<LiberaFxUnityRenderAssetBinding>(), b => b.assetIdentity == key && (b.mesh || b.texture)) ||
+                    Array.Exists(materialOverrides ?? Array.Empty<LiberaFxUnityMaterialBinding>(), b => b.assetIdentity == key && b.material);
+                if (!Covered(identity))
+                    context.LogImportWarning($"LIBERA FX: {context.assetPath} needs {identity}, which does not exist in this project. " +
+                                             "Restore it, export the effect for this project again, or set a resource override.");
+            }
+        }
+
+        // Engine asset identities the package's renderers name (not the built-in ones).
+        private static List<string> RendererIdentities(byte[] bytes)
+        {
+            var identities = new List<string>();
+            void Collect(byte[] render)
+            {
+                if (render == null || render.Length == 0) return;
+                ImportRenderConfig config;
+                try { config = JsonUtility.FromJson<ImportRenderConfig>(Encoding.UTF8.GetString(render)); }
+                catch (ArgumentException) { return; }
+                if (config?.nodes == null) return;
+                foreach (var node in config.nodes)
+                {
+                    if (node == null) continue;
+                    var identity = !string.IsNullOrEmpty(node.assetPath) ? node.assetPath : node.assetIdentity;
+                    if (!string.IsNullOrEmpty(identity) && !identity.StartsWith("builtin:", StringComparison.Ordinal) && !identities.Contains(identity))
+                        identities.Add(identity);
+                    if (node.materials == null) continue;
+                    foreach (var material in node.materials)
+                        if (material != null && !string.IsNullOrEmpty(material.path) && !material.path.StartsWith("builtin:", StringComparison.Ordinal) &&
+                            !identities.Contains(material.path))
+                            identities.Add(material.path);
+                }
+            }
+            using var host = new NativeSpawnableHost(bytes);
+            if (host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var root) == NativeResult.Ok) Collect(root);
+            if (host.GetTemplateCount(out var count) == NativeResult.Ok)
+                for (var i = 0u; i < count; i++)
+                    if (host.GetTemplateId(i, out var id) == NativeResult.Ok &&
+                        host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.RenderConfiguration, out var render) == NativeResult.Ok)
+                        Collect(render);
+            return identities;
         }
 
         internal static void ValidateBytes(byte[] bytes)
