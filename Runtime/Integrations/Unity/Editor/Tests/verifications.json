@@ -579,6 +579,13 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel": {
+      "env": {
+        "LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE": "{fixtures}/gpu-procedural-model.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial": {
       "env": {
         "LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE": "{fixtures}/driven-gpu-model.lfxp"
@@ -627,6 +634,13 @@
       ]
     },
     "LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
+    "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
       },

@@ -20,6 +20,7 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
+	RenderingServer.set_default_clear_color(Color.BLACK) # lit pixels are the effect's
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)

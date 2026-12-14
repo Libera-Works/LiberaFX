@@ -20,12 +20,16 @@ namespace LiberaFx.Unity.Editor
     /// driven by the graph, (frac(Time), 0.25, 0.5, 1). It reads the slot's property block at two effect times and
     /// checks the value follows the graph every frame. Fixture: --driven-model-material-fixture PATH; set
     /// LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE=PATH.
+    /// RunProceduralModel (#181): the same checks with a Procedural Model on the Model pin (no mesh binding): the scope's
+    /// mesh is drawn by the Libera/Procedural GPU Model shader. Fixture: --gpu-procedural-model-fixture PATH; set
+    /// LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE=PATH.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaGpuModelVerification
     {
         const string Key = "LiberaGpuModelVerification.Active";
         const string DrivenKey = "LiberaGpuModelVerification.Driven";
+        const string ProceduralKey = "LiberaGpuModelVerification.Procedural";
         static LiberaFxSpawnableComponent effect;
         static Camera camera;
         static int startFrame;
@@ -37,11 +41,14 @@ namespace LiberaFx.Unity.Editor
 
         public static void RunDrivenMaterial() => Start(true);
 
-        static void Start(bool driven)
+        public static void RunProceduralModel() => Start(false, true);
+
+        static void Start(bool driven, bool procedural = false)
         {
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
             SessionState.SetBool(DrivenKey, driven);
+            SessionState.SetBool(ProceduralKey, procedural);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
@@ -56,8 +63,10 @@ namespace LiberaFx.Unity.Editor
             }
             try
             {
-                var path = Environment.GetEnvironmentVariable("LIBERAFX_GPU_MODEL_FIXTURE");
-                Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Set LIBERAFX_GPU_MODEL_FIXTURE.");
+                var procedural = SessionState.GetBool(ProceduralKey, false);
+                var variable = procedural ? "LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE" : "LIBERAFX_GPU_MODEL_FIXTURE";
+                var path = Environment.GetEnvironmentVariable(variable);
+                Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Set " + variable + ".");
                 camera = new GameObject("GPU model camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.clearFlags = CameraClearFlags.SolidColor;
@@ -76,8 +85,10 @@ namespace LiberaFx.Unity.Editor
                     @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
                 Require(program.Success, "The GPU model fixture has no GPU program.");
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 } });
-                Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
-                    mesh = mesh, defaultMaterials = new[] { material } } });
+                // A Procedural Model needs no binding: its mesh comes from the effect's scope.
+                if (!procedural)
+                    Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
+                        mesh = mesh, defaultMaterials = new[] { material } } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(path));
                 var owner = new GameObject("GPU model");

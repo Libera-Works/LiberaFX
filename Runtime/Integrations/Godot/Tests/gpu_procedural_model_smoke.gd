@@ -20,6 +20,7 @@ func run() -> void:
 	var bytes := FileAccess.get_file_as_bytes("res://gpu-procedural-model.lfxp")
 	if not check(not bytes.is_empty(), "GPU procedural model fixture exists"):
 		return
+	RenderingServer.set_default_clear_color(Color.BLACK) # lit pixels are the effect's
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)

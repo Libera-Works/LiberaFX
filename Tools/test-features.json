@@ -2239,6 +2239,16 @@
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopology.compute",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyCustom.compute",
         "Tests/TopologyLayerTests.cs",
+        "Tests/TopologyLayerTests.RibbonMaterial.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologySurface.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSurfaceState.h",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopologySurface.cs",
+        "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologySurface.compute",
+        "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologySurface.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologySurface.usf",
+        "Runtime/Shared/Shaders/GpuTopologySurface/**",
+        "Runtime/Integrations/Godot/Tests/gpu_ribbon_material_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuRibbonMaterialVerification.cs",
         "Tests/CustomTopologyTests.cs",
         "Tests/TopologyDrawMatrixTests.cs",
         "Runtime/tests/TopologyTests.cpp",
@@ -2259,9 +2269,10 @@
       "tests": {
         "dotnet": ["--topology", "--custom-topology"],
         "ctest": ["liberafx_topology_tests", "liberafx_topology_paths_tests", "liberafx_topology_sequential_tests", "liberafx_cpu_topology_events_tests"],
-        "unreal": ["Libera.Runtime.GpuTopology", "Libera.Runtime.AkiraField"],
-        "godot": ["gpu_topology_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run", "LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run"]
+        "unreal": ["Libera.Runtime.GpuTopology", "Libera.Runtime.AkiraField", "Libera.Editor.GpuRibbonMaterial"],
+        "godot": ["gpu_topology_smoke", "gpu_ribbon_material_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run", "LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--topology"],
@@ -2517,6 +2528,9 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModelTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_model_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuModelVerification.cs",
+        "Runtime/Integrations/Unity/Runtime/Resources/LiberaProceduralGpuModel.shader",
+        "Runtime/Integrations/Godot/Tests/gpu_procedural_model_smoke.gd",
+        "Models/Graph/RendererInputs.cs",
         "Assets/Nodes/CpuParticleInputModel.json",
         "Assets/Nodes/CpuParticleModelDraw.json",
         "Assets/Nodes/GpuParticleModelRenderer.json"
@@ -2524,15 +2538,17 @@
       "dependsOn": ["render-graph", "cpu-particles", "particle-material", "gpu-particles"],
       "tests": {
         "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"],
-        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial"],
-        "godot": ["model_draw_smoke", "gpu_model_smoke", "driven_model_material_smoke"],
+        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial",
+          "Libera.Editor.GpuProceduralModel"],
+        "godot": ["model_draw_smoke", "gpu_model_smoke", "driven_model_material_smoke", "gpu_procedural_model_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch",
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch",
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene",
           "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedMaterialAnimation",
           "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial"
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial",
+          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel"
         ]
       },
       "smoke": {
@@ -4039,6 +4055,7 @@
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-model-fixture", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--gpu-procedural-model-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--driven-model-material-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--issue71-e2e-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--live-game-fixtures", "reason": "fixture writer"},
