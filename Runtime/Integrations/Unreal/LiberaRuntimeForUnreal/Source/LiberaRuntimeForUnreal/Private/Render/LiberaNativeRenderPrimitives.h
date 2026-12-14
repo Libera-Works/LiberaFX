@@ -9,6 +9,9 @@
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LbProceduralPixel.h"
 #include "LiberaDrawPlacement.h"
+// Complete type: the primitives own a TUniquePtr<FLiberaRenderTargetHandle>, and their implicit constructors need its
+// destructor in every translation unit that builds one (unity builds group files differently).
+#include "Render/LiberaRenderTargetRegistry.h"
 #include <atomic>
 #include <memory>
 
@@ -18,7 +21,6 @@ class UMaterialInterface;
 class FLiberaProceduralGeometry;
 class FLiberaGpuMetaballSurface;
 class FSceneInterface;
-class FLiberaRenderTargetHandle;
 
 struct FLiberaNativePrimitiveSortInfo;
 
