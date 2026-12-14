@@ -2006,6 +2006,7 @@
         "Tests/PointSetGpuTests.cs",
         "Tests/PointSetViewerTests.cs",
         "Tests/PointSetMeshBasisTests.cs",
+        "Tests/PointSetEngineMeshTip.cs",
         "Runtime/tests/PointSetTests.cpp",
         "Runtime/tests/PointSetBasisTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp",

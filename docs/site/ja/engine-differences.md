@@ -125,4 +125,4 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 * **スクリプトアクション**（`action.` で始まる出力 Signal でゲームのコードを動かす）：Unity は `BindScriptAction`、Godot は `bind_script_action`。Unreal では Blueprint のイベント **On Game Io Event** で出力 Signal を受け、そこで入力プロパティを設定します。[ゲーム I/O](game-io.md) を参照してください。
 * **Godot の Direct Draw** では、メッシュとテクスチャを `set_mesh_binding` / `set_texture_binding` で割り当てます。[Direct Draw](direct-draw.md) を参照してください。
-* **エンジンメッシュの Point Set** は、各エンジン固有の軸と単位（Unreal：Z アップ・cm・左手系、Unity：Y アップ・m・左手系、Godot：Y アップ・m・右手系）を effect space（Y アップ・m）へ変換するため、位置・法線・接線・ポーズ・モーフ差分・**Point Set Weight** の高さは 3 エンジンで同じように動作します（メッシュのピボット位置はアセットに依存します）。[Point Sets](point-sets.md#use-engine-meshes) を参照してください。
+* **エンジンメッシュの Point Set** は、各エンジン固有の軸と単位（Unreal：Z アップ・cm・左手系、Unity：Y アップ・m・左手系、Godot：Y アップ・m・右手系）を effect space（Y アップ・m）へ変換するため、位置・法線・接線・Binormal・ポーズ・モーフ差分・**Point Set Weight** の高さは 3 エンジンで同じように動作します（メッシュのピボット位置はアセットに依存します）。[Point Sets](point-sets.md#use-engine-meshes) を参照してください。

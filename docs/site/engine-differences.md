@@ -240,6 +240,6 @@ These are not gaps. The engines do the same thing in their own way:
 * **Engine mesh Point Sets** convert each engine's native axes and units
   (Unreal Z-up cm left-handed, Unity Y-up m left-handed, Godot Y-up m
   right-handed) into effect space (Y-up m), so positions, normals, tangents,
-  poses, morph deltas and **Point Set Weight** height behave identically across
+  binormals, poses, morph deltas and **Point Set Weight** height behave identically across
   all three engines; mesh pivot placement depends on the asset. See
   [Point Sets](point-sets.md#use-engine-meshes).

@@ -124,8 +124,23 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   (17, 23, 31) m is at the converted host position, its size × units.
 * Unreal `Libera.Runtime.Spawnable.RootGpuFixture`: the standalone GpuEffect's preview bounds go through the basis.
 
+## Engine-mesh Point Sets (#161)
+
+Engine meshes, morphs, poses, splines and external points enter through Core's point-set intake
+(`LbCpuParticleHostPointSets.cpp`) in host space and are converted once with the host's basis. Placement: the
+points stay in the mesh's own space (relative to its pivot) turned into effect space; the level actor that shows
+the mesh adds nothing (attach the effect to it, or wire Owner Matrix). Fixed 2026-12-14: a mirroring basis (Godot)
+turned the binormal (normal × tangent × tangent.w) round; the tangent sign now flips with the basis.
+
+Tests: Core `liberafx_point_set_basis_tests` (a 2 m tree, normals, tangents, binormal, morphs, pose, height weight,
+a centred pivot and an Engine Spline's frame under all three bases); editor `--point-set-viewer`
+(`EngineMeshPreviews` vs Core); engines — `engine-mesh-tip.lfxp` (`Tests/PointSetEngineMeshTip.cs`): 256 CPU
+particles picked from mesh points at effect height ≥ 0.45 m, at rest. Unreal `Libera.Runtime.PointSetEngineMesh`
+uses the real `/Engine/BasicShapes/Cone` (Z up, cm: 852 vertices, top 50 cm), Godot `point_set_engine_mesh_smoke`
+a CylinderMesh cone, Unity `LiberaPointSetEngineMeshVerification` a built cone; every particle sits on the tip at
+effect (0, 0.5, 0).
+
 ## Left
 
 * The Godot `LgpkBillboard` diagnostic shader sizes sprites by the draw matrix (fixture path only).
-* Engine-mesh Point Set coordinates are #161's.
 * Godot has no "effect → world" call that adds O; `convert_coordinates` plus `get_effect_origin()` does it.
