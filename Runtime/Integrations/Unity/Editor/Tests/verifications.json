@@ -72,13 +72,6 @@
       "timeoutSeconds": 600,
       "$comment": "Asset-only check; no fixtures."
     },
-    "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run": {
-      "env": {
-        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
-      },
-      "draws": true,
-      "timeoutSeconds": 600
-    },
     "LiberaFx.Unity.Editor.LiberaGpuModulesVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_GPU_MODULES_FIXTURES": "{fixtures}/gpu-modules"

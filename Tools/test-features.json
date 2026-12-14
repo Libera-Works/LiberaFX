@@ -2982,6 +2982,23 @@
       }
     },
     {
+      "id": "visual-checks",
+      "title": "Visual Checks (decal, soft particles)",
+      "group": "render",
+      "summary": "#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view).",
+      "paths": [
+        "Services/Samples/ParticleSamples.VisualChecks.cs",
+        "Tests/VisualCheckFixtures.cs",
+        "docs/design/visual-checks.md",
+        "Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs"
+      ],
+      "dependsOn": ["decal", "cpu-particles"],
+      "tests": {
+        "godot": ["visual_decal_soft_smoke"]
+      }
+    },
+    {
       "id": "gpu-standard-modules",
       "title": "GPU Standard Modules",
       "group": "particles",

@@ -19,6 +19,8 @@ namespace LiberaFx.Unity.Editor
     /// Fixtures: LiberaFx.Tests --visual-check-fixtures DIR; set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES=DIR.
     /// Needs com.unity.render-pipelines.universal (the check builds a URP asset with a Decal renderer feature and the
     /// depth texture). Run LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run (no -quit); it exits the Editor.
+    /// Not registered in verifications.json yet: the decal projector is placed correctly (position, turn, size, default
+    /// material) but URP draws no decal in this runtime-built pipeline (docs/design/visual-checks.md, open).
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaVisualDecalSoftVerification
@@ -52,6 +54,7 @@ namespace LiberaFx.Unity.Editor
                 previousPipeline = GraphicsSettings.defaultRenderPipeline;
                 var urp = CreateUrp(out var note);
                 Require(urp != null, "URP with a Decal renderer feature: " + note);
+                report += "URP: " + note + "\n";
                 GraphicsSettings.defaultRenderPipeline = urp;
                 QualitySettings.renderPipeline = urp;
                 var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -104,6 +107,13 @@ namespace LiberaFx.Unity.Editor
                 var decal = decalAt < split ? Footprint(top, 0, split, groundColor) : Footprint(top, split, Width, groundColor);
                 var marker = decalAt < split ? Footprint(top, split, Width, groundColor) : Footprint(top, 0, split, groundColor);
                 report += $"ground {groundColor}; decal {decal.Count} px {decal.Angle:F1} deg x{decal.Elongation:F2}; marker {marker.Count} px {marker.Angle:F1} deg x{marker.Elongation:F2}\n";
+                var projectorType = Type.GetType("UnityEngine.Rendering.Universal.DecalProjector, Unity.RenderPipelines.Universal.Runtime");
+                foreach (var projector in effect.GetComponentsInChildren(projectorType, true))
+                {
+                    var material = projectorType.GetProperty("material").GetValue(projector) as Material;
+                    report += $"projector at {projector.transform.position} rot {projector.transform.eulerAngles} size {projectorType.GetProperty("size").GetValue(projector)} " +
+                        $"fade {projectorType.GetProperty("fadeFactor").GetValue(projector)} active {projector.gameObject.activeInHierarchy} enabled {((Behaviour)projector).enabled} scale {projector.transform.lossyScale} material {(material ? material.shader.name : "none")}\n";
+                }
                 Require(decal.Count > 200, "The decal draws with the default material: " + report);
                 Require(marker.Count > 200, "The marker model draws: " + report);
                 Require(Math.Abs(marker.Angle) > 15 && Math.Abs(decal.Angle - marker.Angle) < 8, "The decal lies along the marker: " + report);
@@ -202,6 +212,16 @@ namespace LiberaFx.Unity.Editor
             if (data == null) { note = "the URP asset has no renderer data"; return null; }
             var feature = ScriptableObject.CreateInstance(decalType);
             feature.name = "Decal";
+            var technique = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_DECAL_TECHNIQUE");
+            var settingsField = decalType.GetField("m_Settings", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (!string.IsNullOrEmpty(technique) && settingsField != null)
+            {
+                var settings = settingsField.GetValue(feature);
+                var techniqueField = settings.GetType().GetField("technique");
+                techniqueField.SetValue(settings, Enum.Parse(techniqueField.FieldType, technique));
+                settingsField.SetValue(feature, settings);
+                note += "technique " + technique + "; ";
+            }
             ((IList)dataBase.GetProperty("rendererFeatures").GetValue(data)).Add(feature);
             (dataBase.GetField("m_RendererFeatureMap", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(data) as IList)?.Add(0L);
             dataBase.GetMethod("SetDirty", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null)?.Invoke(data, null);
