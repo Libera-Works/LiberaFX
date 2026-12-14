@@ -81,6 +81,16 @@ pins and routes, a few hundred bytes. An Effect node you Make Unique, or one who
 effect has Effect nodes of its own or uses engine assets (models, materials, textures) stores its own copy. Each running instance costs what the other effect costs on its
 own. Effect nodes nest at most 4 deep.
 
+<a id="first-shader-compile"></a>
+
+### First shader compile
+
+An engine compiles each LIBERA FX shader the first time it is needed in a project (in Unity, when the package
+is first imported or a shader variant is first used) and keeps the result, so later runs start at once. On
+Unity (D3D11) the compute shaders take from a few seconds to about a minute each (GPU particles about 1 minute,
+Fluid 2D and Fluid 3D a few seconds per kernel) and each sprite variant a few seconds. The time is paid once per
+project's shader cache (Unity's `Library` folder); deleting that folder pays it again.
+
 ## What is counted
 
 | Counter | Kind | Limit |
