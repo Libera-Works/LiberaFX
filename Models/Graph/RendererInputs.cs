@@ -15,7 +15,7 @@ public static class RendererInputs
     public const string ModelInputTypeName = "CpuParticleInputModel";
 
     /// <summary>The renderer input node type that feeds a card port of <paramref name="portType"/>, or null.</summary>
-    public static string? InputTypeName(string portType) => portType switch
+    public static string? InputTypeName(string? portType) => portType switch
     {
         "Material" => MaterialInputTypeName,
         "Model" => ModelInputTypeName,
