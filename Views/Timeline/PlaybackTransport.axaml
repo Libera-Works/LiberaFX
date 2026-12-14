@@ -60,6 +60,16 @@
                          ToolTip.Tip="{DynamicResource Text.Timeline.RangeEnd}"
                          AutomationProperties.Name="{DynamicResource Text.Timeline.RangeEnd}"
                          Text="{Binding EndText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <Button Classes="editor-tool" MinWidth="40" Padding="6,0"
+                        Command="{Binding UseAutoRangeCommand}"
+                        ToolTip.Tip="{Binding AutoRangeTip}"
+                        AutomationProperties.Name="{DynamicResource Text.Timeline.Auto}">
+                    <Panel>
+                        <TextBlock Text="{Binding AutoRangeText}" IsVisible="{Binding IsAutoRange}" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Timeline.Auto}" Opacity="0.6"
+                                   IsVisible="{Binding !IsAutoRange}" VerticalAlignment="Center" />
+                    </Panel>
+                </Button>
                 <Border Classes="editor-toolbar-divider" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.Fps}" />
                 <TextBox Classes="editor-field" Width="46" TextAlignment="Right"

@@ -156,6 +156,7 @@
   "Messages.History.ConfigureGroupParameter": "Configure group parameter",
   "Messages.History.AutoDestroyWhenIdle": "Change idle-end behavior",
   "Messages.History.FixedStep": "Change fixed step",
+  "Messages.History.PreviewRange": "Change preview time range",
   "Messages.History.TargetEngines": "Change target engines",
   "Messages.History.DrawOrderMove": "Change draw order",
   "Messages.History.SortGroupAdd": "Add Sort Group",

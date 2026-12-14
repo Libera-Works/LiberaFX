@@ -54,6 +54,7 @@ public sealed class McpHost
             .WithTools<StatisticsMcpTools>()
             .WithTools<RenderViewMcpTools>()
             .WithTools<FixedStepMcpTools>()
+            .WithTools<PreviewRangeMcpTools>()
             .WithTools<RenderGraphPresetMcpTools>()
             .WithTools<AssetMcpTools>()
             .WithTools<MissingAssetMcpTools>()

@@ -55,6 +55,7 @@ public static class ProjectDocumentReader
             WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
             FixedStepRate = document.FixedStepRate,
             FixedStepMaxSteps = document.FixedStepMaxSteps,
+            PreviewRange = document.PreviewRange,
             ResourceIdentities = document.ResourceIdentities,
             TargetEngines = EngineTargets.Normalize(document.TargetEngines),
             SortGroups = DrawOrder.Normalize(document.SortGroups),
@@ -63,6 +64,7 @@ public static class ProjectDocumentReader
         };
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         FixedStepSettings.Validate(graph.FixedStepRate, graph.FixedStepMaxSteps);
+        PreviewTimeRange.Validate(graph.PreviewRange);
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
         graph = ParticleEmission.Migrate(graph);

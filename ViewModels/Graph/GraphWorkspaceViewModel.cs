@@ -301,6 +301,23 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(FixedStepMaxSteps));
     }
 
+    /// <summary>#178: the preview time range the user set (seconds); null = Auto, play until the effect ends.</summary>
+    public PreviewTimeRange? PreviewRange
+    {
+        get => _rootSnapshot.PreviewRange;
+        set => SetRootPreviewRange(value);
+    }
+
+    public void SetRootPreviewRange(PreviewTimeRange? range)
+    {
+        PreviewTimeRange.Validate(range);
+        var before = CreateSnapshot();
+        if (before.PreviewRange == range) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { PreviewRange = range },
+            LocalizationService.Shared.Get("Messages.History.PreviewRange")));
+        OnPropertyChanged(nameof(PreviewRange));
+    }
+
     /// <summary>#127: the Render View the effect root draws into (null or "Game" = Game).</summary>
     public string RenderView => RenderViews.Effective(_rootSnapshot.RenderView);
 

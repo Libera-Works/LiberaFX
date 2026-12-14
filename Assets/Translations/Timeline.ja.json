@@ -52,5 +52,11 @@
   "Timeline.QualityUltra": "Ultra",
   "Timeline.QualityCinematic": "Cinematic",
   "Timeline.LoopCount": "ループ回数（0 で無限）。この回数を回ると最後のフレームで止まります。",
-  "Timeline.LoopProgress": "今の回数 / ループ回数。回をまたいでもエフェクトの内部時間は進み続けます。"
+  "Timeline.LoopProgress": "今の回数 / ループ回数。回をまたいでもエフェクトの内部時間は進み続けます。",
+  "Timeline.Auto": "自動",
+  "Timeline.UseAutoRange": "自動に戻す：エフェクトが終わるまで再生してから、最初に戻ります。設定した範囲はプロジェクトから消えます。",
+  "Timeline.AutoEndsHelp": "自動：エフェクトが終わるまで再生してから、最初に戻ります。開始か終わりを入力すると、自分の範囲になり、プロジェクトに保存されます。",
+  "Timeline.AutoNeverEndsHelp": "自動：このエフェクトは自分では終わらないので、再生し続けます。終わりを入力すると、自分の範囲になり、プロジェクトに保存されます。",
+  "Timeline.AutoUnavailableHelp": "自動：エフェクトの長さを測れなかったので、0〜2 秒で再生します。範囲を入力すると、自分の範囲になります。",
+  "Timeline.AutoMeasuringHelp": "自動：エフェクトの長さを測っています…"
 }

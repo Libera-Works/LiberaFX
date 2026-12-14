@@ -20,6 +20,9 @@ public sealed record LiberaFxProjectDocument
 
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
 
+    // #178: the preview time range the user set, in seconds; missing means Auto (play until the effect ends).
+    public PreviewTimeRange? PreviewRange { get; init; }
+
     public List<LiberaFxProjectNode>? Nodes { get; init; } = [];
 
     public List<LiberaFxProjectConnection>? Connections { get; init; } = [];

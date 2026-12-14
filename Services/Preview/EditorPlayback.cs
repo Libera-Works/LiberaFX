@@ -26,7 +26,7 @@ public sealed record PreviewPlaybackState(bool Playing, double Frame, double Fra
     public int QualityTier { get; init; } = -1;
 }
 
-public sealed class EditorPlayback : ObservableObject, IDisposable
+public sealed partial class EditorPlayback : ObservableObject, IDisposable
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private long _lastTick;
@@ -151,6 +151,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
             OnPropertyChanged(nameof(FrameText));
             OnPropertyChanged(nameof(StartText));
             OnPropertyChanged(nameof(EndText));
+            OnPropertyChanged(nameof(AutoRangeText));
         }
     }
     public string TimeUnitLabel => LocalizationService.Shared.Get(_showSeconds ? "Timeline.Seconds" : "Timeline.Frames");
@@ -159,8 +160,12 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     public double RangeStartSeconds => _start / _fps;
     public double RangeEndSeconds => _end / _fps;
     public string FrameText { get => FormatTime(TimeSeconds); set => ParseTime(value, time => TimeSeconds = time); }
-    public string StartText { get => FormatTime(_start / _fps); set => ParseTime(value, start => SetRange(start * _fps, _end)); }
-    public string EndText { get => FormatTime(_end / _fps); set => ParseTime(value, end => SetRange(_start, end * _fps)); }
+    public string StartText { get => FormatTime(_start / _fps); set => ParseTime(value, start => SetUserRange(start * _fps, _end)); }
+    public string EndText
+    {
+        get => _endless ? "∞" : FormatTime(_end / _fps);
+        set => ParseTime(value, end => SetUserRange(_start, end * _fps));
+    }
     public string FpsText { get => Number(_fps); set => Parse(value, SetFps); }
     public bool Loop
     {
@@ -244,6 +249,8 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
             playback.OnPropertyChanged(nameof(Status));
             playback.OnPropertyChanged(nameof(TimeUnitLabel));
             playback.OnPropertyChanged(nameof(MotionOptions));
+            playback.OnPropertyChanged(nameof(AutoRangeText));
+            playback.OnPropertyChanged(nameof(AutoRangeTip));
         });
     }
 
@@ -251,7 +258,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     {
         if (_playing) return;
         _debugDrawStopped = false;
-        if (Frame >= _end) { SetFrame(_start); MarkSeek(restart: true); }
+        if (!_endless && Frame >= _end) { SetFrame(_start); MarkSeek(restart: true); }
         _signalStart ??= TimeSeconds;
         _hasStarted = true;
         _playing = true;
@@ -274,6 +281,17 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         seconds *= _timeScale;
         var next = Frame + seconds * _fps;
         if (!double.IsFinite(next)) return;
+        if (_endless)
+        {
+            // #178 an Auto range of an effect that never ends: time runs on, nothing wraps or stops.
+            if (!double.IsFinite(_forwardSeconds + seconds)) return;
+            _forwardSeconds += seconds;
+            var before = Frame;
+            SetFrame(next);
+            GrowEndlessWindow();
+            if (Frame != before || seconds > 0) StateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         var progress = Loop ? seconds : Math.Min(seconds, (_end - Frame) / _fps);
         if (!double.IsFinite(_forwardSeconds + progress)) return;
         var wraps = Loop && next >= _end ? Math.Floor((next - _start) / (_end - _start)) : 0;
@@ -310,7 +328,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     {
         _debugDrawStopped = false;
         Pause();
-        var next = Math.Min(_end, Math.Floor(Frame) + 1);
+        var next = _endless ? Math.Floor(Frame) + 1 : Math.Min(_end, Math.Floor(Frame) + 1);
         if (next <= Frame) return;
         _signalStart ??= TimeSeconds;
         _hasStarted = true;
@@ -340,12 +358,12 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         Advance(elapsed);
     }
 
-    private void SetRange(double start, double end)
+    private bool SetRange(double start, double end)
     {
-        if (start < -1_000_000 || end > 1_000_000 || end - start < 1)
+        if (!double.IsFinite(start) || !double.IsFinite(end) || start < -1_000_000 || end > 1_000_000 || end - start < 1)
         {
             SetStatus("Timeline.InvalidRange");
-            return;
+            return false;
         }
         _start = start;
         _end = end;
@@ -360,6 +378,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         _lastTick = Stopwatch.GetTimestamp();
         SetStatus(null);
         StateChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     private void SetFps(double fps)
@@ -367,6 +386,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         if (fps is < 1 or > 240) { SetStatus("Timeline.InvalidFps"); return; }
         if (_fps == fps) return;
         _fps = fps;
+        RescaleRangeForFps();
         MarkSeek();
         _lastTick = Stopwatch.GetTimestamp();
         OnPropertyChanged(nameof(FramesPerSecond));
@@ -378,6 +398,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
         OnPropertyChanged(nameof(RangeStartSeconds));
         OnPropertyChanged(nameof(RangeEndSeconds));
         OnPropertyChanged(nameof(FpsText));
+        OnPropertyChanged(nameof(AutoRangeText));
         SetStatus(null);
         StateChanged?.Invoke(this, EventArgs.Empty);
     }

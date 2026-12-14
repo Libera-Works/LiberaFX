@@ -52,5 +52,11 @@
   "Timeline.QualityUltra": "Ultra",
   "Timeline.QualityCinematic": "Cinematic",
   "Timeline.LoopCount": "Loop count (0 = forever). After this many passes playback stops on the last frame.",
-  "Timeline.LoopProgress": "Current pass / loop count. Effect time keeps running across passes."
+  "Timeline.LoopProgress": "Current pass / loop count. Effect time keeps running across passes.",
+  "Timeline.Auto": "Auto",
+  "Timeline.UseAutoRange": "Back to Auto: the preview plays until the effect ends, then starts over. The range you set is removed from the project.",
+  "Timeline.AutoEndsHelp": "Auto: the preview plays until the effect ends, then starts over. Type a start or end to set your own range; it is saved in the project.",
+  "Timeline.AutoNeverEndsHelp": "Auto: this effect does not end on its own, so the preview keeps playing. Type an end to set your own range; it is saved in the project.",
+  "Timeline.AutoUnavailableHelp": "Auto: the editor could not measure how long the effect plays, so it uses 0–2 s. Type a range to set your own.",
+  "Timeline.AutoMeasuringHelp": "Auto: measuring how long the effect plays…"
 }

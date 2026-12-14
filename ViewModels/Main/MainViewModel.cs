@@ -376,12 +376,14 @@ public partial class MainViewModel : ViewModelBase
 
     private void SetActiveDocument(GraphDocumentViewModel document)
     {
+        var previousRangeDocument = ActiveDocument?.Workspace.Document;
         if (ActiveDocument is not null)
         {
             ActiveDocument.Workspace.History.StateChanged -= OnHistoryStateChanged;
         }
 
         ActiveDocument = document;
+        ObservePreviewRange(previousRangeDocument, document.Workspace.Document);
         ActiveGraphProvider.SetGraph(document.Workspace.ActiveEditingWorkspace);
         document.Workspace.History.StateChanged += OnHistoryStateChanged;
         UndoCommand?.NotifyCanExecuteChanged();
@@ -465,6 +467,7 @@ public partial class MainViewModel : ViewModelBase
         }
         DisposeAssetBrowser();
         Extensions.Dispose();
+        _lengthMeasurement?.Cancel();
         Playback.Dispose();
         GroupAssets.Dispose();
         NodeDefinitions.Dispose();

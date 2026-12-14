@@ -35,6 +35,7 @@ public sealed partial class GraphWorkspaceViewModel
             SortGroups = _rootSnapshot.SortGroups,
             FixedStepRate = _rootSnapshot.FixedStepRate,
             FixedStepMaxSteps = _rootSnapshot.FixedStepMaxSteps,
+            PreviewRange = _rootSnapshot.PreviewRange,
             AssetId = AssetId
         };
         return _rootSnapshot;
@@ -346,6 +347,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WarmupFps));
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
+        OnPropertyChanged(nameof(PreviewRange));
         _history.Clear();
     }
 
@@ -381,6 +383,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WarmupFps));
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
+        OnPropertyChanged(nameof(PreviewRange));
         var graph = snapshot;
         var validDepth = 0;
         foreach (var id in _graphPath)
