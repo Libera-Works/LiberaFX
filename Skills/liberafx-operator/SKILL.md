@@ -221,7 +221,9 @@ force one pattern; ask or offer the samples as starting points:
   `discontinuityDeltaMatrix` (Matrix; `transformPoint(discontinuityDeltaMatrix, @Position)`); unconnected ones auto-wire to Owner
   Discontinuity when read; spare newborns with `greaterthan(@Age, dt)`. GPU
   Spawn/Update also read `emitterDeltaMatrix` / `emitterDeltaPosition` (the
-  Emitter Matrix change since the previous step, as on CPU). Names
+  Emitter Matrix change since the previous step, as on CPU). Matrices feed
+  only `decompose("position|rotation|scale|valid|quaternion", m)`,
+  `transformPoint` and `transformDirection`. Names
   starting `__LFX_DISCONTINUITY` are reserved.
 - Samples: `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`,
   `GpuCameraSnowFollow`, `GpuCameraDustAhead` (GPU twins).

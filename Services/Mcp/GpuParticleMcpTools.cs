@@ -57,6 +57,7 @@ public sealed class GpuParticleMcpTools
             "Update ages particles before the program, so spare this step's newborns with select(greaterthan(@Age, dt), 1.0, 0.0). " +
             "Kill: @Lifetime = lerp(@Lifetime, 0.0, discontinuity * older); relocate: transformPoint(discontinuityDeltaMatrix, @Position). " +
             "Spawn/Update also read emitterDeltaMatrix (Matrix) and emitterDeltaPosition (Float3): the Emitter Matrix change since the previous step, identity / zero on the first step, as the CPU Emitter Input. " +
+            "Matrix values (emitterMatrix, emitterDeltaMatrix, discontinuityDeltaMatrix, matrix(16 numbers row by row)) feed only decompose(\"position|rotation|scale|valid|quaternion\", m), transformPoint(m, p) and transformDirection(m, d). " +
             "The Discontinuity Delta Matrix is what you wire (e.g. Camera Anchor of New x inverse of Camera Anchor of Previous).",
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),

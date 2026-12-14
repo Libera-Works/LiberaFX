@@ -1302,6 +1302,35 @@
       }
     },
     {
+      "id": "gpu-emitter-delta",
+      "title": "GPU Emitter Delta Matrix",
+      "group": "particles",
+      "summary": "#182: the GPU Emitter State Input's Delta Matrix / Delta Position, computed by each engine every step (FieldMappings rows 22-26) as the CPU Emitter Input does.",
+      "paths": [
+        "Runtime/include/liberafx/gpu/LbGpuEmitterDelta.h",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.EmitterDelta.cs",
+        "Tests/EmitterDeltaFixtures.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEmitterDeltaTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEmitterDeltaVerification.cs",
+        "Runtime/Integrations/Godot/Tests/gpu_emitter_delta_smoke.gd"
+      ],
+      "dependsOn": ["gpu-particles", "cpu-particles"],
+      "tests": {
+        "dotnet": ["--emitter-delta"],
+        "ctest": ["liberafx_gpu_contract_parity_tests"],
+        "unreal": ["Libera.Runtime.GpuEmitterDelta"],
+        "godot": ["gpu_emitter_delta_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuEmitterDeltaVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--emitter-delta"],
+        "ctest": ["liberafx_gpu_contract_parity_tests"],
+        "unreal": ["Libera.Runtime.GpuEmitterDelta"],
+        "godot": ["gpu_emitter_delta_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuEmitterDeltaVerification.Run"]
+      }
+    },
+    {
       "id": "particle-goal",
       "title": "Particle Goal",
       "group": "particles",
@@ -4020,6 +4049,7 @@
     {"kind": "dotnet", "name": "--topology-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--unity-gpu-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--world-field-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--emitter-delta-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
     {"kind": "dotnet", "name": "--past-assets-freeze", "reason": "fixture writer (freezes new past assets)"},
