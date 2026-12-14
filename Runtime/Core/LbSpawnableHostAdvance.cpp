@@ -292,6 +292,7 @@ auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
 }
 
 auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
+  impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
   return impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
                                                 : advanceStepImpl(at, delta, effectWorld);
 }

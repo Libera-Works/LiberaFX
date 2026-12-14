@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "typeId": "1e309707-1fa0-4d38-aed9-42d000000002",
+  "namespace": "LiberaFx",
+  "name": "SignalValueType",
+  "values": [
+    { "value": 0, "name": "None", "displayNameKey": "Editor.Option.SignalValueNone" },
+    { "value": 1, "name": "Float", "displayNameKey": "Editor.Option.PropertyFloat" },
+    { "value": 2, "name": "Vector2", "displayNameKey": "Editor.Option.PropertyVector2" },
+    { "value": 3, "name": "Vector3", "displayNameKey": "Editor.Option.PropertyVector3" },
+    { "value": 4, "name": "Vector4", "displayNameKey": "Editor.Option.PropertyVector4" },
+    { "value": 5, "name": "Color", "displayNameKey": "Editor.Option.PropertyColor" },
+    { "value": 6, "name": "Matrix", "displayNameKey": "Editor.Option.PropertyMatrix" },
+    { "value": 7, "name": "WorldPosition", "displayNameKey": "Editor.Option.PropertyWorldPosition" }
+  ]
+}

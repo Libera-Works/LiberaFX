@@ -33,6 +33,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_configure(LiberaInstance instanc
       item.width = port.width;
       item.isColor = port.isColor != 0;
       item.isWorld = port.isWorld != 0;
+      item.signalValue = port.signalValue != 0;
       item.nodeCount = port.nodeCount;
       converted.push_back(item);
     }
@@ -120,6 +121,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_update(LiberaInstance instance, 
 }
 LiberaResult LIBERA_INTEROP_CALL libera_game_io_fire_signal(LiberaInstance instance, const char *name, double time,
                                                          uint32_t instructionBudget) {
+  return libera_game_io_fire_signal_value(instance, name, nullptr, 0, time, instructionBudget);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_game_io_fire_signal_value(LiberaInstance instance, const char *name,
+                                                               const double *values, uint32_t width, double time,
+                                                               uint32_t instructionBudget) {
   return guarded([&]() -> LiberaResult {
     auto native = findInstance(instance);
     if (!native)
@@ -138,7 +144,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_fire_signal(LiberaInstance insta
         return toLiberaResult(status);
       }
     }
-    return toLiberaResult(native->gameIo->fireSignal(name, time, instructionBudget));
+    return toLiberaResult(native->gameIo->fireSignal(name, values, width, time, instructionBudget));
   });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_game_io_publish_properties(LiberaInstance instance) {

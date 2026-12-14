@@ -459,5 +459,8 @@
   "Editor.MissingAsset.ReassignHint": "このパラメーターだけ、別のアセットを選び直します。",
   "Editor.MissingAsset.ReassignAllHint": "エフェクト全体（子グラフと Spawnable Group を含む）で、このパスを使っている箇所をすべて別のアセットに置き換えます（元に戻すは 1 回）。",
   "Editor.MissingAsset.ReassignHistory": "アセットを割り当て直す",
-  "Editor.MissingAsset.Reassigned": "{0} を {1} に割り当て直しました（{2} 個の値）。"
+  "Editor.MissingAsset.Reassigned": "{0} を {1} に割り当て直しました（{2} 個の値）。",
+  "Editor.Option.SignalValueNone": "なし",
+  "Editor.Parameter.SignalValueType": "値の型",
+  "Editor.Parameter.PreviewValue": "プレビューの値"
 }

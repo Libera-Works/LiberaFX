@@ -18,6 +18,7 @@ struct Port final {
     std::uint8_t width = 0;
     bool isColor = false;
     bool isWorld = false;
+    bool signalValue = false;
     std::uint8_t nodeCount = 1;
     std::array<ParameterHandle, 16> parameters{};
     std::array<ValueHandle, 4> values{};
@@ -100,7 +101,7 @@ struct NamedIo::Impl final {
         }
         for (auto& port : ports)
         {
-            if (port.kind == kind && port.name.size() == length &&
+            if (port.kind == kind && !port.signalValue && port.name.size() == length &&
                 std::memcmp(port.name.data(), name, length) == 0)
             {
                 return &port;
@@ -109,26 +110,38 @@ struct NamedIo::Impl final {
         return nullptr;
     }
 
-    void append(std::size_t index, const double* values) noexcept
+    // #196: the value port of the signal at index, or null.
+    auto signalValueOf(std::size_t index) noexcept -> named_io_detail::Port*
+    {
+        return index + 1 < ports.size() && ports[index + 1].signalValue ? &ports[index + 1] : nullptr;
+    }
+
+    // values: the event's values in the layout of valuePort (the port itself when null). A signal event with a
+    // value port carries that port's width, colour flag and values (#196).
+    void append(std::size_t index, const double* values,
+                const named_io_detail::Port* valuePort = nullptr) noexcept
     {
         const auto& port = ports[index];
+        const auto& layout = valuePort ? *valuePort : port;
         auto& event = events[(head + count) % events.size()];
         event = {};
         event.identity = identity;
         event.portIndex = static_cast<std::uint32_t>(index);
         event.kind = port.kind;
-        event.width = port.width;
-        event.isColor = port.isColor;
+        event.width = layout.width;
+        event.isColor = layout.isColor;
         if (values)
         {
-            for (auto lane = 0u; lane < port.width; ++lane)
+            for (auto lane = 0u; lane < layout.width; ++lane)
             {
                 event.values[lane] = values[lane];
             }
-            if (port.isWorld) named_io_detail::shiftWorld(event.values, port.width, origin.data(), 1.0);
+            if (layout.isWorld) named_io_detail::shiftWorld(event.values, layout.width, origin.data(), 1.0);
         }
         ++count;
     }
+    auto writeSignalValue(named_io_detail::Port& valuePort, const double* values,
+                          std::size_t width) noexcept -> Result;
 
     auto addPort(const NamedIoPort& source) -> Result;
     auto setParameters(const ParameterHandle* parameters, const double* values,

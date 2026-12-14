@@ -25,6 +25,18 @@ auto NamedIo::observeSignal(void* context, const std::uint8_t nodeId[16]) noexce
         {
             return Result::QueueRejected;
         }
+        // #196: an output signal with a value carries the value its Value pin has now.
+        if (const auto* value = impl.signalValueOf(index))
+        {
+            auto values = std::array<double, 16>{};
+            const auto result = impl.readOutputValues(*value, values);
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+            impl.append(index, values.data(), value);
+            break;
+        }
         impl.append(index, nullptr);
         break;
     }
@@ -47,6 +59,17 @@ auto NamedIo::emitSignal(const char* name) noexcept -> Result
         return Result::QueueRejected;
     }
     auto index = static_cast<std::size_t>(port - impl_->ports.data());
+    if (const auto* value = impl_->signalValueOf(index))
+    {
+        auto values = std::array<double, 16>{};
+        const auto result = impl_->readOutputValues(*value, values);
+        if (result != Result::Ok)
+        {
+            return result;
+        }
+        impl_->append(index, values.data(), value);
+        return Result::Ok;
+    }
     impl_->append(index, nullptr);
     return Result::Ok;
 }

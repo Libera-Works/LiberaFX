@@ -23,6 +23,10 @@ struct NamedIoPort final {
     std::uint8_t nodeCount = 0;
     // #144 stage 5: a World Position or a world transform; see NamedIo::setOrigin.
     bool isWorld = false;
+    // #196: the value of the signal port right before this one, with the same name (an Input Property after an
+    // Input Signal, an Output Property after an Output Signal). Not a property for the game: setProperty and the
+    // property events skip it; fireSignal with values writes it, and output signal events carry it.
+    bool signalValue = false;
 };
 
 struct NamedIoIdentity final {
@@ -79,6 +83,16 @@ public:
                          Lifetime& lifetime) noexcept;
     Result update(double time) noexcept;
     Result fireSignal(const char* name, double time, std::size_t instructionBudget) noexcept;
+    // #196: fires a signal that carries a value. width must be the value port's (0 with values null for a signal
+    // without one). The value is written first, so the work the signal starts reads this firing's value.
+    Result fireSignal(const char* name, const double* values, std::size_t width, double time,
+                      std::size_t instructionBudget) noexcept;
+    // #196: writes a valued signal's value (relative to the origin for World ports) without firing: for hosts that
+    // dispatch the signal themselves. InvalidValueType when the signal has no value or width differs.
+    Result setSignalValue(const char* name, const double* values, std::size_t width) noexcept;
+    // #196: the checks fireSignal makes before it runs anything (name, value count, finite values), so a host can
+    // reject a bad call without treating it as a failure of the effect.
+    Result checkSignal(const char* name, const double* values, std::size_t width) const noexcept;
     Result fireLifecycleSignal(const SignalHandle& signal, double time, std::size_t instructionBudget) noexcept;
     Result fireDeferredSignal(double time, std::size_t instructionBudget) noexcept;
     // Intended for a compiled output-signal callback. Only queues a record.

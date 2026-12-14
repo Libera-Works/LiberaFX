@@ -459,5 +459,8 @@
   "Editor.MissingAsset.ReassignHint": "Pick another asset for this parameter only.",
   "Editor.MissingAsset.ReassignAllHint": "Pick another asset for every use of this path in the effect, child graphs and Spawnable Groups included (one undo step).",
   "Editor.MissingAsset.ReassignHistory": "Reassign asset",
-  "Editor.MissingAsset.Reassigned": "Reassigned {0} to {1} ({2} value(s))."
+  "Editor.MissingAsset.Reassigned": "Reassigned {0} to {1} ({2} value(s)).",
+  "Editor.Option.SignalValueNone": "None",
+  "Editor.Parameter.SignalValueType": "Value Type",
+  "Editor.Parameter.PreviewValue": "Preview Value"
 }

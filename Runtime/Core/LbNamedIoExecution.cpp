@@ -135,6 +135,12 @@ auto NamedIo::update(double time) noexcept -> Result
 auto NamedIo::fireSignal(const char* name, double time,
                          std::size_t instructionBudget) noexcept -> Result
 {
+    return fireSignal(name, nullptr, 0, time, instructionBudget);
+}
+
+auto NamedIo::fireSignal(const char* name, const double* values, std::size_t width, double time,
+                         std::size_t instructionBudget) noexcept -> Result
+{
     if (impl_->executing)
     {
         return Result::Busy;
@@ -147,6 +153,20 @@ auto NamedIo::fireSignal(const char* name, double time,
     if (!port)
     {
         return Result::NodeNotFound;
+    }
+    // #196: a valued signal needs exactly its value; a signal without one takes none.
+    auto value = impl_->signalValueOf(static_cast<std::size_t>(port - impl_->ports.data()));
+    if (value)
+    {
+        auto status = impl_->writeSignalValue(*value, values, width);
+        if (status != Result::Ok)
+        {
+            return status;
+        }
+    }
+    else if (values || width)
+    {
+        return Result::InvalidValueType;
     }
     auto scope = named_io_detail::ExecutionScope{impl_->executing};
     auto dispatch = named_io_detail::ExecutionScope{impl_->dispatching};

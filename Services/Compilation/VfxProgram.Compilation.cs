@@ -83,7 +83,7 @@ public sealed partial class VfxProgram
         if (lowerGpuEmission) graph = ParticleEmissionLowering.Lower(graph, gpu: true);
         graph = TemporalValueSchema.Lower(graph);
         var lifeNodeId = graph.Nodes.SingleOrDefault(node => node.Kind.Value == "LifeTime")?.Id;
-        var (loweredGameIo, gameIoPorts) = GameIoSchema.Lower(graph);
+        var (loweredGameIo, gameIoPorts) = GameIoSchema.Lower(graph, options?.UsePreviewSignalValues == true);
         var (loweredPostProcess, postProcessPorts) = PostProcessLowering.Lower(loweredGameIo);
         loweredGameIo = loweredPostProcess;
         gameIoPorts = [.. gameIoPorts, .. postProcessPorts];

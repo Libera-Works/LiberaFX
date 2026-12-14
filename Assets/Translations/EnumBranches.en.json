@@ -21,5 +21,6 @@
   "EnumBranches.Type.e9778c40-209b-4ce8-918d-35c000000011": "Compare Mode",
   "EnumBranches.Type.e9778c40-209b-4ce8-918d-35c000000012": "Signal AND Mode",
   "EnumBranches.Type.e9778c40-209b-4ce8-918d-35c000000013": "Signal To Number Mode",
-  "EnumBranches.Type.c06d13eb-4717-411e-ae92-92ea8ee57b65": "Spawn Input Mode"
+  "EnumBranches.Type.c06d13eb-4717-411e-ae92-92ea8ee57b65": "Spawn Input Mode",
+  "EnumBranches.Type.1e309707-1fa0-4d38-aed9-42d000000002": "Signal value type"
 }

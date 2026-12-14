@@ -9,6 +9,8 @@ namespace LiberaFx.Services.Compilation;
 public sealed record VfxCompileOptions
 {
     public bool IncludePreviewDebugDraw { get; init; }
+    // #196: valued Input Signals start at their Preview Value (the editor preview's Preview Signal keys).
+    public bool UsePreviewSignalValues { get; init; }
     public bool OptimizeCpuParticleKernels { get; init; } = true;
     public IReadOnlySet<Guid>? HiddenPreviewNodeIds { get; init; }
     // World Field (#82 W2): the document's World Field graph, read before layers are stripped.

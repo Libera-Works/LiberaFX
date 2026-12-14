@@ -63,6 +63,136 @@ void verifyRootMatrix(const std::filesystem::path& folder)
         require(event.values[index] == (index < 12 ? local[index] : (index == 15 ? 1.0 : 0.0)),
             "Root Matrix output lost a runtime row.");
 }
+// #196 (docs/design/signal-values.md): each firing carries its own value, in call order.
+auto signalEvents(Host& host, const char* name) -> std::vector<LiberaGameIoEvent>
+{
+    auto result = std::vector<LiberaGameIoEvent>{};
+    auto event = LiberaGameIoEvent{};
+    auto has = std::uint32_t{};
+    while (libera_spawnable_host_next_game_io_event(host.value, &event, &has) == LIBERA_OK && has) {
+        auto text = std::array<std::uint8_t, 128>{};
+        auto size = std::uint64_t{};
+        const auto named = event.instanceId == 0
+            ? libera_spawnable_host_copy_game_io_port_name(host.value, event.portIndex, text.data(), text.size(), &size)
+            : libera_spawnable_host_copy_instance_game_io_port_name(host.value, event.containerId, event.portIndex,
+                  text.data(), text.size(), &size);
+        if (named == LIBERA_OK && event.kind == 3 &&
+            std::string(reinterpret_cast<const char*>(text.data()), size) == name)
+            result.push_back(event);
+    }
+    return result;
+}
+auto spawned(Host& host) -> std::vector<LiberaGeneratorInstance>
+{
+    auto result = std::vector<LiberaGeneratorInstance>{};
+    auto event = LiberaSpawnableHostEvent{};
+    auto has = std::uint32_t{};
+    while (libera_spawnable_host_next_event(host.value, &event, &has) == LIBERA_OK && has)
+        if (event.kind == 1) result.push_back(event.instanceId);
+    return result;
+}
+void verifySignalValues(const std::filesystem::path& folder)
+{
+    const auto bytes = read(folder / "SignalValueGameIo.lfxp");
+    const auto container = read(folder / "SignalValueGameIo.container");
+    require(container.size() == 16, "Invalid signal value container identity.");
+    auto host = Host(bytes);
+    require(libera_spawnable_host_advance(host.value, 0, 0) == LIBERA_OK, "Signal value: initial advance failed.");
+    const auto first = std::array<double, 3>{1, 2, 3};
+    const auto second = std::array<double, 3>{4, 5, 6};
+    require(libera_spawnable_host_fire_game_signal_value(host.value, "hit", LIBERA_SIGNAL_VALUE_NUMERIC,
+                first.data(), 3) == LIBERA_OK &&
+            libera_spawnable_host_fire_game_signal_value(host.value, "hit", LIBERA_SIGNAL_VALUE_NUMERIC,
+                second.data(), 3) == LIBERA_OK, "Two valued firings in one frame failed.");
+    const auto instances = spawned(host);
+    require(instances.size() == 2, "Each valued firing must spawn once.");
+    require(libera_spawnable_host_advance(host.value, 1.0 / 60, 1.0 / 60) == LIBERA_OK, "Signal value advance failed.");
+    const auto at = [&](LiberaGeneratorInstance instance) {
+        auto generation = std::uint64_t{};
+        auto values = std::array<double, 16>{};
+        auto width = std::uint32_t{};
+        require(libera_spawnable_host_instance_target(host.value, container.data(), instance, &generation) == LIBERA_OK &&
+                libera_spawnable_host_get_instance_property(host.value, generation, container.data(), instance, "at",
+                    values.data(), &width) == LIBERA_OK && width == 3, "Cannot read a spawned instance's value.");
+        return std::array<double, 3>{values[0], values[1], values[2]};
+    };
+    require(at(instances[0]) == first && at(instances[1]) == second,
+        "Two firings in one frame must each give their own value to the Spawn Input.");
+
+    const auto a = 1.5;
+    const auto b = 2.5;
+    require(libera_spawnable_host_fire_game_signal_value(host.value, "ping", LIBERA_SIGNAL_VALUE_NUMERIC, &a, 1) ==
+                LIBERA_OK &&
+            libera_spawnable_host_fire_game_signal_value(host.value, "ping", LIBERA_SIGNAL_VALUE_NUMERIC, &b, 1) ==
+                LIBERA_OK, "Valued ping failed.");
+    const auto pongs = signalEvents(host, "pong");
+    require(pongs.size() == 2 && pongs[0].width == 1 && pongs[0].values[0] == a && pongs[1].values[0] == b,
+        "An Output Signal must carry each firing's value, in order.");
+
+    // Type and count validation: nothing runs.
+    const auto pair = std::array<double, 2>{1, 2};
+    const auto nan = std::nan("");
+    require(libera_spawnable_host_fire_game_signal(host.value, "hit") == LIBERA_INVALID_VALUE_TYPE &&
+            libera_spawnable_host_fire_game_signal_value(host.value, "hit", LIBERA_SIGNAL_VALUE_NUMERIC, pair.data(),
+                2) == LIBERA_INVALID_VALUE_TYPE &&
+            libera_spawnable_host_fire_game_signal_value(host.value, "plain", LIBERA_SIGNAL_VALUE_NUMERIC, &a, 1) ==
+                LIBERA_INVALID_VALUE_TYPE &&
+            libera_spawnable_host_fire_game_signal_value(host.value, "ping", LIBERA_SIGNAL_VALUE_NUMERIC, &nan, 1) ==
+                LIBERA_NON_FINITE &&
+            libera_spawnable_host_fire_game_signal(host.value, "plain") == LIBERA_OK &&
+            libera_spawnable_host_set_game_property(host.value, "ping", &a, 1) == LIBERA_NODE_NOT_FOUND,
+        "A valued signal must take exactly its value and a plain one none; the value is not a property.");
+    require(spawned(host).empty() && signalEvents(host, "pong").empty(), "A rejected firing must run nothing.");
+
+    // Instance signals with a value: each instance answers with its own value.
+    auto generation = std::uint64_t{};
+    require(libera_spawnable_host_instance_target(host.value, container.data(), instances[0], &generation) == LIBERA_OK,
+        "Cannot target the instance.");
+    const auto seven = 7.0;
+    const auto eight = 8.0;
+    require(libera_spawnable_host_fire_instance_signal_value(host.value, generation, container.data(), instances[0],
+                "kick", LIBERA_SIGNAL_VALUE_NUMERIC, &seven, 1) == LIBERA_OK &&
+            libera_spawnable_host_fire_instance_signal_value(host.value, generation, container.data(), instances[1],
+                "kick", LIBERA_SIGNAL_VALUE_NUMERIC, &eight, 1) == LIBERA_OK &&
+            libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(), instances[0],
+                "kick") == LIBERA_INVALID_VALUE_TYPE, "Instance signal with a value failed.");
+    const auto kicked = signalEvents(host, "kicked");
+    require(kicked.size() == 2 && kicked[0].instanceId == instances[0] && kicked[0].width == 1 &&
+            kicked[0].values[0] == seven && kicked[1].instanceId == instances[1] && kicked[1].values[0] == eight,
+        "An Instance Output Signal must carry its own firing's value.");
+
+    // The per-frame cap counts valued firings between advances (Limits).
+    auto accepted = 0u;
+    while (accepted < 1000 &&
+           libera_spawnable_host_fire_game_signal_value(host.value, "count", LIBERA_SIGNAL_VALUE_NUMERIC, &a, 1) ==
+               LIBERA_OK)
+        ++accepted;
+    require(accepted + 4 == 256, "Valued firings must stop at 256 per frame (4 were fired already).");
+    require(libera_spawnable_host_advance(host.value, 2.0 / 60, 1.0 / 60) == LIBERA_OK &&
+            libera_spawnable_host_fire_game_signal_value(host.value, "count", LIBERA_SIGNAL_VALUE_NUMERIC, &a, 1) ==
+                LIBERA_OK, "The cap must reset at the next advance.");
+
+    // Unreal-style host coordinates (Z up, X forward, centimetres) convert once, like a spatial property.
+    auto unreal = Host(bytes);
+    const auto basis = LiberaCoordinateBasis{2, 3, 1, 100};
+    require(libera_spawnable_host_set_coordinate_basis(unreal.value, &basis) == LIBERA_OK &&
+            libera_spawnable_host_advance(unreal.value, 0, 0) == LIBERA_OK, "Unreal basis setup failed.");
+    const auto cm = std::array<double, 3>{100, 200, 300};
+    require(libera_spawnable_host_fire_game_signal_value(unreal.value, "hit", 0, cm.data(), 3) == LIBERA_OK,
+        "Unreal position firing failed.");
+    const auto converted = spawned(unreal);
+    require(converted.size() == 1 && libera_spawnable_host_advance(unreal.value, 1.0 / 60, 1.0 / 60) == LIBERA_OK,
+        "Unreal firing did not spawn.");
+    auto unrealGeneration = std::uint64_t{};
+    auto values = std::array<double, 16>{};
+    auto width = std::uint32_t{};
+    require(libera_spawnable_host_instance_target(unreal.value, container.data(), converted[0], &unrealGeneration) ==
+                LIBERA_OK &&
+            libera_spawnable_host_get_instance_property(unreal.value, unrealGeneration, container.data(), converted[0],
+                "at", values.data(), &width) == LIBERA_OK &&
+            values[0] == 2 && values[1] == 3 && values[2] == 1,
+        "An Unreal position in cm must arrive as metres on the effect axes.");
+}
 }
 
 auto main() -> int
@@ -71,6 +201,7 @@ auto main() -> int
     if (!folder || !*folder) return 77;
     try {
         verifyRootMatrix(folder);
+        verifySignalValues(folder);
         const auto bytes = read(std::filesystem::path(folder) / "InstanceGameIo.lfxp");
         const auto container = read(std::filesystem::path(folder) / "InstanceGameIo.container");
         require(container.size() == 16, "Invalid instance container identity.");

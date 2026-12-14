@@ -23,10 +23,20 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
         return Result::InvalidArgument;
     }
     auto name = std::string(source.name, length);
+    // #196: a signal value follows its signal (Input Property after Input Signal, Output Property after Output
+    // Signal) with the same name.
+    if (source.signalValue &&
+        (ports.empty() || ports.back().name != name || ports.back().signalValue ||
+         (source.kind == NamedIoKind::InputProperty ? ports.back().kind != NamedIoKind::InputSignal
+          : source.kind == NamedIoKind::OutputProperty ? ports.back().kind != NamedIoKind::OutputSignal : true)))
+    {
+        return Result::InvalidArgument;
+    }
     for (const auto& existing : ports)
     {
         if (existing.name == name && existing.kind != NamedIoKind::OwnerMatrix &&
-            source.kind != NamedIoKind::OwnerMatrix && source.kind != NamedIoKind::PostProcess)
+            source.kind != NamedIoKind::OwnerMatrix && source.kind != NamedIoKind::PostProcess &&
+            !(source.signalValue && &existing == &ports.back()))
         {
             return Result::InvalidArgument;
         }
@@ -66,6 +76,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     port.width = source.width;
     port.isColor = source.isColor;
     port.isWorld = source.isWorld;
+    port.signalValue = source.signalValue;
     port.nodeCount = static_cast<std::uint8_t>(nodeCount);
 
     auto status = Result::Ok;
@@ -90,6 +101,15 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
                     status = instance.setUnconnectedParameter(port.nodeIds[row].data(), 0,
                         static_cast<std::uint8_t>(lane), current);
                 }
+                if (status != Result::Ok)
+                {
+                    return status;
+                }
+            }
+            // #196: a signal's value is also written straight into the node's evaluated value at each firing.
+            if (port.signalValue)
+            {
+                status = instance.bindValue(port.nodeIds[row].data(), port.values[row]);
                 if (status != Result::Ok)
                 {
                     return status;
@@ -151,7 +171,7 @@ auto NamedIo::create(Instance& instance, const NamedIoPort* ports, std::size_t c
         auto ownerMatrixCount = std::size_t{};
         for (const auto& port : impl->ports)
         {
-            if (port.kind == NamedIoKind::OutputProperty)
+            if (port.kind == NamedIoKind::OutputProperty && !port.signalValue)
             {
                 ++outputCount;
             }
@@ -198,9 +218,11 @@ auto NamedIo::resetBindings() noexcept -> Result
         const auto width=port.width==16 ? 4u : port.width;
         auto status=Result::Ok;
         if (port.kind==NamedIoKind::InputProperty || port.kind==NamedIoKind::OwnerMatrix) {
-            for (auto row=0u;row<port.nodeCount && status==Result::Ok;++row)
+            for (auto row=0u;row<port.nodeCount && status==Result::Ok;++row) {
                 for (auto lane=0u;lane<width && status==Result::Ok;++lane)
                     status=value.instance.bindParameter(port.nodeIds[row].data(),0,static_cast<std::uint8_t>(lane),port.parameters[row*width+lane]);
+                if (status==Result::Ok && port.signalValue) status=value.instance.bindValue(port.nodeIds[row].data(),port.values[row]);
+            }
         } else if (port.kind==NamedIoKind::OutputProperty || port.kind==NamedIoKind::PostProcess) {
             for (auto row=0u;row<port.nodeCount && status==Result::Ok;++row)
                 status=value.instance.bindValue(port.nodeIds[row].data(),port.values[row]);

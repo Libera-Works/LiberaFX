@@ -188,6 +188,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = GroupExposedItems.Materialize(graph);
         VfxProgram.ValidateForCompilation(graph);
         graph = SignalTimelineLowering.Lower(graph, includePreviewSignalKeys);
+        // #196: the preview's Preview Signal keys bypass a valued Input Signal; its value starts at its Preview Value.
+        if (includePreviewSignalKeys)
+            options = (options ?? VfxCompileOptions.Distribution) with { UsePreviewSignalValues = true };
         VfxProgram.ValidateForCompilation(graph);
         GraphTypeDiagnostics.Validate(graph);
         graph = CpuParticleCompilation.LowerEmitters(graph);

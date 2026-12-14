@@ -156,12 +156,21 @@ public:
     FixedStepInfo fixedStepInfo() const noexcept;
     Result dispatchSignal(const std::uint8_t nodeId[16]);
     Result fireGameSignal(const char* name);
+    // #196: fires an Input Signal that carries a value (width = its type's: 1, 2, 3, 4 or 16), in effect
+    // coordinates. The value is written first, so what the signal starts reads this firing's value. A valued
+    // signal fired without a value, or a value for a signal without one, is InvalidValueType.
+    Result fireGameSignal(const char* name, const double* values, std::size_t width);
+    // #196: the same with an engine value converted once by the coordinate basis (as setGameSpatialProperty).
+    Result fireGameSpatialSignal(const char* name, SpatialValueKind kind, const double* values, std::size_t width);
     Result setGameProperty(const char* name, const double* values, std::size_t width);
     Result setInstanceProperty(const SpawnableDebugTarget& target, const char* name,
                                const double* values, std::size_t width);
     Result instanceProperty(const SpawnableDebugTarget& target, const char* name,
                             double values[16], std::uint8_t& width);
     Result fireInstanceSignal(const SpawnableDebugTarget& target, const char* name);
+    // #196: an Instance Input Signal with a value (effect coordinates; spatialKind < 0 means no conversion).
+    Result fireInstanceSignal(const SpawnableDebugTarget& target, const char* name, const double* values,
+                              std::size_t width, int spatialKind = -1);
     Result instancePortName(const std::uint8_t containerId[16], std::size_t index,
                             const char*& name) const noexcept;
     // The owner's world transform in host coordinates (double): a 3x4 (width 12) or a 4x4 whose row 3 is
@@ -538,6 +547,7 @@ private:
     Result dispatchSignalImpl(const std::uint8_t nodeId[16]);
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);
     Result setGamePropertyImpl(const char* name, const double* values, std::size_t width);
+    Result fireGameSignalImpl(const char* name, const double* values, std::size_t width);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);
     Result prepareForPoolReuse() noexcept;
     Result resetForPoolReuse() noexcept;

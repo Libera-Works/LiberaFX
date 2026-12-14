@@ -328,6 +328,9 @@ struct SpawnableHost::Impl final {
   // Local Fields (#120): captureWorldFields' scratch, reserved by preparePoolStorage so a frame does not allocate.
   // Owners are (scopeTag, instance) sorted by tag; scope times hold one scope's age chain.
   static constexpr std::size_t kLbMaxScopeDepth = 64;
+  // #196: valued signal firings (root and instance) accepted between two advances (docs/site/limits-and-costs.md).
+  static constexpr std::uint32_t kLbMaxValuedSignalFiringsPerFrame = 256;
+  std::uint32_t valuedSignalFirings = 0;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
   mutable std::vector<double> captureScopeTimes;
   CpuParticleWorld::FieldTruncations retiredTruncations{};
@@ -660,8 +663,9 @@ struct SpawnableHost::Impl final {
     return false;
   }
 
+  // A game-facing port (signal values excluded). With value, a signal's value port, if any (#196).
   auto findPort(TemplateState &state, const char *name, NamedIoKind kind,
-                ProgramGameIoPort &out) const noexcept -> bool {
+                ProgramGameIoPort &out, ProgramGameIoPort *value = nullptr) const noexcept -> bool {
     if (!name) {
       return false;
     }
@@ -675,15 +679,24 @@ struct SpawnableHost::Impl final {
     for (auto index = std::size_t{}; index < state.program.gameIoPortCount();
          ++index) {
       auto port = ProgramGameIoPort{};
-      if (state.program.gameIoPort(index, port) &&
+      if (state.program.gameIoPort(index, port) && !port.signalValue &&
           port.kind == static_cast<std::uint8_t>(kind) &&
           std::strcmp(port.name, name) == 0) {
         out = port;
+        if (value) {
+          auto next = ProgramGameIoPort{};
+          *value = state.program.gameIoPort(index + 1, next) && next.signalValue
+                       ? next : ProgramGameIoPort{};
+        }
         return true;
       }
     }
     return false;
   }
+
+  // #196: the value of a child output signal (absolute for a World value); left empty when the instance is gone.
+  void readChildSignalValue(TemplateState &state, GeneratorInstanceId instanceId, const ProgramGameIoPort &value,
+                            NamedIoEvent &event) noexcept;
 
   void discardChildGameEvents(const SpawnableScope &scope) noexcept {
     auto retained = std::size_t{};

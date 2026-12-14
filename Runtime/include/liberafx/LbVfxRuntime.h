@@ -185,6 +185,8 @@ struct ProgramGameIoPort final {
     // #144 stage 5: a World Position (Float3) or a world transform (Matrix: the reserved camera and discontinuity
     // properties): Core subtracts the instance origin on input and adds it on output.
     std::uint8_t isWorld = 0;
+    // #196: the value of the signal port right before this one (same name).
+    std::uint8_t signalValue = 0;
 };
 
 // Immutable process-lifetime descriptors. IDs use Guid.TryWriteBytes(bigEndian: true).
@@ -353,6 +355,10 @@ public:
     Result parameter(const ParameterHandle& handle, double& out) const noexcept;
     Result setParameter(const ParameterHandle& handle, double value) noexcept;
     Result setParameterInt32(const ParameterHandle& handle, std::int32_t value) noexcept;
+    // #196: writes a node's evaluated value now, between evaluations (handle.componentCount finite float lanes), and
+    // refreshes the pure nodes that read it, so signal work dispatched before the next evaluation reads it (a Game
+    // I/O signal's value). Busy while running.
+    Result overrideValue(const ValueHandle& handle, const double* values) noexcept;
     // Set before each evaluation. Values are supplied by the effect host;
     // frameDelta is the game's frame delta, not an internal scheduler substep.
     Result setTimeContext(double effectTime, double frameDelta) noexcept;

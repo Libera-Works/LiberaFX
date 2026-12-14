@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "LbNamedIoInternal.h"
 #include "liberafx/LbTicks.h"
 #include <algorithm>
 #include <cmath>
@@ -798,6 +799,11 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           event.identity.instanceId = signal.instanceId;
           event.portIndex = static_cast<std::uint32_t>(index);
           event.kind = NamedIoKind::OutputSignal;
+          // #196: an Instance Output Signal with a value carries what its Value pin had in the latest evaluation.
+          auto value = ProgramGameIoPort{};
+          if (state.program.gameIoPort(index + 1, value) && value.signalValue) {
+            readChildSignalValue(state, signal.instanceId, value, event);
+          }
           break;
         }
         result = appendEvent(SpawnableHostEventKind::Signal, signal.containerId,
@@ -831,5 +837,23 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
     }
   }
   return fail(Result::InstructionBudgetExceeded);
+}
+
+void SpawnableHost::Impl::readChildSignalValue(TemplateState &state, GeneratorInstanceId instanceId,
+                                               const ProgramGameIoPort &value, NamedIoEvent &event) noexcept {
+  auto lanes = std::array<double, 16>{};
+  const auto rows = value.width == 16 ? 4u : 1u;
+  for (auto row = 0u; row < rows; ++row) {
+    auto rowWidth = std::uint8_t{};
+    const auto *id = row ? value.additionalNodeIds[row - 1] : value.nodeId;
+    if (state.pool->value(instanceId, id, lanes.data() + row * 4, rowWidth) != Result::Ok ||
+        rowWidth != (value.width == 16 ? 4 : value.width)) {
+      return;
+    }
+  }
+  if (value.isWorld) named_io_detail::shiftWorld(lanes.data(), value.width, origin.data(), 1.0);
+  std::copy_n(lanes.data(), value.width, event.values);
+  event.width = value.width;
+  event.isColor = value.isColor != 0;
 }
 } // namespace liberafx

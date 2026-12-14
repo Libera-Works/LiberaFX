@@ -99,7 +99,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     auto pending = std::size_t{};
     for (const auto& port : ports)
     {
-        if (port.kind != NamedIoKind::OutputProperty)
+        if (port.kind != NamedIoKind::OutputProperty || port.signalValue)
         {
             continue;
         }
@@ -121,7 +121,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     for (auto index = std::size_t{}; index < ports.size(); ++index)
     {
         auto& port = ports[index];
-        if (port.kind != NamedIoKind::OutputProperty)
+        if (port.kind != NamedIoKind::OutputProperty || port.signalValue)
         {
             continue;
         }
@@ -171,6 +171,77 @@ auto NamedIo::setProperty(const char* name, const double* values, std::size_t wi
         return impl_->setParameters(port->parameters.data(), relative.data(), width);
     }
     return impl_->setParameters(port->parameters.data(), values, width);
+}
+
+// #196: the firing's value goes to the parameters (it stays the value until the next firing) and straight into the
+// node's evaluated value, so what the signal starts now (a Spawn Input capture, an output signal) reads it.
+auto NamedIo::Impl::writeSignalValue(named_io_detail::Port& port, const double* values,
+                                     std::size_t width) noexcept -> Result
+{
+    if (!values || width != port.width)
+    {
+        return Result::InvalidValueType;
+    }
+    for (auto lane = std::size_t{}; lane < width; ++lane)
+    {
+        if (!std::isfinite(values[lane]))
+        {
+            return Result::NonFinite;
+        }
+    }
+    auto relative = std::array<double, 16>{};
+    std::copy_n(values, width, relative.data());
+    if (port.isWorld) named_io_detail::shiftWorld(relative.data(), width, origin.data(), -1.0);
+    auto result = setParameters(port.parameters.data(), relative.data(), width);
+    const auto rowWidth = width == 16 ? 4u : static_cast<unsigned>(width);
+    for (auto row = 0u; row < port.nodeCount && result == Result::Ok; ++row)
+    {
+        result = instance.overrideValue(port.values[row], relative.data() + row * rowWidth);
+    }
+    return result;
+}
+
+auto NamedIo::setSignalValue(const char* name, const double* values, std::size_t width) noexcept -> Result
+{
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto signal = impl_->find(name, NamedIoKind::InputSignal);
+    if (!signal)
+    {
+        return Result::NodeNotFound;
+    }
+    auto value = impl_->signalValueOf(static_cast<std::size_t>(signal - impl_->ports.data()));
+    return value ? impl_->writeSignalValue(*value, values, width) : Result::InvalidValueType;
+}
+
+auto NamedIo::checkSignal(const char* name, const double* values, std::size_t width) const noexcept -> Result
+{
+    auto signal = impl_->find(name, NamedIoKind::InputSignal);
+    if (!signal)
+    {
+        return Result::NodeNotFound;
+    }
+    const auto index = static_cast<std::size_t>(signal - impl_->ports.data());
+    const auto* value = index + 1 < impl_->ports.size() && impl_->ports[index + 1].signalValue
+        ? &impl_->ports[index + 1] : nullptr;
+    if (!value)
+    {
+        return values || width ? Result::InvalidValueType : Result::Ok;
+    }
+    if (!values || width != value->width)
+    {
+        return Result::InvalidValueType;
+    }
+    for (auto lane = std::size_t{}; lane < width; ++lane)
+    {
+        if (!std::isfinite(values[lane]) || !std::isfinite(static_cast<float>(values[lane])))
+        {
+            return Result::NonFinite;
+        }
+    }
+    return Result::Ok;
 }
 
 auto NamedIo::setOrigin(const double origin[3]) noexcept -> Result

@@ -972,6 +972,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_update(
     LiberaInstance instance, double time);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_fire_signal(
     LiberaInstance instance, const char* name, double time, uint32_t instructionBudget);
+/* #196: fires an Input Signal that carries a value (width = its Value type's: 1, 2, 3, 4 or 16, effect
+   coordinates). The value is written first, so the work the signal starts reads this firing's value. A valued
+   signal needs its value and a signal without one takes none (LIBERA_INVALID_VALUE_TYPE otherwise). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_fire_signal_value(
+    LiberaInstance instance, const char* name, const double* values, uint32_t width, double time,
+    uint32_t instructionBudget);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_publish_properties(LiberaInstance instance);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_next_event(
     LiberaInstance instance, LiberaGameIoEvent* outEvent, uint32_t* hasEvent);
@@ -1005,6 +1011,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_dispat
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
     LiberaSpawnableHostHandle host, const char* name);
+/* #196: fires a valued Input Signal. kind is a spatial kind (0 position .. 5 transform, as
+   set_game_spatial_property: host coordinates, converted once by the coordinate basis) or
+   LIBERA_SIGNAL_VALUE_NUMERIC (the values as they are: effect coordinates, colours, scalars).
+   Two firings in one frame each keep their own value, in call order. */
+#define LIBERA_SIGNAL_VALUE_NUMERIC 0xFFFFFFFFu
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
+    LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
     LiberaSpawnableHostHandle host, const char* name, const double* values, uint32_t width);
 /* Instance ports are distinct from shared root Game I/O. Acquire generation
@@ -1026,6 +1039,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_in
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal(
     LiberaSpawnableHostHandle host, uint64_t generation, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, const char* name);
+/* #196: an Instance Input Signal with a value; kind as fire_game_signal_value. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_value(
+    LiberaSpawnableHostHandle host, uint64_t generation, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, const char* name, uint32_t kind, const double* values, uint32_t width);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_instance_game_io_port_name(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint32_t index,
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);

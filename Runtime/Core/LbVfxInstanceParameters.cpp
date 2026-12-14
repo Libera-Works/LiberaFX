@@ -132,6 +132,32 @@ auto Instance::value(const ValueHandle& handle, double out[4]) const noexcept ->
     return Result::Ok;
 }
 
+auto Instance::overrideValue(const ValueHandle& handle, const double* in) noexcept -> Result
+{
+    if (in == nullptr) return Result::InvalidArgument;
+    if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
+    if (program_ == nullptr || handle.programIdentity != program_ || handle.generation != generation_ ||
+        handle.programGeneration != program_->generation_ || handle.nodeIndex >= program_->nodeCount_ ||
+        handle.componentCount == 0 || handle.componentCount > 4)
+        return Result::InvalidHandle;
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, handle.nodeIndex);
+    if (node.kind == NodeKind::CustomSignal || node.valueCount == 0) return Result::InvalidHandle;
+    auto record = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue);
+    if (handle.componentCount != vmTypeWords(record.type) || record.type == kLbTypeInt32 ||
+        (record.offset & kLbConstantBit) != 0)
+        return Result::InvalidHandle;
+    auto words = values() + record.offset;
+    for (auto lane = 0u; lane < handle.componentCount; ++lane)
+    {
+        const auto word = static_cast<float>(in[lane]);
+        if (!std::isfinite(word)) return Result::NonFinite;
+        words[lane] = word;
+    }
+    // Pure nodes that read it (Value x 2 into a Spawn Input) see this value too, as after a Capture Signal Value.
+    (reinterpret_cast<std::uint8_t*>(work_) + program_->logicalDirtyOffset_)[handle.nodeIndex] = 1;
+    return refreshDirtyPure();
+}
+
 auto Instance::valueInt32(const ValueHandle& handle, std::int32_t& out) const noexcept -> Result
 {
     auto values = std::array<double, 4>{};

@@ -83,6 +83,7 @@ public static class GameIoCompilationTests
         VerifyOwnerMatrixAnywhere();
         VerifySpawnInputMatrixNested();
         VerifyInstancePorts();
+        VerifySignalValues();
         VerifyCurrentCamera();
 
         var duplicate = graph with
@@ -426,6 +427,71 @@ public static class GameIoCompilationTests
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "InstanceGameIo.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         File.WriteAllBytes(Path.Combine(folder, "InstanceGameIo.container"), spawnable.Id.ToByteArray(bigEndian: true));
+    }
+
+    // #196 (docs/design/signal-values.md): signals that carry a value per firing.
+    private static void VerifySignalValues()
+    {
+        var hit = Node(GraphNodeKind.InputSignal, ("name", "hit"), ("valueType", 3));
+        var ping = Node(GraphNodeKind.InputSignal, ("name", "ping"), ("valueType", 1));
+        var pong = Node(GraphNodeKind.OutputSignal, ("name", "pong"), ("valueType", 1));
+        var count = Node(GraphNodeKind.InputSignal, ("name", "count"), ("valueType", 1));
+        var plain = Node(GraphNodeKind.InputSignal, ("name", "plain"));
+        var at = Node(GraphNodeDefinition.All.Single(item => item.Kind.Value == "SpawnInputVector3"));
+        var atOutput = Node(new GraphNodeKind("InstanceOutputProperty"), ("name", "at"), ("valueType", 2));
+        var kick = Node(new GraphNodeKind("InstanceInputSignal"), ("name", "kick"), ("valueType", 1));
+        var kicked = Node(new GraphNodeKind("InstanceOutputSignal"), ("name", "kicked"), ("valueType", 1));
+        var child = new GraphSnapshot([at, atOutput, kick, kicked],
+            [new(at.Id, atOutput.Id, "value"), new(kick.Id, kicked.Id, "signal", "then"),
+             new(kick.Id, kicked.Id, "value", "value")]);
+        var spawnable = Node(GraphNodeKind.SpawnableGroup) with { ChildGraph = child };
+        var graph = new GraphSnapshot([hit, ping, pong, count, plain, spawnable],
+            [new(hit.Id, spawnable.Id, "spawn", "then"),
+             new(hit.Id, spawnable.Id, SpawnableGroupSchema.PortId(at.Id), "value"),
+             new(ping.Id, pong.Id, "signal", "then"), new(ping.Id, pong.Id, "value", "value")])
+            { AutoDestroyWhenIdle = false };
+
+        var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.InputSignal);
+        Require(GameIoSchema.Effective(definition, hit.Parameters).GetOutputPortType("value") == "FloatX3" &&
+                GameIoSchema.Effective(definition, plain.Parameters).OutputPorts.All(port => port.Id != "value") &&
+                GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.OutputSignal),
+                    pong.Parameters).GetInputPortType("value") == "Float",
+            "A signal's Value type must add a Value pin of that type, and None none.");
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        var shape = package.GameIoPorts.Select(port => (port.Name, port.Kind, port.Width, port.IsSignalValue)).ToArray();
+        Require(shape.SequenceEqual([
+                ("hit", GameIoPortKind.InputSignal, 0, false), ("hit", GameIoPortKind.InputProperty, 3, true),
+                ("ping", GameIoPortKind.InputSignal, 0, false), ("ping", GameIoPortKind.InputProperty, 1, true),
+                ("pong", GameIoPortKind.OutputSignal, 0, false), ("pong", GameIoPortKind.OutputProperty, 1, true),
+                ("count", GameIoPortKind.InputSignal, 0, false), ("count", GameIoPortKind.InputProperty, 1, true),
+                ("plain", GameIoPortKind.InputSignal, 0, false)]),
+            "Each valued signal must be followed by its value port with the same name: " + string.Join(", ", shape));
+        var binary = package.ParentBytecode;
+        var lfio = binary.AsSpan().IndexOf("LFIO"u8);
+        Require(lfio >= 0 && binary[lfio + 8 + 72 + "hit\0".Length + 66] == 4 && binary[lfio + 8 + 66] == 0,
+            "A signal value record must carry flag bit 2 and its signal none.");
+
+        var world = Node(GraphNodeKind.InputSignal, ("name", "place"), ("valueType", 7));
+        var worldPorts = VfxProgram.Compile(new GraphSnapshot([world], [])).GameIoPorts;
+        Require(worldPorts is [{ Kind: GameIoPortKind.InputSignal }, { IsWorld: true, Width: 3, IsSignalValue: true }],
+            "A World Position signal value must be a World port.");
+        var matrix = Node(GraphNodeKind.InputSignal, ("name", "pose"), ("valueType", 6));
+        var matrixPorts = VfxProgram.Compile(new GraphSnapshot([matrix], [])).GameIoPorts;
+        Require(matrixPorts is [_, { Width: 16, IsSignalValue: true, RuntimeNodeIds.Count: 4 }],
+            "A Matrix signal value must bind four runtime rows.");
+        var clash = Node(GraphNodeKind.InputProperty, ("name", "ping"));
+        RequireInvalid(() => VfxProgram.Compile(new GraphSnapshot([ping, clash], [])),
+            "A property may not share a valued signal's name.");
+        var preview = Node(GraphNodeKind.InputSignal, ("name", "aim"), ("valueType", 3), ("previewValue", new[] { 1.0, 2.0, 3.0, 0.0 }));
+        var previewed = SpawnableGroupPackage.Compile(new GraphSnapshot([preview], []), includePreviewSignalKeys: true);
+        Require(previewed.GameIoPorts.Count == 2, "A previewed valued signal must compile.");
+
+        var folder = Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES");
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "SignalValueGameIo.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        File.WriteAllBytes(Path.Combine(folder, "SignalValueGameIo.container"), spawnable.Id.ToByteArray(bigEndian: true));
     }
 
     private static GraphNodeSnapshot Node(GraphNodeKind kind, params (string Id, object Value)[] values)

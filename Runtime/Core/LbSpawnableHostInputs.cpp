@@ -457,11 +457,33 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
 }
 
 auto SpawnableHost::fireGameSignal(const char *name) -> Result {
-  auto &host = *impl_;
-  auto reservation = Impl::DirectReservation{host.executionReservation, host.options.cpuTopologyRequireCoordinator};
+  return fireGameSignal(name, nullptr, 0);
+}
+
+auto SpawnableHost::fireGameSignal(const char *name, const double *values,
+                                   std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
   if (!reservation.acquired) {
     return Result::Busy;
   }
+  return fireGameSignalImpl(name, values, width);
+}
+
+auto SpawnableHost::fireGameSpatialSignal(const char *name, SpatialValueKind kind,
+                                          const double *values, std::size_t width) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired) {
+    return Result::Busy;
+  }
+  if (!values || width == 0 || width > 16) return Result::InvalidValueType;
+  auto converted = std::array<double, 16>{};
+  const auto result = convertCoordinates(impl_->coordinateBasis, kind, false, values, width, converted.data());
+  return result == Result::Ok ? fireGameSignalImpl(name, converted.data(), width) : result;
+}
+
+auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
+                                       std::size_t width) -> Result {
+  auto &host = *impl_;
   if (host.operationActive) {
     return Result::Busy;
   }
@@ -480,14 +502,24 @@ auto SpawnableHost::fireGameSignal(const char *name) -> Result {
   if (host.failure != Result::Ok) {
     return host.failure;
   }
+  // #196: a wrong name or value is the caller's mistake: rejected without running anything or failing the effect.
+  if (values || width) {
+    const auto checked = host.gameIo->checkSignal(name, values, width);
+    if (checked != Result::Ok) return checked;
+    if (host.valuedSignalFirings >= Impl::kLbMaxValuedSignalFiringsPerFrame) return Result::QueueRejected;
+  } else if (const auto checked = host.gameIo->checkSignal(name, nullptr, 0);
+             checked == Result::InvalidValueType) {
+    return checked;
+  }
   auto result =
       host.rootInstance->setTimeContext(host.rootAge, host.frameDelta);
   if (result == Result::Ok) {
     result = host.lifecycle->validateSignalTime(host.rootAge);
   }
   if (result == Result::Ok) {
-    result = host.gameIo->fireSignal(name, host.rootAge,
+    result = host.gameIo->fireSignal(name, values, width, host.rootAge,
                                      host.options.instructionBudget);
+    if (result == Result::Ok && values) ++host.valuedSignalFirings;
   }
   if (result == Result::Ok) {
     result = host.pump(host.rootAge);
@@ -623,6 +655,19 @@ auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
 
 auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
                                        const char *name) -> Result {
+  return fireInstanceSignal(target, name, nullptr, 0);
+}
+
+namespace spawnable_host_detail {
+struct SignalValueOverride {
+  const ProgramGameIoPort *port;
+  const double *values;
+};
+} // namespace spawnable_host_detail
+
+auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
+                                       const char *name, const double *values,
+                                       std::size_t width, int spatialKind) -> Result {
   auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
   if (!reservation.acquired) {
     return Result::Busy;
@@ -641,10 +686,58 @@ auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
     return Result::InvalidHandle;
   }
   auto port = ProgramGameIoPort{};
-  if (!impl_->findPort(*state, name, NamedIoKind::InputSignal, port)) {
+  auto value = ProgramGameIoPort{};
+  if (!impl_->findPort(*state, name, NamedIoKind::InputSignal, port, &value)) {
     return Result::NodeNotFound;
   }
-  return notifyEndRequestImpl(target.scope, port.nodeId);
+  // #196: a valued signal needs exactly its value; a signal without one takes none.
+  if (!value.signalValue) {
+    if (values || width) return Result::InvalidValueType;
+    return notifyEndRequestImpl(target.scope, port.nodeId);
+  }
+  if (!values || width != value.width) return Result::InvalidValueType;
+  if (impl_->valuedSignalFirings >= Impl::kLbMaxValuedSignalFiringsPerFrame) return Result::QueueRejected;
+  auto relative = std::array<double, 16>{};
+  if (spatialKind >= 0) {
+    if (spatialKind > static_cast<int>(SpatialValueKind::Transform)) return Result::InvalidArgument;
+    const auto converted = convertCoordinates(impl_->coordinateBasis, static_cast<SpatialValueKind>(spatialKind),
+                                              false, values, width, relative.data());
+    if (converted != Result::Ok) return converted;
+  } else {
+    std::copy_n(values, width, relative.data());
+  }
+  for (auto lane = std::size_t{}; lane < width; ++lane) {
+    if (!std::isfinite(relative[lane])) return Result::NonFinite;
+  }
+  // #144 stage 5: a World value is absolute; the child shares the root origin.
+  if (value.isWorld) named_io_detail::shiftWorld(relative.data(), width, impl_->origin.data(), -1.0);
+  auto captures = std::array<GeneratorCapture, 16>{};
+  for (auto lane = std::size_t{}; lane < width; ++lane) {
+    const auto row = width == 16 ? lane / 4 : 0;
+    const auto *id = row ? value.additionalNodeIds[row - 1] : value.nodeId;
+    std::memcpy(captures[lane].nodeId, id, 16);
+    captures[lane].component = static_cast<std::uint8_t>(width == 16 ? lane % 4 : lane);
+    captures[lane].value = relative[lane];
+  }
+  auto result = state->pool->setLive(target.scope.instanceId, captures.data(), width);
+  // The value also goes straight into the node's evaluated value, so what the signal starts reads it now.
+  auto context = spawnable_host_detail::SignalValueOverride{&value, relative.data()};
+  if (result == Result::Ok) {
+    result = state->pool->withInstance(target.scope.instanceId, [](void *pointer, Instance &instance) noexcept -> Result {
+      const auto &write = *static_cast<const spawnable_host_detail::SignalValueOverride *>(pointer);
+      const auto rows = write.port->width == 16 ? 4u : 1u;
+      for (auto row = 0u; row < rows; ++row) {
+        const auto *id = row ? write.port->additionalNodeIds[row - 1] : write.port->nodeId;
+        auto handle = ValueHandle{};
+        auto status = instance.bindValue(id, handle);
+        if (status == Result::Ok) status = instance.overrideValue(handle, write.values + row * 4);
+        if (status != Result::Ok) return status;
+      }
+      return Result::Ok;
+    }, &context);
+  }
+  if (result == Result::Ok) ++impl_->valuedSignalFirings;
+  return result == Result::Ok ? notifyEndRequestImpl(target.scope, port.nodeId) : result;
 }
 
 auto SpawnableHost::instancePortName(const std::uint8_t containerId[16],

@@ -17,8 +17,10 @@ public enum GameIoPortKind : byte
 
 /// <param name="IsWorld">#144 stage 5: a World Position (Float3) or a world transform (the reserved camera and
 /// discontinuity matrices). The runtime subtracts the instance origin on input and adds it back on output.</param>
+/// <param name="IsSignalValue">#196: the value of the signal port with the same name, written right after it (an
+/// Input Property for an Input Signal, an Output Property for an Output Signal).</param>
 public sealed record GameIoPort(Guid NodeId, string Name, GameIoPortKind Kind, int Width, bool IsColor,
-    IReadOnlyList<Guid>? RuntimeNodeIds = null, bool IsWorld = false);
+    IReadOnlyList<Guid>? RuntimeNodeIds = null, bool IsWorld = false, bool IsSignalValue = false);
 
 public static class GameIoSchema
 {
@@ -59,6 +61,8 @@ public static class GameIoSchema
     private const string TypeParameterId = "valueType";
     private const string NameParameterId = "name";
     private const string PropertyTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000001";
+    private const string SignalValueTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000002";
+    private const string PreviewValueParameterId = "previewValue";
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static bool IsInstanceNode(GraphNodeKind kind) => kind.Value is
@@ -80,6 +84,22 @@ public static class GameIoSchema
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
     {
         var kind = SharedKind(definition.Kind);
+        if (kind == GraphNodeKind.InputSignal || kind == GraphNodeKind.OutputSignal)
+        {
+            // #196: a signal with a Value type gets a Value pin beside its Signal pin.
+            if (SignalValueType(definition, nodeParameters) is not { } signalType) return definition;
+            return kind == GraphNodeKind.InputSignal
+                ? definition with
+                {
+                    OutputPorts = [.. definition.OutputPorts.Where(port => port.Id != "value"),
+                        new GraphOutputPortDefinition("value", "Value", signalType, GraphPortCategory.Parameter)]
+                }
+                : definition with
+                {
+                    InputPorts = [.. definition.InputPorts.Where(port => port.Id != "value"),
+                        new GraphInputPortDefinition("value", "Value", signalType, GraphPortCategory.Parameter)]
+                };
+        }
         if (kind != GraphNodeKind.InputProperty && kind != GraphNodeKind.OutputProperty)
             return definition;
 
@@ -121,12 +141,113 @@ public static class GameIoSchema
         var kind = SharedKind(definition.Kind);
         if (kind == GraphNodeKind.InputProperty || kind == GraphNodeKind.OutputProperty)
             _ = PropertyType(definition, nodeParameters);
+        if (kind == GraphNodeKind.InputSignal || kind == GraphNodeKind.OutputSignal)
+            _ = SignalValuePropertyIndex(definition, nodeParameters);
     }
 
-    public static (GraphSnapshot Graph, IReadOnlyList<GameIoPort> Ports) Lower(GraphSnapshot graph)
+    /// <summary>#196: the Value type of a signal node as a Property Value Type index (Float 0 … Matrix 5, World
+    /// Position 7), or null when the signal carries no value (or the node is not a signal).</summary>
+    public static int? SignalValuePropertyIndex(GraphNodeDefinition definition,
+        IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
+    {
+        var kind = SharedKind(definition.Kind);
+        if (kind != GraphNodeKind.InputSignal && kind != GraphNodeKind.OutputSignal) return null;
+        var parameter = definition.Parameters.FirstOrDefault(item => item.Id == TypeParameterId);
+        if (parameter is null) return null;
+        var value = nodeParameters?.FirstOrDefault(item => item.Id == parameter.Id && item.Type == parameter.Type)?.Value
+            ?? parameter.DefaultValue;
+        if (!value.TryGetInt32(out var selected))
+            throw new InvalidDataException("A Signal node has an invalid value type.");
+        return selected switch
+        {
+            0 => null,
+            >= 1 and <= 6 => selected - 1,
+            7 => 7,
+            _ => throw new InvalidDataException("A Signal node has an unsupported value type.")
+        };
+    }
+
+    /// <summary>#196: the port type of a signal's Value pin, or null when it carries no value.</summary>
+    public static string? SignalValueType(GraphNodeDefinition definition,
+        IReadOnlyList<NodeParameterSnapshot>? nodeParameters) =>
+        SignalValuePropertyIndex(definition, nodeParameters) switch
+        {
+            null => null,
+            0 => "Float",
+            1 => "FloatX2",
+            2 or 7 => "FloatX3",
+            3 => "FloatX4",
+            4 => "Color",
+            5 => "Matrix",
+            _ => throw new InvalidDataException("A Signal node has an unsupported value type.")
+        };
+
+    /// <summary>#196: the hidden property node that holds a signal's value (an id derived from the signal node).</summary>
+    public static Guid SignalValueNodeId(Guid signalNodeId) => new(
+        SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.SignalValue.v1:{signalNodeId:D}")).AsSpan(0, 16), bigEndian: true);
+
+    // #196: every signal with a Value type gets a property node of the same name beside it (Input Property for an
+    // input signal, Output Property for an output signal) that holds the firing's value. The Value pin's edges move to
+    // it, so the rest of the lowering treats it as an ordinary property. With previewValues, an input signal's value
+    // starts at its Preview Value (the editor preview's Preview Signal keys bypass the signal node).
+    private static GraphSnapshot ExpandSignalValues(GraphSnapshot graph, bool previewValues,
+        Dictionary<Guid, GraphNodeSnapshot> derived)
+    {
+        var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
+        var nodes = graph.Nodes.ToList();
+        foreach (var node in graph.Nodes)
+        {
+            if (!IsNode(node.Kind) || !definitions.TryGetValue(node.Kind, out var definition)) continue;
+            var sharedKind = SharedKind(node.Kind);
+            if (sharedKind != GraphNodeKind.InputSignal && sharedKind != GraphNodeKind.OutputSignal) continue;
+            if (SignalValuePropertyIndex(definition, node.Parameters) is not { } index) continue;
+            var input = sharedKind == GraphNodeKind.InputSignal;
+            var propertyKind = new GraphNodeKind((IsInstanceNode(node.Kind) ? "Instance" : "") +
+                (input ? "InputProperty" : "OutputProperty"));
+            var property = definitions[propertyKind];
+            var name = node.Parameters?.FirstOrDefault(item => item.Id == NameParameterId)?.Value
+                ?? definition.Parameters.Single(item => item.Id == NameParameterId).DefaultValue;
+            var value = new GraphNodeSnapshot(SignalValueNodeId(node.Id), property.Kind, node.Name + ": value",
+                node.X, node.Y, property.PortType, property.PortCategory,
+                Parameters:
+                [
+                    new(NameParameterId, "string", name.Clone()),
+                    new(TypeParameterId, PropertyTypeEnum, JsonSerializer.SerializeToElement(index))
+                ]);
+            if (input && previewValues && index != 5)
+                value = value with { Parameters = [.. value.Parameters!, PreviewParameter(definition, node.Parameters)] };
+            if (nodes.Any(item => item.Id == value.Id))
+                throw new InvalidDataException("A Signal value ID collides with a graph node.");
+            nodes.Add(value);
+            derived[node.Id] = value;
+        }
+        if (derived.Count == 0) return graph;
+        var connections = graph.Connections.Select(edge =>
+        {
+            if (edge.SourcePortId == "value" && derived.TryGetValue(edge.SourceNodeId, out var source))
+                edge = edge with { SourceNodeId = source.Id, SourcePortId = "value" };
+            if (edge.TargetPortId == "value" && derived.TryGetValue(edge.TargetNodeId, out var target))
+                edge = edge with { TargetNodeId = target.Id };
+            return edge;
+        }).ToList();
+        return graph with { Nodes = nodes, Connections = connections };
+    }
+
+    private static NodeParameterSnapshot PreviewParameter(GraphNodeDefinition definition,
+        IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
+    {
+        var parameter = definition.Parameters.Single(item => item.Id == PreviewValueParameterId);
+        var value = nodeParameters?.FirstOrDefault(item => item.Id == parameter.Id)?.Value ?? parameter.DefaultValue;
+        return new(PreviewValueParameterId, parameter.Type, value.Clone());
+    }
+
+    public static (GraphSnapshot Graph, IReadOnlyList<GameIoPort> Ports) Lower(GraphSnapshot graph,
+        bool previewSignalValues = false)
     {
         ValidateLocations(graph, true);
-        var ports = CreatePorts(graph);
+        var signalValues = new Dictionary<Guid, GraphNodeSnapshot>();
+        graph = ExpandSignalValues(graph, previewSignalValues, signalValues);
+        var ports = CreatePorts(graph, signalValues);
         if (ports.Count == 0) return (graph, ports);
 
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
@@ -180,6 +301,10 @@ public static class GameIoSchema
                 item.Namespace == "LiberaFx" && item.TypeName == typeName);
             var parameters = valueDefinition.Parameters.Select(item =>
                 new NodeParameterSnapshot(item.Id, item.Type, item.DefaultValue.Clone())).ToArray();
+            // #196: an input signal's value node starts at its Preview Value in the editor preview.
+            if (node.Parameters?.FirstOrDefault(item => item.Id == PreviewValueParameterId) is { } preview &&
+                parameters.Length == 1 && parameters[0].Id == "value")
+                parameters = [parameters[0] with { Value = PreviewComponents(preview.Value, valueType) }];
             return node with
             {
                 Kind = valueDefinition.Kind,
@@ -226,6 +351,15 @@ public static class GameIoSchema
         }, ports);
     }
 
+    private static JsonElement PreviewComponents(JsonElement preview, string valueType)
+    {
+        var lanes = preview.ValueKind == JsonValueKind.Array
+            ? preview.EnumerateArray().Select(item => item.GetDouble()).ToArray() : [];
+        var width = valueType switch { "Float" => 1, "FloatX2" => 2, "FloatX3" => 3, _ => 4 };
+        var values = Enumerable.Range(0, width).Select(lane => lane < lanes.Length ? lanes[lane] : 0.0).ToArray();
+        return width == 1 ? JsonSerializer.SerializeToElement(values[0]) : JsonSerializer.SerializeToElement(values);
+    }
+
     private static GraphNodeSnapshot CameraValidNode(GraphNodeSnapshot camera)
     {
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float);
@@ -245,8 +379,10 @@ public static class GameIoSchema
             Parameters: definition.Parameters.Select(item => new NodeParameterSnapshot(item.Id, item.Type, item.DefaultValue.Clone())).ToArray());
     }
 
-    private static IReadOnlyList<GameIoPort> CreatePorts(GraphSnapshot graph)
+    private static IReadOnlyList<GameIoPort> CreatePorts(GraphSnapshot graph,
+        IReadOnlyDictionary<Guid, GraphNodeSnapshot> signalValues)
     {
+        var valueNodes = signalValues.Values.Select(node => node.Id).ToHashSet();
         var ports = new List<GameIoPort>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var ownerMatrices = graph.Nodes.Count(node => node.Kind.Value == "OwnerMatrix");
@@ -258,7 +394,7 @@ public static class GameIoSchema
         {
             throw new InvalidDataException("An effect can contain only one Current Camera node per view.");
         }
-        foreach (var node in graph.Nodes.Where(node => IsNode(node.Kind)))
+        foreach (var node in graph.Nodes.Where(node => IsNode(node.Kind) && !valueNodes.Contains(node.Id)))
         {
             if (node.Kind.Value == "OwnerMatrix")
             {
@@ -309,6 +445,21 @@ public static class GameIoSchema
                  type == "Matrix" && text is DiscontinuityPreviousProperty or DiscontinuityNextProperty or
                      WorldOriginLowering.PortName);
             ports.Add(new(node.Id, text, kind, width, type == "Color", IsWorld: isWorld));
+            // #196: a signal's value port follows it, with the same name.
+            if (signalValues.TryGetValue(node.Id, out var valueNode))
+            {
+                var valueDefinition = GraphNodeDefinition.All.Single(item => item.Kind == valueNode.Kind);
+                var valueType = PropertyType(valueDefinition, valueNode.Parameters);
+                var valueWidth = valueType switch
+                {
+                    "Float" => 1, "FloatX2" => 2, "FloatX3" => 3, "FloatX4" or "Color" => 4, "Matrix" => 16,
+                    _ => throw new InvalidDataException("Unsupported Signal value type.")
+                };
+                ports.Add(new(valueNode.Id, text,
+                    kind == GameIoPortKind.InputSignal ? GameIoPortKind.InputProperty : GameIoPortKind.OutputProperty,
+                    valueWidth, valueType == "Color", IsWorld: IsWorldPosition(valueDefinition, valueNode.Parameters),
+                    IsSignalValue: true));
+            }
         }
         if (ports.Count > 256)
             throw new InvalidDataException("An effect supports at most 256 Game I/O ports.");

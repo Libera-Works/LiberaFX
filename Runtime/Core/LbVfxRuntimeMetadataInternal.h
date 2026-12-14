@@ -60,6 +60,7 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
     return false;
   }
   auto cursor = offset + headerSize;
+  auto previousRecord = static_cast<const std::uint8_t *>(nullptr);
   for (auto port = std::uint16_t{}; port < portCount; ++port) {
     if (cursor > size || size - cursor < currentRecordSize) {
       return false;
@@ -67,14 +68,16 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
     auto record = data + cursor;
     auto kind = record[64];
     auto width = record[65];
-    // Flags: bit 0 Color, bit 1 world (#144 stage 5: a World Position Float3 or a world transform Matrix property).
+    // Flags: bit 0 Color, bit 1 world (#144 stage 5: a World Position Float3 or a world transform Matrix property),
+    // bit 2 signal value (#196: the value of the Input / Output Signal record right before it, with the same name).
     auto flags = record[66];
     auto isColor = flags & 1u;
     auto isWorld = (flags >> 1) & 1u;
+    auto signalValue = (flags >> 2) & 1u;
     auto bindingCount = record[67];
     auto nameLength = read16(record + 68);
     auto matrix = width == 16;
-    if (kind > 5 || flags > 3 || nameLength == 0 ||
+    if (kind > 5 || flags > 7 || nameLength == 0 ||
         (isWorld && ((kind != 0 && kind != 2) || (width != 3 && width != 16))) ||
         nameLength > 128 || read16(record + 70) != 0 ||
         bindingCount != (matrix ? 4 : 1) ||
@@ -90,6 +93,14 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
         data[nameOffset + nameLength] != 0 || data[nameOffset] == ' ' ||
         data[nameOffset + nameLength - 1] == ' ' ||
         !validUtf8(data + nameOffset, nameLength)) {
+      return false;
+    }
+    // #196: a signal value follows its signal (Input Property after Input Signal, Output Property after Output
+    // Signal) and has its name.
+    if (signalValue &&
+        (!previousRecord || (kind != 0 && kind != 2) || previousRecord[64] != kind + 1 ||
+         read16(previousRecord + 68) != nameLength ||
+         std::memcmp(previousRecord + currentRecordSize, data + nameOffset, nameLength) != 0)) {
       return false;
     }
     for (auto row = 0u; row < bindingCount; ++row) {
@@ -129,7 +140,8 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
       auto duplicateName = previousNameLength == nameLength &&
                            std::memcmp(data + previous + currentRecordSize,
                                        data + nameOffset, nameLength) == 0;
-      if (duplicateName && kind != 4 && previousKind != 4) {
+      const auto signalPair = signalValue && previous + currentRecordSize + previousNameLength + 1 == cursor;
+      if (duplicateName && kind != 4 && previousKind != 4 && !signalPair) {
         return false;
       }
       for (auto row = 0u; row < bindingCount; ++row) {
@@ -144,6 +156,7 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
       }
       previous += currentRecordSize + previousNameLength + 1;
     }
+    previousRecord = record;
     cursor = nameOffset + nameLength + 1;
   }
   metadataEnd = cursor;

@@ -38,7 +38,8 @@ public static class SignalTimelineLowering
         }
         foreach (var (node, key) in entries)
         {
-            var outgoing = flat.Connections.Where(edge => edge.SourceNodeId == node.Id).ToArray();
+            // #196: a valued Input Signal's Value pin is data, not a signal branch.
+            var outgoing = flat.Connections.Where(edge => edge.SourceNodeId == node.Id && edge.SourcePortId != "value").ToArray();
             if (outgoing.Length == 0) continue;
             if (outgoing.Length != 1)
                 throw new InvalidDataException("A Signal timeline entry requires one outgoing connection; use Sequence to branch.");

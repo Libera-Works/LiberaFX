@@ -326,6 +326,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
       true);
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
+    LiberaSpawnableHostHandle host, const char *name, uint32_t kind,
+    const double *values, uint32_t width) {
+  if (!name || (kind > 5 && kind != LIBERA_SIGNAL_VALUE_NUMERIC))
+    return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(
+      host,
+      [&]() -> LiberaResult {
+        auto native = findSpawnableHost(host);
+        if (!native)
+          return LIBERA_INVALID_HANDLE;
+        return toLiberaResult(
+            kind == LIBERA_SIGNAL_VALUE_NUMERIC
+                ? native->fireGameSignal(name, values, width)
+                : native->fireGameSpatialSignal(
+                      name, static_cast<liberafx::SpatialValueKind>(kind),
+                      values, width));
+      },
+      true);
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
     LiberaSpawnableHostHandle host, const char *name, const double *values,
     uint32_t width) {
@@ -450,6 +471,30 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal(
         std::memcpy(target.scope.containerId, containerId, 16);
         target.scope.instanceId = instance;
         return toLiberaResult(native->fireInstanceSignal(target, name));
+      },
+      true);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_value(
+    LiberaSpawnableHostHandle host, uint64_t generation,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    const char *name, uint32_t kind, const double *values, uint32_t width) {
+  if (!containerId || !name || (kind > 5 && kind != LIBERA_SIGNAL_VALUE_NUMERIC))
+    return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(
+      host,
+      [&]() -> LiberaResult {
+        auto native = findSpawnableHost(host);
+        if (!native)
+          return LIBERA_INVALID_HANDLE;
+        auto target = liberafx::SpawnableDebugTarget{};
+        target.hostGeneration = generation;
+        target.scope.kind = liberafx::SpawnableScopeKind::Instance;
+        std::memcpy(target.scope.containerId, containerId, 16);
+        target.scope.instanceId = instance;
+        return toLiberaResult(native->fireInstanceSignal(
+            target, name, values, width,
+            kind == LIBERA_SIGNAL_VALUE_NUMERIC ? -1 : static_cast<int>(kind)));
       },
       true);
 }
