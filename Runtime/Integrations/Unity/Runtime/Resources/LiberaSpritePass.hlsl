@@ -132,8 +132,10 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
     LiberaFlipbookUV(float2(i.uv.x, 1.0 - i.uv.y), i.current, i.next, i.times.x, uvA, uvB, blend);
     uvA.y = 1.0 - uvA.y;
     uvB.y = 1.0 - uvB.y;
-    float4 value = LiberaSpritePixel(i, uvA);
-    if (blend > 0.0) value = LiberaFlipbookMix(value, LiberaSpritePixel(i, uvB), blend);
+    // Without a pixel program the cells are plain texture reads. Calling LiberaSpritePixel here would inline the
+    // pixel interpreter twice more, which made every Libera/Sprite variant take about 100 s to compile (#195).
+    float4 value = _MainTex.Sample(sampler_MainTex, uvA);
+    if (blend > 0.0) value = LiberaFlipbookMix(value, _MainTex.Sample(sampler_MainTex, uvB), blend);
     return value * i.color;
 }
 #endif

@@ -207,13 +207,18 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
     float2 total = float2(0, 0);
     int count = int(LIBERA_CONST(ForceNodes)[0].x);
     float2 values[8];
+    // The node rows are copied with constant indices (a dynamic index into a constant-buffer array reads garbage on
+    // Unreal D3D12), so the node loop itself can stay a loop: unrolled, its noise made ApplyForces and ShallowWater
+    // take about six minutes each to compile (#195).
+    float4 rows[24];
+    LIBERA_UNROLL for (int copy = 0; copy < 24; ++copy) rows[copy] = LIBERA_CONST(ForceNodes)[1 + copy];
     for (int reset = 0; reset < 8; ++reset) values[reset] = float2(0, 0);
-    for (int node = 0; node < 8; ++node)
+    LIBERA_LOOP for (int node = 0; node < 8; ++node)
     {
         if (node >= count) break;
-        float4 info = LIBERA_CONST(ForceNodes)[1 + node * 3];
-        float4 noise = LIBERA_CONST(ForceNodes)[2 + node * 3];
-        float4 animation = LIBERA_CONST(ForceNodes)[3 + node * 3];
+        float4 info = rows[node * 3];
+        float4 noise = rows[1 + node * 3];
+        float4 animation = rows[2 + node * 3];
         int kind = int(info.x);
         int inputA = int(animation.y) - 1, inputB = int(animation.z) - 1;
         float2 a = inputA >= 0 && inputA < node ? values[clamp(inputA, 0, 7)] : float2(0, 0);
@@ -239,7 +244,7 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
             float2 animated = noisePosition + time * animation.x * float2(1, 0.61803399);
             float2 force = float2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
-            for (int octave = 0; octave < 8; ++octave)
+            LIBERA_LOOP for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
@@ -266,15 +271,25 @@ float2 LiberaFluidWorldForce(int2 cell)
     float3 effectPosition = float3(dot(LIBERA_CONST(WorldForces)[4], local), dot(LIBERA_CONST(WorldForces)[5], local),
         dot(LIBERA_CONST(WorldForces)[6], local));
     float3 total = float3(0, 0, 0);
-    for (int index = 0; index < 4; ++index)
+    float4 forces[4];
+    LIBERA_UNROLL for (int copy = 0; copy < 4; ++copy) forces[copy] = LIBERA_CONST(WorldForces)[copy];
+    LIBERA_LOOP for (int index = 0; index < 4; ++index)
     {
         if (index >= count) break;
-        float4 force = LIBERA_CONST(WorldForces)[index];
+        float4 force = forces[index];
         uint field = uint(force.x + 0.5);
-        float3 value;
-        if (force.y < 0.5) value = LiberaWorldFieldRead(field, 10u, effectPosition).xyz;
-        else value = LiberaWorldFieldRead(field, 4u, effectPosition).xyz * LiberaWorldFieldRead(field, 0u, effectPosition).x;
-        total += value * force.z;
+        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
+        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
+        float3 value = float3(0.0, 0.0, 0.0);
+        float scale = 1.0;
+        LIBERA_LOOP for (uint part = 0u; part < 2u; ++part)
+        {
+            if (part == 1u && force.y < 0.5) break;
+            float4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
+            if (part == 0u) value = read.xyz;
+            else scale = read.x;
+        }
+        total += value * scale * force.z;
     }
     float2 domainForce = float2(dot(LIBERA_CONST(WorldForces)[7].xyz, total), dot(LIBERA_CONST(WorldForces)[8].xyz, total));
     return abs(domainForce.x) < 1e30 && abs(domainForce.y) < 1e30 ? domainForce : float2(0, 0);

@@ -249,10 +249,18 @@ float3 LiberaFluid3DWorldForce(int3 cell)
         if (index >= count) break;
         float4 force = LIBERA_LOAD(Nodes, 32u + uint(index));
         uint field = uint(force.x + 0.5);
+        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
+        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
         float3 value = float3(0.0, 0.0, 0.0);
-        if (force.y < 0.5) value = LiberaWorldFieldRead(field, 10u, effectPosition).xyz;
-        else value = LiberaWorldFieldRead(field, 4u, effectPosition).xyz * LiberaWorldFieldRead(field, 0u, effectPosition).x;
-        total += value * force.z;
+        float scale = 1.0;
+        LIBERA_LOOP for (uint part = 0u; part < 2u; ++part)
+        {
+            if (part == 1u && force.y < 0.5) break;
+            float4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
+            if (part == 0u) value = read.xyz;
+            else scale = read.x;
+        }
+        total += value * scale * force.z;
     }
     float3 domainForce = LIBERA_TRANSFORM(EffectToDomain, float4(total, 0.0)).xyz;
     return LiberaFluid3DFinite3(domainForce) ? domainForce : float3(0.0, 0.0, 0.0);

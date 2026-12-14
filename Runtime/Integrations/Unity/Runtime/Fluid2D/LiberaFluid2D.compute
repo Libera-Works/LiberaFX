@@ -89,6 +89,29 @@ struct LiberaWorldFieldSample
     float4 channels;
 };
 
+// An all-zero sample (the start value before the first evaluation in LiberaWorldFieldRead).
+LiberaWorldFieldSample LiberaWorldFieldEmptySample()
+{
+    LiberaWorldFieldSample result;
+    result.influence = 0.0;
+    result.inside = 0.0;
+    result.distance = 0.0;
+    result.count = 0.0;
+    result.along = 0.0;
+    result.captured = 0.0;
+    result.sinceCaptured = 0.0;
+    result.captureOrder = 0.0;
+    result.hasTangent = 0.0;
+    result.direction = float3(0.0, 0.0, 0.0);
+    result.nearest = float3(0.0, 0.0, 0.0);
+    result.force = float3(0.0, 0.0, 0.0);
+    result.tangent = float3(0.0, 0.0, 0.0);
+    result.velocity = float3(0.0, 0.0, 0.0);
+    result.color = float4(0.0, 0.0, 0.0, 0.0);
+    result.channels = float4(0.0, 0.0, 0.0, 0.0);
+    return result;
+}
+
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
 // this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
 uint LiberaWorldFieldHash(uint x)
@@ -169,9 +192,18 @@ float LiberaWorldFieldFbm(float3 p, uint seed, int octaves, float gain)
 float3 LiberaWorldFieldCurl(float3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return float3(0.0, 0.0, 0.0);
-    float3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
-    float3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
-    float3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    // The three potentials from one call site (#195).
+    float3 dx = float3(0.0, 0.0, 0.0);
+    float3 dy = float3(0.0, 0.0, 0.0);
+    float3 dz = float3(0.0, 0.0, 0.0);
+    [loop] for (uint axis = 0u; axis < 3u; ++axis)
+    {
+        uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
+        float3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
+        if (axis == 0u) dx = derivative;
+        else if (axis == 1u) dy = derivative;
+        else dz = derivative;
+    }
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
@@ -706,15 +738,23 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
     {
         // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         float3 q = LiberaWorldFieldPoint(data, p);
-        float local = LiberaWorldFieldSdfLocal(shape, count, data, q);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
-        float3 gradient = float3(
-            LiberaWorldFieldSdfLocal(shape, count, data, q + float3(step, 0.0, 0.0)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - float3(step, 0.0, 0.0)),
-            LiberaWorldFieldSdfLocal(shape, count, data, q + float3(0.0, step, 0.0)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - float3(0.0, step, 0.0)),
-            LiberaWorldFieldSdfLocal(shape, count, data, q + float3(0.0, 0.0, step)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - float3(0.0, 0.0, step)));
+        // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        float local = 0.0;
+        float3 plus = float3(0.0, 0.0, 0.0);
+        float3 minus = float3(0.0, 0.0, 0.0);
+        [loop] for (uint probe = 0u; probe < 7u; ++probe)
+        {
+            uint axis = (probe - 1u) / 2u;
+            float3 offset = axis == 0u ? float3(step, 0.0, 0.0) : axis == 1u ? float3(0.0, step, 0.0) : float3(0.0, 0.0, step);
+            float3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
+            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            if (probe == 0u) local = value;
+            else if (probe % 2u == 1u) plus = float3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
+            else minus = float3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+        }
+        float3 gradient = float3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         float3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -843,24 +883,35 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
         field >= LiberaWorldFieldWord(1u)) return zero;
     float3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
-    LiberaWorldFieldSample s;
-    if (LiberaWorldFieldWord(d) == 5u)
+    // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
+    // added minutes to the compile of every shader that reads World Fields.
+    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
+    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    bool composite = LiberaWorldFieldWord(d) == 5u;
+    uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
+    uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    float t = 0.0;
+    [loop] for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
-        uint steps = LiberaWorldFieldWord(d + 4u);
-        uint stepData = LiberaWorldFieldWord(d + 5u);
-        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
-        [loop] for (uint i = 0u; i < steps && i < 8u; ++i)
+        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
+        uint target = field;
+        if (e == 0u)
         {
-            uint stepWord = stepData + i * 4u;
-            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
-            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
-                : LiberaWorldFieldFloat(stepWord + 3u);
-            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
-                LiberaWorldFieldWord(stepWord), t);
+            if (composite) target = LiberaWorldFieldWord(d + 6u);
         }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
+        {
+            t = LiberaWorldFieldFloat(stepWord + 3u);
+            continue;
+        }
+        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
+        if (e == 0u) s = r;
+        else if (weightStep) t = r.influence;
+        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
-    else s = LiberaWorldFieldEvaluate(field, p);
 
     if (selector == 0u) return float4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return float4(s.inside, 0.0, 0.0, 0.0);
@@ -1084,13 +1135,18 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
     float2 total = float2(0, 0);
     int count = int(_ForceNodes[0].x);
     float2 values[8];
+    // The node rows are copied with constant indices (a dynamic index into a constant-buffer array reads garbage on
+    // Unreal D3D12), so the node loop itself can stay a loop: unrolled, its noise made ApplyForces and ShallowWater
+    // take about six minutes each to compile (#195).
+    float4 rows[24];
+    [unroll] for (int copy = 0; copy < 24; ++copy) rows[copy] = _ForceNodes[1 + copy];
    for (int reset = 0; reset < 8; ++reset) values[reset] = float2(0, 0);
-   for (int node = 0; node < 8; ++node)
+    [loop] for (int node = 0; node < 8; ++node)
     {
         if (node >= count) break;
-        float4 info = _ForceNodes[1 + node * 3];
-        float4 noise = _ForceNodes[2 + node * 3];
-        float4 animation = _ForceNodes[3 + node * 3];
+        float4 info = rows[node * 3];
+        float4 noise = rows[1 + node * 3];
+        float4 animation = rows[2 + node * 3];
         int kind = int(info.x);
         int inputA = int(animation.y) - 1, inputB = int(animation.z) - 1;
         float2 a = inputA >= 0 && inputA < node ? values[clamp(inputA, 0, 7)] : float2(0, 0);
@@ -1116,7 +1172,7 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
             float2 animated = noisePosition + time * animation.x * float2(1, 0.61803399);
             float2 force = float2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
-           for (int octave = 0; octave < 8; ++octave)
+            [loop] for (int octave = 0; octave < 8; ++octave)
             {
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaFluidNoiseHash(uint(noise.y) ^ uint(octave));
@@ -1143,15 +1199,25 @@ float2 LiberaFluidWorldForce(int2 cell)
     float3 effectPosition = float3(dot(_WorldForces[4], local), dot(_WorldForces[5], local),
         dot(_WorldForces[6], local));
     float3 total = float3(0, 0, 0);
-   for (int index = 0; index < 4; ++index)
+    float4 forces[4];
+    [unroll] for (int copy = 0; copy < 4; ++copy) forces[copy] = _WorldForces[copy];
+    [loop] for (int index = 0; index < 4; ++index)
     {
         if (index >= count) break;
-        float4 force = _WorldForces[index];
+        float4 force = forces[index];
         uint field = uint(force.x + 0.5);
-        float3 value;
-        if (force.y < 0.5) value = LiberaWorldFieldRead(field, 10u, effectPosition).xyz;
-        else value = LiberaWorldFieldRead(field, 4u, effectPosition).xyz * LiberaWorldFieldRead(field, 0u, effectPosition).x;
-        total += value * force.z;
+        // One call site for the World Field read (#195): each inlined copy of LiberaWorldFieldRead costs minutes of
+        // shader compile. Part 0 reads the force (10) or the wind direction (4); part 1 the wind strength (0).
+        float3 value = float3(0.0, 0.0, 0.0);
+        float scale = 1.0;
+        [loop] for (uint part = 0u; part < 2u; ++part)
+        {
+            if (part == 1u && force.y < 0.5) break;
+            float4 read = LiberaWorldFieldRead(field, part == 1u ? 0u : (force.y < 0.5 ? 10u : 4u), effectPosition);
+            if (part == 0u) value = read.xyz;
+            else scale = read.x;
+        }
+        total += value * scale * force.z;
     }
     float2 domainForce = float2(dot(_WorldForces[7].xyz, total), dot(_WorldForces[8].xyz, total));
     return abs(domainForce.x) < 1e30 && abs(domainForce.y) < 1e30 ? domainForce : float2(0, 0);

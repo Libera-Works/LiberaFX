@@ -381,11 +381,17 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle, PixelProgramCon
             float strength=op.p.x;
             float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
             float flipY=op.p.z>=.5?1.0:-1.0;
-            float hL=EvalHeightAt(regs[0].xy-float2(eps,0),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
-            float hR=EvalHeightAt(regs[0].xy+float2(eps,0),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
-            float hD=EvalHeightAt(regs[0].xy-float2(0,eps),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
-            float hU=EvalHeightAt(regs[0].xy+float2(0,eps),op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
-            float3 n=normalize(float3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
+            // The four heights come from one call site in a loop (#195): four inlined copies of the interpreter made
+            // every shader that includes this file take minutes to compile. Components are written with selects
+            // (D3D11 cannot write a dynamic vector component inside a loop).
+            float4 h=float4(0,0,0,0);
+            [loop] for(uint s=0u;s<4u;++s)
+            {
+                float2 offset=s==0u?float2(-eps,0):s==1u?float2(eps,0):s==2u?float2(0,-eps):float2(0,eps);
+                float height=EvalHeightAt(regs[0].xy+offset,op.inputA,particle,context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler);
+                h=float4(s==0u?height:h.x,s==1u?height:h.y,s==2u?height:h.z,s==3u?height:h.w);
+            }
+            float3 n=normalize(float3(-(h.y-h.x)*strength,(h.w-h.z)*strength*flipY,1.0));
             v=float4(n*.5+.5,1.0);
         }
         else

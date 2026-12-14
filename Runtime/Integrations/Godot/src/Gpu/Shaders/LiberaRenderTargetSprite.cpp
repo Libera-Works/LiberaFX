@@ -464,11 +464,17 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
             float strength=op.p.x;
             float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
             float flipY=op.p.z>=.5?1.0:-1.0;
-            float hL=EvalHeightAt(regs[0].xy-vec2(eps,0),op.inputA,particle);
-            float hR=EvalHeightAt(regs[0].xy+vec2(eps,0),op.inputA,particle);
-            float hD=EvalHeightAt(regs[0].xy-vec2(0,eps),op.inputA,particle);
-            float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA,particle);
-            vec3 n=normalize(vec3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
+            // The four heights come from one call site in a loop (#195): four inlined copies of the interpreter made
+            // every shader that includes this file take minutes to compile. Components are written with selects
+            // (D3D11 cannot write a dynamic vector component inside a loop).
+            vec4 h=vec4(0,0,0,0);
+            for(uint s=0u;s<4u;++s)
+            {
+                vec2 offset=s==0u?vec2(-eps,0):s==1u?vec2(eps,0):s==2u?vec2(0,-eps):vec2(0,eps);
+                float height=EvalHeightAt(regs[0].xy+offset,op.inputA,particle);
+                h=vec4(s==0u?height:h.x,s==1u?height:h.y,s==2u?height:h.z,s==3u?height:h.w);
+            }
+            vec3 n=normalize(vec3(-(h.y-h.x)*strength,(h.w-h.z)*strength*flipY,1.0));
             v=vec4(n*.5+.5,1.0);
         }
         else
@@ -529,7 +535,8 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     return o;
 }
 
-vec4 SpritePixelMain(SpriteVaryings varyings)
+)LFX"
+R"LFX(vec4 SpritePixelMain(SpriteVaryings varyings)
 {
     if (varyings.valid != 1u) ;
     if ((pc.Info.w & 1u) != 0u)
@@ -537,8 +544,7 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
-)LFX"
-R"LFX(        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
+        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
     }
     return LiberaRenderTargetSpriteShade(varyings);
 }
@@ -1060,11 +1066,17 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
             float strength=op.p.x;
             float eps=clamp(op.p.y>0.0?op.p.y:.005,1e-4,.25);
             float flipY=op.p.z>=.5?1.0:-1.0;
-            float hL=EvalHeightAt(regs[0].xy-vec2(eps,0),op.inputA,particle);
-            float hR=EvalHeightAt(regs[0].xy+vec2(eps,0),op.inputA,particle);
-            float hD=EvalHeightAt(regs[0].xy-vec2(0,eps),op.inputA,particle);
-            float hU=EvalHeightAt(regs[0].xy+vec2(0,eps),op.inputA,particle);
-            vec3 n=normalize(vec3(-(hR-hL)*strength,(hU-hD)*strength*flipY,1.0));
+            // The four heights come from one call site in a loop (#195): four inlined copies of the interpreter made
+            // every shader that includes this file take minutes to compile. Components are written with selects
+            // (D3D11 cannot write a dynamic vector component inside a loop).
+            vec4 h=vec4(0,0,0,0);
+            for(uint s=0u;s<4u;++s)
+            {
+                vec2 offset=s==0u?vec2(-eps,0):s==1u?vec2(eps,0):s==2u?vec2(0,-eps):vec2(0,eps);
+                float height=EvalHeightAt(regs[0].xy+offset,op.inputA,particle);
+                h=vec4(s==0u?height:h.x,s==1u?height:h.y,s==2u?height:h.z,s==3u?height:h.w);
+            }
+            vec3 n=normalize(vec3(-(h.y-h.x)*strength,(h.w-h.z)*strength*flipY,1.0));
             v=vec4(n*.5+.5,1.0);
         }
         else
@@ -1125,7 +1137,8 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     return o;
 }
 
-vec4 SpritePixelMain(SpriteVaryings varyings)
+)LFX"
+R"LFX(vec4 SpritePixelMain(SpriteVaryings varyings)
 {
     if (varyings.valid != 1u) discard;
     if ((pc.Info.w & 1u) != 0u)
@@ -1133,8 +1146,7 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
-)LFX"
-R"LFX(        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
+        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
     }
     return LiberaRenderTargetSpriteShade(varyings);
 }

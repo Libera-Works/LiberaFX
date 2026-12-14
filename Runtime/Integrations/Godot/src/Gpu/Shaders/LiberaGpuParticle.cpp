@@ -733,6 +733,29 @@ R"LFX(    float distance;
     vec4 channels;
 };
 
+// An all-zero sample (the start value before the first evaluation in LiberaWorldFieldRead).
+LiberaWorldFieldSample LiberaWorldFieldEmptySample()
+{
+    LiberaWorldFieldSample result;
+    result.influence = 0.0;
+    result.inside = 0.0;
+    result.distance = 0.0;
+    result.count = 0.0;
+    result.along = 0.0;
+    result.captured = 0.0;
+    result.sinceCaptured = 0.0;
+    result.captureOrder = 0.0;
+    result.hasTangent = 0.0;
+    result.direction = vec3(0.0, 0.0, 0.0);
+    result.nearest = vec3(0.0, 0.0, 0.0);
+    result.force = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.velocity = vec3(0.0, 0.0, 0.0);
+    result.color = vec4(0.0, 0.0, 0.0, 0.0);
+    result.channels = vec4(0.0, 0.0, 0.0, 0.0);
+    return result;
+}
+
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
 // this file alone) have it too. The CPU twin is Runtime/Core/LbFieldNoise.h.
 uint LiberaWorldFieldHash(uint x)
@@ -813,9 +836,18 @@ float LiberaWorldFieldFbm(vec3 p, uint seed, int octaves, float gain)
 vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaWorldFieldFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
-    vec3 dx = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
-    vec3 dy = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0x63d83595u), octaves, gain).yzw;
-    vec3 dz = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    // The three potentials from one call site (#195).
+    vec3 dx = vec3(0.0, 0.0, 0.0);
+    vec3 dy = vec3(0.0, 0.0, 0.0);
+    vec3 dz = vec3(0.0, 0.0, 0.0);
+    for (uint axis = 0u; axis < 3u; ++axis)
+    {
+        uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
+        vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
+        if (axis == 0u) dx = derivative;
+        else if (axis == 1u) dy = derivative;
+        else dz = derivative;
+    }
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
@@ -964,7 +996,8 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         vec3 w3 = mix(1.0 - u, u, vec3(high));
         float weight = w3.x * w3.y * w3.z;
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
-    }
+)LFX"
+R"LFX(    }
     return value + length(q - clamped);
 }
 
@@ -988,8 +1021,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float influence = 0.0;
     float inside = 0.0;
     float distanceOut = radius;
-)LFX"
-R"LFX(    float found = 0.0;
+    float found = 0.0;
     float along = 0.0;
     float captured = 0.0;
     float sinceCaptured = 0.0;
@@ -1221,7 +1253,8 @@ R"LFX(    float found = 0.0;
                 }
                 else
                 {
-                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
+)LFX"
+R"LFX(                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
                     vec3 room = extent - abs(l);
                     vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
                         : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
@@ -1237,8 +1270,7 @@ R"LFX(    float found = 0.0;
                 vec3 core = center;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
-)LFX"
-R"LFX(                float outLength = length(offset);
+                float outLength = length(offset);
                 normal = outLength > 0.0 ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
@@ -1352,15 +1384,23 @@ R"LFX(                float outLength = length(offset);
     {
         // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float local = LiberaWorldFieldSdfLocal(shape, count, data, q);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
-        vec3 gradient = vec3(
-            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(step, 0.0, 0.0)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(step, 0.0, 0.0)),
-            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, step, 0.0)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, step, 0.0)),
-            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, 0.0, step)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, 0.0, step)));
+        // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        float local = 0.0;
+        vec3 plus = vec3(0.0, 0.0, 0.0);
+        vec3 minus = vec3(0.0, 0.0, 0.0);
+        for (uint probe = 0u; probe < 7u; ++probe)
+        {
+            uint axis = (probe - 1u) / 2u;
+            vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
+            vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
+            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            if (probe == 0u) local = value;
+            else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+        }
+        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -1468,7 +1508,8 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.count = mix(a.count, b.count, t);
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
-        result.color = mix(a.color, b.color, t);
+)LFX"
+R"LFX(        result.color = mix(a.color, b.color, t);
         result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
@@ -1489,25 +1530,35 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
         field >= LiberaWorldFieldWord(1u)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
-    LiberaWorldFieldSample s;
-    if (LiberaWorldFieldWord(d) == 5u)
+    // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
+    // added minutes to the compile of every shader that reads World Fields.
+    // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend). Evaluation 0 is the
+    // first Field; for fold i, evaluation 1 + 2i is its weight Field (skipped for a fixed blend) and 2 + 2i its b.
+    bool composite = LiberaWorldFieldWord(d) == 5u;
+    uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
+    uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    float t = 0.0;
+    for (uint e = 0u; e < 1u + 2u * steps; ++e)
     {
-        // Composite: first, then up to 8 folds (4 words each: op, b, weight or 0xffffffff, blend).
-        uint steps = LiberaWorldFieldWord(d + 4u);
-        uint stepData = LiberaWorldFieldWord(d + 5u);
-        s = LiberaWorldFieldEvaluate(LiberaWorldFieldWord(d + 6u), p);
-)LFX"
-R"LFX(        for (uint i = 0u; i < steps && i < 8u; ++i)
+        uint stepWord = e > 0u ? stepData + ((e - 1u) / 2u) * 4u : 0u;
+        bool weightStep = e > 0u && (e - 1u) % 2u == 0u;
+        uint target = field;
+        if (e == 0u)
         {
-            uint stepWord = stepData + i * 4u;
-            uint weightField = LiberaWorldFieldWord(stepWord + 2u);
-            float t = weightField != 0xffffffffu ? LiberaWorldFieldEvaluate(weightField, p).influence
-                : LiberaWorldFieldFloat(stepWord + 3u);
-            s = LiberaWorldFieldCombine(s, LiberaWorldFieldEvaluate(LiberaWorldFieldWord(stepWord + 1u), p),
-                LiberaWorldFieldWord(stepWord), t);
+            if (composite) target = LiberaWorldFieldWord(d + 6u);
         }
+        else target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        if (weightStep && target == 0xffffffffu)
+        {
+            t = LiberaWorldFieldFloat(stepWord + 3u);
+            continue;
+        }
+        LiberaWorldFieldSample r = LiberaWorldFieldEvaluate(target, p);
+        if (e == 0u) s = r;
+        else if (weightStep) t = r.influence;
+        else s = LiberaWorldFieldCombine(s, r, LiberaWorldFieldWord(stepWord), t);
     }
-    else s = LiberaWorldFieldEvaluate(field, p);
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
@@ -1706,7 +1757,8 @@ vec3 LiberaPointSetCurveTangent(uint controls, float t)
     float nearby = t < 0.5 ? t + 0.001 : t - 0.001;
     d = LiberaPointSetCurveDerivative(controls, clamp(nearby, 0.0, 1.0));
     if (length(d) > 1e-12) return normalize(d);
-    d = LiberaPointSetLanes(controls, 3u, 3u).xyz - LiberaPointSetLanes(controls, 0u, 3u).xyz;
+)LFX"
+R"LFX(    d = LiberaPointSetLanes(controls, 3u, 3u).xyz - LiberaPointSetLanes(controls, 0u, 3u).xyz;
     if (length(d) > 1e-12) return normalize(d);
     return vec3(0.0, 0.0, 1.0);
 }
@@ -1748,8 +1800,7 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
         return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
     float upA = LiberaPointSetFloat(a);
-)LFX"
-R"LFX(    float upDelta = LiberaPointSetFloat(b) - upA;
+    float upDelta = LiberaPointSetFloat(b) - upA;
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
@@ -1951,7 +2002,8 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
         {
             uint segments = LiberaPointSetWord(header + 1u);
             u = 0.0;
-            if (segment >= segments)
+)LFX"
+R"LFX(            if (segment >= segments)
             {
                 segment = segments - 1u;
                 u = 1.0;
@@ -2012,8 +2064,7 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
-)LFX"
-R"LFX(    else if (slot == 2u) p.color = v;
+    else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
@@ -2199,7 +2250,8 @@ uvec4 LiberaGpuSceneDepthRead(uint aux, uint selector, float thickness, vec3 eff
 }
 
 // Op 56: a = position, b = velocity, c = (radius, bounce, friction); integer.x = 0 position, 1 velocity, 2 hit.
-uvec4 LiberaGpuSceneCollide(uint aux, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings)
+)LFX"
+R"LFX(uvec4 LiberaGpuSceneCollide(uint aux, uint selector, float thickness, vec3 position, vec3 velocity, vec3 settings)
 {
     LiberaSceneHit hit = LiberaGpuSceneDepth(aux, position);
     float radius = max(settings.x, 0.0);
@@ -2245,8 +2297,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
         if ((i + capacity - pc.SpawnStart) % capacity >= pc.SpawnCount || p.seedAlive.y != 0u) return;
-)LFX"
-R"LFX(        if (tracing) LiberaGpuTraceBirth(i, capacity);
+        if (tracing) LiberaGpuTraceBirth(i, capacity);
         p.positionAge = vec4(pc.EmitterPosition.xyz, 0.0);
         p.velocityLifetime = vec4(0.0, 0.0, 0.0, 1.0);
         p.color = vec4(1.0, 1.0, 1.0, 1.0);
