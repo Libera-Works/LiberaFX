@@ -63,7 +63,10 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
   - Godot: `ARRAY_COLOR` is RGBA8 and the dynamic upload packed it to 8 bits. The ribbon mesh now also carries
     `ARRAY_CUSTOM0` as RGBA float, and the built-in ribbon material is a small unshaded spatial shader (it replaced the
     vertex-coloured `StandardMaterial3D`; same blend, cull, texture repeat and emission settings) that reads it. The
-    capture uses a linear tonemap with exposure 0.2, so the HDR ring stays below 1 on screen.
+    capture uses a linear tonemap with exposure 0.2, so the HDR ring stays below 1 on screen. The Mobile renderer's
+    3D buffer holds 0–2 (Godot's limit for every material), so there the expected ratios are 4, 4 and 2.
+- Measured 2026-12-15: Unreal 8, 4, 2 exactly (two runs: the regenerated `M_LiberaRibbon`, then the saved copy);
+  Godot Forward+ 8.00, 4.02, 2.02; Godot Mobile 4.02, 4.02, 2.02.
 
 ## Results (2026-12-15)
 

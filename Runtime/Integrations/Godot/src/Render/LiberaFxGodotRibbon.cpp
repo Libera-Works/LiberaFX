@@ -22,14 +22,11 @@ namespace liberafx::godot_adapter {
 namespace {
 // #223 the built-in ribbon shader, one a blend, cull and texture-repeat choice. A ribbon vertex carries its exact
 // colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
-auto builtInRibbonShader(bool additive, bool doubleSided, bool repeat) -> godot::Ref<godot::Shader>
+// The code of the built-in ribbon shader. Each renderer owns its Shader: a static cache would outlive the
+// RenderingServer and leak its RID at exit.
+auto builtInRibbonShaderCode(bool additive, bool doubleSided, bool repeat) -> godot::String
 {
-    static godot::Ref<godot::Shader> shaders[8];
-    auto& shader = shaders[(additive ? 4 : 0) + (doubleSided ? 2 : 0) + (repeat ? 1 : 0)];
-    if (shader.is_null())
-    {
-        shader.instantiate();
-        shader->set_code(godot::String("shader_type spatial;\n") +
+    return godot::String("shader_type spatial;\n") +
             "render_mode unshaded, depth_draw_opaque, " + (additive ? "blend_add" : "blend_mix") + ", " +
             (doubleSided ? "cull_disabled" : "cull_back") + ";\n" +
             "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
@@ -42,9 +39,7 @@ auto builtInRibbonShader(bool additive, bool doubleSided, bool repeat) -> godot:
             "    ALBEDO = albedo.rgb * ribbon_color.rgb;\n" +
             "    ALPHA = albedo.a * ribbon_color.a;\n" +
             "    EMISSION = vec3(emission_energy);\n" +
-            "}\n");
-    }
-    return shader;
+            "}\n";
 }
 }
 
@@ -284,7 +279,11 @@ void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
 
 void RibbonRenderer::applyBuiltInShader()
 {
-    if (material_.is_valid()) material_->set_shader(builtInRibbonShader(additive_, doubleSided_, repeat_));
+    if (material_.is_null()) return;
+    const auto code = builtInRibbonShaderCode(additive_, doubleSided_, repeat_);
+    if (shader_.is_null()) shader_.instantiate();
+    if (shader_->get_code() != code) shader_->set_code(code);
+    if (material_->get_shader() != shader_) material_->set_shader(shader_);
 }
 
 void RibbonRenderer::applyProceduralSettings(int blend, bool doubleSided, float emission)

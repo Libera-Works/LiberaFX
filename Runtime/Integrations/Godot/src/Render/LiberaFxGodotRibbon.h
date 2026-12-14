@@ -10,6 +10,7 @@
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
@@ -91,6 +92,7 @@ private:
     godot::Ref<godot::ArrayMesh> mesh_;
     // #223 the built-in ribbon material: unshaded, its texture times the exact (HDR) colour it reads from CUSTOM0.
     godot::Ref<godot::ShaderMaterial> material_;
+    godot::Ref<godot::Shader> shader_;
     bool additive_ = false;
     bool doubleSided_ = true;
     bool repeat_ = false;

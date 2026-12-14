@@ -11,7 +11,8 @@ extends SceneTree
 #   other side, and a built-in sprite with Camera fade (start 0, length 20 m) about 9 m away: fainter everywhere.
 # - #223 top-down: two Direct Ribbon rings with the built-in ribbon material at effect z = +10, Tint (4, 2, 1) and
 #   (0.5, 0.5, 0.5). Under a linear tonemap with exposure 0.2 (so the HDR ring stays below 1 on screen) the first is
-#   8, 4 and 2 times the second in red, green and blue: HDR ribbon colours are not clamped to white.
+#   8, 4 and 2 times the second in red, green and blue: HDR ribbon colours are not clamped to white. The Mobile
+#   renderer's 3D buffer stops at 2 (an engine limit for every material), so there it is 4, 4 and 2.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures <dir>; copy visual-check.lfxp next to this script.
 
 const TOLERANCE_DEGREES := 8.0
@@ -122,9 +123,15 @@ func run() -> void:
 	if not check(grey.r > 0.02 and absf(grey.g - grey.r) < 0.1 * grey.r and absf(grey.b - grey.r) < 0.1 * grey.r,
 			"The gray ribbon shows, neutral"):
 		return
-	if not check(hdr.r > 6.5 * grey.r and hdr.r < 9.5 * grey.r and hdr.g > 3.2 * grey.g and hdr.g < 4.8 * grey.g
-			and hdr.b > 1.6 * grey.b and hdr.b < 2.4 * grey.b,
-			"The HDR ribbon is 8, 4 and 2 times the gray one, not clamped to white (HDR %s, gray %s)" % [hdr, grey]):
+	# The Mobile renderer's 3D buffer holds 0-2 (Godot's own limit, for every material): there the HDR ring is
+	# min(4, 2), min(2, 2) and 1 over 0.5, so 4, 4 and 2. Clamped to white it would be 2, 2 and 2.
+	var cap := 2.0 if RenderingServer.get_current_rendering_method() == "mobile" else 1e9
+	var want := Vector3(minf(4.0, cap), minf(2.0, cap), minf(1.0, cap)) / 0.5
+	var got := Vector3(hdr.r / grey.r, hdr.g / grey.g, hdr.b / grey.b)
+	print("OBS: ribbon ratios %s, expected %s (%s)" % [got, want, RenderingServer.get_current_rendering_method()])
+	if not check(absf(got.x - want.x) < 0.2 * want.x and absf(got.y - want.y) < 0.2 * want.y
+			and absf(got.z - want.z) < 0.2 * want.z,
+			"The HDR ribbon is %s times the gray one, not clamped to white (HDR %s, gray %s)" % [want, hdr, grey]):
 		return
 	player.stop()
 	print("VISUAL_DECAL_SOFT_SMOKE_PASS")
