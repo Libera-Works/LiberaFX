@@ -379,7 +379,7 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 }
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
-    vec4 failure = selector == 2u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 failure = selector == 4u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
     if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
         row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
     vec3 c0 = vec3(row0.x, row1.x, row2.x);
@@ -444,8 +444,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(scale, 0.0);
-    if (selector == 4u) return vec4(1.0, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 2u) return vec4(scale, 0.0);
+    if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(sin(-halfAngles.x), 0.0, 0.0, cos(-halfAngles.x));
     vec4 qy = vec4(0.0, sin(-halfAngles.y), 0.0, cos(-halfAngles.y));

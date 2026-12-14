@@ -248,7 +248,7 @@
   "Gpu.OpDesc.Spring": "減衰付きのばねで Target へ引く加速度（Float3）を返します。Velocity に deltaTime を掛けて足し、他の力と合計できます。Damping Ratio 1 で行き過ぎずに止まります。置くと Position・Velocity と、宣言済みなら Home（なければ Target）属性がつながります。",
   "Gpu.OpDesc.Arrive": "Start から Target へ、Arrival Time ちょうどに着く位置（Float3）を返します。Time（置くと Age がつながる）と Easing で進み方を決めます。Position に書き込むと、その間は力より優先されます。",
   "Gpu.OpDesc.ArriveProgress": "Arrive と同じ到着の進み具合（0〜1、イージング後）を返します。色の補間などに使います。",
-  "Gpu.OpDesc.DecomposeTransform": "行列を Position・Rotation（度: X ロール、Y ピッチ、Z ヨー）・Rotation（Quaternion XYZW）・Scale（反転は X の符号）・Valid に分けます。出力はインスペクターで選びます。CPU のノードと同じ結果です。移動・回転・拡大縮小で表せない行列は 0（Quaternion は 0,0,0,1）と Valid 0 を返します。",
+  "Gpu.OpDesc.DecomposeTransform": "行列を Position・Rotation（度: X ロール、Y ピッチ、Z ヨー）・Scale（反転は X の符号）・Valid・Rotation（Quaternion XYZW）に分けます。出力はインスペクターで選びます。CPU のノードと同じ結果です。移動・回転・拡大縮小で表せない行列は 0（Quaternion は 0,0,0,1）と Valid 0 を返します。",
   "Gpu.OpDesc.TransformPoint": "点を行列で動かします（回転・拡大縮小・移動）。",
   "Gpu.OpDesc.TransformDirection": "方向を行列で回します（回転・拡大縮小、移動なし）。",
   "Gpu.DecomposeOutput.position": "Position（位置）",

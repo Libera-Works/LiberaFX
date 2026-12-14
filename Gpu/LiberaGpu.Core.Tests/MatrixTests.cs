@@ -87,7 +87,7 @@ internal static partial class Program
             $"A reflection is a negative X scale ({mirrored.Scale}, {mirrored.RotationDegrees}).");
         Check(cases[2].Valid && MathF.Abs(cases[2].RotationDegrees.Y - 90) < 1e-3f, "A gimbal-lock pitch decomposes.");
         Check(cases[3].Valid && Vector3.Distance(cases[3].Scale, new(0.001f, 0.001f, 0.001f)) < 1e-8f, "A tiny uniform scale decomposes.");
-        Check(cases[4] == GpuDecomposed.Failure && cases[4].Output(2) == new Vector4(0, 0, 0, 1) && cases[4].Output(4) == Vector4.Zero,
+        Check(cases[4] == GpuDecomposed.Failure && cases[4].Output(4) == new Vector4(0, 0, 0, 1) && cases[4].Output(3) == Vector4.Zero,
             "A shear is not TRS: zeros, the identity quaternion and Valid 0.");
         Check(GpuDecompose.Decompose(Vector4.UnitX, Vector4.UnitY, Vector4.UnitZ, new(0, 0, 1, 1)) == GpuDecomposed.Failure,
             "A projective row 3 is not TRS.");

@@ -27,11 +27,11 @@ public static class GpuOperationRegistry
     /// <summary>#182: the value of an unconnected Matrix input, row-major (rows 0..3), as an unconnected CPU matrix.</summary>
     public static IReadOnlyList<double> IdentityMatrix { get; } = Array.AsReadOnly(new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 });
 
-    /// <summary>#182: Decompose Transform outputs (ComponentIndex): position, rotation (degrees), quaternion, scale, valid.</summary>
-    public static IReadOnlyList<string> DecomposeOutputs { get; } = Array.AsReadOnly(new[] { "position", "rotation", "quaternion", "scale", "valid" });
+    /// <summary>#182: Decompose Transform outputs (ComponentIndex), in the CPU node's port order: position, rotation (degrees), scale, valid, quaternion.</summary>
+    public static IReadOnlyList<string> DecomposeOutputs { get; } = Array.AsReadOnly(new[] { "position", "rotation", "scale", "valid", "quaternion" });
 
     /// <summary>The result type of a Decompose Transform output.</summary>
-    public static GpuType DecomposeType(int selector) => selector switch { 2 => GpuType.Float4, 4 => GpuType.Float, _ => GpuType.Float3 };
+    public static GpuType DecomposeType(int selector) => selector switch { 4 => GpuType.Float4, 3 => GpuType.Float, _ => GpuType.Float3 };
     private static GpuOperationDescriptor Describe(GpuOperationDescriptor d)
     {
         var inputs = d.Policy switch

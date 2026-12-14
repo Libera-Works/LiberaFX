@@ -7,14 +7,14 @@ public readonly record struct GpuDecomposed(Vector3 Position, Vector3 RotationDe
 {
     public static GpuDecomposed Failure { get; } = new(Vector3.Zero, Vector3.Zero, new(0, 0, 0, 1), Vector3.Zero, false);
 
-    /// <summary>The output a Decompose Transform selector (0 position .. 4 valid) reads, as four lanes.</summary>
+    /// <summary>The output a Decompose Transform selector (0 position, 1 rotation, 2 scale, 3 valid, 4 quaternion) reads, as four lanes.</summary>
     public Vector4 Output(int selector) => selector switch
     {
         0 => new(Position, 0),
         1 => new(RotationDegrees, 0),
-        2 => Quaternion,
-        3 => new(Scale, 0),
-        4 => new(Valid ? 1 : 0, 0, 0, 0),
+        2 => new(Scale, 0),
+        3 => new(Valid ? 1 : 0, 0, 0, 0),
+        4 => Quaternion,
         _ => throw new ArgumentOutOfRangeException(nameof(selector))
     };
 }

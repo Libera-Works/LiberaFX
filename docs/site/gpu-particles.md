@@ -245,7 +245,7 @@ To send particles to a target or spring them home, declare `Target`, `TargetColo
 
 **Emitter State Input** gives **Emitter Matrix** as a Matrix pin, named as on the CPU Emitter Input, and the Owner Discontinuity **Delta Matrix** among the Discontinuity pins. A GPU program has no Emitter Delta Matrix: for a jump, use the Discontinuity Delta Matrix. A Matrix pin connects only to these operations:
 
-* **Decompose Transform**: pick the output in the Inspector: **Position**, **Rotation (degrees)** (X roll, Y pitch, Z yaw), **Rotation (Quaternion XYZW)**, **Scale** (a mirror shows as a negative X) or **Valid**. It gives the same values as the CPU node. A matrix that is not move, rotate and scale (a shear or a perspective) gives zeros, the identity quaternion and Valid 0.
+* **Decompose Transform**: pick the output in the Inspector: **Position**, **Rotation (degrees)** (X roll, Y pitch, Z yaw), **Scale** (a mirror shows as a negative X), **Valid** or **Rotation (Quaternion XYZW)**. It gives the same values as the CPU node. A matrix that is not move, rotate and scale (a shear or a perspective) gives zeros, the identity quaternion and Valid 0.
 * **Transform Point** (moves a point by the whole matrix) and **Transform Direction** (rotation and scale only).
 
 An unconnected Matrix input is the identity. In the text form, write `decompose("quaternion", emitterMatrix)`, `transformPoint(discontinuityDeltaMatrix, @Position)` and `matrix(16 numbers, row by row)`. The same Decompose Transform also works in a GPU renderer's [Render Graph](render-graph.md).

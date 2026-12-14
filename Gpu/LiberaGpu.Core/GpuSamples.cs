@@ -204,7 +204,7 @@ public static class GpuSamples
             nodes.Add(Node(row, GpuOp.Compose, GpuType.Float4, [$"{source}0", $"{source}1", $"{source}2", w]));
         }
         nodes.Add(Node("decompose", GpuOp.DecomposeTransform, GpuOperationRegistry.DecomposeType(selector), ["row0", "row1", "row2", "row3"], component: selector));
-        var target = selector == 2 ? "Color" : selector == 4 ? "Rotation" : "Position";
+        var target = selector == 4 ? "Color" : selector == 3 ? "Rotation" : "Position";
         return new()
         {
             Id = "decompose" + char.ToUpperInvariant(output[0]) + output[1..], Stage = KernelStage.Update, Nodes = nodes,

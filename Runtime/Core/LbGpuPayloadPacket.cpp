@@ -207,9 +207,9 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         else if (op == 66)
         {
-            // Decompose Transform (#182): four Float4 matrix rows; aux = output (0 position, 1 rotation, 3 scale: Float3;
-            // 2 quaternion: Float4; 4 valid: Float).
-            valid = aux <= 4 && type == (aux == 2 ? 6u : aux == 4 ? 0u : 5u);
+            // Decompose Transform (#182): four Float4 matrix rows; aux = output (0 position, 1 rotation, 2 scale: Float3;
+            // 3 valid: Float; 4 quaternion: Float4).
+            valid = aux <= 4 && type == (aux == 4 ? 6u : aux == 3 ? 0u : 5u);
             for (auto j = 0u; j < 4u; ++j) valid &= argType(j) == 6;
         }
         else if (op == 52 || op == 53)

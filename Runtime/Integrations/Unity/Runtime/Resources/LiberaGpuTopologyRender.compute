@@ -322,7 +322,7 @@ float4 LiberaGpuQuaternionMultiply(float4 a, float4 b)
 }
 float4 LiberaGpuDecompose(float4 row0, float4 row1, float4 row2, float4 row3, uint selector)
 {
-    float4 failure = selector == 2u ? float4(0.0, 0.0, 0.0, 1.0) : float4(0.0, 0.0, 0.0, 0.0);
+    float4 failure = selector == 4u ? float4(0.0, 0.0, 0.0, 1.0) : float4(0.0, 0.0, 0.0, 0.0);
     if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
         row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
     float3 c0 = float3(row0.x, row1.x, row2.x);
@@ -386,8 +386,8 @@ float4 LiberaGpuDecompose(float4 row0, float4 row1, float4 row2, float4 row3, ui
         !(d2.x <= allowed.x) || !(d2.y <= allowed.y) || !(d2.z <= allowed.z)) return failure;
     if (selector == 0u) return float4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return float4(rotation, 0.0);
-    if (selector == 3u) return float4(scale, 0.0);
-    if (selector == 4u) return float4(1.0, 0.0, 0.0, 0.0);
+    if (selector == 2u) return float4(scale, 0.0);
+    if (selector == 3u) return float4(1.0, 0.0, 0.0, 0.0);
     float3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     float4 qx = float4(sin(-halfAngles.x), 0.0, 0.0, cos(-halfAngles.x));
     float4 qy = float4(0.0, sin(-halfAngles.y), 0.0, cos(-halfAngles.y));

@@ -221,7 +221,7 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 
 **Emitter State Input** は **Emitter Matrix** を行列のピンで出します（名前は CPU の Emitter Input と同じ）。不連続のピンには Owner Discontinuity の **Delta Matrix** があります。GPU のプログラムには Emitter Delta Matrix がないので、跳んだときの変化には不連続の Delta Matrix を使います。行列のピンをつなげるのは次の演算だけです。
 
-* **Decompose Transform**: 出力をインスペクターで選びます。**Position**・**Rotation（度）**（X ロール、Y ピッチ、Z ヨー）・**Rotation（Quaternion XYZW）**・**Scale**（鏡像は X が負）・**Valid**。CPU のノードと同じ値になります。移動・回転・拡大縮小で表せない行列（せん断や透視）では 0、単位 Quaternion、Valid 0 になります。
+* **Decompose Transform**: 出力をインスペクターで選びます。**Position**・**Rotation（度）**（X ロール、Y ピッチ、Z ヨー）・**Scale**（鏡像は X が負）・**Valid**・**Rotation（Quaternion XYZW）**。CPU のノードと同じ値になります。移動・回転・拡大縮小で表せない行列（せん断や透視）では 0、単位 Quaternion、Valid 0 になります。
 * **Transform Point**（行列全体で点を動かす）と **Transform Direction**（回転と拡大縮小だけ）。
 
 つないでいない行列の入力は単位行列です。テキストでは `decompose("quaternion", emitterMatrix)`、`transformPoint(discontinuityDeltaMatrix, @Position)`、`matrix(16 個の数, 行の順)` と書きます。同じ Decompose Transform は GPU レンダラーの [Render Graph](render-graph.md) でも使えます。

@@ -382,8 +382,8 @@ internal static partial class Program
                     inputPosition = new[] { row1.X, row1.Y, row1.Z },
                     inputVelocity = new[] { row2.X, row2.Y, row2.Z },
                     inputColor = Array4(row0),
-                    outputAttribute = selector == 2 ? "Color" : selector == 4 ? "Rotation" : "Position",
-                    expected = selector == 2 ? Array4(value) : selector == 4 ? [value.X] : new[] { value.X, value.Y, value.Z }
+                    outputAttribute = selector == 4 ? "Color" : selector == 3 ? "Rotation" : "Position",
+                    expected = selector == 4 ? Array4(value) : selector == 3 ? [value.X] : new[] { value.X, value.Y, value.Z }
                 });
             }
         }

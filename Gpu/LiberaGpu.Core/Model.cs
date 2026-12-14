@@ -57,8 +57,9 @@ public enum GpuOp
     // Decompose Transform (#182): a matrix into position, rotation and scale, as the CPU Decompose Transform
     // (Runtime/Core/LbTypedRotation.cpp decompose). Authored with one Matrix input; GpuMatrixLowering gives it the four
     // Float4 rows, and the packet instruction (opcode 66) reads them as a, b, c, d. ComponentIndex (packet aux) selects
-    // the output: 0 position, 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 rotation quaternion (x, y, z, w),
-    // 3 scale (reflection sign on X), 4 valid (1 TRS, 0 failure; every output then reads zero, the quaternion identity).
+    // the output in the CPU node's port order: 0 position, 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 scale
+    // (reflection sign on X), 3 valid (1 TRS, 0 failure; every output then reads zero, the quaternion identity),
+    // 4 rotation quaternion (x, y, z, w).
     DecomposeTransform = 66,
     // Transform Point / Direction (#182): inputs Matrix, Float3; the Float3 rows · (v, 1) / (v, 0), as on the CPU.
     // Lowered to Dot and Compose before packets, so no interpreter opcode exists for them.

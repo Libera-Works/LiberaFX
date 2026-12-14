@@ -248,7 +248,7 @@
   "Gpu.OpDesc.Spring": "Returns the Float3 acceleration of a damped spring pulling toward Target. Multiply by deltaTime and add it to Velocity with your other forces. Damping Ratio 1 arrives without overshooting. When placed it is wired to Position, Velocity and the Home attribute (else Target) if declared.",
   "Gpu.OpDesc.Arrive": "Returns the Float3 position from Start to Target that arrives exactly at Arrival Time, driven by Time (wired to Age when placed) and shaped by Easing. Writing it to Position overrides forces while you write it.",
   "Gpu.OpDesc.ArriveProgress": "Returns the same eased arrival progress (0 to 1) as Arrive, for blending colour and other values.",
-  "Gpu.OpDesc.DecomposeTransform": "Splits a Matrix into Position, Rotation (degrees: X roll, Y pitch, Z yaw), Rotation (Quaternion XYZW), Scale (reflection sign on X) or Valid; choose the output in the inspector. Same results as the CPU node; a matrix that is not translation, rotation and scale gives zeros (quaternion 0,0,0,1) and Valid 0.",
+  "Gpu.OpDesc.DecomposeTransform": "Splits a Matrix into Position, Rotation (degrees: X roll, Y pitch, Z yaw), Scale (reflection sign on X), Valid or Rotation (Quaternion XYZW); choose the output in the inspector. Same results as the CPU node; a matrix that is not translation, rotation and scale gives zeros (quaternion 0,0,0,1) and Valid 0.",
   "Gpu.OpDesc.TransformPoint": "Moves a point by a Matrix (rotation, scale and translation).",
   "Gpu.OpDesc.TransformDirection": "Turns a direction by a Matrix (rotation and scale, no translation).",
   "Gpu.DecomposeOutput.position": "Position",
