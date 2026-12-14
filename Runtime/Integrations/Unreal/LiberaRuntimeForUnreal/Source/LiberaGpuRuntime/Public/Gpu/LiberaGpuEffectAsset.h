@@ -171,6 +171,11 @@ struct FLiberaGpuFlowStep
 
     UPROPERTY()
     int32 MetaballMaxGridResolution = 48;
+
+    // #175 a GPU Decal Renderer step ("builtin:decal"): its Render Graph rows (position, xAxis (RenderRightSlot), yAxis
+    // (RenderUpSlot), zAxis, size (RenderScaleSlot) and color) are read back and placed as engine decals.
+    UPROPERTY()
+    bool bDecal = false;
 };
 
 // W6-3: this program's particles are a World Field source with these tags. While a Collect Libera

@@ -28,6 +28,7 @@ struct FLiberaProceduralMaterialBinding;
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
+struct FLiberaGpuDecalReadback;
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 
 /// #128: the GPU Particle's Owner Discontinuity rows (render_config gpuDiscontinuity): row 0 =
@@ -219,6 +220,18 @@ public:
     bool WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
         const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
         float time);
+    /// #175 GPU Decal Renderer steps (flow IDs): their Render Graph rows become engine decals (docs/site/decal-renderer.md).
+    TArray<FString> GetDecalSteps() const;
+    /// #175: runs a decal step's Render Graph for this camera (host world) and queues an asynchronous copy of its output
+    /// rows (ring of 3: a busy ring skips the frame, never waits). Call once per frame on the game thread, after the
+    /// frame's simulation.
+    bool RequestDecalRows(const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin,
+        const FVector4d& cameraProjection, float time);
+    /// #175: the newest read-back rows of a decal step, once: capacity rows of `stride` floats in effect world (a dead
+    /// slot's row is zero), and the float offsets of position, xAxis, yAxis, zAxis, size and color.
+    bool ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6]);
+    /// Tests: the decal readbacks queued so far.
+    int32 GetDecalReadbacksQueued(const FString& flowId) const;
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
     /// #181: the texture a GPU Ribbon Renderer's strips sample (GetTopologyDraws() order): its Procedural Material's
     /// texture; null returns to white. Call on the game thread.
@@ -330,6 +343,8 @@ private:
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
     // #140: the GPU Point Set sources of this runtime's scope (SetPointSetScope), passed to each step.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetInstalls;
+    // #175: each decal step's readback ring (LiberaGpuDecalRows.cpp), made by its first RequestDecalRows.
+    TMap<FString, TSharedPtr<FLiberaGpuDecalReadback, ESPMode::ThreadSafe>> DecalReadbacks;
     TArray<int32> PointSetHandOffs;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;

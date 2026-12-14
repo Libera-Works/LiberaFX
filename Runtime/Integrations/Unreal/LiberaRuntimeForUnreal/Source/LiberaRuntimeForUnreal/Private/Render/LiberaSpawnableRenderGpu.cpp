@@ -175,6 +175,19 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     const auto procedural = renderer.proceduralMaterial ? IdText(*renderer.proceduralMaterial) : FString{};
     switch (renderer.kind)
     {
+    case lbgpu::RendererKind::Decal:
+        // #175: engine decals placed from the read-back Render Graph rows, with its Engine Material or the default decal.
+        entry.bDecal = true;
+        if (material == TEXT("builtin:engine-material"))
+        {
+            if (!ReadEngineMaterial(renderer.materials, renderer.textures, renderer.inputs, false, entry.Sprite.SpriteMaterial))
+                return false;
+            entry.Sprite.Material.Reset(entry.Sprite.SpriteMaterial.Materials[0].Get());
+            entry.Sprite.bCustomMaterial = true;
+        }
+        else if (material != TEXT("builtin:default-decal"))
+            return Fail(TEXT("Unsupported GPU decal material: ") + material);
+        break;
     case lbgpu::RendererKind::Metaball:
         // A surface the compute builds, drawn with its Material pin.
         entry.bMetaball = true;
@@ -582,10 +595,24 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
     {
         auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
         if (!runtime || (model.bRibbonSurface ? runtime->GetTopologySurfaceMaxVertices(model.TopologyIndex) <= 0 :
-                !(model.bMetaball ? runtime->GetMetaballSteps() : model.bSprite ? runtime->GetSpriteSteps() :
+                !(model.bDecal ? runtime->GetDecalSteps() : model.bMetaball ? runtime->GetMetaballSteps() : model.bSprite ? runtime->GetSpriteSteps() :
                 runtime->GetModelSteps()).Contains(model.FlowId)))
             return Fail(TEXT("A GPU model, sprite, metaball or ribbon renderer lost its GPU program."));
         instance.GpuRenderTargets.Emplace();
+        if (model.bDecal)
+        {
+            // #175: a decal pool on the actor and its decal material; no primitive.
+            auto* actor = Owner.GetOwner();
+            auto* material = actor ? MakeDecalMaterial(model.Sprite) : nullptr;
+            if (!material) return Fail(TEXT("Could not create a GPU decal material."));
+            instance.GpuDecals.Add(instance.GpuModels.Num(), MakeUnique<FLiberaDecalPool>(*actor));
+            instance.GpuModels.Emplace();
+            instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
+            instance.GpuSpriteMaterials.Emplace();
+            instance.GpuMetaballSurfaces.Emplace();
+            instance.GpuMetaballs.Emplace();
+            continue;
+        }
         if (model.bMetaball || model.bRibbonSurface)
         {
             // The surface the metaball compute (or #181 the ribbon's expansion) writes, drawn by a dynamic primitive in
@@ -725,6 +752,12 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         {
             const auto& model = instance->Definition->GpuModels[index];
             const auto& primitive = instance->GpuModels[index];
+            if (model.bDecal)
+            {
+                if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
+                    UpdateGpuDecals(*instance, index, *runtime, visible, inverseView, origin, projection, time);
+                continue;
+            }
             if (model.bSprite && !model.Sprite.TargetSlot.IsNone())
             {
                 SubmitGpuSpriteTarget(*instance, index, visible);

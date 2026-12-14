@@ -42,6 +42,15 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
         step.RenderScaleSlot = slots[4];
         step.RenderColorSlot = slots[5];
         break;
+    case lbgpu::RendererKind::Decal:
+        // #175: the box rows (position, xAxis, yAxis, zAxis, size, color) read back for engine decals.
+        step.bDecal = true;
+        step.RenderRightSlot = slots[1];
+        step.RenderUpSlot = slots[2];
+        step.RenderZAxisSlot = slots[3];
+        step.RenderScaleSlot = slots[4];
+        step.RenderColorSlot = slots[5];
+        break;
     case lbgpu::RendererKind::Metaball:
         step.bMetaball = true;
         step.RenderRightSlot = slots[1]; // radius

@@ -397,6 +397,8 @@ struct FDefinition
         bool bSprite = false;
         // A GPU Metaball Renderer: Sprite holds its Material pin (Engine Material, Procedural Material or none).
         bool bMetaball = false;
+        // #175 a GPU Decal Renderer: Sprite holds its Engine Material (none: the engine's default decal material).
+        bool bDecal = false;
         // #181: a GPU Ribbon Renderer with an Engine Material (Sprite holds it): GetTopologyDraws()[TopologyIndex] of
         // the program drawn as a surface, like a metaball's.
         bool bRibbonSurface = false;
@@ -452,6 +454,9 @@ struct FInstance
     // #181: the Procedural Model mesh each GPU Model entry instances (null otherwise): rebuilt meshes recreate the primitive.
     TArray<TWeakObjectPtr<UStaticMesh>> GpuProceduralMeshes;
     TArray<TUniquePtr<FLiberaNativeRibbonPrimitive>> GpuMetaballs;
+    // #175 GPU Decal Renderers, by Definition->GpuModels entry: the decals placed from the read-back rows.
+    TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;
+    TMap<int32, int32> GpuDecalCounts; // how many of each pool show the newest rows
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
@@ -622,6 +627,14 @@ struct FLiberaSpawnableRenderState::FImpl
     bool SpawnCpuDecal(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuDecal(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    // The decal material of a decal card (CPU or GPU): an instance of its Engine Material, or of the engine's default.
+    UMaterialInstanceDynamic* MakeDecalMaterial(const FCpuParticleDraw& system);
+    // One decal box (effect space, row-major 4x4: columns the axes times the size in metres, then the centre) as decal
+    // `index` of pool; false when the transform is not finite. A box without depth or width hides the decal.
+    bool PlaceDecal(FLiberaDecalPool& pool, int32 index, const double box[16], const FLinearColor& color, UMaterialInterface* material);
+    // #175 a GPU Decal Renderer: the newest read-back rows of the entry's step as decals, then this frame's request.
+    void UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
+        const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time);
 
     // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot
     // the project does not define fails the load), whether a renderer kind under a Render Texture target is skipped

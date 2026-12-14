@@ -1,5 +1,6 @@
 // #171 CPU Decal Renderer (docs/site/decal-renderer.md): evaluates the decal Render Graph (position, xAxis, yAxis,
-// zAxis, size, color) per particle and places one UDecalComponent per particle. The Libera box projects along its
+// zAxis, size, color) per particle and places one UDecalComponent per particle. #175 the GPU Decal Renderer places its
+// read-back rows the same way (UpdateGpuDecals). The Libera box projects along its
 // -Y axis; an Unreal decal projects along its local +X, so its X is the box's -Y and DecalSize is the half extents
 // (depth, width, length). Color goes to the decal's Decal Color (alpha fades it in a material that reads it); Max
 // angle has no Unreal decal setting and is ignored (docs/site/engine-differences.md).
@@ -26,15 +27,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::SpawnCpuDecal(const FCpuParticleDraw& system,
-    LiberaCpuParticleRendering::FBatch& batch)
+UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(const FCpuParticleDraw& system)
 {
-    auto* actor = Owner.GetOwner();
-    if (!actor) return Fail(TEXT("A CPU decal renderer has no actor."));
     // The Engine Material (a Deferred Decal material), or the engine's default decal material.
     auto* base = system.Material.IsValid() ? system.Material.Get() : UMaterial::GetDefaultMaterial(MD_DeferredDecal);
     auto* material = base ? UMaterialInstanceDynamic::Create(base, &Owner) : nullptr;
-    if (!material) return Fail(TEXT("Could not create a decal material."));
+    if (!material) return nullptr;
     for (const auto& input : system.SpriteMaterial.Inputs)
     {
         if (!input.bMaterial) continue;
@@ -44,6 +42,46 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuDecal(const FCpuParticleDraw& s
     }
     for (const auto& texture : system.SpriteMaterial.Textures)
         material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
+    return material;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int32 index, const double box[16],
+    const FLinearColor& color, UMaterialInterface* material)
+{
+    double host[16];
+    // #162: the box's columns are lengths in metres (axes times size), so the basis multiplies from the left only
+    // (CanonicalDrawTransform); a conjugation would keep them as metre numbers and draw a 1 m decal 1 cm wide.
+    if (liberafx::convertCoordinates(Owner.EffectCoordinateBasis(), liberafx::SpatialValueKind::CanonicalDrawTransform, true, box,
+            16, host) != liberafx::Result::Ok)
+        return false;
+    const auto column = [&host](int32 c) { return FVector(host[c], host[4 + c], host[8 + c]); };
+    const auto width = column(0), depth = column(1), length = column(2);
+    const auto center = column(3) + Owner.EffectOriginHost(); // #144 stage 5: relative to O -> host world, in double
+    auto* decal = pool.At(index, material);
+    if (!decal) return false;
+    if (depth.IsNearlyZero() || width.IsNearlyZero())
+    {
+        decal->SetVisibility(false);
+        return true;
+    }
+    // Unreal projects along local +X: the box's -Y. Local Y follows the box's width (X).
+    const auto rotation = FRotationMatrix::MakeFromXY(-depth, width).ToQuat();
+    decal->SetWorldLocationAndRotation(center, rotation);
+    decal->DecalSize = FVector(depth.Size() * 0.5, width.Size() * 0.5, length.Size() * 0.5);
+    decal->MarkRenderStateDirty();
+#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 3)
+    decal->SetDecalColor(color);
+#endif
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::SpawnCpuDecal(const FCpuParticleDraw& system,
+    LiberaCpuParticleRendering::FBatch& batch)
+{
+    auto* actor = Owner.GetOwner();
+    if (!actor) return Fail(TEXT("A CPU decal renderer has no actor."));
+    auto* material = MakeDecalMaterial(system);
+    if (!material) return Fail(TEXT("Could not create a decal material."));
     batch.Material.Reset(material);
     auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
@@ -76,7 +114,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
         }
         drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
-    const auto basis = Owner.EffectCoordinateBasis();
     const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)
@@ -114,7 +151,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok)
         return Fail(TEXT("CPU decal Render Graph evaluation failed."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
-    const auto hostOrigin = Owner.EffectOriginHost();
     const auto* slots = system.DecalSlots;
     auto* material = batch.Material.Get();
     for (auto index = 0; index < count; ++index)
@@ -126,32 +162,48 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
             for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + axis] = row[slots[1 + axis] + lane] * row[slots[4] + axis];
         for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
         box[15] = 1;
-        double host[16];
-        // #162: the box's columns are lengths in metres (axes times size), so the basis multiplies from the left only
-        // (CanonicalDrawTransform); a conjugation would keep them as metre numbers and draw a 1 m decal 1 cm wide.
-        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, box, 16, host) !=
-            liberafx::Result::Ok)
-            return Fail(TEXT("CPU decal transform is not finite."));
-        const auto column = [&host](int32 c) { return FVector(host[c], host[4 + c], host[8 + c]); };
-        const auto width = column(0), depth = column(1), length = column(2);
-        const auto center = column(3) + hostOrigin; // #144 stage 5: relative to O -> host world, in double
-        auto* decal = batch.Decals->At(index, material);
-        if (!decal) return Fail(TEXT("Could not create an engine decal."));
-        if (depth.IsNearlyZero() || width.IsNearlyZero())
-        {
-            decal->SetVisibility(false);
-            continue;
-        }
-        // Unreal projects along local +X: the box's -Y. Local Y follows the box's width (X).
-        const auto rotation = FRotationMatrix::MakeFromXY(-depth, width).ToQuat();
-        decal->SetWorldLocationAndRotation(center, rotation);
-        decal->DecalSize = FVector(depth.Size() * 0.5, width.Size() * 0.5, length.Size() * 0.5);
-        decal->MarkRenderStateDirty();
-        const auto color = FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]);
-#if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 3)
-        decal->SetDecalColor(color);
-#endif
+        if (!PlaceDecal(*batch.Decals, index, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
+                material))
+            return Fail(TEXT("CPU decal transform is not finite, or an engine decal could not be created."));
     }
     batch.Decals->Show(count, visible);
     return true;
+}
+
+void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime,
+    bool visible, const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time)
+{
+    const auto& model = instance.Definition->GpuModels[index];
+    const auto* found = instance.GpuDecals.Find(index);
+    auto* pool = found ? found->Get() : nullptr;
+    if (!pool) return;
+    // The newest rows that arrived (effect world, the Draw Matrix applied on the GPU); a dead slot's zero row places nothing.
+    auto rows = TArray<float>{};
+    auto stride = 0;
+    int32 slots[6];
+    if (runtime.ConsumeDecalRows(model.FlowId, rows, stride, slots) && stride > 0)
+    {
+        auto* material = instance.GpuModelMaterials.IsValidIndex(index) && !instance.GpuModelMaterials[index].IsEmpty()
+            ? instance.GpuModelMaterials[index][0].Get() : nullptr;
+        auto shown = 0;
+        for (auto offset = 0; offset + stride <= rows.Num(); offset += stride)
+        {
+            const auto* row = rows.GetData() + offset;
+            double box[16]{};
+            for (auto axis = 0; axis < 3; ++axis)
+                for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + axis] = double(row[slots[1 + axis] + lane]) * row[slots[4] + axis];
+            for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
+            box[15] = 1;
+            const auto determinant = FMatrix(FPlane(box[0], box[4], box[8], 0), FPlane(box[1], box[5], box[9], 0),
+                FPlane(box[2], box[6], box[10], 0), FPlane(0, 0, 0, 1)).Determinant();
+            if (!FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12) continue;
+            if (!PlaceDecal(*pool, shown, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
+                    material))
+                continue;
+            ++shown;
+        }
+        instance.GpuDecalCounts.FindOrAdd(index) = shown;
+    }
+    pool->Show(instance.GpuDecalCounts.FindRef(index), visible);
+    runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, time);
 }
