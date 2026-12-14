@@ -59,6 +59,30 @@ internal static class InProcessInput
         (pump ?? (() => Pump(window)))();
     }
 
+    /// <summary>Presses the left button at one point of the control, moves through <paramref name="steps"/> places to
+    /// another and releases there (a drag inside the control, e.g. a pad or a slider).</summary>
+    public static void Drag(Control control, Window window, Point from, Point to, int steps = 4, Action? pump = null)
+    {
+        Point InWindow(Point local) => control.TranslatePoint(local, window)
+            ?? throw new InvalidOperationException("The control is not in the window.");
+        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        var start = InWindow(from);
+        control.RaiseEvent(new PointerPressedEventArgs(control, pointer, window, start, ++_time,
+            new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+        for (var step = 1; step <= steps; step++)
+        {
+            var local = new Point(from.X + (to.X - from.X) * step / steps, from.Y + (to.Y - from.Y) * step / steps);
+            var target = pointer.Captured as InputElement ?? control;
+            target.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, target, pointer, window, InWindow(local), ++_time,
+                new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), KeyModifiers.None));
+        }
+        (pump ?? (() => Pump(window)))();
+        var release = pointer.Captured as InputElement ?? control;
+        release.RaiseEvent(new PointerReleasedEventArgs(release, pointer, window, InWindow(to), ++_time,
+            new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        (pump ?? (() => Pump(window)))();
+    }
+
     /// <summary>Types text into the element that has keyboard focus, as the platform text input would.</summary>
     public static void TypeText(Window window, string text)
     {

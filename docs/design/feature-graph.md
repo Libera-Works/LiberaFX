@@ -1253,17 +1253,17 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 
 #### Signal Timeline and Playback (`signal-timeline`)
 
-Timeline keys that send signals during preview playback, curve editor, playback loop and the preview range (Auto until the effect ends, or a range saved in the project).
+Timeline keys that send signals during preview playback, curve editor, playback loop, the preview range (Auto until the effect ends, or a range saved in the project) and the preview motion (orbit, drag by hand, path; saved in the project).
 
 - Depends on: `lifecycle-signals`, `live-preview`
 - Used by: nothing
-- Files: `Models/Graph/SignalTimeline.cs`, `Models/Graph/FCurve.cs`, `Services/Compilation/SignalTimelineLowering.cs`, `Services/Preview/EditorPlayback.cs`, `Services/Preview/EditorPlayback.Range.cs`, `Services/Preview/EffectLengthMeasurement.cs`, `Models/Graph/PreviewTimeRange.cs`, `ViewModels/Main/MainViewModel.PreviewRange.cs`, `Services/Mcp/PreviewRangeMcpTools.cs`, `Tests/PreviewRangeTests.cs`, `Views/Timeline/**`, `ViewModels/Panels/TimelineViewModel.cs`, `ViewModels/Panels/CurveEditorViewModel.cs`, `Tests/SignalTimelineTests.cs`, `Tests/TimelineTests.cs`, `Tests/PlaybackLoopTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalTimelineTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxSignalTimelineVerification.cs`, `Assets/Nodes/FloatFCurve.json`
+- Files: `Models/Graph/SignalTimeline.cs`, `Models/Graph/FCurve.cs`, `Services/Compilation/SignalTimelineLowering.cs`, `Services/Preview/EditorPlayback.cs`, `Services/Preview/EditorPlayback.Range.cs`, `Services/Preview/EffectLengthMeasurement.cs`, `Models/Graph/PreviewTimeRange.cs`, `ViewModels/Main/MainViewModel.PreviewRange.cs`, `Services/Mcp/PreviewRangeMcpTools.cs`, `Tests/PreviewRangeTests.cs`, `Models/Graph/PreviewMotion.cs`, `Services/Preview/EditorPlayback.Motion.cs`, `Services/Preview/PreviewMotionEvaluator.cs`, `ViewModels/Main/MainViewModel.PreviewMotion.cs`, `Services/Mcp/PreviewMotionMcpTools.cs`, `Tests/PreviewMotionTests.cs`, `Views/Timeline/**`, `ViewModels/Panels/TimelineViewModel.cs`, `ViewModels/Panels/CurveEditorViewModel.cs`, `Tests/SignalTimelineTests.cs`, `Tests/TimelineTests.cs`, `Tests/PlaybackLoopTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalTimelineTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxSignalTimelineVerification.cs`, `Assets/Nodes/FloatFCurve.json`
 - Translations: `Timeline.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--signal-timeline` (smoke) |
-| Logic | .NET | `--preview-range`, `--editor-checks` |
+| Logic | .NET | `--preview-range`, `--preview-motion`, `--editor-checks` |
 | Engine | Unreal | `Libera.Runtime.Spawnable.SignalTimeline` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run` (smoke) |
 

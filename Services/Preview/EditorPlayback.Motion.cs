@@ -104,9 +104,7 @@ public sealed partial class EditorPlayback
         {
             if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var height) && PreviewMotion.InRange(height))
             {
-                var place = _dragPosition ?? default;
-                DragTo(place with { Y = height });
-                _dragging = false;
+                PlaceDrag((_dragPosition ?? default) with { Y = height });
             }
             else OnPropertyChanged(nameof(DragHeightText));
         }
@@ -126,6 +124,13 @@ public sealed partial class EditorPlayback
         OnPropertyChanged(nameof(DragPosition));
         OnPropertyChanged(nameof(DragHeightText));
         StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Puts the dragged place somewhere without a drag in progress (the height box, MCP).</summary>
+    public void PlaceDrag(PreviewPoint point)
+    {
+        DragTo(point);
+        _dragging = false;
     }
 
     /// <summary>Ends a drag: Stay keeps the owner where it was let go, Return takes it back to the origin.</summary>

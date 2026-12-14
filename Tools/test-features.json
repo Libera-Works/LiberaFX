@@ -3256,7 +3256,7 @@
       "id": "signal-timeline",
       "title": "Signal Timeline and Playback",
       "group": "live",
-      "summary": "Timeline keys that send signals during preview playback, curve editor, playback loop and the preview range (Auto until the effect ends, or a range saved in the project).",
+      "summary": "Timeline keys that send signals during preview playback, curve editor, playback loop, the preview range (Auto until the effect ends, or a range saved in the project) and the preview motion (orbit, drag by hand, path; saved in the project).",
       "paths": [
         "Models/Graph/SignalTimeline.cs",
         "Models/Graph/FCurve.cs",
@@ -3268,6 +3268,12 @@
         "ViewModels/Main/MainViewModel.PreviewRange.cs",
         "Services/Mcp/PreviewRangeMcpTools.cs",
         "Tests/PreviewRangeTests.cs",
+        "Models/Graph/PreviewMotion.cs",
+        "Services/Preview/EditorPlayback.Motion.cs",
+        "Services/Preview/PreviewMotionEvaluator.cs",
+        "ViewModels/Main/MainViewModel.PreviewMotion.cs",
+        "Services/Mcp/PreviewMotionMcpTools.cs",
+        "Tests/PreviewMotionTests.cs",
         "Views/Timeline/**",
         "ViewModels/Panels/TimelineViewModel.cs",
         "ViewModels/Panels/CurveEditorViewModel.cs",
@@ -3281,7 +3287,7 @@
       "dependsOn": ["lifecycle-signals", "live-preview"],
       "ui": ["--signal-timeline"],
       "tests": {
-        "dotnet": ["--signal-timeline", "--preview-range", "--editor-checks"],
+        "dotnet": ["--signal-timeline", "--preview-range", "--preview-motion", "--editor-checks"],
         "unreal": ["Libera.Runtime.Spawnable.SignalTimeline"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run"]
       },

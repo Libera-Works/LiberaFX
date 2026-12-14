@@ -55,6 +55,7 @@ public sealed class McpHost
             .WithTools<RenderViewMcpTools>()
             .WithTools<FixedStepMcpTools>()
             .WithTools<PreviewRangeMcpTools>()
+            .WithTools<PreviewMotionMcpTools>()
             .WithTools<EffectNodeMcpTools>()
             .WithTools<RenderGraphPresetMcpTools>()
             .WithTools<AssetMcpTools>()

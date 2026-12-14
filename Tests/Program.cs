@@ -995,6 +995,14 @@ internal static class Program
             PreviewRangeTests.Run();
             return;
         }
+        if (args is ["--preview-motion"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the preview motion regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            PreviewMotionTests.Run();
+            return;
+        }
         if (args is ["--preview-range-lengths"])
         {
             PreviewRangeTests.ListSampleLengths();
