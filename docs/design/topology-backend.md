@@ -61,10 +61,13 @@ How Core keeps that promise:
 
 Limits of "the same":
 
-- **Precision.** The kernels compare float distances; the CPU compares double distances of the same positions. A
-  distance within a float rounding of a limit (Radius, Max Segment, Min Distance) or of another candidate (nearest
-  neighbour ties) can decide differently. Propagated colours and Shortest Path alpha are float sums (a few ulps).
-  Nothing else differs.
+- **Precision.** The neighbour rules (Spatial, Shortest Path, Propagation) compute their distances, the radius test,
+  the nearest-first lists (ties: lower spawn index) and the Shortest Path sums in binary32 on the CPU as the kernels
+  do (#213: a near-tie of two paths picked different previous particles when the CPU summed in double). Float
+  addition is monotonic, so the CPU's Dijkstra and the kernels' relaxation reach the same sums. Left: a GPU's own
+  `sqrt`/`dot` may round a distance one ulp differently from the CPU's, and Max Segment / Min Distance still compare
+  doubles on the CPU; a value within that rounding of a limit or a tie can still decide differently. Propagated
+  colours and Shortest Path alpha are float sums (a few ulps). Nothing else differs.
 - **Custom Topology stays on the CPU.** A CPU particle package carries the custom rule as CPU bytecode (LFTP); the
   GPU kernel needs the interpreter packet the compiler only writes for GPU particles. ComputeOnly reports
   `RuleNotOnCompute` and runs the rule on the CPU. Adding the packet changes the package format, so it is not part

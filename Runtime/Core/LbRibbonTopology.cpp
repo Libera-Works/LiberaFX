@@ -262,6 +262,8 @@ void rebuildRadial(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticle
 
 // Neighbours (rules 3-5): within radius, each particle's maxNeighbors nearest, made symmetric.
 // A uniform grid of radius-sized cells keeps the search local. Particles are in spawn order.
+// Distances are binary32, as the topology kernels compute them (GpuTopology.lsl: distance() on float positions), so
+// the radius test and the nearest-first ties (lower spawn index first) pick the same lists on the CPU and on compute.
 auto neighbourEdges(const std::vector<LiberaCpuParticleSnapshot>& particles, double radius, std::uint32_t maxNeighbors)
     -> std::vector<std::vector<std::pair<std::uint32_t, double>>>
 {
@@ -301,9 +303,10 @@ auto neighbourEdges(const std::vector<LiberaCpuParticleSnapshot>& particles, dou
                     {
                         if (other == index) continue;
                         const auto& q = particles[other].position;
-                        const auto dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
-                        const auto d = std::sqrt(dx * dx + dy * dy + dz * dz);
-                        if (d <= radius) candidates.push_back({d, other});
+                        const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+                        const float squared = dx * dx + dy * dy + dz * dz;
+                        const float d = std::sqrt(squared);
+                        if (d <= static_cast<float>(radius)) candidates.push_back({d, other});
                     }
                 }
         const auto keep = std::min<std::size_t>(maxNeighbors, candidates.size());
@@ -362,10 +365,13 @@ void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<Liber
     if (particles.empty()) return;
     const auto& desc = topology.desc;
     const auto edges = neighbourEdges(particles, desc.radius, desc.maxNeighbors);
-    constexpr auto unreached = std::numeric_limits<double>::infinity();
-    auto distances = std::vector<double>(particles.size(), unreached);
+    // binary32 path sums, as the compute relaxation (GpuTopology.lsl RelaxMain/BuildPairs): float addition is
+    // monotonic, so Dijkstra here and the relaxation there reach the same sums and, with the lower index on ties, the
+    // same previous particle.
+    constexpr auto unreached = std::numeric_limits<float>::infinity();
+    auto distances = std::vector<float>(particles.size(), unreached);
     auto previous = std::vector<std::uint32_t>(particles.size(), UINT32_MAX);
-    using Item = std::pair<double, std::uint32_t>;
+    using Item = std::pair<float, std::uint32_t>;
     auto queue = std::priority_queue<Item, std::vector<Item>, std::greater<Item>>{};
     distances[0] = 0;
     queue.push({0, 0});
@@ -376,8 +382,8 @@ void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<Liber
         if (d > distances[index]) continue;
         for (const auto& [other, length] : edges[index])
         {
-            const auto next = d + (desc.metric == 1 ? 1.0 : length);
-            if (desc.maxDistance > 0 && next > desc.maxDistance) continue;
+            const float next = d + (desc.metric == 1 ? 1.0f : static_cast<float>(length));
+            if (desc.maxDistance > 0 && next > static_cast<float>(desc.maxDistance)) continue;
             if (next < distances[other] || (next == distances[other] && index < previous[other]))
             {
                 distances[other] = next;
@@ -388,7 +394,7 @@ void rebuildShortestPath(LiberaRibbonTopology& topology, const std::vector<Liber
     }
     auto range = static_cast<double>(desc.maxDistance);
     if (!(range > 0))
-        for (const auto d : distances) if (d != unreached) range = std::max(range, d);
+        for (const auto d : distances) if (d != unreached) range = std::max(range, static_cast<double>(d));
     auto influence = [&](double d) {
         if (desc.falloff == 0 || !(range > 0)) return 1.0;
         const auto t = std::clamp(1.0 - d / range, 0.0, 1.0);
