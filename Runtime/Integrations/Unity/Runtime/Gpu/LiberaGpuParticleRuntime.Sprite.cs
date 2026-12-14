@@ -148,8 +148,8 @@ namespace LiberaFx.Unity
             properties.SetBuffer(DrawParticlesId, state.particles);
             properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
             properties.SetInt(SpritePartsId, spriteParts);
-            properties.SetBuffer(SpriteSlotsId, spriteDrawnSlots);
-            properties.SetInt(SpriteSortedId, IsSorted ? 1 : 0);
+            properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
+            properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
             if (spritePrepared != null) LiberaFxSpriteMaterialInstance.Apply(spritePrepared, properties);
             BindOperationsStandIn(properties);
         }
@@ -192,8 +192,8 @@ namespace LiberaFx.Unity
                 draw.properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
                 draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);
                 draw.properties.SetInt(SpritePartsId, spriteParts);
-                draw.properties.SetBuffer(SpriteSlotsId, spriteDrawnSlots);
-                draw.properties.SetInt(SpriteSortedId, IsSorted ? 1 : 0);
+                draw.properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
+                draw.properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
             }
             draw.instanceCount = SpriteInstanceCount;
             draw.particlesPerPart = 0;

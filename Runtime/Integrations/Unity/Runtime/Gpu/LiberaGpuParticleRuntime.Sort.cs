@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
         static readonly int SortKeysId = Shader.PropertyToID("_Keys"), SortInfoId = Shader.PropertyToID("_Info"),
             SortPassId = Shader.PropertyToID("_Pass"), SortCameraId = Shader.PropertyToID("_Camera"),
             OrderId = Shader.PropertyToID("_Order"), DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"),
-            SpriteSlotsId = Shader.PropertyToID("_LiberaSpriteSlots"), SpriteSortedId = Shader.PropertyToID("_LiberaSpriteSorted");
+            MaterialSlotsId = Shader.PropertyToID("_LiberaSpriteSlots"), MaterialSortedId = Shader.PropertyToID("_LiberaSpriteSorted");
         ComputeShader sortKernel;
         ComputeBuffer sortOrder;
         int sortSize;
