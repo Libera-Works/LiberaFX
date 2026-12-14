@@ -2,7 +2,9 @@
 
 Status: contract written 2026-12-15. Stage A (this note, Core registry, C ABI, native tests) and Stage B for live
 sharing (project registry, External Points From = Shared name, compiler, dependency edges and checks, MCP; §3.1)
-are implemented. The library (asset shared) kind, Stage C (engine components, auto-load, samples) follow.
+are implemented. Stage C for live sharing (the Libera Point Source in Unreal, Unity and Godot, the
+CpuSharedChandelier sample and its checks in the three engines; §8) is implemented. The library (asset shared) kind
+and its loading follow.
 
 A shared Point Set is **one more kind of Point Set** (a badge on the Attribute card, #202), not a new card or pillar.
 It lets many effects read points that someone else owns: the candles of every chandelier in view lit by one effect,
@@ -117,7 +119,15 @@ dangling-read check uses the same rule at authoring time.
 
 - A "Libera Point Source" component in each engine gathers points (sockets, child transforms, an array; also from a
   construction script) and publishes them under a shared name picked from the registry. It follows moves, adds,
-  removes and destruction.
+  removes and destruction. Implemented: Unreal `ULiberaPointSourceComponent`, Unity `LiberaFxPointSource`, Godot
+  `LiberaPointSource`. Each publishes every frame (before the shared world advances) with point ids = its point
+  order, a publisher id from the object, and the world's basis; it removes the publisher when it is unregistered,
+  disabled or leaves the tree. Blueprint, C# and GDScript functions set world points and attributes, publish now,
+  read the name's stats and list dangling reads (dependency-graph.md §6).
+- The sample CpuSharedChandelier reads `SM_Chandelier/Candles`; the .NET `--shared-chandelier` scenario and the
+  engine checks (Unreal `Libera.Runtime.SharedChandelier`, Unity `LiberaSharedChandelierVerification`, Godot
+  `shared_chandelier_smoke`) publish three chandeliers from the same fixture and expect a flame on every candle,
+  Alive 0 flames during the grace after one is removed, and none after it.
 - Library assets are ordinary engine assets (UObject, ScriptableObject, Resource). Effects hold them by the engine's
   asset reference, so the engine cooks and loads them; LIBERA FX never decides when to load. Hard references load
   with the effect; a soft reference starts the engine's async load and the read is empty until it arrives.

@@ -416,7 +416,13 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   registry id (`shared`) and the name it last saw (`sharedName`). Manage the
   registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
   needs `confirm=true` while effects read the name). An unregistered name is an
-  `UnregisteredName` dependency warning and stops the compile.
+  `UnregisteredName` dependency warning and stops the compile. The game
+  publishes with a Libera Point Source (Unreal `ULiberaPointSourceComponent`,
+  Unity `LiberaFxPointSource`, Godot `LiberaPointSource`) on the owning object;
+  a name read with no publisher for a second is logged once by the engine
+  (dangling read). The sample `CpuSharedChandelier` (one effect, every
+  chandelier's candles) registers `SM_Chandelier/Candles` when
+  `libera_create_particle_sample` adds it.
 - Missing assets (a local file that is gone, an engine path a connected engine
   does not have) keep their reference unchanged through open and save, show
   "Missing asset: <path>" in the Inspector and Problems, and export still

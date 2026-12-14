@@ -1,7 +1,8 @@
 # Dependency graph (#203)
 
 Status: contract written 2026-12-15. Stage A (this note) and Stage B (editor, compiler, package, Core reader)
-are implemented; Stage C (runtime diagnostics in the three engines) follows.
+are implemented. Stage C (runtime diagnostics in the three engines: dependency table at load, dangling reads,
+cross-effect order checks) is implemented; auto-load follows with the #201 library kind.
 
 One project-wide graph answers "who depends on whom". Effect nodes (#184), engine resources (#97, #61), Graph
 Group libraries, World Field tags and, later, shared Point Sets and library assets (#201) are all edges of
@@ -108,6 +109,11 @@ The order is decided in one place and the dependency graph only records it:
   #193 write the Field / Topology / Constraint triangle into that order, with later stages read as the previous
   frame's values).
 
+Stage C (implemented): Core lists the shared names effects read at the last advance that no accepted publisher fills
+(`EffectWorld::danglingSharedReads`, C ABI `libera_effect_world_dangling_shared_reads` / `_read`); each engine warns
+once about a name that stays dangling for a second. The .NET `--shared-chandelier` scenario checks that advancing two
+effects in the other order gives the same results and that a publish between frames reaches both at the next frame.
+
 ## 7. Package addition
 
 The LFXP container (format version 1, prerelease: changed in place, no old reader) gains header flag 16
@@ -133,6 +139,10 @@ count × {
 - Core reads it with the rest of the package (`LbSpawnablePackage.cpp`) and exposes it through the C ABI
   (`LiberaPackageInfo::dependencyCount` from `libera_package_read_info`, then `libera_package_read_dependency`
   per entry), so a custom engine can read it too.
+- Stage C (implemented): each engine logs the table at load (Unreal when an asset loads or gets new bytes, Unity at
+  import and when a development player loads the asset, Godot the first time a package plays) and warns about hard
+  dependencies it cannot resolve without loading anything: Unreal renderer object paths with no package and no
+  override, Unity engine assets not in the project and not overridden, Godot `res://` resources that do not exist.
 
 ## 8. Rename, move and delete
 
@@ -145,6 +155,6 @@ count × {
 
 - #201 shared Point Sets, library assets and the resident cache use these edges (`points` channels, hard / soft
   `reference` edges, auto-load through the engine's own asset references).
-- Stage C: Core's dangling-read diagnostics in the shared world and their display in the three engines.
+- Auto-load through the engines' asset references (with the #201 library kind).
 - Similar-name checks for other names (render target slots, ◆ topology names are effect-local and never cross
   effects).

@@ -1433,7 +1433,21 @@
         "docs/design/shared-point-sets.md",
         "Models/Graph/SharedPointNames.cs",
         "Services/Mcp/SharedPointMcpTools.cs",
-        "Tests/PointSetCompilationTests.SharedPoints.cs"
+        "Tests/PointSetCompilationTests.SharedPoints.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaPointSourceComponent.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaPointSourceComponent.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaPackageDependencies.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaPackageDependencies.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSharedChandelierTests.cpp",
+        "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeSharedPoints.cs",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSharedSimulation.SharedPoints.cs",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxPointSource.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaSharedChandelierVerification.cs",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPointSource.cpp",
+        "Runtime/Integrations/Godot/Tests/shared_chandelier_smoke.gd",
+        "Services/Samples/ParticleSamples.SharedChandelier.cs",
+        "Assets/Samples/CpuSharedChandelier.lfxproj",
+        "Tests/SharedChandelierFixtures.cs"
       ],
       "dependsOn": [
         "point-sets",
@@ -1442,12 +1456,16 @@
       "tests": {
         "dotnet": [
           "--particle-samples",
-          "--dependency-graph"
+          "--dependency-graph",
+          "--shared-chandelier"
         ],
         "ctest": [
           "liberafx_shared_point_sets_tests",
           "liberafx_interop_shared_point_sets_tests"
-        ]
+        ],
+        "unreal": ["Libera.Runtime.SharedChandelier"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run"],
+        "godot": ["shared_chandelier_smoke"]
       },
       "smoke": {
         "ctest": [
@@ -4361,6 +4379,7 @@
     {"kind": "dotnet", "name": "--direct-draw-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--render-target-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--shared-chandelier-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-2d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},

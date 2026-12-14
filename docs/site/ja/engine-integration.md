@@ -253,6 +253,24 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   - **動的な点群:** Unreal / Unity では `SetPointSetPoints(Slot, Positions, Colors)`、Godot では `set_point_set_points(slot, positions, colors)` を呼び出します。
 - **名前付きカメラと Godot の Direct Draw バインド:** 名前付きカメラの行列は `SetCameraView`（Unreal / Unity）または `set_camera_view`（Godot）で渡します。割り当てたカメラは、その[描画ビュー](render-graph.md#render-view)も描きます。Godot で Direct Draw のメッシュ・テクスチャを手動バインドする場合は `set_mesh_binding` / `set_texture_binding` を使用します（Godot の `USAGE.txt` 参照）。
 
+<a id="shared-point-sources"></a>
+
+### 共有の Point Set とパッケージの依存関係
+
+- **共有名で点を出す**（[共有名](point-sets.md#shared-points)）：点を持つオブジェクトに **Libera Point Source** を付けます。
+  - **Unreal** `ULiberaPointSourceComponent`：`SharedName`、`Sockets`（親のソケット）、`LocalPoints`、`bIncludeChildComponents`、`WorldPoints`、`Attributes`。Blueprint の関数は `SetWorldPoints`、`SetPointAttribute`、`Publish`、`Unpublish`、`GetPublishedPoints` と、static の `GetSharedPointStats`、`GetUnpublishedSharedPointNames` です。
+  - **Unity** `LiberaFxPointSource`：`sharedName`、`points`（Transform）、`localPoints`、`includeChildren`、`attributes`。メソッドは `SetWorldPoints`、`SetPointAttribute`、`Publish`、`Unpublish`、`GetPublishedPoints` と、static の `GetSharedPointStats`、`GetUnpublishedSharedPointNames` です。
+  - **Godot** の `LiberaPointSource` ノード：`shared_name`、`points`（NodePath）、`local_points`、`include_children`。メソッドは `set_world_points`、`set_point_attribute`、`publish`、`unpublish`、`get_published_points`、`get_shared_point_stats(name)`、`get_unpublished_shared_point_names()` です。
+  - ソースはエンジンの単位と軸のまま毎フレーム出し、位置は Libera が 1 回だけ変換します。無効にしたり消したりすると名前から抜けます。1 つの名前に複数のソースがあれば、それぞれが別の出し手です。
+  - 独自エンジンは、`libera_effect_world_set_shared_points`、`libera_effect_world_remove_shared_point_publisher`、`libera_effect_world_set_shared_point_schema`、`libera_effect_world_shared_point_stats` を、所有スレッドで進める合間に呼びます。
+- **宙ぶらりんの読み取り**：エフェクトが読んでいるのに、誰も出していない共有名です。各エンジンは 1 秒に 2 回確かめ、1 秒続いた名前について警告を 1 回だけ出します。独自エンジンは `libera_effect_world_dangling_shared_reads` と `libera_effect_world_dangling_shared_read` で一覧を読みます。
+- **読み込み時の依存の一覧**：どのパッケージにも、埋め込んだエフェクト、必要なリソース、読む・出すチャンネルの一覧が入っています。`libera_package_read_info`（`dependencyCount`）と `libera_package_read_dependency` で読みます。
+  - Unreal は、アセットを読み込んだときと新しいバイト列を受け取ったときに一覧をログに出します（`LogLiberaDependencies`）。オブジェクトパスのパッケージがなく、リソースの置き換えもない描画アセットには警告を出します。
+  - Unity はインポート時に一覧をログに出し、プロジェクトになく置き換えもないエンジンのアセットに警告を出します。開発用ビルドのプレイヤーは、アセットを読み込んだときにも出します。`LiberaFxPackage.ReadDependencies(bytes)` で一覧を取れます。
+  - Godot は、パッケージを最初に再生したときに一覧を出し、存在しない `res://` リソースに警告を出します。
+  - 依存を確かめるために何かを読み込むことはありません。読み込みはエンジンに任せます。
+- **エフェクトをまたぐ順番**：どのエフェクトも、フレームの始めの共有ワールドを読みます。エフェクトを進める順番で読む内容が変わることはなく、2 つのフレームの間に出した点は、次のフレームですべての読み手に届きます。
+
 <a id="prepared-playback"></a>
 
 ## 再生領域の事前確保と共有実行

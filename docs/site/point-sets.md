@@ -314,7 +314,16 @@ Set **From** to **Shared name** to read points that many publishers give under o
 * **When nothing publishes.** The Point Set is empty and the effect keeps running. A publisher whose attributes differ from the registered ones is not merged and is counted in the runtime statistics.
 * **Checks.** A card that reads a name the project does not register shows a problem, and the compile stops because the attributes are unknown. The dependency graph lists which effects read each name.
 
-Games publish shared points through the effect world (see [SDK and runtime reference](engine-integration.md)); the engine components come with the engine integrations.
+* **When a read stays empty.** If nothing publishes a name an effect reads for about a second, the engine logs one warning that names it, so a missing component is easy to find.
+
+**Publish from the game.** Put a **Libera Point Source** on the object that owns the points, for example the chandelier, and set its shared name. It is a component in Unreal (`ULiberaPointSourceComponent`) and Unity (`LiberaFxPointSource`), and a node in Godot (`LiberaPointSource`). It takes its points from:
+
+* sockets or bones (Unreal) or chosen transforms and nodes (Unity, Godot),
+* points relative to the object, which move with it,
+* its child objects, one point each,
+* a list your script sets in world space (Set World Points).
+
+Per-point attributes follow the same order. The component publishes every frame, so the points follow the object. It leaves the name when it is disabled or destroyed, or when its level unloads; its points then fade with Alive 0. You decide when the object loads; LIBERA FX never loads anything for a shared name. Every chandelier publishes under the same name, and each one is its own publisher. Try the sample **CpuSharedChandelier**: one effect lights the candles of every chandelier in the level. Function names for each engine are in the [SDK and runtime reference](engine-integration.md#shared-point-sources).
 
 ## Use engine meshes
 

@@ -267,6 +267,24 @@ origin yourself, call `SetEffectOrigin` (Unreal, Unity) or `set_effect_origin`
   - **Dynamic points:** call `SetPointSetPoints(Slot, Positions, Colors)` in Unreal/Unity, or `set_point_set_points(slot, positions, colors)` in Godot.
 - **Named cameras & Godot Direct Draw bindings:** supply named camera matrices via `SetCameraView` (Unreal, Unity) or `set_camera_view` (Godot). A mapped camera also draws that [render view](render-graph.md#render-view). In Godot, Direct Draw meshes and textures are bound with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
 
+<a id="shared-point-sources"></a>
+
+### Shared Point Sets and package dependencies
+
+- **Publish points under a shared name** ([Shared names](point-sets.md#shared-points)): put a **Libera Point Source** on the object that owns the points.
+  - **Unreal** `ULiberaPointSourceComponent`: `SharedName`, `Sockets` (of its attach parent), `LocalPoints`, `bIncludeChildComponents`, `WorldPoints`, `Attributes`. Blueprint functions: `SetWorldPoints`, `SetPointAttribute`, `Publish`, `Unpublish`, `GetPublishedPoints`, and the static `GetSharedPointStats` and `GetUnpublishedSharedPointNames`.
+  - **Unity** `LiberaFxPointSource`: `sharedName`, `points` (Transforms), `localPoints`, `includeChildren`, `attributes`. Methods: `SetWorldPoints`, `SetPointAttribute`, `Publish`, `Unpublish`, `GetPublishedPoints`, and the static `GetSharedPointStats` and `GetUnpublishedSharedPointNames`.
+  - **Godot** `LiberaPointSource` node: `shared_name`, `points` (NodePaths), `local_points`, `include_children`. Methods: `set_world_points`, `set_point_attribute`, `publish`, `unpublish`, `get_published_points`, `get_shared_point_stats(name)`, `get_unpublished_shared_point_names()`.
+  - A source publishes every frame in the engine's units and axes; Libera converts the positions once. It leaves the name when it is disabled or destroyed. Several sources under one name are separate publishers.
+  - A custom engine calls `libera_effect_world_set_shared_points`, `libera_effect_world_remove_shared_point_publisher`, `libera_effect_world_set_shared_point_schema` and `libera_effect_world_shared_point_stats` on the owner thread, between advances.
+- **Dangling reads:** a shared name that effects read but nothing publishes. Each engine checks twice a second and logs one warning for a name that stays dangling for a second. A custom engine reads the list with `libera_effect_world_dangling_shared_reads` and `libera_effect_world_dangling_shared_read`.
+- **Dependency table at load:** every package lists the effects it embeds, the resources it needs, and the channels it reads and publishes. Read it with `libera_package_read_info` (`dependencyCount`) and `libera_package_read_dependency`.
+  - Unreal logs the table when an asset loads or receives new bytes (`LogLiberaDependencies`). It warns about a renderer asset whose object path names no package and that no resource override replaces.
+  - Unity logs it at import, and warns there about engine assets that are not in the project and have no override. A development player logs it when the asset loads. `LiberaFxPackage.ReadDependencies(bytes)` returns the table.
+  - Godot prints it the first time a package plays, and warns about `res://` resources that do not exist.
+  - Nothing is loaded to check a dependency: loading stays the engine's.
+- **Order across effects:** every effect reads the shared world as it was at the start of the frame, so the order in which effects advance never changes what they read. A publish between two frames reaches every reader at the next frame.
+
 <a id="prepared-playback"></a>
 
 ## Prepare playback and share simulation work

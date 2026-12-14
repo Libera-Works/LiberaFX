@@ -986,12 +986,15 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 
 - Depends on: `point-sets`, `world-field`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/LbSharedPointSets.h`, `Runtime/Core/LbSharedPointSets.cpp`, `Runtime/Core/LbSharedPointSetsInternal.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSharedPointSets.cpp`, `Runtime/tests/SharedPointSetsTests.cpp`, `Runtime/tests/InteropSharedPointSetsTests.cpp`, `docs/design/shared-point-sets.md`, `Models/Graph/SharedPointNames.cs`, `Services/Mcp/SharedPointMcpTools.cs`, `Tests/PointSetCompilationTests.SharedPoints.cs`
+- Files: `Runtime/include/liberafx/LbSharedPointSets.h`, `Runtime/Core/LbSharedPointSets.cpp`, `Runtime/Core/LbSharedPointSetsInternal.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSharedPointSets.cpp`, `Runtime/tests/SharedPointSetsTests.cpp`, `Runtime/tests/InteropSharedPointSetsTests.cpp`, `docs/design/shared-point-sets.md`, `Models/Graph/SharedPointNames.cs`, `Services/Mcp/SharedPointMcpTools.cs`, `Tests/PointSetCompilationTests.SharedPoints.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaPointSourceComponent.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaPointSourceComponent.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaPackageDependencies.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaPackageDependencies.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSharedChandelierTests.cpp`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeSharedPoints.cs`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSharedSimulation.SharedPoints.cs`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxPointSource.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSharedChandelierVerification.cs`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPointSource.cpp`, `Runtime/Integrations/Godot/Tests/shared_chandelier_smoke.gd`, `Services/Samples/ParticleSamples.SharedChandelier.cs`, `Assets/Samples/CpuSharedChandelier.lfxproj`, `Tests/SharedChandelierFixtures.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples`, `--dependency-graph` |
+| Logic | .NET | `--particle-samples`, `--dependency-graph`, `--shared-chandelier` |
 | Native | ctest | `liberafx_shared_point_sets_tests` (smoke), `liberafx_interop_shared_point_sets_tests` |
+| Engine | Unreal | `Libera.Runtime.SharedChandelier` |
+| Engine | Godot | `shared_chandelier_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run` |
 
 #### Point Sets and Attributes (`point-sets`)
 
@@ -1725,6 +1728,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--direct-draw-fixture` | fixture writer |
 | dotnet | `--fireworks-fixtures` | fixture writer |
 | dotnet | `--render-target-fixtures` | fixture writer |
+| dotnet | `--shared-chandelier-fixtures` | fixture writer |
 | dotnet | `--fluid-2d-fixtures` | fixture writer |
 | dotnet | `--fluid-3d-fixtures` | fixture writer |
 | dotnet | `--gpu-constraint-fixtures` | fixture writer |
