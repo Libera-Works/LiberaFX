@@ -92,7 +92,7 @@ flowchart LR
     ribbon["Ribbon Renderer"]
     direct_draw["Direct Draw"]
     metaball["Metaball Renderer"]
-    visual_checks["Visual Checks (decal, soft particles)"]
+    visual_checks["Visual Checks (decal, soft particles, HDR ribbons)"]
     decal["Decal Renderer"]
     procedural_resources["Procedural Resources"]
     post_process["Post Process"]
@@ -240,6 +240,7 @@ flowchart LR
   metaball --> gpu_particles
   visual_checks --> decal
   visual_checks --> cpu_particles
+  visual_checks --> ribbon
   gpu_standard_modules --> cpu_particles
   gpu_standard_modules --> gpu_particles
   decal --> render_graph
@@ -1179,7 +1180,7 @@ CPU particle model draw and the GPU mesh renderer: per-instance custom data, mat
 CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topologies: width profiles, frames, UVs and the engine ribbon renderers.
 
 - Depends on: `render-graph`, `cpu-particles`, `topology`
-- Used by: `direct-draw`, `samples`, `topology-backend`
+- Used by: `direct-draw`, `samples`, `topology-backend`, `visual-checks`
 - Files: `Runtime/Core/LbRibbonTrail.h`, `Runtime/Core/LbDrawDescriptionRibbon.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawDescriptionRibbon.cpp`, `Runtime/RIBBON-PROFILE-PREPARATION.txt`, `Models/Graph/CpuRibbonWidthProfile.cs`, `Models/Graph/RibbonRendererSchema.cs`, `Tests/RibbonTestGraphs.cs`, `Assets/Nodes/CpuParticleRibbonRenderer.json`, `Assets/Nodes/GpuParticleRibbonRenderer.json`, `Services/Compilation/RibbonRendererCompiler.cs`, `Runtime/Core/LbRibbonDraw.cpp`, `Runtime/Core/LbRibbonProfile.cpp`, `Runtime/Core/LbRibbonTopology.cpp`, `Runtime/Core/LbRibbonFrame.h`, `Runtime/Core/LbRibbonCountsInternal.h`, `Runtime/include/liberafx/LbRibbonDraw.h`, `Runtime/include/liberafx/LbRibbonProfile.h`, `Runtime/include/liberafx/LbRibbonUv.h`, `Runtime/include/liberafx/LbTopologyRibbon.h`, `Runtime/include/liberafx/host/LbRibbonAdapter.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonDraw.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonProfile.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopology.cpp`, `Runtime/Shared/Shaders/GpuTopologyDraw/**`, `Runtime/Shared/Shaders/GpuTopologyRender/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyDraw.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyRender.compute`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyDraw.*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaRibbon*`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRibbon.*`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRibbon.cs`, `Tests/RibbonRendererCompilerTests.cs`, `Runtime/tests/RibbonDrawTests.cpp`, `Runtime/tests/RibbonLoopTests.cpp`, `docs/design/ribbon-loop.md`, `Runtime/tests/RibbonProfileTests.cpp`, `Runtime/tests/RibbonTopologyTests.cpp`, `Runtime/tests/RibbonAdapterTests.cpp`, `Runtime/tests/RibbonTopologyDrawMatrixTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTopologyRibbonTests.cpp`, `Runtime/Integrations/Godot/Tests/topology_ribbon_smoke.gd`, `Runtime/Integrations/Godot/Tests/ribbon_render_submission_smoke.gd`, `Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1`, `Runtime/Integrations/Unity/Editor/Tests/LiberaTopologyRibbonVerification.cs`, `Assets/Nodes/Ribbon*.json`
 - Translations: `Ribbon.*`, `SharedRibbon.*`, `SpawnableRibbon.*`
 
@@ -1187,9 +1188,9 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 | --- | --- | --- |
 | Logic | .NET | `--ribbon` (smoke), `--cpu-particles` |
 | Native | ctest | `liberafx_ribbon_tests` (smoke), `liberafx_ribbon_loop_tests`, `liberafx_ribbon_profile_tests`, `liberafx_ribbon_topology_tests`, `liberafx_ribbon_adapter_tests`, `liberafx_ribbon_topology_draw_matrix_tests` |
-| Engine | Unreal | `Libera.Runtime.TopologyRibbon` (smoke), `Libera.Runtime.ReferenceEffects` |
-| Engine | Godot | `topology_ribbon_smoke` (smoke), `ribbon_render_submission_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage` |
+| Engine | Unreal | `Libera.Runtime.TopologyRibbon` (smoke), `Libera.Runtime.ReferenceEffects`, `Libera.Runtime.VisualDecalSoft` |
+| Engine | Godot | `topology_ribbon_smoke` (smoke), `ribbon_render_submission_smoke`, `visual_decal_soft_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
 
 #### Direct Draw (`direct-draw`)
 
@@ -1223,11 +1224,11 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 | Engine | Godot | `metaball_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaMetaballVerification.Run` (smoke) |
 
-#### Visual Checks (decal, soft particles) (`visual-checks`)
+#### Visual Checks (decal, soft particles, HDR ribbons) (`visual-checks`)
 
-#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view).
+#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view); #223 a ribbon brighter than white is not clamped (top-down rings).
 
-- Depends on: `decal`, `cpu-particles`
+- Depends on: `decal`, `cpu-particles`, `ribbon`
 - Used by: nothing
 - Files: `Services/Samples/ParticleSamples.VisualChecks.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualScene.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp`
 
