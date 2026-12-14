@@ -4340,7 +4340,7 @@ This reference covers 392 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetevents"></span>
 #### Event Points
 
-`PointSetEvents` — The particles of a CPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Readers see the events of the previous frame. At most 4096 events a system each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
+`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Readers see the events of the previous frame. At most 4096 events a system each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
