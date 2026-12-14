@@ -40,6 +40,14 @@ these rules:
    new connection between existing pillars (#183: Point Set → Topology → Direct
    Ribbon with no particles). Look for that first.
 
+7. **A new node is a pillar's entrance or exit, not a single-purpose effect node.**
+   Adding one node to one feature adds one thing you can do; adding an entrance or
+   exit to a pillar adds every combination with every pillar it connects to. Before
+   adding a node, write which pillar combinations it opens. If it helps only one
+   effect, first try to build that effect by connecting pillars, and add the node
+   only when that cannot work. (Example: the hit shield in #192 needs only Copy to
+   Points; everything else is existing Game I/O, Point Set, Topology and drawing.)
+
 ## 2. Check a design against the promises
 
 Answer these in the issue before starting:
@@ -49,6 +57,7 @@ Answer these in the issue before starting:
 - Are all its inputs and outputs explicit and named?
 - Is its place in the order written down?
 - Does it still work when each input is unconnected?
+- For each new node: which pillar combinations does it open? If only one effect, why can connecting pillars not do it?
 
 If an answer is "no" or "not sure", fix the design or ask the user before coding.
 
