@@ -378,6 +378,19 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
     }
 }
 
+std::vector<std::string> Registry::danglingReads() const
+{
+    auto out = std::vector<std::string>{};
+    for (const auto& [text, name] : names_)
+    {
+        if (name.readers == 0) continue;
+        const auto filled = std::any_of(name.publishers.begin(), name.publishers.end(),
+                                        [](const auto& item) { return !item.second.rejected && !item.second.ids.empty(); });
+        if (!filled) out.push_back(text);
+    }
+    return out;
+}
+
 Result Registry::stats(const std::string& nameText, NameStats& out) const
 {
     out = NameStats{};

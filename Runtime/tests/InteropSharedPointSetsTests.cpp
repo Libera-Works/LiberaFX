@@ -37,6 +37,14 @@ int main()
     LIBERAFX_CHECK(libera_effect_world_set_shared_point_schema(handle, "A", nullptr, 0, 2) == LIBERA_INVALID_ARGUMENT);
     stats.structSize = 0;
     LIBERAFX_CHECK(libera_effect_world_shared_point_stats(handle, "A", &stats) == LIBERA_INVALID_ARGUMENT);
+    // #203 stage C: nothing reads a name yet, so nothing dangles; bad arguments are refused.
+    auto dangling = uint32_t{99};
+    LIBERAFX_CHECK(libera_effect_world_dangling_shared_reads(handle, &dangling) == LIBERA_OK && dangling == 0);
+    LIBERAFX_CHECK(libera_effect_world_dangling_shared_reads(handle, nullptr) == LIBERA_INVALID_ARGUMENT);
+    auto length = uint32_t{};
+    char name[8]{};
+    LIBERAFX_CHECK(libera_effect_world_dangling_shared_read(handle, 0, name, sizeof(name), &length) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_effect_world_dangling_shared_read(handle, 0, nullptr, 4, &length) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_effect_world_release(handle) == LIBERA_OK);
     std::puts("interop shared point sets: ok");
     return 0;

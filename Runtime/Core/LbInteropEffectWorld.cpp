@@ -314,6 +314,39 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_shared_point_stats(LiberaEffectW
             return LIBERA_OK;
         });
 }
+int32_t LIBERA_INTEROP_CALL libera_effect_world_dangling_shared_reads(LiberaEffectWorldHandle handle, uint32_t *count)
+{
+    if (!count) return LIBERA_INVALID_ARGUMENT;
+    *count = 0;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            auto native = std::size_t{};
+            if (const auto result = owner->world->danglingSharedReads(native); result != liberafx::Result::Ok)
+                return toLiberaResult(result);
+            *count = static_cast<uint32_t>(native);
+            return LIBERA_OK;
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_dangling_shared_read(LiberaEffectWorldHandle handle, uint32_t index,
+                                                                    char *name, uint32_t capacity, uint32_t *length)
+{
+    if (!length || (capacity && !name)) return LIBERA_INVALID_ARGUMENT;
+    *length = 0;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            auto native = std::size_t{};
+            if (const auto result = owner->world->danglingSharedRead(index, name, capacity, native); result != liberafx::Result::Ok)
+                return toLiberaResult(result);
+            *length = static_cast<uint32_t>(native);
+            return LIBERA_OK;
+        });
+}
 int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(LiberaEffectWorldHandle handle, uint64_t id)
 {
     return guarded(

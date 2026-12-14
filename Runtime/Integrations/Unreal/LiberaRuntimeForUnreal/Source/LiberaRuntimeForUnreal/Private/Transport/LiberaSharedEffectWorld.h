@@ -32,6 +32,14 @@ void ResetSharedWorld(UWorld *world);
 // W7a: a shape stays registered until removed (Libera Field Source).
 bool SetExternalShape(UWorld *world, uint64 id, const TArray<FString> &tags, const liberafx::ExternalFieldShape &shape);
 void RemoveExternalShape(UWorld *world, uint64 id);
+// #201 Shared Point Sets (shared-point-sets.md §8), game thread, Unreal units and axes (the world's basis). The next
+// Libera frame hands every effect that reads `name` the points of all its publishers. Points.Num() 0 removes the
+// publisher from the name; values: Points.Num() x attribute count x 4 floats.
+bool SetSharedPoints(UWorld *world, uint64 publisher, const FString &name, const TArray<FVector> &points,
+                     const TArray<uint64> &ids, const TArray<FString> &attributes, const TArray<float> &values);
+// Removes a publisher from every name (a Libera Point Source that is destroyed).
+void RemoveSharedPointPublisher(UWorld *world, uint64 publisher);
+bool SharedPointStats(UWorld *world, const FString &name, liberafx::shared_points::NameStats &out);
 // W7b: the published Fields of the world's last Libera frame (Libera Field Receiver).
 bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
                  liberafx::FieldQueryResult &out);

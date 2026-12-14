@@ -55,6 +55,8 @@ internal static class Program
         // Suites run side by side and their windows take the OS activation from each other; keyboard focus must not
         // follow it (see InProcessInput.HoldFocusAcrossActivation).
         InProcessInput.HoldFocusAcrossActivation();
+        // #201: the samples that read shared Point Set names compile against a registry that has them.
+        LiberaFx.Models.Graph.SharedPointNames.Current = LiberaFx.Services.Samples.ParticleSamples.AllSharedNames;
         try { MainCore(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
         finally { CompleteTestApplication(); }
@@ -566,6 +568,16 @@ internal static class Program
         if (args is ["--emitter-delta-fixtures", var emitterDeltaDirectory])
         {
             LiberaFx.Tests.EmitterDeltaFixtures.Write(emitterDeltaDirectory);
+            return;
+        }
+        if (args is ["--shared-chandelier-fixtures", var sharedChandelierDirectory])
+        {
+            LiberaFx.Tests.SharedChandelierFixtures.Write(sharedChandelierDirectory);
+            return;
+        }
+        if (args is ["--shared-chandelier"])
+        {
+            LiberaFx.Tests.SharedChandelierFixtures.Run();
             return;
         }
         if (args is ["--moving-home-fixtures", var movingHomeDirectory])

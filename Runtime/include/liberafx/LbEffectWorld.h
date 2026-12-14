@@ -124,6 +124,11 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     Result setSharedPointSchema(const char *name, const char *const *attributeNames, std::size_t attributeCount,
                                 bool explicitSchema) noexcept;
     Result sharedPointStats(const char *name, shared_points::NameStats &out) const noexcept;
+    // #203 stage C (dependency-graph.md §6): dangling reads, the shared names effects read at the last advance that no
+    // accepted publisher fills, in name order. count is how many there are; name(index) copies one (UTF-8, NUL-ended,
+    // truncated to capacity - 1 bytes; length is the full byte length). Owner thread, between advances.
+    Result danglingSharedReads(std::size_t &count) const noexcept;
+    Result danglingSharedRead(std::size_t index, char *name, std::size_t capacity, std::size_t &length) const noexcept;
 
   private:
     struct Impl;

@@ -34,6 +34,8 @@ class Registry final {
     // Drops build caches of hosts not seen since beginAdvance.
     void endAdvance();
     Result stats(const std::string& name, NameStats& out) const;
+    // #203 stage C: the names read at the last advance that no accepted publisher fills, in name order.
+    std::vector<std::string> danglingReads() const;
     std::size_t nameCount() const noexcept { return names_.size(); }
 
   private:

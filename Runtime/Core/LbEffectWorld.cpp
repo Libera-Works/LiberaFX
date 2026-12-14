@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -624,6 +625,46 @@ Result EffectWorld::setSharedPointSchema(const char *name, const char *const *at
             names.emplace_back(attributeNames[i]);
         }
         return impl_->sharedPoints.setSchema(name, names, explicitSchema);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result EffectWorld::danglingSharedReads(std::size_t &count) const noexcept
+{
+    count = 0;
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    try
+    {
+        count = impl_->sharedPoints.danglingReads().size();
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result EffectWorld::danglingSharedRead(std::size_t index, char *name, std::size_t capacity, std::size_t &length) const noexcept
+{
+    length = 0;
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    if (capacity && !name) return Result::InvalidArgument;
+    try
+    {
+        const auto names = impl_->sharedPoints.danglingReads();
+        if (index >= names.size()) return Result::InvalidArgument;
+        const auto &text = names[index];
+        length = text.size();
+        if (capacity)
+        {
+            const auto copied = std::min(text.size(), capacity - 1);
+            std::memcpy(name, text.data(), copied);
+            name[copied] = '\0';
+        }
+        return Result::Ok;
     }
     catch (const std::bad_alloc &)
     {

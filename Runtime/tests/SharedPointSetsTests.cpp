@@ -222,6 +222,30 @@ void runTable()
 }
 
 // The shared effect world: host coordinates converted once (an Unreal basis: centimetres, Z up).
+// #203 stage C: a name effects read that nothing (accepted) fills is a dangling read until a publisher arrives.
+void runDangling()
+{
+    auto registry = Registry{};
+    const auto read = Read{"key", {"Castle/Torches", "SM_Chandelier_A/Candles"}, {{kLbSharedAliveAttribute, 0}}};
+    const double origin[3] = {0, 0, 0};
+    auto current = std::shared_ptr<const point_set::PointSet>{};
+    registry.beginAdvance();
+    LIBERAFX_CHECK(registry.danglingReads().empty()); // nothing read yet this advance
+    registry.endAdvance();
+    (void)advance(registry, read, origin, current);
+    LIBERAFX_CHECK((registry.danglingReads() == std::vector<std::string>{"Castle/Torches", "SM_Chandelier_A/Candles"}));
+    const double a[] = {0, 1, 0};
+    const std::uint64_t ids[] = {1};
+    LIBERAFX_CHECK(registry.setPoints(1, "SM_Chandelier_A/Candles", a, ids, 1, {}, nullptr) == Result::Ok);
+    (void)advance(registry, read, origin, current);
+    LIBERAFX_CHECK((registry.danglingReads() == std::vector<std::string>{"Castle/Torches"}));
+    // A rejected publisher fills nothing.
+    LIBERAFX_CHECK(registry.setSchema("Castle/Torches", {"Flame"}, true) == Result::Ok);
+    LIBERAFX_CHECK(registry.setPoints(2, "Castle/Torches", a, ids, 1, {}, nullptr) == Result::InvalidValueType);
+    (void)advance(registry, read, origin, current);
+    LIBERAFX_CHECK((registry.danglingReads() == std::vector<std::string>{"Castle/Torches"}));
+}
+
 void runWorld()
 {
     auto world = std::unique_ptr<EffectWorld>{};
@@ -242,6 +266,11 @@ void runWorld()
     // An effect with no shared reads still advances (nothing to hand over).
     auto frames = std::vector<EffectFrame>{};
     LIBERAFX_CHECK(world->advance(frames.data(), 0) == Result::Ok);
+    auto dangling = std::size_t{99};
+    LIBERAFX_CHECK(world->danglingSharedReads(dangling) == Result::Ok && dangling == 0);
+    char name[8]{};
+    auto length = std::size_t{};
+    LIBERAFX_CHECK(world->danglingSharedRead(0, name, sizeof(name), length) == Result::InvalidArgument);
 }
 } // namespace shared_point_sets_tests_detail
 using namespace shared_point_sets_tests_detail;
@@ -253,6 +282,7 @@ int main()
     runSchemas();
     runMissing();
     runTable();
+    runDangling();
     runWorld();
     std::puts("shared point sets: ok");
     return 0;

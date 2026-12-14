@@ -182,6 +182,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_shar
     uint32_t explicitSchema);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_shared_point_stats(
     LiberaEffectWorldHandle world, const char* name, LiberaSharedPointStats* stats);
+/* #203 stage C: dangling reads, the shared names effects read at the last advance that no accepted publisher fills,
+   in name order. count: how many; read: entry index copied into name (UTF-8, NUL-ended, truncated to capacity - 1
+   bytes), *length the full byte length. Engines warn when a name stays dangling (nothing publishes what an effect
+   reads). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_dangling_shared_reads(
+    LiberaEffectWorldHandle world, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_dangling_shared_read(
+    LiberaEffectWorldHandle world, uint32_t index, char* name, uint32_t capacity, uint32_t* length);
 /* #144 stage 5: the World Field origin F, host coordinates (double). Effects exchange Field data relative to F;
    unset, F is the first effect's origin at the first advance. Moving it clears the lingering wind. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(

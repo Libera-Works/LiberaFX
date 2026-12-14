@@ -329,6 +329,39 @@ void RemoveExternalShape(UWorld *world, uint64 id)
     if (!IsInGameThread() || !world) return;
     if (auto *state = Worlds().Find(world); state && state->Executor) state->Executor->removeExternalShape(id);
 }
+bool SetSharedPoints(UWorld *world, uint64 publisher, const FString &name, const TArray<FVector> &points,
+                     const TArray<uint64> &ids, const TArray<FString> &attributes, const TArray<float> &values)
+{
+    if (!IsInGameThread() || !IsSharedWorld(world) || ids.Num() != points.Num() ||
+        values.Num() != points.Num() * attributes.Num() * 4)
+        return false;
+    auto &state = Worlds().Get(world);
+    if (!state.Executor) return false;
+    TArray<double> positions;
+    positions.SetNumUninitialized(points.Num() * 3);
+    for (auto index = 0; index < points.Num(); ++index)
+        for (auto k = 0; k < 3; ++k) positions[index * 3 + k] = points[index][k];
+    const auto list = FTagList(attributes);
+    const auto utf8 = FTCHARToUTF8(*name);
+    return state.Executor->setSharedPoints(publisher, utf8.Get(), positions.GetData(), ids.GetData(),
+                                           static_cast<std::size_t>(points.Num()), list.Pointers.GetData(),
+                                           static_cast<std::size_t>(list.Pointers.Num()), values.GetData(),
+                                           state.Basis) == liberafx::Result::Ok;
+}
+void RemoveSharedPointPublisher(UWorld *world, uint64 publisher)
+{
+    if (!IsInGameThread() || !world) return;
+    if (auto *state = Worlds().Find(world); state && state->Executor) state->Executor->removeSharedPointPublisher(publisher);
+}
+bool SharedPointStats(UWorld *world, const FString &name, liberafx::shared_points::NameStats &out)
+{
+    out = {};
+    if (!IsInGameThread() || !world) return false;
+    auto *state = Worlds().Find(world);
+    if (!state || !state->Executor) return false;
+    const auto utf8 = FTCHARToUTF8(*name);
+    return state->Executor->sharedPointStats(utf8.Get(), out) == liberafx::Result::Ok;
+}
 bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
                  liberafx::FieldQueryResult &out)
 {
