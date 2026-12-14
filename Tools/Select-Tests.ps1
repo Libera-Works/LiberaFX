@@ -703,12 +703,13 @@ function Invoke-ParallelSuites([string[]] $Group) {
         Write-Host "==> [$suite] $($map.suites.$suite.title) (in parallel; log $log)" -ForegroundColor Cyan
         $process = Start-Process -FilePath $pwshPath -ArgumentList @('-NoProfile', '-Command', $command) -WorkingDirectory $repository `
             -RedirectStandardOutput $log -RedirectStandardError (Join-Path $logs "$suite.err.log") -NoNewWindow -PassThru
-        [pscustomobject]@{ Suite = $suite; Process = $process; Log = $log; Watch = [Diagnostics.Stopwatch]::StartNew() }
+        [pscustomobject]@{ Suite = $suite; Process = $process; Log = $log }
     }
     $ok = $true
     foreach ($child in $children) {
         $child.Process.WaitForExit()
-        $seconds = [Math]::Round($child.Watch.Elapsed.TotalSeconds, 1)
+        # The children end in any order: measure each from its own start to its own exit.
+        $seconds = [Math]::Round(($child.Process.ExitTime - $child.Process.StartTime).TotalSeconds, 1)
         $timing = Join-Path $values.work "test-timing-$($child.Suite).json"
         $entry = if (Test-Path -LiteralPath $timing) { @((Get-Content -LiteralPath $timing -Raw | ConvertFrom-Json).suites | Where-Object { $_.Suite -eq $child.Suite }) | Select-Object -First 1 }
         $passed = $child.Process.ExitCode -eq 0 -and $entry -and $entry.Status -eq 'PASS'

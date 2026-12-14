@@ -158,7 +158,9 @@ if ($shardCount -gt 1) {
             '-Output', $shardOutput, '-Methods', ($shards[$i].Methods -join ','), '-Workers', '1', '-Repo', $Repo)
         if ($TestBin) { $arguments += @('-TestBin', $TestBin) }
         Write-Host "Shard $i`: $($shards[$i].Methods.Count) verifications in $shardProject (log $shardOutput.log)"
-        Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $arguments -PassThru -NoNewWindow `
+        # One quoted string: Start-Process joins an array with spaces and would split paths such as "Program Files".
+        $joined = ($arguments | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
+        Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $joined -PassThru -NoNewWindow `
             -RedirectStandardOutput "$shardOutput.log" -RedirectStandardError "$shardOutput.err.log"
     }
     $merged = [Collections.Generic.List[object]]::new()
