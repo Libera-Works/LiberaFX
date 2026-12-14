@@ -63,6 +63,8 @@ translation_url: /cpu-particles/
 | **CPU Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
 | **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
+どのカードも、マテリアル（Model のカードはモデルも）を CPU Particle のピン（*カード名: Material*、*カード名: Model*）で受けます。どのピンにも両方の種類をつなげます。Engine Material と Procedural Material、Engine Model と Procedural Model です（Decal のカードだけはデカール用の Engine Material のみ）。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけ届きます。カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの値をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。
+
 Sprite・Model・Metaball のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラや表面に対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータ（Metaball では頂点カラー）としてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 
 描画のカードは **Target** カードの下に並びます。**ターゲット: フレームバッファー** は先頭に並び、画面に描きます。新しいパーティクルはこのターゲットで始まりますが、ほかのターゲットと同じく削除できます（ターゲットがなければ何も描きません）。**+ ターゲットを追加** で、**Distortion** などの Render Texture スロットの下にレンダラーを置くと、ポストプロセス（陽炎・衝撃波）のためにマテリアルの RGBA をスロットへ書きます。Target カードごとの **+ 描画 (Renderer) を追加** には、そのターゲットに置けるレンダラーだけが出てきます。[レンダーターゲット](render-targets.md)を参照してください。
@@ -231,7 +233,8 @@ Update チェーンの最後に置く **Constraint Solver** は、粒を生ま�
 
 1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology・リボン](particle-topology.md)を参照してください。
 2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
-3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。テクスチャ・幅・乗算色もここで設定します。
+3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
+4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。
 
 [![◆ Wake を描く Ribbon 描画。トポロジーはインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)
 

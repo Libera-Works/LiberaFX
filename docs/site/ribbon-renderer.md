@@ -69,7 +69,9 @@ Like every renderer card, a Ribbon card takes its look from its **Material** pin
 - An **Engine Material** (one material slot, slot 0). Its textures and parameters are set on the Engine Material node; parameters can be wired from the Effect Graph.
 - A **Procedural Material**, with its Procedural Textures.
 
-With nothing connected, the ribbon draws the engine's built-in vertex-coloured ribbon (white, times the point color and Tint). A card has no texture of its own: a texture reaches a ribbon only through its material ([sprite materials](sprite-animation.md)). A Fluid 2D output can still replace the ribbon's white texture (the Fluid's *Main texture* target).
+With nothing connected, the ribbon draws the engine's built-in vertex-coloured ribbon (white, times the point color and Tint). A card has no texture or material setting of its own: a texture reaches a ribbon only through its material (an **Engine Texture** on an Engine Material's texture pin, or a **Procedural Texture** inside a Procedural Material). A Fluid 2D output can still replace the ribbon's white texture (the Fluid's *Main texture* target).
+
+A ribbon of GPU particles uses the same pin; see [Ribbons of GPU particles](#ribbons-of-gpu-particles) for what each kind of material does there.
 
 ## Settings
 
@@ -87,7 +89,7 @@ With nothing connected, the ribbon draws the engine's built-in vertex-coloured r
 | Head ratio / Tail ratio | 0.25 / 0.25 | 3-Slice (Ratio): the head and the tail as a fraction of the ribbon's length (0–1 each, 1 or less together). |
 | Head U end (3-Slice) | 0.25 | 3-Slice: the head uses the texture from U 0 to this value. |
 | Tail U width (3-Slice) | 0.25 | 3-Slice: the tail uses the last part of the texture, from U 1 − this value to 1. Head U end and Tail U width add up to 1 or less. |
-| Additive | off | GPU Ribbon Renderer only: blends the ribbon additively. |
+| Additive | off | GPU particle ribbons without an Engine Material only: blends the strip additively. |
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
 
@@ -95,7 +97,17 @@ A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**: it places a rib
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: white, times the point color and Tint, blended as alpha, or additively with **Additive** (GPU Ribbon Renderer). Width multiplier and Tint are constants there: do not wire them (a Direct Ribbon Renderer that draws a GPU particle topology), and leave the GPU Ribbon Renderer's Material pin unconnected (materials on GPU ribbons are not supported yet). The build reports these cases. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
+A GPU particle's ribbon (a **GPU Ribbon Renderer**, or a Direct Ribbon Renderer that draws a GPU particle's ◆ topology) is built on the GPU, with no readback. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). What draws it depends on the card's Material pin:
+
+| Material pin | How the ribbon is drawn |
+|---|---|
+| Nothing | The built-in strip shader: white, times the point color and Tint, blended as alpha, or additively with **Additive**. |
+| **Procedural Material** | The same strip shader with the Procedural Material's texture in place of white (white until the texture is ready). Blending follows **Additive**. |
+| **Engine Material** (exactly one material) | Every frame the strips are turned into triangles facing the camera (same width, facing, cross plane and UVs) and drawn with the material, like a GPU Metaball surface: each vertex has a position, a normal, the point color times Tint as its vertex color, and the ribbon UV. The material decides the blending; **Additive** does not apply. |
+
+Width multiplier and Tint are constants on a GPU particle ribbon: do not wire them. An Engine Material with more than one material slot, or anything other than an Engine or Procedural Material on the pin, stops the build with a message.
+
+In Godot, an Engine Material for a GPU particle ribbon must be a `ShaderMaterial` whose shader includes `libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX`, as for a GPU Metaball ([Engine materials](engine-integration.md#engine-materials)); with any other material Godot draws the built-in strip instead and warns once. Unreal and Unity take any surface material.
 
 ## UV modes
 
@@ -126,7 +138,7 @@ A ribbon alone does not keep an effect alive. If the effect ends when it becomes
 
 ## Engine setup
 
-Bind the Engine Material on the ribbon's Material pin (and its textures) in the engine; see [engine materials](engine-integration.md#engine-materials). Without one, each engine draws its built-in ribbon material. Use an editor and engine SDK from the same release.
+Bind the Engine Material on the ribbon's Material pin (and its textures) in the engine; see [engine materials](engine-integration.md#engine-materials). A Procedural Material needs no binding. Without a material, each engine draws its built-in ribbon. Use an editor and engine SDK from the same release.
 
 ## Next steps
 

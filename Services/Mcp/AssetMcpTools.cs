@@ -122,7 +122,7 @@ public sealed class AssetMcpTools
     }
 
     [McpServerTool(Name = "libera_render_assign_asset", Destructive = false, OpenWorld = false)]
-    [Description("Assign an asset to a draw node, updating dynamic material pins undoably. Compatible pose/material connections and existing values are kept; only invalidated material links are removed. Engine assets are set per target engine (#97): the asset is also recorded as that engine's asset for the node's slot (registering the engine project on first use), so each connected engine sets its own asset and Export VFX writes one package per engine. recordedFor names the engine project it was recorded for (null when the engine has no project identity).")]
+    [Description("Assign an asset to a draw node (an Engine Model node takes a model, an Engine Material node a texture; renderer cards hold no asset: assign to the Engine Model / Engine Material wired to the card's '<card>: Model' / '<card>: Material' pin), updating dynamic material pins undoably. Compatible pose/material connections and existing values are kept; only invalidated material links are removed. Engine assets are set per target engine (#97): the asset is also recorded as that engine's asset for the node's slot (registering the engine project on first use), so each connected engine sets its own asset and Export VFX writes one package per engine. recordedFor names the engine project it was recorded for (null when the engine has no project identity).")]
     public static async Task<string> Assign(ActiveGraphProvider graph, PreviewAssetStore assets,
         [Description("Draw node GUID in the current graph.")] string nodeId,
         [Description("Replacement engine object path from libera_assets_search.")] string path,

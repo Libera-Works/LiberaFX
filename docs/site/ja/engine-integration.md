@@ -431,7 +431,8 @@ LIBERA FX はエンジンのマテリアル、または自分で生成したマ�
 スプライトエディターで作るフリップブックは[パーティクルのアニメーション](sprite-animation.md)を参照してください。
 
 **メタボール**は、Metaball カードの Material ピンのマテリアルか、組み込みの面（ライティングありの頂点カラー）で描きます。
-GPU Metaball Renderer は面を GPU で作ります。Godot でこれに Engine Material を付けるときは、
+GPU Metaball Renderer は面を GPU で作ります。Engine Material をつないだ GPU パーティクルのリボンも同じです（下記）。
+Godot でこれらに Engine Material を付けるときは、
 spatial シェーダーで `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` を include し、
 `vertex()` の最初で `LIBERA_METABALL_VERTEX` を呼ぶ `ShaderMaterial` にしてください。
 この呼び出しが面の位置・法線・色・UV を読み出します。それ以外の Godot のマテリアルでは組み込みの面で描き、
@@ -441,9 +442,14 @@ Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は�
 モデルのレンダラーは Render Graph の色をインスタンスごとのカスタムデータとして渡します
 （Unreal は `PerInstanceCustomData` 0〜3、Unity は `_LiberaCustomData`、Godot は `INSTANCE_CUSTOM`）。
 これを読まないマテリアルでは、その色は反映されません。
+Procedural Model（CPU・GPU・Direct の Model Renderer）は、Material ピンの Procedural Material か白で描きます。
+GPU Model Renderer では、Procedural Model に Engine Material、Engine Model に Procedural Material はつなげません。
 
 **リボン**は、カードの Material ピンのマテリアルで白いテクスチャの上に描きます（Fluid 2D の出力でそのテクスチャを置き換えられます）。
 ピンのエンジンマテリアルはほかのマテリアルと同じように割り当てます。テクスチャとパラメーターは名前で設定します。
+プロシージャルマテリアルは割り当て不要です。GPU パーティクルのリボンは、プロシージャルマテリアルならそのテクスチャを帯に貼り、
+エンジンマテリアル（ちょうど 1 つ）なら毎フレームカメラに向いた面に展開して GPU メタボールの面と同じように描きます
+（Godot については上記、詳しくは[リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles)）。
 ピンに何もつながないときは、各エンジン組み込みのリボンで描きます。
 
 | リボン（マテリアルなし） | Unity | Unreal | Godot |

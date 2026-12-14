@@ -13,12 +13,12 @@ title: GPU パーティクル制作
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
-- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。CPU Particle と同じく、描画のカードごとに GPU Particle のピン（*レンダラー名: Material*、Model のカードには *レンダラー名: Model* も）があります。Material ピンには Engine Material と Procedural Material のどちらもつなげます。Model ピンには Engine Model をつなぎます（Procedural Model を描けるのは CPU と Direct の Model Renderer だけです）。Model のカードの Material ピンにつないだ Engine Material は、モデルのマテリアルに置き換わります。その入力をグラフの値につなぐと、毎フレーム更新されます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。GPU Ribbon Renderer の Material ピンは今はつながないでください（[リボンレンダラー](ribbon-renderer.md#material)）。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
+- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。CPU Particle と同じく、描画のカードごとに GPU Particle のピン（*レンダラー名: Material*、Model のカードには *レンダラー名: Model* も）があります。どの Material ピンにも Engine Material と Procedural Material のどちらもつなげ、Model ピンには Engine Model か Procedural Model をつなぎます。カード自身はマテリアル・モデル・テクスチャの設定を持たず、テクスチャはマテリアルを通してだけ届きます。カードごとの描き方は [GPU のレンダラーとマテリアル](#gpu-renderers-and-materials) を参照してください。Engine Material の入力をグラフの値につなぐと、毎フレーム更新されます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
 - **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ 描画 (Renderer) を追加** は、Render Texture の下では Sprite・Model・Ribbon、フレームバッファーの下ではさらに Metaball を出します。[レンダーターゲット](render-targets.md)を参照してください。
 
 Flow の先頭には、このパーティクルが読める Field を一覧する **Local Field** カードもあります。[Local Field](local-field.md) を参照してください。
 
-メイングラフの **GPU パーティクル** には、**発生位置（既定値）**・**Emitter の行列**（Spawn の放出形状を動かす）・**描画行列**（描くパーティクルを置く）・**Material**（Sprite のマテリアル）のピンがあります。行列をつながないとワールド原点です。エフェクトを再生するオブジェクトに合わせるには **Owner Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。インスペクターの **World Field に書き込む** をオンにすると、ほかのエフェクトの World Field グラフがこのパーティクルを集められます。エフェクトごとに独自のシェーダーを用意する必要はありません。
+メイングラフの **GPU パーティクル** には、**発生位置（既定値）**・**Emitter の行列**（Spawn の放出形状を動かす）・**描画行列**（描くパーティクルを置く）のピンと、描画のカードごとの *レンダラー名: Material* ピン（Model Renderer には *レンダラー名: Model* も）があります。行列をつながないとワールド原点です。エフェクトを再生するオブジェクトに合わせるには **Owner Matrix** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。インスペクターの **World Field に書き込む** をオンにすると、ほかのエフェクトの World Field グラフがこのパーティクルを集められます。エフェクトごとに独自のシェーダーを用意する必要はありません。
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 
@@ -180,7 +180,7 @@ GPU パーティクルの Flow（Update の後）にある **コンストレイ�
 | --- | --- |
 | **Spawn** | Position・Velocity・Lifetime・Size・Color などの初期値。 |
 | **Update** | 生きている間の動き。現在の値から次の値を計算して書き戻します。毎秒の変化量には `deltaTime` を掛けます。 |
-| **描画** | 見た目：GPU パーティクルのマテリアルで描く Sprite、Model、◆ トポロジーに沿った Ribbon。Sprite と Model はそれぞれ Render Graph でカメラに対する置き方を決めます。変わるのは描画だけで、パーティクルの値は変わりません。 |
+| **描画** | 見た目：Sprite、Model、Metaball の面、◆ トポロジーに沿った Ribbon。どれも自分の Material ピンのマテリアルで描きます。Sprite と Model はそれぞれ Render Graph でカメラに対する置き方を決めます。変わるのは描画だけで、パーティクルの値は変わりません。 |
 
 ### 初期 Spawn 形状を選ぶ
 
@@ -188,6 +188,22 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 
 **最大パーティクル数** はプログラム全体のパーティクル容量です。チェックマークで変更を適用します。
 パーティクルの保持数に関わる設定で、発生頻度ではありません。
+
+<a id="gpu-renderers-and-materials"></a>
+## GPU のレンダラーとマテリアル
+
+GPU Particle の描画のカードには、それぞれ GPU Particle 上に自分の **Material** ピン（*カード名: Material*）があり、GPU Model Renderer には **Model** ピンもあります。Material ピンには **Engine Material** か **Procedural Material** を、Model ピンには **Engine Model** か **Procedural Model** をつなぎます。レンダラーにはテクスチャのピンも設定もありません。テクスチャはマテリアルに入れます（Engine Material のテクスチャピンにつないだ **Engine Texture**、または Procedural Material の中の **Procedural Texture**）。
+
+| カード | Material なし | Engine Material | Procedural Material |
+|---|---|---|---|
+| **GPU Sprite Renderer** | 組み込みのソフトな点（Alpha か Additive） | 各四角形をそのマテリアルで描きます。フリップブックと Render Graph の色を読めます（[エンジンのマテリアル](engine-integration.md#engine-materials)） | 各四角形をそのマテリアルで描きます |
+| **GPU Model Renderer** | モデル自身のマテリアル（Engine Model）、または白（Procedural Model） | **Engine Model** 自身のマテリアルを置き換えます | **Procedural Model** に色を付けます |
+| **GPU Metaball Renderer** | 組み込みのライティング付き頂点カラーの面 | 面をそのマテリアルで描きます（Godot では `libera_metaball.gdshaderinc` 経由） | 面をそのマテリアルで描きます |
+| **GPU Ribbon Renderer** | 組み込みの白い帯（点の色と乗算色を掛ける） | 毎フレーム帯をカメラに向いた面に展開し、そのマテリアル（ちょうど 1 つ）で描きます | 帯にそのテクスチャを貼ります |
+
+GPU Model Renderer では、モデルとマテリアルの種類をそろえます。Engine Model には Engine Material（またはなし）、Procedural Model には Procedural Material（またはなし）です。Engine Model と Procedural Material、Procedural Model と Engine Material の組み合わせは、ビルドがメッセージを出して止まります。GPU のリボンの詳細は [リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles) を参照してください。
+
+カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出ます。マテリアルの **ParticleParam** ごとに、どのパーティクルの値を渡すかを選びます。Metaball のカードには出ません（面が多くのパーティクルを融合するため）。面の色は Render Graph の Color で決めます。
 
 ## Spriteエディターのアニメーションとパーツ合成を使う
 

@@ -13,12 +13,12 @@ Use **GPU Particle** for large particle fields. Double-click it to open its Flow
 - **Emission**: the graph shared with CPU Particle. See [Emission](cpu-particles.md#emission-host-graph).
 - **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with node search (`Space`, or right-click **Add GPU node…**). Unconnected inputs use their default values.
 - **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
-- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer**, a **GPU Metaball Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md). Each renderer card has its own pins on the GPU Particle, named *renderer: Material* (and *renderer: Model* for a Model card), as on a CPU Particle. The Material pin takes an Engine Material or a Procedural Material; the Model pin takes an Engine Model (a Procedural Model is drawn by CPU and Direct Model Renderers only). An Engine Material on a Model card's Material pin replaces the model's own materials; its inputs wired to graph values update every frame. A Model or Metaball card's **Model and materials** button selects the renderer so you can pick its settings in the Inspector; for Model, the Render Graph color reaches the material as per-instance custom data, while Metaball blends particle colors into vertex colors on the generated surface. The GPU Ribbon Renderer's Material pin stays unconnected for now ([Ribbon renderer](ribbon-renderer.md#material)). Select a Ribbon card's **Inspector** button and pick its ◆ topology; it starts with none. A ribbon of GPU particles needs a Particle capacity of 1 to 65,536; for a Trail, capacity × trail points must be at most 2,097,152, and Spatial, Shortest Path, Neighbor Propagation and Custom Topology allow a capacity of up to 8,192.
+- **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer**, a **GPU Metaball Renderer** or a **GPU Ribbon Renderer**, the same choices as CPU Particle. **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md). Each renderer card has its own pins on the GPU Particle, named *renderer: Material* (and *renderer: Model* for a Model card), as on a CPU Particle. Every Material pin takes an Engine Material or a Procedural Material, and the Model pin an Engine Model or a Procedural Model; cards hold no material, model or texture settings of their own, and textures reach them only through the material. What each card does with each kind is in [GPU renderers and materials](#gpu-renderers-and-materials). An Engine Material's inputs wired to graph values update every frame. A Model or Metaball card's **Model and materials** button selects the renderer so you can pick its settings in the Inspector; for Model, the Render Graph color reaches the material as per-instance custom data, while Metaball blends particle colors into vertex colors on the generated surface. Select a Ribbon card's **Inspector** button and pick its ◆ topology; it starts with none. A ribbon of GPU particles needs a Particle capacity of 1 to 65,536; for a Trail, capacity × trail points must be at most 2,097,152, and Spatial, Shortest Path, Neighbor Propagation and Custom Topology allow a capacity of up to 8,192.
 - **Targets**: renderer cards sit under Target cards, as in CPU Particle: **Target: Framebuffer** first (removable; with no targets nothing is drawn), then each Render Texture slot in use. **+ Add Target** adds renderers under the Framebuffer or a slot such as **Distortion**; each Target card's **+ Add Renderer** offers Sprite, Model and Ribbon under a Render Texture, plus Metaball under the Framebuffer. See [Render targets](render-targets.md).
 
 The Flow also starts with a **Local Field** card that lists the fields this particle can read; see [Local Field](local-field.md).
 
-On the main graph, **GPU Particle** has these pins: **Emitter Position (default)**, **Emitter Matrix** (moves the Spawn position shape), **Draw Matrix** (places the drawn particles) and **Material** (the sprite material). Unconnected matrices are the world origin; wire **Owner Matrix** to follow the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). Turn on **Write to World Field** in its Inspector to let other effects' World Field graphs collect these particles. No custom shader is required for the effect.
+On the main graph, **GPU Particle** has these pins: **Emitter Position (default)**, **Emitter Matrix** (moves the Spawn position shape), **Draw Matrix** (places the drawn particles), and a *renderer: Material* pin (plus *renderer: Model* for a Model Renderer) for each renderer card. Unconnected matrices are the world origin; wire **Owner Matrix** to follow the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). Turn on **Write to World Field** in its Inspector to let other effects' World Field graphs collect these particles. No custom shader is required for the effect.
 
 [![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 
@@ -188,7 +188,7 @@ The cards show the order the stages run in, not a live trace.
 | --- | --- |
 | **Spawn** | Initial values, such as Position, Velocity, Lifetime, Size and Color. |
 | **Update** | Motion while particles are alive. Read the current values, calculate the next ones and write them back. Multiply a rate per second by `deltaTime`. |
-| **Renderers** | How the particles look: a Sprite drawn with the GPU Particle's material, a Model, or a Ribbon along a ◆ topology. Each Sprite and Model has a Render Graph that places it for the camera; it changes only the drawing, not the particle values. |
+| **Renderers** | How the particles look: a Sprite, a Model, a Metaball surface or a Ribbon along a ◆ topology, each drawn with the material on its own Material pin. Each Sprite and Model has a Render Graph that places it for the camera; it changes only the drawing, not the particle values. |
 
 ### Choose the initial Spawn shape
 
@@ -201,6 +201,21 @@ dimensions** on the Spawn card.
 
 Set **Particle capacity** at program level and apply the change with the
 checkmark. Capacity limits the particle storage; it is not an emission rate.
+
+## GPU renderers and materials {#gpu-renderers-and-materials}
+
+Each renderer card in a GPU Particle has its own **Material** pin on the GPU Particle (shown as *card name: Material*), and a GPU Model Renderer also a **Model** pin. Wire an **Engine Material** or a **Procedural Material** to a Material pin, and an **Engine Model** or a **Procedural Model** to a Model pin. Renderers have no texture pins or texture settings: put a texture in the material (an **Engine Texture** on an Engine Material's texture pin, or a **Procedural Texture** inside a Procedural Material).
+
+| Card | Nothing on Material | Engine Material | Procedural Material |
+|---|---|---|---|
+| **GPU Sprite Renderer** | A built-in soft dot (Alpha or Additive) | Draws each quad with it; it can read the flipbook and Render Graph colour ([Engine materials](engine-integration.md#engine-materials)) | Draws each quad with it |
+| **GPU Model Renderer** | The model's own materials (Engine Model), or white (Procedural Model) | Replaces an **Engine Model**'s own materials | Colours a **Procedural Model** |
+| **GPU Metaball Renderer** | The built-in lit vertex-colour surface | Draws the surface with it (in Godot through `libera_metaball.gdshaderinc`) | Draws the surface with it |
+| **GPU Ribbon Renderer** | The built-in white strip, times point colour and Tint | Turns the strips into a camera-facing surface each frame and draws it with the material (exactly one material) | Puts its texture on the strip |
+
+A GPU Model Renderer pairs models and materials of the same kind: an Engine Model with an Engine Material (or none), a Procedural Model with a Procedural Material (or none). An Engine Model with a Procedural Material, or a Procedural Model with an Engine Material, stops the build with a message. See [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles) for the GPU ribbon details.
+
+With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**: pick which particle attribute feeds each **ParticleParam** of the material. Metaball cards have no such links (their surface fuses many particles); drive the surface through the Render Graph's Color.
 
 ## Use Sprite editor animation and layered parts
 

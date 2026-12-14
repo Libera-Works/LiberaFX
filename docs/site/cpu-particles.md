@@ -62,6 +62,8 @@ The renderer cards come last. Choose **+ Add Renderer** to add another, and **Re
 | **CPU Decal Renderer** | Projects one decal per live particle onto the ground and walls in its box (scorch marks, footprints). Set **Max angle** in the Inspector and wire an Engine Material made for the engine's decals; see [Decal renderer](decal-renderer.md). |
 | **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a built-in vertex-coloured ribbon). See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
 
+Every card takes its material (and a Model card its model) through pins on the CPU Particle, named *card name: Material* and *card name: Model*. Each pin takes either kind: an Engine Material or a Procedural Material, an Engine Model or a Procedural Model (a Decal card takes only an Engine Material made for decals). A card has no texture pin or texture setting: a texture reaches it only through its material. With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards).
+
 **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md), which places each particle for the camera or surface: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. The Render Graph color reaches the material as per-instance custom data (or blended vertex colors for Metaball), so a material that reads it can tint each particle.
 
 Renderer cards sit under **Target** cards. **Target: Framebuffer** comes first and draws to the screen; a new particle starts with it, and you can remove it like any target (with no targets the particle draws nothing). **+ Add Target** puts renderers under a Render Texture slot such as **Distortion**, where they write their material's RGBA for a post-process (heat haze, shock waves). Each Target card has its own **+ Add Renderer** that offers only the renderers it can take. See [Render targets](render-targets.md).
@@ -226,7 +228,8 @@ A **Constraint Solver** at the end of the Update chain links particles by the or
 
 1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Particle topology](particle-topology.md).
 2. Back in the Flow, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**). The new card says no topology is selected yet.
-3. Select the Ribbon card and pick **◆ Wake** under **Topology** in the Inspector. Set its texture, width and tint there.
+3. Select the Ribbon card and pick **◆ Wake** under **Topology** in the Inspector. Set its width and tint there.
+4. For a textured ribbon, wire a material to the CPU Particle's *CPU Ribbon Renderer: Material* pin: a Procedural Material with a Procedural Texture inside, or an Engine Material. With none, the ribbon is white, coloured by the particles ([Ribbon renderer](ribbon-renderer.md#material)).
 
 [![Ribbon renderer drawing ◆ Wake, with the topology picked in the Inspector](images/editor/ribbon-renderer-en.png)](images/editor/ribbon-renderer-en.png)
 

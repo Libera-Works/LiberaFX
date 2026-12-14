@@ -38,10 +38,15 @@ This editor capture shows how to select a step and edit its settings. It shows t
 3. Add a **Direct Draw**, double-click it, add a **Direct Model Renderer** with
    **+ Add Renderer**, and connect the model output to the **Model** pin that
    appears on the Direct Draw node (the same pin also takes an **Engine Model**).
-   CPU and GPU particles have Model renderers with the same pin.
+   CPU and GPU particles have Model renderers with the same pin (on the particle
+   node, named *card name: Model*). On a GPU Model Renderer a Procedural Model
+   takes a Procedural Material or none, not an Engine Material.
 4. Connect texture outputs to a material's **Texture 0**–**Texture 3** inputs and use
    **TextureSample** operations in the material. Connect the material output
-   to a renderer's **Material** pin (sprite, model or ribbon). Renderers take
+   to a renderer's **Material** pin: every Sprite, Model, Metaball and Ribbon
+   renderer has one, CPU, GPU and Direct alike (a Decal renderer takes only an
+   Engine Material). A GPU Ribbon Renderer puts the material's texture on its
+   strip. Renderers take
    textures only through a material: a Procedural Texture never connects to a
    renderer directly.
 

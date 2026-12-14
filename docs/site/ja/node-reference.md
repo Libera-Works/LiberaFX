@@ -2654,7 +2654,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
 
-`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。
+`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
 
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
@@ -2737,7 +2737,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticleribbonrenderer"></span>
 #### GPU Ribbon Renderer
 
-`GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。
+`GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
 
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
@@ -3160,7 +3160,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmaterial"></span>
 #### パーティクル入力マテリアル
 
-`CpuParticleInputMaterial` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputMaterial` — レンダラーカードのマテリアル入力です。1 つのカードの Material ポートにつながり、コンテナ（CPU Particle、GPU Particle、Direct Draw）に「カード名: Material」というピンとして出ます。そのピンに Engine Material か Procedural Material をつなぎます。テクスチャはマテリアルを通してだけレンダラーに届きます。カードと一緒に追加・削除されます。
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
@@ -3169,7 +3169,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
 
-`CpuParticleInputModel` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力は system・node・パーティクル ID を保持する有界メッセージです。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputModel` — モデルを描くレンダラーカードのモデル入力です。カードの Model ポートにつながり、コンテナ（CPU Particle、GPU Particle、Direct Draw）に「カード名: Model」というピンとして出ます。そのピンに Engine Model か Procedural Model をつなぎます。カードと一緒に追加・削除されます。
 
 - **入力:** なし
 - **出力:** Model `value`: `Model`
@@ -3688,7 +3688,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlemetaballrenderer"></span>
 #### GPU Metaball Renderer
 
-`GpuParticleMetaballRenderer` — 生存している GPU パーティクルを GPU 上で Marching Cubes により滑らかな 3D メタボールメッシュとして描画します（読み戻しなし）。Render Graph が位置・半径・重み・色を決め、色は頂点カラーとして表面でブレンドされます。
+`GpuParticleMetaballRenderer` — 生存している GPU パーティクルを GPU 上で Marching Cubes により滑らかな 3D メタボールメッシュとして描画します（読み戻しなし）。Render Graph が位置・半径・重み・色を決め、色は頂点カラーとして表面でブレンドされます。GPU Particle にあるこのレンダラーの Material ピンに Engine Material か Procedural Material をつなぎます（未接続なら組み込みの面）。Godot の Engine Material は libera_metaball.gdshaderinc を読み込み、LIBERA_METABALL_VERTEX を呼ぶ必要があります。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -3701,7 +3701,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。GPU Particle にあるこのレンダラーの Model ピンに Engine Model を、必要なら Material ピンに Engine Material をつなぎます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
+`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、モデルをエンジンのインスタンス描画で描きます（読み戻しなし）。GPU Particle にあるこのレンダラーの Model ピンには Engine Model か Procedural Model をつなぎます。Engine Model はモデル自身のマテリアルで描き、Material ピンに Engine Material をつなぐとそれで置き換えます。Procedural Model は Material ピンの Procedural Material で描き、なければ白で描きます。それ以外の組み合わせ（Engine Model と Procedural Material、Procedural Model と Engine Material）はビルドで止まります。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
@@ -3710,7 +3710,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
-`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle につないだマテリアル（Engine Material または Procedural Material）で決まり、なければ組み込みのソフトな点を使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
+`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle にあるこのレンダラー自身の Material ピンにつないだマテリアル（Engine Material または Procedural Material）で決まり、なければ組み込みのソフトな点を使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし

@@ -461,7 +461,8 @@ See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite edi
 
 **Metaballs** draw their surface with the material on the Metaball card's
 Material pin, or with the built-in lit vertex-colour surface. The GPU Metaball
-Renderer builds the surface on the GPU. In Godot an Engine Material for it must
+Renderer builds the surface on the GPU, and so does a GPU particle ribbon with an
+Engine Material (below). In Godot an Engine Material for either must
 be a `ShaderMaterial` whose spatial shader includes
 `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` and calls
 `LIBERA_METABALL_VERTEX` first in `vertex()`; that call fetches the surface's
@@ -473,11 +474,18 @@ take any material.
 to the renderer. Model renderers send the Render Graph colour as per-instance
 custom data (Unreal `PerInstanceCustomData` 0–3, Unity `_LiberaCustomData`,
 Godot `INSTANCE_CUSTOM`); a material that ignores it draws without that tint.
+A Procedural Model (CPU, GPU or Direct Model Renderer) draws with the Procedural
+Material on the Material pin, or white; the GPU Model Renderer refuses an Engine
+Material on a Procedural Model and a Procedural Material on an Engine Model.
 
 **Ribbons** draw with the material on the card's Material pin over a white
 texture (a Fluid 2D output can replace that texture). Bind an Engine Material
 on the pin like any other material; its textures and parameters are set by
-name. With nothing on the pin each engine draws its built-in ribbon:
+name. A Procedural Material needs no binding. A GPU particle ribbon puts a
+Procedural Material's texture on its strip, and with an Engine Material (exactly
+one) it is turned into a camera-facing surface each frame and drawn like a GPU
+Metaball surface (see above for Godot; see [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles)).
+With nothing on the pin each engine draws its built-in ribbon:
 
 | Ribbon, no material | Unity | Unreal | Godot |
 |---|---|---|---|

@@ -676,10 +676,19 @@ and refreshes the graph context before the next shared message.
   GPU and Direct cards alike, Ribbon cards included. Each card's Particle Input Material / Input Model
   node shows on its container (CPU Particle, GPU Particle, Direct Draw) as a pin named
   `<card>: Material` / `<card>: Model`; wire an Engine Material or a Procedural Material, an Engine
-  Model or a Procedural Model to it. Cards hold no material, model or texture settings of their own.
-  A ribbon with nothing on its Material pin draws the built-in vertex-coloured ribbon. GPU limits: a
-  GPU Model Renderer takes an Engine Model (no Procedural Model, no Procedural Material); a GPU
-  Ribbon Renderer's Material pin must stay unconnected (fixed shader).
+  Model or a Procedural Model to it (a Decal card: an Engine decal material only). Cards hold no
+  material, model or texture settings of their own; assign engine assets on the Engine Material /
+  Engine Model node wired to the pin. A ribbon with nothing on its Material pin draws the built-in
+  vertex-coloured ribbon. GPU cards: a GPU Model Renderer pairs an Engine Model with an Engine
+  Material (or none: the model's own) and a Procedural Model with a Procedural Material (or none:
+  white); mixed pairs fail the build. A GPU ribbon (GPU Ribbon Renderer, or a Direct Ribbon
+  Renderer on a GPU particle topology) puts a Procedural Material's texture on its strip, and with
+  an Engine Material (exactly one) draws the strips as a camera-facing surface like a GPU Metaball
+  (Godot: the material must include `libera_metaball.gdshaderinc` and call
+  `LIBERA_METABALL_VERTEX`, else the built-in strip draws with a warning); `additive` applies
+  only without an Engine Material. **Particle values → Material** links live on the renderer card
+  (parameter `particleMaterialBindings`) and need a Procedural Material on its pin; Metaball cards
+  have none.
 - **Textures go through materials only.** Renderers have no texture pins.
   Connect Procedural Texture outputs to Procedural Material `texture0`–`texture3`
   (sampled inside the material), or use an engine material, and connect the

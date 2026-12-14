@@ -2654,7 +2654,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
 
-`CpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point; its look comes from its material.
+`CpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
 
 - **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
@@ -2737,7 +2737,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticleribbonrenderer"></span>
 #### GPU Ribbon Renderer
 
-`GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point; its look comes from its material.
+`GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
 
 - **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
@@ -3160,7 +3160,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputmaterial"></span>
 #### Particle Input Material
 
-`CpuParticleInputMaterial` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputMaterial` — A renderer card's material input. Each one feeds one card's Material port and shows on its container (CPU Particle, GPU Particle or Direct Draw) as the pin "card name: Material". Wire an Engine Material or a Procedural Material to that pin; textures reach a renderer only through its material. Added and removed with its card.
 
 - **Inputs:** None
 - **Outputs:** Material `value`: `Material`
@@ -3169,7 +3169,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
 
-`CpuParticleInputModel` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; outputs are bounded queued messages retaining system, node and particle identity. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
+`CpuParticleInputModel` — A model renderer card's model input. It feeds the card's Model port and shows on its container (CPU Particle, GPU Particle or Direct Draw) as the pin "card name: Model". Wire an Engine Model or a Procedural Model to that pin. Added and removed with its card.
 
 - **Inputs:** None
 - **Outputs:** Model `value`: `Model`
@@ -3688,7 +3688,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticlemetaballrenderer"></span>
 #### GPU Metaball Renderer
 
-`GpuParticleMetaballRenderer` — Surfaces live GPU particles as a smooth fused 3D metaball mesh on the GPU (no readback) via Marching Cubes. Its Render Graph sets position, radius, weight and color, and particle colors blend onto the surface as vertex colors.
+`GpuParticleMetaballRenderer` — Surfaces live GPU particles as a smooth fused 3D metaball mesh on the GPU (no readback) via Marching Cubes. Its Render Graph sets position, radius, weight and color, and particle colors blend onto the surface as vertex colors. Wire an Engine Material or a Procedural Material to this renderer's Material pin on the GPU Particle, or leave it unconnected for the built-in surface. In Godot an Engine Material must include libera_metaball.gdshaderinc and call LIBERA_METABALL_VERTEX.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
@@ -3701,7 +3701,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — Draws an engine model at each live GPU particle with engine instancing (no readback). Wire an Engine Model to its Model pin and, optionally, an Engine Material to its Material pin on the GPU Particle. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity LiberaGpuModelCustomData(): a Unity shader draws GPU models through LiberaGpuModel.hlsl, or use Libera/GPU Model Unlit).
+`GpuParticleModelRenderer` — Draws a model at each live GPU particle with engine instancing (no readback). Its Model pin on the GPU Particle takes an Engine Model or a Procedural Model. An Engine Model draws with its own materials, or with an Engine Material on the Material pin, which replaces them. A Procedural Model draws with a Procedural Material on the Material pin, or white without one. The other pairs (Engine Model + Procedural Material, Procedural Model + Engine Material) stop the build. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity LiberaGpuModelCustomData(): a Unity shader draws GPU models through LiberaGpuModel.hlsl, or use Libera/GPU Model Unlit).
 
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
@@ -3710,7 +3710,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
-`GpuParticleSpriteRenderer` — Draws a quad at every live particle of the GPU Particle's sprite flow step, with the material wired to the GPU Particle (an Engine Material or a Procedural Material; without one, a built-in soft dot). Its Render Graph places each quad in each view; the default graph faces the camera. Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
+`GpuParticleSpriteRenderer` — Draws a quad at every live particle of the GPU Particle's sprite flow step, with the material on this renderer's own Material pin on the GPU Particle (an Engine Material or a Procedural Material; without one, a built-in soft dot). Its Render Graph places each quad in each view; the default graph faces the camera. Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
