@@ -555,7 +555,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 #### Project Settings File (`project-settings`)
 
-#216: the render target slots and the shared Point Set names live in project.lfxsettings in the team project's Group library directory (committed with the repository), so everyone who opens the folder sees the same lists; the per-user team profile keeps only names and folders.
+#216: the render target slots and the shared Point Set names live in the project settings file whose full path the user sets (Project settings file: a team share, a repository, anywhere); everyone who points at the same file sees the same lists; unset, one local default file (not shared). The per-user team profile keeps names, folders and that path only.
 
 - Depends on: `render-targets`, `shared-point-sets`
 - Used by: nothing
@@ -563,7 +563,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--project-settings` (smoke), `--render-targets`, `--shared-chandelier`, `--project-archive` |
+| Logic | .NET | `--project-settings` (smoke), `--render-targets`, `--shared-chandelier`, `--project-archive`, `--dependency-graph` |
 
 #### Graph Editor UI (`graph-editor`)
 
@@ -1229,11 +1229,13 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 - Depends on: `decal`, `cpu-particles`
 - Used by: nothing
-- Files: `Services/Samples/ParticleSamples.VisualChecks.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs`
+- Files: `Services/Samples/ParticleSamples.VisualChecks.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualScene.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
+| Engine | Unreal | `Libera.Runtime.VisualDecalSoft` |
 | Engine | Godot | `visual_decal_soft_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
 
 #### Decal Renderer (`decal`)
 

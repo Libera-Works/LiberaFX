@@ -55,10 +55,11 @@ writes out (the editor says so next to the write setting).
 
 ### 3.1 The editor (Stage B)
 
-- **Registry:** the team project holds the list (`Models/Graph/SharedPointNames.cs`) in its project file,
-  `project.lfxsettings` in the Group library directory, with the render target slots (#112; #216,
-  `Services/Settings/ProjectSettingsFile.cs`; committed with the repository, read again on every dependency refresh;
-  the per-user team profile keeps no list): `{id, name, attributes [{name, type Float..Float4}], members?}`. Validation:
+- **Registry:** the team project holds the list (`Models/Graph/SharedPointNames.cs`) in its project settings file,
+  with the render target slots (#112; #216, `Services/Settings/ProjectSettingsFile.cs`): the team profile stores only
+  the file's full path ("Project settings file", anywhere: a team share, a repository); unset, one default file in the
+  local settings folder (not shared). The file is read again on every dependency refresh and when the path changes,
+  re-read before every save, written as deterministic JSON; the per-user team profile keeps no list: `{id, name, attributes [{name, type Float..Float4}], members?}`. Validation:
   valid names (the Core rule), unique ids and names, at most 15 attributes, `Alive` reserved, a group lists 1–64
   plain names with the same attributes as the group. The compiler reads the active project's list.
 - **Entrance card:** External Points with **From = Shared name** (no new card kind, #202: a badge of the Attribute

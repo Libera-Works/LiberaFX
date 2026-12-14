@@ -14,7 +14,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed class SharedPointMcpTools
 {
     [McpServerTool(Name = "libera_shared_point_names", OpenWorld = false)]
-    [Description("The active project's registry of shared Point Set names (#201), saved in project.lfxsettings in the project's Group library directory (#216: commit it; everyone who opens the folder reads the same list). Games publish points under a shared name (rooted at the asset that owns them: SM_Chandelier_A/Candles); an effect reads it with External Points set to From = Shared name, which stores the name's id (renames keep working) and gets the points of every publisher, relative to the effect, with the name's attributes and Alive (1 while published, 0 while a removed point fades). A group (members = ids of names with the same attributes) reads all its names. action: list (default; each name with its readers from the dependency graph), set (add or replace one entry: name, attributes as \"Size:Float, Tint:Float3\", members for a group; id keeps an existing entry, a new entry gets one), remove (refused while effects read it unless confirm=true; the answer names the readers). Attribute types are Float..Float4, at most 15 a name; Alive is reserved. Names are at most 512 bytes, '/'-separated, with no empty parts.")]
+    [Description("The active project's registry of shared Point Set names (#201), saved in the project's Project settings file (#216, libera_project_settings_file: everyone who points at the same file reads the same list). Games publish points under a shared name (rooted at the asset that owns them: SM_Chandelier_A/Candles); an effect reads it with External Points set to From = Shared name, which stores the name's id (renames keep working) and gets the points of every publisher, relative to the effect, with the name's attributes and Alive (1 while published, 0 while a removed point fades). A group (members = ids of names with the same attributes) reads all its names. action: list (default; each name with its readers from the dependency graph), set (add or replace one entry: name, attributes as \"Size:Float, Tint:Float3\", members for a group; id keeps an existing entry, a new entry gets one), remove (refused while effects read it unless confirm=true; the answer names the readers). Attribute types are Float..Float4, at most 15 a name; Alive is reserved. Names are at most 512 bytes, '/'-separated, with no empty parts.")]
     public static async Task<string> Names(MainViewModel documents,
         [Description("list (default), set or remove.")] string action = "list",
         [Description("set / remove: the entry's id (D format); set without it adds a new entry.")] string? id = null,
@@ -58,6 +58,25 @@ public sealed class SharedPointMcpTools
             }
         });
     }
+
+    [McpServerTool(Name = "libera_project_settings_file", OpenWorld = false)]
+    [Description("The active team project's Project settings file (#216): the full path of the file that holds the render target slots and the shared Point Set names (project.lfxsettings). Point it at a team share or a file in a repository so everyone who uses that path sees the same lists; empty uses one default file in the editor's local settings folder, which nobody else sees. Omit path to read; pass path to change it (the lists are read again from the new file; a file that does not exist yet starts with the default lists and is written on the next save), or an empty string for the local default. Returns path (as set), file (the one in use), shared, and the numbers of slots and shared names.")]
+    public static async Task<string> SettingsFile(MainViewModel documents,
+        [Description("Omit to read. A full path to set it, or \"\" for the local default.")] string? path = null) =>
+        await ChatMcpExecution.InvokeAsync(() =>
+        {
+            var profiles = documents.TeamProfiles;
+            if (path is not null && !profiles.SetProjectSettingsFile(profiles.Active.Id, path)) throw new McpException(profiles.Status);
+            var active = profiles.Active;
+            return JsonSerializer.Serialize(new
+            {
+                path = active.SettingsFile,
+                file = profiles.ProjectSettingsPath(active),
+                shared = active.SettingsFile.Length > 0,
+                renderTargetSlots = active.EffectiveRenderTargetSlots.Count,
+                sharedPointNames = active.EffectiveSharedPointNames.Count
+            });
+        });
 
     private static SharedPointName Entry(IReadOnlyList<SharedPointName> current, string? id, string? name, string? attributes, string? members)
     {

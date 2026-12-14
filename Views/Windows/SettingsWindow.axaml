@@ -336,6 +336,15 @@
                                           ToolTip.Tip="{DynamicResource Text.Editor.BrowseDirectory}"
                                           AutomationProperties.Name="{DynamicResource Text.Editor.BrowseDirectory}" />
                     </Grid>
+                    <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.ProjectSettingsFile}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox x:Name="ProjectSettingsFileBox" PlaceholderText="{DynamicResource Text.Editor.ProjectSettingsFilePlaceholder}"
+                                 AutomationProperties.Name="{DynamicResource Text.Editor.ProjectSettingsFile}" />
+                        <viewsControls:IconButton Grid.Column="1" Classes="editor-tool" Icon="Open" Click="OnBrowseProjectSettingsFileClick"
+                                          ToolTip.Tip="{DynamicResource Text.Editor.BrowseProjectSettingsFile}"
+                                          AutomationProperties.Name="{DynamicResource Text.Editor.BrowseProjectSettingsFile}" />
+                    </Grid>
+                    <TextBlock x:Name="ProjectSettingsFileNote" Classes="editor-label" TextWrapping="Wrap" />
                     <Border Classes="editor-toolbar-group" Padding="4,2" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="2">
                             <viewsControls:IconButton Classes="editor-tool" Icon="Save" Click="OnSaveProjectProfileClick"

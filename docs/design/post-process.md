@@ -227,8 +227,8 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
 - [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
 - [x] R1 core: slot list in project settings, Target cards, `target` in packages, Procedural Material RGBA output
   mapping, `builtin:distortion-ring`, editor menus (#121 rule), docs EN/JA, MCP, tests and fixtures (2026-12-10).
-  As built: slots live in the active team project's file (`project.lfxsettings` in the Group library directory,
-  `renderTargetSlots`, #216; defaults and the two
+  As built: slots live in the active team project's file (the user's Project settings file, a full path,
+  usually `project.lfxsettings`, `renderTargetSlots`, #216; unset: one local default file; defaults and the two
   target-card definitions in `Assets/RenderTargets/RenderTargets.json`); a renderer's Target is its hidden
   `renderTarget` string (`""` = Framebuffer, else a slot name), card eligibility is `rendererCards.<place>.targets`
   in node JSON; each scope's render configuration lists `renderTargetSlots`; the RGBA mapping is lowered to pixel

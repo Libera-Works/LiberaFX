@@ -238,6 +238,8 @@ public partial class SettingsWindow : Window
             ProjectNameBox.Text = model.TeamProfiles.Active.Name;
             GroupDirectoryBox.Text = model.TeamProfiles.Active.GroupDirectory;
             NodeDirectoryBox.Text = model.TeamProfiles.Active.NodeDirectory;
+            ProjectSettingsFileBox.Text = model.TeamProfiles.Active.SettingsFile;
+            ShowProjectSettingsFile(model);
             LoadRenderTargets(model.TeamProfiles.Active);
         }
     }
@@ -260,11 +262,36 @@ public partial class SettingsWindow : Window
         _updatingProjects = true;
         try
         {
-            if (model.TeamProfiles.Save(selected.Id, ProjectNameBox.Text ?? "", GroupDirectoryBox.Text ?? "", NodeDirectoryBox.Text ?? ""))
+            // #216: a changed Project settings file reloads the lists from the new file.
+            if (model.TeamProfiles.Save(selected.Id, ProjectNameBox.Text ?? "", GroupDirectoryBox.Text ?? "", NodeDirectoryBox.Text ?? "") &&
+                (string.Equals(model.TeamProfiles.Active.SettingsFile, (ProjectSettingsFileBox.Text ?? "").Trim(), StringComparison.Ordinal) ||
+                 model.TeamProfiles.SetProjectSettingsFile(selected.Id, ProjectSettingsFileBox.Text)))
                 RefreshProjectSelection();
         }
         finally { _updatingProjects = false; }
     }
+
+    // #216: where the slots and shared names are, and whether anyone else sees them.
+    private void ShowProjectSettingsFile(MainViewModel model)
+    {
+        var profiles = model.TeamProfiles;
+        var key = profiles.Active.SettingsFile.Length == 0 ? "Editor.ProjectSettingsFileLocal" : "Editor.ProjectSettingsFileShared";
+        ProjectSettingsFileNote.Text = LocalizationService.Shared.Get(key, profiles.ProjectSettingsPath(profiles.Active));
+    }
+
+    private async void OnBrowseProjectSettingsFileClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LocalizationService.Shared.Get("Editor.BrowseProjectSettingsFile"),
+                SuggestedFileName = ProjectSettingsFile.FileName,
+                DefaultExtension = "lfxsettings",
+                ShowOverwritePrompt = false
+            });
+            if (file?.TryGetLocalPath() is { } path) ProjectSettingsFileBox.Text = path;
+            file?.Dispose();
+        });
 
     private void OnAddProjectProfileClick(object? sender, RoutedEventArgs e)
     {

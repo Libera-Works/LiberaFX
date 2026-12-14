@@ -5,11 +5,12 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Settings;
 
 /// <summary>
-/// A team project on this machine: its name and folders. The lists the team shares (render target slots #112,
-/// shared Point Set names #201) are not stored here: they live in the project file in the Group library directory
-/// (#216, <see cref="ProjectSettingsFile"/>) and are read into <see cref="Settings"/>.
+/// A team project on this machine: its name, folders and Project settings file. The lists the team shares (render
+/// target slots #112, shared Point Set names #201) are not stored here: they live in the project settings file at
+/// <see cref="SettingsFile"/> (#216, <see cref="ProjectSettingsFile"/>; empty: the local default) and are read into
+/// <see cref="Settings"/>.
 /// </summary>
-public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "")
+public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "", string SettingsFile = "")
 {
     /// <summary>The project file's lists as last read (<see cref="TeamProfilesService.ReloadProjectSettings"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public ProjectSettings Settings { get; init; } = ProjectSettings.Empty;
@@ -98,8 +99,9 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.UniqueProjectNames");
             return false;
         }
-        // A new Group library directory brings that folder's project file (#216); the lists are never copied along.
-        var profile = WithSettings(new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory));
+        // The Project settings file stays (#216: SetProjectSettingsFile changes it).
+        var settingsFile = Profiles.FirstOrDefault(item => item.Id == id)?.SettingsFile ?? string.Empty;
+        var profile = WithSettings(new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory, settingsFile));
         var profiles = id is null
             ? Profiles.Append(profile).ToArray()
             : Profiles.Select(item => item.Id == id ? profile : item).ToArray();
@@ -136,8 +138,34 @@ public sealed class TeamProfilesService : ObservableObject
         return SaveProjectSettings(id, settings => settings with { SharedPointNames = names.ToArray() }, "Messages.SharedPointNamesSaved");
     }
 
-    /// <summary>The project file a profile reads (#216): Group library directory, else this machine's settings folder.</summary>
+    /// <summary>The project settings file a profile reads (#216): its Project settings file, else the local default.</summary>
     public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
+
+    /// <summary>The local default file, used while a project has no Project settings file (not shared).</summary>
+    public string DefaultProjectSettingsPath => ProjectSettingsFile.DefaultPath(_localRoot);
+
+    /// <summary>
+    /// #216: points a project at its project settings file (a full path; empty for the local default) and reads the
+    /// lists from it. A file that does not exist yet starts with the default lists and is written on the first save.
+    /// </summary>
+    public bool SetProjectSettingsFile(Guid id, string? path)
+    {
+        path = (path ?? string.Empty).Trim();
+        if (!ProjectSettingsFile.IsValidPath(path))
+        {
+            SetStatus("Messages.ProjectSettingsPathInvalid");
+            return false;
+        }
+        var existing = Profiles.FirstOrDefault(profile => profile.Id == id);
+        if (existing is null)
+        {
+            SetStatus("Messages.ProjectMissing");
+            return false;
+        }
+        var profile = WithSettings(existing with { SettingsFile = path });
+        return Commit(Profiles.Select(item => item.Id == id ? profile : item).ToArray(), Active.Id == id ? profile : Active,
+            "Messages.ProjectSettingsFileSet", ProjectSettingsPath(profile));
+    }
 
     /// <summary>
     /// Reads the active project's file again (someone may have changed it through the repository). True when it read;
@@ -271,7 +299,8 @@ public sealed class TeamProfilesService : ObservableObject
     private static bool IsValid(TeamProfile? profile) =>
         profile is not null && profile.Id != Guid.Empty && !string.IsNullOrWhiteSpace(profile.Name) &&
         profile.Name.Length <= 100 && profile.GroupDirectory is { Length: <= 4096 } directory &&
-        (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory);
+        (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory) &&
+        ProjectSettingsFile.IsValidPath(profile.SettingsFile ?? string.Empty);
 
     private static bool IsValidDirectory(string? directory) =>
         directory is { Length: <= 4096 } && (directory.Length == 0 || Path.IsPathFullyQualified(directory));

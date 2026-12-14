@@ -201,6 +201,25 @@ internal static class DependencyGraphTests
         Pump(main.RefreshDependenciesAsync());
         Require(ProjectDependencyService.Shared.Issues.Any(issue => issue.Kind == DependencyIssueKind.UnregisteredName && issue.Edge.NodeId == reader.Id),
             "The reader of a removed name is an unregistered-name problem.");
+        ProjectSettingsFileTool(main);
+    }
+
+    // #216: libera_project_settings_file shows the file in use, points the project at another file (the lists are read
+    // from it) and goes back to the local default.
+    private static void ProjectSettingsFileTool(MainViewModel main)
+    {
+        var shown = JsonDocument.Parse(Pump(SharedPointMcpTools.SettingsFile(main))).RootElement;
+        Require(!shown.GetProperty("shared").GetBoolean() && shown.GetProperty("file").GetString() == main.TeamProfiles.DefaultProjectSettingsPath,
+            "Unset, the tool shows the local default file.");
+        var other = Path.Combine(Path.GetDirectoryName(main.TeamProfiles.DefaultProjectSettingsPath)!, "mcp-project-settings", Guid.NewGuid().ToString("N"), "team.lfxsettings");
+        var set = JsonDocument.Parse(Pump(SharedPointMcpTools.SettingsFile(main, other))).RootElement;
+        Require(set.GetProperty("shared").GetBoolean() && set.GetProperty("file").GetString() == other &&
+                set.GetProperty("sharedPointNames").GetInt32() == 0 && SharedPointNames.Current.Count == 0,
+            "Setting a path reads the lists from the new file.");
+        var reset = JsonDocument.Parse(Pump(SharedPointMcpTools.SettingsFile(main, ""))).RootElement;
+        Require(!reset.GetProperty("shared").GetBoolean(), "An empty path goes back to the local default.");
+        try { Pump(SharedPointMcpTools.SettingsFile(main, "relative.lfxsettings")); throw new InvalidOperationException("A relative path must be refused."); }
+        catch (ModelContextProtocol.McpException) { }
     }
 
     private static GraphSnapshot Effect(Guid id, IReadOnlyList<string> effectTags, IReadOnlyList<GraphNodeSnapshot> worldField,

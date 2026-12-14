@@ -134,12 +134,16 @@ Open **Settings** ▸ **Render Targets**. The list belongs to the active team
 project and holds at most 8 slots. **Restore defaults** brings back the
 Distortion slot; **Save slots** applies the list.
 
-The list is saved in `project.lfxsettings` in the project's **Group library
-directory** (**Settings** ▸ **Projects**), next to the group assets. Commit it
-with them: everyone who opens that folder sees the same slots, and the editor
-reads the file again when a document opens, is saved or becomes active. A
-project without a Group library directory keeps the file on this machine only.
-The same file holds the [shared names](point-sets.md#shared-points).
+The list is saved in the project's **Project settings file** (**Settings** ▸
+**Projects**): the full path of a file, usually named `project.lfxsettings`. Put
+it wherever the team can reach it, such as a team share or a folder in your
+repository; the editor only needs the path. Everyone who points at the same file
+sees the same slots, and the editor reads the file again when a document opens,
+is saved or becomes active, and when you change the path. While the setting is
+empty, the editor uses one default file in its local settings folder: **nobody
+else sees those slots until you point at a shared path**. The same file holds
+the [shared names](point-sets.md#shared-points). Project archives carry the file
+in use.
 
 | Setting | Meaning |
 | --- | --- |

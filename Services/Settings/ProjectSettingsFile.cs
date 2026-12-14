@@ -5,12 +5,12 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Settings;
 
 /// <summary>
-/// #216: the project-wide lists a team shares through its repository: the render target slots (#112,
-/// post-process.md §1.3) and the shared Point Set names (#201, shared-point-sets.md §3). They live in
-/// <see cref="FileName"/> in the team project's Group library directory, so everyone who opens that folder sees the
-/// same lists and the file travels with the repository. A project without a Group library directory keeps the file
-/// next to the editor's own settings (this machine only). Ids are path independent; nothing is read from the old
-/// per-user team profile.
+/// #216: the project-wide lists a team shares: the render target slots (#112, post-process.md §1.3) and the shared
+/// Point Set names (#201, shared-point-sets.md §3). They live in the project settings file whose full path the user
+/// sets on the team project ("Project settings file", <see cref="TeamProfile.SettingsFile"/>): a team share, a
+/// repository, anywhere; the tool only needs the path. Unset, one default file in the editor's local settings folder
+/// is used (<see cref="DefaultFileName"/>), which nobody else sees until the user points at a shared path. Ids are path
+/// independent; nothing is read from the old per-user team profile fields.
 /// </summary>
 public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTargetSlots = null,
     IReadOnlyList<SharedPointName>? SharedPointNames = null)
@@ -23,7 +23,9 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
 
 public static class ProjectSettingsFile
 {
+    /// <summary>The usual file name (the default file's, and what archives carry).</summary>
     public const string FileName = "project.lfxsettings";
+    public const string DefaultFileName = FileName;
     public const int Version = 1;
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -31,11 +33,17 @@ public static class ProjectSettingsFile
         WriteIndented = true
     };
 
-    /// <summary>The file of a project: in its Group library directory, else under <paramref name="localRoot"/>/projects/&lt;id&gt;.</summary>
+    /// <summary>The file a project uses: its Project settings file, else the local default in <paramref name="localRoot"/>.</summary>
     public static string PathOf(TeamProfile profile, string localRoot) =>
-        profile.GroupDirectory is { Length: > 0 } directory
-            ? Path.Combine(directory, FileName)
-            : Path.Combine(localRoot, "projects", profile.Id.ToString("N"), FileName);
+        profile.SettingsFile is { Length: > 0 } path ? path : DefaultPath(localRoot);
+
+    /// <summary>The one local default file (used while no Project settings file is set; not shared).</summary>
+    public static string DefaultPath(string localRoot) => Path.Combine(localRoot, DefaultFileName);
+
+    /// <summary>A Project settings file path: empty (the local default) or a full path to a file.</summary>
+    public static bool IsValidPath(string? path) =>
+        path is { Length: <= 4096 } && (path.Length == 0 ||
+            Path.IsPathFullyQualified(path) && !Path.EndsInDirectorySeparator(path) && Path.GetFileName(path).Length > 0);
 
     /// <summary>Reads a project file; a missing file is the empty settings. Throws InvalidDataException on a bad file.</summary>
     public static ProjectSettings Load(string path)

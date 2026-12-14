@@ -4,9 +4,11 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Tests;
 
-// #216: the render target slots and the shared Point Set names live in the project file in the Group library
-// directory (Services/Settings/ProjectSettingsFile.cs), so two people who open the same project folder (each with
-// their own team profiles on their own machine) see the same lists. Nothing is read from the old profile fields.
+// #216: the render target slots and the shared Point Set names live in the project settings file whose full path each
+// user sets on the team project ("Project settings file", Services/Settings/ProjectSettingsFile.cs). Two people who
+// point at the same file (each with their own team profiles on their own machine) see the same lists; the file can be
+// anywhere (a share, a repository), not in the Group library directory; unset, one local default file is used.
+// Nothing is read from the old profile fields.
 internal static class ProjectSettingsTests
 {
     private static void Require(bool condition, string message)
@@ -21,7 +23,8 @@ internal static class ProjectSettingsTests
         try
         {
             TwoUsers(root);
-            LocalProject(root);
+            LocalDefault(root);
+            ChangePath(root);
             OldProfileFieldsIgnored(root);
             BadFile(root);
         }
@@ -39,12 +42,15 @@ internal static class ProjectSettingsTests
 
     private static void TwoUsers(string root)
     {
-        var repository = Path.Combine(root, "repository", "Effects");
-        // Each person has their own team profiles (their own machine); both point at their clone of the same folder.
+        // The file lives on a share, in a directory of its own: not the Group library directory, not the profiles' folder.
+        var path = Path.Combine(root, "share", "castle", "settings", "castle.lfxsettings");
+        // Each person has their own team profiles (their own machine) and their own Group library folder.
         var alice = new TeamProfilesService(Path.Combine(root, "alice", "team-profiles.json"));
-        Require(alice.Save(alice.Active.Id, "Castle", repository), alice.Status);
+        Require(alice.Save(alice.Active.Id, "Castle", Path.Combine(root, "alice", "groups")), alice.Status);
+        Require(alice.SetProjectSettingsFile(alice.Active.Id, path), alice.Status);
         var bob = new TeamProfilesService(Path.Combine(root, "bob", "team-profiles.json"));
-        Require(bob.Save(bob.Active.Id, "Castle (Bob)", repository), bob.Status);
+        Require(bob.Save(bob.Active.Id, "Castle (Bob)", Path.Combine(root, "bob", "groups")), bob.Status);
+        Require(bob.SetProjectSettingsFile(bob.Active.Id, path), bob.Status);
         Require(bob.Active.EffectiveRenderTargetSlots.SequenceEqual(RenderTargets.DefaultSlots) &&
                 bob.Active.EffectiveSharedPointNames.Count == 0, "a new project starts with the default slots and no shared names.");
 
@@ -53,8 +59,8 @@ internal static class ProjectSettingsTests
         var group = new SharedPointName(Guid.NewGuid(), "Castle/Fires", [new SharedPointAttribute("Heat")], [candles.Id, torches.Id]);
         Require(alice.SaveSharedPointNames(alice.Active.Id, [candles, torches, group]), alice.Status);
         Require(alice.SaveRenderTargets(alice.Active.Id, [.. RenderTargets.DefaultSlots, Glow]), alice.Status);
-        var path = Path.Combine(repository, ProjectSettingsFile.FileName);
-        Require(File.Exists(path) && alice.ProjectSettingsPath(alice.Active) == path, "the lists are written into the Group library directory.");
+        Require(File.Exists(path) && alice.ProjectSettingsPath(alice.Active) == path && !File.Exists(Path.Combine(root, "alice", "groups", ProjectSettingsFile.FileName)),
+            "the lists are written into the Project settings file, wherever it is.");
         Require(!File.ReadAllText(Path.Combine(root, "alice", "team-profiles.json")).Contains("Candles", StringComparison.Ordinal) &&
                 !File.ReadAllText(Path.Combine(root, "alice", "team-profiles.json")).Contains("Glow", StringComparison.Ordinal),
             "the per-user team profiles keep no list.");
@@ -65,10 +71,13 @@ internal static class ProjectSettingsTests
         Require(RenderTargets.Current.Any(slot => slot.Name == "Glow") && SharedPointNames.Find(group.Id) is { } found &&
                 SharedPointNames.Expand(found).SequenceEqual(["SM_Chandelier_A/Candles", "SM_Torch/Flames"]),
             "the active project's lists drive the compiler's current lists.");
-        // A third editor that starts later sees them at once.
+        // A third editor that points at the file later sees them at once, and keeps the path across restarts.
         var carol = new TeamProfilesService(Path.Combine(root, "carol", "team-profiles.json"));
-        Require(carol.Save(carol.Active.Id, "Castle", repository), carol.Status);
-        Same(alice.Active, carol.Active, "for a new profile on the same folder");
+        Require(carol.SetProjectSettingsFile(carol.Active.Id, path), carol.Status);
+        Same(alice.Active, carol.Active, "for a new profile on the same file");
+        var restarted = new TeamProfilesService(Path.Combine(root, "carol", "team-profiles.json"));
+        Require(restarted.Active.SettingsFile == path, "the Project settings file is kept in the user's team profiles.");
+        Same(alice.Active, restarted.Active, "after a restart");
 
         // Bob renames a name: the id stays, so Alice's readers keep it; his save keeps Alice's slots (read before write).
         var renamed = candles with { Name = "SM_Chandelier_B/Candles" };
@@ -97,16 +106,36 @@ internal static class ProjectSettingsTests
             label + ": both see the same shared names.");
     }
 
-    // A project without a Group library directory keeps its file next to the editor's settings (this machine only).
-    private static void LocalProject(string root)
+    // Unset: one default file in the local settings folder (this computer only), the same for every project.
+    private static void LocalDefault(string root)
     {
         var profiles = new TeamProfilesService(Path.Combine(root, "local", "team-profiles.json"));
+        Require(profiles.Save(profiles.Active.Id, "Local", Path.Combine(root, "local", "groups")), profiles.Status);
+        Require(profiles.Active.SettingsFile.Length == 0 && profiles.ProjectSettingsPath(profiles.Active) == profiles.DefaultProjectSettingsPath &&
+                profiles.DefaultProjectSettingsPath == Path.Combine(root, "local", ProjectSettingsFile.DefaultFileName),
+            "an unset Project settings file uses the local default.");
         Require(profiles.SaveRenderTargets(profiles.Active.Id, [Glow]), profiles.Status);
-        var path = profiles.ProjectSettingsPath(profiles.Active);
-        Require(File.Exists(path) && path.StartsWith(Path.Combine(root, "local", "projects"), StringComparison.OrdinalIgnoreCase),
-            "a project without a library folder stores its file under the local settings folder.");
+        Require(File.Exists(profiles.DefaultProjectSettingsPath), "the local default file is written.");
         var again = new TeamProfilesService(Path.Combine(root, "local", "team-profiles.json"));
-        Require(again.Active.EffectiveRenderTargetSlots.Single().Name == "Glow", "the local project file is read on the next start.");
+        Require(again.Active.EffectiveRenderTargetSlots.Single().Name == "Glow", "the local default file is read on the next start.");
+        Require(!again.SetProjectSettingsFile(again.Active.Id, "relative/project.lfxsettings") &&
+                !again.SetProjectSettingsFile(again.Active.Id, Path.Combine(root, "dir") + Path.DirectorySeparatorChar),
+            "a relative path or a directory is refused.");
+    }
+
+    // Changing the path reads the lists from the new file; empty goes back to the local default.
+    private static void ChangePath(string root)
+    {
+        var profiles = new TeamProfilesService(Path.Combine(root, "change", "team-profiles.json"));
+        Require(profiles.SaveRenderTargets(profiles.Active.Id, [Glow]), profiles.Status);
+        var other = Path.Combine(root, "elsewhere", "other.lfxsettings");
+        Require(profiles.SetProjectSettingsFile(profiles.Active.Id, other), profiles.Status);
+        Require(profiles.Active.EffectiveRenderTargetSlots.SequenceEqual(RenderTargets.DefaultSlots) && !File.Exists(other) &&
+                RenderTargets.Current.SequenceEqual(RenderTargets.DefaultSlots),
+            "a file that does not exist yet starts with the default lists (and is not written until a save).");
+        Require(profiles.SetProjectSettingsFile(profiles.Active.Id, ""), profiles.Status);
+        Require(profiles.Active.EffectiveRenderTargetSlots.Single().Name == "Glow" && RenderTargets.Current.Single().Name == "Glow",
+            "going back to the local default reads its lists again.");
     }
 
     // Prerelease (#216): the old per-profile lists are not read; the project file is the only source.
@@ -121,7 +150,7 @@ internal static class ProjectSettingsTests
             Version = 1, ActiveId = id,
             Profiles = new object[]
             {
-                new { Id = id, Name = "Old", GroupDirectory = library, NodeDirectory = "",
+                new { Id = id, Name = "Old", GroupDirectory = library, NodeDirectory = "", SettingsFile = "",
                       RenderTargetSlots = new[] { Glow }, SharedPointNames = new[] { new SharedPointName(Guid.NewGuid(), "Old/Name", []) } }
             }
         }));
@@ -133,12 +162,11 @@ internal static class ProjectSettingsTests
     // A broken project file keeps the defaults, reports it, and is not overwritten by a save.
     private static void BadFile(string root)
     {
-        var library = Path.Combine(root, "bad");
-        Directory.CreateDirectory(library);
-        var path = Path.Combine(library, ProjectSettingsFile.FileName);
+        var path = Path.Combine(root, "bad", "bad.lfxsettings");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "{ \"version\": 2 }");
         var profiles = new TeamProfilesService(Path.Combine(root, "bad-profiles", "team-profiles.json"));
-        profiles.Save(profiles.Active.Id, "Bad", library);
+        profiles.SetProjectSettingsFile(profiles.Active.Id, path);
         Require(profiles.Active.EffectiveRenderTargetSlots.SequenceEqual(RenderTargets.DefaultSlots), "a bad file falls back to the defaults.");
         Require(!profiles.SaveRenderTargets(profiles.Active.Id, [Glow]) && File.ReadAllText(path) == "{ \"version\": 2 }",
             "a save does not overwrite a file it could not read.");

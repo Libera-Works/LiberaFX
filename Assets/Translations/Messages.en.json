@@ -86,6 +86,8 @@
   "Messages.SaveProfilesFailed": "Could not save team profiles: {0}",
   "Messages.LoadProjectSettingsFailed": "Could not read the project file (render target slots, shared names); using the defaults: {0}",
   "Messages.SaveProjectSettingsFailed": "Could not save the project file: {0}",
+  "Messages.ProjectSettingsPathInvalid": "Enter the full path of the project settings file, or leave it empty for the local default.",
+  "Messages.ProjectSettingsFileSet": "Project settings file: {0}",
   "Messages.ServerRestartRequired": "Changes take effect after restarting LIBERA FX.",
   "Messages.LoadServerSettingsFailed": "Could not load server settings: {0} Using defaults.",
   "Messages.EnterServerPorts": "Enter two different ports between 1024 and 65535.",
