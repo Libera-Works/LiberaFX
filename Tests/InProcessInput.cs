@@ -58,22 +58,23 @@ internal static class InProcessInput
         // Read the focus the press gave before pumping: Windows can deactivate the window during the pump (another
         // suite's window or an engine takes the activation), which clears Avalonia's focus.
         var pressedFocus = window.FocusManager?.GetFocusedElement() as InputElement;
+        // Likewise a Button's pressed state: losing the activation cancels it (capture lost) before the release.
+        var button = (source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
+        var pressedButton = button is { IsPressed: true, ClickMode: ClickMode.Release };
         (pump ?? (() => Pump(window)))();
         _lastFocusable = window.FocusManager?.GetFocusedElement() as InputElement ?? pressedFocus ??
             source.GetSelfAndVisualAncestors().OfType<InputElement>().FirstOrDefault(element => element.Focusable);
         var release = pointer.Captured as InputElement ?? source;
-        // A Button clicks on release only when its own hit test (the rendered scene) finds it under the point. When the
-        // scene still lags after the wait above, the Button stays silent although the press went to it; click it as the
-        // release would have.
-        var button = (release as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
-        var pressedButton = button is { IsPressed: true, ClickMode: ClickMode.Release };
+        // A Button clicks on release only while still pressed and when its own hit test (the rendered scene) finds it
+        // under the point. When the scene lags or the activation moved, the Button stays silent although the press went
+        // to it; click it as the release would have.
         var clicked = false;
         void Clicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => clicked = true;
         if (pressedButton) button!.Click += Clicked;
         release.RaiseEvent(new PointerReleasedEventArgs(release, pointer, window, point, ++_time,
             new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
         if (pressedButton) button!.Click -= Clicked;
-        if (pressedButton && !clicked && button!.IsEffectivelyEnabled)
+        if (pressedButton && !clicked && button!.IsEffectivelyEnabled && TopLevel.GetTopLevel(button) == window)
         {
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             if (button.Command?.CanExecute(button.CommandParameter) == true) button.Command.Execute(button.CommandParameter);
