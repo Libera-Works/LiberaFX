@@ -11,6 +11,7 @@
 #include "CollisionQueryParams.h"
 #include "WorldCollision.h"
 #include "liberafx/LbEffectWorld.h"
+#include "Transport/LiberaSceneDepthForCpu.h"
 #include <array>
 
 namespace LiberaSharedEffects
@@ -35,6 +36,12 @@ struct FState
     bool bMixedBasisWarned = false; // #162: one world = one basis
     TArray<liberafx::FieldPhysicsEvent> LastPhysics;
     bool bEnabledOutsideGame = false; // #179 EnableSharedWorld
+    // #175: the scene depth Collide Scene Depth reads, read back from the world's views while an effect needs it.
+    TUniquePtr<FLiberaSceneDepthReadback> SceneDepth;
+    FLiberaSceneDepthImage SceneDepthImage;
+    bool bSceneDepthSet = false;
+    bool bSceneDepthReading = false;
+    bool bSceneDepthTestImage = false; // SetImageForTest: SceneDepthImage is the tests' and stays
     FState()
     {
         Pending.Reserve(1024);
@@ -53,6 +60,7 @@ static bool Enqueue(void *, liberafx::Job job, void *data) noexcept
     UE::Tasks::Launch(UE_SOURCE_LOCATION, [job, data] { job(data); });
     return true;
 }
+void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
 class FWorlds
 {
     TMap<TWeakObjectPtr<UWorld>, TSharedPtr<FState>> States;
@@ -134,6 +142,7 @@ class FWorlds
                 state->Frames[count++] = {next.Host, next.Time, next.Delta};
             }
         }
+        UpdateSceneDepth(world, *state, count);
         const auto status = state->Executor->advance(state->Frames.data(), count);
         state->LastPhysics.Reset();
         if (status == liberafx::Result::Ok)
@@ -163,11 +172,56 @@ class FWorlds
         state->Ready.Reset();
     }
 };
+// #175: hands the newest scene depth to the effect world while one of this frame's effects collides with it.
+void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count)
+{
+    auto uses = false;
+    for (auto i = std::size_t{}; i < count && !uses; ++i)
+        uses = static_cast<const liberafx::SpawnableHost *>(state.Frames[i].host)->usesSceneDepth();
+    if (uses && !state.SceneDepth && world && world->Scene) state.SceneDepth = MakeUnique<FLiberaSceneDepthReadback>(world->Scene);
+    if (state.SceneDepth) state.SceneDepth->SetEnabled(uses && !state.bSceneDepthTestImage);
+    state.bSceneDepthReading = uses && state.SceneDepth && !state.bSceneDepthTestImage;
+    if (!uses)
+    {
+        if (state.bSceneDepthSet) (void)state.Executor->setSceneDepth({}, state.Basis);
+        state.bSceneDepthSet = false;
+        return;
+    }
+    auto &image = state.SceneDepthImage;
+    if (!state.bSceneDepthTestImage && (!state.SceneDepth || !state.SceneDepth->Consume(image))) return;
+    auto native = liberafx::SceneDepthImage{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) native.cameraTransform[row * 4 + column] = image.CameraToWorld.M[row][column];
+    native.p00 = image.P00;
+    native.p11 = image.P11;
+    native.width = static_cast<std::uint32_t>(image.Width);
+    native.height = static_cast<std::uint32_t>(image.Height);
+    native.depth = image.Depth.GetData();
+    state.bSceneDepthSet = state.Executor->setSceneDepth(native, state.Basis) == liberafx::Result::Ok;
+}
 static FWorlds &Worlds()
 {
     static FWorlds value;
     return value;
 }
+} // namespace LiberaSharedEffects
+
+bool LiberaSceneDepthForCpu::IsReading(UWorld *world)
+{
+    const auto *state = world ? LiberaSharedEffects::Worlds().Find(world) : nullptr;
+    return state && state->bSceneDepthReading;
+}
+
+void LiberaSceneDepthForCpu::SetImageForTest(UWorld *world, const FLiberaSceneDepthImage &image)
+{
+    if (!world) return;
+    auto &state = LiberaSharedEffects::Worlds().Get(world);
+    state.SceneDepthImage = image;
+    state.bSceneDepthTestImage = image.Width > 0 && image.Height > 0;
+}
+
+namespace LiberaSharedEffects
+{
 void EnableSharedWorld(UWorld *world)
 {
     if (IsInGameThread() && world) Worlds().Get(world).bEnabledOutsideGame = true;

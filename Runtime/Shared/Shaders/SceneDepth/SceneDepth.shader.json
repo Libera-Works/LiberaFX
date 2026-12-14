@@ -4,7 +4,7 @@
   // particle interpreter reads it through the program's SceneDepth slot (ops 55/56).
   "schemaVersion": 1,
   "id": "scene-depth",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaSceneDepth",
   "source": "SceneDepth.lsl",
   "resources": [
@@ -16,7 +16,8 @@
     { "name": "Size", "type": "uint4" },
     // z = d * x + y + 1 / (d * z - w) for device depth d (Unreal's InvDeviceZToWorldZTransform).
     { "name": "Transform", "type": "float4" },
-    // x reversed depth (1: far = 0), y = the device depth of "nothing there".
+    // x reversed depth (1: far = 0), y = the device depth of "nothing there", z = the sampling step (0 or 1: every
+    // texel; n: the centre texel of each n x n block, for the small CPU copy, #175).
     { "name": "Flags", "type": "float4" }
   ],
   "kernels": [

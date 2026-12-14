@@ -151,6 +151,12 @@ internal static class SceneDepthTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(falling)));
         // Unity binds GPU programs by node id.
         File.WriteAllText(Path.Combine(directory, "gpu-scene-depth.node.txt"), falling.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
+        // #175 CPU scene-depth collision: the CpuCollideSceneDepth sample (sparks from 1.2 m onto the injected floor) and
+        // its particle system's node id (the engines read its particles back by it).
+        var sparks = LiberaFx.Services.Samples.ParticleSamples.Create("CpuCollideSceneDepth");
+        File.WriteAllBytes(Path.Combine(directory, "cpu-scene-depth.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sparks)));
+        File.WriteAllText(Path.Combine(directory, "cpu-scene-depth.node.txt"),
+            sparks.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToString("D"));
     }
 
     private static GraphSnapshot Falling()
