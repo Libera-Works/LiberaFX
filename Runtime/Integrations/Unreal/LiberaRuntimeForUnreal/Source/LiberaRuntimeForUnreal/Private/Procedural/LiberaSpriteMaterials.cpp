@@ -22,6 +22,8 @@
 #include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -356,6 +358,55 @@ UMaterialInterface* Default(bool additive, FString& error)
     material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
 #endif
     slot.Reset(material);
+    return material;
+}
+
+UMaterialInterface* DefaultRibbon(FString& error)
+{
+    // #211: what a ribbon draws with when the project binds nothing to builtin:ribbon (Unity and Godot ship one too).
+    // After changing this generator, delete Content/Materials/M_LiberaRibbon to regenerate it.
+    static TStrongObjectPtr<UMaterialInterface> cached;
+    if (cached.IsValid()) return cached.Get();
+    const auto name = FString(TEXT("M_LiberaRibbon"));
+    auto* material = LoadShipped<UMaterial>(name);
+#if WITH_EDITOR
+    if (!material)
+    {
+        auto* package = CreatePackage(*(Folder + name));
+        material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
+        material->MaterialDomain = MD_Surface;
+        material->BlendMode = BLEND_Translucent;
+        material->SetShadingModel(MSM_Unlit);
+        material->TwoSided = true;
+        material->TranslucencyPass = MTP_BeforeDOF;
+        auto graph = FGraph{material, material, nullptr};
+        // The global Texture parameter the ribbon renderer sets (white, or a Fluid 2D output), times the vertex colour.
+        auto* texture = graph.Add<UMaterialExpressionTextureSampleParameter2D>();
+        texture->ParameterName = TEXT("Texture");
+        texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+        texture->AutoSetSampleType();
+        auto* vertex = graph.Add<UMaterialExpressionVertexColor>();
+        auto* texel = graph.Add<UMaterialExpressionMultiply>();
+        texel->A.Connect(0, texture);
+        texel->B.Connect(0, vertex);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, graph.Mask(texel, true, true, true, false));
+        material->GetEditorOnlyData()->Opacity.Connect(0, graph.Mask(texel, false, false, false, true));
+        material->UpdateCachedExpressionData();
+        material->PostEditChange();
+        material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        if (!Save(package, material, error)) return nullptr;
+    }
+#endif
+    if (!material)
+    {
+        error = TEXT("The shipped ribbon material was not cooked: ") + name;
+        return nullptr;
+    }
+#if WITH_EDITOR
+    material->UpdateCachedExpressionData();
+    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+#endif
+    cached.Reset(material);
     return material;
 }
 

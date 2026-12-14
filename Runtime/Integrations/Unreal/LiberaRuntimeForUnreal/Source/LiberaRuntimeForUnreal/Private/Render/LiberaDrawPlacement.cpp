@@ -75,8 +75,8 @@ bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMat
     const auto* component = Cast<ULiberaSpawnableComponent>(owner);
     const auto* actor = component ? component->GetOwner() : nullptr;
     if (!actor) return false;
-    const auto* root = actor->GetRootComponent();
-    const auto world = root ? root->GetComponentTransform() : actor->GetActorTransform();
+    const auto* placement = component->OwnerPlacement();
+    const auto world = placement ? placement->GetComponentTransform() : actor->GetActorTransform();
     anchor = world.GetLocation();
     effectToWorld = component->EffectToHostMatrix() * world.ToMatrixWithScale();
     return !anchor.ContainsNaN() && !effectToWorld.ContainsNaN();

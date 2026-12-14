@@ -56,6 +56,7 @@ auto ULiberaEffectComponent::PlayPackage(bool bRestart) -> ELiberaRuntimeResult
     auto playback = PackagePlayback;
     auto restart = bRestart || playback->Package != Package;
     playback->Package = Package;
+    playback->PlacementSource = this;
     playback->EffectAxes = EffectAxes;
     playback->HostUnitsPerMetre = HostUnitsPerMetre;
     playback->bUseSharedSimulation = bUseSharedSimulation;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
+#include "Components/SceneComponent.h"
 #include "LiberaRuntimeTypes.h"
 #include "LiberaSpawnableComponent.h"
 #include <cstddef>
@@ -13,8 +13,12 @@ class ULiberaGpuEffectAsset;
 class ULiberaGpuEffectRuntime;
 class UCameraComponent;
 
+// #209: a scene component, so it attaches like the engine's own effect components: to a socket or bone with Setup
+// Attachment, by dragging it onto a mesh in a Blueprint, or with Spawn Libera Effect Attached. When it is the actor's root
+// or attached, its own world transform is the effect's owner (Owner Matrix); created at runtime and never attached, the
+// actor's root is, as before.
 UCLASS(ClassGroup = (Effects), meta = (BlueprintSpawnableComponent, DisplayName = "Libera Effect"))
-class LIBERARUNTIMEFORUNREAL_API ULiberaEffectComponent : public UActorComponent
+class LIBERARUNTIMEFORUNREAL_API ULiberaEffectComponent : public USceneComponent
 {
     GENERATED_BODY()
 
@@ -265,6 +269,13 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult Play(bool bRestart = true);
+
+    /** #209: adds a Libera Effect to AttachTo's actor, attached to AttachTo (at SocketName when given: a socket or a
+        bone) at the relative Location and Rotation, and plays Package when bAutoPlay. Null without an actor. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime", meta = (DisplayName = "Spawn Libera Effect Attached"))
+    static ULiberaEffectComponent* SpawnEffectAttached(ULiberaSpawnableAsset* EffectPackage, USceneComponent* AttachTo,
+        FName SocketName = NAME_None, FVector Location = FVector::ZeroVector, FRotator Rotation = FRotator::ZeroRotator,
+        bool bAutoPlayEffect = true);
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     void Pause();

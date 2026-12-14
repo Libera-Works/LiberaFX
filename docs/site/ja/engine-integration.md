@@ -199,22 +199,34 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
 ### エフェクトを所有者の位置に置く
 
 どのエンジンも、更新の前にエフェクトの **親の行列**（Owner Matrix）を書き込みます。
-Unreal は所有アクターのルートコンポーネント、Unity はコンポーネントの Transform、
+Unreal は Libera Effect コンポーネント自身（アクターのルートか、コンポーネント・ソケット・ボーンに
+付いているとき。実行時に作って付けていないときはアクターのルートコンポーネント）、Unity はコンポーネントの Transform、
 Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使います。それ以外に所有者の位置へ
 置かれることはなく、Emitter 行列や描画行列をつながないとワールド原点です。
 所有者に追従させるには、グラフで親の行列をつなぎます
 （[エフェクトをワールドに置く](authoring.md#world-placement)を参照）。
 `SetOwnerMatrix`（Unity・Unreal）と `set_owner_matrix`（Godot）で値を上書きできます。
 
-キャラクターのボーンやソケットに追従させるには、そのボーンを所有者にします。Unreal では、
-Libera Effect を持つアクター（Libera Effect Actor など）を、ソケット名かボーン名を指定して
-スケルタルメッシュのコンポーネントに付けます（Attach Actor To Component）。Unity では、
+キャラクターのボーンやソケットに追従させるには、そのボーンを所有者にします。Unreal の
+Libera Effect は、エンジン標準のエフェクトのコンポーネントと同じシーンコンポーネントです。
+ソケット名かボーン名を指定して、スケルタルメッシュに付けます（Blueprint のコンポーネント一覧で
+メッシュの上にドラッグして Parent Socket を選ぶ、C++ の Setup Attachment、または実行時に
+相対位置と回転も指定できる **Spawn Libera Effect Attached**）。Libera Effect を持つアクターごと
+付ける（Attach Actor To Component）方法も使えます。Unity では、
 エフェクトの GameObject をボーンの Transform の子にします。Godot では、プレイヤーを
 `BoneAttachment3D` の下に置きます。親の行列を描画行列につなぐと、エフェクトは毎フレーム、
 ボーンの位置と回転、キャラクターのスケールに追従します。Emitter 行列につなぐと、新しい
 パーティクルはボーンの位置から出て、そのあとは自分の軌跡を保ちます。どのエンジンも、動いて
-回り、スケールの変わるキャラクターでこれを確かめています（`Libera.Runtime.EngineContent.SocketAttach`、
+回り、スケールの変わるキャラクターでこれを確かめています（`Libera.Runtime.EngineContent.SocketAttach` と
+`SocketAttachDirect`、
 `LiberaEngineContentAttachVerification`、`engine_content_attach_smoke`）。
+
+Unreal では、利用者が触る Libera Effect そのものをシーンコンポーネントにしました（#209）。
+「付けられる版」を別に足すのではなく、覚えるコンポーネントは一つで、エンジン標準のエフェクトの
+コンポーネントと同じ置き方ができます。実際の処理を行う内部の Spawnable コンポーネントは
+アクターコンポーネントのままで、自分を再生する Libera Effect から所有者を受け取ります。
+実行時に作って付けていない Libera Effect はこれまでどおりアクターのルートを使うので、
+既存のレベルや Blueprint はそのまま動きます。
 
 最初の親の行列はエフェクトの原点も決めます。エフェクト内の位置はすべて開始時の所有者の
 位置からの相対値で、エンジンは描画するときに倍精度でその原点を足し戻します。ワールド原点
@@ -446,7 +458,7 @@ GPU Model Renderer では、Procedural Model に Engine Material、Engine Model 
 
 | リボン（マテリアルなし） | Unity | Unreal | Godot |
 |---|---|---|---|
-| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。割り当ては不要です。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1。白より明るい（HDR）リボンの色は白に切り詰めます）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
+| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。割り当ては不要です。 | 同梱の `M_LiberaRibbon`（Unlit・半透明・両面。グローバルの `Texture` パラメーター×頂点色）。割り当ては不要です。`builtin:ribbon` に自分のマテリアルを割り当てると置き換わります。そのマテリアルにはグローバルの `Texture` パラメーターが要り、頂点色（8 bit、0〜1。白より明るい（HDR）リボンの色は白に切り詰めます）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
 
 カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。平行投影のカメラでは、カメラの位置ではなく視線の向きに向きます。
 

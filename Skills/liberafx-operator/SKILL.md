@@ -213,7 +213,12 @@ Owner Matrix can be placed anywhere (root, Graph Groups, Spawnable Groups, Local
 number of times; the engine feeds it every frame. To pass a matrix into a
 Spawnable instance, use a **Spawn Input (Matrix)**. When an effect "does not
 move with the actor", check this wiring first. World Field reads/writes and
-topologies use each system's own Draw Matrix.
+topologies use each system's own Draw Matrix. The owner is the engine object
+that holds the effect: in Unreal the Libera Effect component itself (a scene
+component: attach it to a socket or bone, or use Spawn Libera Effect Attached),
+in Unity its Transform, in Godot the nearest Node3D ancestor of the player.
+Ribbons with nothing on their Material pin draw with each engine's shipped
+default ribbon material (Unreal `M_LiberaRibbon`); nothing to bind.
 
 Large worlds (#144): positions inside an effect are relative to its origin O,
 the owner's position when the effect starts (world origin if nothing reads Owner

@@ -209,23 +209,37 @@ non-resource filter if you load them with `FileAccess`.
 ### Place the effect at its owner
 
 Every engine writes the effect's **Owner Matrix** before each update: Unreal
-from the owning actor's root component, Unity from the component's Transform,
+from the Libera Effect component itself when it is the actor's root or is
+attached to a component, socket or bone (otherwise, for one created at runtime
+and never attached, from the actor's root component), Unity from the component's Transform,
 and Godot from the nearest `Node3D` ancestor of the player. Nothing else is
 placed at the owner: an unconnected Emitter or Draw Matrix is the world
 origin, so wire Owner Matrix in the graph to follow the owner (see
 [Place the effect in the world](authoring.md#world-placement)). `SetOwnerMatrix`
 (Unity, Unreal) and `set_owner_matrix` (Godot) override the value.
 
-To follow a bone or socket of a character, make the bone the owner: in Unreal,
-attach the actor that holds the Libera Effect (for example a Libera Effect
-Actor) to the skeletal mesh component with the socket or bone name (Attach
-Actor To Component); in Unity, make the effect's GameObject a child of the bone
-Transform; in Godot, put the player under a `BoneAttachment3D`. With Owner
+To follow a bone or socket of a character, make the bone the owner. In Unreal
+the Libera Effect is a scene component, like the engine's own effect
+components: attach it to the skeletal mesh with the socket or bone name (drag
+it onto the mesh in the Blueprint's component list and set Parent Socket,
+Setup Attachment in C++, or **Spawn Libera Effect Attached** at runtime, which
+also takes a relative location and rotation). Attaching the whole actor that
+holds it (Attach Actor To Component) works too. In Unity, make the effect's
+GameObject a child of the bone Transform; in Godot, put the player under a
+`BoneAttachment3D`. With Owner
 Matrix wired to the Draw Matrix the effect follows the bone, its rotation and
 the character's scale every frame; wired to the Emitter Matrix, new particles
 start at the bone and keep their own path afterwards. Each engine checks this
-with a moving, turning, scaled character (`Libera.Runtime.EngineContent.SocketAttach`,
+with a moving, turning, scaled character (`Libera.Runtime.EngineContent.SocketAttach`
+and `SocketAttachDirect`,
 `LiberaEngineContentAttachVerification`, `engine_content_attach_smoke`).
+
+In Unreal the user-facing Libera Effect became the scene component (#209), not
+a second "attached" variant beside it: one component to learn, placed the way
+the engine's own effect components are. The internal spawnable component that
+does the work stays an actor component and takes its owner from the Libera
+Effect that plays it. A Libera Effect created at runtime and never attached
+still uses the actor's root, so existing levels and Blueprints keep working.
 
 The first Owner Matrix also fixes the effect's origin: inside the effect every
 position is relative to where the owner was when the effect started, and the
@@ -483,7 +497,7 @@ With nothing on the pin each engine draws its built-in ribbon:
 
 | Ribbon, no material | Unity | Unreal | Godot |
 |---|---|---|---|
-| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial`; nothing to bind. | The material bound to `builtin:ribbon`, with a global `Texture` parameter that uses vertex color (8-bit, 0–1: brighter-than-white (HDR) ribbon colors are clamped to white). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
+| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial`; nothing to bind. | The shipped `M_LiberaRibbon` (unlit, translucent, two-sided: its global `Texture` parameter times the vertex color); nothing to bind. Bind your own material to `builtin:ribbon` to replace it; it needs a global `Texture` parameter and uses vertex color (8-bit, 0–1: brighter-than-white (HDR) ribbon colors are clamped to white). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
 
 Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot). Under an orthographic camera they face the view direction instead of the camera position.
 

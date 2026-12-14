@@ -16,8 +16,8 @@ constexpr int32 PointFloatsPerVertex = 18;
 FTransform SplineOwnerTransform(const ULiberaSpawnableComponent& component)
 {
     const auto* owner = component.GetOwner();
-    const auto* root = owner ? owner->GetRootComponent() : nullptr;
-    return root ? root->GetComponentTransform() : owner ? owner->GetActorTransform() : FTransform::Identity;
+    const auto* placement = component.OwnerPlacement();
+    return placement ? placement->GetComponentTransform() : owner ? owner->GetActorTransform() : FTransform::Identity;
 }
 
 void PutSplineVector(TArray<float>& out, const FVector& value)

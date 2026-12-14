@@ -2235,6 +2235,7 @@
         "Tests/WorldFieldTests.Attach.cs",
         "Tests/PointSetCompilationTests.EngineFollow.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectSocketAttachTests.cpp",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaEngineContentVerification.cs",
         "Runtime/Integrations/Godot/Tests/engine_content_attach_smoke.gd",
         "Runtime/Integrations/Godot/Tests/engine_content_spline_follow_smoke.gd"
@@ -2250,6 +2251,7 @@
         ],
         "unreal": [
           "Libera.Runtime.EngineContent.SocketAttach",
+          "Libera.Runtime.EngineContent.SocketAttachDirect",
           "Libera.Runtime.EngineContent.SplineFollow",
           "Libera.Runtime.EngineContent.BlueprintCalls"
         ],
@@ -2839,7 +2841,7 @@
           "liberafx_ribbon_adapter_tests",
           "liberafx_ribbon_topology_draw_matrix_tests"
         ],
-        "unreal": ["Libera.Runtime.TopologyRibbon"],
+        "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.ReferenceEffects"],
         "godot": ["topology_ribbon_smoke", "ribbon_render_submission_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run",

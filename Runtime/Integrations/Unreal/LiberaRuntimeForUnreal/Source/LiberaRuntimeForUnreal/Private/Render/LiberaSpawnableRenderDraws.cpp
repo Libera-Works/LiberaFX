@@ -107,6 +107,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
                 ? FString(TEXT("builtin:ribbon"))
                 : plane.Definition.hostMaterialPath;
             plane.Material.Reset(Resolve<UMaterialInterface>(materialIdentity, EKind::Material));
+            // #211: an unbound builtin:ribbon draws with the plugin's shipped ribbon material.
+            if (!plane.Material.IsValid() && plane.Definition.hostMaterialPath.IsEmpty())
+            {
+                auto materialError = FString{};
+                plane.Material.Reset(LiberaSpriteMaterials::DefaultRibbon(materialError));
+                if (!plane.Material.IsValid()) return Fail(materialError);
+            }
             if ((!plane.Texture.IsValid() && plane.Definition.assetPath != TEXT("builtin:generated-texture")) ||
                 !plane.Material.IsValid() ||
                 (plane.Definition.hostMaterialPath.IsEmpty() &&

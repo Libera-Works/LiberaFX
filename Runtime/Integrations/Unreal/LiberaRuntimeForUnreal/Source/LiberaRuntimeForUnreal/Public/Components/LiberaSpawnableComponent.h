@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Components/SceneComponent.h"
 #include "LiberaRuntimeTypes.h"
 #include "LiberaTopologySettings.h"
 #include <memory>
@@ -253,6 +254,12 @@ public:
     // Effect-space axes expressed in host axes: +X=1, +Y=2, +Z=3, with optional sign.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates")
     FIntVector EffectAxes = FIntVector(2, 3, 1);
+
+    // #209: the scene component whose world transform is the owner (Owner Matrix, re-attachment, bounds anchor, Engine
+    // Spline space). The Libera Effect that plays this spawnable sets itself here; when it is the actor's root or
+    // attached (to a component, socket or bone) it is the owner, else the actor's root is, as before.
+    TWeakObjectPtr<const USceneComponent> PlacementSource;
+    const USceneComponent* OwnerPlacement() const;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates", meta = (ClampMin = "0.000000001"))
     double HostUnitsPerMetre = 100;

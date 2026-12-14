@@ -41,6 +41,23 @@ void ULiberaEffectComponent::AttachLocalDebugger()
 #endif
 }
 
+ULiberaEffectComponent* ULiberaEffectComponent::SpawnEffectAttached(ULiberaSpawnableAsset* EffectPackage,
+    USceneComponent* AttachTo, FName SocketName, FVector Location, FRotator Rotation, bool bAutoPlayEffect)
+{
+    auto* actor = AttachTo ? AttachTo->GetOwner() : nullptr;
+    if (!actor) return nullptr;
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    effect->bAutoPlay = bAutoPlayEffect;
+    effect->Package = EffectPackage;
+    effect->SetupAttachment(AttachTo, SocketName);
+    effect->SetRelativeLocationAndRotation(Location, Rotation);
+    actor->AddInstanceComponent(effect);
+    // Registering in a world that has begun play runs BeginPlay, which plays when bAutoPlay.
+    effect->RegisterComponent();
+    if (bAutoPlayEffect && !effect->HasBegunPlay()) effect->Play();
+    return effect;
+}
+
 void ULiberaEffectComponent::BeginPlay()
 {
     Super::BeginPlay();

@@ -12,25 +12,46 @@ void FLiberaFrameInputsDeleter::operator()(liberafx::host::FrameInputs* value) c
     delete value;
 }
 
+const USceneComponent* ULiberaSpawnableComponent::OwnerPlacement() const
+{
+    // #209: a Libera Effect placed in the actor's hierarchy (the root, or attached to a component, socket or bone) is the
+    // owner; an unplaced one (created at runtime and never attached) leaves the owner to the actor's root, as before.
+    const auto* owner = GetOwner();
+    if (!owner) return nullptr;
+    const auto* root = owner->GetRootComponent();
+    if (const auto* source = PlacementSource.Get(); source && source->GetOwner() == owner &&
+        (source == root || source->GetAttachParent()))
+        return source;
+    return root;
+}
+
 FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
 {
     // The same transform the Owner Matrix publishes.
     const auto* owner = GetOwner();
     if (!owner) return FTransform::Identity;
-    const auto* root = owner->GetRootComponent();
-    return root ? root->GetComponentTransform() : owner->GetActorTransform();
+    const auto* placement = OwnerPlacement();
+    return placement ? placement->GetComponentTransform() : owner->GetActorTransform();
 }
 
 uint64 ULiberaSpawnableComponent::CurrentOwnerParentIdentity() const
 {
-    // The attach parent and socket: either changing is a re-attachment.
+    // The attach parent and socket: either changing is a re-attachment. With a placed Libera Effect (#209) both its
+    // own attachment and the actor root's count.
     const auto* actor = GetOwner();
     const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    const auto* parent = root ? root->GetAttachParent() : nullptr;
-    if (!parent) return 0;
-    const auto socket = root->GetAttachSocketName();
-    return static_cast<uint64>(reinterpret_cast<UPTRINT>(parent)) ^
-        (static_cast<uint64>(GetTypeHash(socket)) << 32) ^ static_cast<uint64>(socket.GetNumber());
+    const auto identity = [](const USceneComponent* component) -> uint64
+    {
+        const auto* parent = component ? component->GetAttachParent() : nullptr;
+        if (!parent) return 0;
+        const auto socket = component->GetAttachSocketName();
+        return static_cast<uint64>(reinterpret_cast<UPTRINT>(parent)) ^
+            (static_cast<uint64>(GetTypeHash(socket)) << 32) ^ static_cast<uint64>(socket.GetNumber());
+    };
+    const auto* placement = OwnerPlacement();
+    auto result = identity(root);
+    if (placement && placement != root) result ^= identity(placement) * 0x9E3779B97F4A7C15ull;
+    return result;
 }
 
 void ULiberaSpawnableComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)

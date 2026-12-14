@@ -3,7 +3,8 @@ extends SceneTree
 # #163 The reference effects (Effect Graph only) play in Godot, same expectations as Unreal's
 # Libera.Runtime.ReferenceEffects and Unity's LiberaReferenceEffectsVerification: each package plays, every advance
 # succeeds, CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle) is
-# still playing after it.
+# still playing after it. Nothing is bound: the ribbons (Trail, Beam) draw with the built-in ribbon material, as in
+# Unity and Unreal (#211).
 # Fixtures: LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir> LiberaFx.Tests --particle-samples; copy <dir>/Reference*.lfxp
 # next to this script (smokes.json lists them).
 

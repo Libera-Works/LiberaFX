@@ -1,15 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
-#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/FileManager.h"
 #include "LiberaRuntimeTypes.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
-#include "Materials/Material.h"
-#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -21,8 +18,8 @@
 // #163 The reference effects (Effect Graph only) play in a real Unreal world, same expectations as Godot's
 // reference_effects_smoke and Unity's LiberaReferenceEffectsVerification: each package plays, every advance succeeds,
 // CPU particles appear within the first second, and a looping effect (byte 28 = 0: no auto-end when idle) has not
-// finished after it. Unreal ships no default ribbon material, so the test binds "builtin:ribbon" to an unlit material with
-// a Texture parameter, as a project does (engine-integration.md, "Ribbon, no material"). Fixtures: `LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir> LiberaFx.Tests --particle-samples`.
+// finished after it. Nothing is bound to "builtin:ribbon": ribbons (Trail, Beam) draw with the plugin's shipped
+// M_LiberaRibbon (#211), as in Unity and Godot. Fixtures: `LIBERAFX_AUTHORING_SAMPLE_FIXTURES=<dir> LiberaFx.Tests --particle-samples`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaReferenceEffectsTest, "Libera.Runtime.ReferenceEffects",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -52,18 +49,6 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
     {
         world->DestroyWorld(false);
     };
-    // The project's ribbon material: unlit, additive, a global Texture parameter (engine-integration.md).
-    auto *ribbon = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
-    ribbon->BlendMode = BLEND_Additive;
-    ribbon->TwoSided = true;
-    ribbon->SetShadingModel(MSM_Unlit);
-    auto *white = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-    auto *texture = NewObject<UMaterialExpressionTextureSampleParameter2D>(ribbon);
-    texture->ParameterName = TEXT("Texture");
-    texture->Texture = white;
-    ribbon->GetExpressionCollection().AddExpression(texture);
-    ribbon->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
-    ribbon->PostEditChange();
     for (const auto &file : files)
     {
         TArray<uint8> bytes;
@@ -83,7 +68,6 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
         auto *camera = NewObject<UCameraComponent>(actor);
         camera->RegisterComponent();
         effect->EffectCameraOverride = camera;
-        effect->AssetBindings.Add({TEXT("builtin:ribbon"), ribbon});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
         const auto prepared = effect->PrewarmEffect();
@@ -95,6 +79,7 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
             return false;
         }
         int64 peak = 0;
+        auto ribbons = 0;
         auto advanced = true;
         for (auto frame = 0; frame < 60; ++frame)
         {
@@ -105,11 +90,18 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
             advanced &= effect->LastResult == ELiberaRuntimeResult::Ok;
             FLiberaEffectStatistics statistics;
             if (effect->GetEffectStatistics(statistics)) peak = FMath::Max(peak, statistics.CpuParticles);
+            TArray<FLiberaNativePrimitiveSortInfo> primitives;
+            effect->GetNativePrimitiveSortInfo(primitives);
+            for (const auto &primitive : primitives) ribbons = FMath::Max(ribbons, primitive.Kind.Contains(TEXT("ribbon")) ? 1 : 0);
         }
         AddInfo(FString::Printf(TEXT("%s: peak CPU particles %lld, looping %d, finished %d"), *file, peak, looping ? 1 : 0,
                                 effect->bRootFinished ? 1 : 0));
         TestTrue(file + TEXT(" advances without errors: ") + effect->LastError, advanced);
         TestTrue(file + TEXT(" makes CPU particles in its first second"), peak > 0);
+        if (file.Contains(TEXT("Trail")) || file.Contains(TEXT("Beam")))
+            AddInfo(FString::Printf(TEXT("%s: ribbon primitive seen %d"), *file, ribbons));
+        if (file.Contains(TEXT("Trail")))
+            TestTrue(file + TEXT(" draws its ribbon with the shipped default material (no builtin:ribbon binding)"), ribbons > 0);
         if (looping) TestFalse(file + TEXT(" (looping) is still playing after 1 s"), effect->bRootFinished);
         effect->Stop();
         actor->Destroy();
