@@ -417,6 +417,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fire_game_signal(ulong host, byte* name);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_fire_game_signal_value(ulong host, byte* name, uint kind, double* values, uint width);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_instance_target(ulong host, byte* container, ulong instance, out ulong generation);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, uint width);
@@ -424,6 +426,8 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_get_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, out uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fire_instance_signal(ulong host, ulong generation, byte* container, ulong instance, byte* name);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_fire_instance_signal_value(ulong host, ulong generation, byte* container, ulong instance, byte* name, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_copy_instance_game_io_port_name(ulong host, byte* container, uint index, byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

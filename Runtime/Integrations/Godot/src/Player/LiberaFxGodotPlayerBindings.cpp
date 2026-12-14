@@ -166,11 +166,15 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_game_property", "name", "values"), &LiberaEffectPlayer::set_game_property);
     godot::ClassDB::bind_method(godot::D_METHOD("set_game_bool_property", "name", "value"), &LiberaEffectPlayer::set_game_bool_property);
     godot::ClassDB::bind_method(godot::D_METHOD("fire_game_signal", "name"), &LiberaEffectPlayer::fire_game_signal);
+    godot::ClassDB::bind_method(godot::D_METHOD("fire_game_signal_value", "name", "values"), &LiberaEffectPlayer::fire_game_signal_value);
+    godot::ClassDB::bind_method(godot::D_METHOD("fire_game_signal_at", "name", "position"), &LiberaEffectPlayer::fire_game_signal_at);
+    godot::ClassDB::bind_method(godot::D_METHOD("fire_game_spatial_signal", "name", "kind", "values"), &LiberaEffectPlayer::fire_game_spatial_signal);
     godot::ClassDB::bind_method(godot::D_METHOD("request_natural_end"), &LiberaEffectPlayer::request_natural_end);
     godot::ClassDB::bind_method(godot::D_METHOD("force_terminate"), &LiberaEffectPlayer::force_terminate);
     godot::ClassDB::bind_method(godot::D_METHOD("force_terminate_child", "container_id", "instance_id"), &LiberaEffectPlayer::force_terminate_child);
     godot::ClassDB::bind_method(godot::D_METHOD("set_instance_property", "container_id", "instance_id", "name", "values"), &LiberaEffectPlayer::set_instance_property);
     godot::ClassDB::bind_method(godot::D_METHOD("fire_instance_signal", "container_id", "instance_id", "name"), &LiberaEffectPlayer::fire_instance_signal);
+    godot::ClassDB::bind_method(godot::D_METHOD("fire_instance_signal_value", "container_id", "instance_id", "name", "values", "kind"), &LiberaEffectPlayer::fire_instance_signal_value, DEFVAL(-1));
     godot::ClassDB::bind_method(godot::D_METHOD("bind_script_action", "signal_name", "handler", "result_property"),
         &LiberaEffectPlayer::bind_script_action, String{});
     godot::ClassDB::bind_method(godot::D_METHOD("unbind_script_action", "signal_name"),

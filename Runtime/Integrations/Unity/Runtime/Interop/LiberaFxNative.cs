@@ -142,6 +142,20 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_fire_game_signal(Alive, pointer);
                 }
 
+                // #196: a signal that carries a value. kind null: the values as they are (effect space, colours,
+                // scalars); otherwise host coordinates converted once with the coordinate basis.
+                public NativeResult FireGameSignal(string name, double[] values, SpatialValueKind? kind = null)
+                {
+                    if (name == null || values == null) return NativeResult.InvalidArgument;
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+                    fixed (byte* pointer = bytes)
+                    fixed (double* lanes = values)
+                        return Native.libera_spawnable_host_fire_game_signal_value(Alive, pointer,
+                            kind.HasValue ? (uint)kind.Value : SignalValueNumeric, lanes, (uint)values.Length);
+                }
+
+                public const uint SignalValueNumeric = 0xFFFFFFFFu;
+
                 public NativeResult SetGameProperty(string name, double[] values)
                 {
                     if (name == null || values == null) return NativeResult.InvalidArgument;
@@ -423,6 +437,20 @@ namespace LiberaFx.Unity
                     fixed (byte* id = container)
                     fixed (byte* key = utf8)
                         return Native.libera_spawnable_host_fire_instance_signal(Alive, generation, id, instance, key);
+                }
+
+                // #196: an Instance Input Signal with a value; kind as FireGameSignal.
+                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
+                    double[] values, SpatialValueKind? kind = null)
+                {
+                    if (container == null || container.Length != 16 || name == null || values == null ||
+                        name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
+                    var utf8 = StrictUtf8.GetBytes(name + "\0");
+                    fixed (byte* id = container)
+                    fixed (byte* key = utf8)
+                    fixed (double* lanes = values)
+                        return Native.libera_spawnable_host_fire_instance_signal_value(Alive, generation, id, instance, key,
+                            kind.HasValue ? (uint)kind.Value : SignalValueNumeric, lanes, (uint)values.Length);
                 }
 
                 public NativeResult GetInstanceGameIoPortName(byte[] container, uint index, out string name)

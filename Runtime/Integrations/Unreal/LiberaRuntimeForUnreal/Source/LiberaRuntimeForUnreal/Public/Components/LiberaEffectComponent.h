@@ -150,6 +150,33 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult FireGameSignal(const FString& name);
 
+    /** #196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect space, colours,
+        numbers). Two firings in one frame each keep their own value. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignalWithValues(const FString& name, const TArray<double>& values);
+
+    /** #196 fires a Float signal. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignalWithFloat(const FString& name, double value);
+
+    /** #196 fires a Color signal. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignalWithColor(const FString& name, FLinearColor color);
+
+    /** #196 fires a Vector3 or World Position signal with a world location (cm): the effect reads metres, Y up. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignalAtLocation(const FString& name, FVector location);
+
+    /** #196 fires a Matrix signal with a transform, converted like the Owner Matrix. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSignalWithTransform(const FString& name, const FTransform& transform);
+
+    /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetGameSpatialProperty:
+        3 values for Position, Vector and Direction; 16 (row-major) for Transform. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
+        const TArray<double>& values);
+
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetGameProperty(const FString& name, const TArray<double>& values);
 
@@ -194,6 +221,16 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, const FString& name);
+
+    /** #196 an Instance Input Signal with a value, as it is (effect space, colours, numbers). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& name, const TArray<double>& values);
+
+    /** #196 an Instance Input Signal with a value in Unreal coordinates, converted like FireGameSpatialSignal. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
+    ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
+        const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values);
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;

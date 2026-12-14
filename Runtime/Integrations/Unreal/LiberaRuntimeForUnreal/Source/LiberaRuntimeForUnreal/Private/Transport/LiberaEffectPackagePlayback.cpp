@@ -437,3 +437,32 @@ int32 ULiberaEffectComponent::GetGpuInstanceCount() const
     }
     return GpuEffect && GpuPlayback && GpuPlayback->HasRuntimeState() ? 1 : 0;
 }
+
+// #196: valued signals, forwarded to the package playback.
+#define LIBERA_FORWARD_SIGNAL(Call) \
+    check(IsInGameThread()); \
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady; \
+    auto playback = PackagePlayback; \
+    auto result = playback->Call; \
+    if (PackagePlayback == playback) SyncPackageState(); \
+    return LastResult = result
+
+auto ULiberaEffectComponent::FireGameSignalWithValues(const FString& name, const TArray<double>& values)
+    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithValues(name, values)); }
+auto ULiberaEffectComponent::FireGameSignalWithFloat(const FString& name, double value)
+    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithFloat(name, value)); }
+auto ULiberaEffectComponent::FireGameSignalWithColor(const FString& name, FLinearColor color)
+    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithColor(name, color)); }
+auto ULiberaEffectComponent::FireGameSignalAtLocation(const FString& name, FVector location)
+    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalAtLocation(name, location)); }
+auto ULiberaEffectComponent::FireGameSignalWithTransform(const FString& name, const FTransform& transform)
+    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSignalWithTransform(name, transform)); }
+auto ULiberaEffectComponent::FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
+    const TArray<double>& values) -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(FireGameSpatialSignal(name, kind, values)); }
+auto ULiberaEffectComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+{ LIBERA_FORWARD_SIGNAL(FireInstanceSignalWithValues(generation, containerId, instanceId, name, values)); }
+auto ULiberaEffectComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values) -> ELiberaRuntimeResult
+{ LIBERA_FORWARD_SIGNAL(FireInstanceSpatialSignal(generation, containerId, instanceId, name, kind, values)); }
+#undef LIBERA_FORWARD_SIGNAL

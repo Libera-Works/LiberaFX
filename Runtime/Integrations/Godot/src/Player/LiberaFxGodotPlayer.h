@@ -249,6 +249,12 @@ public:
     }
 
     int fire_game_signal(const String& name);
+    // #196: signals that carry a value (docs/design/signal-values.md). values as they are (effect space, colours,
+    // scalars); _at and _spatial convert Godot coordinates once with the coordinate basis.
+    int fire_game_signal_value(const String& name, const PackedFloat64Array& values);
+    int fire_game_signal_at(const String& name, const godot::Vector3& position);
+    int fire_game_spatial_signal(const String& name, int kind, const PackedFloat64Array& values);
+    int fireGameSignalValue(const String& name, const PackedFloat64Array& values, int kind);
 
     int request_natural_end()
     {
@@ -268,6 +274,9 @@ public:
         const String& name, const PackedFloat64Array& values);
 
     int fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name);
+    // #196: kind -1 keeps the values as they are; 0-5 converts Godot coordinates (position .. transform).
+    int fire_instance_signal_value(const String& containerId, std::int64_t instanceId, const String& name,
+        const PackedFloat64Array& values, int kind);
 
     bool bind_script_action(const String& signalName, const godot::Callable& handler, const String& resultProperty);
 

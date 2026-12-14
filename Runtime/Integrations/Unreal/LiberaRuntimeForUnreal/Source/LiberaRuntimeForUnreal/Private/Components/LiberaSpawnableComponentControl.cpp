@@ -398,3 +398,102 @@ auto ULiberaSpawnableComponent::ReadScopeEmissionWindow(FGuid containerId, int64
     seconds = window.seconds;
     return ToLiberaResult(result);
 }
+
+// #196 (docs/design/signal-values.md): signals that carry a value per firing.
+auto ULiberaSpawnableComponent::FireGameSignalValue(const FString& name, const TArray<double>& values, int32 kind)
+    -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (name.IsEmpty() || values.IsEmpty() || values.Num() > 16) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+#if PLATFORM_WINDOWS
+    if (DebugState) return ELiberaRuntimeResult::Busy;
+#endif
+    auto generation = HostGeneration;
+    auto utf8Name = FTCHARToUTF8(*name);
+    const auto width = static_cast<std::size_t>(values.Num());
+    auto result = kind < 0 ? NativeHost->fireGameSignal(utf8Name.Get(), values.GetData(), width)
+        : NativeHost->fireGameSpatialSignal(utf8Name.Get(), static_cast<liberafx::SpatialValueKind>(kind),
+              values.GetData(), width);
+    DrainEvents();
+    if (generation != HostGeneration || !RefreshRendering()) return LastResult;
+    return Report(ToLiberaResult(result));
+}
+
+auto ULiberaSpawnableComponent::FireGameSignalWithValues(const FString& name, const TArray<double>& values)
+    -> ELiberaRuntimeResult
+{
+    return FireGameSignalValue(name, values, -1);
+}
+
+auto ULiberaSpawnableComponent::FireGameSignalWithFloat(const FString& name, double value) -> ELiberaRuntimeResult
+{
+    return FireGameSignalValue(name, {value}, -1);
+}
+
+auto ULiberaSpawnableComponent::FireGameSignalWithColor(const FString& name, FLinearColor color) -> ELiberaRuntimeResult
+{
+    return FireGameSignalValue(name, {color.R, color.G, color.B, color.A}, -1);
+}
+
+auto ULiberaSpawnableComponent::FireGameSignalAtLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
+{
+    return FireGameSignalValue(name, {location.X, location.Y, location.Z},
+        static_cast<int32>(ELiberaSpatialValueKind::Position));
+}
+
+auto ULiberaSpawnableComponent::FireGameSignalWithTransform(const FString& name, const FTransform& transform)
+    -> ELiberaRuntimeResult
+{
+    // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
+    const auto matrix = transform.ToMatrixWithScale();
+    auto values = TArray<double>{};
+    values.SetNumUninitialized(16);
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
+    return FireGameSignalValue(name, values, static_cast<int32>(ELiberaSpatialValueKind::Transform));
+}
+
+auto ULiberaSpawnableComponent::FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
+    const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    return FireGameSignalValue(name, values, static_cast<int32>(kind));
+}
+
+auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, const TArray<double>& values, int32 kind) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (name.Len() != FCString::Strlen(*name) || values.IsEmpty() || values.Num() > 16)
+        return ELiberaRuntimeResult::InvalidArgument;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+#if PLATFORM_WINDOWS
+    if (DebugState) return ELiberaRuntimeResult::Busy;
+#endif
+    auto target = liberafx::SpawnableDebugTarget{};
+    target.hostGeneration = static_cast<uint64>(generation);
+    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, target.scope.containerId);
+    target.scope.instanceId = static_cast<uint64>(instanceId);
+    auto utf8 = FTCHARToUTF8(*name);
+    auto ownerGeneration = HostGeneration;
+    auto result = NativeHost->fireInstanceSignal(target, utf8.Get(), values.GetData(),
+        static_cast<std::size_t>(values.Num()), kind);
+    DrainEvents();
+    if (ownerGeneration != HostGeneration || !RefreshRendering()) return LastResult;
+    return Report(ToLiberaResult(result));
+}
+
+auto ULiberaSpawnableComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    return FireInstanceSignalValue(generation, containerId, instanceId, name, values, -1);
+}
+
+auto ULiberaSpawnableComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
+    const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    return FireInstanceSignalValue(generation, containerId, instanceId, name, values, static_cast<int32>(kind));
+}

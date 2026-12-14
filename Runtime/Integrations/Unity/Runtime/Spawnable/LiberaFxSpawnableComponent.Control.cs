@@ -129,6 +129,38 @@ namespace LiberaFx.Unity
                 result == NativeResult.Ok ? result : Report(result, "Game signal failed: " + result + ".");
         }
 
+        /// <summary>#196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect
+        /// space, colours, scalars). Two firings in one frame each keep their own value.</summary>
+        public NativeResult FireGameSignal(string name, double[] values) => FireGameSignalValue(name, values, null);
+
+        public NativeResult FireGameSignal(string name, float value) => FireGameSignal(name, new double[] { value });
+
+        public NativeResult FireGameSignal(string name, Color color) =>
+            FireGameSignal(name, new double[] { color.r, color.g, color.b, color.a });
+
+        /// <summary>#196 fires a Vector3 or World Position signal with a Unity world position, converted once with the
+        /// effect's coordinate basis.</summary>
+        public NativeResult FireGameSignalAt(string name, Vector3 worldPosition) =>
+            FireGameSpatialSignal(name, SpatialValueKind.Position,
+                new double[] { worldPosition.x, worldPosition.y, worldPosition.z });
+
+        /// <summary>#196 fires a signal with a spatial value in Unity coordinates (3 values for Position, Vector and
+        /// Direction; 16 row-major for Transform), converted like SetGameSpatialProperty.</summary>
+        public NativeResult FireGameSpatialSignal(string name, SpatialValueKind kind, double[] values) =>
+            FireGameSignalValue(name, values, kind);
+
+        private NativeResult FireGameSignalValue(string name, double[] values, SpatialValueKind? kind)
+        {
+            if (scriptActionDepth != 0) return NativeResult.Busy;
+            var current = host;
+            if (current == null) return NativeResult.NotReady;
+            if (debugging) return NativeResult.Busy;
+            var result = current.FireGameSignal(name, values, kind);
+            DrainEvents(current);
+            return host != current ? NativeResult.Ok :
+                result == NativeResult.Ok ? result : Report(result, "Game signal failed: " + result + ".");
+        }
+
         public NativeResult SetGameProperty(string name, bool value) =>
             SetGameProperty(name, new double[] { value ? 1 : 0 });
 
@@ -289,6 +321,19 @@ namespace LiberaFx.Unity
             if (current == null) return NativeResult.NotReady;
             if (debugging) return NativeResult.Busy;
             var result = current.FireInstanceSignal(generation, container, instance, name);
+            DrainEvents(current);
+            return host != current ? NativeResult.Ok : result;
+        }
+
+        /// <summary>#196 an Instance Input Signal with a value; kind null keeps the values as they are, otherwise they
+        /// are Unity coordinates converted like FireGameSpatialSignal.</summary>
+        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
+            double[] values, SpatialValueKind? kind = null)
+        {
+            var current = host;
+            if (current == null) return NativeResult.NotReady;
+            if (debugging) return NativeResult.Busy;
+            var result = current.FireInstanceSignal(generation, container, instance, name, values, kind);
             DrainEvents(current);
             return host != current ? NativeResult.Ok : result;
         }
