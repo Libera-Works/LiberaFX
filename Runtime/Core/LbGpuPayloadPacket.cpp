@@ -33,7 +33,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
 {
     const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
     if (op == 14) return lanes(type);
-    if (op == 9 || op == 15) return 3;
+    if (op == 9 || op == 15 || op == 16) return 3; // 16 Random(seed, sample, stream), #213: sample and stream optional
     if (basicMath) return 2;
     if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48) return 2;
     if (op >= 30 && op <= 32) return 3;
@@ -93,6 +93,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         for (auto j = 0u; j < 4u; ++j)
         {
             if (op == 41 && type == 5 && j == 3) continue;
+            if (op == 16 && j > 0 && args[j] == kLbMissingRegister) continue;
             if ((j < operands && args[j] >= std::min(i, registers)) || (j >= operands && args[j] != kLbMissingRegister))
                 return invalid("invalid or forward register reference");
         }
@@ -157,7 +158,9 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         else if (op == 16)
         {
-            valid = aux == 0 && type == 0 && argType(0) == 2;
+            valid = aux == 0 && type == 0 && argType(0) == 2 &&
+                (args[1] == kLbMissingRegister || argType(1) == 2) && (args[2] == kLbMissingRegister || argType(2) == 2) &&
+                (args[1] != kLbMissingRegister || args[2] == kLbMissingRegister);
         }
         else if (op == 17)
         {

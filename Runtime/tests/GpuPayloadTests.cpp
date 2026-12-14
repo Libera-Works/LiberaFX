@@ -247,6 +247,37 @@ void packets()
     put(constant, 64, 0);
     put(constant, 64 + 32, 0x7f800000u); // infinity immediate
     require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::InvalidBinary);
+
+    // #213: Random(seed, sample, stream) on three UInt constants; sample and stream may be left out (missing), a stream
+    // without a sample may not; header word 15 carries the system Seed (below 2^24).
+    auto random = kernel(spawnKernel, 0);
+    random.resize(64 * 5);
+    put(random, 12, 4);
+    put(random, 16, 4);
+    for (auto r = 0u; r < 3u; ++r)
+    {
+        put(random, 64 * (r + 1) + 4, r); // destination register
+        put(random, 64 * (r + 1) + 20, 2); // UInt
+        for (const auto at : {8u, 12u, 16u, 28u}) put(random, 64 * (r + 1) + at, 0xffffffffu);
+    }
+    const auto randomAt = [&](std::uint32_t b, std::uint32_t c) {
+        put(random, 256, 16);
+        put(random, 256 + 4, 3);
+        put(random, 256 + 8, 0);
+        put(random, 256 + 20, 0); // Float
+        put(random, 256 + 12, b);
+        put(random, 256 + 16, c);
+        put(random, 256 + 28, 0xffffffffu);
+        return validateKernelPacket(random.data(), random.size(), spawnKernel, 0, 0, use, &message);
+    };
+    require(randomAt(1, 2) == Result::Ok);
+    require(randomAt(1, 0xffffffffu) == Result::Ok);
+    require(randomAt(0xffffffffu, 0xffffffffu) == Result::Ok);
+    require(randomAt(0xffffffffu, 2) == Result::InvalidBinary);
+    put(random, 60, (1u << 24) - 1);
+    require(randomAt(1, 2) == Result::Ok);
+    put(random, 60, 1u << 24);
+    require(randomAt(1, 2) == Result::InvalidBinary);
 }
 
 void rules()

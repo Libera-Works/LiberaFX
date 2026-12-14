@@ -51,6 +51,9 @@ namespace LiberaFx.Unity.Editor
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
             try
             {
+                // Batch mode: one 1/60 s step a frame, as Unreal and Godot. Uneven long frames (0.15 s) let a fast spark
+                // step past the one-pixel floor between two checks.
+                Time.captureFramerate = 60;
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES.");
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "cpu-scene-depth.lfxp"));
@@ -127,6 +130,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            Time.captureFramerate = 0;
             LiberaFxSharedSimulation.SetSceneDepthForTest(null, 0, 0, null, 0, 0);
             LiberaFxSceneDepth.Release();
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
