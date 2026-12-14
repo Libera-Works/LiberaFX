@@ -60,6 +60,7 @@ add_library(liberafx_runtime STATIC
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
     Core/LbPointSetSort.cpp
+    Core/LbSharedPointSets.cpp
     Core/LbPointSetTexture.cpp
     Core/LbPointRule.cpp
     Core/LbRuntimeProfile.cpp
@@ -278,6 +279,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_point_set_sort_tests tests/PointSetSortTests.cpp)
     target_link_libraries(liberafx_point_set_sort_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_sort_tests COMMAND liberafx_point_set_sort_tests)
+    add_executable(liberafx_shared_point_sets_tests tests/SharedPointSetsTests.cpp)
+    target_link_libraries(liberafx_shared_point_sets_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_shared_point_sets_tests COMMAND liberafx_shared_point_sets_tests)
     add_executable(liberafx_point_set_basis_tests tests/PointSetBasisTests.cpp)
     target_link_libraries(liberafx_point_set_basis_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_basis_tests COMMAND liberafx_point_set_basis_tests)
@@ -629,6 +633,10 @@ if(LIBERAFX_BUILD_TESTS)
         target_link_libraries(liberafx_interop_asset_override_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_asset_override_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_asset_override_tests COMMAND liberafx_interop_asset_override_tests)
+        add_executable(liberafx_interop_shared_point_sets_tests tests/InteropSharedPointSetsTests.cpp)
+        target_link_libraries(liberafx_interop_shared_point_sets_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_shared_point_sets_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_interop_shared_point_sets_tests COMMAND liberafx_interop_shared_point_sets_tests)
         add_executable(liberafx_interop_package_info_tests tests/InteropPackageInfoTests.cpp)
         target_link_libraries(liberafx_interop_package_info_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_package_info_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

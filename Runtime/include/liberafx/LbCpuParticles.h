@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/LbTopology.h"
@@ -45,6 +46,8 @@ inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index
     return std::string("" "curve") + slot + "" + std::to_string(index);
 }
 inline std::string pointSetPointsKey(const std::string& slot) { return std::string("" "points") + slot; }
+// #201 Shared Points (table kind 12): one key per distinct read (its names and attribute columns).
+inline std::string pointSetSharedKey(const std::string& read) { return std::string("\x1f" "shared\x1f") + read; }
 // An Engine Spline slot: its name and how many splines (consecutive sets) it holds at most.
 struct PointSetCurveSlot final {
     std::string name;
@@ -128,6 +131,8 @@ public:
     // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.
     std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
     std::vector<std::string> pointSetPointSlots() const;
+    // #201: the shared Point Sets this world's table reads (kind 12), one entry per distinct key.
+    std::vector<shared_points::Read> sharedPointReads() const;
     // #110: Point Set `index` (package order) as it is now, in the frozen layout (point_set::freeze).
     Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
         std::uint8_t& primitive) const;

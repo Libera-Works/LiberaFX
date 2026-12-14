@@ -11,7 +11,7 @@ public enum DependencyEdgeKind { Reference, Read, Publish }
 public enum DependencyStrength { Hard, Soft, Copy }
 
 /// <summary>§2: the runtime channels effects exchange today. Game: published by the game (never dangles).</summary>
-public enum DependencyChannelCategory { None, Particles, Fields, Fluids, Game }
+public enum DependencyChannelCategory { None, Particles, Fields, Fluids, Game, Points }
 
 /// <summary>A vertex. <paramref name="Key"/> is its identity (§2: ids, never paths, except the two explicit
 /// fallbacks); <paramref name="Name"/> is only for display.</summary>

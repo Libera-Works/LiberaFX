@@ -212,7 +212,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 11) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 12) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
@@ -277,6 +277,59 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             source->curve = true;
             if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(curve), textures()); status != Result::Ok) return status;
+            sources.push_back(std::move(source));
+            continue;
+        }
+        if (kind == 12) {
+            // #201 Shared Points (docs/design/shared-point-sets.md): u8 names (1..64), each a u32-length UTF-8 shared
+            // name; u8 attributes (0..16), each a u32-length UTF-8 name and a u8 user column. Empty until the shared
+            // effect world supplies the gathered points.
+            auto source = std::make_unique<PointSetSource>();
+            source->engineMesh = true;
+            source->external = 3;
+            if (left < 1 || *cursor == 0 || *cursor > shared_points::kLbMaxSharedReadNames) return Result::InvalidBinary;
+            const auto names = *cursor;
+            ++cursor;
+            --left;
+            auto key = std::string{};
+            auto readText = [&](std::string& out) {
+                auto length = std::uint32_t{};
+                if (!readU32(cursor, left, length) || length == 0 || length > shared_points::kLbMaxSharedNameBytes || length > left)
+                    return false;
+                out.assign(reinterpret_cast<const char*>(cursor), length);
+                cursor += length;
+                left -= length;
+                return true;
+            };
+            for (auto n = 0u; n < names; ++n) {
+                auto name = std::string{};
+                if (!readText(name) || !shared_points::validName(name.c_str())) return Result::InvalidBinary;
+                key += name;
+                key += '\x1e';
+                source->sharedNames.push_back(std::move(name));
+            }
+            if (left < 1 || *cursor > point_set::kLbMaxUserColumns) return Result::InvalidBinary;
+            const auto attributes = *cursor;
+            ++cursor;
+            --left;
+            key += '\x1d';
+            for (auto a = 0u; a < attributes; ++a) {
+                auto name = std::string{};
+                if (!readText(name) || left < 1 || *cursor >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
+                const auto column = static_cast<std::uint32_t>(*cursor);
+                ++cursor;
+                --left;
+                for (const auto& [other, used] : source->sharedAttributes)
+                    if (other == name || used == column) return Result::InvalidBinary;
+                key += name + '=' + std::to_string(column) + ';';
+                source->sharedAttributes.emplace_back(std::move(name), column);
+            }
+            source->slot = key;
+            source->meshIdentity = pointSetSharedKey(key);
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
+            source->set = std::move(empty);
+            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
             sources.push_back(std::move(source));
             continue;
         }

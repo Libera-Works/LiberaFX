@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/platform/LbJobScheduler.h"
 
@@ -109,6 +110,20 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     Result queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,
                        const double position[3], const CoordinateBasis &basis, FieldQueryResult &out) const noexcept;
     std::size_t physicsEvents(FieldPhysicsEvent *out, std::size_t capacity, const CoordinateBasis &basis) const noexcept;
+    // #201 Shared Point Sets (docs/design/shared-point-sets.md). Owner thread, between advances; the next advance hands
+    // every effect that reads `name` the points of all its publishers. positions: count x 3 in host coordinates (basis);
+    // ids: one stable id a point (unique within the call); attributeNames: up to 15 names (never "Alive"), values:
+    // count x attributeCount x 4 floats. count 0 removes the publisher from the name. A publisher whose attribute names
+    // do not match the name's schema is kept but not merged (InvalidValueType; counted in sharedPointStats).
+    Result setSharedPoints(std::uint64_t publisher, const char *name, const double *positions, const std::uint64_t *ids,
+                           std::size_t count, const char *const *attributeNames, std::size_t attributeCount,
+                           const float *values, const CoordinateBasis &basis) noexcept;
+    // Removes a publisher from every name (an engine component that is destroyed).
+    Result removeSharedPointPublisher(std::uint64_t publisher) noexcept;
+    // Fixes a name's attribute names (the project registry); explicitSchema false hands it back to the first publisher.
+    Result setSharedPointSchema(const char *name, const char *const *attributeNames, std::size_t attributeCount,
+                                bool explicitSchema) noexcept;
+    Result sharedPointStats(const char *name, shared_points::NameStats &out) const noexcept;
 
   private:
     struct Impl;

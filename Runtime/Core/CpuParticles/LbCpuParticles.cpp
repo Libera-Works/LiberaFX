@@ -305,6 +305,16 @@ std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
     return slots;
 }
 
+std::vector<shared_points::Read> CpuParticleWorld::sharedPointReads() const
+{
+    auto reads = std::vector<shared_points::Read>{};
+    for (const auto& source : impl_->pointSets.sources)
+        if (source->external == 3 &&
+            std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return read.key == source->meshIdentity; }))
+            reads.push_back({source->meshIdentity, source->sharedNames, source->sharedAttributes});
+    return reads;
+}
+
 std::vector<std::string> CpuParticleWorld::pointSetPointSlots() const
 {
     auto slots = std::vector<std::string>{};

@@ -1419,6 +1419,36 @@
       }
     },
     {
+      "id": "shared-point-sets",
+      "title": "Shared Point Sets",
+      "group": "geometry",
+      "summary": "#201: Point Sets that publishers put under an asset-rooted shared name in the shared effect world (stable slots, Alive, grace, schemas, per-effect origins), the Point Set table's Shared Points source (kind 12) and the C ABI.",
+      "paths": [
+        "Runtime/include/liberafx/LbSharedPointSets.h",
+        "Runtime/Core/LbSharedPointSets.cpp",
+        "Runtime/Core/LbSharedPointSetsInternal.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSharedPointSets.cpp",
+        "Runtime/tests/SharedPointSetsTests.cpp",
+        "Runtime/tests/InteropSharedPointSetsTests.cpp",
+        "docs/design/shared-point-sets.md"
+      ],
+      "dependsOn": [
+        "point-sets",
+        "world-field"
+      ],
+      "tests": {
+        "ctest": [
+          "liberafx_shared_point_sets_tests",
+          "liberafx_interop_shared_point_sets_tests"
+        ]
+      },
+      "smoke": {
+        "ctest": [
+          "liberafx_shared_point_sets_tests"
+        ]
+      }
+    },
+    {
       "id": "point-set-ribbons",
       "title": "Point Set Ribbons",
       "group": "particles",

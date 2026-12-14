@@ -312,6 +312,9 @@ auto apply(Rule& rule, point_set::PointSet& set, const Textures* textures) -> Re
         if (const auto status = set.setColors(colors.data(), count); status != Result::Ok) return status;
         if (rule.columns.empty()) return Result::Ok;
         std::vector<std::vector<float>> columns(point_set::kLbMaxUserColumns);
+        // #201: columns the set already has (a shared Point Set's attributes) stay unless the rule writes them.
+        if (const auto* existing = set.userColumns())
+            for (auto c = std::size_t{}; c < existing->size() && c < columns.size(); ++c) columns[c] = (*existing)[c];
         for (auto c = std::size_t{}; c < rule.columns.size(); ++c)
         {
             const auto* first = user.data() + c * std::size_t{count} * 4;

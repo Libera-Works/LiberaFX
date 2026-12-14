@@ -7,6 +7,7 @@
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbPostProcess.h"
 #include "liberafx/LbProceduralModel.h"
+#include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <cstddef>
 #include <cstdint>
@@ -373,6 +374,9 @@ public:
         std::uint32_t count) noexcept;
     // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.
     std::vector<std::string> pointSetPointSlots() const;
+    // #201: the shared Point Sets the package reads (table kind 12), one entry per distinct read. The shared effect
+    // world supplies them before each advance (EffectWorld::setSharedPoints).
+    std::vector<shared_points::Read> sharedPointReads() const;
     // #110: the root effect's Point Set `index` in the frozen layout (CpuParticleWorld::freezePointSet).
     Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
         std::uint8_t& primitive) const;
@@ -537,6 +541,9 @@ private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
     friend struct SpawnableHostTestAccess;
+    // #201: what the host holds under a shared read's key, and a new set for it (the shared effect world, before an advance).
+    std::shared_ptr<const point_set::PointSet> sharedPointSet(const std::string& key) const;
+    void publishSharedPointSet(const std::string& key, std::shared_ptr<const point_set::PointSet> set);
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
     Result advanceForEffectWorld(double at, double delta);

@@ -215,6 +215,8 @@ public:
     Result setUserColumns(std::vector<std::vector<float>> columns) noexcept;
     bool shareUserColumns(const PointSet& other) noexcept;
     bool hasUserColumn(std::uint32_t column) const noexcept;
+    // The user columns (entry k empty when the set has no column k); null when it has none.
+    const std::vector<std::vector<float>>* userColumns() const noexcept { return user_.get(); }
     // #183 Sort Points: reorders the points (every column, colour and user column, the primitives' corners, skin and
     // morphs follow) and numbers their strips. Clears the weights (weigh after sorting). Curve sets are refused
     // (InvalidArgument): their knots are already in order along the curve. Failure leaves the set unchanged.

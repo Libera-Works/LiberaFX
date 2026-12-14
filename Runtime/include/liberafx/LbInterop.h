@@ -159,6 +159,29 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_scen
     LiberaEffectWorldHandle world, const LiberaSceneDepthImage* image, const LiberaCoordinateBasis* basis);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_uses_scene_depth(
     LiberaSpawnableHostHandle host, uint32_t* uses);
+/* #201 Shared Point Sets (docs/design/shared-point-sets.md), on the world's owner thread between advances. The next
+   advance hands every effect that reads `name` (asset-rooted, '/'-separated, at most 512 bytes) the points of all its
+   publishers. positions: count x 3 doubles in the basis' host coordinates; ids: a stable id a point, unique within the
+   call; attributeNames: up to 15 names (never "Alive"); values: count x attributeCount x 4 floats. count 0 removes the
+   publisher from the name. LIBERA_INVALID_VALUE_TYPE: the attribute names do not match the name's schema; the
+   publisher is kept but not merged and counted in the stats. remove_publisher removes it from every name.
+   set_schema fixes a name's attribute names (explicit 1) or hands them back to the first publisher (explicit 0). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSharedPointStats {
+    uint32_t structSize;
+    uint32_t explicitSchema;
+    uint64_t publishers, points, rejectedPublishers, droppedPoints, missingAttributes, readers;
+} LiberaSharedPointStats;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_shared_points(
+    LiberaEffectWorldHandle world, uint64_t publisher, const char* name, const double* positions, const uint64_t* ids,
+    uint32_t count, const char* const* attributeNames, uint32_t attributeCount, const float* values,
+    const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_shared_point_publisher(
+    LiberaEffectWorldHandle world, uint64_t publisher);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_shared_point_schema(
+    LiberaEffectWorldHandle world, const char* name, const char* const* attributeNames, uint32_t attributeCount,
+    uint32_t explicitSchema);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_shared_point_stats(
+    LiberaEffectWorldHandle world, const char* name, LiberaSharedPointStats* stats);
 /* #144 stage 5: the World Field origin F, host coordinates (double). Effects exchange Field data relative to F;
    unset, F is the first effect's origin at the first advance. Moving it clears the lingering wind. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(

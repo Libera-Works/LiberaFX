@@ -42,7 +42,8 @@ Following `.agents/skills/liberafx-new-feature`:
   `particles` (Collect Libera Particles ← particle systems with Write to World Field), `fields` (Collect Libera
   Fields ← Publish Attractor), `fluids` (Collect Libera Fluids ← Fluid 2D / 3D with Write to World Field) and
   `game` (Collect External Shapes ← shapes the game registers; no asset publishes them). #201 adds
-  `points` (shared Point Sets) with the asset-rooted names it defines; this note does not fix those names.
+  `points` (shared Point Sets, package category 5) with the asset-rooted names it defines
+  (`shared-point-sets.md` §3).
 - Tags are already registry entries (`Core.tags.json`, `Project.tags.json`) with redirects, so a renamed tag
   keeps its edges through the redirect.
 
@@ -116,7 +117,7 @@ u32 count (≤ 4096)
 count × {
   u8   kind       1 = reference (embedded effect), 2 = reference (resource), 3 = read, 4 = publish
   u8   strength   0 = hard, 1 = soft, 2 = copy
-  u8   category   0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game
+  u8   category   0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game, 5 = points (#201)
   u8   reserved   0
   16 B id         asset or resource id (all zero for a channel or a path fallback)
   u32 + UTF-8     name: the tag of a channel, the display name of a reference (≤ 512 bytes)

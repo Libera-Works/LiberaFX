@@ -1,5 +1,6 @@
 #include "liberafx/LbEffectWorld.h"
 #include "LbWorldField.h"
+#include "LbSharedPointSetsInternal.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -51,6 +52,8 @@ struct EffectWorld::Impl final
     // origin at the first advance. Each effect crosses into the Field space with O - F.
     std::array<double, 3> fieldOrigin{};
     bool fieldOriginSet = false;
+    // #201: the shared Point Sets publishers put here, gathered for the readers before each advance.
+    shared_points::Registry sharedPoints;
     ~Impl()
     {
         {
@@ -253,6 +256,22 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
                 impl.fieldFrame.setSceneDepth(&image);
             }
         }
+        // #201: each reading effect gets its shared Point Sets as they were published before this advance.
+        impl.sharedPoints.beginAdvance();
+        for (auto i = std::size_t{}; i < count; ++i)
+        {
+            auto *host = frames[i].host;
+            for (const auto &read : host->sharedPointReads())
+            {
+                double origin[3] = {};
+                (void)host->origin(origin);
+                const auto current = host->sharedPointSet(read.key);
+                auto built = std::shared_ptr<const point_set::PointSet>{};
+                if (impl.sharedPoints.build(host, read, origin, current, built) == Result::Ok && built && built != current)
+                    host->publishSharedPointSet(read.key, std::move(built));
+            }
+        }
+        impl.sharedPoints.endAdvance();
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
         auto delta = 0.0;
         for (auto i = std::size_t{}; i < count; ++i)
@@ -550,5 +569,79 @@ std::size_t EffectWorld::physicsEvents(FieldPhysicsEvent *out, std::size_t capac
         host.impulse = event.impulse;
     }
     return events.size();
+}
+Result EffectWorld::setSharedPoints(std::uint64_t publisher, const char *name, const double *positions, const std::uint64_t *ids,
+                                    std::size_t count, const char *const *attributeNames, std::size_t attributeCount,
+                                    const float *values, const CoordinateBasis &basis) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    if (!name || !validCoordinateBasis(basis) || attributeCount > shared_points::kLbMaxSharedAttributes ||
+        (attributeCount && !attributeNames) || count > shared_points::kLbMaxSharedPublisherPoints)
+        return Result::InvalidArgument;
+    try
+    {
+        auto names = std::vector<std::string>{};
+        for (auto i = std::size_t{}; i < attributeCount; ++i)
+        {
+            if (!attributeNames[i]) return Result::InvalidArgument;
+            names.emplace_back(attributeNames[i]);
+        }
+        // Converted once from the host to effect coordinates (#161, #162), kept absolute.
+        auto canonical = std::vector<double>(count * 3);
+        for (auto p = std::size_t{}; p < count; ++p)
+        {
+            if (!positions) return Result::InvalidArgument;
+            const double host[3] = {positions[p * 3], positions[p * 3 + 1], positions[p * 3 + 2]};
+            if (!std::isfinite(host[0]) || !std::isfinite(host[1]) || !std::isfinite(host[2])) return Result::NonFinite;
+            if (!toCanonical(basis, SpatialValueKind::Position, host, canonical.data() + p * 3)) return Result::InvalidArgument;
+        }
+        return impl_->sharedPoints.setPoints(publisher, name, canonical.data(), ids, count, names, values);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result EffectWorld::removeSharedPointPublisher(std::uint64_t publisher) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    return impl_->sharedPoints.removePublisher(publisher);
+}
+
+Result EffectWorld::setSharedPointSchema(const char *name, const char *const *attributeNames, std::size_t attributeCount,
+                                         bool explicitSchema) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    if (!name || (attributeCount && !attributeNames) || attributeCount > shared_points::kLbMaxSharedAttributes)
+        return Result::InvalidArgument;
+    try
+    {
+        auto names = std::vector<std::string>{};
+        for (auto i = std::size_t{}; i < attributeCount; ++i)
+        {
+            if (!attributeNames[i]) return Result::InvalidArgument;
+            names.emplace_back(attributeNames[i]);
+        }
+        return impl_->sharedPoints.setSchema(name, names, explicitSchema);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result EffectWorld::sharedPointStats(const char *name, shared_points::NameStats &out) const noexcept
+{
+    out = {};
+    if (!name) return Result::InvalidArgument;
+    try
+    {
+        return impl_->sharedPoints.stats(name, out);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
 }
 } // namespace liberafx

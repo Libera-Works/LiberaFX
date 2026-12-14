@@ -1,3 +1,4 @@
+#include <cstring>
 #include "LbInteropInternal.h"
 #include "liberafx/LbEffectWorld.h"
 
@@ -247,6 +248,70 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_set_scene_depth(LiberaEffectWorl
             native.height = image->height;
             native.depth = image->depth;
             return toLiberaResult(owner->world->setSceneDepth(native, basisOf(*basis)));
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_shared_points(LiberaEffectWorldHandle handle, uint64_t publisher,
+                                                                const char *name, const double *positions,
+                                                                const uint64_t *ids, uint32_t count,
+                                                                const char *const *attributeNames, uint32_t attributeCount,
+                                                                const float *values, const LiberaCoordinateBasis *basis)
+{
+    if (!name || !basis) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            return toLiberaResult(owner->world->setSharedPoints(publisher, name, positions, ids, count, attributeNames,
+                                                                attributeCount, values, basisOf(*basis)));
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_shared_point_publisher(LiberaEffectWorldHandle handle, uint64_t publisher)
+{
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            return toLiberaResult(owner->world->removeSharedPointPublisher(publisher));
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_shared_point_schema(LiberaEffectWorldHandle handle, const char *name,
+                                                                     const char *const *attributeNames,
+                                                                     uint32_t attributeCount, uint32_t explicitSchema)
+{
+    if (!name || explicitSchema > 1) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            return toLiberaResult(owner->world->setSharedPointSchema(name, attributeNames, attributeCount, explicitSchema != 0));
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_shared_point_stats(LiberaEffectWorldHandle handle, const char *name,
+                                                                LiberaSharedPointStats *stats)
+{
+    if (!name || !stats || stats->structSize < sizeof(uint32_t)) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            auto native = liberafx::shared_points::NameStats{};
+            if (const auto result = owner->world->sharedPointStats(name, native); result != liberafx::Result::Ok)
+                return toLiberaResult(result);
+            auto out = LiberaSharedPointStats{};
+            out.structSize = stats->structSize < sizeof(out) ? stats->structSize : static_cast<uint32_t>(sizeof(out));
+            out.explicitSchema = native.explicitSchema ? 1 : 0;
+            out.publishers = native.publishers;
+            out.points = native.points;
+            out.rejectedPublishers = native.rejectedPublishers;
+            out.droppedPoints = native.droppedPoints;
+            out.missingAttributes = native.missingAttributes;
+            out.readers = native.readers;
+            std::memcpy(stats, &out, out.structSize);
+            return LIBERA_OK;
         });
 }
 int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(LiberaEffectWorldHandle handle, uint64_t id)

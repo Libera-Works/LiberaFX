@@ -1,0 +1,404 @@
+#include "LbSharedPointSetsInternal.h"
+#include "liberafx/LbProceduralModel.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <new>
+
+// #201 Shared Point Sets (docs/design/shared-point-sets.md): publishers put points under a name; each read gathers
+// its names into stable slots and becomes one Point Set per reading effect, relative to that effect's origin.
+namespace liberafx::shared_points {
+
+bool validName(const char* name) noexcept
+{
+    if (!name) return false;
+    const auto length = std::strlen(name);
+    if (length == 0 || length > kLbMaxSharedNameBytes || name[0] == '/' || name[length - 1] == '/') return false;
+    for (auto at = std::size_t{}; at < length; ++at)
+    {
+        const auto c = static_cast<unsigned char>(name[at]);
+        if (c < 0x20 || c == 0x7F) return false;
+        if (c == '/' && name[at + 1] == '/') return false;
+    }
+    return true;
+}
+
+namespace shared_point_sets_detail {
+bool finite(const double* values, std::size_t count)
+{
+    for (auto i = std::size_t{}; i < count; ++i)
+        if (!std::isfinite(values[i])) return false;
+    return true;
+}
+bool finite(const float* values, std::size_t count)
+{
+    for (auto i = std::size_t{}; i < count; ++i)
+        if (!std::isfinite(values[i])) return false;
+    return true;
+}
+std::string viewKey(const std::vector<std::string>& names)
+{
+    auto key = std::string{};
+    for (const auto& name : names)
+    {
+        key += name;
+        key += '\x1e';
+    }
+    return key;
+}
+} // namespace shared_point_sets_detail
+using namespace shared_point_sets_detail;
+
+Registry::Name* Registry::findName(const std::string& name)
+{
+    const auto found = names_.find(name);
+    return found == names_.end() ? nullptr : &found->second;
+}
+
+// Matches the publisher's attribute names to the name's schema (any order) and lays its values out in schema order.
+Result Registry::accept(Name& name, Publisher& publisher) const
+{
+    publisher.rejected = false;
+    publisher.values.clear();
+    const auto count = publisher.ids.size();
+    auto sorted = publisher.attributeNames;
+    std::sort(sorted.begin(), sorted.end());
+    auto schema = name.schema;
+    std::sort(schema.begin(), schema.end());
+    if (sorted != schema)
+    {
+        publisher.rejected = true;
+        return Result::InvalidValueType;
+    }
+    const auto width = name.schema.size();
+    publisher.values.resize(count * width * 4);
+    for (auto a = std::size_t{}; a < width; ++a)
+    {
+        const auto source = static_cast<std::size_t>(
+            std::find(publisher.attributeNames.begin(), publisher.attributeNames.end(), name.schema[a]) -
+            publisher.attributeNames.begin());
+        for (auto p = std::size_t{}; p < count; ++p)
+            std::copy_n(publisher.publishedValues.data() + (p * width + source) * 4, 4,
+                        publisher.values.data() + (p * width + a) * 4);
+    }
+    return Result::Ok;
+}
+
+Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText, const double* positions,
+                           const std::uint64_t* ids, std::size_t count, const std::vector<std::string>& attributeNames,
+                           const float* values)
+{
+    if (!validName(nameText.c_str()) || count > kLbMaxSharedPublisherPoints || attributeNames.size() > kLbMaxSharedAttributes ||
+        (count && (!positions || !ids || (!attributeNames.empty() && !values))))
+        return Result::InvalidArgument;
+    for (auto i = std::size_t{}; i < attributeNames.size(); ++i)
+        if (attributeNames[i].empty() || attributeNames[i] == kLbSharedAliveAttribute ||
+            std::find(attributeNames.begin(), attributeNames.begin() + i, attributeNames[i]) != attributeNames.begin() + i)
+            return Result::InvalidArgument;
+    if (count && (!finite(positions, count * 3) || (!attributeNames.empty() && !finite(values, count * attributeNames.size() * 4))))
+        return Result::NonFinite;
+    auto sortedIds = std::vector<std::uint64_t>(ids, ids + count);
+    std::sort(sortedIds.begin(), sortedIds.end());
+    if (std::adjacent_find(sortedIds.begin(), sortedIds.end()) != sortedIds.end()) return Result::InvalidArgument;
+    auto* name = findName(nameText);
+    if (count == 0)
+    {
+        if (!name) return Result::Ok;
+        if (name->publishers.erase(publisher))
+        {
+            ++name->revision;
+            if (!name->explicitSchema && name->publishers.empty()) name->schema.clear();
+        }
+        return Result::Ok;
+    }
+    if (!name)
+    {
+        if (names_.size() >= kLbMaxSharedNames) return Result::QueueRejected;
+        name = &names_[nameText];
+    }
+    if (!name->publishers.count(publisher) && name->publishers.size() >= kLbMaxSharedPublishers) return Result::QueueRejected;
+    auto entry = Publisher{};
+    entry.ids.assign(ids, ids + count);
+    entry.positions.assign(positions, positions + count * 3);
+    entry.attributeNames = attributeNames;
+    if (!attributeNames.empty()) entry.publishedValues.assign(values, values + count * attributeNames.size() * 4);
+    // Without a schema from the registry, the first publisher of the name fixes it.
+    const auto others = name->publishers.size() - name->publishers.count(publisher);
+    if (!name->explicitSchema && others == 0) name->schema = attributeNames;
+    const auto accepted = accept(*name, entry);
+    name->publishers[publisher] = std::move(entry);
+    ++name->revision;
+    return accepted;
+}
+
+Result Registry::removePublisher(std::uint64_t publisher)
+{
+    for (auto& [text, name] : names_)
+        if (name.publishers.erase(publisher))
+        {
+            ++name.revision;
+            if (!name.explicitSchema && name.publishers.empty()) name.schema.clear();
+        }
+    return Result::Ok;
+}
+
+Result Registry::setSchema(const std::string& nameText, const std::vector<std::string>& attributeNames, bool explicitSchema)
+{
+    if (!validName(nameText.c_str()) || attributeNames.size() > kLbMaxSharedAttributes) return Result::InvalidArgument;
+    for (auto i = std::size_t{}; i < attributeNames.size(); ++i)
+        if (attributeNames[i].empty() || attributeNames[i] == kLbSharedAliveAttribute ||
+            std::find(attributeNames.begin(), attributeNames.begin() + i, attributeNames[i]) != attributeNames.begin() + i)
+            return Result::InvalidArgument;
+    auto* name = findName(nameText);
+    if (!name)
+    {
+        if (!explicitSchema) return Result::Ok;
+        if (names_.size() >= kLbMaxSharedNames) return Result::QueueRejected;
+        name = &names_[nameText];
+    }
+    name->explicitSchema = explicitSchema;
+    if (explicitSchema) name->schema = attributeNames;
+    else name->schema = name->publishers.empty() ? std::vector<std::string>{} : name->publishers.begin()->second.attributeNames;
+    for (auto& [id, publisher] : name->publishers) (void)accept(*name, publisher);
+    ++name->revision;
+    return Result::Ok;
+}
+
+void Registry::beginAdvance()
+{
+    ++tick_;
+    for (auto& [text, name] : names_)
+    {
+        name.readers = 0;
+        name.missingAttributes = 0;
+    }
+}
+
+void Registry::endAdvance()
+{
+    for (auto item = cache_.begin(); item != cache_.end();)
+        item = item->second.seen != tick_ ? cache_.erase(item) : std::next(item);
+    // A view nobody read this advance is forgotten (its slots start afresh when someone reads it again).
+    for (auto item = views_.begin(); item != views_.end();)
+        item = item->second.updatedAt != tick_ ? views_.erase(item) : std::next(item);
+    for (auto item = names_.begin(); item != names_.end();)
+        item = item->second.publishers.empty() && !item->second.explicitSchema && item->second.readers == 0 ? names_.erase(item)
+                                                                                                          : std::next(item);
+}
+
+// Gathers the view's names into its slots once an advance: a point keeps its slot while it exists; a point that is
+// gone keeps it for kLbSharedPointSlotGrace advances with Alive = 0, then the slot is free again.
+Result Registry::update(View& view)
+{
+    if (view.updatedAt == tick_) return Result::Ok;
+    view.updatedAt = tick_;
+    auto changed = view.nextExpiry <= tick_;
+    for (auto n = std::size_t{}; n < view.names.size(); ++n)
+    {
+        const auto* name = findName(view.names[n]);
+        const auto revision = name ? name->revision : 0;
+        if (view.revisions[n] != revision)
+        {
+            view.revisions[n] = revision;
+            changed = true;
+        }
+    }
+    if (!changed) return Result::Ok;
+    view.dropped = 0;
+    for (const auto& text : view.names)
+        if (auto* name = findName(text)) name->droppedPoints = 0;
+    for (auto& slot : view.slots) slot.seen = false;
+    for (auto n = std::uint32_t{}; n < view.names.size(); ++n)
+    {
+        auto* name = findName(view.names[n]);
+        if (!name) continue;
+        const auto width = name->schema.size();
+        for (const auto& [publisherId, publisher] : name->publishers)
+        {
+            if (publisher.rejected) continue;
+            for (auto p = std::size_t{}; p < publisher.ids.size(); ++p)
+            {
+                const auto key = std::make_tuple(n, publisherId, publisher.ids[p]);
+                auto found = view.lookup.find(key);
+                auto index = std::uint32_t{};
+                if (found != view.lookup.end()) index = found->second;
+                else
+                {
+                    if (!view.free.empty())
+                    {
+                        index = *view.free.begin();
+                        view.free.erase(view.free.begin());
+                    }
+                    else if (view.slots.size() < kLbMaxSharedSlots)
+                    {
+                        index = static_cast<std::uint32_t>(view.slots.size());
+                        view.slots.emplace_back();
+                    }
+                    else
+                    {
+                        ++view.dropped;
+                        ++name->droppedPoints;
+                        continue;
+                    }
+                    view.lookup.emplace(key, index);
+                }
+                auto& slot = view.slots[index];
+                slot.used = slot.alive = slot.seen = true;
+                slot.name = n;
+                slot.publisher = publisherId;
+                slot.id = publisher.ids[p];
+                std::copy_n(publisher.positions.data() + p * 3, 3, slot.position);
+                slot.values.assign(publisher.values.begin() + static_cast<std::ptrdiff_t>(p * width * 4),
+                                   publisher.values.begin() + static_cast<std::ptrdiff_t>((p + 1) * width * 4));
+            }
+        }
+    }
+    view.nextExpiry = ~std::uint64_t{};
+    for (auto index = std::uint32_t{}; index < view.slots.size(); ++index)
+    {
+        auto& slot = view.slots[index];
+        if (!slot.used || slot.seen) continue;
+        if (slot.alive)
+        {
+            slot.alive = false;
+            slot.freeAt = tick_ + kLbSharedPointSlotGrace;
+        }
+        if (slot.freeAt <= tick_)
+        {
+            view.lookup.erase(std::make_tuple(slot.name, slot.publisher, slot.id));
+            slot = Slot{};
+            view.free.insert(index);
+        }
+        else view.nextExpiry = std::min(view.nextExpiry, slot.freeAt);
+    }
+    // The count is the highest used slot + 1.
+    while (!view.slots.empty() && !view.slots.back().used)
+    {
+        view.free.erase(static_cast<std::uint32_t>(view.slots.size() - 1));
+        view.slots.pop_back();
+    }
+    ++view.revision;
+    return Result::Ok;
+}
+
+Result Registry::build(const void* host, const Read& read, const double origin[3],
+                       const std::shared_ptr<const point_set::PointSet>& current,
+                       std::shared_ptr<const point_set::PointSet>& out)
+{
+    out.reset();
+    if (read.names.empty() || read.names.size() > kLbMaxSharedReadNames || read.attributes.size() > point_set::kLbMaxUserColumns)
+        return Result::InvalidArgument;
+    try
+    {
+        const auto key = viewKey(read.names);
+        auto& view = views_[key];
+        if (view.names.empty())
+        {
+            view.names = read.names;
+            view.revisions.assign(read.names.size(), ~std::uint64_t{});
+        }
+        if (const auto status = update(view); status != Result::Ok) return status;
+        // Per name: readers, and the attributes it lacks; each read's column picks its lane source per name.
+        auto sources = std::vector<std::vector<int>>(view.names.size(), std::vector<int>(read.attributes.size(), -2));
+        for (auto n = std::size_t{}; n < view.names.size(); ++n)
+        {
+            auto* name = findName(view.names[n]);
+            if (!name)
+            {
+                if (names_.size() >= kLbMaxSharedNames) continue;
+                name = &names_[view.names[n]];
+                view.revisions[n] = name->revision;
+            }
+            ++name->readers;
+            for (auto a = std::size_t{}; a < read.attributes.size(); ++a)
+            {
+                if (read.attributes[a].first == kLbSharedAliveAttribute)
+                {
+                    sources[n][a] = -1;
+                    continue;
+                }
+                const auto at = std::find(name->schema.begin(), name->schema.end(), read.attributes[a].first);
+                if (at == name->schema.end()) ++name->missingAttributes;
+                else sources[n][a] = static_cast<int>(at - name->schema.begin());
+            }
+        }
+        auto& cached = cache_[{host, read.key}];
+        cached.seen = tick_;
+        const auto here = std::array<double, 3>{origin[0], origin[1], origin[2]};
+        const auto previous = cached.set.lock();
+        if (previous && previous == current && cached.revision == view.revision && cached.origin == here)
+        {
+            out = previous;
+            return Result::Ok;
+        }
+        const auto count = static_cast<std::uint32_t>(view.slots.size());
+        auto vertices = std::vector<LiberaProceduralModelVertex>(count);
+        auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
+        for (const auto& [attribute, column] : read.attributes)
+        {
+            if (column >= point_set::kLbMaxUserColumns) return Result::InvalidArgument;
+            columns[column].assign(std::size_t{count} * 4, 0.0f);
+        }
+        for (auto index = std::uint32_t{}; index < count; ++index)
+        {
+            const auto& slot = view.slots[index];
+            auto& vertex = vertices[index];
+            vertex = LiberaProceduralModelVertex{};
+            vertex.normal[1] = 1;
+            vertex.tangent[0] = vertex.tangent[3] = 1;
+            for (auto lane = 0; lane < 4; ++lane) vertex.color[lane] = 1;
+            if (slot.used)
+                for (auto axis = 0; axis < 3; ++axis) vertex.position[axis] = static_cast<float>(slot.position[axis] - origin[axis]);
+            for (auto a = std::size_t{}; a < read.attributes.size(); ++a)
+            {
+                auto* lanes = columns[read.attributes[a].second].data() + std::size_t{index} * 4;
+                if (!slot.used) continue;
+                const auto source = sources[slot.name][a];
+                if (source == -1) lanes[0] = slot.alive ? 1.0f : 0.0f;
+                else if (source >= 0) std::copy_n(slot.values.data() + static_cast<std::size_t>(source) * 4, 4, lanes);
+            }
+        }
+        auto set = std::make_shared<point_set::PointSet>();
+        auto modelView = LiberaProceduralModelView{};
+        modelView.vertices = vertices.data();
+        modelView.vertexCount = count;
+        if (const auto status = set->configure(modelView); status != Result::Ok) return status;
+        while (!columns.empty() && columns.back().empty()) columns.pop_back();
+        if (!columns.empty())
+            if (const auto status = set->setUserColumns(std::move(columns)); status != Result::Ok) return status;
+        cached.set = set;
+        cached.revision = view.revision;
+        cached.origin = here;
+        out = std::move(set);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+Result Registry::stats(const std::string& nameText, NameStats& out) const
+{
+    out = NameStats{};
+    const auto found = names_.find(nameText);
+    if (found == names_.end()) return Result::Ok;
+    const auto& name = found->second;
+    for (const auto& [id, publisher] : name.publishers)
+    {
+        if (publisher.rejected)
+        {
+            ++out.rejectedPublishers;
+            continue;
+        }
+        ++out.publishers;
+        out.points += publisher.ids.size();
+    }
+    out.droppedPoints = name.droppedPoints;
+    out.missingAttributes = name.missingAttributes;
+    out.readers = name.readers;
+    out.explicitSchema = name.explicitSchema;
+    return Result::Ok;
+}
+
+} // namespace liberafx::shared_points
