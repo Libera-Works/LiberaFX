@@ -1799,16 +1799,18 @@
         "Runtime/tests/Fluid3DContractTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp",
         "Runtime/Integrations/Godot/Tests/fluid_3d_samples_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/fluid_3d_world_field_smoke.gd",
+        "Tests/WorldFieldTests.LargeFrame.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFluid3DVerification.cs",
         "Assets/Nodes/Fluid3D.json"
       ],
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
       "ui": ["--fluid-3d"],
       "tests": {
-        "dotnet": ["--fluid-3d"],
+        "dotnet": ["--fluid-3d", "--world-fields"],
         "ctest": ["liberafx_fluid3d_contract_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.Fluid3DSamples"],
-        "godot": ["fluid_3d_samples_smoke"],
+        "unreal": ["Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField"],
+        "godot": ["fluid_3d_samples_smoke", "fluid_3d_world_field_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
       },
       "smoke": {

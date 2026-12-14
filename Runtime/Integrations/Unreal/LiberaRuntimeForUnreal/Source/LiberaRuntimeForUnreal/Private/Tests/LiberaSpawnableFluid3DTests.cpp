@@ -277,4 +277,87 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
     return success && !HasAnyErrors();
 }
 
+// #191: a Fluid 3D whose World force (Pull) collects 1500 still CPU particles in a row beside the box, so every
+// World Field frame is over 4096 words. Every engine uploads the whole frame (Godot used to drop it); Godot's
+// fluid_3d_world_field_smoke compares its totals with the values this test prints. Fixture: fluid-world-large.lfxp
+// from `CommentImageSmokeTests --world-field-fixtures <new dir>`.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpawnableFluid3DLargeWorldFieldTest,
+    "Libera.Runtime.Spawnable.Fluid3DLargeWorldField",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaSpawnableFluid3DLargeWorldFieldTest::RunTest(const FString&)
+{
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaWorldFieldFixtures="), directory) || directory.IsEmpty())
+    {
+        AddWarning(TEXT("World Field fixtures not supplied; pass -LiberaWorldFieldFixtures=<dir> to execute this test."));
+        return true;
+    }
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        AddError(TEXT("Fluid3D playback requires a real SM5 GPU."));
+        return false;
+    }
+    auto bytes = TArray<uint8>{};
+    if (!TestTrue(TEXT("fluid-world-large.lfxp reads"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("fluid-world-large.lfxp")))))
+        return false;
+    auto* asset = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+        .ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(TEXT("LiberaFluid3DLargeWorldField")), nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* component = NewObject<ULiberaEffectComponent>(actor);
+    component->bAutoPlay = false;
+    component->Package = asset;
+    actor->AddInstanceComponent(component);
+    component->RegisterComponent();
+    auto success = TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+    if (!success) AddError(component->LastError);
+    // The same frames as Fluid3DSamples: one start frame, then 66 frames of 1/30 s.
+    for (auto frame = 0; success && frame <= 66; ++frame)
+    {
+        const auto delta = frame == 0 ? 0.f : 1.f / 30.f;
+        component->TickComponent(delta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+        FlushRenderingCommands();
+    }
+    auto* volume = static_cast<ULiberaGpuEffectRuntime*>(nullptr);
+    auto objects = TArray<UObject*>{};
+    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+    for (auto* object : objects)
+        if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && runtime->IsFluid3D()) volume = runtime;
+    auto published = TArray<FVector4f>{};
+    auto grid = FIntVector{};
+    auto report = FString{};
+    if (success && TestNotNull(TEXT("The Fluid 3D runs"), volume) && TestTrue(TEXT("Published readback"), volume->ReadFluid3DForTest(published, grid, report)))
+    {
+        const auto totals = SumFluid3D(published, grid);
+        // Drift: the density-weighted velocity x; centre: the density-weighted cell x (cells).
+        auto drift = 0.0, centre = 0.0;
+        const auto cells = grid.X * grid.Y * grid.Z;
+        for (auto index = 0; index < cells; ++index)
+        {
+            drift += published[index].W * published[index].X;
+            centre += published[index].W * (index % grid.X + 0.5);
+        }
+        centre /= FMath::Max(totals.Density, 1.e-9);
+        AddInfo(FString::Printf(TEXT("Fluid3DLargeWorldField %dx%dx%d: density %.3f, drift %.4f, centre x %.4f, max speed %.3f"),
+            grid.X, grid.Y, grid.Z, totals.Density, drift, centre, totals.MaxSpeed));
+        TestTrue(TEXT("The source injects density"), totals.Density > 1.e-3);
+        // Pull draws the smoke towards the crowd at +x: without the World Field frame the drift stays near zero.
+        TestTrue(TEXT("Pull (over 4096 World Field words) draws the smoke towards +x"), drift > 1.e-2 && centre > grid.X * 0.5);
+    }
+    else if (!report.IsEmpty()) AddError(report);
+    component->Stop();
+    component->DestroyComponent();
+    world->DestroyWorld(false);
+    return success && !HasAnyErrors();
+}
+
 #endif

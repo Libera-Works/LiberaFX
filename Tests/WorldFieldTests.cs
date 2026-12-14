@@ -211,6 +211,7 @@ internal static partial class WorldFieldTests
         Bake();
         Sdf();
         FluidFields();
+        LargeFrame();
         FieldSamples();
         ActorFields();
         Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, actor swarm (shape strength, Channels, Push Around, ignored effects), noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
@@ -364,6 +365,10 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(fluids))));
         File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
             [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
+        // #191 (Libera.Runtime.Spawnable.Fluid3DLargeWorldField, fluid_3d_world_field_smoke): a Fluid 3D pulled by a
+        // World Field frame of over 4096 words.
+        File.WriteAllBytes(Path.Combine(directory, "fluid-world-large.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LargeFrameFluid()))));
         // #179 preview copies (Libera.Runtime.EditorConnection.PreviewMotionWorldFields, LiberaFxWssPreviewVerification,
         // package_preview_smoke): copies of one package share World Fields; the Leaf system's particles record the wind.
         var previewWind = PreviewWind();

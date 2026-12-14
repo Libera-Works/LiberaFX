@@ -32,8 +32,12 @@ struct Resources final {
     std::array<godot::RID, liberafx::gpu::kLbFluid3DFieldCount> fields{};
     godot::RID nodes;
     godot::RID uniforms;
+    // World forces (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words. None (the
+    // stand-in) until the first frame that has words; reserveWorldFields makes it that size and grows it
+    // geometrically, rebuilding every set. worldFieldWords: the newest frame's word count (main thread).
     godot::RID worldFields;
     std::uint32_t worldFieldCapacity = 0;
+    std::uint32_t worldFieldWords = 0;
     // One uniform set per (read0, read1, write0, write1) of the plan and the start passes.
     std::map<std::tuple<int, int, int, int>, godot::RID> sets;
     std::shared_ptr<double> time = std::make_shared<double>(0);
@@ -65,6 +69,9 @@ public:
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         godot::PackedByteArray worldFields, std::array<float, 16> domainToEffect);
     void release(Resources resources);
+    // #191: makes the World Field buffer hold `words` (main thread; waits only when it grows). Growing
+    // replaces the buffer and every uniform set; work already queued keeps the old ones until it ran.
+    auto reserveWorldFields(Resources& resources, std::uint32_t words, godot::String& detail) -> Result;
     // #123: allocates idle pooled grid sets of `key` until `count` exist (main thread; waits).
     auto prewarmGrids(const liberafx::gpu::FluidGridKey& key, std::uint32_t count) -> std::uint32_t;
     void shutdown();
@@ -79,6 +86,8 @@ private:
     auto allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DPlan& plan,
         const gpu_detail::GpuFieldSourceConfig& collect, Resources& resources, godot::String& detail) -> Result;
     auto uniformSet(Resources& resources, const liberafx::gpu::Fluid3DDispatch& dispatch) -> godot::RID;
+    auto createSet(const Resources& resources, const std::tuple<int, int, int, int>& key) -> godot::RID;
+    auto growWorldFieldsOnRenderThread(Resources& resources, std::uint32_t words, godot::String& detail) -> Result;
     void dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fluid3DSettings& settings,
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         const godot::PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect);

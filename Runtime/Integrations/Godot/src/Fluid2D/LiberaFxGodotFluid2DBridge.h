@@ -82,10 +82,12 @@ struct FluidResources final {
     RID fieldOutput;
     RID colorOutput;
     RID uniforms;
-    // World forces (world-layers.md §4.6): the packed World Fields, worldFieldCapacity words; the
-    // empty stand-in (dummy) when the fluid has no World forces.
+    // World forces (world-layers.md §4.6, #191): the packed World Fields, worldFieldCapacity words; the
+    // empty stand-in (dummy) until a frame has words. reserveWorldFields makes it the first frame's size and
+    // grows it geometrically, rebuilding the sets. worldFieldWords: the newest frame's count (main thread).
     RID worldFields;
     std::uint32_t worldFieldCapacity = 0;
+    std::uint32_t worldFieldWords = 0;
     std::vector<RID> uniformSets;
     // Fluid Field (field-kinds.md §7.1): the FieldGrid pass's set and the coarse grid's downloads.
     RID fieldGridSet;
@@ -138,6 +140,11 @@ public:
 
     auto release(FluidResources resources, String& error) -> Result;
 
+    // #191: makes the World Field buffer hold `words` (main thread; waits only when it grows). Growing
+    // replaces the buffer and the pass sets; work already queued keeps the old ones until it ran.
+    auto reserveWorldFields(FluidResources& resources, const Fluid2DPlan& plan, std::uint32_t words,
+        String& error) -> Result;
+
     // #123: allocates idle pooled grid sets of `key` until `count` exist (main thread; waits).
     auto prewarmGrids(const liberafx::gpu::FluidGridKey& key, std::uint32_t count) -> std::uint32_t;
 
@@ -183,6 +190,13 @@ private:
         const std::array<double, 16>& domainToEffect);
 
     void releaseOnRenderThread(FluidResources& resources);
+
+    // The plan's pass sets and the Field grid set, bound to resources' current buffers.
+    auto createPassSets(const FluidResources& resources, const Fluid2DPlan& plan, std::vector<RID>& sets,
+        RID& fieldGridSet) -> bool;
+
+    auto growWorldFieldsOnRenderThread(FluidResources& resources, const Fluid2DPlan& plan, std::uint32_t words,
+        String& detail) -> Result;
 
     auto allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Grid& grid) -> bool;
 

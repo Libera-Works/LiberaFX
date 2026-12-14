@@ -611,6 +611,30 @@
       "timeoutSeconds": 300,
       "testHooks": true
     },
+    "fluid_3d_world_field_smoke": {
+      "files": [
+        {
+          "from": "wf/fluid-world-large.lfxp",
+          "to": "fluid-world-large.lfxp"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/Tests/fluid_2d_gpu_smoke.gd",
+          "to": "fluid_2d_gpu_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#191: a World Field frame over 4096 words reaches the Fluid 3D (the buffer grows); totals match Unreal's Fluid3DLargeWorldField."
+    },
     "fluid_pool_smoke": {
       "files": [
         {"from": "samples/Fluid3DSmoke.lfxp", "to": "Fluid3DSmoke.lfxp"},

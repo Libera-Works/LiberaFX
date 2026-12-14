@@ -406,52 +406,10 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         releaseOnRenderThread(resources);
         return error(detail, "Could not allocate Fluid2D uniform buffer", Result::NotReady);
     }
-    if (settings.worldForceCount != 0)
-    {
-        // Fixed capacity: uniform sets stay valid. A larger World Field frame pushes nothing (see dispatch).
-        resources.worldFieldCapacity = 1u << 20;
-        resources.worldFields = device_->storage_buffer_create(resources.worldFieldCapacity * 4u);
-        if (!resources.worldFields.is_valid()) {
-            releaseOnRenderThread(resources);
-            return error(detail, "Could not allocate the Fluid2D World Field buffer", Result::NotReady);
-        }
-    }
-    resources.uniformSets.reserve(plan.count);
-    for (auto index = 0u; index < plan.count; ++index) {
-        const auto& dispatch = plan.passes[index];
-        const auto pass = passIndex(dispatch.pass);
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, fieldRid(resources.fields, dispatch.read0, dummy_)));
-        bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
-        bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
-        bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
-        bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
-        bindings.append(bufferUniform(6, resources.uniforms));
-        bindings.append(imageUniform(4, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output));
-        const auto set = device_->uniform_set_create(bindings, shaders_[pass], 0);
-        if (!set.is_valid()) {
-            releaseOnRenderThread(resources);
-            return error(detail, "Could not bind a Fluid2D pass to its native fields",
-                Result::NotReady);
-        }
-        resources.uniformSets.push_back(set);
-    }
-    {
-        // Fluid Field: velocity and dye in, the coarse grid out into the Divergence scratch.
-        const auto& dispatch = liberafx::gpu::kLbFluid2DFieldGridDispatch;
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, fieldRid(resources.fields, dispatch.read0, dummy_)));
-        bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
-        bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
-        bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
-        bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
-        bindings.append(bufferUniform(6, resources.uniforms));
-        bindings.append(imageUniform(4, resources.output));
-        resources.fieldGridSet = device_->uniform_set_create(bindings, shaders_[passIndex(Fluid2DPass::FieldGrid)], 0);
-        if (!resources.fieldGridSet.is_valid()) {
-            releaseOnRenderThread(resources);
-            return error(detail, "Could not bind the Fluid2D Field grid pass", Result::NotReady);
-        }
+    // World forces (#191): no World Field buffer yet; the first frame with words makes one of that size.
+    if (!createPassSets(resources, plan, resources.uniformSets, resources.fieldGridSet)) {
+        releaseOnRenderThread(resources);
+        return error(detail, "Could not bind a Fluid2D pass to its native fields", Result::NotReady);
     }
     if (settings.model == 1 || settings.model == 2)
     {
@@ -498,6 +456,107 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     return Result::Ok;
 }
 
+auto FluidRenderBridge::createPassSets(const FluidResources& resources, const Fluid2DPlan& plan, std::vector<RID>& sets,
+    RID& fieldGridSet) -> bool
+{
+    const auto bind = [&](const Fluid2DDispatch& dispatch, const RID& image, std::size_t pass) {
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, fieldRid(resources.fields, dispatch.read0, dummy_)));
+        bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
+        bindings.append(storageUniform(2, fieldRid(resources.fields, dispatch.write0, dummy_)));
+        bindings.append(storageUniform(3, fieldRid(resources.fields, dispatch.write1, dummy_)));
+        bindings.append(storageUniform(5, resources.worldFields.is_valid() ? resources.worldFields : dummy_));
+        bindings.append(bufferUniform(6, resources.uniforms));
+        bindings.append(imageUniform(4, image));
+        return device_->uniform_set_create(bindings, shaders_[pass], 0);
+    };
+    const auto discard = [&]() {
+        for (const auto& set : sets) {
+            if (set.is_valid()) device_->free_rid(set);
+        }
+        sets.clear();
+        if (fieldGridSet.is_valid()) device_->free_rid(fieldGridSet);
+        fieldGridSet = RID{};
+        return false;
+    };
+    sets.clear();
+    sets.reserve(plan.count);
+    for (auto index = 0u; index < plan.count; ++index) {
+        const auto& dispatch = plan.passes[index];
+        const auto set = bind(dispatch, dispatch.pass == Fluid2DPass::RenderFields ? resources.fieldOutput
+            : dispatch.pass == Fluid2DPass::RenderColor ? resources.colorOutput : resources.output, passIndex(dispatch.pass));
+        if (!set.is_valid()) return discard();
+        sets.push_back(set);
+    }
+    // Fluid Field: velocity and dye in, the coarse grid out into the Divergence scratch.
+    fieldGridSet = bind(liberafx::gpu::kLbFluid2DFieldGridDispatch, resources.output, passIndex(Fluid2DPass::FieldGrid));
+    return fieldGridSet.is_valid() || discard();
+}
+
+auto FluidRenderBridge::reserveWorldFields(FluidResources& resources, const Fluid2DPlan& plan, std::uint32_t words,
+    String& detail) -> Result
+{
+    if (words <= resources.worldFieldCapacity) {
+        return Result::Ok;
+    }
+    if (!Thread::is_main_thread()) {
+        return error(detail, "Fluid2D World Fields grow on the main thread", Result::InvalidArgument);
+    }
+    auto result = std::make_shared<Result>(Result::NotReady);
+    auto message = std::make_shared<String>();
+    auto grown = std::make_shared<FluidResources>(resources);
+    enqueue([this, grown, plan, words, result, message]() {
+        *result = growWorldFieldsOnRenderThread(*grown, plan, words, *message);
+    });
+    if (auto* server = RenderingServer::get_singleton()) {
+        server->force_sync();
+    } else {
+        return error(detail, "Godot RenderingServer is unavailable for the Fluid2D World Fields");
+    }
+    detail = *message;
+    if (*result == Result::Ok) {
+        resources = std::move(*grown);
+    }
+    return *result;
+}
+
+auto FluidRenderBridge::growWorldFieldsOnRenderThread(FluidResources& resources, const Fluid2DPlan& plan,
+    std::uint32_t words, String& detail) -> Result
+{
+    if (!device_) {
+        return error(detail, "Godot Fluid2D RenderingDevice is not initialized");
+    }
+    // Geometric growth from the first frame's exact size; a buffer is at most 4 GiB - 4 bytes.
+    constexpr auto maximum = std::numeric_limits<std::uint32_t>::max() / 4u;
+    if (words > maximum) {
+        return error(detail, "The Fluid2D World Fields exceed Godot's 4 GiB buffer limit", Result::InsufficientWork);
+    }
+    const auto capacity = std::max(words, resources.worldFieldCapacity > maximum / 2u ? maximum : resources.worldFieldCapacity * 2u);
+    const auto buffer = device_->storage_buffer_create(capacity * 4u);
+    if (!buffer.is_valid()) {
+        return error(detail, "Could not allocate the Fluid2D World Field buffer", Result::InsufficientWork);
+    }
+    // Every pass set binds the World Fields: build the replacements before letting go of the old ones.
+    auto replaced = resources;
+    replaced.worldFields = buffer;
+    replaced.worldFieldCapacity = capacity;
+    if (!createPassSets(replaced, plan, replaced.uniformSets, replaced.fieldGridSet)) {
+        device_->free_rid(buffer);
+        return error(detail, "Could not rebind the Fluid2D passes to the grown World Fields");
+    }
+    for (const auto& set : resources.uniformSets) {
+        if (set.is_valid() && device_->uniform_set_is_valid(set)) device_->free_rid(set);
+    }
+    if (resources.fieldGridSet.is_valid() && device_->uniform_set_is_valid(resources.fieldGridSet)) {
+        device_->free_rid(resources.fieldGridSet);
+    }
+    if (resources.worldFields.is_valid()) {
+        device_->free_rid(resources.worldFields);
+    }
+    resources = std::move(replaced);
+    return Result::Ok;
+}
+
 void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings,
     const Fluid2DPlan& plan, const Fluid2DFrame& frame, const PackedByteArray& worldFields,
     const std::array<double, 16>& domainToEffect)
@@ -505,8 +564,12 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     if (!device_ || frame.substeps == 0) {
         return;
     }
-    auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
-    if (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity) worldWords = 0;
+    const auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    // reserveWorldFields made the buffer large enough on the main thread; never drop words quietly.
+    if (worldWords != 0 && (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity)) {
+        recordError("The Fluid2D World Fields are larger than their buffer");
+        return;
+    }
     if (worldWords != 0 && device_->buffer_update(resources.worldFields, 0, worldWords * 4u, worldFields) != OK) {
         recordError("Could not upload the Fluid2D World Fields");
         return;

@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace liberafx::godot_adapter {
 namespace {
@@ -298,13 +299,20 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             const std::uint32_t* data = nullptr;
             auto count = std::size_t{};
             const auto fields = host.worldFieldGpuData(scope, data, count);
-            if (fields == Result::Ok && count != 0 && count <= state->resources.worldFieldCapacity)
+            if (fields == Result::Ok && count != 0)
             {
-                words.resize(static_cast<std::int64_t>(count * 4));
+                // #191: the buffer starts at the first frame's size and grows; no frame is dropped.
+                if (count > std::numeric_limits<std::uint32_t>::max())
+                    return fail(detail, "The World Fields of a Fluid 3D exceed Godot's buffer limit", Result::InsufficientWork);
+                const auto reserved = impl_->bridge->reserveWorldFields(state->resources, static_cast<std::uint32_t>(count), detail);
+                if (reserved != Result::Ok) return reserved;
+                if (words.resize(static_cast<std::int64_t>(count * 4)) != OK)
+                    return fail(detail, "Could not stage the World Fields of a Fluid 3D", Result::InsufficientWork);
                 std::memcpy(words.ptrw(), data, count * 4);
             }
             else if (fields != Result::Ok && fields != Result::InvalidHandle)
                 return fail(detail, "Cannot read the World Fields of a Fluid 3D", fields);
+            state->resources.worldFieldWords = static_cast<std::uint32_t>(words.size() / 4);
         }
         const auto domainToEffect = effectToWorld.affine_inverse() * domainRelative;
         auto columns = std::array<float, 16>{};
@@ -423,6 +431,9 @@ auto PackageFluid3DRenderer::testReadPublished(Dictionary& out, String& detail) 
     out["height"] = static_cast<std::int64_t>(s.height);
     out["depth"] = static_cast<std::int64_t>(s.depth);
     out["time"] = *state.resources.time;
+    // #191: the newest frame's World Field words and the buffer holding them.
+    out["world_field_words"] = static_cast<std::int64_t>(state.resources.worldFieldWords);
+    out["world_field_capacity"] = static_cast<std::int64_t>(state.resources.worldFieldCapacity);
     out["published"] = bytes->to_float32_array();
     return Result::Ok;
 }

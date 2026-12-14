@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <algorithm>
 #include <cstring>
 #include <limits>
 
@@ -207,18 +208,7 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
         releaseOnRenderThread(resources);
         return fail(detail, "Could not allocate Fluid 3D node and constant buffers", Result::InsufficientWork);
     }
-    if (settings.worldForceCount != 0)
-    {
-        // World forces: room for the packed World Fields (grown on demand up to 1 Mi words).
-        resources.worldFieldCapacity = 4096;
-        zeros(resources.worldFieldCapacity * 4u, zero);
-        resources.worldFields = device_->storage_buffer_create(resources.worldFieldCapacity * 4u, zero);
-        if (!resources.worldFields.is_valid())
-        {
-            releaseOnRenderThread(resources);
-            return fail(detail, "Could not allocate the Fluid 3D World Field buffer", Result::InsufficientWork);
-        }
-    }
+    // World forces (#191): no World Field buffer yet; the first frame with words makes one of that size.
     if (!collect.tags.empty())
     {
         const auto created = gpu_detail::createFieldReadback(*device_, collect, resources.readback, detail);
@@ -273,22 +263,75 @@ auto Bridge::uniformSet(Resources& resources, const Fluid3DDispatch& dispatch) -
     const auto key = std::make_tuple(static_cast<int>(dispatch.read0), static_cast<int>(dispatch.read1),
         static_cast<int>(dispatch.write0), static_cast<int>(dispatch.write1));
     if (const auto found = resources.sets.find(key); found != resources.sets.end()) return found->second;
-    const auto field = [&](Fluid3DField value) {
-        return value == Fluid3DField::None ? dummy_ : resources.fields[static_cast<std::size_t>(value)];
+    const auto set = createSet(resources, key);
+    if (set.is_valid()) resources.sets.emplace(key, set);
+    return set;
+}
+
+auto Bridge::createSet(const Resources& resources, const std::tuple<int, int, int, int>& key) -> RID
+{
+    const auto field = [&](int value) {
+        return static_cast<Fluid3DField>(value) == Fluid3DField::None ? dummy_ : resources.fields[static_cast<std::size_t>(value)];
     };
     auto bindings = TypedArray<RDUniform>{};
-    bindings.append(storage(0, field(dispatch.read0)));
-    bindings.append(storage(1, field(dispatch.read1)));
-    bindings.append(storage(2, field(dispatch.write0)));
-    bindings.append(storage(3, field(dispatch.write1)));
+    bindings.append(storage(0, field(std::get<0>(key))));
+    bindings.append(storage(1, field(std::get<1>(key))));
+    bindings.append(storage(2, field(std::get<2>(key))));
+    bindings.append(storage(3, field(std::get<3>(key))));
     bindings.append(storage(4, resources.nodes));
     bindings.append(storage(5, resources.readback ? resources.readback->cells : dummyCells_));
     bindings.append(storage(6, resources.worldFields.is_valid() ? resources.worldFields : dummyWorld_));
     bindings.append(constantBuffer(7, resources.uniforms));
     // Every kernel declares the same resources, so one layout serves all pipelines.
-    const auto set = device_->uniform_set_create(bindings, shaders_[0], 0);
-    if (set.is_valid()) resources.sets.emplace(key, set);
-    return set;
+    return device_->uniform_set_create(bindings, shaders_[0], 0);
+}
+
+auto Bridge::reserveWorldFields(Resources& resources, std::uint32_t words, String& detail) -> Result
+{
+    if (words <= resources.worldFieldCapacity) return Result::Ok;
+    if (!Thread::is_main_thread()) return fail(detail, "Fluid 3D World Fields grow on the main thread", Result::InvalidArgument);
+    auto result = std::make_shared<Result>(Result::NotReady);
+    auto message = std::make_shared<String>();
+    auto grown = std::make_shared<Resources>(resources);
+    auto self = shared_from_this();
+    enqueue([self, grown, words, result, message]() { *result = self->growWorldFieldsOnRenderThread(*grown, words, *message); });
+    sync();
+    detail = *message;
+    if (*result == Result::Ok) resources = std::move(*grown);
+    return *result;
+}
+
+auto Bridge::growWorldFieldsOnRenderThread(Resources& resources, std::uint32_t words, String& detail) -> Result
+{
+    if (!device_) return fail(detail, "Godot Fluid 3D RenderingDevice is not initialized");
+    // Geometric growth from the first frame's exact size; a buffer is at most 4 GiB - 4 bytes.
+    constexpr auto maximum = std::numeric_limits<std::uint32_t>::max() / 4u;
+    if (words > maximum) return fail(detail, "The Fluid 3D World Fields exceed Godot's 4 GiB buffer limit", Result::InsufficientWork);
+    const auto capacity = std::max(words, resources.worldFieldCapacity > maximum / 2u ? maximum : resources.worldFieldCapacity * 2u);
+    auto zero = PackedByteArray{};
+    const auto buffer = zeros(std::uint64_t{capacity} * 4u, zero) ? device_->storage_buffer_create(capacity * 4u, zero) : RID{};
+    if (!buffer.is_valid()) return fail(detail, "Could not allocate the Fluid 3D World Field buffer", Result::InsufficientWork);
+    // Every set binds the World Fields: build the replacements before letting go of the old ones.
+    auto replaced = resources;
+    replaced.worldFields = buffer;
+    replaced.worldFieldCapacity = capacity;
+    replaced.sets.clear();
+    for (const auto& [key, prior] : resources.sets)
+    {
+        const auto set = createSet(replaced, key);
+        if (!set.is_valid())
+        {
+            for (const auto& [unused, created] : replaced.sets) device_->free_rid(created);
+            device_->free_rid(buffer);
+            return fail(detail, "Godot could not rebind a Fluid 3D uniform set to the grown World Fields");
+        }
+        replaced.sets.emplace(key, set);
+    }
+    for (const auto& [key, prior] : resources.sets)
+        if (prior.is_valid() && device_->uniform_set_is_valid(prior)) device_->free_rid(prior);
+    if (resources.worldFields.is_valid()) device_->free_rid(resources.worldFields);
+    resources = std::move(replaced);
+    return Result::Ok;
 }
 
 void Bridge::dispatch(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings,
@@ -306,8 +349,13 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
     const PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect)
 {
     if (!device_ || !resources.uniforms.is_valid()) return;
-    auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
-    if (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity) worldWords = 0;
+    const auto worldWords = static_cast<std::uint32_t>(worldFields.size() / 4);
+    // reserveWorldFields made the buffer large enough on the main thread; never drop words quietly.
+    if (worldWords != 0 && (!resources.worldFields.is_valid() || worldWords > resources.worldFieldCapacity))
+    {
+        recordError("The Fluid 3D World Fields are larger than their buffer");
+        return;
+    }
     if (worldWords != 0 && device_->buffer_update(resources.worldFields, 0, worldWords * 4u, worldFields) != OK)
     {
         recordError("Could not upload the Fluid 3D World Fields");

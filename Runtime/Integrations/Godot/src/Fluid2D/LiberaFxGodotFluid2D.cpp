@@ -582,7 +582,16 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         auto bytes = PackedByteArray{};
         const auto fields = state->program.settings.worldForceCount != 0 ? host.worldFieldGpuData(scope, words, wordCount)
             : Result::InvalidHandle;
-        if (fields == Result::Ok && wordCount != 0 && wordCount <= (1u << 20)) {
+        if (fields == Result::Ok && wordCount != 0) {
+            // #191: the buffer starts at the first frame's size and grows; no frame is dropped.
+            if (wordCount > std::numeric_limits<std::uint32_t>::max()) {
+                return error(detail, "The World Fields of a fluid exceed Godot's buffer limit", Result::InsufficientWork);
+            }
+            const auto reserved = impl_->bridge->reserveWorldFields(state->resources, state->plan,
+                static_cast<std::uint32_t>(wordCount), detail);
+            if (reserved != Result::Ok) {
+                return reserved;
+            }
             if (bytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK) {
                 return error(detail, "Could not stage the Fluid2D World Fields", Result::InsufficientWork);
             }
@@ -590,6 +599,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         } else if (fields != Result::Ok && fields != Result::InvalidHandle) {
             return error(detail, "Cannot read the World Fields of a fluid", fields);
         }
+        state->resources.worldFieldWords = static_cast<std::uint32_t>(bytes.size() / 4);
         auto effectToWorld = Transform3D{};
         effectToHost(host.coordinateBasis(), Transform3D{}, effectToWorld);
         // Relative to O on both sides (effect basis and surface), so nothing far from the origin is rounded.
@@ -767,6 +777,9 @@ auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) 
     fields["height"] = static_cast<std::int64_t>(state.program.settings.height);
     fields["pressureIterations"] =
         static_cast<std::int64_t>(state.program.settings.pressureIterations);
+    // #191: the newest frame's World Field words and the buffer holding them (none without World forces).
+    fields["world_field_words"] = static_cast<std::int64_t>(state.resources.worldFieldWords);
+    fields["world_field_capacity"] = static_cast<std::int64_t>(state.resources.worldFieldCapacity);
     for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
         auto values = PackedFloat32Array{};
         const auto floatCount = rawFields[index].size() / static_cast<std::int64_t>(sizeof(float));

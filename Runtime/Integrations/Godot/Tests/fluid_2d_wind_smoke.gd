@@ -35,6 +35,15 @@ func run() -> void:
 			weighted += d * ((float(cell % width) + .5) / width - .5)
 			velocity += fields.velocity[cell * 4]
 		results[sample] = {"density": density, "centroid": weighted / maxf(density, 1e-9), "velocity": velocity / cells}
+		# #191: the World Field buffer starts at the frame's size (it used to be a fixed 4 MiB); none without World forces.
+		var words := int(fields.get("world_field_words", -1))
+		var capacity := int(fields.get("world_field_capacity", -1))
+		print("%s World Fields: %d words in a %d-word buffer" % [sample, words, capacity])
+		if sample == "FluidSmoke" and not check(words == 0 and capacity == 0, "FluidSmoke has no World Field buffer"):
+			return
+		if sample == "FluidWind" and not check(words > 0 and capacity == words and capacity * 4 < 65536,
+				"FluidWind's World Field buffer is the frame's size, not 4 MiB (%d words for %d)" % [capacity, words]):
+			return
 		player.stop()
 	print("Fluid wind: ", results)
 	var still: Dictionary = results.FluidSmoke
