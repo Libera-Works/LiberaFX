@@ -105,7 +105,8 @@ deep. Spawnable nesting stays limited to 12 levels.
     revision) when the two copies are equivalent apart from ids. The later template is built from that copy. Its
     ports keep the parent's own port ids. `ShareTemplateIds` then moves the template node ids in its ports,
     captures and routes to the shared copy's. A copy that holds Spawnable Groups of its own keeps its own body,
-    because nested templates name their container by node id.
+    because nested templates name their container by node id. So does a copy with engine resource uses, which are
+    bound by node id and instance path.
   - **Package:** header flag `8` (`kLbPackageHeaderTemplateBodies`) adds one u16 per template after the
     end-when-idle block: `0xFFFF` for its own body, otherwise the index of an earlier template that has its own body.
     A sharing template stores its bytecode, render configuration, GPU containers, GPU programs and CPU programs
@@ -135,6 +136,7 @@ deep. Spawnable nesting stays limited to 12 levels.
   - root Game I/O that has no Spawn I/O kind.
 - The parent previews and exports the copy, not the file. An unlocked node picks up file changes when you return to
   its tab, or at CLI compile time.
-- Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own do not share bodies.
+- Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own, or uses engine resources (bound
+  per node id and instance path), do not share bodies.
 - The child's warm-up, fixed step and Render View come from the parent (the warm-up time is kept on the copy). The
   child's own Sort Groups apply inside the node.

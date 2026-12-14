@@ -118,12 +118,15 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var renderViews = RenderViews.Collect(graph);
         // #180: Effect node templates that end when idle, read from the authored document for the same reason.
         var endWhenIdle = new HashSet<Guid>();
+        // #180: an Effect copy with engine resource uses binds them by its own node ids, so it keeps its own body.
+        var ownBodies = new HashSet<Guid>();
         void CollectEndWhenIdle(GraphSnapshot scope)
         {
             foreach (var node in scope.Nodes)
             {
                 if (node.ChildGraph is not { } inner) continue;
                 if (node.Kind == GraphNodeKind.SpawnableGroup && inner.EndWhenIdle) endWhenIdle.Add(node.Id);
+                if (node.Kind == GraphNodeKind.SpawnableGroup && (inner.ResourceIdentities?.Uses.Count > 0 || inner.ResourceIdentities?.ParameterUses.Count > 0)) ownBodies.Add(node.Id);
                 CollectEndWhenIdle(inner);
             }
         }
@@ -273,7 +276,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 }
 
                 var childResources = ScopedRenderResourceBindingContext.UnderGroup(scopeResources, node.Id);
-                var body = EffectNodeAssets.BodyFor(node, effectBodies, out var bodyIds);
+                IReadOnlyDictionary<Guid, Guid>? bodyIds = null;
+                var body = ownBodies.Contains(node.Id) ? child : EffectNodeAssets.BodyFor(node, effectBodies, out bodyIds);
                 if (bodyIds is not null) sharedIds[node.Id] = bodyIds;
                 var childBuild = BuildScope(body, node.Id, childResources, visibleToChildren);
                 var gpuChild = FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps);
