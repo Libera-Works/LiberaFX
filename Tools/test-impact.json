@@ -160,7 +160,7 @@
       "setup": ["native-build"],
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unityExe}", "-UnityProject", "{unityProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity", "-Methods", "{unityMethods}"] }
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unityExe}", "-UnityProject", "{unityProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
       ]
     }
   },

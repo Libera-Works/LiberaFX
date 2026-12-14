@@ -307,7 +307,8 @@
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true,
-      "skip": "Second step: reloads the scene saved by RunMaterialAnimationBatch in the same project, so it only runs right after that entry."
+      "after": "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch",
+      "$comment": "Second step: reloads, in a new Editor, the scene RunMaterialAnimationBatch saved in its project."
     },
     "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene": {
       "env": {
@@ -317,7 +318,8 @@
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true,
-      "skip": "Second step: reloads the scene saved by RunBatch in the same project, so it only runs right after that entry."
+      "after": "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch",
+      "$comment": "Second step: reloads, in a new Editor, the scene RunBatch saved in its project."
     },
     "LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch": {
       "env": {
@@ -390,12 +392,16 @@
       "$comment": "Refuses to overwrite resource-identity-verification.txt or Assets/LiberaFx/LiberaFxBindings.asset: use a fresh project copy."
     },
     "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch": {
+      "freshProject": true,
+      "driver": "--unity-mapped-package",
       "env": {
-        "LIBERAFX_VERIFICATION_PROJECT": "{project}"
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_RESOURCE_WSS_FIXTURE": "{artifacts}/wss",
+        "LIBERAFX_DATA_ROOT": "{artifacts}/data"
       },
-      "draws": false,
+      "draws": true,
       "timeoutSeconds": 600,
-      "skip": "Needs a live loopback preview endpoint: LIBERAFX_RESOURCE_WSS_ENDPOINT, _TOKEN, _FINGERPRINT and _FIXTURE come from a running editor session."
+      "$comment": "CommentImageSmokeTests --unity-mapped-package starts a loopback preview host and this Unity method against it (endpoint, token and fingerprint in LIBERAFX_RESOURCE_WSS_*), then drives the session. The wss folder must not exist yet; Unity's log is wss/unity.log."
     },
     "LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch": {
       "env": {
@@ -474,11 +480,17 @@
       "$comment": "Runs ResourceIdentity, AuthoredRuntime, PackageDebugger, ScopedForce, DebugDraw and both ModelDraw batches in one Editor; the material-animation step reads MaterialPulse.lfxp from LIBERAFX_MATERIAL_DRAW_FIXTURE_DIR."
     },
     "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run": {
-      "env": {},
+      "env": {
+        "LIBERAFX_UNITY_GPU_SCOPE_PACKAGE": "{fixtures}/spawnable/spawnable.gpu.lfxp",
+        "LIBERAFX_UNITY_GPU_SCOPE_IDS": "{fixtures}/spawnable/spawnable.gpu.ids.json",
+        "LIBERAFX_UNITY_GPU_ROOT_PACKAGE": "{fixtures}/spawnable/spawnable.root-gpu.lfxp",
+        "LIBERAFX_UNITY_GPU_ROOT_AUTOIDLE_PACKAGE": "{fixtures}/spawnable/spawnable.root-gpu-autoidle.lfxp",
+        "LIBERAFX_UNITY_GPU_ROOT_NODE_ID": "{fixtures}/spawnable/spawnable.root-gpu.node.txt"
+      },
       "draws": true,
       "timeoutSeconds": 600,
       "forceD3d11": true,
-      "skip": "VALIDATION.txt: no current producer for its root fixtures (LIBERAFX_UNITY_GPU_ROOT_PACKAGE, _ROOT_AUTOIDLE_PACKAGE, _ROOT_NODE_ID, _SCOPE_PACKAGE, _SCOPE_IDS, _LEGACY_PACKAGE)."
+      "$comment": "Fixtures: CommentImageSmokeTests --spawnable-package-binary <dir>/spawnable.lfxp (the finite GPU Spawnable, and the root GPU particle with AutoDestroyWhenIdle off and on)."
     },
     "LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run": {
       "env": {

@@ -134,7 +134,11 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - Copy the package into an isolated project with PowerShell `robocopy` (`scripts/stage-unity.ps1`). Git Bash mangles `/E /XF`.
   - Copy the tracked `*.meta` files, which carry fixed GUIDs.
   - Never copy `Tests/bin` or `Tests/obj`; they cause duplicate AssemblyInfo errors (CS0579).
-- **Scripted runs.** After staging, `scripts/run-unity-verifications.ps1 -UnityExe <Unity.exe> -UnityProject <project> -Fixtures <regen output> -Output <work> [-Methods a,b]` runs each verification in `Runtime/Integrations/Unity/Editor/Tests/verifications.json` in its own batch process with its fixture variables, adding `-enable-builtin-rp-fallback` to drawing ones on Unity 7000+. A new verification needs an entry there and a line in `Tools/test-features.json`.
+  - `stage-unity.ps1` also adds the packages the verifications need to `Packages/manifest.json` when missing: `com.unity.splines` 2.9.2 (ships with the 6.3 and 7.0 editors), without which the Engine Spline Point Set code is compiled out and `LiberaPointSetEngineSplineVerification` fails.
+- **Scripted runs.** After staging, `scripts/run-unity-verifications.ps1 -UnityExe <Unity.exe> -UnityProject <project> -Fixtures <regen output> -Output <work> [-Methods a,b] [-TestBin <dir>]` runs each verification in `Runtime/Integrations/Unity/Editor/Tests/verifications.json` in its own batch process with its fixture variables, adding `-enable-builtin-rp-fallback` to drawing ones on Unity 7000+. A new verification needs an entry there and a line in `Tools/test-features.json`.
+  - `after: <method>`: a second step that runs right after that entry, in the same project (for example `VerifySavedScene` reloads the scene `RunBatch` saved). Selecting it also runs the first step.
+  - `driver: <switch>`: the runner starts `CommentImageSmokeTests.exe <switch>` instead of Unity, and that binary starts Unity itself (`RunMappedPackageWssBatch` needs the live preview host of `--unity-mapped-package`). The binary comes from `-TestBin`, else the runner builds it into `<work>/bin` once.
+  - No entry is skipped: an entry that cannot run in the normal pass is a failure to fix, not a `skip`.
 - **Running by hand.**
   - Run `Unity.exe -batchmode -projectPath <proj> -force-d3d11 -logFile <log> -executeMethod LiberaFx.Unity.Editor.<Verification>.Run`. Exit code 0 means pass.
   - Fixture folders come in through `LIBERAFX_UNITY_*` environment variables, named in each verification class.

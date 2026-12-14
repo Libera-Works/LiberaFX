@@ -3,8 +3,11 @@
 # Unity batch process each (a project can be open in only one Unity at a time), with each one's fixture
 # variables. Stage the project first with stage-unity.ps1.
 # Usage: run-unity-verifications.ps1 -UnityExe <Unity.exe> -UnityProject <staged project> -Fixtures <regen-fixtures.sh output>
-#        -Output <work folder> [-Methods a,b | all]
-# Entries marked freshProject run in a fresh copy of the staged project; projectFiles are copied in first.
+#        -Output <work folder> [-Methods a,b | all] [-TestBin <CommentImageSmokeTests output folder>]
+# Entries marked freshProject run in a fresh copy of the staged project; projectFiles are copied in first. An entry
+# with after = <method> runs right after that one, in the same project (the runner adds that one when not selected).
+# An entry with driver = <switch> runs CommentImageSmokeTests.exe <switch> (from -TestBin, else built into
+# <Output>/bin), which starts Unity itself; LIBERAFX_UNITY_EDITOR names the Unity executable for it.
 # Exit code 0 when every run passed. Drawing verifications get -enable-builtin-rp-fallback on Unity 7000+,
 # where the built-in pipeline is off by default.
 param(
@@ -13,6 +16,7 @@ param(
     [Parameter(Mandatory)][string] $Fixtures,
     [Parameter(Mandatory)][string] $Output,
     [string[]] $Methods = @('all'),
+    [string] $TestBin = '',
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
@@ -25,6 +29,17 @@ $wanted = @($Methods | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Tr
 if (-not $wanted.Count -or $wanted -contains 'all') { $wanted = $all }
 $unknown = @($wanted | Where-Object { $all -notcontains $_ })
 if ($unknown.Count) { throw "Not in verifications.json: $($unknown -join ', ')" }
+# An entry with "after" is a second step in the project of the entry it names: that entry runs too, right before it.
+$ordered = [Collections.Generic.List[string]]::new()
+foreach ($method in $wanted) {
+    $first = $manifest.verifications.$method.after
+    if ($first) {
+        if ($all -notcontains $first) { throw "$method runs after $first, which is not in verifications.json" }
+        if ($ordered -notcontains $first) { $ordered.Add($first) }
+    }
+    if ($ordered -notcontains $method) { $ordered.Add($method) }
+}
+$wanted = @($ordered)
 
 $Output = [IO.Path]::GetFullPath($Output)
 $Fixtures = [IO.Path]::GetFullPath($Fixtures)
@@ -57,15 +72,45 @@ function Expand-Value([string] $Text, [string] $Artifacts, [string] $Project) {
     $Text.Replace('{fixtures}', $Fixtures).Replace('{artifacts}', $Artifacts).Replace('{repo}', $Repo).Replace('{project}', $Project)
 }
 
+# A "driver" entry runs a switch of the .NET test binary, which starts Unity itself (for example with a live preview
+# host). -TestBin names the binary's folder (built there when it is missing); without it the runner builds one into
+# <Output>/bin once.
+function Get-TestBinary {
+    if (-not $script:testBinary) {
+        $folder = if ($TestBin) { [IO.Path]::GetFullPath($TestBin) } else { Join-Path $Output 'bin' }
+        $exe = Join-Path $folder 'CommentImageSmokeTests.exe'
+        if (-not $TestBin -or -not (Test-Path -LiteralPath $exe)) {
+            dotnet build (Join-Path $Repo 'Tests/CommentImageSmokeTests.csproj') -c Release -o $folder -v quiet -nologo |
+                Out-File -LiteralPath (Join-Path $logs '_test-binary-build.log')
+            if ($LASTEXITCODE -ne 0) { throw "Building the .NET test binary failed; see $(Join-Path $logs '_test-binary-build.log')" }
+        }
+        if (-not (Test-Path -LiteralPath $exe)) { throw "$exe does not exist." }
+        $script:testBinary = $exe
+    }
+    $script:testBinary
+}
+
 $results = [Collections.Generic.List[object]]::new()
+$projects = @{}
 foreach ($method in $wanted) {
     $entry = $manifest.verifications.$method
     if ($entry.skip) { $results.Add([pscustomobject]@{ Method = $method; Result = 'SKIP'; Seconds = 0; Detail = $entry.skip }); continue }
     $short = ($method -split '\.')[-2..-1] -join '.'
     $methodArtifacts = Join-Path $artifacts $short
+    # Each run starts with an empty artifacts folder (some entries refuse folders a previous run left).
+    if (Test-Path -LiteralPath $methodArtifacts) { Remove-Item -LiteralPath $methodArtifacts -Recurse -Force }
     [IO.Directory]::CreateDirectory($methodArtifacts) | Out-Null
     $project = $UnityProject
-    if ($entry.freshProject) {
+    if ($entry.after) {
+        $previous = $results | Where-Object Method -eq $entry.after | Select-Object -Last 1
+        if (-not $previous -or $previous.Result -ne 'PASS') {
+            $results.Add([pscustomobject]@{ Method = $method; Result = 'FAIL'; Seconds = 0; Detail = "needs $($entry.after) to pass first" })
+            Write-Host "FAIL $short needs $($entry.after) to pass first"
+            continue
+        }
+        $project = $projects[$entry.after]
+    }
+    elseif ($entry.freshProject) {
         # These refuse to run twice in one project (fixed Assets folders or result files).
         $project = Join-Path $Output "projects/$short"
         if (Test-Path -LiteralPath $project) { Remove-Item -LiteralPath $project -Recurse -Force }
@@ -100,15 +145,25 @@ foreach ($method in $wanted) {
         $saved[$property.Name] = [Environment]::GetEnvironmentVariable($property.Name)
         [Environment]::SetEnvironmentVariable($property.Name, $value)
     }
+    $projects[$method] = $project
     $log = Join-Path $logs "$short.log"
-    $arguments = @('-batchmode', '-projectPath', $project, '-force-d3d11', '-logFile', $log, '-executeMethod', $method)
-    if ($entry.draws -and $builtinFallback) { $arguments += '-enable-builtin-rp-fallback' }
-    # quit: the method returns without exiting on success. The others exit the Editor themselves.
-    if ($entry.quit) { $arguments += '-quit' }
     $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 600 }
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $process = Start-Process -FilePath $UnityExe -ArgumentList $arguments -PassThru -WindowStyle Hidden
+        if ($entry.driver) {
+            # The driver reads the Unity executable from LIBERAFX_UNITY_EDITOR and writes Unity's own log into its folders.
+            $saved['LIBERAFX_UNITY_EDITOR'] = [Environment]::GetEnvironmentVariable('LIBERAFX_UNITY_EDITOR')
+            [Environment]::SetEnvironmentVariable('LIBERAFX_UNITY_EDITOR', [IO.Path]::GetFullPath($UnityExe))
+            $process = Start-Process -FilePath (Get-TestBinary) -ArgumentList @($entry.driver) -PassThru -WindowStyle Hidden -WorkingDirectory $methodArtifacts `
+                -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        }
+        else {
+            $arguments = @('-batchmode', '-projectPath', $project, '-force-d3d11', '-logFile', $log, '-executeMethod', $method)
+            if ($entry.draws -and $builtinFallback) { $arguments += '-enable-builtin-rp-fallback' }
+            # quit: the method returns without exiting on success. The others exit the Editor themselves.
+            if ($entry.quit) { $arguments += '-quit' }
+            $process = Start-Process -FilePath $UnityExe -ArgumentList $arguments -PassThru -WindowStyle Hidden
+        }
         if ($process.WaitForExit($timeout * 1000)) { $process.WaitForExit(); $exit = $process.ExitCode }
         else { $process.Kill($true); $process.WaitForExit(); $exit = 'timeout' }
     }
