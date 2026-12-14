@@ -286,18 +286,30 @@ By default the preview range is **Auto**: the preview plays until the effect
 ends, then starts over, so you never have to look up how long an effect is. The
 editor measures the length by playing the effect on the same runtime the engines
 use, from 0 s until it has finished (its emitters are done, its particles have
-died and nothing is pending). The **Auto** button beside the range shows the
+died and nothing is pending). **Auto Destroy When Idle** does not matter here: it
+only decides whether the engine removes the finished instance. The **Auto**
+button beside the range shows the
 result, for example `Auto 3.73 s`; while it measures it shows `Auto …`. The
 length is measured again when you change the effect.
 
 An effect that does not end on its own shows `Auto ∞` and keeps playing without
 wrapping; the timeline scrolls along with the playhead. That is the case when:
 
-* **Auto Destroy When Idle** is off (the game decides when the effect ends);
-* it keeps emitting (a continuous emitter, a root Draw) and does not end within
-  60 s;
-* it has GPU particles. Their lifetimes live on the GPU, which the editor does
-  not run, so it cannot see when they end. Set your own range for these.
+* it keeps emitting or never goes idle (a continuous emitter, a root Draw with
+  no lifetime, waiting for a game Signal) and does not end within 60 s;
+* it has a GPU fluid (a fluid has no lifetime);
+* its GPU particles cannot be shown to end (see below).
+
+GPU particles run on the GPU, which the editor does not run, so their end is
+worked out from the GPU program: a GPU particle dies when its Age reaches its
+Lifetime, so they end at the **last spawn + the longest Lifetime** the Spawn
+kernel can write. The last spawn is 0 s for a burst at the effect root, and the
+end of the rest of the effect for a burst in a Spawnable Group or one fed by an
+Emission card. The Lifetime must be made of constants (random ranges, `+`, `*`,
+`min`, `max`, `clamp`, `lerp` and similar are fine). They count as never ending
+when they spawn at a rate, their rate is wired, an Update kernel rewrites Age or
+Lifetime, the Lifetime reads anything else (time, attributes, noise), or they
+live longer than 60 s. Set your own range for these.
 
 Type a start or an end to set **your own range** (for example 0–1 s). It is saved
 in the `.lfxproj`, so everyone who opens the file gets the same range, and the

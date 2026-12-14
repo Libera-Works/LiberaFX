@@ -26,7 +26,10 @@ internal static class PreviewRangeTests
             try
             {
                 var length = EffectLengthMeasurement.Measure(ParticleSamples.Create(name), library, 60, 20);
-                Console.WriteLine($"{name}: {length.Kind} {length.Seconds:0.###} {length.Reason}");
+                var package = LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(
+                    ParticleSamples.Create(name) with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
+                Console.WriteLine($"{name}: {length.Kind} {length.Seconds:0.###} {length.Reason}" +
+                    (package.DynamicEmissionKeepAlive || package.Templates.Any(t => t.DynamicEmissionKeepAlive) ? " [emission keep-alive]" : ""));
             }
             catch (Exception ex) { Console.WriteLine($"{name}: {ex.GetType().Name} {ex.Message}"); }
         }
@@ -161,14 +164,44 @@ internal static class PreviewRangeTests
         Require(at30.Kind == EffectLengthKind.Ends && Math.Abs(at30.Seconds - first.Seconds) <= 1 / 30.0 + 1e-9,
             $"Another frame rate gives the same length within a frame ({at30.Seconds} vs {first.Seconds}).");
 
+        // AutoDestroyWhenIdle decides whether the engine destroys the instance, not whether the effect visibly ends.
         var kept = EffectLengthMeasurement.Measure(ends with { AutoDestroyWhenIdle = false }, library, 60);
-        Require(kept.Kind == EffectLengthKind.NeverEnds, "AutoDestroyWhenIdle off never ends.");
+        Require(kept == first, $"AutoDestroyWhenIdle off gives the same length ({kept}).");
+        var reference = EffectLengthMeasurement.Measure(ParticleSamples.Create("ReferenceExplosion"), library, 60);
+        Require(reference == new EffectLength(EffectLengthKind.Ends, 4), $"ReferenceExplosion (AutoDestroyWhenIdle off) ends at 4 s ({reference}).");
         var continuous = EffectLengthMeasurement.Measure(ParticleSamples.Create(ContinuousSample), library, 60, 3);
         Require(continuous.Kind == EffectLengthKind.NeverEnds && continuous.Reason!.Contains("3 s"),
             $"A continuous emitter does not end within the limit ({continuous}).");
-        var gpu = EffectLengthMeasurement.Measure(ParticleSamples.Create(GpuSample), library, 60);
-        Require(gpu.Kind == EffectLengthKind.NeverEnds && gpu.Reason == "GPU particles",
-            "GPU particles are not measured (Core cannot see them end).");
+
+        // GPU particles: last spawn + longest lifetime; a rate forever or a fluid has no end.
+        var debris = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuCollideDebris"), library, 60);
+        Require(debris == new EffectLength(EffectLengthKind.Ends, 3), $"A GPU burst with Lifetime 3 ends at 3 s ({debris}).");
+        var morph = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuLogoMorph"), library, 60);
+        Require(morph.Kind == EffectLengthKind.Ends && morph.Seconds >= 6, $"GpuLogoMorph ends after its 6 s lifetime ({morph}).");
+        var rate = EffectLengthMeasurement.Measure(ParticleSamples.Create(GpuSample), library, 60);
+        Require(rate.Kind == EffectLengthKind.NeverEnds && rate.Reason!.Contains("rate forever"),
+            $"GPU particles spawning at a rate never end ({rate}).");
+        var hosted = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuCameraDustAhead"), library, 60);
+        Require(hosted.Kind == EffectLengthKind.NeverEnds && hosted.Reason!.Contains("rate forever"),
+            $"GPU particles fed at a rate by an Emission card never end ({hosted}).");
+        var longLived = EffectLengthMeasurement.Measure(ParticleSamples.Create("GpuGlowTrails"), library, 60);
+        Require(longLived.Kind == EffectLengthKind.NeverEnds, $"GpuGlowTrails never ends ({longLived}).");
+        var fluid = EffectLengthMeasurement.Measure(ParticleSamples.Create("FluidSmoke"), library, 60);
+        Require(fluid.Kind == EffectLengthKind.NeverEnds && fluid.Reason!.Contains("fluid"), $"A fluid has no lifetime ({fluid}).");
+        LiberaGpu.Core.GpuProgram Program(string spawn, string? update = null) => new()
+        {
+            Kernels = update is null
+                ? [LiberaGpu.Core.GpuDsl.Compile(spawn, "spawn", LiberaGpu.Core.KernelStage.Spawn)]
+                : [LiberaGpu.Core.GpuDsl.Compile(spawn, "spawn", LiberaGpu.Core.KernelStage.Spawn),
+                    LiberaGpu.Core.GpuDsl.Compile(update, "update", LiberaGpu.Core.KernelStage.Update)]
+        };
+        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = 2 + random(@Seed) * 3;")) is { } bounded &&
+                Math.Abs(bounded - 5) < 1e-12, "A random lifetime is bounded by its range.");
+        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = clamp(4, 1, 2.5);")) == 2.5, "Clamp bounds the lifetime.");
+        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = time;")) is null, "A lifetime from a uniform is unbounded.");
+        Require(EffectLengthMeasurement.MaxLifetime(Program("@Lifetime = 2;", "@Age = 0;")) is null,
+            "An Update kernel that rewrites Age makes the lifetime unknowable.");
+
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
         Require(Throws(() => EffectLengthMeasurement.Measure(ParticleSamples.Create(ContinuousSample), library, 60, 3, cancel.Token)),

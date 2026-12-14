@@ -613,9 +613,12 @@ and refreshes the graph context before the next shared message.
   Camera bounds evaluate for the view's camera. A view no camera draws is logged.
 - **Preview range** (#178, effect root only): `libera_preview_range` reads it;
   `mode: "auto"` (default) plays until the effect ends, then starts over. The
-  editor measures the length on the native runtime (root finished); effects with
-  AutoDestroyWhenIdle off, GPU particles or no end within 60 s are endless (`endless:
-  true`, no wrap). `mode: "custom"` with `start`/`end` seconds saves the range in
+  editor measures the length on the native runtime (root finished, with
+  AutoDestroyWhenIdle forced on: that flag only decides engine destruction). GPU
+  particles end at last spawn + the longest constant-bounded Lifetime. Endless
+  (`endless: true`, no wrap, `length.reason` says why): no end within 60 s
+  (continuous emitter, root Draw, Signal wait), GPU fluids, GPU particles at a
+  rate or with an unbounded Lifetime. `mode: "custom"` with `start`/`end` seconds saves the range in
   the .lfxproj (undoable) so everyone who opens the file gets it. Prefer Auto;
   set a custom range only when the user asks for one or for GPU/endless effects.
   The range is preview only: it never changes the runtime lifetime.
