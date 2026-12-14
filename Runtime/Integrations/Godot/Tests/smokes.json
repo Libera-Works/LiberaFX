@@ -238,6 +238,27 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "moving_home_smoke": {
+      "files": [
+        {
+          "from": "moving-home/moving-home.lfxp",
+          "to": "moving-home.lfxp"
+        },
+        {
+          "from": "moving-home/moving-home.txt",
+          "to": "moving-home.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "bounds_smoke": {
       "files": [
         {

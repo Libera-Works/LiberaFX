@@ -1356,16 +1356,26 @@
         "Gpu/LiberaGpu.Core/GpuGoalLowering.cs",
         "Tests/ParticleGoalTests.cs",
         "Runtime/tests/ParticleGoalTests.cpp",
-        "Assets/Nodes/CpuParticleArrive.json"
+        "Assets/Nodes/CpuParticleArrive.json",
+        "Tests/MovingHomeFixtures.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMovingHomeTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaMovingHomeVerification.cs",
+        "Runtime/Integrations/Godot/Tests/moving_home_smoke.gd"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--particle-goal"],
-        "ctest": ["liberafx_particle_goal_tests"]
+        "dotnet": ["--particle-goal", "--moving-home"],
+        "ctest": ["liberafx_particle_goal_tests"],
+        "unreal": ["Libera.Runtime.MovingHome"],
+        "godot": ["moving_home_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run"]
       },
       "smoke": {
-        "dotnet": ["--particle-goal"],
-        "ctest": ["liberafx_particle_goal_tests"]
+        "dotnet": ["--particle-goal", "--moving-home"],
+        "ctest": ["liberafx_particle_goal_tests"],
+        "unreal": ["Libera.Runtime.MovingHome"],
+        "godot": ["moving_home_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run"]
       }
     },
     {
@@ -4129,6 +4139,7 @@
     {"kind": "dotnet", "name": "--world-field-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--units-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--emitter-delta-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--moving-home-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
     {"kind": "dotnet", "name": "--past-assets-freeze", "reason": "fixture writer (freezes new past assets)"},
