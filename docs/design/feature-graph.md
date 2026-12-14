@@ -996,12 +996,12 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 
 - Depends on: `point-sets`, `splines-curves`, `matrix-transforms`
 - Used by: nothing
-- Files: `Tests/WorldFieldTests.Attach.cs`, `Tests/PointSetCompilationTests.EngineFollow.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineContentVerification.cs`, `Runtime/Integrations/Godot/Tests/engine_content_attach_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_content_spline_follow_smoke.gd`
+- Files: `Tests/WorldFieldTests.Attach.cs`, `Tests/PointSetCompilationTests.EngineFollow.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectSocketAttachTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineContentVerification.cs`, `Runtime/Integrations/Godot/Tests/engine_content_attach_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_content_spline_follow_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--engine-content` (smoke) |
-| Engine | Unreal | `Libera.Runtime.EngineContent.SocketAttach` (smoke), `Libera.Runtime.EngineContent.SplineFollow`, `Libera.Runtime.EngineContent.BlueprintCalls` |
+| Engine | Unreal | `Libera.Runtime.EngineContent.SocketAttach` (smoke), `Libera.Runtime.EngineContent.SocketAttachDirect`, `Libera.Runtime.EngineContent.SplineFollow`, `Libera.Runtime.EngineContent.BlueprintCalls` |
 | Engine | Godot | `engine_content_attach_smoke` (smoke), `engine_content_spline_follow_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEngineContentSplineFollowVerification.Run` |
 
@@ -1148,7 +1148,7 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 | --- | --- | --- |
 | Logic | .NET | `--ribbon` (smoke), `--cpu-particles` |
 | Native | ctest | `liberafx_ribbon_tests` (smoke), `liberafx_ribbon_loop_tests`, `liberafx_ribbon_profile_tests`, `liberafx_ribbon_topology_tests`, `liberafx_ribbon_adapter_tests`, `liberafx_ribbon_topology_draw_matrix_tests` |
-| Engine | Unreal | `Libera.Runtime.TopologyRibbon` (smoke) |
+| Engine | Unreal | `Libera.Runtime.TopologyRibbon` (smoke), `Libera.Runtime.ReferenceEffects` |
 | Engine | Godot | `topology_ribbon_smoke` (smoke), `ribbon_render_submission_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage` |
 
