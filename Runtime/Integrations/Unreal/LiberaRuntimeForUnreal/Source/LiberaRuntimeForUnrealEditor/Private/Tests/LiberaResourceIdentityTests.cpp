@@ -109,11 +109,18 @@ bool FLiberaResourceIdentityTest::RunTest(const FString&)
     auto statusRequest = requestFor(TEXT("resource_identity_project"), FString{});
     statusRequest->SetStringField(TEXT("operation"), TEXT("status"));
     auto projectStatus = send(statusRequest);
-    if (field(projectStatus, TEXT("projectState")) == TEXT("Unregistered") &&
-        FParse::Param(FCommandLine::Get(), TEXT("LiberaInitializeResourceProject")))
+    // -LiberaInitializeResourceProject is the caller's explicit decision for this dedicated verification project
+    // (the Unreal runner passes it with -LiberaResourceProject): register a new project, or keep the identity of a
+    // copied one. The adapter itself never picks a clone policy.
+    if (FParse::Param(FCommandLine::Get(), TEXT("LiberaInitializeResourceProject")))
     {
-        statusRequest->SetStringField(TEXT("operation"), TEXT("initialize"));
-        projectStatus = send(statusRequest);
+        const auto state = field(projectStatus, TEXT("projectState"));
+        if (state == TEXT("Unregistered") || state == TEXT("CloneDecisionRequired"))
+        {
+            statusRequest->SetStringField(TEXT("operation"),
+                state == TEXT("Unregistered") ? TEXT("initialize") : TEXT("keep"));
+            projectStatus = send(statusRequest);
+        }
     }
     const TSharedPtr<FJsonObject>* project = nullptr;
     auto projectId = FString{};

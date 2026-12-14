@@ -360,11 +360,11 @@ namespace
         }
         if (operation == TEXT("keep"))
         {
-            auto projectId = FString{};
-            if (!GConfig) return false;
-            GConfig->GetString(IdentitySection, IdentityKey, projectId, GGameIni);
+            // Keep the identity the status reports: the project's own identity file when it has one, the
+            // game config otherwise. Reading only the game config missed every identity saved by initialize.
             auto id = FGuid{};
-            if (!FGuid::ParseExact(projectId, EGuidFormats::DigitsWithHyphens, id) || !id.IsValid())
+            if (current.ProjectId.IsEmpty() ||
+                !FGuid::ParseExact(current.ProjectId, EGuidFormats::DigitsWithHyphens, id) || !id.IsValid())
             {
                 error = TEXT("There is no valid project identity to keep.");
                 return false;
