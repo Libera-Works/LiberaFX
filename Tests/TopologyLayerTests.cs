@@ -392,7 +392,7 @@ public static partial class TopologyLayerTests
         var draw = draws.EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
                 draw.GetProperty("maxAge").GetDouble() == 0.5 && draw.GetProperty("additive").GetBoolean() &&
-                draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("texture").GetString() == "builtin:white" &&
+                draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("material").GetString() == RibbonRendererCompiler.DefaultMaterial &&
                 draw.GetProperty("tailWidth").GetDouble() == 0 && draw.GetProperty("cameraFacing").GetBoolean(),
             "The GPU program carries the Trail and the draw's settings.");
         var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(1.5)));

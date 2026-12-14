@@ -104,7 +104,7 @@ auto scopeAssets(const std::vector<std::uint8_t>& render, const std::vector<std:
     }
     for (const auto& program : payload.programs) {
         for (const auto& resource : program.resources) list.add(EngineAssetKind::Texture, resource.path);
-        for (const auto& topology : program.topologyDraws) list.add(EngineAssetKind::Texture, topology.texture);
+        for (const auto& topology : program.topologyDraws) list.addMaterials(topology.materials, topology.textures);
         for (const auto& renderer : program.renderers) {
             list.addMaterials(renderer.materials, renderer.textures);
             if (renderer.model) list.addModel(*renderer.model);

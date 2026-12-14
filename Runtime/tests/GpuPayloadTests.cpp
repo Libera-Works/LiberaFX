@@ -118,7 +118,7 @@ auto delivery() -> std::string
         R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","extent":[1,2,3]}})";
     auto topology = R"([{"nodeId":")" + row1 + R"(","rule":"trail","trailPoints":8,"maxAge":1,"maxSegment":0,"tailWidth":0,)"
         R"("tailAlpha":1,"minDistance":0,"subdivisions":1,"center":[0,0,0],"width":0.1,"tint":[1,1,1,1],"cameraFacing":true,)"
-        R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"additive":false,"texture":"res://ribbon.png",)"
+        R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"additive":false,"material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)"
         R"("sizeScale":1,"radius":0,"maxNeighbors":0,"maxDistance":0,"metric":0,"falloff":0,"aggregate":0,"passes":0,)"
         R"("blendWeight":0,"includeSelf":false,"filterLength":0}])";
     return R"({"programSequence":1,"nodeId":")" + program1 + R"(","canonicalJson":"{}","metadata":)" + metadata +
@@ -272,7 +272,8 @@ void rules()
     require(renderer.bounds && renderer.bounds->mode == draw::BoundsMode::Fixed && renderer.bounds->extent[2] == 3);
     require(renderer.json.find("\"flowId\":\"render\"") != std::string::npos);
     require(program.topologyDraws.size() == 1 && program.topologyDraws[0].rule == TopologyRule::Trail &&
-        program.topologyDraws[0].trailPoints == 8 && program.topologyDraws[0].texture == "res://ribbon.png");
+        program.topologyDraws[0].trailPoints == 8 && program.topologyDraws[0].surface() &&
+        program.topologyDraws[0].materials.size() == 1 && program.topologyDraws[0].materials[0].path == "res://ribbon.tres");
     require(program.fieldSource && program.fieldSource->tags.size() == 1 && program.fieldSource->cell == 0.5);
     const auto& fluid = payload.fluids2D[0];
     require(fluid.material == "builtin:fluid-fire" && fluid.sizeScale == 50 && !fluid.automaticPlane && fluid.drawMatrix);
@@ -402,7 +403,19 @@ void rendererRules()
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"chain","trailPoints":8)"), "trail points");
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"custom","trailPoints":0)"), "Custom Topology");
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"spatial","trailPoints":0)"), "neighbour");
-    rejects(withPrograms(R"("texture":"res://ribbon.png")", R"("texture":"")"), "texture");
+    // #181: a GPU ribbon's look is its Material pin: no texture, exactly one engine material, or a procedural material.
+    rejects(withPrograms(R"("material":"builtin:engine-material",)", R"("texture":"res://ribbon.png","material":"builtin:engine-material",)"), "texture");
+    rejects(withPrograms(R"("materials":[{"slot":0,"path":"res://ribbon.tres"}])",
+        R"("materials":[{"slot":0,"path":"res://a.tres"},{"slot":1,"path":"res://b.tres"}])"), "engine material");
+    rejects(withPrograms(R"("material":"builtin:engine-material",)", R"("material":"builtin:procedural-material",)"), "procedural");
+    rejects(withPrograms(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)",
+        R"("material":"builtin:sprite",)"), "material");
+    {
+        auto plain = withPrograms(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)",
+            R"("material":"builtin:default-ribbon",)");
+        auto plainPayload = ScopePayload{};
+        require(read(plain, plainPayload) == Result::Ok && !plainPayload.programs[0].topologyDraws[0].surface());
+    }
     rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));
     rejects(withPrograms(R"("sizeScale":1,"radius")", R"("sizeScale":0,"radius")"));
 

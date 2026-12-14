@@ -471,14 +471,10 @@ public static class RibbonRendererCompiler
         return true;
     }
 
-    /// <summary>A GPU Ribbon Renderer with a material on its Material pin: not drawn by the GPU's fixed shader yet.</summary>
-    public static string GpuMaterialUnsupported(string name) =>
-        $"GPU Ribbon Renderer '{name}' draws with the GPU's fixed shader: leave its Material pin unconnected (materials on GPU ribbons are not supported yet).";
-
     /// <summary>
-    /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds and draws the
-    /// strips with its fixed shader: a white texture and Alpha / Additive blending. Width and Tint are
-    /// constants; materials and wired inputs are not supported there yet.
+    /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds the strips; with nothing on the
+    /// Material pin it draws them with its fixed shader (a white texture, Alpha / Additive blending), otherwise as a surface
+    /// with the pin's material (GpuProgramDelivery.WithRibbonMaterial, #181). Width and Tint are constants.
     /// </summary>
     public static Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
         IRenderResourceBindingContext? resources, double sizeScale)
@@ -492,11 +488,6 @@ public static class RibbonRendererCompiler
         var renderGraph = node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Gpu.GpuRenderGraph.CompileRibbon(node) : null;
         if (wired.Length != 0)
             throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values).");
-        // #181: the Material pin of a GPU Ribbon Renderer takes no material yet: its strips draw with the GPU's fixed
-        // shader (a white texture, Alpha / Additive blending, the Tint and the strip colour).
-        if (connections[node.Id].Any(edge => edge.TargetPortId == RendererInputs.MaterialPort))
-            throw new InvalidDataException(GpuMaterialUnsupported(node.Name));
-        const string texture = "builtin:white";
         var width = Number(Parameter(node, "width", definition), "width");
         var tint = Vector(Parameter(node, "tint", definition), 4, "tint");
         var uv = ReadUv(node, definition);
@@ -508,7 +499,7 @@ public static class RibbonRendererCompiler
             width, tint, !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean(), crossRibbon,
             Vector(Parameter(node, "up", definition), 3, "up"), uv.Mode, uv.GpuParams,
             // The CPU card has no Additive (CPU ribbons blend through their material); its GPU draw is Alpha.
-            definition.Parameters.Any(item => item.Id == "additive") && Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale)
+            definition.Parameters.Any(item => item.Id == "additive") && Parameter(node, "additive", definition).GetBoolean(), sizeScale)
         {
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,

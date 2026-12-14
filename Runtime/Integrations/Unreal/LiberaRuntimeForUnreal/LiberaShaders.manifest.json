@@ -1537,6 +1537,84 @@
       ]
     },
     {
+      "module": "gpu-topology-surface",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologySurface.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologySurfacePoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuTopologySurfaceSegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologySurfaceCounters",
+          "slot": -1
+        },
+        {
+          "name": "DrawArgs",
+          "engineName": "LiberaGpuTopologySurfaceDrawArgs",
+          "slot": -1
+        },
+        {
+          "name": "Vertices",
+          "engineName": "LiberaGpuTopologySurfaceVertices",
+          "slot": -1
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "LiberaGpuTopologySurfaceSimToHost",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LiberaGpuTopologySurfaceCamera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "LiberaGpuTopologySurfaceUp",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "LiberaGpuTopologySurfaceFacing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "LiberaGpuTopologySurfacePlanes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "LiberaGpuTopologySurfaceSubdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuTopologySurfaceSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "LiberaGpuTopologySurfaceWidthToHost",
+          "slot": -1
+        },
+        {
+          "name": "MaxVertices",
+          "engineName": "LiberaGpuTopologySurfaceMaxVertices",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology",
       "moduleVersion": 2,
       "profile": "compute",

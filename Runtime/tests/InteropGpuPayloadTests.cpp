@@ -128,7 +128,7 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             auto draw = LiberaGpuTopologyInfo{};
             draw.structSize = sizeof(draw);
             require(libera_gpu_payload_topology(handle, p, t, &draw) == LIBERA_OK && draw.subdivisions >= 1);
-            require(!text(handle, LIBERA_GPU_STRING_TOPOLOGY_TEXTURE, p, t, 0).empty());
+            require(!text(handle, LIBERA_GPU_STRING_TOPOLOGY_MATERIAL, p, t, 0).empty());
             require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET, p, t).empty() ==
                 ((draw.flags & LIBERA_GPU_TOPOLOGY_HAS_CUSTOM) == 0));
             require(values<float>(handle, LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS, p, t).size() == draw.customInputCount * 4u);

@@ -93,7 +93,7 @@ enum {
     LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11,     /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_MODEL_ASSET = 12,     /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_JSON = 13,            /* program, index = renderer: the binding object as JSON */
-    LIBERA_GPU_STRING_TOPOLOGY_TEXTURE = 14,         /* program, index = topology draw */
+    LIBERA_GPU_STRING_TOPOLOGY_MATERIAL = 14,        /* program, index = topology draw: builtin:default-ribbon, builtin:engine-material or builtin:procedural-material */
     LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT = 15,     /* program, index = topology draw */
     LIBERA_GPU_STRING_FIELD_SOURCE_TAG = 16,         /* program, part = tag */
     LIBERA_GPU_STRING_FLUID2D_MATERIAL = 17,         /* index = Fluid 2D */

@@ -1606,6 +1606,87 @@
       "bindings": []
     },
     {
+      "module": "gpu-topology-surface",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologySurface.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologySurface.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "DrawArgs",
+          "engineName": "_DrawArgs",
+          "slot": 3
+        },
+        {
+          "name": "Vertices",
+          "engineName": "_Vertices",
+          "slot": 4
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "pc.SimToHost",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "pc.Camera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "pc.Up",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "pc.Facing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "pc.Planes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "pc.Subdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "pc.WidthToHost",
+          "slot": -1
+        },
+        {
+          "name": "MaxVertices",
+          "engineName": "pc.MaxVertices",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology",
       "moduleVersion": 2,
       "profile": "compute",

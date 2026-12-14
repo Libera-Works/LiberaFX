@@ -752,11 +752,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
             : binding->model ? &binding->model->assetPath : &empty;
         break;
     }
-    case LIBERA_GPU_STRING_TOPOLOGY_TEXTURE:
+    case LIBERA_GPU_STRING_TOPOLOGY_MATERIAL:
     case LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT:
     {
         const auto* draw = topology(payload, owner, index);
-        if (draw) text = which == LIBERA_GPU_STRING_TOPOLOGY_TEXTURE ? &draw->texture : &draw->target.slot;
+        if (draw) text = which == LIBERA_GPU_STRING_TOPOLOGY_MATERIAL ? &draw->material : &draw->target.slot;
         break;
     }
     case LIBERA_GPU_STRING_FIELD_SOURCE_TAG: text = item && item->fieldSource ? tagOf(item->fieldSource->tags) : nullptr; break;

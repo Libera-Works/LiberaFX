@@ -178,7 +178,15 @@ struct TopologyDraw final {
     bool cameraFacing = true, crossRibbon = false, additive = false;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     bool publishOnly = false;
-    std::string texture; // "builtin:white" or an engine texture identity
+    // #181: the Material pin. "builtin:default-ribbon" draws with the fixed strip shader (white, Alpha / Additive);
+    // "builtin:engine-material" (exactly one material) and "builtin:procedural-material" (proceduralMaterial) draw the
+    // built strips as a surface with that material.
+    std::string material = "builtin:default-ribbon";
+    std::optional<Id> proceduralMaterial;
+    std::vector<draw::MaterialSlot> materials;
+    std::vector<draw::Texture> textures;
+    std::vector<draw::Input> inputs;
+    auto surface() const noexcept -> bool { return material != "builtin:default-ribbon"; }
     std::optional<CustomTopology> custom;     // rule Custom
     std::optional<RenderProgram> renderGraph; // the Ribbon renderer's own Render Graph; absent = the default graph
     std::optional<MatrixRows> drawMatrix;     // its own Draw Matrix rows, on top of the system's

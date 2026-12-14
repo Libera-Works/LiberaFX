@@ -1454,6 +1454,84 @@
       ]
     },
     {
+      "module": "gpu-topology-surface",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuTopologySurface.compute",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "DrawArgs",
+          "engineName": "_DrawArgs",
+          "slot": -1
+        },
+        {
+          "name": "Vertices",
+          "engineName": "_Vertices",
+          "slot": -1
+        },
+        {
+          "name": "SimToHost",
+          "engineName": "_SimToHost",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "_Camera",
+          "slot": -1
+        },
+        {
+          "name": "Up",
+          "engineName": "_Up",
+          "slot": -1
+        },
+        {
+          "name": "Facing",
+          "engineName": "_Facing",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "_Planes",
+          "slot": -1
+        },
+        {
+          "name": "Subdivisions",
+          "engineName": "_Subdivisions",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "_SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "WidthToHost",
+          "engineName": "_WidthToHost",
+          "slot": -1
+        },
+        {
+          "name": "MaxVertices",
+          "engineName": "_MaxVertices",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-topology",
       "moduleVersion": 2,
       "profile": "compute",

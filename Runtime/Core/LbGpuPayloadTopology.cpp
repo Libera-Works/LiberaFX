@@ -81,9 +81,19 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         !whole("uvMode", 4, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
         return reader.fail(where, "invalid ribbon settings");
     if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
-    draw.texture = std::string(entry["texture"].string());
-    if (!identity(draw.texture) || draw.texture.find_first_not_of(" \t\r\n") == std::string::npos)
-        return reader.fail(where + ".texture", "expected builtin:white or an engine texture");
+    if (entry.has("texture")) return reader.fail(where + ".texture", "a ribbon takes its texture through its material");
+    draw.material = std::string(entry["material"].string());
+    if (!entry["material"].isString()) return reader.fail(where + ".material", "expected a material");
+    if (!reader.optionalId(entry["proceduralMaterial"], where + ".proceduralMaterial", draw.proceduralMaterial) ||
+        !reader.resources(entry, where, draw.materials, draw.textures, draw.inputs))
+        return false;
+    const auto knownMaterial = (draw.material == "builtin:default-ribbon" && !draw.proceduralMaterial && draw.materials.empty()) ||
+        (draw.material == "builtin:procedural-material" && draw.proceduralMaterial && draw.materials.empty()) ||
+        (draw.material == "builtin:engine-material" && !draw.proceduralMaterial && draw.materials.size() == 1 &&
+            draw.materials[0].slot == 0);
+    if (!knownMaterial)
+        return reader.fail(where + ".material", "a GPU ribbon draws builtin:default-ribbon, a procedural material "
+            "(proceduralMaterial) or exactly one engine material");
     const auto trailPoints = number("trailPoints");
     if (draw.rule == TopologyRule::Trail)
     {

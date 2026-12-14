@@ -50,8 +50,22 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
 public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
     double TailWidth, double TailAlpha, double MinDistance, int Subdivisions, double[] Center,
     double Width, double[] Tint, bool CameraFacing, bool CrossRibbon, double[] Up, int UvMode, double[] UvParams,
-    bool Additive, string Texture, double SizeScale)
+    bool Additive, double SizeScale)
 {
+    /// <summary>
+    /// #181: the look on the card's Material pin. "builtin:default-ribbon" (nothing wired) draws with the fixed strip shader
+    /// (a white texture, Alpha / Additive); "builtin:engine-material" (one Engine Material: Materials, Textures, Inputs)
+    /// and "builtin:procedural-material" (ProceduralMaterial) draw the built strips as a surface with that material.
+    /// </summary>
+    public string Material { get; init; } = RibbonRendererCompiler.DefaultMaterial;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ProceduralMaterial { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<object>? Materials { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<object>? Textures { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<object>? Inputs { get; init; }
     // Neighbour rules (spatial, shortestPath, propagation) and the Filter length; zero elsewhere.
     // Passes: Propagation's passes, or Shortest Path's relaxation passes per step on the GPU.
     public double Radius { get; init; }
@@ -511,7 +525,9 @@ public static class GpuProgramDeliveryService
                     ?? new GpuRendererSettings().SizeScale;
                 delivery = delivery with
                 {
-                    TopologyDraws = draws.Select(draw => RibbonRendererCompiler.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale)).ToArray()
+                    TopologyDraws = draws.Select(draw => WithRibbonMaterial(
+                        RibbonRendererCompiler.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale),
+                        draw, flatNodes, flatIncoming, resources)).ToArray()
                 };
             }
             if (GpuFieldReadback.Tags(node) is { Count: > 0 } fieldTags)
@@ -594,6 +610,31 @@ public static class GpuProgramDeliveryService
     }
 
     private sealed record GpuDrawMaterialData(object[] Materials, object[] Textures, object[] Inputs);
+
+    /// <summary>
+    /// #181: a GPU Ribbon Renderer's Material pin (lifted onto the card's material port): nothing (the fixed strip shader),
+    /// one Engine Material or a Procedural Material.
+    /// </summary>
+    private static GpuTopologyDraw WithRibbonMaterial(GpuTopologyDraw draw, GraphNodeSnapshot card,
+        IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes, ILookup<Guid, GraphConnectionSnapshot> flatIncoming,
+        IRenderResourceBindingContext? resources)
+    {
+        var edge = flatIncoming[card.Id].SingleOrDefault(item => item.TargetPortId == RendererInputs.MaterialPort);
+        if (edge is null || !flatNodes.TryGetValue(edge.SourceNodeId, out var source)) return draw;
+        if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
+            return draw with { Material = SpriteMaterial.Procedural, ProceduralMaterial = source.Id };
+        if (GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial")
+            throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}': its Material pin takes an Engine or a Procedural Material.");
+        var material = ReadMaterialBindings(source, resources, flatNodes, flatIncoming);
+        if (material is null || material.Materials.Length != 1)
+            throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}' draws one surface: its Engine Material needs exactly one material.");
+        return draw with
+        {
+            Material = SpriteMaterial.Engine, Materials = material.Materials,
+            Textures = material.Textures.Length > 0 ? material.Textures : null,
+            Inputs = material.Inputs.Length > 0 ? material.Inputs : null
+        };
+    }
 
     // A GPU model's Material pin (an Engine Material) replaces the model's own slots and textures and adds its
     // inputs, graph-driven ones included, as a CPU model's does: every engine reads one model payload.

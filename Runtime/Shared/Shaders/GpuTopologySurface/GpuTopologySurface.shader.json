@@ -1,0 +1,47 @@
+{
+  // #181: a GPU Ribbon Renderer with a material on its Material pin. Expands what GpuTopology built into triangles in the
+  // GPU metaball surface's vertex layout (position, normal, colour, uv), so each engine draws them with that material
+  // through its metaball surface path. GpuTopologyDraw draws ribbons without a material.
+  "schemaVersion": 1,
+  "id": "gpu-topology-surface",
+  "version": 1,
+  "prefix": "LiberaGpuTopologySurface",
+  "source": "GpuTopologySurface.lsl",
+  "imports": [ "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
+  "resources": [
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "Segments", "kind": "buffer", "type": "uint" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" },
+    // 4 uints: DrawInstancedIndirect args (vertexCount, 1, 0, 0), whole quads up to MaxVertices.
+    { "name": "DrawArgs", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Vertices", "kind": "rwBuffer", "type": "LiberaTopologySurfaceVertex" }
+  ],
+  "constants": [
+    // Topology space (effect world, #92) to the surface's host space (column vectors), as GpuTopologyDraw's SimToHost.
+    { "name": "SimToHost", "type": "float4x4" },
+    // xyz camera in the surface's host space with w = 1 (perspective); orthographic cameras pass the unit direction
+    // toward the viewer with w = 0.
+    { "name": "Camera", "type": "float4" },
+    // xyz fixed up in effect world (Facing 0).
+    { "name": "Up", "type": "float4" },
+    { "name": "Facing", "type": "uint" },
+    { "name": "Planes", "type": "uint" },
+    { "name": "Subdivisions", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" },
+    { "name": "WidthToHost", "type": "float" },
+    // Vertices capacity; hosts pass a multiple of 6 (whole quads).
+    { "name": "MaxVertices", "type": "uint" }
+  ],
+  "kernels": [
+    { "name": "Expand", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologySurface.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologySurface.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologySurface.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologySurface" }
+      }
+    }
+  }
+}
