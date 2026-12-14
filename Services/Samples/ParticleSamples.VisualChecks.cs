@@ -1,5 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Services.Samples;
 
@@ -8,6 +9,11 @@ public static partial class ParticleSamples
     /// <summary>The decal's and the marker's turn about Y (degrees) in <see cref="DecalSoftVisualCheck"/>.</summary>
     public const double VisualCheckTurn = 30;
     public const string VisualCheckSoftName = "Soft sprite", VisualCheckHardName = "Hard sprite";
+    /// <summary>#219 the built-in sprite material's twins and its camera-fade sprite (effect z = +6).</summary>
+    public const string VisualCheckBuiltInSoftName = "Built-in soft sprite", VisualCheckBuiltInHardName = "Built-in hard sprite",
+        VisualCheckBuiltInFadeName = "Built-in camera fade sprite";
+    /// <summary>#219 the built-in camera-fade sprite's fade length (m, start 0).</summary>
+    public const double VisualCheckCameraFadeLength = 20;
 
     /// <summary>
     /// #175 box 7 visual check (test fixture, not a bundled sample). Engine tests put it on a ground plane (y = 0) and
@@ -20,6 +26,9 @@ public static partial class ParticleSamples
     /// <item>Side view: two sprites 2 m across, centred 0.4 m above the ground so they cut it, at z = −6 (outside the top-down view) and x = −1.5 (Depth Fade
     /// 0.6 m: soft) and x = +1.5 (Depth Fade 0.0001 m: hard), same texture. Near the ground the soft one is fainter
     /// than the hard one; 0.8 m up they match.</item>
+    /// <item>#219 the same with the built-in sprite material (no Material connected) at z = +6, viewed from the other
+    /// side: x = −1.5 with Soft distance 0.6 m, x = +1.5 with both fades off, and x = +4.5 with Camera fade start 0 and
+    /// length 20 m (about 8 m from the camera: some 0.4 of the hard one's lift everywhere).</item>
     /// </list>
     /// </summary>
     public static GraphSnapshot DecalSoftVisualCheck()
@@ -50,23 +59,30 @@ public static partial class ParticleSamples
             root.Add("Transform", "Marker placement", ("position", "vector3", new[] { 2.5, .03, 0 }), ("rotation", "vector3", turn)));
         // The twin sprites.
         var texture = root.Add("ProceduralTexture", "Sprite texture");
-        AddStillSprite(root, VisualCheckSoftName, -1.5, texture, SoftSmokeMaterial);
-        AddStillSprite(root, VisualCheckHardName, 1.5, texture, SoftSmokeMaterial with
+        AddStillSprite(root, VisualCheckSoftName, -1.5, -6, texture, SoftSmokeMaterial);
+        AddStillSprite(root, VisualCheckHardName, 1.5, -6, texture, SoftSmokeMaterial with
         {
             Operations = SoftSmokeMaterial.Operations.Select(operation => operation.Kind == ProceduralResourceSchema.DepthFadeKind
                 ? operation with { Values = [.0001f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } : operation).ToArray()
         });
+        // #219 the built-in sprite material's settings.
+        AddStillSprite(root, VisualCheckBuiltInSoftName, -1.5, 6, null, null, (SpriteSoftParticles.DistanceId, .6));
+        AddStillSprite(root, VisualCheckBuiltInHardName, 1.5, 6, null, null);
+        AddStillSprite(root, VisualCheckBuiltInFadeName, 4.5, 6, null, null,
+            (SpriteSoftParticles.FadeStartId, 0), (SpriteSoftParticles.FadeLengthId, VisualCheckCameraFadeLength));
         return root.Graph;
     }
 
-    // One CPU particle that stays at (x, 0.4, −6): size 2 m, white, alpha blended, with the given material recipe.
-    private static void AddStillSprite(Builder root, string name, double x, Guid texture, ProceduralRecipe recipe)
+    // One CPU particle that stays at (x, 0.4, z): size 2 m, white, alpha blended, with the given material recipe (null:
+    // the built-in sprite material, with the given renderer settings).
+    private static void AddStillSprite(Builder root, string name, double x, double z, Guid? texture, ProceduralRecipe? recipe,
+        params (string Id, double Value)[] settings)
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
-        spawn.Wire(spawn.Add("FloatX3", "Position", ("value", "vector3", new[] { x, .4, -6 })), output, "position");
+        spawn.Wire(spawn.Add("FloatX3", "Position", ("value", "vector3", new[] { x, .4, z })), output, "position");
         spawn.Wire(spawn.Add("Float", "Life", ("value", "float", 1000d)), output, "life");
         spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { 2d, 2d })), output, "size");
         spawn.Wire(spawn.Add("Color", "Colour", ("value", "color", new[] { 1d, 1, 1, 1 })), output, "color");
@@ -80,13 +96,19 @@ public static partial class ParticleSamples
         particle.AddChild("ParticleEmission", "Emission", ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!);
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
-        var material = particle.Add("CpuParticleInputMaterial", "Material");
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", RenderGraphSchema.CreateDefault(sprite.Kind));
+        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", RenderGraphSchema.CreateDefault(sprite.Kind),
+            settings.Select(setting => (setting.Id, "float", (object)setting.Value)).ToArray());
+        if (recipe is null)
+        {
+            root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 1));
+            return;
+        }
+        var material = particle.Add("CpuParticleInputMaterial", "Material");
         particle.Wire(material, draw, "material", "value");
         var node = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 1));
         var procedural = ProceduralNode(root, "ProceduralMaterial", name + " material", recipe);
-        root.Wire(texture, procedural, "texture0", "value");
+        root.Wire(texture!.Value, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
     }
 }

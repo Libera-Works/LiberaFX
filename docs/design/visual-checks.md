@@ -26,6 +26,19 @@ is written.
   - at 3 cm above the ground, soft < 0.6 × hard;
   - at 0.8 m, soft > 0.8 × hard.
 
+## Built-in sprite material (#219, side capture from the other side)
+
+- At effect z = +6, seen from (0, 1.2, −2) towards (0, 0.4, 6), with no Material connected:
+  - built-in soft: Soft distance 0.6 m, x = −1.5;
+  - built-in hard: both fades off, x = +1.5;
+  - camera fade: Camera fade start 0, length 20 m, x = +4.5 (about 9 m from the camera).
+- Requirements: the soft / hard ones as above; at 0.8 m the camera-fade one is between 0.1 and 0.85 of the hard one.
+
+| Engine | Built-in soft | Camera fade |
+| --- | --- | --- |
+| Godot (mobile, forward_plus) | Pass: soft 0.18 against hard 0.42 near the ground; 1.00 = 1.00 at 0.8 m | Pass: 0.71 of the hard one (sRGB capture) |
+| Unreal Engine 5.9 (D3D12) | Pass: soft 0.230 against hard 0.628; 0.601 = 0.601 at 0.8 m (regenerated `M_LiberaSprite_*`, second run from the saved assets too) | Pass: 0.277 against 0.601 (0.46, linear HDR) |
+
 ## Results (2026-12-15)
 
 | Engine | Decal | Soft particles |

@@ -5,6 +5,9 @@ extends SceneTree
 # The bone is raised 2 m before play; the player supplies the reference pose, the skin and the pose before every
 # advance, and every GPU particle spawns on the raised box. A blend shape "Lift" (+1 m, at full value) moves the
 # points before skinning, so the box ends up 3 m up. Copy gpu-skeletal-mesh-godot.lfxp next to this script.
+# #210 bone groups, as Unity's LiberaPointSetSkeletalMeshVerification: gpu-skeletal-bones-godot.lfxp is the same effect
+# weighted by the bone "Hand_L" (a mask at 0.5) on a second box whose +x half is skinned to "Hand_L" and the rest to
+# "Root" (both at rest): no particle comes from the -x face, some from the +x face.
 # Needs a real RenderingDevice (not headless).
 
 const IDENTITY = "res://skeletal_test.tres"
@@ -92,8 +95,74 @@ func run() -> void:
 	if not check(alive == 64 and raised == 64, "Every GPU particle spawns on the posed (raised) and morphed (lifted) box"):
 		return
 	player.stop()
+	if not await bone_groups():
+		return
 	print("PASS: Godot Skeletal Mesh Point Sets match Unreal")
 	quit(0)
+
+
+# #210: Point Set Weight by the bone group "Hand_L" on a two-bone box.
+func bone_groups() -> bool:
+	var bytes := FileAccess.get_file_as_bytes("res://gpu-skeletal-bones-godot.lfxp")
+	if not check(not bytes.is_empty(), "Bone group fixture exists"):
+		return false
+	bytes[28] = 0
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var skeleton := Skeleton3D.new()
+	skeleton.add_bone("Root")
+	skeleton.add_bone("Hand_L")
+	holder.add_child(skeleton)
+	var arrays := BoxMesh.new().get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for vertex in vertices:
+		bones.append_array([1 if vertex.x > 0.0 else 0, 0, 0, 0])
+		weights.append_array([1.0, 0.0, 0.0, 0.0])
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var skin := Skin.new()
+	skin.add_bind(0, Transform3D.IDENTITY)
+	skin.add_bind(1, Transform3D.IDENTITY)
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.skin = skin
+	skeleton.add_child(instance)
+	instance.skeleton = instance.get_path_to(skeleton)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	if not check(player.set_mesh_binding(IDENTITY, mesh) == 0, "Bind the two-bone mesh"):
+		return false
+	if not check(player.play_package(bytes) == 0, "Play bone groups: " + player.get_gpu_error()):
+		return false
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 500:
+		await process_frame
+	var read: Dictionary = player.call("_test_read_gpu_particles", 0)
+	if not check(read.get("result", -1) == 0, "Bone group GPU readback: " + str(read.get("error", ""))):
+		return false
+	var state: PackedFloat32Array = read["state"]
+	var state_bytes := state.to_byte_array()
+	var alive := 0
+	var left_face := 0
+	var right_face := 0
+	for index in int(read["capacity"]):
+		if state_bytes.decode_u32(index * 80 + 68) == 0:
+			continue
+		alive += 1
+		var x := state[index * 20]
+		if absf(x + 0.5) < 1e-3:
+			left_face += 1
+		if absf(x - 0.5) < 1e-3:
+			right_face += 1
+	print("OBS: bone group alive ", alive, ", -x face ", left_face, ", +x face ", right_face)
+	if not check(alive == 64 and left_face == 0 and right_face > 0, "The bone group Hand_L never emits from the Root face"):
+		return false
+	player.stop()
+	return true
 
 
 func check(condition: bool, label: String) -> bool:

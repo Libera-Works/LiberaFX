@@ -80,7 +80,8 @@ namespace LiberaFx.Unity
             {
                 sizeScale = (float)renderer.sizeScale;
                 spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, 0), false,
-                    proceduralMaterial, materials, textures, inputs, "GPU Renderer " + nodeId);
+                    proceduralMaterial, materials, textures, inputs, "GPU Renderer " + nodeId,
+                    new Vector3((float)renderer.softDistance, (float)renderer.cameraFadeStart, (float)renderer.cameraFadeLength));
                 if ((renderer.flags & NativeDescriptions.RendererHasSpriteAnimation) != 0)
                 {
                     spriteAnimation = new ParticleSpriteAnimation

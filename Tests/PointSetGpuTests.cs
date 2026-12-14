@@ -316,10 +316,11 @@ internal static class PointSetGpuTests
         foreach (var (engine, identity) in SkeletalIdentities)
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-mesh-{engine}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineMesh(graph, identity, true))));
-        // Bone groups: the Unity skeletal effect weighted by the bone "Hand_L" (a mask at 0.5).
-        File.WriteAllBytes(Path.Combine(directory, "gpu-skeletal-bones-unity.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-            PointSetCompilationTests.Weighted(EngineMesh(graph, SkeletalIdentities.Single(item => item.Engine == "unity").Identity, true),
-                "Bones", "x", .5, .5, "Hand_L"))));
+        // Bone groups: the Unity and Godot (#210) skeletal effects weighted by the bone "Hand_L" (a mask at 0.5).
+        foreach (var engine in new[] { "unity", "godot" })
+            File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-bones-{engine}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                PointSetCompilationTests.Weighted(EngineMesh(graph, SkeletalIdentities.Single(item => item.Engine == engine).Identity, true),
+                    "Bones", "x", .5, .5, "Hand_L"))));
         Console.WriteLine("Point Set GPU fixture written to " + directory);
     }
 

@@ -83,6 +83,7 @@ namespace LiberaFx.Unity
         public uint materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
         public uint sortMode, reserved; // #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first
         public double decalMaxAngle; // #175 Decal: degrees, 180 = every surface
+        public double softDistance, cameraFadeStart, cameraFadeLength; // #219 built-in sprite fades, metres
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -213,6 +214,7 @@ namespace LiberaFx.Unity
         public fixed byte drawMatrixRows[64];
         public fixed byte proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
         public double decalMaxAngle; // #171 Decal: degrees, 180 = every surface
+        public double softDistance, cameraFadeStart, cameraFadeLength; // #219 built-in sprite fades, metres
 
         internal byte[] NodeIdBytes() { fixed (byte* id = nodeId) return NativeDescriptions.Bytes(id); }
     }
@@ -402,10 +404,10 @@ namespace LiberaFx.Unity
         {
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(64);
-            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(256);
+            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(280);
             Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
-            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(304);
+            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(328);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
             layoutChecked = true;
         }

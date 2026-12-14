@@ -93,7 +93,7 @@ title: Niagara から移る
 | Camera Offset | ✓ あり | Render Graph の **Camera Offset** 標準モジュール。 |
 | Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Distortion / custom render targets | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
-| Soft particles / depth fade (material) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。組み込みのスプライトのマテリアルにはまだフェードの設定がない（#169）。 |
+| Soft particles / depth fade (material) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Fixed bounds | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
 
 ### イベントと制御
@@ -117,7 +117,6 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * Effect Graph だけではできない。グリッドのシミュレーションは [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) と World Field（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
 * Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。
-* 組み込みのスプライトのマテリアルには、ソフトパーティクルとカメラのフェードの設定がまだない（#169）。[Procedural Material](procedural-resources.md#soft-particles) の **深度フェード** / **カメラフェード** を使う。
 * GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 

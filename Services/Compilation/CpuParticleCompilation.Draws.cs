@@ -195,6 +195,7 @@ public static partial class CpuParticleCompilation
                 inputs.Length > 0 ? inputs : null)
             {
                 FrameBlend = frameBlend,
+                SoftParticles = SpriteSoftParticles.Resolve(draw.Parameters, path, draw.Name),
                 RendererId = draw.Id,
                 Target = RenderTargets.Resolve(draw),
                 Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -373,6 +374,8 @@ public static partial class CpuParticleCompilation
     {
         /// <summary>Crossfade between frames (the flipbook blend channel follows the fractional frame).</summary>
         [JsonPropertyName("frameBlend"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool FrameBlend { get; init; }
+        /// <summary>#219 the built-in sprite material's soft particles and camera fade; null = off.</summary>
+        [JsonPropertyName("softParticles"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SoftParticlesPayload? SoftParticles { get; init; }
         /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>

@@ -88,6 +88,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     uint8_t drawMatrixRows[4][16];
     uint8_t proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
     double decalMaxAngle; /* #171 Decal: surfaces tilted further (degrees) from the box's Y Axis get no decal; 180 = all */
+    /* #219 Sprite with the built-in default material: soft particle distance, camera fade start and length (metres;
+       0 distance / length = that fade off). */
+    double softDistance, cameraFadeStart, cameraFadeLength;
 } LiberaDrawInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInput {

@@ -10,14 +10,19 @@
 #if WITH_EDITOR
 #include "HAL/FileManager.h"
 #include "Materials/MaterialExpressionAppendVector.h"
+#include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionDistance.h"
 #include "Materials/MaterialExpressionFunctionInput.h"
 #include "Materials/MaterialExpressionFunctionOutput.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
@@ -25,6 +30,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UObject/SavePackage.h"
@@ -122,6 +128,45 @@ struct FGraph
         node->A.Connect(0, a);
         node->B.Connect(0, b);
         return node;
+    }
+    UMaterialExpression* Scalar(const TCHAR* name, float value)
+    {
+        auto* node = Add<UMaterialExpressionScalarParameter>();
+        node->ParameterName = FName(name);
+        node->DefaultValue = value;
+        return node;
+    }
+    // #219 soft particles and camera fade of the built-in sprite material (soft-particles.md): what its alpha is
+    // multiplied by. Scalar parameters SoftDistance, CameraFadeStart and CameraFadeLength are metres (0 = that fade
+    // off, the default); MetresPerUnit is 1 / the effect's units per metre (#162), as on the procedural masters.
+    UMaterialExpression* SoftFade()
+    {
+        auto* fade = Add<UMaterialExpressionCustom>();
+        fade->Inputs.Reset();
+        fade->OutputType = CMOT_Float1;
+        fade->Description = TEXT("LiberaSoftFade");
+        const auto input = [&](const TCHAR* name, UMaterialExpression* value)
+        {
+            auto entry = FCustomInput{};
+            entry.InputName = FName(name);
+            entry.Input.Connect(0, value);
+            fade->Inputs.Add(entry);
+        };
+        auto* distance = Add<UMaterialExpressionDistance>();
+        distance->A.Connect(0, Add<UMaterialExpressionWorldPosition>());
+        distance->B.Connect(0, Add<UMaterialExpressionCameraPositionWS>());
+        input(TEXT("SceneDepth"), Add<UMaterialExpressionSceneDepth>());
+        input(TEXT("PixelDepth"), Add<UMaterialExpressionPixelDepth>());
+        input(TEXT("CameraDistance"), distance);
+        input(TEXT("MetresPerUnit"), Scalar(TEXT("MetresPerUnit"), 0.01f));
+        input(TEXT("SoftDistance"), Scalar(TEXT("SoftDistance"), 0));
+        input(TEXT("CameraFadeStart"), Scalar(TEXT("CameraFadeStart"), 0));
+        input(TEXT("CameraFadeLength"), Scalar(TEXT("CameraFadeLength"), 0));
+        fade->Code = TEXT("float fade=1.0;"
+            "if(SoftDistance>0.0)fade*=saturate(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit/SoftDistance);"
+            "if(CameraFadeLength>0.0)fade*=saturate((CameraDistance*MetresPerUnit-CameraFadeStart)/CameraFadeLength);"
+            "return fade;");
+        return fade;
     }
     void Output(const TCHAR* name, UMaterialExpression* value, int32 order)
     {
@@ -338,7 +383,7 @@ UMaterialInterface* Default(bool additive, FString& error)
         texel->A.Connect(0, play);
         texel->B.Connect(0, tint);
         auto* rgb = graph.Mask(texel, true, true, true, false);
-        auto* alpha = graph.Mask(texel, false, false, false, true);
+        auto* alpha = graph.Multiply(graph.Mask(texel, false, false, false, true), graph.SoftFade());
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, additive ? graph.Multiply(rgb, alpha) : rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);

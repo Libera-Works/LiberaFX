@@ -359,6 +359,43 @@ void decalRules()
     std::puts("decal rules: ok");
 }
 
+// #219 a sprite's softParticles: the built-in default material only, metres in range; checked before its Render Graph.
+void softParticleRules()
+{
+    auto sprite = [](const char* material, const std::string& soft) {
+        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{") +
+            "\"nodeId\":\"" + id1 + "\",\"material\":\"" + material + "\",\"renderGraph\":\"\"" +
+            (soft.empty() ? "" : ",\"softParticles\":" + soft) + "}]}";
+    };
+    auto failsWith = [](const std::string& json, const char* text) {
+        auto description = RenderDescription{};
+        auto error = DescribeError{};
+        require(describe(json, description, &error) != Result::Ok);
+        if (error.message.find(text) == std::string::npos)
+        {
+            std::fprintf(stderr, "expected '%s', got '%s'\n", text, error.message.c_str());
+            std::abort();
+        }
+    };
+    const auto alpha = "builtin:default-sprite-alpha";
+    failsWith(sprite(alpha, R"({"distance":0.5,"cameraFadeStart":1,"cameraFadeLength":2})"), "Render Graph");
+    failsWith(sprite("builtin:default-sprite-additive", R"({"distance":0,"cameraFadeStart":0,"cameraFadeLength":3})"), "Render Graph");
+    failsWith(sprite(alpha, R"({"distance":-1,"cameraFadeStart":0,"cameraFadeLength":0})"), "softParticles");
+    failsWith(sprite(alpha, R"({"distance":101,"cameraFadeStart":0,"cameraFadeLength":0})"), "softParticles");
+    failsWith(sprite(alpha, R"({"distance":1,"cameraFadeStart":10001,"cameraFadeLength":0})"), "softParticles");
+    failsWith(sprite(alpha, R"({"distance":1,"cameraFadeLength":1})"), "softParticles"); // every field required
+    failsWith(sprite(alpha, "1"), "softParticles");
+    failsWith(sprite("builtin:procedural-material", R"({"distance":1,"cameraFadeStart":0,"cameraFadeLength":0})"),
+        "built-in default material");
+    failsWith(sprite("builtin:engine-material", R"({"distance":1,"cameraFadeStart":0,"cameraFadeLength":0})"),
+        "built-in default material");
+    auto soft = SoftParticles{};
+    require(!soft.enabled() && soft.valid());
+    soft.fadeLength = 1;
+    require(soft.enabled());
+    std::puts("soft particle rules: ok");
+}
+
 auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 {
     auto file = std::ifstream(path, std::ios::binary);
@@ -409,6 +446,7 @@ int main(int argc, char** argv)
     materialPin();
     procedural();
     decalRules();
+    softParticleRules();
     if (argc >= 2) corpus(argv[1]);
     return 0;
 }

@@ -284,11 +284,24 @@ auto common(Reader& reader, const json::Value& item, const std::string& path, Dr
 auto sprite(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Sprite;
-    if (!common(reader, item, path, draw) || !reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) ||
-        !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
-        return false;
+    if (!common(reader, item, path, draw)) return false;
     draw.material = std::string(item["material"].string());
     if (draw.material.empty()) return reader.fail(path, "a sprite names its material");
+    const auto& soft = item["softParticles"];
+    if (!soft.isNull())
+    {
+        // #219: only the built-in default sprite material fades; the compiler writes it for no other.
+        if (!soft.isObject() || !reader.finite(soft["distance"], draw.soft.distance) ||
+            !reader.finite(soft["cameraFadeStart"], draw.soft.fadeStart) ||
+            !reader.finite(soft["cameraFadeLength"], draw.soft.fadeLength) || !draw.soft.valid())
+            return reader.fail(path + ".softParticles",
+                "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
+        if (draw.material != "builtin:default-sprite-alpha" && draw.material != "builtin:default-sprite-additive")
+            return reader.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
+    }
+    if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) ||
+        !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
+        return false;
     const auto blend = item["blendMode"].string();
     if (blend == "Additive") draw.blend = Blend::Additive;
     else if (blend == "Alpha") draw.blend = Blend::Alpha;

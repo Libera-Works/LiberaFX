@@ -198,6 +198,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t reserved;
     /* #175 Decal: surfaces tilted further (degrees) from the box's Y Axis get no decal; 180 = all. */
     double decalMaxAngle;
+    /* #219 Sprite with the built-in default material: soft particle distance, camera fade start and length (metres). */
+    double softDistance, cameraFadeStart, cameraFadeLength;
 } LiberaGpuRendererInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {

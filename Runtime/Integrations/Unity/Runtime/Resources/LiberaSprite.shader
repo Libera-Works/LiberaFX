@@ -11,6 +11,8 @@ Shader "Libera/Sprite"
         [HideInInspector] _OperationCount ("Pixel operation count", Integer) = 0
         [HideInInspector] _OutputRegister ("Pixel output register", Integer) = 0
         [HideInInspector] _Emission ("Emission", Float) = 1
+        [HideInInspector] _LiberaSoftDistance ("Soft distance (m)", Float) = 0
+        [HideInInspector] _LiberaCameraFade ("Camera fade start, length (m)", Vector) = (0, 0, 0, 0)
         [HideInInspector] _BlendOp ("Blend Operation", Float) = 0
         [HideInInspector] _SrcBlend ("Source Blend", Float) = 5
         [HideInInspector] _DstBlend ("Destination Blend", Float) = 10

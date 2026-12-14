@@ -45,7 +45,10 @@
         ]
       }
     },
-    { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" }
+    { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" },
+    { "id": "softDistance", "name": "Soft distance (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.SoftDistance" },
+    { "id": "cameraFadeStart", "name": "Camera fade start (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeStart" },
+    { "id": "cameraFadeLength", "name": "Camera fade length (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeLength" }
   ],
   "renderGraph": {
     "outputs": [

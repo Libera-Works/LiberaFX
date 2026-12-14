@@ -79,14 +79,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     const auto procedural = description.proceduralMaterial
         ? Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower() : FString{};
     return ReadSpriteMaterialChoice(Text(description.material), procedural, description.materials, description.textures,
-        description.inputs, draw);
+        description.inputs, description.soft, draw);
 }
 
 // The material a sprite quad draws with (CPU and GPU sprites): the procedural sprite master, an Engine
 // Material with its textures and inputs, or the built-in default sprite material of the blend mode.
 bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
     const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
-    const std::vector<liberafx::draw::Input>& inputs, FCpuParticleDraw& draw)
+    const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft, FCpuParticleDraw& draw)
 {
     auto error = FString{};
     if (material == TEXT("builtin:procedural-material"))
@@ -114,6 +114,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString&
         if (!resolved) return Fail(error);
         draw.Material.Reset(resolved);
         draw.bDefaultSprite = true;
+        draw.Soft = soft;
     }
     draw.Mesh.Reset(LiberaSpriteMaterials::Quad(error));
     if (!draw.Mesh.IsValid()) return Fail(error);
@@ -125,6 +126,16 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial
     auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
     if (!material) return nullptr;
     if (system.bDefaultSprite) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture(true));
+    if (system.bDefaultSprite && system.Soft.enabled())
+    {
+        // #219 (soft-particles.md): metres on the shipped M_LiberaSprite_* masters; a host binding of the built-in
+        // identity without these parameters ignores them.
+        const auto units = Owner.EffectCoordinateBasis().unitsPerMetre;
+        material->SetScalarParameterValue(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
+        material->SetScalarParameterValue(TEXT("SoftDistance"), static_cast<float>(system.Soft.distance));
+        material->SetScalarParameterValue(TEXT("CameraFadeStart"), static_cast<float>(system.Soft.fadeStart));
+        material->SetScalarParameterValue(TEXT("CameraFadeLength"), static_cast<float>(system.Soft.fadeLength));
+    }
     for (const auto& texture : system.SpriteMaterial.Textures)
         material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
     for (const auto& input : system.SpriteMaterial.Inputs)

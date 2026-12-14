@@ -7,6 +7,8 @@ extends SceneTree
 #   is long and narrow like it.
 # - Side view: twin sprites cutting the ground, one with Depth Fade (soft) and one without (hard). Near the ground
 #   the soft one is fainter than the hard one; higher up they match.
+# - #219 the same with the built-in sprite material (Soft distance 0.6 m against off) at effect z = +6, seen from the
+#   other side, and a built-in sprite with Camera fade (start 0, length 20 m) about 9 m away: fainter everywhere.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures <dir>; copy visual-check.lfxp next to this script.
 
 const TOLERANCE_DEGREES := 8.0
@@ -78,6 +80,26 @@ func run() -> void:
 	if not check(near_soft < 0.6 * near_hard, "The soft sprite fades where it meets the ground"):
 		return
 	if not check(high_soft > 0.8 * high_hard, "Away from the ground the soft sprite matches the hard one"):
+		return
+
+	# #219 the built-in sprite material. Effect z = +6 is Godot z = -6.
+	camera.look_at_from_position(Vector3(0, 1.2, 2), Vector3(0, 0.4, -6), Vector3.UP)
+	var built_in := await picture("visual-side-builtin")
+	var b_near_soft := lift(built_in, camera, Vector3(-1.5, 0.03, -6))
+	var b_near_hard := lift(built_in, camera, Vector3(1.5, 0.03, -6))
+	var b_high_soft := lift(built_in, camera, Vector3(-1.5, 0.8, -6))
+	var b_high_hard := lift(built_in, camera, Vector3(1.5, 0.8, -6))
+	var b_high_fade := lift(built_in, camera, Vector3(4.5, 0.8, -6))
+	print("OBS: built-in lift near ground soft %.3f hard %.3f; 0.8 m up soft %.3f hard %.3f; camera fade %.3f" % [
+		b_near_soft, b_near_hard, b_high_soft, b_high_hard, b_high_fade])
+	if not check(b_near_hard > 0.05 and b_high_hard > 0.05, "The built-in hard sprite shows"):
+		return
+	if not check(b_near_soft < 0.6 * b_near_hard, "The built-in soft sprite fades where it meets the ground"):
+		return
+	if not check(b_high_soft > 0.8 * b_high_hard, "Away from the ground the built-in soft sprite matches the hard one"):
+		return
+	if not check(b_high_fade > 0.1 * b_high_hard and b_high_fade < 0.85 * b_high_hard,
+			"The built-in camera fade sprite is fainter than the hard one but still shows"):
 		return
 	player.stop()
 	print("VISUAL_DECAL_SOFT_SMOKE_PASS")

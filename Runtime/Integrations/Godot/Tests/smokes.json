@@ -1622,6 +1622,10 @@
         {
           "from": "point-set/gpu-skeletal-mesh-godot.lfxp",
           "to": "gpu-skeletal-mesh-godot.lfxp"
+        },
+        {
+          "from": "point-set/gpu-skeletal-bones-godot.lfxp",
+          "to": "gpu-skeletal-bones-godot.lfxp"
         }
       ],
       "repoFiles": [],

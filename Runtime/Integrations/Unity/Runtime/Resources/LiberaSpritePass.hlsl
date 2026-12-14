@@ -36,6 +36,9 @@ StructuredBuffer<float4> _LiberaSpriteMaterial;
 #endif
 #include "LiberaPixelProgram.hlsl"
 #include "LiberaSceneView.hlsl"
+// #219 the built-in default material's soft particles and camera fade (soft-particles.md), metres; 0 = off.
+float _LiberaSoftDistance;
+float4 _LiberaCameraFade; // x start, y length
 
 struct LiberaSpriteAttributes
 {
@@ -126,6 +129,17 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     return value;
 }
 
+// What the built-in default material's alpha is multiplied by: 1 with both fades off (the default).
+float LiberaBuiltInFade(LiberaSpriteVaryings i)
+{
+    if (_LiberaSoftDistance <= 0.0 && _LiberaCameraFade.y <= 0.0) return 1.0;
+    float4 view = LiberaSceneView(i.position, i.viewPosition);
+    float fade = 1.0;
+    if (_LiberaSoftDistance > 0.0) fade *= saturate(view.x / _LiberaSoftDistance);
+    if (_LiberaCameraFade.y > 0.0) fade *= saturate((view.y - _LiberaCameraFade.x) / _LiberaCameraFade.y);
+    return fade;
+}
+
 float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 {
     // A procedural material reads the flipbook itself (its Sprite Flipbook nodes, sprite-materials.md), as on
@@ -141,6 +155,8 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
     // pixel interpreter twice more, which made every Libera/Sprite variant take about 100 s to compile (#195).
     float4 value = _MainTex.Sample(sampler_MainTex, uvA);
     if (blend > 0.0) value = LiberaFlipbookMix(value, _MainTex.Sample(sampler_MainTex, uvB), blend);
-    return value * i.color;
+    value *= i.color;
+    value.a *= LiberaBuiltInFade(i);
+    return value;
 }
 #endif

@@ -234,6 +234,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     else
     {
         out.spriteSource = sprites::materialSource(renderer);
+        out.spriteSource.soft = renderer.soft; // #219
         out.frameBlend = renderer.frameBlend;
     }
     if (program.drawMatrix)

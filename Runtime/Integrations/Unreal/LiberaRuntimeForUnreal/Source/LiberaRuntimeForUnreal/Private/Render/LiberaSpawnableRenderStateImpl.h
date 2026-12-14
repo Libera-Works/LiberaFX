@@ -294,6 +294,8 @@ struct FCpuParticleDraw
     // (soft dot unless a texture is bound); an Engine Material's slot, textures and inputs.
     bool bFrameBlend = false;
     bool bDefaultSprite = false;
+    // #219 the built-in default material's soft particles and camera fade (metres; set only on bDefaultSprite).
+    liberafx::draw::SoftParticles Soft;
     FDraw SpriteMaterial;
     TArray<FGuid> DrawRows;
     FGuid Id;
@@ -593,7 +595,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // The material a sprite quad draws with (CPU and GPU sprites); procedural: the Procedural Material id or empty.
     bool ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
         const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
-        const std::vector<liberafx::draw::Input>& inputs, FCpuParticleDraw& draw);
+        const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft, FCpuParticleDraw& draw);
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
     bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuSprite(FInstance& instance, const FCpuParticleDraw& system,

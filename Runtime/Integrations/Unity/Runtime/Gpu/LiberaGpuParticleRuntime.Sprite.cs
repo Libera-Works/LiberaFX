@@ -36,7 +36,7 @@ namespace LiberaFx.Unity
 
         // The sprite's material (built-in default, procedural or Engine Material) and frame blending.
         internal void ConfigureSprite(LiberaFxPreparedSpriteMaterial prepared,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, bool frameBlend = false)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, bool frameBlend = false, float metresPerUnit = 1f)
         {
             RejectSelectedMutation();
             if (!IsConfigured || gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU sprite program first.");
@@ -44,7 +44,7 @@ namespace LiberaFx.Unity
             var atlas = prepared.FirstTexture;
             if (spriteAnimation != null && atlas && !spriteAnimation.TextureMatches(atlas.width, atlas.height))
                 throw new InvalidOperationException("GPU particle sprite source image dimensions do not match its authored cells.");
-            var next = new LiberaFxSpriteMaterialInstance(prepared, true, proceduralResources);
+            var next = new LiberaFxSpriteMaterialInstance(prepared, true, proceduralResources, metresPerUnit);
             resources?.InvalidateScope();
             spriteMaterial?.Dispose();
             spriteMaterial = next;

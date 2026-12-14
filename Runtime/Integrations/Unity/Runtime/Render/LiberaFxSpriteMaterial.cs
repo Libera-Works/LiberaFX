@@ -24,6 +24,9 @@ namespace LiberaFx.Unity
         internal Texture[] textureValues = Array.Empty<Texture>();
         internal int[] parameterPropertyIds = Array.Empty<int>();
         internal float[][] parameterDefaults = Array.Empty<float[]>();
+        // #219 the built-in default material's soft particle distance and camera fade (start, length), metres; 0 = off.
+        internal float softDistance, cameraFadeStart, cameraFadeLength;
+        internal bool SoftEnabled => softDistance > 0f || cameraFadeLength > 0f;
         // The first bound texture (the flipbook atlas a Sprite editor animation was authored on).
         internal Texture FirstTexture => textureValues.Length > 0 ? textureValues[0] : null;
     }
@@ -32,13 +35,16 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxSpriteMaterialInstance : IDisposable
     {
         internal static readonly int InstancesId = Shader.PropertyToID("_LiberaSpriteInstances"),
-            CustomId = Shader.PropertyToID("_LiberaSpriteCustom"), MainTexId = Shader.PropertyToID("_MainTex");
+            CustomId = Shader.PropertyToID("_LiberaSpriteCustom"), MainTexId = Shader.PropertyToID("_MainTex"),
+            SoftDistanceId = Shader.PropertyToID("_LiberaSoftDistance"), CameraFadeId = Shader.PropertyToID("_LiberaCameraFade"),
+            MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit");
         internal Material material { get; private set; }
         internal LiberaFxProceduralResource procedural { get; private set; }
         private bool owns;
 
+        // metresPerUnit: 1 / the effect's units per metre (#162), for the built-in material's soft particles and camera fade.
         internal LiberaFxSpriteMaterialInstance(LiberaFxPreparedSpriteMaterial prepared, bool gpu,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, float metresPerUnit = 1f)
         {
             if (prepared.engineMaterial)
             {
@@ -73,6 +79,15 @@ namespace LiberaFx.Unity
                 additive = producer.definition.additive;
                 if (producer.texture) material.SetTexture(MainTexId, producer.texture);
                 producer.BindFragment(material);
+            }
+            else if (prepared.SoftEnabled)
+            {
+                // #219 (soft-particles.md): the fade multiplies the sprite's alpha; the scene depth is read once
+                // LiberaFxSoftParticles marks it ready.
+                material.SetFloat(SoftDistanceId, prepared.softDistance);
+                material.SetVector(CameraFadeId, new Vector4(prepared.cameraFadeStart, prepared.cameraFadeLength, 0f, 0f));
+                material.SetFloat(MetresPerUnitId, metresPerUnit);
+                if (prepared.softDistance > 0f) LiberaFxSoftParticles.Request();
             }
             material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
@@ -111,8 +126,10 @@ namespace LiberaFx.Unity
     {
         // A sprite's material choice, read the same way for CPU and GPU
         // (rendererBindingsVersion 1) sprites.
+        // soft: #219 the built-in default material's soft distance, camera fade start and length (Core checked them).
         private LiberaFxPreparedSpriteMaterial ResolveSpriteMaterial(string material, bool additive, string proceduralMaterial,
-            LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs, string context)
+            LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs, string context,
+            Vector3 soft = default)
         {
             var prepared = new LiberaFxPreparedSpriteMaterial { additive = additive };
             switch (material)
@@ -120,6 +137,9 @@ namespace LiberaFx.Unity
                 case LiberaFxPreparedSpriteMaterial.DefaultAlpha:
                 case LiberaFxPreparedSpriteMaterial.DefaultAdditive:
                     prepared.additive = material == LiberaFxPreparedSpriteMaterial.DefaultAdditive;
+                    prepared.softDistance = (float)soft.x;
+                    prepared.cameraFadeStart = (float)soft.y;
+                    prepared.cameraFadeLength = (float)soft.z;
                     return prepared;
                 case LiberaFxPreparedSpriteMaterial.Procedural:
                     if (!TryCanonicalGuid(proceduralMaterial, out var procedural))

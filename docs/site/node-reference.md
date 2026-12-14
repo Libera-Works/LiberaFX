@@ -2734,6 +2734,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
   - Frame blending `frameBlend` (`bool`): `false`
+  - Soft distance (m) `softDistance` (`float`): `0`
+  - Camera fade start (m) `cameraFadeStart` (`float`): `0`
+  - Camera fade length (m) `cameraFadeLength` (`float`): `0`
   - Blend mode `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
 
@@ -3781,6 +3784,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
   - Frame blending `frameBlend` (`bool`): `false`
+  - Soft distance (m) `softDistance` (`float`): `0`
+  - Camera fade start (m) `cameraFadeStart` (`float`): `0`
+  - Camera fade length (m) `cameraFadeLength` (`float`): `0`
 
 
 <span id="category-tools"></span>

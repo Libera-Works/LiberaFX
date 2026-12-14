@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
             Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
             LiberaFxRenderStatisticsCounter statistics,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
-            Func<string, uint, Texture> resolveGenerated = null)
+            Func<string, uint, Texture> resolveGenerated = null, float metresPerUnit = 1f)
         {
             var instance = new LiberaFxCpuParticleRenderInstance(parent, definition, statistics);
             try
@@ -124,7 +124,7 @@ namespace LiberaFx.Unity
                 instance.upSlot = instance.renderGraph.Require("up", 3);
                 instance.sizeSlot = instance.renderGraph.Require("size", 2);
                 instance.colorSlot = instance.renderGraph.Require("color", 4);
-                instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources);
+                instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources, metresPerUnit);
                 instance.quad = CreateQuad();
                 var prepared = definition.spriteMaterial;
                 instance.propertyState = new LiberaFxDrawPropertyState(

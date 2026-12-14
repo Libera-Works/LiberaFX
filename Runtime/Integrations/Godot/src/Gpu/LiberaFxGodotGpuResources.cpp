@@ -791,6 +791,13 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         for (auto column = 0; column < 3; ++column) emitter.effectToHost[row * 4 + column] = static_cast<float>(effectBasis.basis.rows[row][column]);
         emitter.effectToHost[row * 4 + 3] = static_cast<float>(effectBasis.origin[row]);
     }
+    // #219: the built-in sprite material's soft particles and camera fade are in metres; the scene depth is in host units.
+    if (resourceOwner.material.is_valid() && emitter.spriteMaterial.kind == sprites::MaterialKind::Default &&
+        emitter.spriteMaterial.soft.enabled())
+    {
+        const auto units = host.coordinateBasis().unitsPerMetre;
+        resourceOwner.material->set_shader_parameter("libera_metres_per_unit", units > 0.0 ? 1.0 / units : 1.0);
+    }
     if (resourceOwner.material.is_valid() && resourceOwner.selectedPresentation) // The diagnostics billboard only.
     {
         const auto origin = effectOriginOf(host);

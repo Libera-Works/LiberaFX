@@ -25,7 +25,9 @@ internal static class VisualCheckFixtures
         try
         {
             for (var frame = 0; frame <= 30; ++frame) Check(Export<Advance>("libera_spawnable_host_advance")(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
-            foreach (var name in new[] { ParticleSamples.VisualCheckSoftName, ParticleSamples.VisualCheckHardName })
+            foreach (var name in new[] { ParticleSamples.VisualCheckSoftName, ParticleSamples.VisualCheckHardName,
+                         ParticleSamples.VisualCheckBuiltInSoftName, ParticleSamples.VisualCheckBuiltInHardName,
+                         ParticleSamples.VisualCheckBuiltInFadeName })
             {
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, graph.Nodes.Single(node => node.Name == name).Id.ToByteArray(true), out var alive));
                 if (alive != 1) throw new InvalidOperationException($"{name}: {alive} particles alive, expected 1.");

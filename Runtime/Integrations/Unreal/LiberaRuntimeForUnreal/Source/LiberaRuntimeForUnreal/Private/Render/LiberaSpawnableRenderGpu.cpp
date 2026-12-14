@@ -210,7 +210,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
         // Drawn with its material (sprite-materials.md).
         entry.bSprite = true;
         entry.Sprite.bAdditive = renderer.blend == liberafx::draw::Blend::Additive;
-        if (!ReadSpriteMaterialChoice(material, procedural, renderer.materials, renderer.textures, renderer.inputs, entry.Sprite))
+        if (!ReadSpriteMaterialChoice(material, procedural, renderer.materials, renderer.textures, renderer.inputs, renderer.soft,
+                entry.Sprite))
             return false;
         entry.Sprite.TargetSlot = entry.Sprite.bCustomMaterial ? FName{} : targetSlot;
         entry.Sprite.TargetBlend = targetBlend;

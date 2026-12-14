@@ -128,6 +128,9 @@ namespace LiberaFx.Unity
                 }
                 var renderParent = scope.scopeObject
                     ? scope.scopeObject.transform : owner;
+                // #219 the built-in sprite material's fades are in metres; the scene depth is in host units.
+                var unitsPerMetre = coordinateBasis?.unitsPerMetre ?? 1.0;
+                var metresPerUnit = unitsPerMetre > 0 && !double.IsInfinity(unitsPerMetre) ? (float)(1.0 / unitsPerMetre) : 1f;
                 // Models, then textures, then the materials that read them.
                 var procedural = prepared.procedural;
                 foreach (var resource in (procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>()).OrderBy(p => p.kind == "ProceduralModel" ? 0 : p.kind == "ProceduralTexture" ? 1 : 2))
@@ -171,7 +174,7 @@ namespace LiberaFx.Unity
                 {
                     scope.cpuParticleRenderers.Add(
                         LiberaFxCpuParticleRenderInstance.Create(
-                            renderParent, cpuParticle, statistics, scope.proceduralResources, Resolve));
+                            renderParent, cpuParticle, statistics, scope.proceduralResources, Resolve, metresPerUnit));
                 }
                 foreach (var gpu in prepared.gpuPrograms)
                 {
@@ -208,7 +211,7 @@ namespace LiberaFx.Unity
                     // #175 a GPU Decal Renderer: URP decals from the read-back Render Graph rows.
                     else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, scope.proceduralResources, Resolve);
                     // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
-                    else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
+                    else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend, metresPerUnit);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies

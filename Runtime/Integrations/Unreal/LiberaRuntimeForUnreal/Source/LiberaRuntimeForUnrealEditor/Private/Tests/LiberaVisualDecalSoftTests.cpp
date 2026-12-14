@@ -37,6 +37,8 @@
 //    turned 30 degrees about Y) and is long and narrow like it.
 //  - Side view (Scene Color HDR): twin sprites cut the ground; the one with Depth Fade (soft) is fainter than the hard
 //    one near the ground and matches it 0.8 m up.
+//  - #219 the same with the built-in sprite material (M_LiberaSprite_Alpha: Soft distance 0.6 m against off) at effect
+//    z = +6, seen from the other side, and a built-in sprite with Camera fade (start 0, length 20 m): fainter everywhere.
 // Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.ps1: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
@@ -295,6 +297,25 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     TestTrue(TEXT("The hard sprite shows"), nearHard > .05f && highHard > .05f);
     TestTrue(TEXT("The soft sprite fades where it meets the ground"), nearSoft < .6f * nearHard);
     TestTrue(TEXT("Away from the ground the soft sprite matches the hard one"), highSoft > .8f * highHard);
+
+    // #219 the built-in sprite material, from the other side.
+    look(world3(0, 1.2, -2), (world3(0, .4, 6) - world3(0, 1.2, -2)).Rotation(), 10);
+    TArray<FFloat16Color> builtIn;
+    if (!TestTrue(TEXT("Capture the built-in side view"), shoot(builtIn))) return false;
+    Save(builtIn, TEXT("visual-side-builtin"));
+    const auto builtInLift = [&](double x, double y)
+    {
+        return Luminance(builtIn, Project(*view, world3(x, y, 6))) - Luminance(builtIn, Project(*view, world3(0, y, 6)));
+    };
+    const auto bNearSoft = builtInLift(-1.5, .03), bNearHard = builtInLift(1.5, .03), bHighSoft = builtInLift(-1.5, .8),
+        bHighHard = builtInLift(1.5, .8), bHighFade = builtInLift(4.5, .8);
+    AddInfo(FString::Printf(TEXT("built-in lift near ground soft %.3f hard %.3f; 0.8 m up soft %.3f hard %.3f; camera fade %.3f"),
+        bNearSoft, bNearHard, bHighSoft, bHighHard, bHighFade));
+    TestTrue(TEXT("The built-in hard sprite shows"), bNearHard > .05f && bHighHard > .05f);
+    TestTrue(TEXT("The built-in soft sprite fades where it meets the ground"), bNearSoft < .6f * bNearHard);
+    TestTrue(TEXT("Away from the ground the built-in soft sprite matches the hard one"), bHighSoft > .8f * bHighHard);
+    TestTrue(TEXT("The built-in camera fade sprite is fainter than the hard one but still shows"),
+        bHighFade > .1f * bHighHard && bHighFade < .85f * bHighHard);
     return true;
 }
 #endif

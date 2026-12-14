@@ -62,6 +62,7 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
     if (isDefault(material, out.additive))
     {
         out.kind = MaterialKind::Default;
+        out.soft = item.soft;
         return Result::Ok;
     }
     if (material == "builtin:procedural-material")
@@ -107,7 +108,7 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
     return Result::Ok;
 }
 
-auto makeMaterial(const MaterialChoice& choice) -> godot::Ref<godot::Material>
+auto makeMaterial(const MaterialChoice& choice, double metresPerUnit) -> godot::Ref<godot::Material>
 {
     if (choice.kind == MaterialKind::Procedural) return {};
     auto material = godot::Ref<godot::Material>{};
@@ -123,7 +124,16 @@ auto makeMaterial(const MaterialChoice& choice) -> godot::Ref<godot::Material>
         material = shaderMaterial;
     }
     if (auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr()))
+    {
         for (const auto& [name, value] : choice.parameters) shaderMaterial->set_shader_parameter(name, value);
+        if (choice.kind == MaterialKind::Default && choice.soft.enabled())
+        {
+            // #219 (soft-particles.md): metres; zero distance or length leaves that fade off.
+            shaderMaterial->set_shader_parameter("libera_soft_distance", choice.soft.distance);
+            shaderMaterial->set_shader_parameter("libera_camera_fade", godot::Vector2(choice.soft.fadeStart, choice.soft.fadeLength));
+            shaderMaterial->set_shader_parameter("libera_metres_per_unit", metresPerUnit);
+        }
+    }
     return material;
 }
 
@@ -151,11 +161,33 @@ auto defaultShader(bool additive) -> godot::Ref<godot::Shader>
     {
         shader = make(mode(additive) + includeText() + R"(
 uniform sampler2D Texture : source_color, hint_default_white, filter_linear, repeat_disable;
+// #219 soft particles and camera fade (soft-particles.md), metres; 0 distance / length = off (the default).
+uniform float libera_soft_distance = 0.0;
+uniform vec2 libera_camera_fade = vec2(0.0); // start, length
+uniform float libera_metres_per_unit = 1.0;
+uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
+float LiberaSoftFade(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection) {
+    float fade = 1.0;
+    if (libera_soft_distance > 0.0) {
+        float raw = texture(libera_scene_depth, screen_uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+        vec3 ndc = vec3(screen_uv, raw) * 2.0 - 1.0;
+#else
+        vec3 ndc = vec3(screen_uv * 2.0 - 1.0, raw);
+#endif
+        vec4 view = inv_projection * vec4(ndc, 1.0);
+        float behind = max(-view.z / view.w + view_vertex.z, 0.0) * libera_metres_per_unit;
+        fade *= clamp(behind / libera_soft_distance, 0.0, 1.0);
+    }
+    if (libera_camera_fade.y > 0.0)
+        fade *= clamp((length(view_vertex) * libera_metres_per_unit - libera_camera_fade.x) / libera_camera_fade.y, 0.0, 1.0);
+    return fade;
+}
 void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
     vec4 value = LiberaFlipbookSample(Texture, UV) * LiberaColor();
     ALBEDO = value.rgb;
-    ALPHA = clamp(value.a, 0.0, 1.0);
+    ALPHA = clamp(value.a, 0.0, 1.0) * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }
 )");
     }

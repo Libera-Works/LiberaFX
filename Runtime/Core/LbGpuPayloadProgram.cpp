@@ -216,6 +216,19 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         return reader.fail(where + ".sizeScale", "must be in (0, 10000]");
     if (item.has("frameBlend") && !item["frameBlend"].isBool()) return reader.fail(where + ".frameBlend", "must be a boolean");
     out.frameBlend = item["frameBlend"].boolean();
+    const auto& soft = item["softParticles"];
+    if (!soft.isNull())
+    {
+        // #219: only a sprite drawn with the built-in default material fades.
+        if (!soft.isObject() || !reader.finite(soft["distance"], out.soft.distance) ||
+            !reader.finite(soft["cameraFadeStart"], out.soft.fadeStart) ||
+            !reader.finite(soft["cameraFadeLength"], out.soft.fadeLength) || !out.soft.valid())
+            return reader.fail(where + ".softParticles",
+                "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
+        if (out.kind != RendererKind::Sprite ||
+            (out.material != "builtin:default-sprite-alpha" && out.material != "builtin:default-sprite-additive"))
+            return reader.fail(where + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
+    }
     if (item.has("sortMode"))
     {
         const auto text = std::string(item["sortMode"].string());

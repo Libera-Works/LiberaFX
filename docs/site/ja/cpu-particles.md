@@ -57,7 +57,7 @@ translation_url: /cpu-particles/
 
 | Renderer | 描くもの |
 |---|---|
-| **CPU Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ組み込みのソフトな点）で描きます。インスペクターで **合成方式**（Alpha／Additive）・**Draw scale**・**フレームブレンド** を設定します。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
+| **CPU Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ組み込みのソフトな点）で描きます。インスペクターで **合成方式**（Alpha／Additive）・**Draw scale**・**フレームブレンド** を設定します。Material をつながないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近い所をぼかせます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
 | **CPU Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
 | **CPU Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
 | **CPU Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |

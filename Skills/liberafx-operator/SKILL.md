@@ -833,8 +833,11 @@ and refreshes the graph context before the next shared message.
   kind 48, Fade distance m) and **Camera Fade** (kind 49, Fade start / Fade
   length m) give 0..1; multiply alpha by them (TextureSample → AlphaMask with
   Depth Fade × Camera Fade). The editor preview shows 1 (no scene); engines read
-  their depth texture (Unity URP needs Depth Texture on). The built-in sprite
-  material has no fade setting yet.
+  their depth texture (Unity URP needs Depth Texture on). A sprite with no
+  Material (the built-in sprite material) has the same fades as renderer
+  parameters `softDistance`, `cameraFadeStart`, `cameraFadeLength` (metres,
+  0 = off) on the CPU / Direct / GPU Sprite Renderer (#219); with a Material
+  connected the compiler refuses them.
 - **Post Process Screen** (`PostProcessScreen`, #112) changes the whole screen
   while the effect plays. Put it at the top of the Effect Graph only (not in
   groups, particles or spawned groups; at most 16). Its Float inputs are

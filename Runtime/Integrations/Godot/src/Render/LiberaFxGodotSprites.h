@@ -34,6 +34,8 @@ struct MaterialChoice final {
     godot::Ref<godot::Material> engine;
     // The Engine Material's textures and parameter defaults, by shader parameter name.
     std::vector<std::pair<godot::StringName, godot::Variant>> parameters;
+    // #219 the built-in default material's soft particles and camera fade (Default only).
+    draw::SoftParticles soft;
 };
 
 using TextureLookup = std::function<godot::Ref<godot::Texture2D>(const godot::String&)>;
@@ -48,6 +50,7 @@ struct MaterialSource final {
     std::vector<draw::MaterialSlot> materials;
     std::vector<draw::Texture> textures;
     std::vector<draw::Input> inputs;
+    draw::SoftParticles soft; // #219 sprites only (set by the caller after materialSource)
 };
 // A node id as package text (lower-case, hyphenated), the key the procedural modules use.
 auto idText(const draw::Id& id) -> std::string;
@@ -63,7 +66,8 @@ auto materialSource(const Described& in) -> MaterialSource
 auto readMaterial(const MaterialSource& item, const TextureLookup& textures, const MaterialLookup& materials,
     MaterialChoice& out) -> Result;
 // The material a Default or Engine choice draws with: a fresh instance, so each renderer binds its own data.
-auto makeMaterial(const MaterialChoice& choice) -> godot::Ref<godot::Material>;
+// metresPerUnit (1 / the effect's units per metre, #162) scales the built-in material's soft particles and camera fade.
+auto makeMaterial(const MaterialChoice& choice, double metresPerUnit = 1.0) -> godot::Ref<godot::Material>;
 // Built-in shaders. Each starts with the include text, so its helpers are the ones user materials use.
 auto defaultShader(bool additive) -> godot::Ref<godot::Shader>;
 // A CPU Procedural Material sprite: particle values from particle_material_values (6 texels per instance).

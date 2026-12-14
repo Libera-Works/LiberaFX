@@ -174,7 +174,9 @@ checked in all three engines.
 **Depth Fade** and **Camera Fade** in a Procedural Material work the same
 everywhere: distances are metres, and where the scene depth cannot be read
 Depth Fade is 1 (nothing fades) rather than a guess. Camera Fade needs no depth
-and works wherever the material draws. How each engine reads the depth:
+and works wherever the material draws. The built-in sprite material's **Soft distance** and **Camera fade**
+settings follow the same rules and read the same depth (Unreal: its `M_LiberaSprite_*` masters). How each engine
+reads the depth:
 
 * **Unreal:** the Procedural Material masters (`M_Procedural_*`) are
   translucent and read **Scene Depth** and **Pixel Depth**; centimetres become

@@ -40,6 +40,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
+    /// <summary>#219 "builtin:sprite" with the built-in default material: soft particles and camera fade; null = off.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SoftParticlesPayload? SoftParticles { get; init; }
     /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
@@ -915,6 +918,7 @@ public static class GpuProgramDeliveryService
                 renderGraph)
             {
                 FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True,
+                SoftParticles = SpriteSoftParticles.Resolve(renderer.Parameters, material, renderer.Name),
                 Target = target,
                 Bounds = bounds,
                 SortMode = ParticleSort.Resolve(renderer)

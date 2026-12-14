@@ -2734,6 +2734,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - フレームブレンド `frameBlend` (`bool`): `false`
+  - ソフト距離 (m) `softDistance` (`float`): `0`
+  - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
+  - カメラフェード長さ (m) `cameraFadeLength` (`float`): `0`
   - 合成方式 `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`
 
@@ -3781,6 +3784,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - フレームブレンド `frameBlend` (`bool`): `false`
+  - ソフト距離 (m) `softDistance` (`float`): `0`
+  - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
+  - カメラフェード長さ (m) `cameraFadeLength` (`float`): `0`
 
 
 <span id="category-tools"></span>

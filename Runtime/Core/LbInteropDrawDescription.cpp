@@ -162,6 +162,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.metaballMaxGridResolution = draw->metaball.maxGridResolution;
     full.sortMode = static_cast<std::uint32_t>(draw->sortMode);
     full.decalMaxAngle = draw->decal.maxAngle;
+    full.softDistance = draw->soft.distance;
+    full.cameraFadeStart = draw->soft.fadeStart;
+    full.cameraFadeLength = draw->soft.fadeLength;
     if (draw->drawMatrix)
         for (auto row = 0u; row < 4; ++row) std::memcpy(full.drawMatrixRows[row], (*draw->drawMatrix)[row].data(), 16);
     if (draw->proceduralTexture) std::memcpy(full.proceduralTexture, draw->proceduralTexture->data(), 16);

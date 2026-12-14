@@ -117,6 +117,24 @@ struct Decal final {
     double maxAngle = kLbDecalDefaultMaxAngle;
 };
 
+// #219 soft particles and camera fade of the built-in sprite material (docs/design/soft-particles.md), in metres. Only
+// sprites drawn with builtin:default-sprite-alpha / additive carry them (JSON softParticles: distance, cameraFadeStart,
+// cameraFadeLength); a Procedural Material uses its Depth Fade and Camera Fade operations instead. The fade multiplies
+// the sprite's alpha: saturate(behind / distance) when distance > 0, times saturate((camera distance - start) / length)
+// when length > 0. All zero (the default) draws as before.
+inline constexpr double kLbMaxSoftDistance = 100, kLbMaxCameraFade = 10000;
+struct SoftParticles final {
+    double distance = 0;
+    double fadeStart = 0, fadeLength = 0;
+    auto enabled() const noexcept -> bool { return distance > 0 || fadeLength > 0; }
+    // Every value finite and in range: distance and length 0 (off) or up to their maximum, start 0..kLbMaxCameraFade.
+    auto valid() const noexcept -> bool
+    {
+        return distance >= 0 && distance <= kLbMaxSoftDistance && fadeStart >= 0 && fadeStart <= kLbMaxCameraFade &&
+            fadeLength >= 0 && fadeLength <= kLbMaxCameraFade;
+    }
+};
+
 // The model a Model renderer draws, after the Material pin merge: when the card's Material pin carries an Engine
 // Material, its slots replace the model's slots of the same number, and the model's textures and material
 // parameters for those slots are replaced by the card's.
@@ -162,6 +180,7 @@ struct Draw final {
     std::vector<std::int32_t> materialCustomSlots;
     Metaball metaball;           // Metaball
     Decal decal;                 // Decal: materials / textures / inputs hold its Engine Material
+    SoftParticles soft;          // Sprite with a built-in default material (#219)
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon
     // DebugText / DebugModel: inputs are row0..row3 (width 4, the world Matrix rows) and visible (width 1).

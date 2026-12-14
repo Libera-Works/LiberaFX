@@ -93,7 +93,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Camera Offset | ✓ Same idea | **Camera Offset** standard module in the Render Graph. |
 | Materials, dynamic parameters | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render targets](render-targets.md)). |
-| Soft particles / depth fade (material) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. The built-in sprite material has no fade setting yet (#169). |
+| Soft particles / depth fade (material) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
 | Fixed bounds | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |
 
 ### Events and control
@@ -117,7 +117,6 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * Not in the Effect Graph alone; [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) and World Fields cover grid simulations (see Beyond).
 * No light renderer yet (#150).
 * Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
-* The built-in sprite material has no soft-particle or camera fade setting yet (#169); use **Depth Fade** / **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles).
 * GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 * Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
