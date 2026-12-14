@@ -1,4 +1,5 @@
 #include "liberafx/math/LbQuaternionMath.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 
@@ -88,9 +89,9 @@ auto quaternionFromEuler(const LbVector& degrees) noexcept -> LbQuaternion
     auto x = -degrees[0] * halfRadiansPerDegree;
     auto y = -degrees[1] * halfRadiansPerDegree;
     auto z = degrees[2] * halfRadiansPerDegree;
-    auto qx = LbQuaternion{std::sin(x), 0, 0, std::cos(x)};
-    auto qy = LbQuaternion{0, std::sin(y), 0, std::cos(y)};
-    auto qz = LbQuaternion{0, 0, std::sin(z), std::cos(z)};
+    auto qx = LbQuaternion{liberafx::math::deterministic::sin(x), 0, 0, liberafx::math::deterministic::cos(x)};
+    auto qy = LbQuaternion{0, liberafx::math::deterministic::sin(y), 0, liberafx::math::deterministic::cos(y)};
+    auto qz = LbQuaternion{0, 0, liberafx::math::deterministic::sin(z), liberafx::math::deterministic::cos(z)};
     return multiplyQuaternion(qz, multiplyQuaternion(qy, qx));
 }
 
@@ -111,20 +112,20 @@ auto quaternionToEuler(const LbQuaternion& value, LbVector& degrees) noexcept ->
     auto m21 = 2 * (y * z + x * w);
     auto m22 = 1 - 2 * (x * x + y * y);
     auto sinPitch = std::clamp(m20, -1.0, 1.0);
-    auto cosPitch = std::hypot(m00, m10);
+    auto cosPitch = liberafx::math::deterministic::hypot(m00, m10);
     // Same axes/signs and gimbal policy as decomposeTransform. atan2 avoids
     // asin's loss of precision near +/-90 degrees for a known unit rotation.
-    auto roll = 0.0, pitch = std::atan2(sinPitch, cosPitch), yaw = 0.0;
+    auto roll = 0.0, pitch = liberafx::math::deterministic::atan2(sinPitch, cosPitch), yaw = 0.0;
     constexpr auto pi = 3.1415926535897932384626433832795;
     if (cosPitch <= 1e-10)
     {
         pitch = std::copysign(pi / 2, sinPitch);
-        yaw = std::atan2(-m01, m11);
+        yaw = liberafx::math::deterministic::atan2(-m01, m11);
     }
     else
     {
-        roll = std::atan2(-m21, m22);
-        yaw = std::atan2(m10, m00);
+        roll = liberafx::math::deterministic::atan2(-m21, m22);
+        yaw = liberafx::math::deterministic::atan2(m10, m00);
     }
     constexpr auto degreesPerRadian = 180.0 / pi;
     auto rollDegrees = roll * degreesPerRadian;
@@ -154,8 +155,8 @@ auto quaternionFromAxisAngle(const LbVector& axis, double degrees, LbQuaternion&
         return false;
     }
     auto halfAngle = degrees * 0.00872664625997164788461845384244;
-    auto sine = std::sin(halfAngle);
-    result = {unit[0] * sine, unit[1] * sine, unit[2] * sine, std::cos(halfAngle)};
+    auto sine = liberafx::math::deterministic::sin(halfAngle);
+    result = {unit[0] * sine, unit[1] * sine, unit[2] * sine, liberafx::math::deterministic::cos(halfAngle)};
     return true;
 }
 
@@ -186,10 +187,10 @@ auto slerpQuaternion(const LbQuaternion& a, const LbQuaternion& b, double t, LbQ
     auto firstWeight = 1 - t, secondWeight = t;
     if (dot < 0.9995)
     {
-        auto angle = std::acos(dot);
-        auto denominator = std::sin(angle);
-        firstWeight = std::sin((1 - t) * angle) / denominator;
-        secondWeight = std::sin(t * angle) / denominator;
+        auto angle = liberafx::math::deterministic::acos(dot);
+        auto denominator = liberafx::math::deterministic::sin(angle);
+        firstWeight = liberafx::math::deterministic::sin((1 - t) * angle) / denominator;
+        secondWeight = liberafx::math::deterministic::sin(t * angle) / denominator;
     }
     auto blended = LbQuaternion{};
     for (auto lane = 0u; lane < 4; ++lane)

@@ -1,4 +1,5 @@
 #include "liberafx/LbProceduralPixel.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/procedural/LbProceduralNoise.h"
 #include <algorithm>
 #include <array>
@@ -254,15 +255,15 @@ static auto evaluateRange(
         {
             const auto angle = p[4] * 0.0174532925199433f;
             const auto sx = (a[0] - p[5]) * p[0], sy = (a[1] - p[6]) * p[1];
-            result = {std::cos(angle) * sx - std::sin(angle) * sy + p[5] + p[2],
-                std::sin(angle) * sx + std::cos(angle) * sy + p[6] + p[3], a[2], a[3]};
+            result = {liberafx::math::deterministic::cos(angle) * sx - liberafx::math::deterministic::sin(angle) * sy + p[5] + p[2],
+                liberafx::math::deterministic::sin(angle) * sx + liberafx::math::deterministic::cos(angle) * sy + p[6] + p[3], a[2], a[3]};
             break;
         }
         case LIBERA_PIXEL_LINEAR: result = scalar(a[0] * p[0] + a[1] * p[1] + p[2]); break;
-        case LIBERA_PIXEL_RADIAL: result = scalar(std::hypot(a[0] - p[0], a[1] - p[1]) * p[2]); break;
+        case LIBERA_PIXEL_RADIAL: result = scalar(liberafx::math::deterministic::hypot(a[0] - p[0], a[1] - p[1]) * p[2]); break;
         case LIBERA_PIXEL_RING: result = scalar(1 - smooth(p[3], p[3] + std::max(p[4], 1e-6f),
-            std::abs(std::hypot(a[0] - p[0], a[1] - p[1]) - p[2]))); break;
-        case LIBERA_PIXEL_STRIPES: result = scalar(.5f + .5f * std::sin((a[0] * p[0] + a[1] * p[1] + p[2]) * 6.28318530718f)); break;
+            std::abs(liberafx::math::deterministic::hypot(a[0] - p[0], a[1] - p[1]) - p[2]))); break;
+        case LIBERA_PIXEL_STRIPES: result = scalar(.5f + .5f * liberafx::math::deterministic::sin((a[0] * p[0] + a[1] * p[1] + p[2]) * 6.28318530718f)); break;
         case LIBERA_PIXEL_CHECKER: result = scalar(std::fmod(std::abs(std::floor(a[0] * p[0]) + std::floor(a[1] * p[1])), 2)); break;
         case LIBERA_PIXEL_VALUE_NOISE: result = scalar(noise::value2(x, y, op.seed)); break;
         case LIBERA_PIXEL_GRADIENT_NOISE: result = scalar(noise::gradient2(x, y, op.seed)); break;
@@ -343,7 +344,7 @@ static auto evaluateRange(
                 case LIBERA_PIXEL_MIN: result[c] = std::min(a[c], b[c]); break;
                 case LIBERA_PIXEL_MAX: result[c] = std::max(a[c], b[c]); break;
                 case LIBERA_PIXEL_LERP: result[c] = a[c] + (b[c] - a[c]) * p[0]; break;
-                case LIBERA_PIXEL_POWER: result[c] = std::pow(std::max(a[c], 1e-6f), std::clamp(p[0], -32.0f, 32.0f)); break;
+                case LIBERA_PIXEL_POWER: result[c] = liberafx::math::deterministic::pow(std::max(a[c], 1e-6f), std::clamp(p[0], -32.0f, 32.0f)); break;
                 case LIBERA_PIXEL_SATURATE: result[c] = saturate(a[c]); break;
                 case LIBERA_PIXEL_INVERT: result[c] = 1 - a[c]; break;
                 case LIBERA_PIXEL_SMOOTHSTEP: result[c] = smooth(p[0], p[1], a[c]); break;

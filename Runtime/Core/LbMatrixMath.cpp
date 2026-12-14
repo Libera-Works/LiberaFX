@@ -1,4 +1,5 @@
 #include "liberafx/math/LbMatrixMath.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -141,9 +142,9 @@ auto makeTransform(const LbVector& position, const LbVector& rotationDegrees, co
     auto roll = rotationDegrees[0] * radiansPerDegree;
     auto pitch = rotationDegrees[1] * radiansPerDegree;
     auto yaw = rotationDegrees[2] * radiansPerDegree;
-    auto cr = std::cos(roll), sr = std::sin(roll);
-    auto cp = std::cos(pitch), sp = std::sin(pitch);
-    auto cy = std::cos(yaw), sy = std::sin(yaw);
+    auto cr = liberafx::math::deterministic::cos(roll), sr = liberafx::math::deterministic::sin(roll);
+    auto cp = liberafx::math::deterministic::cos(pitch), sp = liberafx::math::deterministic::sin(pitch);
+    auto cy = liberafx::math::deterministic::cos(yaw), sy = liberafx::math::deterministic::sin(yaw);
 
     return LbMatrix{cy * cp * scale[0],
                     (cy * sp * sr - sy * cr) * scale[1],
@@ -367,19 +368,19 @@ auto decomposeTransform(const LbMatrix& matrix, LbVector& position, LbVector& ro
     }
 
     auto sinPitch = std::max(-1.0, std::min(1.0, axes[6]));
-    auto pitch = std::asin(sinPitch);
-    auto cosPitch = std::hypot(axes[0], axes[3]);
+    auto pitch = liberafx::math::deterministic::asin(sinPitch);
+    auto cosPitch = liberafx::math::deterministic::hypot(axes[0], axes[3]);
     auto roll = 0.0;
     auto yaw = 0.0;
     if (cosPitch <= affineTolerance)
     {
         pitch = std::copysign(pi / 2, sinPitch);
-        yaw = std::atan2(-axes[1], axes[4]);
+        yaw = liberafx::math::deterministic::atan2(-axes[1], axes[4]);
     }
     else
     {
-        roll = std::atan2(-axes[7], axes[8]);
-        yaw = std::atan2(axes[3], axes[0]);
+        roll = liberafx::math::deterministic::atan2(-axes[7], axes[8]);
+        yaw = liberafx::math::deterministic::atan2(axes[3], axes[0]);
     }
     position = {matrix[3], matrix[7], matrix[11]};
     rotationDegrees = {normalizedDegrees(roll * degreesPerRadian), pitch * degreesPerRadian,

@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/LbRenderGraph.h"
 
 #include <algorithm>
@@ -51,7 +52,7 @@ auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], const
     // the view height, whatever the depth (still in front of the camera).
     const auto orthographic = projection[0] == 1;
     const auto aspect = projection[2];
-    const auto halfHeight = orthographic ? projection[1] * .5 : std::tan(projection[1] * .5);
+    const auto halfHeight = orthographic ? projection[1] * .5 : liberafx::math::deterministic::tan(projection[1] * .5);
     const auto onScreen = depth > 1e-6;
     const auto scale = orthographic ? halfHeight : depth * halfHeight;
     const auto x = onScreen ? dot(offset, right) / (scale * aspect) : 0.0;

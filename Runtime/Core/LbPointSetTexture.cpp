@@ -1,4 +1,5 @@
 #include "liberafx/LbPointSet.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 
@@ -8,7 +9,7 @@ namespace point_set_texture_detail {
 double decodeSrgb(std::uint8_t value) noexcept
 {
     const auto c = value / 255.0;
-    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    return c <= 0.04045 ? c / 12.92 : liberafx::math::deterministic::pow((c + 0.055) / 1.055, 2.4);
 }
 
 // Texel index and blend weight along one axis: centres at (i + 0.5) / size.

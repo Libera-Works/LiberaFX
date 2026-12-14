@@ -1,4 +1,5 @@
 #include "ProceduralModelInternal.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/procedural/LbProceduralNoise.h"
 
 namespace liberafx::procedural_model {
@@ -6,7 +7,7 @@ namespace liberafx::procedural_model {
 static auto rotateAxis(Vec3 p, std::uint32_t axis, float angle) -> Vec3
 {
     const auto b = (axis + 1) % 3, c = (axis + 2) % 3;
-    const auto sine = std::sin(angle), cosine = std::cos(angle);
+    const auto sine = liberafx::math::deterministic::sin(angle), cosine = liberafx::math::deterministic::cos(angle);
     const auto x = p[b], y = p[c];
     p[b] = x * cosine - y * sine;
     p[c] = x * sine + y * cosine;
@@ -31,7 +32,7 @@ static auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t 
 {
     const auto factor = static_cast<float>(copy);
     const auto angles = Vec3{m.values[3], m.values[4], m.values[5]} * factor;
-    const auto scale = Vec3{std::pow(m.values[6], factor), std::pow(m.values[7], factor), std::pow(m.values[8], factor)};
+    const auto scale = Vec3{liberafx::math::deterministic::pow(m.values[6], factor), liberafx::math::deterministic::pow(m.values[7], factor), liberafx::math::deterministic::pow(m.values[8], factor)};
     auto out = Affine{};
     out.x = rotateEuler({scale.x, 0, 0}, angles);
     out.y = rotateEuler({0, scale.y, 0}, angles);
@@ -71,7 +72,7 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
         }
         const auto side = (m.axis + 2) % 3;
         const auto angle = relative[m.axis] * curvature;
-        const auto sine = std::sin(angle), cosine = std::cos(angle);
+        const auto sine = liberafx::math::deterministic::sin(angle), cosine = liberafx::math::deterministic::cos(angle);
         const auto across = relative[side];
         relative[side] = (1 - cosine) / curvature + across * cosine;
         relative[m.axis] = sine / curvature - across * sine;
@@ -88,7 +89,7 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
     case LIBERA_MOD_WAVE:
     {
         const auto phase = std::fmod(static_cast<double>(m.values[2]) + time * m.values[3], 1.0);
-        p[m.axis] += m.values[0] * std::sin(2 * kLbPi * (m.values[1] * vertex.uv[0] + static_cast<float>(phase)));
+        p[m.axis] += m.values[0] * liberafx::math::deterministic::sin(2 * kLbPi * (m.values[1] * vertex.uv[0] + static_cast<float>(phase)));
         return p;
     }
     case LIBERA_MOD_SWIRL:

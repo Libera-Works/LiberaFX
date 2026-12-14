@@ -1,4 +1,5 @@
 #include "liberafx/LbTopology.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -318,7 +319,7 @@ Result euclidean(View view, std::size_t a, std::size_t b, double& distance) noex
     {
         return Result::InvalidHandle;
     }
-    distance = std::hypot(view.nodes[a].position[0] - view.nodes[b].position[0],
+    distance = liberafx::math::deterministic::hypot(view.nodes[a].position[0] - view.nodes[b].position[0],
         view.nodes[a].position[1] - view.nodes[b].position[1],
         view.nodes[a].position[2] - view.nodes[b].position[2]);
     return std::isfinite(distance) ? Result::Ok : Result::ArithmeticOverflow;
@@ -415,7 +416,7 @@ Result buildSpatial(const Node* nodes, std::size_t count, double radius,
                         auto other = entry->node;
                         if (other != i)
                         {
-                            auto distance = std::hypot(nodes[i].position[0] - nodes[other].position[0],
+                            auto distance = liberafx::math::deterministic::hypot(nodes[i].position[0] - nodes[other].position[0],
                                 nodes[i].position[1] - nodes[other].position[1],
                                 nodes[i].position[2] - nodes[other].position[2]);
                             if (!std::isfinite(distance))

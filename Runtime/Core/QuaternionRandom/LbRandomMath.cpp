@@ -1,4 +1,5 @@
 #include "liberafx/math/LbRandomMath.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 
@@ -60,13 +61,13 @@ auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex, std::u
     auto z = 2 * randomUnit(seed, sampleIndex, streamBase) - 1;
     auto angle = 6.283185307179586476925286766559 * randomUnit(seed, sampleIndex, streamBase + 1);
     auto radius = std::sqrt(std::max(0.0, 1 - z * z));
-    return {radius * std::cos(angle), radius * std::sin(angle), z};
+    return {radius * liberafx::math::deterministic::cos(angle), radius * liberafx::math::deterministic::sin(angle), z};
 }
 
 auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase) noexcept -> LbVector
 {
     auto direction = randomSphereDirection(seed, sampleIndex, streamBase);
-    auto radius = std::cbrt(randomUnit(seed, sampleIndex, streamBase + 2));
+    auto radius = liberafx::math::deterministic::cbrt(randomUnit(seed, sampleIndex, streamBase + 2));
     for (auto& component : direction)
     {
         component *= radius;

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "typeId": "74305ac1-91b2-4c33-8d44-000000000042",
+  "namespace": "LiberaFx",
+  "kind": "FAtan2",
+  "name": "FAtan2",
+  "displayNameKey": "ScalarMath.Node.FAtan2",
+  "descriptionKey": "ScalarMath.Help.FAtan2",
+  "group": "Math",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  },
+  "inputPorts": [
+    {
+      "id": "a",
+      "name": "Y",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "b",
+      "name": "X",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "a",
+      "name": "Y",
+      "type": "float",
+      "defaultValue": 0.0
+    },
+    {
+      "id": "b",
+      "name": "X",
+      "type": "float",
+      "defaultValue": 1.0
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/math/LbRandomMath.h"
 #include <algorithm>
 #include <cmath>
@@ -894,8 +895,8 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             else
             {
                 auto angle = math::randomUnit(seed, index, 0) * 6.2831853071795864769;
-                call.outputs[0] = call.inputs[0] + std::cos(angle) * radius;
-                call.outputs[1] = call.inputs[1] + std::sin(angle) * radius;
+                call.outputs[0] = call.inputs[0] + liberafx::math::deterministic::cos(angle) * radius;
+                call.outputs[1] = call.inputs[1] + liberafx::math::deterministic::sin(angle) * radius;
                 call.outputs[2] = call.inputs[2];
             }
         }

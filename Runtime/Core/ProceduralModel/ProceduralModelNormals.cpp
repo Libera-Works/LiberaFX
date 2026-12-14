@@ -1,4 +1,5 @@
 #include "ProceduralModelInternal.h"
+#include "liberafx/math/LbDeterministicMath.h"
 
 namespace liberafx::procedural_model {
 
@@ -97,8 +98,8 @@ auto generateBase(const LiberaProceduralModelDescriptor& d, const Plan& plan,
         setPosition(vertex, p);
         if ((sample.patch & 0x10000000u) != 0)
         {
-            vertex.uv[0] = .5f + .5f * sample.v * std::cos(2 * kLbPi * sample.u);
-            vertex.uv[1] = .5f + .5f * sample.v * std::sin(2 * kLbPi * sample.u);
+            vertex.uv[0] = .5f + .5f * sample.v * liberafx::math::deterministic::cos(2 * kLbPi * sample.u);
+            vertex.uv[1] = .5f + .5f * sample.v * liberafx::math::deterministic::sin(2 * kLbPi * sample.u);
         }
         else
         {

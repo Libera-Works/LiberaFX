@@ -1,4 +1,5 @@
 #include "liberafx/LbRibbonProfile.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 #include <cfloat>
@@ -280,7 +281,7 @@ static Result prepareRibbonProfileImpl(const LiberaRibbonPoint* points, std::siz
                     constexpr auto twoPi = 6.283185307179586476925286766559;
                     const auto cycles = std::fmod(wave->distanceCycles * pathT -
                         temporalCycles + wave->phaseCycles, 1.0);
-                    factor *= (std::max)(0.0, 1.0 + wave->amplitude * std::sin(twoPi * cycles));
+                    factor *= (std::max)(0.0, 1.0 + wave->amplitude * liberafx::math::deterministic::sin(twoPi * cycles));
                 }
                 auto x = lerp(a.x, b.x, t);
                 auto y = lerp(a.y, b.y, t);

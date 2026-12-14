@@ -1,4 +1,5 @@
 #include "liberafx/LbPointSet.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -42,11 +43,11 @@ auto perpendicular(const V& v, const V& t) noexcept -> V {
     return normalized(sub(other, mul(t, dot(other, t))), V{1, 0, 0});
 }
 auto rotate(const V& v, const V& axis, double angle) noexcept -> V { // Rodrigues, unit axis
-    const auto c = std::cos(angle), s = std::sin(angle);
+    const auto c = liberafx::math::deterministic::cos(angle), s = liberafx::math::deterministic::sin(angle);
     return add(add(mul(v, c), mul(cross(axis, v), s)), mul(axis, dot(axis, v) * (1 - c)));
 }
 auto signedAngle(const V& from, const V& to, const V& axis) noexcept {
-    return std::atan2(dot(cross(from, to), axis), dot(from, to));
+    return liberafx::math::deterministic::atan2(dot(cross(from, to), axis), dot(from, to));
 }
 auto point(const std::array<double, 12>& c, double t) noexcept -> V {
     const auto u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;

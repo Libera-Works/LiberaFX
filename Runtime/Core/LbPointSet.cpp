@@ -1,4 +1,5 @@
 #include "liberafx/LbPointSet.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/LbProceduralModel.h"
 #include <algorithm>
@@ -13,7 +14,7 @@ constexpr const char* kNames[] = {"Position", "Normal", "Tangent", "UV0", "UV1",
 constexpr std::uint32_t kMaxPoints = 1000000, kMaxIndices = 6000000;
 
 auto unit(double* value) noexcept -> bool {
-    const auto length = std::hypot(value[0], value[1], value[2]);
+    const auto length = liberafx::math::deterministic::hypot(value[0], value[1], value[2]);
     if (!(length > 0) || !std::isfinite(length)) return false;
     for (auto lane = 0u; lane < 3; ++lane) value[lane] /= length;
     return true;
@@ -95,7 +96,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
                 ac[lane] = double(positions[triangle[2] * 3 + lane]) - positions[triangle[0] * 3 + lane];
             }
             const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
-            candidate->area += lines ? std::hypot(ab[0], ab[1], ab[2]) : .5 * std::hypot(normal[0], normal[1], normal[2]);
+            candidate->area += lines ? liberafx::math::deterministic::hypot(ab[0], ab[1], ab[2]) : .5 * liberafx::math::deterministic::hypot(normal[0], normal[1], normal[2]);
             if (!std::isfinite(candidate->area)) return Result::NonFinite;
             candidate->triangles.push_back(triangle);
             candidate->areaEnd.push_back(candidate->area);
@@ -130,7 +131,7 @@ auto PointSet::reposition(const float* xyz, std::uint32_t count) noexcept -> Res
                 ac[lane] = double(positions[triangle[2] * 3 + lane]) - positions[triangle[0] * 3 + lane];
             }
             const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
-            candidate->area += candidate->lines ? std::hypot(ab[0], ab[1], ab[2]) : .5 * std::hypot(normal[0], normal[1], normal[2]);
+            candidate->area += candidate->lines ? liberafx::math::deterministic::hypot(ab[0], ab[1], ab[2]) : .5 * liberafx::math::deterministic::hypot(normal[0], normal[1], normal[2]);
             if (!std::isfinite(candidate->area)) return Result::NonFinite;
             candidate->areaEnd[t] = candidate->area;
         }

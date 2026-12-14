@@ -1,4 +1,5 @@
 #include "liberafx/LbPointSet.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -26,11 +27,11 @@ auto sortValue(const PointSet& set, const SortOrder& order, std::uint32_t point,
     double offset[3];
     for (auto lane = 0u; lane < 3; ++lane) offset[lane] = position[lane] - order.center[lane];
     if (order.key == 1) value = position[order.axis];
-    else if (order.key == 3) value = std::hypot(offset[0], offset[1], offset[2]);
+    else if (order.key == 3) value = liberafx::math::deterministic::hypot(offset[0], offset[1], offset[2]);
     else {
         // Counter-clockwise about the axis (right hand): from the next axis towards the one after it.
         const auto first = (order.axis + 1u) % 3u, second = (order.axis + 2u) % 3u;
-        value = std::atan2(offset[second], offset[first]);
+        value = liberafx::math::deterministic::atan2(offset[second], offset[first]);
         if (value < 0) value += kLbTwoPi;
         if (value >= kLbTwoPi) value = 0;
     }

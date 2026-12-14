@@ -12,6 +12,7 @@
 #include "ScalarNodes/LbStepNode.h"
 #include "ScalarNodes/LbTruncateNode.h"
 #include "ScalarNodes/LbEaseNode.h"
+#include "ScalarNodes/LbFastMathNodes.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -22,7 +23,8 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
 {
     static const auto descriptors = []
     {
-        auto nodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbBuiltinNodeCount + 2>{};
+        auto nodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbBuiltinNodeCount + 2 +
+                                       scalar_node_detail::kLbFastMathNodeCount>{};
         auto offset = std::size_t{0};
         auto append = [&](const auto& source)
         {
@@ -55,6 +57,8 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(noise_node_detail::noiseNodeDescriptors());
         // #167 Collide Plane / Sphere / Box.
         append(collide_node_detail::collideNodeDescriptors());
+        // #144 Fast math nodes (FSin family).
+        append(scalar_node_detail::fastMathNodeDescriptors());
         return nodes;
     }();
     count = descriptors.size();

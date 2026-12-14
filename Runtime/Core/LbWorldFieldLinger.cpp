@@ -1,4 +1,5 @@
 #include "LbWorldField.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "LbWorldFieldInternal.h"
 
 #include <algorithm>
@@ -28,7 +29,7 @@ void LingerGrid::step(double dt)
     next.reserve(cells_.size() * 2);
     for (const auto &[key, cell] : cells_)
     {
-        const auto fade = cell.held ? 1.0 : std::exp(-dt / cell.tau);
+        const auto fade = cell.held ? 1.0 : liberafx::math::deterministic::exp(-dt / cell.tau);
         auto add = [&](const Key &target, double share) {
             auto &into = next[target];
             for (auto axis = 0; axis < 3; ++axis) into.v[axis] += cell.v[axis] * share * fade;
@@ -50,7 +51,7 @@ void LingerGrid::step(double dt)
 void LingerGrid::deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt)
 {
     if (!(dt > 0) || !(attractor.linger > 0)) return;
-    const auto alpha = 1.0 - std::exp(-dt / 0.1);
+    const auto alpha = 1.0 - liberafx::math::deterministic::exp(-dt / 0.1);
     const auto tagIndex = intern(tags);
     double reach[3];
     for (auto k = 0; k < 3; ++k)

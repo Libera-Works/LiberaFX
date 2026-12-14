@@ -1,6 +1,7 @@
 // Field kinds (docs/design/field-kinds.md): Composite, Procedural and Simulation Fields.
 // The GPU twin is Runtime/Shared/Shaders/WorldField/WorldField.lsl; keep the two in step.
 #include "LbWorldFieldKinds.h"
+#include "liberafx/math/LbDeterministicMath.h"
 
 #include "LbFieldNoise.h"
 
@@ -162,7 +163,7 @@ void sampleProcedural(const Binding &binding, const double p[3], Sample &result,
     // Radial: outward from the origin, fading to 0 at radius by the falloff power.
     const auto d = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
     const auto radius = binding.radius;
-    const auto weight = d < radius ? std::pow(1.0 - d / radius, binding.falloff) : 0.0;
+    const auto weight = d < radius ? liberafx::math::deterministic::pow(1.0 - d / radius, binding.falloff) : 0.0;
     for (auto k = 0; k < 3; ++k)
     {
         direction[k] = d > 0 ? r[k] / d : 0.0;
@@ -384,7 +385,7 @@ void stepSimulation(const Definition &definition, Binding &binding, Memory *memo
         // 5. Decay.
         if (definition.decay > 0)
         {
-            const auto keep = static_cast<float>(std::exp(-dt / definition.decay));
+            const auto keep = static_cast<float>(liberafx::math::deterministic::exp(-dt / definition.decay));
             for (auto &value : v) value *= keep;
         }
         for (auto &value : v)

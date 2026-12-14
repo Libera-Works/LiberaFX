@@ -1,4 +1,5 @@
 #include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include "liberafx/math/LbRandomMath.h"
 
 #include <algorithm>
@@ -104,7 +105,7 @@ auto topologyLines(const LiberaRibbonPoint* points, std::uint32_t pointCount, co
             const auto& from = points[index + 1 < end ? index : (index > begin ? index - 1 : index)];
             const auto& to = points[index + 1 < end ? index + 1 : index];
             const double direction[3] = {double(to.x) - from.x, double(to.y) - from.y, double(to.z) - from.z};
-            const auto length = std::hypot(direction[0], direction[1], direction[2]);
+            const auto length = liberafx::math::deterministic::hypot(direction[0], direction[1], direction[2]);
             for (auto lane = 0u; lane < 3; ++lane)
                 vertex.tangent[lane] = length > 0 ? static_cast<float>(direction[lane] / length) : (lane == 0 ? 1.0f : 0.0f);
             vertex.tangent[3] = 1;

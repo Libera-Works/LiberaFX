@@ -1,4 +1,5 @@
 #include "ProceduralModelInternal.h"
+#include "liberafx/math/LbDeterministicMath.h"
 
 namespace liberafx::procedural_model {
 
@@ -8,10 +9,10 @@ static auto pathCenter(const LiberaProceduralModelDescriptor& d, float u, std::u
     if (d.shape == LIBERA_SHAPE_KNOT)
     {
         const auto t = 2 * kLbPi * u;
-        const auto radius = (2 + std::cos(3 * t)) / 6;
-        return {radius * std::cos(2 * t), std::sin(3 * t) / 3, radius * std::sin(2 * t)};
+        const auto radius = (2 + liberafx::math::deterministic::cos(3 * t)) / 6;
+        return {radius * liberafx::math::deterministic::cos(2 * t), liberafx::math::deterministic::sin(3 * t) / 3, radius * liberafx::math::deterministic::sin(2 * t)};
     }
-    return {.35f * std::cos(angle), u - .5f, .35f * std::sin(angle)};
+    return {.35f * liberafx::math::deterministic::cos(angle), u - .5f, .35f * liberafx::math::deterministic::sin(angle)};
 }
 
 static auto tubePosition(const LiberaProceduralModelDescriptor& d, float u, float v, std::uint32_t patch) -> Vec3
@@ -20,11 +21,11 @@ static auto tubePosition(const LiberaProceduralModelDescriptor& d, float u, floa
     const auto tangent = normalized(pathCenter(d, u + .0001f, patch) - pathCenter(d, u - .0001f, patch));
     const auto angleAlongPath = d.shape == LIBERA_SHAPE_KNOT ? 4 * kLbPi * u :
         2 * kLbPi * d.turns * u + (patch == 1 ? kLbPi : 0);
-    const auto radial = Vec3{std::cos(angleAlongPath), 0, std::sin(angleAlongPath)};
+    const auto radial = Vec3{liberafx::math::deterministic::cos(angleAlongPath), 0, liberafx::math::deterministic::sin(angleAlongPath)};
     const auto side = normalized(radial - tangent * dot(radial, tangent), {1, 0, 0});
     const auto up = normalized(cross(side, tangent));
     const auto angle = 2 * kLbPi * v;
-    return center + (side * std::cos(angle) + up * std::sin(angle)) * d.tubeRadius;
+    return center + (side * liberafx::math::deterministic::cos(angle) + up * liberafx::math::deterministic::sin(angle)) * d.tubeRadius;
 }
 
 static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, float v, std::uint32_t patch) -> Vec3
@@ -32,7 +33,7 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
     const auto t = 2 * kLbPi * u;
     const auto radial = [&](float radius, float height) -> Vec3
     {
-        return {radius * std::cos(t), height, radius * std::sin(t)};
+        return {radius * liberafx::math::deterministic::cos(t), height, radius * liberafx::math::deterministic::sin(t)};
     };
     switch (d.shape)
     {
@@ -40,17 +41,17 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
         return {v - .5f, u - .5f, 0};
     case LIBERA_SHAPE_SLASH:
     {
-        const auto profile = u <= 0 || u >= 1 ? 0.0f : std::pow(std::sin(kLbPi * u), .65f);
-        return {(v - .5f) * profile + .25f * std::sin(kLbPi * u), u - .5f, 0};
+        const auto profile = u <= 0 || u >= 1 ? 0.0f : liberafx::math::deterministic::pow(liberafx::math::deterministic::sin(kLbPi * u), .65f);
+        return {(v - .5f) * profile + .25f * liberafx::math::deterministic::sin(kLbPi * u), u - .5f, 0};
     }
     case LIBERA_SHAPE_SPIRAL:
     {
         const auto angle = t * d.turns;
         const auto radius = .35f + (v - .5f) * .25f;
-        return {radius * std::cos(angle), u - .5f, radius * std::sin(angle)};
+        return {radius * liberafx::math::deterministic::cos(angle), u - .5f, radius * liberafx::math::deterministic::sin(angle)};
     }
     case LIBERA_SHAPE_WAVE:
-        return {v - .5f, u - .5f, .1f * std::sin(t)};
+        return {v - .5f, u - .5f, .1f * liberafx::math::deterministic::sin(t)};
     case LIBERA_SHAPE_RING:
     case LIBERA_SHAPE_ARC:
     case LIBERA_SHAPE_DISK:
@@ -59,14 +60,14 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
         const auto inner = d.shape == LIBERA_SHAPE_DISK ? 0 : d.innerRadius;
         const auto radius = .5f * (inner + (1 - inner) * v);
         const auto angle = d.shape == LIBERA_SHAPE_ARC ? d.sweepDegrees * kLbDegrees * u : t;
-        const auto flame = d.shape == LIBERA_SHAPE_FLAME_RING ? .12f * v * std::pow(.5f + .5f * std::sin(9 * t), 3.0f) : 0;
-        return {(radius + flame) * std::cos(angle), 0, (radius + flame) * std::sin(angle)};
+        const auto flame = d.shape == LIBERA_SHAPE_FLAME_RING ? .12f * v * liberafx::math::deterministic::pow(.5f + .5f * liberafx::math::deterministic::sin(9 * t), 3.0f) : 0;
+        return {(radius + flame) * liberafx::math::deterministic::cos(angle), 0, (radius + flame) * liberafx::math::deterministic::sin(angle)};
     }
     case LIBERA_SHAPE_TORUS:
     {
         const auto tube = std::min(d.tubeRadius, .49f);
-        const auto radius = .5f - tube + tube * std::cos(2 * kLbPi * v);
-        return radial(radius, tube * std::sin(2 * kLbPi * v));
+        const auto radius = .5f - tube + tube * liberafx::math::deterministic::cos(2 * kLbPi * v);
+        return radial(radius, tube * liberafx::math::deterministic::sin(2 * kLbPi * v));
     }
     case LIBERA_SHAPE_CYLINDER:
         return radial(.5f, v - .5f);
@@ -77,12 +78,12 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
     case LIBERA_SHAPE_SPHERE:
     {
         const auto latitude = kLbPi * v;
-        return radial(.5f * std::sin(latitude), -.5f * std::cos(latitude));
+        return radial(.5f * liberafx::math::deterministic::sin(latitude), -.5f * liberafx::math::deterministic::cos(latitude));
     }
     case LIBERA_SHAPE_HEMISPHERE:
     {
         const auto latitude = .5f * kLbPi * v;
-        return radial(.5f * std::cos(latitude), std::sin(latitude));
+        return radial(.5f * liberafx::math::deterministic::cos(latitude), liberafx::math::deterministic::sin(latitude));
     }
     case LIBERA_SHAPE_CAPSULE:
     {
@@ -92,12 +93,12 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
         if (v < .25f)
         {
             const auto angle = (v * 4 - 1) * .5f * kLbPi;
-            return radial(.5f * std::cos(angle), -halfBody + radiusY * std::sin(angle));
+            return radial(.5f * liberafx::math::deterministic::cos(angle), -halfBody + radiusY * liberafx::math::deterministic::sin(angle));
         }
         if (v > .75f)
         {
             const auto angle = (v - .75f) * 2 * kLbPi;
-            return radial(.5f * std::cos(angle), halfBody + radiusY * std::sin(angle));
+            return radial(.5f * liberafx::math::deterministic::cos(angle), halfBody + radiusY * liberafx::math::deterministic::sin(angle));
         }
         return radial(.5f, halfBody * (4 * v - 2));
     }
@@ -118,21 +119,21 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
     case LIBERA_SHAPE_SPIKE:
     {
         auto p = radial(.5f * (1 - v), v - .5f);
-        const auto divisor = std::max(std::abs(std::cos(t)), std::abs(std::sin(t)));
+        const auto divisor = std::max(std::abs(liberafx::math::deterministic::cos(t)), std::abs(liberafx::math::deterministic::sin(t)));
         p.x /= divisor;
         p.z /= divisor;
         return p;
     }
     case LIBERA_SHAPE_LEAF:
     {
-        const auto profile = u <= 0 || u >= 1 ? 0.0f : std::sin(kLbPi * u);
+        const auto profile = u <= 0 || u >= 1 ? 0.0f : liberafx::math::deterministic::sin(kLbPi * u);
         return {(v - .5f) * profile, u - .5f, .08f * profile * (1 - 4 * (v - .5f) * (v - .5f))};
     }
     case LIBERA_SHAPE_SWIRL:
     {
-        const auto width = u <= 0 || u >= 1 ? 0.0f : .15f * std::sin(kLbPi * u);
+        const auto width = u <= 0 || u >= 1 ? 0.0f : .15f * liberafx::math::deterministic::sin(kLbPi * u);
         const auto radius = .5f * u + (v - .5f) * width;
-        return {radius * std::cos(t * d.turns), radius * std::sin(t * d.turns), 0};
+        return {radius * liberafx::math::deterministic::cos(t * d.turns), radius * liberafx::math::deterministic::sin(t * d.turns), 0};
     }
     case LIBERA_SHAPE_DOUBLE_HELIX:
     case LIBERA_SHAPE_COIL:

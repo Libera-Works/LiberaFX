@@ -25,6 +25,20 @@ auto log10(float x) noexcept -> float;
 auto pow(float x, float y) noexcept -> float;
 auto cbrt(float x) noexcept -> float;
 auto hypot(float x, float y) noexcept -> float;
+// Double versions (same kernels, no final rounding to float) for Core code that keeps double intermediates.
+auto sin(double x) noexcept -> double;
+auto cos(double x) noexcept -> double;
+auto tan(double x) noexcept -> double;
+auto asin(double x) noexcept -> double;
+auto acos(double x) noexcept -> double;
+auto atan(double x) noexcept -> double;
+auto atan2(double y, double x) noexcept -> double;
+auto exp(double x) noexcept -> double;
+auto log(double x) noexcept -> double;
+auto pow(double x, double y) noexcept -> double;
+auto cbrt(double x) noexcept -> double;
+auto hypot(double x, double y) noexcept -> double;
+auto hypot(double x, double y, double z) noexcept -> double;
 // Correctly rounded by IEEE 754, so the hardware instruction is already deterministic.
 auto sqrt(float x) noexcept -> float;
 

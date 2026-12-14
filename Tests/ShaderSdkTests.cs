@@ -18,6 +18,7 @@ internal static partial class ShaderSdkTests
 
         var root = RepositoryRoot();
         Dialect(root);
+        DeterministicMathScan(root);
         var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry());
         Require(shaders.Count(item => item.Module.Id == "procedural") == 6, "The procedural module has 6 outputs.");

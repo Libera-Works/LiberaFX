@@ -1,4 +1,5 @@
 #include "liberafx/LbField.h"
+#include "liberafx/math/LbDeterministicMath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -294,7 +295,7 @@ auto PolylineIndex::query(const double* position, const ProximitySettings& setti
         result.distance = best;
         result.direction = best > 0 ? scale(toward, 1 / best) : Vec3{};
         result.tangent = segmentLength > 0 ? scale(ab, 1 / segmentLength) : Vec3{};
-        result.influence = std::pow(std::clamp(1 - best / settings.radius, 0.0, 1.0), settings.falloff);
+        result.influence = liberafx::math::deterministic::pow(std::clamp(1 - best / settings.radius, 0.0, 1.0), settings.falloff);
         result.parameter = _totalLength > 0 ? (s.startLength + segmentLength * nearestT) / _totalLength : 0;
         result.inside = true;
     }

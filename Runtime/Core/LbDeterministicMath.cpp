@@ -395,6 +395,114 @@ auto sqrt(float x) noexcept -> float
     return std::sqrt(x);
 }
 
+// Double versions for Core code that keeps double intermediates (Matrix Euler, Procedural Model, Field falloff ...).
+// The same kernels without the final rounding to float: deterministic, about 1 ulp of double.
+auto sin(double x) noexcept -> double
+{
+    return sinRadians(x);
+}
+
+auto cos(double x) noexcept -> double
+{
+    if (!std::isfinite(x)) return quietNaN;
+    auto sine = 0.0, cosine = 0.0;
+    sinCosReduced(reduceRadians(x), sine, cosine);
+    return cosine;
+}
+
+auto tan(double x) noexcept -> double
+{
+    if (!std::isfinite(x)) return quietNaN;
+    auto sine = 0.0, cosine = 0.0;
+    sinCosReduced(reduceRadians(x), sine, cosine);
+    return sine / cosine;
+}
+
+auto asin(double x) noexcept -> double
+{
+    if (std::isnan(x) || x > 1.0 || x < -1.0) return quietNaN;
+    return atan2Double(x, std::sqrt((1.0 - x) * (1.0 + x)));
+}
+
+auto acos(double x) noexcept -> double
+{
+    return acosRadians(x);
+}
+
+auto atan(double x) noexcept -> double
+{
+    return atanDouble(x);
+}
+
+auto atan2(double y, double x) noexcept -> double
+{
+    return atan2Double(y, x);
+}
+
+auto exp(double x) noexcept -> double
+{
+    if (std::isnan(x)) return quietNaN;
+    if (x > 709.8) return infinity;
+    if (x < -745.2) return 0.0;
+    return expDouble(x);
+}
+
+auto log(double x) noexcept -> double
+{
+    if (std::isnan(x) || x < 0) return quietNaN;
+    if (x == 0) return -infinity;
+    if (std::isinf(x)) return infinity;
+    return logDouble(x);
+}
+
+auto pow(double x, double y) noexcept -> double
+{
+    if (y == 0 || x == 1.0) return 1.0;
+    if (std::isnan(x) || std::isnan(y)) return quietNaN;
+    const auto integral = std::floor(y) == y;
+    const auto odd = integral && std::fmod(y, 2.0) != 0;
+    auto magnitude = x;
+    auto sign = 1.0;
+    if (x < 0 || (x == 0 && std::signbit(x)))
+    {
+        if (!integral && x != 0) return quietNaN;
+        magnitude = -x;
+        if (odd) sign = -1.0;
+    }
+    if (std::isinf(y))
+    {
+        if (magnitude == 1.0) return 1.0;
+        return (magnitude < 1.0) == (y > 0) ? 0.0 : infinity;
+    }
+    if (magnitude == 0) return sign * (y > 0 ? 0.0 : infinity);
+    if (std::isinf(magnitude)) return sign * (y > 0 ? infinity : 0.0);
+    const auto exponent = y * logDouble(magnitude);
+    if (exponent > 709.8) return sign * infinity;
+    if (exponent < -745.2) return sign * 0.0;
+    return sign * expDouble(exponent);
+}
+
+auto cbrt(double x) noexcept -> double
+{
+    if (std::isnan(x) || x == 0 || std::isinf(x)) return x;
+    const auto magnitude = x < 0 ? -x : x;
+    const auto root = expDouble(logDouble(magnitude) / 3.0);
+    return x < 0 ? -root : root;
+}
+
+// The plain root of the sum of squares in a fixed order (unlike std::hypot, whose rounding differs by C library).
+auto hypot(double x, double y) noexcept -> double
+{
+    if (std::isinf(x) || std::isinf(y)) return infinity;
+    return std::sqrt(x * x + y * y);
+}
+
+auto hypot(double x, double y, double z) noexcept -> double
+{
+    if (std::isinf(x) || std::isinf(y) || std::isinf(z)) return infinity;
+    return std::sqrt((x * x + y * y) + z * z);
+}
+
 auto contractionProbe(float a, float b, float c) noexcept -> float
 {
     return a * b + c;
