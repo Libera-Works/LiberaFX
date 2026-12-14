@@ -196,6 +196,9 @@ namespace LiberaFx.Unity.Editor
             var flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var elapsed = typeof(LiberaFxSpawnableComponent).GetField("realElapsed", flags);
             var update = typeof(LiberaFxSpawnableComponent).GetMethod("LateUpdate", flags);
+            // #135: without a capture nothing renders between the samples, so the card would count as unseen and keep
+            // its time-0 material values; the reloaded scene reads them with the skip off.
+            component.SkipUnseenDraws = capture != null;
             foreach (var time in new[] { 0, 1, 2, 4 })
             {
                 elapsed.SetValue(component, time - (double)Time.deltaTime);

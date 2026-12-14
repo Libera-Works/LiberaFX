@@ -112,6 +112,9 @@ namespace LiberaFx.Unity.Editor
                 "Saved targets were not active when the PlayMode scene loaded.");
             skeletalPlayRegistration = LiberaFxSkeletalPoseTarget.RegisterTarget(
                 "hero.skeleton", skeletalPlayRegisteredRig.target);
+            // #135: no camera renders this Play Mode scene until a marker capture, so the marker card would count as
+            // unseen after 2 frames and keep its first transform; the bone-following check needs every frame built.
+            skeletalPlayComponent.SkipUnseenDraws = false;
             skeletalPlayComponent.GameIoEventReceived += SkeletalPlayGameIoEvent;
             Application.logMessageReceived += SkeletalPlayLog;
             Require(skeletalPlayOwnerAnimation.Play() && skeletalPlayRegisteredAnimation.Play(),
@@ -299,7 +302,10 @@ namespace LiberaFx.Unity.Editor
             if (visible)
             {
                 Require(Vector3.Distance(renderer.worldMatrix.GetColumn(3), bonePosition) < 0.005f,
-                    "The actual Model Draw transform did not follow the animated bone.");
+                    "The actual Model Draw transform did not follow the animated bone: draw " +
+                    ((Vector3)renderer.worldMatrix.GetColumn(3)).ToString("F4") + ", bone " + bonePosition.ToString("F4") +
+                    ", frame " + Time.frameCount + ", visibility " + string.Join(";", skeletalPlayComponent.InspectDrawVisibility()
+                        .Select(entry => entry.kind + " " + entry.StateText + " built " + entry.built + " skipped " + entry.skipped)) + ".");
             }
             renderer.Submissions.Single().layer = 31;
             var cameraObject = new GameObject("SOURCE acceptance framebuffer camera");
