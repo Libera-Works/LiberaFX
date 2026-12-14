@@ -1,8 +1,22 @@
 cmake_minimum_required(VERSION 3.22)
 project(LiberaFxGodot LANGUAGES CXX)
 
+# godot-cpp: -DGODOT_CPP_DIR, else the GODOT_CPP_DIR environment variable, else .ci/godot-cpp in the repository
+# (where CI checks it out). The value found is cached, so a build folder keeps it.
+if(NOT GODOT_CPP_DIR)
+    set(_libera_godot_cpp_candidates "$ENV{GODOT_CPP_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../../../.ci/godot-cpp")
+    foreach(_candidate IN LISTS _libera_godot_cpp_candidates)
+        if(_candidate AND IS_DIRECTORY "${_candidate}/gdextension")
+            get_filename_component(_candidate "${_candidate}" ABSOLUTE)
+            set(GODOT_CPP_DIR "${_candidate}" CACHE PATH "godot-cpp checkout with Godot 4.7 API support")
+            break()
+        endif()
+    endforeach()
+endif()
 if(NOT IS_DIRECTORY "${GODOT_CPP_DIR}/gdextension")
-    message(FATAL_ERROR "Set GODOT_CPP_DIR to a godot-cpp checkout with Godot 4.7 API support.")
+    message(FATAL_ERROR "godot-cpp not found (looked at -DGODOT_CPP_DIR='${GODOT_CPP_DIR}', "
+        "the GODOT_CPP_DIR environment variable='$ENV{GODOT_CPP_DIR}', and <repository>/.ci/godot-cpp). "
+        "Pass -DGODOT_CPP_DIR=<godot-cpp checkout with Godot 4.7 API support> or set the GODOT_CPP_DIR environment variable.")
 endif()
 
 set(GODOTCPP_API_VERSION "4.7")

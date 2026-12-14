@@ -77,6 +77,10 @@ and a separate godot-cpp checkout that provides the 4.7 API:
   cmake -S Runtime\Integrations\Godot -B C:\LiberaBuild\Godot -G Ninja -DCMAKE_BUILD_TYPE=Release -DGODOT_CPP_DIR=C:\src\godot-cpp
   cmake --build C:\LiberaBuild\Godot
 
+Without -DGODOT_CPP_DIR, CMake uses the GODOT_CPP_DIR environment variable,
+then .ci\godot-cpp in the repository, and stops with a message if neither
+holds a godot-cpp checkout.
+
 Copy liberafx.gdextension and bin\liberafx_godot.dll into your Godot project
 with that relative layout; open the project in Godot to discover the
 extension. Add a LiberaEffectPlayer node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or

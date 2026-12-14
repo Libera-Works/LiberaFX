@@ -76,6 +76,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - An engine suite pulls in fixture regeneration. `-Fixtures <dir>` reuses fixtures from this commit, unless the change itself needs new fixtures.
   - Engine runs need `-UnrealProject`, `-GodotExe`/`-GodotBuildDir` or `-UnityExe`/`-UnityProject`. The script checks for them before it starts.
   - Godot smokes and Unity verifications run through `scripts/run-godot-smokes.ps1` and `scripts/run-unity-verifications.ps1`, limited to the tests the feature graph selected.
+  - A fresh Godot build folder finds godot-cpp by itself: `-DGODOT_CPP_DIR`, else the `GODOT_CPP_DIR` environment variable, else `<repository>/.ci/godot-cpp` (where CI checks it out). CMake caches the path it found; with none it stops and names the places it looked.
   - The Godot suite configures its build with `-DLIBERAFX_GODOT_TEST_HOOKS=ON`: smokes marked `testHooks` in `smokes.json` call hook methods. Without the hooks they used to stall until the timeout. Godot does not exit after a GDScript error, so the runner now stops a smoke as soon as `SCRIPT ERROR` appears in its `.log.err` and reports `script error`.
 - The feature graph `Tools/test-features.json` narrows the tests inside the selected suites.
   - Each feature lists its files, the features it depends on, its tests per kind (.NET switches, ctest names, Unreal test paths, Godot smokes, Unity methods), a small `smoke` subset and its `ui` tests (the .NET switches that drive its views; a subset of `tests.dotnet`).

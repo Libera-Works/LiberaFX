@@ -441,7 +441,8 @@ not part of CPU stepping.
 ## Godot entry point
 
 Build `Runtime\Integrations\Godot` from the staged source with a separate
-`godot-cpp` checkout supplying the 4.7 API. Copy `liberafx.gdextension` and
+`godot-cpp` checkout supplying the 4.7 API: pass `-DGODOT_CPP_DIR=<checkout>`,
+set the `GODOT_CPP_DIR` environment variable, or put it in `.ci\godot-cpp`. Copy `liberafx.gdextension` and
 the matching DLL into the Godot project and add a `LiberaEffectPlayer` node.
 Convert `.lfxproj` to `.lfxp` using the Converter from the full authoring
 repository before copying the bytecode into the project. See the included
