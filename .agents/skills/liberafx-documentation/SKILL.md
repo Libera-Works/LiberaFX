@@ -19,6 +19,7 @@ description: Write or review LIBERA FX user documentation, versioned GitHub Page
 - **Engines:** the Unreal Engine, Unity and Godot plugins are the runtime's official **reference implementations**. Users can use them as they are, write their own plugin on the same runtime, or integrate another engine ([custom-engine](../../../docs/site/custom-engine.md)). Do not write "a tool for Unity/Unreal/Godot" or call the engines the product's target; say "plays in", "runtime plugins", "reference implementations".
 - **Promise:** an effect means the same in every engine and is drawn with that engine's own materials and lighting; you see it as it looks in the engine while you work.
 - **Lead with the value, not a feature list.** In an opening sentence or summary, say what the reader gets. Leave names a newcomer cannot know yet (Point Set, World Field, Topology, Render Graph …) to the cards and topic pages that explain them.
+- **Write what differs from what the reader expects, not how the internals meet the expectation.** A user expects one component/node to play one effect; explaining that per-draw scene components are not created only makes them wonder whether the opposite was possible. Internal submission paths, batching and buffers belong in design notes or the adapter's `USAGE.txt`, not user pages, unless they change what the user must do.
 - The pillars (Attribute, Field, Topology, Constraint, geometry, drawing) are parts you connect; when describing what something can do, prefer "connect these to get that" over listing nodes.
 
 ## Versioned release notes
