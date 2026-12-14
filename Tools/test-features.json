@@ -1972,14 +1972,27 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSceneDepthTests.cpp",
         "Runtime/Integrations/Godot/Tests/scene_depth_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaSceneDepthVerification.cs",
-        "Assets/Nodes/WorldFieldSceneDepth.json"
+        "Assets/Nodes/WorldFieldSceneDepth.json",
+        "Runtime/Core/Collision/LbSceneDepthCollide.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSceneDepthCollide.cpp",
+        "Runtime/tests/SceneDepthCollideTests.cpp",
+        "Assets/Nodes/CollideSceneDepth.json",
+        "Assets/Samples/CpuCollideSceneDepth.lfxproj",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaSceneDepthReadback.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaSceneDepthReadback.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaSceneDepthForCpu.h",
+        "Runtime/Integrations/Godot/Tests/cpu_scene_depth_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/cpu_scene_depth_capture_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaCpuSceneDepthVerification.cs"
       ],
-      "dependsOn": ["world-field", "gpu-particles", "shader-sdk"],
+      "dependsOn": ["world-field", "gpu-particles", "shader-sdk", "collide-shapes"],
       "tests": {
-        "dotnet": ["--scene-depth"],
-        "unreal": ["Libera.Runtime.SceneDepth"],
-        "godot": ["scene_depth_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run"]
+        "dotnet": ["--scene-depth", "--collide-shapes"],
+        "ctest": ["liberafx_scene_depth_collide_tests"],
+        "unreal": ["Libera.Runtime.SceneDepth", "Libera.Runtime.CpuSceneDepth"],
+        "godot": ["scene_depth_smoke", "cpu_scene_depth_smoke", "cpu_scene_depth_capture_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture"]
       },
       "smoke": {
         "dotnet": ["--scene-depth"],

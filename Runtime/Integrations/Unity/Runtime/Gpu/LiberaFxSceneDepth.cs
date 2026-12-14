@@ -11,8 +11,25 @@ namespace LiberaFx.Unity
     // Capture(camera) linearizes the camera's depth texture after the camera renders (added
     // automatically for the main camera when a program reads Scene Depth). Custom pipelines can
     // call Linearize from their own pass instead.
+    //
+    // #175 CPU particles (Collide Scene Depth): while the shared world asks for it (CpuWanted), each linearization
+    // also writes a small copy (at most CpuSide texels a side, every step-th texel) that AsyncGPUReadback returns a
+    // frame or two later; the shared world hands the newest one to Core.
     public static class LiberaFxSceneDepth
     {
+        internal const int CpuSide = 256;
+        internal sealed class CpuImage
+        {
+            internal float[] depth;
+            internal int width, height;
+            internal readonly double[] camera = new double[16]; // row-major, columns Right, Up, Forward, Position
+            internal double p00, p11;
+        }
+        internal static bool CpuWanted;
+        static RenderTexture cpuCopy;
+        static bool cpuInFlight;
+        static CpuImage cpuLatest;
+
         static RenderTexture texture;
         static Matrix4x4 worldToView = Matrix4x4.identity; // view x right, y up, z forward
         static float p00, p11;
@@ -86,6 +103,50 @@ namespace LiberaFx.Unity
             commands.SetComputeVectorParam(linearize, "_Flags", reversed ? new Vector4(1, 0, 0, 0) : new Vector4(0, 1, 0, 0));
             commands.DispatchCompute(linearize, kernel, (width + 7) / 8, (height + 7) / 8, 1);
             SetView(camera);
+            if (CpuWanted && !cpuInFlight && SystemInfo.supportsAsyncGPUReadback)
+            {
+                var step = Mathf.Max(1, (Mathf.Max(width, height) + CpuSide - 1) / CpuSide);
+                int small = Mathf.Max(1, width / step), smallHeight = Mathf.Max(1, height / step);
+                if (cpuCopy == null || cpuCopy.width != small || cpuCopy.height != smallHeight)
+                {
+                    if (cpuCopy != null) cpuCopy.Release();
+                    cpuCopy = new RenderTexture(small, smallHeight, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear)
+                    {
+                        enableRandomWrite = true, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "LIBERA FX Scene Depth (CPU)"
+                    };
+                    cpuCopy.Create();
+                }
+                commands.SetComputeTextureParam(linearize, kernel, "_Output", cpuCopy);
+                commands.SetComputeIntParams(linearize, "_Size", small, smallHeight, 0, 0);
+                commands.SetComputeVectorParam(linearize, "_Flags", reversed ? new Vector4(1, 0, step, 0) : new Vector4(0, 1, step, 0));
+                commands.DispatchCompute(linearize, kernel, (small + 7) / 8, (smallHeight + 7) / 8, 1);
+                var image = new CpuImage { width = small, height = smallHeight, p00 = p00, p11 = p11 };
+                var toWorld = camera.cameraToWorldMatrix; // camera space looks down -z
+                for (var row = 0; row < 3; ++row)
+                {
+                    image.camera[row * 4 + 0] = toWorld[row, 0];
+                    image.camera[row * 4 + 1] = toWorld[row, 1];
+                    image.camera[row * 4 + 2] = -toWorld[row, 2];
+                    image.camera[row * 4 + 3] = toWorld[row, 3];
+                }
+                image.camera[15] = 1;
+                cpuInFlight = true;
+                commands.RequestAsyncReadback(cpuCopy, request =>
+                {
+                    cpuInFlight = false;
+                    if (request.hasError) return;
+                    image.depth = request.GetData<float>().ToArray();
+                    if (image.depth.Length == image.width * image.height) cpuLatest = image;
+                });
+            }
+        }
+
+        // #175: the newest small copy for CPU particles since the last call (null when none came back).
+        internal static CpuImage ConsumeCpu()
+        {
+            var image = cpuLatest;
+            cpuLatest = null;
+            return image;
         }
 
         // Tests: a linear depth image seen by a view (x right, y up, z forward).
@@ -173,6 +234,7 @@ namespace LiberaFx.Unity
             commands?.Release();
             commands = null;
             captured = null;
+            cpuLatest = null;
         }
     }
 }

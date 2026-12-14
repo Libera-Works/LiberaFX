@@ -183,6 +183,7 @@ flowchart LR
   scene_depth --> world_field
   scene_depth --> gpu_particles
   scene_depth --> shader_sdk
+  scene_depth --> collide_shapes
   bake --> world_field
   bake --> point_sets
   bake --> spawnable_package
@@ -735,7 +736,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).
 
 - Depends on: `cpu-particles`, `event-points`
-- Used by: nothing
+- Used by: `scene-depth`
 - Files: `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCollideNodes.cpp`, `Runtime/Core/Collision/LbCollideNodes.cpp`, `Runtime/Core/Collision/LbCollideNodes.h`, `Runtime/tests/CollideNodeTests.cpp`, `Gpu/LiberaGpu.Core/GpuCollideLowering.cs`, `Gpu/LiberaGpu.Core.Tests/CollideShapeTests.cs`, `Assets/Nodes/CollidePlane.json`, `Assets/Nodes/CollideSphere.json`, `Assets/Nodes/CollideBox.json`, `Assets/Translations/Collide.en.json`, `Assets/Translations/Collide.ja.json`, `Services/Samples/ParticleSamples.Collide.cs`, `Assets/Samples/CpuCollideSparks.lfxproj`, `Assets/Samples/CpuCollideRain.lfxproj`, `Assets/Samples/GpuCollideDebris.lfxproj`, `Tests/CollideShapeTests.cs`, `docs/design/collide-shapes.md`
 - Translations: `Collide.*`
 
@@ -887,16 +888,17 @@ Publishes 2D/3D fluid velocity into the world field so particles and other effec
 
 Captures engine scene depth into a field and collides GPU particles against it (W7c).
 
-- Depends on: `world-field`, `gpu-particles`, `shader-sdk`
+- Depends on: `world-field`, `gpu-particles`, `shader-sdk`, `collide-shapes`
 - Used by: nothing
-- Files: `Gpu/LiberaGpu.Core/GpuSceneDepth.cs`, `Services/Gpu/GpuSdfCollide.cs`, `Runtime/Shared/Shaders/SceneDepth/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneDepth.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSceneDepth.usf`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotSceneDepth.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaSceneDepth.*`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaFxSceneDepth.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaSceneDepth.compute`, `Tests/SceneDepthTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSceneDepthTests.cpp`, `Runtime/Integrations/Godot/Tests/scene_depth_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSceneDepthVerification.cs`, `Assets/Nodes/WorldFieldSceneDepth.json`
+- Files: `Gpu/LiberaGpu.Core/GpuSceneDepth.cs`, `Services/Gpu/GpuSdfCollide.cs`, `Runtime/Shared/Shaders/SceneDepth/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneDepth.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSceneDepth.usf`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotSceneDepth.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaSceneDepth.*`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaFxSceneDepth.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaSceneDepth.compute`, `Tests/SceneDepthTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSceneDepthTests.cpp`, `Runtime/Integrations/Godot/Tests/scene_depth_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSceneDepthVerification.cs`, `Assets/Nodes/WorldFieldSceneDepth.json`, `Runtime/Core/Collision/LbSceneDepthCollide.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSceneDepthCollide.cpp`, `Runtime/tests/SceneDepthCollideTests.cpp`, `Assets/Nodes/CollideSceneDepth.json`, `Assets/Samples/CpuCollideSceneDepth.lfxproj`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaSceneDepthReadback.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaSceneDepthReadback.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaSceneDepthForCpu.h`, `Runtime/Integrations/Godot/Tests/cpu_scene_depth_smoke.gd`, `Runtime/Integrations/Godot/Tests/cpu_scene_depth_capture_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaCpuSceneDepthVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--scene-depth` (smoke) |
-| Engine | Unreal | `Libera.Runtime.SceneDepth` (smoke) |
-| Engine | Godot | `scene_depth_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run` (smoke) |
+| Logic | .NET | `--scene-depth` (smoke), `--collide-shapes` |
+| Native | ctest | `liberafx_scene_depth_collide_tests` |
+| Engine | Unreal | `Libera.Runtime.SceneDepth` (smoke), `Libera.Runtime.CpuSceneDepth` |
+| Engine | Godot | `scene_depth_smoke` (smoke), `cpu_scene_depth_smoke`, `cpu_scene_depth_capture_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run`, `LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture` |
 
 #### Bake (`bake`)
 

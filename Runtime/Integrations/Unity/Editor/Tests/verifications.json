@@ -793,6 +793,22 @@
       "timeoutSeconds": 900,
       "$comment": "Optional LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE adds the capture path."
     },
+    "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#175 CPU particles collide with an injected scene depth image."
+    },
+    "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture": {
+      "env": {
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#175 the same with the main camera's depth read back (small CPU copy)."
+    },
     "LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"

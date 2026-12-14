@@ -216,6 +216,15 @@ Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to boun
 
 Collision is tested once per step at the moved position. A shape thinner than the distance a particle travels in one step (speed ÷ frame rate) can be passed through; make floors and roofs thicker than that. A particle whose centre got inside a solid box leaves through the nearest face. GPU particles use **Collide Shape**, which gives the same results; see [GPU Particles](gpu-particles.md#bounce-off-planes-spheres-and-boxes).
 
+<a id="collide-with-the-scene-depth"></a>
+### Collide with what the camera sees
+
+**Collide Scene Depth** bounces particles off the level itself: floors, walls and props the camera sees, with no shapes to place. Wire it like Collide Plane (Position after it moved, Velocity; Radius, Bounce, Friction; the same Hit output). **Thickness** (m) is how far behind a surface still counts as touching it, so a fast particle does not pass a thin wall. Try the `CpuCollideSceneDepth` sample: sparks bounce on whatever floor is under the effect.
+
+* The engine hands the depth on its own in Unreal, Unity and Godot as soon as an effect uses the node: a small copy of the main camera's depth (at most 256 texels a side), one or two frames late. In other engines, pass it through the C ABI (`libera_effect_world_set_scene_depth`); see [Engine integration](engine-integration.md).
+* Only what is on screen collides; outside the view, or before the first depth arrives, nothing is hit (Hit 0).
+* The depth belongs to the engine world: every effect in it reads the same image. GPU particles read the full-resolution depth with Collide and the Scene Depth field ([GPU Particles](gpu-particles.md)); the two give the same response.
+
 ## Send particles to a goal
 
 Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Particle Goals](particle-goals.md).
@@ -294,7 +303,6 @@ writing (no blending), camera-facing sprites instead of crossed quads, or soft p
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
 * Signals from the parent graph reach all particles; they cannot target one particle.
-* CPU particles cannot collide with the scene depth yet (Scene Depth is read by GPU particles only, #167). Planes, spheres and boxes need no Field: see [Collide with planes, spheres and boxes](#collide-with-planes-spheres-and-boxes).
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.

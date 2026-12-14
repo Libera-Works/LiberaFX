@@ -64,6 +64,17 @@ namespace LiberaFx.Unity
         public NativeResult result;
         public uint reserved;
     }
+    // #175 CPU scene depth: a small linear depth image for CPU particles (LiberaSceneDepthImage). cameraTransform is
+    // row-major with the columns Right, Up, Forward (view) and Position in host coordinates; depth in host units along
+    // Forward, row 0 at the top, 0 = nothing drawn.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeSceneDepthImage
+    {
+        public fixed double cameraTransform[16];
+        public double p00, p11;
+        public uint width, height;
+        public float* depth;
+    }
     // World Field glue (world-layers.md §8), host coordinates.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct ExternalFieldShape
@@ -144,6 +155,10 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_release(ulong world);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_effect_world_set_scene_depth(ulong world, ref NativeSceneDepthImage image, ref CoordinateBasis basis);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_uses_scene_depth(ulong host, out uint uses);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_set_external_shape(ulong world, ulong id, IntPtr* tags, uint tagCount,
             ref ExternalFieldShape shape, ref CoordinateBasis basis, ulong* ignoredHosts, uint ignoredHostCount);

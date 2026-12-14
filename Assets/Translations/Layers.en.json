@@ -34,7 +34,7 @@
   "Field.SceneDepthAddFirst": "Add Scene Depth to the World Field graph first.",
   "Field.SceneDepthField": "Scene Depth Field",
   "Field.CollideHelp": "Settings = (radius, bounce, friction). Position and Velocity are the particle's after the hit; Hit is 1 when it touched the scene. Write both back to Position and Velocity.",
-  "Field.Help.SceneDepth": "The depth of what the camera sees, for GPU particles to collide with. Read it in a GPU kernel with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides; CPU particles cannot read it.",
+  "Field.Help.SceneDepth": "The depth of what the camera sees, for GPU particles to collide with. Read it in a GPU kernel with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides. CPU particles use Collide Scene Depth instead, which needs no Field.",
   "Editor.Node.WorldFieldCollectFields": "Collect Libera Fields",
   "Editor.Node.CpuParticleWorldField": "World Field",
   "Editor.Node.CpuParticleWorldFieldScalar": "World Field (Scalar)",

@@ -40,10 +40,27 @@ passed through. The samples keep their roofs thicker than a drop's step.
 No extra settings: Bounce 0 + Friction 1 stops; Life × (1 − Hit) kills; Hit added to a custom attribute counts;
 Compare (Hit > 0.5) → Emit Event feeds [Event Points](event-points.md) (#152), as `CpuCollideRain` does.
 
+## CPU scene depth (#175)
+
+**Collide Scene Depth** (CPU op `0x76`) is the CPU form of the GPU `LiberaGpuSceneDepth` / `LiberaGpuSceneCollide`
+steps (`Runtime/Core/Collision/LbSceneDepthCollide.cpp`, the same projection, neighbour normal, thickness and
+response), computed in the particle's space so distances stay in effect units.
+
+* The depth belongs to the **EffectWorld**, not to an effect: `EffectWorld::setSceneDepth` / C ABI
+  `libera_effect_world_set_scene_depth` take a linear depth image (host units along the view, row 0 at the top,
+  0 = nothing drawn, at most 1024 a side) and the camera (row-major; columns Right, Up, Forward, Position in host
+  coordinates). Core converts it to canonical metres once; each advance puts a copy relative to the Field origin F
+  into the World Field frame, and CPU systems that use op `0x76` bind it with their Field world × Draw Matrix.
+  Without an image (or outside an EffectWorld) the node never hits.
+* `libera_spawnable_host_uses_scene_depth` tells the engine glue whether to read back anything. The engines run the
+  scene-depth kernel (`scene-depth@2`, `Flags.z` = sampling step: the centre texel of each step × step block) into a
+  small texture of at most 256 a side and read it back asynchronously (Unreal `FRHIGPUTextureReadback` ring,
+  Unity `AsyncGPUReadback`, Godot `texture_get_data_async`); the shared world hands the newest image to Core before
+  each advance. CPU particles therefore see the depth one or two frames late.
+* Tests: ctest `liberafx_scene_depth_collide_tests`, .NET `--collide-shapes` (part 4, through the C ABI), Unreal
+  `Libera.Runtime.CpuSceneDepth`, Godot `cpu_scene_depth_smoke` / `cpu_scene_depth_capture_smoke`, Unity
+  `LiberaCpuSceneDepthVerification.Run` / `RunCapture`.
+
 ## Open
 
-* **CPU scene depth.** The CPU simulation cannot read the engine's depth buffer. Decision: the engine hands the CPU
-  a small depth readback (the Scene Depth Field's mapping rows plus a downsampled linear depth, one frame late)
-  through the same Field table the GPU uses; Core then runs the GPU's `LiberaGpuSceneCollide` steps on it. Until
-  then, CPU particles use planes, spheres and boxes, or a GPU particle for scene collision.
 * **GPU hit events.** GPU Event Points are not there yet (#152 §6); a GPU Hit can kill or count, not spawn.

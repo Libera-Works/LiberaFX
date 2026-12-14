@@ -223,7 +223,7 @@ Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使いま�
   指定したエフェクトから見えなくし（`IgnoredEffects` / `ignoredEffects` / `ignored_effects`）、オフにできます（`bEnabled`、Unity はコンポーネントの有効チェック、
   Godot `enabled`）。まわりを回る（Around）は Transform の上向きの軸のまわりを回ります。
   [Actor Field](fields.md#actor-field-characters-that-push-effects)を参照してください。
-- **シーン深度（Scene depth）:** Unity は `LiberaFxSceneDepth.Capture(camera)` で深度を渡し、Godot は現在のカメラの Compositor（Forward+ / Mobile）に `LiberaSceneDepthEffect` を追加し、Unreal はディファードレンダリングのベースパス後に深度を取得します。
+- **シーン深度（Scene depth）:** Unity は `LiberaFxSceneDepth.Capture(camera)` で深度を渡し、Godot は現在のカメラの Compositor（Forward+ / Mobile）に `LiberaSceneDepthEffect` を追加し、Unreal はディファードレンダリングのベースパス後に深度を取得します。 CPU パーティクルが **シーンの深度に衝突** を使うと、各エンジンは小さなコピー（1 辺 256 テクセルまで。1〜2 フレーム遅れ）も読み戻し、共有のエフェクトワールドが進む前に渡します。独自エンジンでは `libera_effect_world_set_scene_depth` で自分の画像を渡します（視線方向のホスト単位のリニア深度。0 行目が上、0 は何も描かれていない所、1 辺 1024 まで。カメラは行優先の行列で、列が Right・Up・Forward・Position）。`libera_spawnable_host_uses_scene_depth` で、それを必要とするエフェクトがあるかどうかがわかります。
 - **エンジンのメッシュ・スプライン・点配列を Point Set に:**
   - **Engine Mesh**・**Skeletal Mesh** の Point Set は再生時にエンジンから渡されます。ビルド済みゲームで CPU からメッシュを読めない場合は、エディター側で事前にベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。
   - **Point Texture** のエンジンのテクスチャはメッシュと同じように割り当て（Godot は `set_texture_binding`）、再生時に RGBA8 で 1 回送ります。Unreal はコピーをコンポーネントに持ちます（**Point Set Texture Bakes**。エディターでの再生と **Bake Point Set Meshes** で埋まります）。Unity は読み取り可能なテクスチャを直接読み、それ以外はエディターでバインディングアセットに焼き込みます。

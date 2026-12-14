@@ -41,6 +41,10 @@ namespace LiberaFx.Unity
         private readonly HashSet<Rigidbody> pushed = new HashSet<Rigidbody>();
         private static readonly Collider[] overlapBuffer = new Collider[256];
         internal static int LastPhysicsEventCount { get; private set; }
+        // #175 CPU scene depth: whether the world holds an image, and a test image that replaces the readback.
+        private bool sceneDepthSet;
+        private LiberaFxSceneDepth.CpuImage sceneDepthTest;
+        private bool sceneDepthTestDirty;
         private void Awake()
         {
             NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out world));
@@ -167,6 +171,7 @@ namespace LiberaFx.Unity
             running = true;
             try
             {
+                UpdateSceneDepth(valid);
                 NativeResult status;
                 fixed (SharedEffectFrame* data = frames)
                     status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid);
@@ -183,6 +188,57 @@ namespace LiberaFx.Unity
                 }
             }
             finally { running = false; }
+        }
+        /// <summary>#175 tests: CPU particles in the shared world collide with this linear depth image (Unity units
+        /// along the view, row 0 at the top) instead of the camera's; camera: 16 doubles, row-major, columns Right,
+        /// Up, Forward (view), Position. A null depth ends it.</summary>
+        internal static void SetSceneDepthForTest(float[] depth, int width, int height, double[] camera, double p00, double p11)
+        {
+            var owner = Ensure();
+            owner.sceneDepthTestDirty = true;
+            owner.sceneDepthTest = depth == null ? null : new LiberaFxSceneDepth.CpuImage { depth = depth, width = width, height = height, p00 = p00, p11 = p11 };
+            if (depth != null) Array.Copy(camera, owner.sceneDepthTest.camera, 16);
+        }
+        // #175: CPU particles that Collide with the scene depth get the newest small copy of the camera's depth (or
+        // the test image); the image is cleared when no effect reads it any more.
+        private void UpdateSceneDepth(int valid)
+        {
+            if (sceneDepthTest != null || sceneDepthTestDirty)
+            {
+                LiberaFxSceneDepth.CpuWanted = false;
+                if (sceneDepthTestDirty) SetSceneDepth(sceneDepthTest);
+                sceneDepthTestDirty = false;
+                return;
+            }
+            var uses = false;
+            for (var i = 0; i < valid && !uses; ++i)
+                uses = PreparedNative.libera_spawnable_host_uses_scene_depth(frames[i].host, out var flag) == NativeResult.Ok && flag != 0;
+            LiberaFxSceneDepth.CpuWanted = uses;
+            if (!uses)
+            {
+                if (sceneDepthSet) SetSceneDepth(null);
+                return;
+            }
+            if (!LiberaFxSceneDepth.HasSource && Camera.main) LiberaFxSceneDepth.Capture(Camera.main);
+            var image = LiberaFxSceneDepth.ConsumeCpu();
+            if (image != null) SetSceneDepth(image);
+        }
+        private void SetSceneDepth(LiberaFxSceneDepth.CpuImage image)
+        {
+            var native = new NativeSceneDepthImage();
+            if (image != null)
+            {
+                for (var i = 0; i < 16; ++i) native.cameraTransform[i] = image.camera[i];
+                native.p00 = image.p00;
+                native.p11 = image.p11;
+                native.width = (uint)image.width;
+                native.height = (uint)image.height;
+            }
+            fixed (float* depth = image?.depth)
+            {
+                native.depth = depth;
+                sceneDepthSet = PreparedNative.libera_effect_world_set_scene_depth(world, ref native, ref basis) == NativeResult.Ok && image != null;
+            }
         }
         // Published Fields with "Also push engine physics" push the rigid bodies in reach (§8 part 3):
         // a burst is one velocity change, otherwise an acceleration this frame.

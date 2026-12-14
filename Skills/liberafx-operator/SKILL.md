@@ -335,6 +335,10 @@ active document as undoable edits and leaves existing nodes alone.
   Compare → Emit Event for Event Points. GPU programs use
   `collideShape("plane|sphere|box[ inside]:position|velocity|hit", p, v,
   float3(radius, bounce, friction), center, size)`, the same results.
+  **Collide Scene Depth** (#175, CPU Update, wired like Collide Plane plus
+  Thickness) bounces CPU particles off what the camera sees; the engine hands a
+  small depth copy one or two frames late (sample `CpuCollideSceneDepth`). GPU
+  programs read the Scene Depth field with `collide(...)` instead.
   The everyday modules of other engines are standard modules too (#170):
   Spawn **Initialize Particle** (Life, Size, Color, Rotation, Inverse Mass),
   **Add Velocity** (cone), **Add Velocity from Point**, **Inherit Velocity**;

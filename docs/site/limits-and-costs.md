@@ -72,6 +72,14 @@ of two (136 passes for 65,536), plus 8 bytes per entry. **No** costs nothing. So
 particles, so it cannot fix crossed quads or particles that cut through each other
 ([What sorting cannot fix](cpu-particles.md#sort-particles)).
 
+### Scene depth for CPU particles
+
+**Collide Scene Depth** ([Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth)) costs
+nothing until an effect in the engine world uses it. Then the engine adds one small compute pass after its depth
+pass (at most 256 × 256 texels) and an asynchronous readback of at most 256 KiB a frame; nothing waits for the GPU.
+On the CPU, Core copies the image (at most 1024 × 1024 floats from a custom engine) once per advance, and each
+collision test reads three to five texels.
+
 <a id="effect-nodes"></a>
 
 ### Effect nodes
