@@ -56,6 +56,7 @@ public sealed partial class NodePropertiesPaneViewModel
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
         }
         OnPropertyChanged(nameof(IsEffectNode));
+        OnPropertyChanged(nameof(CanManageGroup));
         OnPropertyChanged(nameof(CanEditEffect));
         OnPropertyChanged(nameof(EffectSource));
         OnPropertyChanged(nameof(EffectRevision));
