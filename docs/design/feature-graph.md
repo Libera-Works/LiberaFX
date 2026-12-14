@@ -40,6 +40,7 @@ flowchart LR
   end
   subgraph authoring_group ["Editor and authoring"]
     effect_node["Effect node"]
+    dependency_graph["Dependency graph"]
     graph_editor["Graph Editor UI"]
     node_availability["Node availability (places)"]
     graph_groups["Groups and Modules"]
@@ -127,6 +128,9 @@ flowchart LR
   matrix_transforms --> runtime_host
   effect_node --> spawnable_package
   effect_node --> graph_groups
+  dependency_graph --> spawnable_package
+  dependency_graph --> effect_node
+  dependency_graph --> world_field
   spawnable_package --> vfx_program
   spawnable_package --> format_versions
   runtime_host --> spawnable_package
@@ -446,7 +450,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.
 
 - Depends on: `vfx-program`, `format-versions`
-- Used by: `bake`, `effect-node`, `engine-resources`, `gpu-particles`, `live-preview`, `past-assets`, `runtime-host`
+- Used by: `bake`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `live-preview`, `past-assets`, `runtime-host`
 - Files: `Services/Compilation/SpawnableGroupPackage.cs`, `Services/Compilation/SpawnableGroupPackageBinary.cs`, `Models/Graph/SpawnableGroupSchema.cs`, `Models/Graph/SequenceSchema.cs`, `Runtime/Core/LbSpawnablePackage.cpp`, `Runtime/include/liberafx/LbSpawnablePackage.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Runtime/tests/SpawnablePackageTests.cpp`, `Runtime/tests/NestedSpawnableTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxHierarchyVerification.cs`, `Runtime/Integrations/Godot/Tests/nested_cpu_render_smoke.gd`, `Assets/Nodes/Spawn*.json`, `Assets/Nodes/Sequence.json`, `Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |
@@ -511,7 +515,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 #180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).
 
 - Depends on: `spawnable-package`, `graph-groups`
-- Used by: nothing
+- Used by: `dependency-graph`
 - Files: `Models/Graph/EffectNodeSchema.cs`, `Services/Assets/EffectNodeAssets.cs`, `Services/Assets/EffectNodeAssets.Expand.cs`, `Services/Mcp/EffectNodeMcpTools.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `docs/design/effect-node.md`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEffectNodeVerification.cs`, `Runtime/Integrations/Godot/Tests/effect_node_smoke.gd`
 - Translations: `Effect.*`
 
@@ -521,6 +525,20 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 | Engine | Unreal | `Libera.Runtime.EffectNode` |
 | Engine | Godot | `effect_node_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run` |
+
+#### Dependency graph (`dependency-graph`)
+
+#203: project-wide dependency graph (ID edges reference/read/publish, hard/soft/copy), checks (dangling read, category mismatch, similar name, loop info), impact, the package dependency table (Core + C ABI), Dependencies window and libera_dependencies.
+
+- Depends on: `spawnable-package`, `effect-node`, `world-field`
+- Used by: nothing
+- Files: `Models/Dependencies/**`, `Services/Dependencies/**`, `Services/Compilation/PackageDependency.cs`, `Services/Compilation/SpawnableGroupPackageBinary.Dependencies.cs`, `Services/Mcp/DependencyMcpTools.cs`, `ViewModels/Main/MainViewModel.Dependencies.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Dependencies.cs`, `Views/Windows/DependenciesWindow.cs`, `Tests/DependencyGraphTests.cs`, `Runtime/tests/PackageDependencyTests.cpp`, `docs/design/dependency-graph.md`
+- Translations: `Dependencies.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--dependency-graph` (smoke) |
+| Native | ctest | `liberafx_package_dependency_tests` |
 
 #### Graph Editor UI (`graph-editor`)
 
@@ -775,7 +793,7 @@ Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to exi
 World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.
 
 - Depends on: `runtime-host`, `vfx-program`, `shader-sdk`
-- Used by: `bake`, `cpu-particles`, `fluid-2d`, `fluid-3d`, `fluid-field`, `gpu-field-readback`, `gpu-particles`, `large-worlds`, `live-preview`, `local-field`, `local-field-kinds`, `particle-field`, `past-assets`, `samples`, `scene-depth`
+- Used by: `bake`, `cpu-particles`, `dependency-graph`, `fluid-2d`, `fluid-3d`, `fluid-field`, `gpu-field-readback`, `gpu-particles`, `large-worlds`, `live-preview`, `local-field`, `local-field-kinds`, `particle-field`, `past-assets`, `samples`, `scene-depth`
 - Files: `Services/Compilation/WorldFieldTable*.cs`, `Services/Gpu/GpuWorldFieldBinding.cs`, `Gpu/LiberaGpu.Core/GpuWorldFields.cs`, `Gpu/LiberaGpu.Core/Fields/**`, `Services/Samples/ParticleSamples.Fields.cs`, `Services/Samples/ParticleSamples.FieldKinds.cs`, `Services/Samples/ParticleSamples.ActorField.cs`, `Runtime/Core/LbWorldField.cpp`, `Runtime/Core/LbWorldField.h`, `Runtime/Core/LbWorldFieldInternal.h`, `Runtime/Core/LbWorldFieldKinds.*`, `Runtime/Core/LbWorldFieldLinger.cpp`, `Runtime/Core/LbWorldFieldExternal.cpp`, `Runtime/Core/LbWorldFieldSdf.*`, `Runtime/Core/LbField.cpp`, `Runtime/Core/LbFieldNoise.h`, `Runtime/include/liberafx/LbField.h`, `Runtime/include/liberafx/LbWorldFieldPack.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldField.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldKinds.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldLinger.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldExternal.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldSdf.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealField.cpp`, `Runtime/Shared/Shaders/WorldField/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaWorldField.ush`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaFieldComponents.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaFieldComponents.h`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotFieldNodes.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxFieldComponents.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Fields.cs`, `Tests/WorldFieldTests*.cs`, `Tests/FieldInterfaceTests.cs`, `Tests/RibbonFieldTests.cs`, `Runtime/tests/FieldTests.cpp`, `Runtime/tests/WorldFieldMemoryTests.cpp`, `Runtime/tests/WorldFieldWriteTests.cpp`, `Runtime/tests/WorldFieldKindsTests.cpp`, `Runtime/tests/WorldFieldSdfTests.cpp`, `Runtime/tests/WorldFieldDrawMatrixTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaWorldFieldTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFieldGlueTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaAkiraFieldTests.cpp`, `Runtime/Integrations/Godot/Tests/world_field_smoke.gd`, `Runtime/Integrations/Godot/Tests/field_glue_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaWorldFieldVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFieldGlueVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxScopedForceVerification.cs`, `Assets/Nodes/CpuParticleWorld*.json`, `Assets/Nodes/FieldLayer.json`, `Assets/Nodes/WorldFieldCollectExternal.json`, `Assets/Enums/WorldFieldExternalPush.json`, `Assets/Samples/FieldActorSwarm.lfxproj`, `docs/design/actor-field.md`, `Assets/Nodes/WorldFieldCollectFields.json`, `Assets/Nodes/WorldFieldCollectParticles.json`, `Assets/Nodes/WorldFieldComposite.json`, `Assets/Nodes/WorldFieldDerived.json`, `Assets/Nodes/WorldFieldProcedural.json`, `Assets/Nodes/WorldFieldPublishAttractor.json`, `Assets/Nodes/WorldFieldSdf.json`, `Assets/Nodes/WorldFieldSdfShape.json`, `Assets/Nodes/WorldFieldSimulation.json`
 
 | Layer | Kind | Tests |
@@ -1525,6 +1543,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | Files | UI tests | Note |
 | --- | --- | --- |
 | `Views/EditorChrome.axaml`, `App.axaml` | `--window-layout`, `--settings-fonts`, `--gpu-editor`, `--graph-ux` | shared styles: a few representative suites |
+| `Views/Windows/DependenciesWindow.cs` | `--dependency-graph` | *no UI test*: #203: minimal window; the test drives its data (queries, Problems, MCP), not the window. |
 | `Views/Assets/AssetReferencesView*` | `--asset-references` |  |
 | `Views/Assets/EngineAssetsWindow*`, `Views/Assets/EngineAssetThumbnail.cs`, `Views/Assets/ProjectResourcesView*`, `Views/Assets/ResourceIdentityView*` | `--resource-workspace` |  |
 | `Views/Assets/LocalProjectsWindow*` | `--asset-render` |  |
@@ -1585,6 +1604,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `CpuParticles` | `cpu-particles` |
 | `Crash` | `crash-reporting` |
 | `DebugDraw` | `debug-draw` |
+| `Dependencies` | `dependency-graph` |
 | `DirectDraw` | `direct-draw` |
 | `DrawOrder` | `draw-order` |
 | `Editor` | `editor-shell` |

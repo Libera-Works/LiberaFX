@@ -121,6 +121,19 @@ All three adapters run the same order every frame. Keep it:
 
 Ownership: ordinary calls are owner-thread only and never concurrent. A host may be handed to a worker between input and publication boundaries (shared simulation), which is how the adapters spread many effects over cores; start single-threaded.
 
+### What a package needs {#dependencies}
+
+A package lists what it depends on. `libera_package_read_info` fills `dependencyCount` (0 for most packages), and `libera_package_read_dependency(bytes, size, index, &entry)` reads one entry (`LiberaPackageDependency`; set `structSize` first, like every struct of the C ABI):
+
+| `kind` | Meaning | `id` | `name` |
+|---|---|---|---|
+| `LIBERA_PACKAGE_DEPENDENCY_EMBEDDED_EFFECT` | An effect played inside this one. Its content is already in the package; the entry tells you which effect it was. | its asset id | its name |
+| `LIBERA_PACKAGE_DEPENDENCY_RESOURCE` | An engine asset or resource the package uses. | the resource id | its name |
+| `LIBERA_PACKAGE_DEPENDENCY_READ` | A tag the effect reads (`category`: particles, fields, fluids or game). Soft: with no publisher it stays empty. | zero | the tag |
+| `LIBERA_PACKAGE_DEPENDENCY_PUBLISH` | A tag the effect publishes. | zero | the tag |
+
+`strength` is `LIBERA_DEPENDENCY_HARD` (needed to play), `SOFT` (plays without it) or `COPY` (copied in at authoring time). Effects that read each other see each other's previous frame, so the order you advance hosts in never changes the result. A malformed table makes the whole package invalid (`LIBERA_INVALID_BINARY`).
+
 ## Step 4: draw CPU particles
 
 Core does not hand you draw calls; it hands you **data and rules**:

@@ -385,6 +385,16 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   kept and saved unchanged, but export fails until none are left. Replace one
   with `libera_graph_replace_unknown_node` (ports matched by id or name; the
   wires that find no port are returned), or install the definition.
+- Dependencies between effects: tags connect effects without wires, so ask
+  `libera_dependencies` before renaming a tag, deleting or moving an effect.
+  `query`: `depends_on` (default; a read lists the effects it gets data from),
+  `depended_by`, `impact` (everything a delete/rename breaks), `checks`
+  (DanglingRead, CategoryMismatch, SimilarName = warnings; Loop = info, since
+  cross-effect reads see the previous frame), `vertices`. Keys are IDs:
+  `effect:<assetId>`, `group:<id>`, `resource:<id>`,
+  `channel:<particles|fields|fluids|game>:<tag>`. It covers the open effects'
+  folders and the group library, unopened files included; `incomplete: true`
+  means some file was unreadable, so an empty answer is not proof.
 - Missing assets (a local file that is gone, an engine path a connected engine
   does not have) keep their reference unchanged through open and save, show
   "Missing asset: <path>" in the Inspector and Problems, and export still

@@ -1178,6 +1178,14 @@ internal static class Program
             FormatVersionContractTests.Run();
             return;
         }
+        if (args is ["--dependency-graph"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the dependency graph regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            DependencyGraphTests.Run();
+            return;
+        }
         if (args is ["--missing-assets"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

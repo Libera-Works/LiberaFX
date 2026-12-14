@@ -119,7 +119,7 @@ count × {
   u8   category   0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game
   u8   reserved   0
   16 B id         asset or resource id (all zero for a channel or a path fallback)
-  u16 + UTF-8     name: the tag of a channel, the display name of a reference (≤ 512 bytes)
+  u32 + UTF-8     name: the tag of a channel, the display name of a reference (≤ 512 bytes)
 }
 ```
 
@@ -127,8 +127,8 @@ count × {
   and diagnostics which effects this one plays, by asset id.
 - Groups are not listed: a Group instance's content is already inside the effect.
 - Core reads it with the rest of the package (`LbSpawnablePackage.cpp`) and exposes it through the C ABI
-  (`libera_spawnable_package_dependency_count` / `libera_spawnable_package_dependency_get`), so a custom engine
-  can read it too.
+  (`LiberaPackageInfo::dependencyCount` from `libera_package_read_info`, then `libera_package_read_dependency`
+  per entry), so a custom engine can read it too.
 
 ## 8. Rename, move and delete
 

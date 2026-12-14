@@ -127,6 +127,19 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 
 スレッド：ふつうの呼び出しは所有スレッドからだけで、並行には呼びません。入力と出力の区切りのあいだはホストをワーカーに渡せます（共有シミュレーション）。アダプターはこれで多くのエフェクトを複数コアに分けています。最初はシングルスレッドで始めてください。
 
+### パッケージが必要とするもの {#dependencies}
+
+パッケージは、自分が頼っているものを一覧で持っています。`libera_package_read_info` が `dependencyCount` を埋め（ほとんどのパッケージは 0）、`libera_package_read_dependency(bytes, size, index, &entry)` が 1 件を読みます（`LiberaPackageDependency`。C ABI のほかの構造体と同じく、先に `structSize` を入れます）。
+
+| `kind` | 意味 | `id` | `name` |
+|---|---|---|---|
+| `LIBERA_PACKAGE_DEPENDENCY_EMBEDDED_EFFECT` | このエフェクトの中で再生するエフェクト。中身はすでにパッケージに入っていて、どのエフェクトだったかを示します。 | その asset id | その名前 |
+| `LIBERA_PACKAGE_DEPENDENCY_RESOURCE` | パッケージが使うエンジンのアセットやリソース。 | リソースの id | その名前 |
+| `LIBERA_PACKAGE_DEPENDENCY_READ` | エフェクトが読むタグ（`category` は particles・fields・fluids・game）。弱い依存で、出すものがなければ空のままです。 | 0 | タグ |
+| `LIBERA_PACKAGE_DEPENDENCY_PUBLISH` | エフェクトが出すタグ。 | 0 | タグ |
+
+`strength` は `LIBERA_DEPENDENCY_HARD`（再生に必要）、`SOFT`（なくても再生できる）、`COPY`（作るときにコピー済み）のどれかです。互いに読み合うエフェクトは相手の 1 フレーム前の値を読むので、ホストを進める順番で結果は変わりません。表が壊れていると、パッケージ全体が不正になります（`LIBERA_INVALID_BINARY`）。
+
 ## ステップ 4：CPU パーティクルを描く
 
 Core は描画コールを渡しません。渡すのは **データと規則** です。

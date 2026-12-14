@@ -109,6 +109,7 @@
   },
   "translations": {
     "Asset": "engine-resources",
+    "Dependencies": "dependency-graph",
     "Bounds": "bounds",
     "ParticleSort": "particle-sort",
     "Camera": "camera-weather",
@@ -176,6 +177,7 @@
     "Vectors": "builtin-nodes"
   },
   "views": [
+    {"paths": ["Views/Windows/DependenciesWindow.cs"], "tests": ["--dependency-graph"], "driven": false, "note": "#203: minimal window; the test drives its data (queries, Problems, MCP), not the window."},
     {"paths": ["Views/Assets/AssetReferencesView*"], "tests": ["--asset-references"]},
     {"paths": ["Views/Assets/EngineAssetsWindow*", "Views/Assets/EngineAssetThumbnail.cs", "Views/Assets/ProjectResourcesView*", "Views/Assets/ResourceIdentityView*"], "tests": ["--resource-workspace"]},
     {"paths": ["Views/Assets/LocalProjectsWindow*"], "tests": ["--asset-render"]},
@@ -682,6 +684,31 @@
         "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]
       },
       "smoke": { "dotnet": ["--effect-node"] }
+    },
+    {
+      "id": "dependency-graph",
+      "title": "Dependency graph",
+      "group": "authoring",
+      "summary": "#203: project-wide dependency graph (ID edges reference/read/publish, hard/soft/copy), checks (dangling read, category mismatch, similar name, loop info), impact, the package dependency table (Core + C ABI), Dependencies window and libera_dependencies.",
+      "paths": [
+        "Models/Dependencies/**",
+        "Services/Dependencies/**",
+        "Services/Compilation/PackageDependency.cs",
+        "Services/Compilation/SpawnableGroupPackageBinary.Dependencies.cs",
+        "Services/Mcp/DependencyMcpTools.cs",
+        "ViewModels/Main/MainViewModel.Dependencies.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.Dependencies.cs",
+        "Views/Windows/DependenciesWindow.cs",
+        "Tests/DependencyGraphTests.cs",
+        "Runtime/tests/PackageDependencyTests.cpp",
+        "docs/design/dependency-graph.md"
+      ],
+      "dependsOn": ["spawnable-package", "effect-node", "world-field"],
+      "tests": {
+        "dotnet": ["--dependency-graph"],
+        "ctest": ["liberafx_package_dependency_tests"]
+      },
+      "smoke": { "dotnet": ["--dependency-graph"] }
     },
     {
       "id": "spawnable-package",

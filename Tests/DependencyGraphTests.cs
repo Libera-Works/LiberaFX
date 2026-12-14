@@ -1,0 +1,266 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using LiberaFx.Models.Dependencies;
+using LiberaFx.Models.Graph;
+using LiberaFx.Models.Project;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Dependencies;
+using LiberaFx.Services.Mcp;
+using LiberaFx.ViewModels.Main;
+
+// #203 (docs/design/dependency-graph.md): the project dependency graph. Each effect's own edges (Effect nodes, group
+// copies, resources, reads and publishes with their tags), the checks (a read nothing publishes, the wrong category, a
+// near-miss name, read loops as information), delete impact, the scan of unopened files with open documents taking
+// their place, the package's dependency table (written, read back, absent when empty), the Problems window and MCP.
+internal static class DependencyGraphTests
+{
+    private static readonly JsonSerializerOptions Options = new() { Converters = { new JsonStringEnumConverter() } };
+
+    public static void Run()
+    {
+        Collect();
+        Checks();
+        Pump(Scan());
+        Package();
+        Editor();
+        Console.WriteLine("Dependency graph: edges, checks, impact, scan, package table, Problems and MCP passed.");
+    }
+
+    // Wind publishes fields:Weather and fields:Wind (effect tag Weather, node tag Wind) and particles:Embers; Leaves reads fields
+    // Weather (hierarchical match) and particles:Ember (a near miss); Smoke reads fluids:Wind (published only
+    // as a field) and particles:Leaf, which Leaves publishes; Leaves reads Smoke's particles back (a loop).
+    private static GraphSnapshot Wind(Guid id) => Effect(id, ["Weather"],
+        [Attractor("Wind")], [Writer("CpuParticle", "Embers")]);
+
+    private static GraphSnapshot Leaves(Guid id, Guid? effectNodeTarget = null, string? effectNodePath = null)
+    {
+        var nodes = new List<GraphNodeSnapshot>
+        {
+            Reader("WorldFieldCollectFields", "Weather"), Reader("WorldFieldCollectParticles", "Ember"),
+            Reader("WorldFieldCollectParticles", "Smoke"), Writer("CpuParticle", "Leaf")
+        };
+        if (effectNodeTarget is { } target)
+            nodes.Add(EffectNodeSchema.WithLink(Node("SpawnableGroup", "Spark"), new EffectNodeSchema.Link(effectNodePath!, target)));
+        return Effect(id, [], [], nodes);
+    }
+
+    private static GraphSnapshot Smoke(Guid id) => Effect(id, [],
+        [], [Reader("WorldFieldCollectFluids", "Wind"), Reader("WorldFieldCollectParticles", "Leaf"), Writer("CpuParticle", "Smoke")]);
+
+    private static void Collect()
+    {
+        var wind = EffectDependencies.Collect(Wind(Id(1)), null, "Wind");
+        Require(wind.Effect.Key == DependencyKeys.Effect(Id(1)), "An effect is keyed by its asset identity.");
+        Require(Has(wind.Edges, DependencyEdgeKind.Publish, "channel:fields:Weather") &&
+                Has(wind.Edges, DependencyEdgeKind.Publish, "channel:fields:Wind") &&
+                Has(wind.Edges, DependencyEdgeKind.Publish, "channel:particles:Embers") &&
+                Has(wind.Edges, DependencyEdgeKind.Publish, "channel:particles:Weather"),
+            "A publication carries the effect's tags and the node's.");
+        var unsaved = EffectDependencies.Collect(Wind(Guid.Empty) with { AssetId = null }, null, "Draft");
+        Require(unsaved.Effect.Key == "effect-unsaved:Draft", "An effect without identity or file is keyed by name.");
+        var path = Path.Combine(Path.GetTempPath(), "x", "Wind.lfxproj");
+        Require(EffectDependencies.Collect(Wind(Guid.Empty) with { AssetId = null }, path, "Wind").Effect.Key ==
+                DependencyKeys.EffectPath(path), "A saved effect without identity is keyed by its file.");
+
+        var leaves = EffectDependencies.Collect(Leaves(Id(2), Id(1), "Wind.lfxproj"), path.Replace("Wind", "Leaves"), "Leaves");
+        var read = leaves.Edges.Single(edge => edge.To == "channel:fields:Weather");
+        Require(read is { Kind: DependencyEdgeKind.Read, Strength: DependencyStrength.Soft, ExcludeSelf: true } &&
+                read.NodeName == "Collect Weather", "A Collect node is a soft read of its tag, excluding its own effect by default.");
+        var effect = leaves.Edges.Single(edge => edge.Kind == DependencyEdgeKind.Reference);
+        Require(effect.To == DependencyKeys.Effect(Id(1)) && effect.Strength == DependencyStrength.Hard,
+            "An Effect node is a hard reference to the effect it plays, by identity.");
+        Require(leaves.EffectNodes.Count == 1, "The Effect node is listed.");
+    }
+
+    private static void Checks()
+    {
+        var graph = ProjectDependencyIndex.Build([Doc(Wind(Id(1)), "Wind"), Doc(Leaves(Id(2)), "Leaves"), Doc(Smoke(Id(3)), "Smoke")]);
+        var issues = DependencyChecks.Run(graph);
+        Require(!issues.Any(issue => issue.Tag == "Weather" && issue.Kind != DependencyIssueKind.Loop),
+            "A read of a parent tag is satisfied by a published child tag.");
+        Require(issues.Any(issue => issue is { Kind: DependencyIssueKind.DanglingRead, Tag: "Ember" }) &&
+                issues.Any(issue => issue is { Kind: DependencyIssueKind.SimilarName, Tag: "Ember", Detail: "Embers" }),
+            "A read nothing publishes warns and names a near-miss tag.");
+        Require(issues.Any(issue => issue is { Kind: DependencyIssueKind.CategoryMismatch, Tag: "Wind", Detail: "fields" }),
+            "A tag published only in another category says so.");
+        var loop = issues.Where(issue => issue.Kind == DependencyIssueKind.Loop).ToArray();
+        Require(loop.Length == 1 && loop[0].Severity == DependencyIssueSeverity.Info,
+            "Leaves and Smoke reading each other is one loop, reported as information.");
+        Require(issues.All(issue => issue.Kind == DependencyIssueKind.Loop || issue.Severity == DependencyIssueSeverity.Warning),
+            "Every other finding is a warning (nothing stops a build).");
+
+        var readers = DependencyQueries.DependedBy(graph, DependencyKeys.Effect(Id(1)));
+        Require(readers.Any(row => row.Edge.Kind == DependencyEdgeKind.Publish && row.Through.Any(vertex => vertex.Key == DependencyKeys.Effect(Id(2)))),
+            "Who depends on Wind: Leaves reads what it publishes.");
+        var sources = DependencyQueries.DependsOn(graph, DependencyKeys.Effect(Id(2)));
+        Require(sources.Single(row => row.Other.Key == "channel:fields:Weather").Through.Single().Key == DependencyKeys.Effect(Id(1)),
+            "What Leaves depends on: its Weather read gets Wind's data.");
+
+        // Delete impact: Top plays Leaves, which plays Wind; deleting Wind breaks Leaves and Top.
+        var withNodes = ProjectDependencyIndex.Build([Doc(Wind(Id(1)), "Wind"), Doc(Leaves(Id(2), Id(1), "Wind.lfxproj"), "Leaves"),
+            Doc(Effect(Id(4), [], [], [EffectNodeSchema.WithLink(Node("SpawnableGroup", "Leaves"),
+                new EffectNodeSchema.Link("Leaves.lfxproj", Id(2)))]), "Top")]);
+        var impact = withNodes.Impact(DependencyKeys.Effect(Id(1))).Select(vertex => vertex.Key).ToArray();
+        Require(impact.SequenceEqual([DependencyKeys.Effect(Id(2)), DependencyKeys.Effect(Id(4))]),
+            "Deleting an effect breaks what plays it, directly or through others, nearest first.");
+        Require(withNodes.Impact("channel:particles:Embers").Count == 0, "A channel's publisher is not broken by deleting the channel.");
+    }
+
+    private static async Task Scan()
+    {
+        // Files on disk go through the project reader, which checks placement: these effects are valid documents.
+        var folder = Folder("scan");
+        Write(folder, "Wind.lfxproj", Effect(Id(1), ["Weather"], [Attractor("Wind")], []));
+        Write(folder, "Leaves.lfxproj", Effect(Id(2), [], [Reader("WorldFieldCollectFields", "Weather")], []));
+        File.WriteAllText(Path.Combine(folder, "Broken.lfxproj"), "{ not json");
+        var graph = await ProjectDependencyIndex.ScanAsync([folder], []);
+        Require(graph.Find(DependencyKeys.Effect(Id(1))) is not null && graph.Find(DependencyKeys.Effect(Id(2))) is not null &&
+                graph.Edges.Any(edge => edge.From == DependencyKeys.Effect(Id(2)) && edge.To == "channel:fields:Weather"),
+            "Unopened files in the project folders are read. " + string.Join(" | ", graph.Unread));
+        Require(graph.Incomplete && graph.Unread.Single().StartsWith("Broken", StringComparison.Ordinal),
+            "A file that cannot be read makes the graph incomplete, by name.");
+        // The open Leaves (edited: it no longer reads Weather) replaces its file.
+        var edited = Effect(Id(2), [], [], []);
+        var open = await ProjectDependencyIndex.ScanAsync([folder], [new(edited, Path.Combine(folder, "Leaves.lfxproj"), "Leaves")]);
+        Require(!open.Edges.Any(edge => edge.To == "channel:fields:Weather" && edge.Kind == DependencyEdgeKind.Read),
+            "An open document counts as edited, not as saved.");
+        var moved = await ProjectDependencyIndex.ScanAsync([folder], [new(edited, null, "Leaves")]);
+        Require(moved.Vertices.Count(vertex => vertex.Kind == DependencyVertexKind.Effect && vertex.Id == Id(2)) == 1 &&
+                !moved.Edges.Any(edge => edge.To == "channel:fields:Weather" && edge.Kind == DependencyEdgeKind.Read),
+            "An open document replaces the file with the same identity even when its path differs.");
+        var roots = ProjectDependencyIndex.Roots([Path.Combine(folder, "Leaves.lfxproj"), Path.Combine(folder, "Wind.lfxproj"), null], null);
+        Require(roots.SequenceEqual([folder]), "The project folders are the open effects' folders, once each.");
+    }
+
+    private static void Package()
+    {
+        var folder = Folder("package");
+        // An Effect node plays only effects without layer graphs; the parent's own World Field reads Weather.
+        var childPath = Write(folder, "Spark.lfxproj", new GraphSnapshot([], []) { AssetId = Id(5) });
+        var parentPath = Path.Combine(folder, "Parent.lfxproj");
+        var node = EffectNodeAssets.CreateNode(EffectNodeAssets.Load(childPath), parentPath, Id(6), 0, 0);
+        var parent = Effect(Id(6), [], [Reader("WorldFieldCollectFields", "Weather")], [node]);
+        var dependencies = PackageDependency.From(parent);
+        Require(dependencies.Any(item => item is { Kind: PackageDependencyKind.EmbeddedEffect, Strength: DependencyStrength.Hard } &&
+                    item.Id == Id(5) && item.Name == "Spark") &&
+                dependencies.Any(item => item is { Kind: PackageDependencyKind.Read, Category: DependencyChannelCategory.Fields, Name: "Weather" }),
+            "A package lists the effects compiled into it and its reads.");
+        var package = SpawnableGroupPackage.Compile(new GroupCompilationResolver([]).Resolve(parent, parentPath));
+        Require(package.Dependencies.SequenceEqual(dependencies), "Compiling fills the package's dependency list.");
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        var back = SpawnableGroupPackageBinary.Deserialize(bytes);
+        Require(back.Dependencies.SequenceEqual(dependencies) && back.AssetId == package.AssetId,
+            "The dependency table reads back, and the asset identity still closes the package.");
+        var plain = SpawnableGroupPackage.Compile(new GraphSnapshot([], []));
+        Require(plain.Dependencies.Count == 0 && (BitConverter.ToUInt32(SpawnableGroupPackageBinary.Serialize(plain), 20) & 16u) == 0,
+            "A package without dependencies has no table and no flag (its bytes do not change).");
+    }
+
+    private static void Editor()
+    {
+        var main = new MainViewModel();
+        var graph = main.RequireGraph();
+        Require(graph.EnterLayer(GraphLayer.Field), "The World Field opens.");
+        var reader = graph.CreateNode(new GraphNodeKind("WorldFieldCollectParticles"));
+        graph.SetNodeTags(reader.Id, ["Nobody.Publishes"]);
+        Pump(main.RefreshDependenciesAsync());
+        graph.RefreshTypeDiagnostics();
+        Require(graph.TypeProblems.Any(problem => problem.Node.Id == reader.Id && problem.Message.Contains("Nobody.Publishes", StringComparison.Ordinal)),
+            "The Problems window shows a read nothing publishes on the reading node.");
+        var answer = JsonDocument.Parse(Pump(DependencyMcpTools.Query(main, "checks", refresh: false))).RootElement;
+        Require(answer.GetProperty("result").EnumerateArray().Any(item =>
+                item.GetProperty("kind").GetString() == "DanglingRead" && item.GetProperty("nodeId").GetGuid() == reader.Id),
+            "libera_dependencies lists the check with the reading node.");
+        var dependsOn = JsonDocument.Parse(Pump(DependencyMcpTools.Query(main, refresh: false))).RootElement;
+        Require(dependsOn.GetProperty("result").EnumerateArray().Any(item =>
+                item.GetProperty("edge").GetString() == "read" && item.GetProperty("other").GetProperty("tag").GetString() == "Nobody.Publishes"),
+            "libera_dependencies answers what the active effect depends on.");
+    }
+
+    private static GraphSnapshot Effect(Guid id, IReadOnlyList<string> effectTags, IReadOnlyList<GraphNodeSnapshot> worldField,
+        IReadOnlyList<GraphNodeSnapshot> nodes)
+    {
+        var field = Node(GraphLayers.FieldLayerKind, "World Field") with
+        {
+            ChildGraph = new GraphSnapshot(worldField, []),
+            Parameters = GraphLayers.WithTags(null, effectTags)
+        };
+        return new GraphSnapshot([field, .. nodes], []) { AssetId = id == Guid.Empty ? null : id };
+    }
+
+    private static GraphNodeSnapshot Attractor(string tag) =>
+        Node("WorldFieldPublishAttractor", "Publish " + tag) with { Parameters = GraphLayers.WithTags(null, [tag]) };
+
+    private static GraphNodeSnapshot Reader(string kind, string tag) => Node(kind, "Collect " + tag) with
+    {
+        Parameters = GraphLayers.WithTags([new("fieldName", "string", JsonSerializer.SerializeToElement("Read" + tag.Replace(".", "")))], [tag])
+    };
+
+    private static GraphNodeSnapshot Writer(string kind, string tag) => Node(kind, "Write " + tag) with
+    {
+        Parameters = GraphLayers.WithTags([new(WorldFieldTable.WriteParameter, "bool", JsonSerializer.SerializeToElement(true))], [tag])
+    };
+
+    private static GraphNodeSnapshot Node(string kind, string name)
+    {
+        var definition = GraphNodeDefinition.All.FirstOrDefault(item => item.Kind.Value == kind);
+        return new(Guid.NewGuid(), definition?.Kind ?? new GraphNodeKind(kind), name, 0, 0, definition?.PortType ?? "",
+            definition?.PortCategory ?? default);
+    }
+
+    // The UI thread is this thread: run its queued work until the task ends.
+    private static void Pump(Task task)
+    {
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (!task.IsCompleted && DateTime.UtcNow < until)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        task.GetAwaiter().GetResult();
+    }
+
+    private static T Pump<T>(Task<T> task)
+    {
+        Pump((Task)task);
+        return task.Result;
+    }
+
+    private static DependencyDocument Doc(GraphSnapshot graph, string name) => new(graph, null, name);
+
+    private static bool Has(IEnumerable<DependencyEdge> edges, DependencyEdgeKind kind, string to) =>
+        edges.Any(edge => edge.Kind == kind && edge.To == to);
+
+    private static Guid Id(int value) => new($"d2030000-0000-0000-0000-{value:D12}");
+
+    private static string Folder(string name)
+    {
+        var root = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { Length: > 0 } data ? data : Path.GetTempPath();
+        var folder = Path.Combine(root, "dependency-graph-" + name + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private static string Write(string folder, string name, GraphSnapshot graph)
+    {
+        var path = Path.Combine(folder, name);
+        var stateId = Guid.NewGuid();
+        var document = new LiberaFxProjectDocument
+        {
+            Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
+                node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
+            Connections = [],
+            AssetId = graph.AssetId,
+            History = new(stateId, stateId, Guid.NewGuid(), 1, [new(stateId, null, null, name, "Main", false, graph)])
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(document, Options));
+        return path;
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

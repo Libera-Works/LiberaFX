@@ -42,6 +42,21 @@ Every effect reads the world as it was at the start of the frame, so the order i
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
 
+<a id="dependencies"></a>
+### Who reads what: Dependencies
+
+Tags connect effects without wires, so LIBERA FX keeps a project-wide list of who publishes and who reads each tag. It covers every effect in the folders of the effects you have open and the group library folder, including files you have not opened; an open effect counts as you are editing it.
+
+The Problems window warns, on the Collect node, when:
+
+- no effect in the project publishes the tag it reads (it stays empty until one does);
+- the tag is published, but only as another kind (for example a Field, while the node collects fluids);
+- a published tag is one letter away from the one it reads (**Did you mean Embers?**).
+
+Two effects that read each other are fine: each reads the other's previous frame, so the order they run in never changes the result. The checks never stop an export; the export status repeats the warnings of the exported effect.
+
+**Edit > Dependencies…** lists what the active effect depends on (effects it plays, assets, the tags it reads and which effects publish them) and what depends on it (effects that play it, and who reads what it publishes). If a file could not be read, the window says the list is incomplete. An exported package carries the same list, so an engine can tell which effects and tags it needs (see [Custom engines](custom-engine.md#dependencies)).
+
 ## Publish a Field
 
 **Primitive Field** pushes what reads it: particles that add Force to Velocity, other effects, and (optionally) rigid bodies in the game.
