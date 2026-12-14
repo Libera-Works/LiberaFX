@@ -648,8 +648,10 @@ and refreshes the graph context before the next shared message.
   faces along the path), `scatter` (`scatterCount` 1-64 copies of the same
   effect at random places inside ±`scatterSize` [x,y,z] m, `scatterYaw` random
   turn around Y, `scatterSeed`; re-drawn every loop; each copy is its own
-  instance). Use it to check Spawn per Unit Distance,
-  Inherit Velocity, trails and many copies at once. Saved in the
+  instance, and all instances step together in the engine's shared effect world,
+  so they write to and read from World Fields together like game instances). Use
+  it to check Spawn per Unit Distance, Inherit Velocity, trails, many copies at
+  once and field interaction between copies (overlapping wind adds up). Saved in the
   .lfxproj (undoable), never in a package; the result has `offset` and the
   `instances` owner matrices (row-major, column vectors, effect space).
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
