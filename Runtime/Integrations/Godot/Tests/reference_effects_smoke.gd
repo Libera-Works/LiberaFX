@@ -38,6 +38,9 @@ func run() -> void:
 		player.set_process(false)
 		var peak := 0
 		for frame in 60:
+			# A short one-shot (Hit Impact, 0.3 s) ends inside the second; it is not advanced after that.
+			if not player.is_playing():
+				break
 			if not check(player.advance(1.0 / 60.0) == 0, name + " advances (frame " + str(frame) + ")"):
 				return
 			peak = max(peak, int(player.get_effect_statistics().get("cpu_particles", 0)))
