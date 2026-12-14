@@ -466,17 +466,22 @@ struct PointSetSource final {
     point_set::Weighting weighting;
     // #106 Point Attributes: a per-point value graph run on every rebuilt set before it is weighted.
     std::shared_ptr<point_rule::Rule> rule;
+    // #183 Sort Points: every rebuilt set is sorted after its Point Attributes and before it is weighted.
+    bool sorted = false;
+    point_set::SortOrder sortOrder;
     // #102: the rule reads Engine Textures; `raw` keeps the set before the rule so a texture that arrives later colours
     // it again (PointSetLibrary::refresh, textureRevision = the host's texture revision last applied).
     bool engineTextures = false;
     std::shared_ptr<const point_set::PointSet> raw;
     std::uint64_t textureRevision = 0;
-    // Runs the Point Attributes rule and weighs `set` (when the source has them) and makes it the source's set.
+    // Runs the Point Attributes rule, sorts and weighs `set` (when the source has them) and makes it the source's set.
     Result adopt(std::shared_ptr<point_set::PointSet> built, const point_rule::Textures* textures)
     {
         if (engineTextures) raw = std::make_shared<const point_set::PointSet>(*built);
         if (rule)
             if (const auto status = point_rule::apply(*rule, *built, textures); status != Result::Ok) return status;
+        if (sorted)
+            if (const auto status = built->sort(sortOrder); status != Result::Ok) return status;
         if (weighted)
             if (const auto status = built->weight(weighting); status != Result::Ok) return status;
         set = std::move(built);

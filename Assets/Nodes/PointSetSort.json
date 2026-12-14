@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4c",
+  "namespace": "LiberaFx",
+  "kind": "PointSetSort",
+  "name": "Sort Points",
+  "displayNameKey": "PointSet.Node.Sort",
+  "descriptionKey": "PointSet.Help.Sort",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": {
+    "attribute": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Source",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Source"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "sortBy",
+      "name": "Sort by",
+      "displayNameKey": "PointSet.SortBy",
+      "type": "string",
+      "defaultValue": "angle",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "keep",
+            "name": "Keep the order",
+            "displayNameKey": "PointSet.SortBy.Keep"
+          },
+          {
+            "value": "axis",
+            "name": "Along an axis",
+            "displayNameKey": "PointSet.SortBy.Axis"
+          },
+          {
+            "value": "angle",
+            "name": "Angle around an axis",
+            "displayNameKey": "PointSet.SortBy.Angle"
+          },
+          {
+            "value": "distance",
+            "name": "Distance from the center",
+            "displayNameKey": "PointSet.SortBy.Distance"
+          },
+          {
+            "value": "attribute",
+            "name": "Attribute value",
+            "displayNameKey": "PointSet.SortBy.Attribute"
+          }
+        ]
+      }
+    },
+    {
+      "id": "axis",
+      "name": "Axis",
+      "displayNameKey": "PointSet.SortAxis",
+      "type": "string",
+      "defaultValue": "y",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "x",
+            "name": "X"
+          },
+          {
+            "value": "y",
+            "name": "Y"
+          },
+          {
+            "value": "z",
+            "name": "Z"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "sortBy",
+        "equals": [
+          "axis",
+          "angle"
+        ]
+      }
+    },
+    {
+      "id": "center",
+      "name": "Center",
+      "displayNameKey": "PointSet.SortCenter",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "enabledWhen": {
+        "parameter": "sortBy",
+        "equals": [
+          "angle",
+          "distance"
+        ]
+      }
+    },
+    {
+      "id": "attribute",
+      "name": "Attribute",
+      "displayNameKey": "PointSet.Attribute",
+      "type": "string",
+      "defaultValue": "UV0",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Position",
+            "name": "Position",
+            "displayNameKey": "PointSet.Attribute.Position"
+          },
+          {
+            "value": "Normal",
+            "name": "Normal",
+            "displayNameKey": "PointSet.Attribute.Normal"
+          },
+          {
+            "value": "Tangent",
+            "name": "Tangent",
+            "displayNameKey": "PointSet.Attribute.Tangent"
+          },
+          {
+            "value": "UV0",
+            "name": "UV0",
+            "displayNameKey": "PointSet.Attribute.UV0"
+          },
+          {
+            "value": "UV1",
+            "name": "UV1",
+            "displayNameKey": "PointSet.Attribute.UV1"
+          },
+          {
+            "value": "Color",
+            "name": "Color",
+            "displayNameKey": "PointSet.Attribute.Color"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "sortBy",
+        "equals": "attribute"
+      }
+    },
+    {
+      "id": "lane",
+      "name": "Channel",
+      "displayNameKey": "PointSet.Channel",
+      "type": "string",
+      "defaultValue": "x",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "x",
+            "name": "X / R / U"
+          },
+          {
+            "value": "y",
+            "name": "Y / G / V"
+          },
+          {
+            "value": "z",
+            "name": "Z / B"
+          },
+          {
+            "value": "w",
+            "name": "W / A"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "sortBy",
+        "equals": "attribute"
+      }
+    },
+    {
+      "id": "descending",
+      "name": "Descending",
+      "displayNameKey": "PointSet.SortDescending",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "strips",
+      "name": "Split into strips",
+      "displayNameKey": "PointSet.Strips",
+      "type": "string",
+      "defaultValue": "one",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "one",
+            "name": "One strip",
+            "displayNameKey": "PointSet.Strips.One"
+          },
+          {
+            "value": "parts",
+            "name": "Equal parts",
+            "displayNameKey": "PointSet.Strips.Parts"
+          },
+          {
+            "value": "attribute",
+            "name": "By attribute value",
+            "displayNameKey": "PointSet.Strips.Attribute"
+          }
+        ]
+      }
+    },
+    {
+      "id": "parts",
+      "name": "Parts",
+      "displayNameKey": "PointSet.StripParts",
+      "type": "int",
+      "defaultValue": 2,
+      "enabledWhen": {
+        "parameter": "strips",
+        "equals": "parts"
+      }
+    },
+    {
+      "id": "stripAttribute",
+      "name": "Strip attribute",
+      "displayNameKey": "PointSet.StripAttribute",
+      "type": "string",
+      "defaultValue": "UV0",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "Position",
+            "name": "Position",
+            "displayNameKey": "PointSet.Attribute.Position"
+          },
+          {
+            "value": "Normal",
+            "name": "Normal",
+            "displayNameKey": "PointSet.Attribute.Normal"
+          },
+          {
+            "value": "Tangent",
+            "name": "Tangent",
+            "displayNameKey": "PointSet.Attribute.Tangent"
+          },
+          {
+            "value": "UV0",
+            "name": "UV0",
+            "displayNameKey": "PointSet.Attribute.UV0"
+          },
+          {
+            "value": "UV1",
+            "name": "UV1",
+            "displayNameKey": "PointSet.Attribute.UV1"
+          },
+          {
+            "value": "Color",
+            "name": "Color",
+            "displayNameKey": "PointSet.Attribute.Color"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "strips",
+        "equals": "attribute"
+      }
+    },
+    {
+      "id": "stripLane",
+      "name": "Strip channel",
+      "displayNameKey": "PointSet.StripChannel",
+      "type": "string",
+      "defaultValue": "y",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "x",
+            "name": "X / R / U"
+          },
+          {
+            "value": "y",
+            "name": "Y / G / V"
+          },
+          {
+            "value": "z",
+            "name": "Z / B"
+          },
+          {
+            "value": "w",
+            "name": "W / A"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "strips",
+        "equals": "attribute"
+      }
+    },
+    {
+      "id": "stripStep",
+      "name": "Strip step",
+      "displayNameKey": "PointSet.StripStep",
+      "type": "float",
+      "defaultValue": 0.1,
+      "enabledWhen": {
+        "parameter": "strips",
+        "equals": "attribute"
+      }
+    }
+  ]
+}

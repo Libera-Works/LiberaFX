@@ -379,6 +379,22 @@ public static partial class CpuParticleCompilation
                 // #106 Point Attributes: u32 length and the LFPA rule (0: none).
                 table_.Write(set.AttributeRule?.Length ?? 0);
                 if (set.AttributeRule is { } rule) table_.Write(rule);
+                // #183 Sort Points: u8 1 and the order (Core readSort), or u8 0.
+                table_.Write((byte)(set.Sort is null ? 0 : 1));
+                if (set.Sort is { } sort)
+                {
+                    table_.Write((byte)sort.Key);
+                    table_.Write((byte)sort.Axis);
+                    table_.Write((byte)(sort.Descending ? 1 : 0));
+                    table_.Write((byte)sort.Strips);
+                    foreach (var value in sort.Center) table_.Write((float)value);
+                    table_.Write((uint)sort.Attribute);
+                    table_.Write((byte)sort.Lane);
+                    table_.Write((uint)sort.Parts);
+                    table_.Write((uint)sort.StripAttribute);
+                    table_.Write((byte)sort.StripLane);
+                    table_.Write(sort.StripStep);
+                }
             }
         }
         writer.Write((int)stream.Length);
@@ -391,7 +407,7 @@ public static partial class CpuParticleCompilation
         var rule = route.Rule switch
         {
             "chain" => 0u, "trail" => 1u, "radial" => 2u, "spatial" => 3u, "shortestPath" => 4u, "propagation" => 5u,
-            "sequential" => 6u, "custom" => 7u, _ => throw new InvalidDataException($"Unknown topology rule '{route.Rule}'.")
+            "sequential" => 6u, "custom" => 7u, "pointOrder" => 8u, _ => throw new InvalidDataException($"Unknown topology rule '{route.Rule}'.")
         };
         writer.Write(rule);
         writer.Write((uint)route.TrailPoints);

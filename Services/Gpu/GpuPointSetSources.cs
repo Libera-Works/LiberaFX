@@ -72,6 +72,8 @@ public static class GpuPointSetSources
             throw new InvalidDataException($"Point Set '{set.Name}' comes from GPU particles: Point Set Weight runs on the CPU and is not available here. Remove it, or weigh in the reader.");
         if (set.AttributeRule is not null)
             throw new InvalidDataException($"Point Set '{set.Name}' comes from GPU particles: Point Attributes run on the CPU and are not available here. Remove the card, or compute the value in the reader.");
+        if (set.Sort is not null)
+            throw new InvalidDataException($"Point Set '{set.Name}' comes from GPU particles: Sort Points runs on the CPU and is not available here. Remove the card.");
     }
 
     /// <summary>

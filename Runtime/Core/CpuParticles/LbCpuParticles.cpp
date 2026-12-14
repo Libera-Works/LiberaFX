@@ -191,7 +191,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     written = 0;
     if (field >= kLbPointSetTopologySource)
     {
-        // Point Set topology (#103): the set's points as of the last advance; Color is its Color attribute.
+        // Point Set topology (#103): the set's points as of the last advance, in its order; Color is its Color attribute.
         const auto index = field - kLbPointSetTopologySource;
         if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
         const auto set = impl_->pointSets.sources[index]->set;
@@ -208,7 +208,8 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
             double color[4]{1, 1, 1, 1};
             if (set->read(location, 5, color) == Result::Ok)
                 for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
-            out.id = point + 1;
+            // #183: the strip Sort Points gave the point rides in the id's high word (Point Order splits there).
+            out.id = (std::uint64_t{set->strip(static_cast<std::uint32_t>(point))} << 32) | (point + 1);
             if (timings) timings[written] = {0, 0};
             ++written;
         }

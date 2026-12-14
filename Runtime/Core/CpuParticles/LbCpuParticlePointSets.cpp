@@ -74,17 +74,49 @@ auto readTags(const std::uint8_t*& cursor, std::size_t& left, std::vector<std::s
 // (bone groups) and 7 (#101 material sections) are followed by u32 count <= 256 names (u32 length <= 256, UTF-8).
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool;
 
-// After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none).
+// #183 after the rule: u8 sorted, then (when 1) u8 key, u8 axis, u8 descending, u8 strips, 3 f32 center, u32 attribute,
+// u8 lane, u32 parts, u32 strip attribute, u8 strip lane, f32 strip step (point_set::SortOrder; PointSet::sort checks it).
+auto readSort(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
+    if (left < 1 || *cursor > 1) return false;
+    source.sorted = *cursor == 1;
+    ++cursor;
+    --left;
+    if (!source.sorted) return true;
+    auto& order = source.sortOrder;
+    if (left < 4 || cursor[0] > 4 || cursor[1] > 2 || cursor[2] > 1 || cursor[3] > 2) return false;
+    order.key = cursor[0];
+    order.axis = cursor[1];
+    order.descending = cursor[2] == 1;
+    order.strips = cursor[3];
+    cursor += 4;
+    left -= 4;
+    float center[3]{}, step = 0;
+    if (!readF32(cursor, left, center[0]) || !readF32(cursor, left, center[1]) || !readF32(cursor, left, center[2]) ||
+        !readU32(cursor, left, order.attribute) || left < 1) return false;
+    order.lane = *cursor++;
+    --left;
+    if (!readU32(cursor, left, order.parts) || !readU32(cursor, left, order.stripAttribute) || left < 1) return false;
+    order.stripLane = *cursor++;
+    --left;
+    if (!readF32(cursor, left, step)) return false;
+    std::copy_n(center, 3, order.center);
+    order.stripStep = step;
+    return true;
+}
+
+// After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none), then the sort (readSort).
 auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
     if (!readWeighting(cursor, left, source)) return false;
     auto length = std::uint32_t{};
     if (!readU32(cursor, left, length) || length > left) return false;
-    if (length == 0) return true;
-    source.rule = liberafx::point_rule::load(cursor, length);
-    cursor += length;
-    left -= length;
-    source.engineTextures = source.rule && !liberafx::point_rule::textureIdentities(*source.rule).empty();
-    return source.rule != nullptr;
+    if (length != 0) {
+        source.rule = liberafx::point_rule::load(cursor, length);
+        cursor += length;
+        left -= length;
+        source.engineTextures = source.rule && !liberafx::point_rule::textureIdentities(*source.rule).empty();
+        if (!source.rule) return false;
+    }
+    return readSort(cursor, left, source);
 }
 
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
@@ -199,7 +231,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(cursor, left, *source) || source->weighted || source->rule) return Result::InvalidBinary;
+            if (!readSuffix(cursor, left, *source) || source->weighted || source->rule || source->sorted) return Result::InvalidBinary;
             sources.push_back(std::move(source));
             continue;
         }
@@ -393,12 +425,15 @@ auto PointSetLibrary::refresh(double time) -> Result {
             }
             if (source->engineTextures) source->raw = found;
             // Same geometry, new pose: the GPU block needs only its pose words rewritten.
-            const auto poseOnly = source->set && found->animated() && found->geometry() == source->set->geometry();
-            if (source->weighted || source->rule) {
+            // #183: a sorted set owns its geometry, so a new pose sorts the posed copy again.
+            const auto poseOnly = !source->sorted && source->set && found->animated() && found->geometry() == source->set->geometry();
+            if (source->weighted || source->rule || source->sorted) {
                 // The host's mesh is shared: colour and weigh a copy (a new pose keeps the colours and weights already made).
                 auto copy = std::make_shared<point_set::PointSet>(*found);
                 if (source->rule && !(poseOnly && copy->shareColors(*source->set)))
                     if (const auto status = point_rule::apply(*source->rule, *copy, textures()); status != Result::Ok) return status;
+                if (source->sorted)
+                    if (const auto status = copy->sort(source->sortOrder); status != Result::Ok) return status;
                 if (source->weighted && !(poseOnly && copy->shareWeights(*source->set)))
                     if (const auto status = copy->weight(source->weighting); status != Result::Ok) return status;
                 found = std::move(copy);

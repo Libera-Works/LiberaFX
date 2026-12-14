@@ -106,6 +106,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         weights_.reset();
         colors_.reset();
         user_.reset();
+        strips_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }

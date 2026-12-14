@@ -25,6 +25,8 @@ public static class TopologyLayer
     public static readonly GraphNodeKind ShortestPathKind = new("TopologyShortestPath");
     public static readonly GraphNodeKind PropagationKind = new("TopologyPropagation");
     public static readonly GraphNodeKind SequentialKind = new("TopologySequential");
+    /// <summary>#183: a Point Set's points joined in their order (Sort Points), one strip a Sort Points strip.</summary>
+    public static readonly GraphNodeKind PointOrderKind = new("TopologyPointOrder");
     public static readonly GraphNodeKind MergeKind = new("TopologyMerge");
     public static readonly GraphNodeKind FilterKind = new("TopologyFilter");
     // Custom Topology (custom-topology-plan): a per-point rule graph run by the Topology VM.
@@ -41,7 +43,7 @@ public static class TopologyLayer
     /// <summary>W6-2: a GPU particle system with a Source name is a topology source too (built and drawn on the GPU).</summary>
     public static bool IsGpuParticleProducer(GraphNodeKind kind) => kind.Value == "GpuParticle";
     public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind ||
-        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind;
+        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind || kind == PointOrderKind;
     public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind;
 
     /// <summary>One drawn branch of a named topology: its Source name, the optional rule, and the Filter length (0 none).</summary>
@@ -300,6 +302,9 @@ public static class TopologyLayer
         var pointSetIndex = pointSets.IndexOf(sourceName);
         var rest = draw.Parameters!.Where(parameter => parameter.Id is not (DrawParameter or ParticleParameter)).ToList();
         ParticleRoute Filtered(ParticleRoute particle) => particle with { FilterLength = route.FilterLength };
+        // #183: Point Order joins a Point Set's own order; particles and Fields have Chain (birth / capture order).
+        if (route.Rule?.Kind == PointOrderKind && !(producers.Length == 0 && pointSetIndex >= 0))
+            throw new InvalidDataException($"Topology '{name}': Point Order joins the points of a Point Set. '{sourceName}' is not a Point Set; use Chain to join particles in birth order.");
         if (producers.Length == 0 && fieldIndex >= 0 && pointSetIndex >= 0)
             throw new InvalidDataException($"Topology '{name}' uses Source '{sourceName}', which names both a Field and a Point Set. Rename one of them.");
         if (producers.Length == 0 && pointSetIndex >= 0)
@@ -478,6 +483,8 @@ public static class TopologyLayer
             };
         if (rule.Kind == SequentialKind)
             return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
+        if (rule.Kind == PointOrderKind)
+            return new ParticleRoute(Guid.Empty, "pointOrder", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
         if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
         {
             var radius = Number(rule, "radius", 100);

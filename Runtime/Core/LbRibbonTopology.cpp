@@ -186,6 +186,31 @@ void rebuildChain(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleS
     addStyledStrip(topology, strip);
 }
 
+// #183 Point Order: the points in id order (a Point Set's own order, Sort Points); a new strip starts where the id's
+// high word (the strip Sort Points gave the point) changes. A point at the same place as the one before it (a seam) is
+// joined once. Particles have no strips (ids below 2^32): they make one strip in birth order.
+void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
+{
+    std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
+    auto strip = std::vector<LiberaRibbonPoint>{};
+    strip.reserve(ordered.size());
+    auto current = std::uint64_t{};
+    for (const auto& particle : ordered)
+    {
+        const auto key = particle.id >> 32;
+        if (!strip.empty() && key != current)
+        {
+            addStyledStrip(topology, strip);
+            strip.clear();
+        }
+        current = key;
+        const auto next = point(particle);
+        if (!strip.empty() && strip.back().x == next.x && strip.back().y == next.y && strip.back().z == next.z) continue;
+        strip.push_back(next);
+    }
+    addStyledStrip(topology, strip);
+}
+
 void rebuildRadial(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
 {
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
@@ -544,7 +569,8 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
     if (desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0) return false;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0;
-    if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL)
+    if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL ||
+        desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)
         return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.maxSegment == 0) && desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
             std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
     return desc.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL && desc.trailPoints >= 2 &&
@@ -631,6 +657,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
         topology->flags.clear();
         if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN)
             rebuildChain(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)
+            rebuildPointOrder(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_RADIAL)
             rebuildRadial(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL)

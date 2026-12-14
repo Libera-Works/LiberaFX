@@ -59,6 +59,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldGather.cpp
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
+    Core/LbPointSetSort.cpp
     Core/LbPointSetTexture.cpp
     Core/LbPointRule.cpp
     Core/LbRuntimeProfile.cpp

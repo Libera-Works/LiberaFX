@@ -26,7 +26,8 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
         : rule == "shortestPath" ? LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH
         : rule == "propagation" ? LIBERA_RIBBON_TOPOLOGY_PROPAGATION
         : rule == "sequential" ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL
-        : rule == "custom" ? LIBERA_RIBBON_TOPOLOGY_CUSTOM : -1;
+        : rule == "custom" ? LIBERA_RIBBON_TOPOLOGY_CUSTOM
+        : rule == "pointOrder" ? LIBERA_RIBBON_TOPOLOGY_POINT_ORDER : -1;
     if (ruleId < 0) return reader.fail(where, "unknown rule");
     auto& desc = out.topology;
     desc = {};
@@ -132,6 +133,7 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
     if (!reader.id(plane["sourceNodeId"], definition.source)) return reader.fail(where, "bad sourceNodeId");
     definition.history = source == "history";
     definition.particles = source == "particles" || source == "field" || source == "pointSet";
+    definition.pointSet = source == "pointSet";
     if (source == "field" || source == "pointSet")
     {
         auto index = std::int64_t{};

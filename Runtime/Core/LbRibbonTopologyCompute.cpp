@@ -317,7 +317,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_prepare(LiberaRi
         auto& state = topology->compute;
         state.pending = false;
         if (state.failed) { *outFallback = state.failure; return LIBERA_OK; }
-        if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)
+        // Custom Topology, and Point Order (#183: Point Sets, which build on the CPU), have no kernels.
+        if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM || topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)
         {
             *outFallback = LIBERA_TOPOLOGY_FALLBACK_RULE_NOT_ON_COMPUTE;
             return LIBERA_OK;

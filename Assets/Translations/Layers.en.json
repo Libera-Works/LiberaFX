@@ -347,5 +347,11 @@
   "Layers.PointSetItem": "{0}: {1}",
   "Layers.PointSetItemPoints": "{0} points",
   "Layers.PointSetItemGame": "from the game",
-  "Layers.Card.Events": "Events of '{0}' ({1}), previous frame"
+  "Layers.Card.Events": "Events of '{0}' ({1}), previous frame",
+  "Editor.Node.TopologyPointOrder": "Point Order",
+  "Topology.Help.PointOrder": "Joins the points of a Point Set in the set's own order (set it with Sort Points in the Attribute Graph), one strip for each strip Sort Points made. A point at the same place as the one before it (the seam of a ring) is joined once. Only for Point Set sources: particles have Chain (birth order). The topology is built once while the set does not change; a Direct Ribbon Renderer draws it, moved by its Direct Draw's Matrix.",
+  "Layers.Card.Sort": "Sort: {0} · {1}",
+  "Layers.Card.SortStrips.One": "one strip",
+  "Layers.Card.SortStrips.Parts": "{0} strips",
+  "Layers.Card.SortStrips.Attribute": "a strip per {0}.{1} step {2}"
 }

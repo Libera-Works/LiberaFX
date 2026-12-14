@@ -347,5 +347,11 @@
   "Layers.PointSetItem": "{0}: {1}",
   "Layers.PointSetItemPoints": "{0} 点",
   "Layers.PointSetItemGame": "ゲームから",
-  "Layers.Card.Events": "「{0}」のイベント（{1}）、前のフレーム"
+  "Layers.Card.Events": "「{0}」のイベント（{1}）、前のフレーム",
+  "Editor.Node.TopologyPointOrder": "点の順",
+  "Topology.Help.PointOrder": "Point Set の点を、セット自身の順番どおりにつなぎます（順番は Attribute Graph の Sort Points で決めます）。Sort Points が分けたストリップごとに 1 本になります。前の点と同じ位置にある点（輪の継ぎ目）は 1 回だけつなぎます。Point Set のソース専用です（パーティクルは生まれた順の Chain を使います）。セットが変わらない間、トポロジーは一度だけ作られます。Direct Ribbon Renderer で描き、Direct Draw の Matrix で動かします。",
+  "Layers.Card.Sort": "並べ替え: {0} · {1}",
+  "Layers.Card.SortStrips.One": "1 本",
+  "Layers.Card.SortStrips.Parts": "{0} 本",
+  "Layers.Card.SortStrips.Attribute": "{0}.{1} の {2} ごとに 1 本"
 }

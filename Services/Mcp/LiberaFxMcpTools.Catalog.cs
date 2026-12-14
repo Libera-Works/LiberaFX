@@ -28,9 +28,10 @@ public sealed partial class LiberaFxMcpTools
                     TopologyLayer.SourceKind.Value, TopologyLayer.TrailKind.Value, TopologyLayer.ChainKind.Value,
                     TopologyLayer.RadialKind.Value, TopologyLayer.SpatialKind.Value, TopologyLayer.ShortestPathKind.Value,
                     TopologyLayer.PropagationKind.Value, TopologyLayer.SequentialKind.Value, TopologyLayer.MergeKind.Value,
-                    TopologyLayer.FilterKind.Value, TopologyLayer.CustomKind.Value, TopologyLayer.OutputKind.Value
+                    TopologyLayer.FilterKind.Value, TopologyLayer.CustomKind.Value, TopologyLayer.PointOrderKind.Value, TopologyLayer.OutputKind.Value
                 },
                 wiring = "Create the nodes with libera_graph_create_node or libera_graph_apply_plan and connect Source -> rules -> Topology Output through their '" + TopologyLayer.DrawPort + "' ports. The graph flows top to bottom. Set the Topology Output's '" + TopologyLayer.OutputParameter + "' parameter: that is the ◆ name.",
+                pointSets = "A World Topology Source that names a Point Set joins its points with a rule; " + TopologyLayer.PointOrderKind.Value + " (Point Set sources only) joins them in the set's own order, one strip for each strip of a Sort Points card (PointSetSort, between the Attribute Graph source and its Point Set Output). Such a topology needs no particle system: a Direct Draw's Direct Ribbon Renderer draws it, built once while the set does not change and moved by the Direct Draw's Matrix.",
                 draw = "Draw a ◆ name with a Ribbon renderer card: " + RibbonRendererSchema.CpuKindName + " in a CPU Particle, " + RibbonRendererSchema.GpuKindName + " in a GPU Particle, or a Direct Draw's Direct Ribbon Renderer (" + RibbonRendererSchema.CpuKindName + " in the Direct Draw) in the Effect Graph; set the card's '" + TopologyLayer.DrawParameter + "' parameter. Read the node list for each rule's parameters."
             },
             legacyDrafts = new

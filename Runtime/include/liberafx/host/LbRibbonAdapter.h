@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <map>
@@ -67,6 +68,10 @@ struct Definition {
     // Particle source (W3-2): source is the CPU particle system; the topology
     // rule turns its live particles into strips (libera_ribbon_topology_*).
     bool particles = false;
+    // #183 a Point Set topology (sourceKind "pointSet", field = kLbPointSetTopologySource + set): the rule runs on the
+    // set's points as they are (in the set's space) and only when they change; the Draw Matrix (drawRows x
+    // sourceDrawRows) then moves the finished strips every update.
+    bool pointSet = false;
     LiberaRibbonTopologyDesc topology{};
     // Custom rule: the rule graph (LFTP bytes, decoded from the payload's base64 "program").
     std::vector<std::uint8_t> program;
@@ -416,6 +421,8 @@ class Geometry final {
     std::vector<std::uint32_t> stripFlags_;      // #186: each topology strip's flags with the Loop applied
     TopologyComputeRun computeRun_;              // #88: the engine's executor (empty: no compute)
     TopologyStatus topologyStatus_;
+    std::vector<LiberaCpuParticleSnapshot> builtInput_; // #183: the Point Set points the topology was built from
+    bool built_ = false;
 
     // #88: the host's backend picks the CPU rules or the compute kernels; the result is the same.
     auto updateTopology(double time, std::uint32_t count) -> LiberaResult
@@ -598,20 +605,71 @@ class Geometry final {
         return LIBERA_OK;
     }
 
-    // #92: particles in effect world (see Definition::sourceDrawRows).
-    auto placeParticles(const Definition& definition, const Read& read, std::uint32_t count) -> LiberaResult
+    // drawRows x sourceDrawRows (the top three rows), or false when neither is connected.
+    static auto placement(const Definition& definition, const Read& read, double m[12], bool& placed) -> LiberaResult
     {
-        if (!definition.hasSourceDrawRows && !definition.hasDrawRows) return LIBERA_OK;
+        placed = definition.hasSourceDrawRows || definition.hasDrawRows;
+        if (!placed) return LIBERA_OK;
         double source[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         double own[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         auto result = definition.hasSourceDrawRows ? readMatrix(definition.sourceDrawRows, read, source) : LIBERA_OK;
         if (result == LIBERA_OK && definition.hasDrawRows) result = readMatrix(definition.drawRows, read, own);
         if (result != LIBERA_OK) return result;
-        double m[12]{};
         for (auto row = 0u; row < 3u; ++row)
             for (auto column = 0u; column < 4u; ++column)
                 m[row * 4 + column] = own[row * 4] * source[column] + own[row * 4 + 1] * source[4 + column] +
                     own[row * 4 + 2] * source[8 + column] + own[row * 4 + 3] * source[12 + column];
+        return LIBERA_OK;
+    }
+
+    // #183: a Point Set's strips in effect world: the strip points moved by the placement into stripPoints_.
+    auto placeStrips(const Definition& definition, const Read& read, bool& placed) -> LiberaResult
+    {
+        double m[12]{};
+        const auto result = placement(definition, read, m, placed);
+        if (result != LIBERA_OK || !placed) return result;
+        const LiberaRibbonPoint* strips = nullptr;
+        const std::uint32_t* starts = nullptr;
+        auto pointCount = 0u, stripCount = 0u;
+        if (libera_ribbon_topology_strips(topology_.get(), &strips, &pointCount, &starts, &stripCount) != LIBERA_OK)
+            return LIBERA_INVALID_ARGUMENT;
+        stripPoints_.assign(strips, strips + pointCount);
+        for (auto& point : stripPoints_)
+        {
+            const double p[3] = {point.x, point.y, point.z};
+            double out[3];
+            for (auto row = 0u; row < 3u; ++row)
+                out[row] = m[row * 4] * p[0] + m[row * 4 + 1] * p[1] + m[row * 4 + 2] * p[2] + m[row * 4 + 3];
+            if (!finiteFloat(out[0]) || !finiteFloat(out[1]) || !finiteFloat(out[2])) return LIBERA_ARITHMETIC_OVERFLOW;
+            point.x = static_cast<float>(out[0]);
+            point.y = static_cast<float>(out[1]);
+            point.z = static_cast<float>(out[2]);
+        }
+        return LIBERA_OK;
+    }
+
+    // #183: whether the Point Set's points are those the topology was last built from (then it is not built again).
+    auto samePointSet(const Definition& definition, std::uint32_t count) const -> bool
+    {
+        if (!built_ || definition.topology.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL || builtInput_.size() != count) return false;
+        for (auto index = 0u; index < count; ++index)
+        {
+            const auto& a = particles_[index];
+            const auto& b = builtInput_[index];
+            if (a.id != b.id || std::memcmp(a.position, b.position, sizeof a.position) != 0 ||
+                std::memcmp(a.color, b.color, sizeof a.color) != 0 || std::memcmp(a.size, b.size, sizeof a.size) != 0)
+                return false;
+        }
+        return true;
+    }
+
+    // #92: particles in effect world (see Definition::sourceDrawRows).
+    auto placeParticles(const Definition& definition, const Read& read, std::uint32_t count) -> LiberaResult
+    {
+        double m[12]{};
+        auto placed = false;
+        const auto result = placement(definition, read, m, placed);
+        if (result != LIBERA_OK || !placed) return result;
         for (auto index = 0u; index < count; ++index)
         {
             auto& particle = particles_[index];
@@ -642,9 +700,24 @@ class Geometry final {
             count += written;
             if (written < want) break;
         }
-        auto result = placeParticles(definition, read, count);
-        if (result != LIBERA_OK) return result;
-        result = updateTopology(time, count);
+        auto result = LiberaResult{LIBERA_OK};
+        auto placedStrips = false;
+        if (definition.pointSet)
+        {
+            // #183: build only when the set changed; place the finished strips every update.
+            if (!samePointSet(definition, count))
+            {
+                result = updateTopology(time, count);
+                built_ = result == LIBERA_OK;
+                if (built_) builtInput_.assign(particles_.begin(), particles_.begin() + count);
+            }
+            if (result == LIBERA_OK) result = placeStrips(definition, read, placedStrips);
+        }
+        else
+        {
+            result = placeParticles(definition, read, count);
+            if (result == LIBERA_OK) result = updateTopology(time, count);
+        }
         auto width = std::array<double, 4>{}, tint = std::array<double, 4>{};
         if (result == LIBERA_OK) result = readInput(definition, "width", read, width);
         if (result == LIBERA_OK) result = readInput(definition, "tint", read, tint);
@@ -673,7 +746,7 @@ class Geometry final {
             if (flagCount != stripCount) return LIBERA_INTERNAL_ERROR;
             stripFlags_.resize(stripCount);
             for (auto strip = 0u; strip < stripCount; ++strip) stripFlags_[strip] = flags[strip] | loopFlags;
-            stripPoints_.assign(strips, strips + pointCount);
+            if (!placedStrips) stripPoints_.assign(strips, strips + pointCount);
             for (auto& p : stripPoints_)
             {
                 const double values[5] = {p.width * width[0], p.r * tint[0], p.g * tint[1], p.b * tint[2], p.a * tint[3]};
@@ -688,6 +761,11 @@ class Geometry final {
             points = stripPoints_.data();
             widthScale = 1;
             color[0] = color[1] = color[2] = color[3] = 1;
+        }
+        else if (placedStrips)
+        {
+            points = stripPoints_.data();
+            pointCount = static_cast<std::uint32_t>(stripPoints_.size());
         }
         const auto* normals = normals_.empty() ? nullptr : normals_.data();
         result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, &options, mode,
@@ -737,6 +815,8 @@ public:
     void reset()
     {
         if (topology_) libera_ribbon_topology_reset(topology_.get());
+        built_ = false;
+        builtInput_.clear();
     }
     // Camera facing under an orthographic camera faces every point along the view direction (facing 2).
     static auto withCamera(LiberaRibbonOptions options, const Camera& camera) noexcept -> LiberaRibbonOptions

@@ -94,6 +94,22 @@ struct Weighting {
     float low = 0, high = 1;
     std::vector<std::string> names;
 };
+// #183 Sort Points (docs/design/point-sets-attributes.md): the order a topology joins the points in, and the strips it
+// splits them into. key: 0 keeps the order, 1 along `axis` (0 X, 1 Y, 2 Z), 2 the angle around `axis` through
+// `center` (counter-clockwise seen from the axis tip, 0 at the next axis: Y for X, Z for Y, X for Z), 3 the distance
+// from `center`, 4 the value of `attribute` lane `lane`; ties keep the order they had. strips: 0 one strip, 1 `parts`
+// equal runs of the sorted points (1 to 65536), 2 one strip a value of `stripAttribute` lane `stripLane` rounded to
+// a multiple of `stripStep` (> 0), strips in rising value, each sorted by the key.
+struct SortOrder {
+    std::uint8_t key = 0, axis = 1, strips = 0;
+    bool descending = false;
+    double center[3] = {};
+    std::uint32_t attribute = 0, lane = 0;
+    std::uint32_t parts = 1;
+    std::uint32_t stripAttribute = 0, stripLane = 0;
+    double stripStep = 1;
+};
+inline constexpr std::uint32_t kLbMaxSortParts = 65536;
 // Whether `name` matches one of `patterns` (a pattern ending in '*' matches by prefix).
 LIBERA_RUNTIME_CORE_API bool matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept;
 
@@ -199,6 +215,15 @@ public:
     Result setUserColumns(std::vector<std::vector<float>> columns) noexcept;
     bool shareUserColumns(const PointSet& other) noexcept;
     bool hasUserColumn(std::uint32_t column) const noexcept;
+    // #183 Sort Points: reorders the points (every column, colour and user column, the primitives' corners, skin and
+    // morphs follow) and numbers their strips. Clears the weights (weigh after sorting). Curve sets are refused
+    // (InvalidArgument): their knots are already in order along the curve. Failure leaves the set unchanged.
+    Result sort(const SortOrder& order) noexcept;
+    // The strip Sort Points gave point `point` (0 when unsorted or past the end).
+    std::uint32_t strip(std::uint32_t point) const noexcept
+    {
+        return strips_ && point < strips_->size() ? (*strips_)[point] : 0;
+    }
 
     // r0..r2 are uniform values in [0,1). Points are picked uniformly; primitives by
     // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead; on a weighted set it counts
@@ -252,6 +277,7 @@ private:
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
+    std::shared_ptr<const std::vector<std::uint32_t>> strips_; // #183: a point's strip (Sort Points)
     std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
     std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph

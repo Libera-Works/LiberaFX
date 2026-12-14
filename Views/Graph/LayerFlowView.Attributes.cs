@@ -39,6 +39,9 @@ public sealed partial class LayerFlowView
             case PointSetTable.WeightKind:
                 lines.Add(WeightLine(model));
                 break;
+            case PointSetTable.SortKind:
+                lines.Add(SortLine(model));
+                break;
             case PointSetTable.EngineSplineKind:
                 lines.Add(text.Get("Layers.Card.EngineSpline", Parameter(model, "slot"), Number(model, "count")));
                 break;
@@ -153,6 +156,31 @@ public sealed partial class LayerFlowView
         if (graph.IsReadOnly) return;
         var id = node.Id;
         GraphEditorView.ShowTagPicker(anchor, graph.NodeTags(id), tags => graph.RunAuthoringAction(() => graph.SetNodeTags(id, tags)));
+    }
+
+    // #183: how Sort Points orders the points and how many strips it makes.
+    private static string SortLine(GraphNodeSnapshot node)
+    {
+        var text = LocalizationService.Shared;
+        string Value(string id) => PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.String } value ? value.GetString() ?? "" : "";
+        string Format(string id) => PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.Number } value
+            ? value.GetDouble().ToString("0.###", CultureInfo.InvariantCulture) : "?";
+        var sortBy = Value("sortBy") switch
+        {
+            "keep" => text.Get("PointSet.SortBy.Keep"),
+            "axis" => $"{text.Get("PointSet.SortBy.Axis")} {Value("axis").ToUpperInvariant()}",
+            "angle" => $"{text.Get("PointSet.SortBy.Angle")} {Value("axis").ToUpperInvariant()}",
+            "distance" => text.Get("PointSet.SortBy.Distance"),
+            _ => $"{Value("attribute")}.{Value("lane")}"
+        };
+        if (PointSetTable.EffectiveValue(node, "descending").ValueKind == JsonValueKind.True) sortBy += " ↓";
+        var strips = Value("strips") switch
+        {
+            "parts" => text.Get("Layers.Card.SortStrips.Parts", Format("parts")),
+            "attribute" => text.Get("Layers.Card.SortStrips.Attribute", Value("stripAttribute"), Value("stripLane"), Format("stripStep")),
+            _ => text.Get("Layers.Card.SortStrips.One")
+        };
+        return text.Get("Layers.Card.Sort", sortBy, strips);
     }
 
     private static string WeightLine(GraphNodeSnapshot node)

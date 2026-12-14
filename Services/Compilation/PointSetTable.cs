@@ -34,7 +34,14 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public bool CpuRead { get; init; }
     // #152 Event Points: the event kinds of ParticleSystem the set holds (1 deaths, 2 Emit Event); 0 = its live particles.
     public byte Events { get; init; }
+    // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
+    public PointSetSortOrder? Sort { get; init; }
 }
+
+// #183 Sort Points (Core point_set::SortOrder). Key: 0 keep, 1 along Axis, 2 angle around Axis through Center, 3
+// distance from Center, 4 attribute value. Strips: 0 one, 1 Parts equal runs, 2 by the strip attribute rounded to Step.
+public sealed record PointSetSortOrder(int Key, int Axis, bool Descending, double[] Center, int Attribute, int Lane,
+    int Strips, int Parts, int StripAttribute, int StripLane, float StripStep);
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
 // Attribute 6 (bone groups, Skeletal Mesh only): the summed skin weight on the named bones ("Name*" = prefix).
@@ -72,6 +79,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public const string EngineMeshKind = "PointSetEngineMesh";
     public const string SkeletalMeshKind = "PointSetSkeletalMesh";
     public const string WeightKind = "PointSetWeight";
+    public const string SortKind = "PointSetSort";
     public const string AttributesKind = PointAttributeCompilation.OwnerKind;
     public const string ProceduralSplineKind = "PointSetProceduralSpline";
     public const string EngineSplineKind = "PointSetEngineSpline";
@@ -105,16 +113,26 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     // The Point Attributes card between a Point Set Output and its source, or null.
     public static GraphNodeSnapshot? Attributes(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Attributes;
 
-    private static (GraphNodeSnapshot Source, PointSetWeighting? Weighting, GraphNodeSnapshot? Attributes)? Chain(GraphSnapshot graph, Guid outputId)
+    // #183: the Sort Points card between a Point Set Output and its source, or null.
+    public static PointSetSortOrder? SortOrder(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Sort;
+
+    private static (GraphNodeSnapshot Source, PointSetWeighting? Weighting, GraphNodeSnapshot? Attributes, PointSetSortOrder? Sort)? Chain(GraphSnapshot graph, Guid outputId)
     {
         var edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == outputId && item.TargetPortId == "model");
         PointSetWeighting? weighting = null;
         GraphNodeSnapshot? attributes = null;
+        PointSetSortOrder? sort = null;
         for (var hops = 0; edge is not null && hops < 64; hops++)
         {
             var node = graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId);
             if (node is null) return null;
-            if (node.Kind.Value == WeightKind)
+            if (node.Kind.Value == SortKind)
+            {
+                if (sort is not null)
+                    throw new InvalidDataException($"'{node.Name}': a Point Set has one Sort Points card; remove the extra one.");
+                sort = Sort(node);
+            }
+            else if (node.Kind.Value == WeightKind)
             {
                 if (weighting is not null)
                     throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Set Weight; remove the extra one.");
@@ -126,11 +144,51 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Attributes card; put everything in one graph.");
                 attributes = node;
             }
-            else return (node, weighting, attributes);
+            else return (node, weighting, attributes, sort);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
             if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Engine Mesh, Particle Points or Topology Points.");
         }
         return null;
+    }
+
+    // #183 Sort Points: the card's settings, checked.
+    private static PointSetSortOrder Sort(GraphNodeSnapshot node)
+    {
+        static int Lane(string text) => text switch { "x" => 0, "y" => 1, "z" => 2, "w" => 3, _ => -1 };
+        int Attribute(string id) => Array.IndexOf(WeightAttributes, EffectiveValue(node, id).GetString() ?? "");
+        var key = (EffectiveValue(node, "sortBy").GetString() ?? "") switch
+        {
+            "keep" => 0, "axis" => 1, "angle" => 2, "distance" => 3, "attribute" => 4,
+            var other => throw new InvalidDataException($"'{node.Name}': unknown Sort by '{other}'.")
+        };
+        var axis = Lane(EffectiveValue(node, "axis").GetString() ?? "");
+        if (axis is < 0 or > 2) throw new InvalidDataException($"'{node.Name}': the axis is X, Y or Z.");
+        var centerValue = EffectiveValue(node, "center");
+        var center = centerValue.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? centerValue.EnumerateArray().Select(item => item.ValueKind == System.Text.Json.JsonValueKind.Number ? item.GetDouble() : double.NaN).ToArray()
+            : [0d, 0, 0];
+        if (center.Length != 3 || center.Any(value => !double.IsFinite(value) || Math.Abs(value) > float.MaxValue))
+            throw new InvalidDataException($"'{node.Name}' needs a finite center.");
+        var attribute = Attribute("attribute");
+        var lane = Lane(EffectiveValue(node, "lane").GetString() ?? "");
+        if (key == 4 && (attribute < 0 || lane < 0 || lane >= WeightWidths[attribute]))
+            throw new InvalidDataException($"'{node.Name}': choose an attribute and one of its channels to sort by.");
+        var strips = (EffectiveValue(node, "strips").GetString() ?? "") switch
+        {
+            "one" => 0, "parts" => 1, "attribute" => 2,
+            var other => throw new InvalidDataException($"'{node.Name}': unknown Split into strips '{other}'.")
+        };
+        var parts = EffectiveValue(node, "parts") is { ValueKind: System.Text.Json.JsonValueKind.Number } partsValue ? partsValue.GetDouble() : 1;
+        if (strips == 1 && (parts is < 1 or > 65536 || parts != Math.Floor(parts)))
+            throw new InvalidDataException($"'{node.Name}': Parts is a whole number from 1 to 65536.");
+        var stripAttribute = Attribute("stripAttribute");
+        var stripLane = Lane(EffectiveValue(node, "stripLane").GetString() ?? "");
+        var step = EffectiveValue(node, "stripStep") is { ValueKind: System.Text.Json.JsonValueKind.Number } stepValue ? stepValue.GetSingle() : 1f;
+        if (strips == 2 && (stripAttribute < 0 || stripLane < 0 || stripLane >= WeightWidths[stripAttribute] || !float.IsFinite(step) || step <= 0))
+            throw new InvalidDataException($"'{node.Name}': choose the strip attribute, one of its channels and a Strip step above 0.");
+        return new PointSetSortOrder(key, axis, EffectiveValue(node, "descending").ValueKind == System.Text.Json.JsonValueKind.True,
+            center, Math.Max(attribute, 0), Math.Max(lane, 0), strips, strips == 1 ? (int)parts : 1,
+            Math.Max(stripAttribute, 0), Math.Max(stripLane, 0), strips == 2 ? step : 1f);
     }
 
     private static PointSetWeighting Weighting(GraphNodeSnapshot node)
@@ -204,7 +262,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
         foreach (var (hiddenName, hiddenTopology, tag) in derived)
             sets.Add(new PointSetDefinition(hiddenName, []) { Tags = [tag], Topology = hiddenTopology });
-        var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule)>();
+        var ruleStarts = new List<(int Start, GraphNodeSnapshot? Rule, PointSetSortOrder? Sort)>();
         // #107: the user columns every Point Attributes card declares, numbered once for the scope.
         var columns = new List<PointAttributeColumns.Column>();
         foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
@@ -218,7 +276,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 var frozenTags = GraphLayers.ReadTags(output);
                 foreach (var tag in frozenTags)
                     if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
-                ruleStarts.Add((sets.Count, null));
+                ruleStarts.Add((sets.Count, null, SortOrder(graph, output.Id)));
                 sets.Add(new PointSetDefinition(name, [])
                 {
                     Tags = frozenTags.Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray(),
@@ -246,7 +304,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     }
                     else columns.Add(column);
                 }
-            ruleStarts.Add((sets.Count, attributes));
+            ruleStarts.Add((sets.Count, attributes, SortOrder(graph, output.Id)));
             var tags = GraphLayers.ReadTags(output);
             foreach (var tag in tags)
                 if (LiberaTag.Error(tag) is { } error) throw new InvalidDataException($"Point Set '{name}': {error}");
@@ -326,9 +384,17 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             throw new InvalidDataException($"The Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all. Share names between Point Sets or remove some.");
         for (var range = 0; range < ruleStarts.Count; range++)
         {
+            var end = range + 1 < ruleStarts.Count ? ruleStarts[range + 1].Start : sets.Count;
+            // #183: Sort Points does not reorder a curve; its knots are already in order along it.
+            if (ruleStarts[range].Sort is { } sort)
+                for (var index = ruleStarts[range].Start; index < end; index++)
+                {
+                    if (sets[index].Curve is not null || sets[index].CurveSlot is not null)
+                        throw new InvalidDataException($"Point Set '{sets[index].Name}': a spline's points are already in order along it. Remove Sort Points.");
+                    sets[index] = sets[index] with { Sort = sort };
+                }
             if (ruleStarts[range].Rule is not { } owner) continue;
             var rule = PointAttributeCompilation.Compile(owner, columns);
-            var end = range + 1 < ruleStarts.Count ? ruleStarts[range + 1].Start : sets.Count;
             for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
         }
         // Curve Fields (#105) read a curve Point Set (an Engine Spline's extra splines too) through their internal tag.
