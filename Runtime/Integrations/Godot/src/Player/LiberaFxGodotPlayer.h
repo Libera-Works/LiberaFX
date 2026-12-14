@@ -293,6 +293,7 @@ public:
     static Dictionary math_determinism_check();
 
     int set_preview_transform(const PackedFloat64Array& values);
+    godot::Transform3D get_preview_transform() const { return previewTransform_; }
 
     int set_mesh_binding(const String& identity, const Ref<Mesh>& mesh);
 

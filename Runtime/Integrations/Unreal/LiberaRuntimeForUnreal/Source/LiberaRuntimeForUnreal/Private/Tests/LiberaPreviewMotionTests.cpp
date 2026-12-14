@@ -1,0 +1,140 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "LiberaEditorConnectionComponent.h"
+#include "LiberaEffectComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+
+// #179 preview motion: the editor sends one owner matrix per instance (row-major, column vectors, effect space,
+// metres). Instance 0 moves the previewed effect's owner; every further matrix is a copy of the same package playing
+// the same time on its own actor. One matrix removes the copies; preview_reset puts the owner back.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewMotionInstancesTest, "Libera.Runtime.EditorConnection.PreviewMotionInstances",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaPreviewMotionTest
+{
+TArray<uint8> Frame(uint16 kind, uint64 sequence, uint64 baseSequence, double time, uint32 flags, TConstArrayView<uint8> payload)
+{
+    auto bytes = TArray<uint8>{};
+    bytes.SetNumZeroed(48 + payload.Num());
+    FMemory::Memcpy(bytes.GetData(), "LFXP", 4);
+    const uint16 version = 1;
+    const double rate = kind == 4 ? 0.0 : 1.0;
+    const uint32 length = static_cast<uint32>(payload.Num());
+    FMemory::Memcpy(bytes.GetData() + 4, &version, 2);
+    FMemory::Memcpy(bytes.GetData() + 6, &kind, 2);
+    FMemory::Memcpy(bytes.GetData() + 8, &sequence, 8);
+    FMemory::Memcpy(bytes.GetData() + 16, &baseSequence, 8);
+    FMemory::Memcpy(bytes.GetData() + 24, &time, 8);
+    FMemory::Memcpy(bytes.GetData() + 32, &rate, 8);
+    FMemory::Memcpy(bytes.GetData() + 40, &flags, 4);
+    FMemory::Memcpy(bytes.GetData() + 44, &length, 4);
+    if (payload.Num() > 0) FMemory::Memcpy(bytes.GetData() + 48, payload.GetData(), payload.Num());
+    return bytes;
+}
+
+TArray<uint8> Motion(TConstArrayView<double> lanes)
+{
+    auto text = FString(TEXT("{\"type\":\"preview_motion\",\"matrices\":["));
+    for (auto index = 0; index < lanes.Num(); ++index)
+        text += FString::Printf(index == 0 ? TEXT("%.17g") : TEXT(",%.17g"), lanes[index]);
+    text += TEXT("]}");
+    const auto utf8 = FTCHARToUTF8(*text);
+    return Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(utf8.Get()), utf8.Length()));
+}
+}
+
+bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
+{
+    using namespace LiberaPreviewMotionTest;
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaQualityFixture="), directory))
+    {
+        AddError(TEXT("Supply -LiberaQualityFixture=<isolated compiler-produced fixture directory>."));
+        return false;
+    }
+    auto package = TArray<uint8>{};
+    if (!TestTrue(TEXT("Real authored package"), FFileHelper::LoadFileToArray(package,
+            *FPaths::Combine(directory, TEXT("AuthoredQuality.lfxp")))))
+        return false;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+        .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+        .ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor, TEXT("Root"));
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    const auto base = FVector(30, -40, 50);
+    actor->SetActorLocation(base);
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    effect->bAutoPlay = false;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    auto* connection = NewObject<ULiberaEditorConnectionComponent>(actor);
+    connection->Target = effect;
+    actor->AddInstanceComponent(connection);
+    connection->RegisterComponent();
+    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    auto evaluate = [&]
+    {
+        connection->TickComponent(0, LEVELTICK_All, nullptr);
+    };
+
+    if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, 1, 0, 0.05, 0, package)))) return false;
+    evaluate();
+    const double moved[16] = { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    const double turned[16] = { 0, 0, 1, 2, 0, 1, 0, 0.5, -1, 0, 0, -3, 0, 0, 0, 1 };
+    auto lanes = TArray<double>{};
+    lanes.Append(moved, 16);
+    lanes.Append(turned, 16);
+    lanes.Append(moved, 16);
+    if (!TestTrue(TEXT("Three preview matrices are accepted"), connection->ApplyMessageForTest(Motion(lanes)))) return false;
+    evaluate();
+    if (!TestEqual(TEXT("Three matrices give three instances"), connection->PreviewInstanceCountForTest(), 3)) return false;
+    const auto unitsPerMetre = effect->HostUnitsPerMetre;
+    auto* copy = connection->PreviewInstanceForTest(1);
+    if (!TestNotNull(TEXT("First copy"), copy) || !TestNotNull(TEXT("Second copy"), connection->PreviewInstanceForTest(2))) return false;
+    TestTrue(TEXT("Instance 0 moves the owner one metre from where it stood"),
+        FMath::IsNearlyEqual((actor->GetActorLocation() - base).Size(), unitsPerMetre, 1e-3));
+    TestTrue(TEXT("Instance 0 keeps its rotation"), FMath::IsNearlyZero(actor->GetActorQuat().GetAngle(), 1e-4));
+    TestTrue(TEXT("The copy stands at its own place around the owner's base"),
+        FMath::IsNearlyEqual((copy->GetOwner()->GetActorLocation() - base).Size(), unitsPerMetre * FMath::Sqrt(4.0 + 0.25 + 9.0), 1e-2));
+    TestTrue(TEXT("The copy is turned a quarter"), FMath::IsNearlyEqual(copy->GetOwner()->GetActorQuat().GetAngle(), UE_HALF_PI, 1e-4));
+    TestTrue(TEXT("The copies play the package at the preview time"),
+        copy->Package == effect->Package && FMath::IsNearlyEqual(copy->TimeSeconds, effect->TimeSeconds, 1e-5) &&
+        FMath::IsNearlyEqual(copy->TimeSeconds, 0.05, 1e-5));
+
+    TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, 2, 1, 0.1, 0, {})));
+    evaluate();
+    TestTrue(TEXT("The copies follow the editor time"),
+        FMath::IsNearlyEqual(connection->PreviewInstanceForTest(2)->TimeSeconds, effect->TimeSeconds, 1e-5) &&
+        FMath::IsNearlyEqual(effect->TimeSeconds, 0.1, 1e-5));
+
+    auto* removed = copy->GetOwner();
+    TestTrue(TEXT("One matrix is accepted"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(moved, 16))));
+    TestEqual(TEXT("One matrix removes the copies"), connection->PreviewInstanceCountForTest(), 1);
+    TestTrue(TEXT("The copy's actor is gone"), !IsValid(removed) || removed->IsActorBeingDestroyed());
+    const double skewed[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1 };
+    TestFalse(TEXT("A last row other than 0 0 0 1 is refused"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(skewed, 16))));
+
+    const auto reset = FTCHARToUTF8(TEXT("{\"type\":\"preview_reset\"}"));
+    TestTrue(TEXT("Reset is accepted"), connection->ApplyMessageForTest(
+        Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(reset.Get()), reset.Length()))));
+    TestTrue(TEXT("Reset puts the owner back"), actor->GetActorLocation().Equals(base, 1e-3));
+    connection->DisconnectFromEditor();
+    return true;
+}
+#endif

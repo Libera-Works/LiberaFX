@@ -173,6 +173,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_static_method("LiberaEffectPlayer", godot::D_METHOD("math_determinism_check"),
         &LiberaEffectPlayer::math_determinism_check);
     godot::ClassDB::bind_method(godot::D_METHOD("set_preview_transform", "values"), &LiberaEffectPlayer::set_preview_transform);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_preview_transform"), &LiberaEffectPlayer::get_preview_transform);
     godot::ClassDB::bind_method(godot::D_METHOD("set_time_scale", "ratio"), &LiberaEffectPlayer::set_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_time_scale"), &LiberaEffectPlayer::get_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_time"), &LiberaEffectPlayer::get_effect_time);

@@ -47,6 +47,29 @@ namespace LiberaFx.Unity.Editor
                     "A Playback that does not fit must ask for a fresh program once.");
                 Require(preview.Apply(Program(7, package), out acknowledged, out _) && acknowledged == 7 &&
                     preview.Apply(Playback(8, 7, 0.05), out _, out _), "A fresh program did not resume the preview.");
+
+                // #179 preview motion: three owner matrices -> three instances of the same package at the same time,
+                // each placed by its own matrix (row-major, column vectors; the second turned a quarter around Y).
+                var moved = new double[] { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+                var turned = new double[] { 0, 0, 1, 2, 0, 1, 0, 0.5, -1, 0, 0, -3, 0, 0, 0, 1 };
+                var matrices = string.Join(",", moved.Concat(turned).Concat(moved).Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" + matrices + "]}"), out _, out _) &&
+                    preview.InstanceCount == 3, "Three preview matrices did not give three instances.");
+                Require(Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).ElapsedTime - preview.Instance(0).ElapsedTime) < 1e-6) &&
+                    preview.Instance(1).ElapsedTime > 0.04, "The instances do not play at the preview time.");
+                var placed = preview.Instance(1).transform;
+                Require(Vector3.Distance(preview.Instance(0).transform.localPosition, new Vector3(-1, 0, 0)) < 1e-5 &&
+                    Vector3.Distance(placed.localPosition, new Vector3(2, 0.5f, -3)) < 1e-5 &&
+                    Vector3.Distance(placed.forward, Vector3.right) < 1e-5,
+                    "Every instance did not get its own matrix (position and rotation).");
+                Require(preview.Apply(Playback(9, 8, 0.1), out _, out _) &&
+                    Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).ElapsedTime - 0.1) < 1e-6),
+                    "The instances did not follow the editor time.");
+                Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
+                    string.Join(",", moved.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}"), out _, out _) &&
+                    preview.InstanceCount == 1, "One matrix did not remove the copies.");
+                Require(!preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,1,1]}"), out _, out _),
+                    "A matrix whose last row is not 0 0 0 1 was accepted.");
             }
             finally
             {
@@ -54,7 +77,7 @@ namespace LiberaFx.Unity.Editor
             }
             Require(NormalComponentQuality(package, ids) == 0,
                 "After the preview closed, a normal component still ran at the preview's tier.");
-            Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview.");
+            Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview, preview motion instances.");
         }
 
         private static double Quality(LiberaFxSpawnableComponent component, QualityIds ids)

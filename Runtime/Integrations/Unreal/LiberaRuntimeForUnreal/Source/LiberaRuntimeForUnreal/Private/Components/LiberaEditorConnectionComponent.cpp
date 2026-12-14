@@ -218,12 +218,15 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         actorRoot->RegisterComponent();
         actor->SetActorTransform(transform);
         auto* copy = NewObject<ULiberaEffectComponent>(actor, NAME_None, RF_Transient, target);
+        copy->bAutoPlay = false;
         copy->RegisterComponent();
         copy->Stop();
         state.previewCopies.Add(copy);
         if (copy->SetPackage(package) != ELiberaRuntimeResult::Ok) return false;
         copy->PlayRate = target->PlayRate;
         if (copy->Play(true) != ELiberaRuntimeResult::Ok) return false;
+        // The new copy catches up to the preview time on the next evaluation, also while paused.
+        state.pendingEvaluation = state.pendingEvaluation || state.sequence.hasProgram();
     }
     return true;
 }
@@ -383,6 +386,30 @@ auto ULiberaEditorConnectionComponent::ConnectToEditor() -> bool
     SetComponentTickEnabled(true);
     return true;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+bool ULiberaEditorConnectionComponent::BeginPreviewForTest()
+{
+    if (!Target && GetOwner()) Target = GetOwner()->FindComponentByClass<ULiberaEffectComponent>();
+    if (!Target || !Target->IsRegistered() || State) return false;
+    State = MakeShared<FLiberaEditorConnectionState, ESPMode::NotThreadSafe>();
+    State->target = Target;
+    OriginalPackage = Target->Package;
+    return true;
+}
+
+int32 ULiberaEditorConnectionComponent::PreviewInstanceCountForTest() const
+{
+    return State && State->target.IsValid() ? 1 + State->previewCopies.Num() : 0;
+}
+
+ULiberaEffectComponent* ULiberaEditorConnectionComponent::PreviewInstanceForTest(int32 index) const
+{
+    if (!State) return nullptr;
+    if (index == 0) return State->target.Get();
+    return State->previewCopies.IsValidIndex(index - 1) ? State->previewCopies[index - 1].Get() : nullptr;
+}
+#endif
 
 void ULiberaEditorConnectionComponent::CloseConnection(bool restoreEffect)
 {

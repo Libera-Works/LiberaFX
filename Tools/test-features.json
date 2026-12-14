@@ -3224,7 +3224,8 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEditorPreviewSessionTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectPlacementTests.cpp",
         "Runtime/Integrations/Godot/Tests/package_preview_smoke.gd",
-        "Runtime/Integrations/Godot/Tests/godot_wss_editor_send_smoke.gd"
+        "Runtime/Integrations/Godot/Tests/godot_wss_editor_send_smoke.gd",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp"
       ],
       "dependsOn": ["runtime-host", "spawnable-package"],
       "ui": ["--runtime-integration"],
@@ -3239,6 +3240,7 @@
           "Libera.Editor.Preview.MenuShowLifecycle",
           "Libera.Editor.Preview.NativeCameraNavigation",
           "Libera.Editor.Preview.ProfileRestart",
+          "Libera.Runtime.EditorConnection.PreviewMotionInstances",
           "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],

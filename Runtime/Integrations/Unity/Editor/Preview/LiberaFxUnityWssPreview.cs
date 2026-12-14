@@ -121,7 +121,12 @@ namespace LiberaFx.Unity
                 }
                 var recreate = matrices.Length != instanceMatrices.Length;
                 instanceMatrices = matrices;
-                if (recreate && effect && package) Restart();
+                if (recreate && effect && package)
+                {
+                    // Every instance starts the package again and catches up to the preview time together.
+                    Restart();
+                    StepTowardTarget();
+                }
                 else PlaceInstances();
                 return true;
             }

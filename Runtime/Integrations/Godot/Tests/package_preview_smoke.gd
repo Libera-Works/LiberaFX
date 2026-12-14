@@ -58,6 +58,38 @@ func run() -> void:
 	if not check(after_send["result"] == 0 and not after_send["resync"] and preview.tick() == 0,
 			"Playback after Editor Send continues from the last frame: %s" % after_send):
 		return
+	# #179 preview motion: three owner matrices -> the player plus two copies of the same package at the same time,
+	# each placed by its own matrix (the second turned a quarter around Y).
+	var turned := [0.0, 0.0, 1.0, 2.0, 0.0, 1.0, 0.0, 0.5, -1.0, 0.0, 0.0, -3.0, 0.0, 0.0, 0.0, 1.0]
+	var moved := [1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+	var lanes: Array = []
+	lanes.append_array(moved)
+	lanes.append_array(turned)
+	lanes.append_array(moved)
+	var motion := JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()
+	if not check(preview.consume(control_frame(motion))["result"] == 0 and preview.tick() == 0,
+			"Preview motion with three instances is accepted: %s" % preview.error):
+		return
+	var copies: Array = preview.get_copies()
+	if not check(copies.size() == 2 and copies.all(func(copy): return copy.is_playing()
+			and is_equal_approx(copy.get_effect_time(), player.get_effect_time())),
+			"Two copies play the same package at the same time"):
+		return
+	var placed: Transform3D = copies[0].get_preview_transform()
+	if not check(is_equal_approx(player.get_preview_transform().origin.x, -1.0)
+			and is_equal_approx(placed.origin.x, 2.0) and is_equal_approx(placed.origin.y, 0.5)
+			and is_equal_approx(absf(placed.origin.z), 3.0) and is_equal_approx(placed.basis.determinant(), 1.0)
+			and is_zero_approx(placed.basis.x.x) and is_equal_approx(absf(placed.basis.x.z), 1.0),
+			"Every instance gets its own matrix, rotation included: %s" % placed):
+		return
+	if not check(preview.consume(frame(2, 5, 4, 0.3))["result"] == 0 and preview.tick() == 0
+			and copies.all(func(copy): return is_equal_approx(copy.get_effect_time(), player.get_effect_time())),
+			"The copies follow the editor time"):
+		return
+	lanes = moved.duplicate()
+	if not check(preview.consume(control_frame(JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()))["result"] == 0
+			and preview.get_copies().is_empty(), "One matrix removes the copies"):
+		return
 	preview.close()
 	if not check(not player.is_playing(), "Preview detaches its package"):
 		return
@@ -87,7 +119,7 @@ func run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MESH_PATH))
 	if not check(mapped_ok, "The preview binds the package's res:// resources (%d swapped): %s" % [swapped, mapped_result]):
 		return
-	print("PASS: Godot package preview scene, quality before program, seek, resync, Editor Send then playback and res:// resources")
+	print("PASS: Godot package preview scene, quality before program, seek, resync, Editor Send then playback, preview motion instances and res:// resources")
 	quit(0)
 
 
