@@ -972,15 +972,19 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 
 #### Event Points (`event-points`)
 
-One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set, Spawn Index, Point Set Count 'Events so far' for K particles per event, the 4096-a-frame cap.
+One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set, Spawn Index, Point Set Count 'Events so far' for K particles per event, the 4096-a-frame cap; GPU sources (#175): the Events buffer, Emit Event op 69, publisher kinds, readback to CPU readers.
 
 - Depends on: `point-sets`, `cpu-particles`
 - Used by: `collide-shapes`
-- Files: `Assets/Nodes/PointSetEvents.json`, `Assets/Nodes/CpuParticleEmitEvent.json`, `Assets/Nodes/CpuParticleSpawnIndex.json`, `Services/Samples/ParticleSamples.EventPoints.cs`, `Assets/Samples/CpuEventFireworks.lfxproj`, `Assets/Samples/CpuEventRainSplash.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `docs/design/event-points.md`
+- Files: `Assets/Nodes/PointSetEvents.json`, `Assets/Nodes/CpuParticleEmitEvent.json`, `Assets/Nodes/CpuParticleSpawnIndex.json`, `Services/Samples/ParticleSamples.EventPoints.cs`, `Assets/Samples/CpuEventFireworks.lfxproj`, `Assets/Samples/CpuEventRainSplash.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `docs/design/event-points.md`, `Runtime/Shared/Shaders/GpuParticle/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventPointsTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_event_points_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventPointsVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--event-points` (smoke) |
+| Logic | .NET | `--event-points` (smoke), `--gpu-point-set-sources` |
+| Native | ctest | `liberafx_gpu_point_set_tests` |
+| Engine | Unreal | `Libera.Runtime.GpuEventPoints` |
+| Engine | Godot | `gpu_event_points_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run` |
 
 #### Splines and Curves (`splines-curves`)
 

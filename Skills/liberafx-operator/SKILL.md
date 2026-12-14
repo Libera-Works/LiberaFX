@@ -538,7 +538,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Count `domain` = `events` (cumulative) × K added into the Requested total; in
   Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
   (`CpuParticleSpawnIndex`) ÷ K). Samples: `CpuEventFireworks`,
-  `CpuEventRainSplash`. CPU sources only for now.
+  `CpuEventRainSplash`. GPU sources (#175): `system` may name a GPU program;
+  deaths record by themselves, Emit Event is the GPU op `emitEvent(condition)`
+  (> 0.5 records the particle as at the step's start); GPU readers see the
+  previous frame, CPU readers get a 2-3 frame late readback that can skip a
+  frame; Point Set Count `events` is rejected on a GPU source (use `points`);
+  at most the capacity (≤ 65536) points, Emit Events before deaths.
 - Texture colour per point (#102): inside a Point Attributes graph,
   **Point Texture** (`PointSetTexture`; a Procedural Texture wired into its
   `proceduralTexture` pin, or an engine texture identity in `texture`, not

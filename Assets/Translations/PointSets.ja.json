@@ -156,7 +156,7 @@
   "PointSet.Attribute.BoneIndices": "ボーン番号",
   "PointSet.Attribute.BoneWeights": "ボーンの重み",
   "PointSet.Node.Events": "イベントの点",
-  "PointSet.Help.Events": "CPU パーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。読み手には前のフレームのイベントが見えます。1 システムにつき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。",
+  "PointSet.Help.Events": "CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。読み手には前のフレームのイベントが見えます。1 システムにつき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。",
   "PointSet.Events": "イベント",
   "PointSet.Events.Death": "死亡",
   "PointSet.Events.Emitted": "イベントを発行",

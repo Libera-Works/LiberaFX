@@ -178,12 +178,12 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 ## Events as points: deaths and Emit Event {#event-points}
 
-**Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
+**Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU or GPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
 
 * **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both.
 * Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
 * Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
-* The source must be a CPU particle system of the same scope. GPU particles cannot be an Event Points source yet.
+* The source must be a particle system of the same scope, CPU or GPU (see [GPU particles as the source](#gpu-event-points)).
 
 **K particles per event.** In the reader's **Emission** card, set a **Point Set Count** to Count **Events so far (Event Points)**, multiply it by K and add it into the Requested total. The count only grows, so every event spawns K particles one frame later. In **Spawn**, a **Point Set Sample** with Pick **Vertex** and Index = Floor(**Spawn Index** ÷ K) starts each group of K at its own event. **Spawn Index** is the particle's place among the particles spawned in this step. Read Point Attributes then gives the event's Position, direction and Color.
 
@@ -191,6 +191,16 @@ Samples:
 
 * `CpuEventFireworks.lfxproj`: each rocket that dies becomes 40 sparks where it died (Deaths).
 * `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
+
+### GPU particles as the source {#gpu-event-points}
+
+Name a GPU particle system in **System** and its events are recorded on the GPU:
+
+* **Deaths** are recorded by themselves. For **Emit Event**, add the **Emit Event** node to the GPU program's Spawn or Update graph (DSL `emitEvent(condition)`): when its input is above 0.5, the particle becomes an event as it is at the start of the step (after aging), as on the CPU.
+* Each particle slot keeps at most one Emit Event and one death a frame. A set holds at most the system's capacity (up to 65536) points; Emit Events come before deaths, each in slot order.
+* **GPU readers** (GPU Point Set Sample / Read Point Attributes / Point Set Info) see the previous frame's events, as with CPU sources.
+* **CPU readers** get the events through the GPU readback, 2–3 frames late. A frame whose readback is still busy is skipped, so a CPU reader can miss the events of some frames; use CPU particles as the source when every event must reach the CPU.
+* **Events so far** (Point Set Count) is not available for a GPU source: it would count on the CPU, which misses frames. Count **Points** (this frame's events) instead. Spawning K particles a GPU event straight from the GPU is not available yet.
 
 An Event Points set works everywhere a Point Set does: GPU particles can sample it, tags on its Point Set Output publish it into the World Field, and a topology can be built from it.
 

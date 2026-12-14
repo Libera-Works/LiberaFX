@@ -33,12 +33,13 @@ internal static partial class ShaderSdkTests
             reduce.Contains("LiberaAtomicCompareExchange_LiberaGpuFieldReduceCells(base,0u,key + 1u)", StringComparison.Ordinal),
             "LIBERA_ATOMIC_COMPARE_EXCHANGE becomes an HLSL helper call.");
         Require(PortableSource.Check("uint point = 0u;").Count != 0, "HLSL reserved words are rejected as names.");
-        // Imports: the GPU particle interpreters share GpuSupport/GpuInterpreterCore (and World Field) on every engine.
+        // Imports: the GPU particle interpreters share GpuSupport/GpuInterpreterCore (and World Field) on every engine,
+        // once a shader: Godot writes one GLSL text a kernel (gpu-particle: Simulate and ClearEvents, #175).
         foreach (var id in new[] { "gpu-particle", "gpu-render-graph" })
         {
             var outputs = shaders.Where(item => item.Module.Id == id).ToArray();
             Require(outputs.Length == 3 && outputs.All(item =>
-                    Regex.Matches(item.AllText(), @"\bLiberaGpuPureOperation\(uint op").Count == 1 &&
+                    Regex.Matches(item.AllText(), @"\bLiberaGpuPureOperation\(uint op").Count == (item.Backend.Id == "godot" ? item.Module.Kernels.Count : 1) &&
                     item.AllText().Contains("LiberaGpuCurlNoise", StringComparison.Ordinal) &&
                     item.AllText().IndexOf("struct LiberaParticle", StringComparison.Ordinal) <
                     item.AllText().IndexOf(item.Backend.Id == "unreal" ? (id == "gpu-particle" ? "LiberaGpuParticles;" : "LiberaGpuRenderParticles;") : "LiberaGpuPureOperation(", StringComparison.Ordinal)),
@@ -91,8 +92,8 @@ internal static partial class ShaderSdkTests
         var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText();
         Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
             !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
-            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 4 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
-            "The GPU particle kernel binds 4 flow-map textures, 4 read-only and 4 read-write buffers.");
+            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 5 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
+            "The GPU particle kernel binds 4 flow-map textures, 4 read-only and 5 read-write buffers (#175 Events).");
         Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
             "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
