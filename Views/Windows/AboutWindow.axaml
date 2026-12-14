@@ -14,6 +14,11 @@
             <TextBlock Classes="editor-title" Text="LIBERA FX" />
             <TextBlock x:Name="VersionText" Classes="editor-label" />
         </StackPanel>
+        <Button x:Name="LicensesButton" Grid.Row="2" Classes="editor-action"
+                Content="{DynamicResource Text.Panels.Licenses}"
+                ToolTip.Tip="{DynamicResource Text.Panels.LicensesTip}"
+                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="26,0,0,20"
+                Click="OnLicensesClick" />
         <viewsControls:IconButton Grid.Row="2" Icon="Close"
                           ToolTip.Tip="{DynamicResource Text.Panels.Close}"
                           AutomationProperties.Name="{DynamicResource Text.Panels.Close}"

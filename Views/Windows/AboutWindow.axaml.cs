@@ -30,4 +30,7 @@ public partial class AboutWindow : Window
         LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+
+    // #222: third-party notices of this editor.
+    private async void OnLicensesClick(object? sender, RoutedEventArgs e) => await new LicensesWindow().ShowDialog(this);
 }

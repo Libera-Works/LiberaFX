@@ -126,6 +126,30 @@ the CI-built `LiberaForUnreal-<BuildVersion>.zip` source plugin:
   -OutputDirectory C:\SdkStaging\ReleaseAssets
 ```
 
+## Third-party notices
+
+LIBERA FX itself is MIT licensed (`LICENSE`). The third-party software a
+download includes is listed, with the full license texts, in generated notice
+files (#222):
+
+| Download | File | Contents |
+| --- | --- | --- |
+| Editor and converter (all platforms) | `THIRD-PARTY-NOTICES.txt` beside `LICENSE`, also next to the editor executable | Every shipped NuGet package of the editor and converter, including transitive ones (Avalonia, Dock, SkiaSharp and HarfBuzzSharp with the native Skia/HarfBuzz notices, ModelContextProtocol under Apache-2.0, ...), the Inter font (SIL OFL 1.1) and the self-contained .NET runtimes. The editor shows it in **About → Licenses**. |
+| Editor and converter | `dotnet-runtime-THIRD-PARTY-NOTICES.txt`, `aspnetcore-runtime-THIRD-PARTY-NOTICES.txt` | The bundled .NET runtimes' own notices, copied by `Tools/Copy-DotnetRuntimeNotices.ps1` from the exact runtime packs the publish used. |
+| Godot copy-ready folder | `liberafx/THIRD-PARTY-NOTICES.txt` | godot-cpp (MIT), linked into `bin/liberafx_godot.*`. |
+| Unreal and Unity packages, Core SDK | none | No third-party code; `LICENSE` only. |
+
+`python Tools/Write-ThirdPartyNotices.py` writes both checked-in files from
+the restored release projects (`obj/project.assets.json`) and
+`Tools/ThirdParty/manifest.json`, which lists what NuGet cannot say: packages
+that do not ship (Debug-only, build-time, WebAssembly assets), packages that
+name a license file, and components outside NuGet. It stops on a license that is
+unknown or not in the allowed list, so GPL, LGPL or AGPL code cannot ship
+unnoticed. `--check` fails when the files are stale; the release workflow runs
+it after publishing, and the `--third-party-notices` .NET test checks the same
+against the restored packages. After changing a package reference, run the
+script and commit both files.
+
 ## Reproducible local staging
 
 From PowerShell 7, export into a **new absolute directory outside the repository**:

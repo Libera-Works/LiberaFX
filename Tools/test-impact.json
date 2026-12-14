@@ -321,6 +321,14 @@
       "suites": ["packaging-verify"]
     },
     {
+      "name": "Third-party notices (generated license files, About > Licenses)",
+      "globs": [
+        "THIRD-PARTY-NOTICES.txt", "Runtime/Integrations/Godot/THIRD-PARTY-NOTICES.txt", "Tools/Write-ThirdPartyNotices.py",
+        "Tools/ThirdParty/**", "Tools/Copy-DotnetRuntimeNotices.ps1", "Services/Settings/ThirdPartyNotices.cs"
+      ],
+      "suites": ["dotnet-smoke", "packaging-verify"]
+    },
+    {
       "name": "Documentation site",
       "globs": [
         "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py",

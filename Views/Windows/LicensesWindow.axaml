@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:viewsControls="using:LiberaFx.Views.Controls"
+        x:Class="LiberaFx.Views.Windows.LicensesWindow"
+        Title="{DynamicResource Text.Panels.LicensesTitle}" Width="760" Height="560" MinWidth="420" MinHeight="300"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource EffectWindowBackgroundBrush}">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="20,16,20,16">
+        <TextBlock Classes="editor-label" TextWrapping="Wrap" Margin="0,0,0,10"
+                   Text="{DynamicResource Text.Panels.LicensesIntro}" />
+        <TextBox x:Name="NoticesText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                 FontFamily="Consolas,Menlo,monospace" FontSize="12"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 AutomationProperties.Name="{DynamicResource Text.Panels.LicensesTitle}" />
+        <viewsControls:IconButton Grid.Row="2" Icon="Close"
+                          ToolTip.Tip="{DynamicResource Text.Panels.Close}"
+                          AutomationProperties.Name="{DynamicResource Text.Panels.Close}"
+                          HorizontalAlignment="Right" Margin="0,12,0,0"
+                          Click="OnCloseClick" />
+    </Grid>
+</Window>

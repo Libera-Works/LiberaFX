@@ -374,6 +374,12 @@ internal static class Program
             LiberaFx.Tests.TopologyLayerTests.WriteFixtures(topologyDirectory);
             return;
         }
+        if (args is ["--third-party-notices"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ThirdPartyNoticesTests.Run();
+            return;
+        }
         if (args is ["--node-availability"])
         {
             InitializeIsolatedUi();

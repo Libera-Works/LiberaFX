@@ -255,7 +255,10 @@ jobs:
               Copy-Item -LiteralPath (Join-Path $nativeBuild $nativeFile) -Destination $editor
           }
           dotnet publish Tools/Converter/LiberaFx.Converter.csproj -c Release -r $env:TARGET_RID --self-contained true -o (Join-Path $package 'Converter') @versionProperties
-          Copy-Item -LiteralPath 'LICENSE' -Destination $package
+          Copy-Item -LiteralPath 'LICENSE', 'THIRD-PARTY-NOTICES.txt' -Destination $package
+          # #222: the self-contained runtimes' own notices, from the exact runtime packs this publish bundled.
+          ./Tools/Copy-DotnetRuntimeNotices.ps1 -PublishDirectory $editor -RuntimeIdentifier $env:TARGET_RID -Destination $package
+          if ($IsWindows) { python Tools/Write-ThirdPartyNotices.py --check } else { python3 Tools/Write-ThirdPartyNotices.py --check }
           [ordered]@{
               buildVersion = $env:BUILD_VERSION
               sourceRevision = $env:GITHUB_SHA
@@ -280,7 +283,7 @@ jobs:
                   -bindpath "Payload=$package" -d "MsiVersion=$msiVersion" `
                   -out (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-windows-x64.msi")
               $windowsZip = Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-windows-x64.zip"
-              tar -a -cf $windowsZip -C $package LiberaFx.exe Editor Converter build-info.json LICENSE
+              tar -a -cf $windowsZip -C $package LiberaFx.exe Editor Converter build-info.json LICENSE THIRD-PARTY-NOTICES.txt dotnet-runtime-THIRD-PARTY-NOTICES.txt aspnetcore-runtime-THIRD-PARTY-NOTICES.txt
               $zipEntries = tar -tf $windowsZip
               if ('LiberaFx.exe' -notin $zipEntries -or 'Editor/LiberaFx.exe' -notin $zipEntries) {
                   throw 'The Windows ZIP must contain a root launcher and the editor payload.'
@@ -300,7 +303,7 @@ jobs:
           }
           if ($env:TARGET_RID -eq 'linux-x64') {
               /bin/sh -c 'test -x "$1"' sh (Join-Path $editor 'LiberaFx')
-              tar -czf (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-linux-x64.tar.gz") -C $package Editor Converter build-info.json LICENSE
+              tar -czf (Join-Path $artifacts "LiberaFX-$env:BUILD_VERSION-linux-x64.tar.gz") -C $package Editor Converter build-info.json LICENSE THIRD-PARTY-NOTICES.txt dotnet-runtime-THIRD-PARTY-NOTICES.txt aspnetcore-runtime-THIRD-PARTY-NOTICES.txt
           }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: github.event_name == 'workflow_dispatch'

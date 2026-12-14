@@ -1,0 +1,46 @@
+{
+  "$comment": [
+    "Input of Tools/Write-ThirdPartyNotices.py (#222). The NuGet packages come from the restored release projects (obj/project.assets.json); this file adds what NuGet cannot say.",
+    "excluded: packages in the restore graph that do not ship, with the reason. Keep each reason checkable (Release build, build-time only, platform not shipped).",
+    "fileLicenses: SPDX id of packages whose nuspec names a license file instead of an expression.",
+    "components: software that is not a NuGet package of the release projects. products: tool = editor + converter archive, godot = the Godot copy-ready folder.",
+    "allowed: SPDX ids a shipped package may use. Anything else (unknown, GPL, LGPL, AGPL, ...) fails the generator and the --third-party-notices test."
+  ],
+  "projects": ["LiberaFx.csproj", "Tools/Converter/LiberaFx.Converter.csproj"],
+  "allowed": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "OFL-1.1", "Zlib", "ISC"],
+  "excluded": {
+    "AvaloniaUI.DiagnosticsSupport": "Debug builds only: LiberaFx.csproj sets IncludeAssets=None and PrivateAssets=All outside Debug, so the release publish holds none of its files.",
+    "Avalonia.BuildServices": "Build-time MSBuild task; no file of it is published.",
+    "HarfBuzzSharp.NativeAssets.WebAssembly": "WebAssembly native assets; the release targets are win-x64, linux-x64 and osx-arm64.",
+    "SkiaSharp.NativeAssets.WebAssembly": "WebAssembly native assets; the release targets are win-x64, linux-x64 and osx-arm64."
+  },
+  "fileLicenses": {
+    "Avalonia.Angle.Windows.Natives": "BSD-3-Clause"
+  },
+  "components": [
+    {
+      "name": "Inter font",
+      "note": "Embedded in Avalonia.Fonts.Inter (the package itself is MIT, the font is not).",
+      "url": "https://github.com/rsms/inter",
+      "license": "OFL-1.1",
+      "copyright": "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)",
+      "products": ["tool"]
+    },
+    {
+      "name": ".NET runtime and ASP.NET Core runtime",
+      "note": "The editor and converter are published self-contained. The runtimes' own third-party notices ship beside this file as dotnet-runtime-THIRD-PARTY-NOTICES.txt and aspnetcore-runtime-THIRD-PARTY-NOTICES.txt (copied from the runtime packs the build used, Tools/Copy-DotnetRuntimeNotices.ps1).",
+      "url": "https://github.com/dotnet/runtime",
+      "license": "MIT",
+      "copyright": "Copyright (c) .NET Foundation and Contributors",
+      "products": ["tool"]
+    },
+    {
+      "name": "godot-cpp",
+      "note": "Statically linked into the GDExtension library (bin/liberafx_godot.*).",
+      "url": "https://github.com/godotengine/godot-cpp",
+      "license": "MIT",
+      "licenseFile": "licenses/godot-cpp.txt",
+      "products": ["godot"]
+    }
+  ]
+}

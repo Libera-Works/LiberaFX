@@ -63,6 +63,8 @@
     <None Update="Assets\Inspectors\*.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.lfxproj" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- #222: About > Licenses shows the third-party notices of this editor (generated: python Tools/Write-ThirdPartyNotices.py). -->
+    <None Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Skills\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The user guides ship as Docs/ so MCP clients can read the documentation of this editor version (libera_docs_*). -->
     <None Remove="docs\site\**\*.md" />
