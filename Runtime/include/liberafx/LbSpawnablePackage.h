@@ -99,6 +99,11 @@ inline constexpr std::uint32_t kLbPackageHeaderAssetId = 1u;
 inline constexpr std::uint32_t kLbPackageHeaderFixedStep = 2u;
 // #180: header flag: one boolean per template (endWhenIdle) follows the fixed-step block, before the asset identity.
 inline constexpr std::uint32_t kLbPackageHeaderTemplateEndWhenIdle = 4u;
+// #180: header flag: one u16 per template follows the end-when-idle flags: kLbTemplateOwnBody, or the index of an
+// earlier template (with its own body) whose bytecode, render configuration, GPU containers and programs and CPU
+// programs it shares. A sharing template stores those blobs empty; loading copies the body in.
+inline constexpr std::uint32_t kLbPackageHeaderTemplateBodies = 8u;
+inline constexpr std::uint16_t kLbTemplateOwnBody = 0xFFFFu;
 // #147: the fixed-step rates an effect may choose (whole tick counts, liberafx/LbTicks.h) and the steps-per-advance cap.
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;

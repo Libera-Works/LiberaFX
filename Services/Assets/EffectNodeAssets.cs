@@ -230,6 +230,40 @@ public static class EffectNodeAssets
         return result;
     }
 
+    /// <summary>Compile only: the copy an Effect node's template body is built from. The first Effect node of a file
+    /// and revision keeps its own copy and records it in <paramref name="bodies"/>; a later one whose copy is the same
+    /// (ids aside) gets that copy, and <paramref name="ids"/> maps its own node ids to the shared copy's, so the
+    /// template's ports and routes can name the shared nodes. Copies holding Spawnable Groups keep their own.</summary>
+    public static GraphSnapshot BodyFor(GraphNodeSnapshot node, Dictionary<string, GraphSnapshot> bodies,
+        out IReadOnlyDictionary<Guid, Guid>? ids)
+    {
+        ids = null;
+        var child = node.ChildGraph!;
+        if (EffectNodeSchema.Read(node) is not { } link || HasScopes(child)) return child;
+        var key = (link.AssetId != Guid.Empty ? link.AssetId.ToString("N") : link.Path) + "|" + link.Revision;
+        if (!bodies.TryGetValue(key, out var body))
+        {
+            bodies[key] = child;
+            return child;
+        }
+        if (!GraphSnapshot.EquivalentIgnoringIds(child, body)) return child;
+        var map = new Dictionary<Guid, Guid>();
+        void Map(GraphSnapshot from, GraphSnapshot to)
+        {
+            for (var index = 0; index < from.Nodes.Count; index++)
+            {
+                map[from.Nodes[index].Id] = to.Nodes[index].Id;
+                if (from.Nodes[index].ChildGraph is { } inner) Map(inner, to.Nodes[index].ChildGraph!);
+            }
+        }
+        Map(child, body);
+        ids = map;
+        return body;
+    }
+
+    private static bool HasScopes(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        node.Kind == GraphNodeKind.SpawnableGroup || node.ChildGraph is { } inner && HasScopes(inner));
+
     /// <summary>A parent graph whose connections to <paramref name="before"/>'s pins now name the matching pins of
     /// <paramref name="after"/> (the same Game I/O name). Connections to pins the file no longer has are dropped
     /// and listed in <paramref name="dropped"/>.</summary>

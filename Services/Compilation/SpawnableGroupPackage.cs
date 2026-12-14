@@ -194,6 +194,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var signalRoutes = new List<SpawnableSignalRoute>();
         var hasDeferredSignals = false;
         var hasChildDeferredSignals = false;
+        // #180: Effect nodes of the same file and revision build their bodies from one copy, so the bodies match byte
+        // for byte and the package stores them once (SpawnableGroupPackageBinary, header flag 8). sharedIds maps
+        // each such template's own node ids to the shared copy's.
+        var effectBodies = new Dictionary<string, GraphSnapshot>(StringComparer.Ordinal);
+        var sharedIds = new Dictionary<Guid, IReadOnlyDictionary<Guid, Guid>>();
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources,
             GpuAncestorContext ancestors)
@@ -268,8 +273,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 }
 
                 var childResources = ScopedRenderResourceBindingContext.UnderGroup(scopeResources, node.Id);
-                var childBuild = BuildScope(child, node.Id, childResources, visibleToChildren);
-                var gpuChild = FlowMapFieldLowering.Lower(child, visibleToChildren.FlowMaps);
+                var body = EffectNodeAssets.BodyFor(node, effectBodies, out var bodyIds);
+                if (bodyIds is not null) sharedIds[node.Id] = bodyIds;
+                var childBuild = BuildScope(body, node.Id, childResources, visibleToChildren);
+                var gpuChild = FlowMapFieldLowering.Lower(body, visibleToChildren.FlowMaps);
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
                 var ownerDestroy = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OwnerDestroy").ToArray();
@@ -320,6 +327,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
 
         var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
+        if (sharedIds.Count != 0) ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
         var starts = rootBuild.Graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();
@@ -478,6 +486,44 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 : node.ChildGraph is { } child && node.Kind != GraphNodeKind.SpawnableGroup
                     ? node with { ChildGraph = RemoveLocalRoutes(child, delays) } : node).ToArray()
         };
+    }
+
+    /// <summary>#180: a template built from a shared Effect copy names that copy's nodes: its ports keep the parent's
+    /// port ids, and every template node id in its ports, captures and routes moves to the shared copy's.</summary>
+    private static void ShareTemplateIds(List<SpawnableTemplate> templates, List<SpawnableDestroyRoute> destroyRoutes,
+        List<SpawnableSignalRoute> signalRoutes, Dictionary<Guid, IReadOnlyDictionary<Guid, Guid>> sharedIds)
+    {
+        Guid In(Guid? container, Guid id) =>
+            container is { } key && sharedIds.TryGetValue(key, out var map) && map.TryGetValue(id, out var mapped) ? mapped : id;
+        SpawnableRouteCapture Capture(SpawnableRouteCapture capture, Guid target) => capture with
+        {
+            TargetNodeId = In(target, capture.TargetNodeId),
+            SourceNodeId = In(capture.SourceContainerId, capture.SourceNodeId)
+        };
+        for (var index = 0; index < templates.Count; index++)
+        {
+            var template = templates[index];
+            var id = template.ContainerId;
+            templates[index] = template with
+            {
+                Inputs = template.Inputs.Select(item => item with { TemplateNodeId = In(id, item.TemplateNodeId) }).ToArray(),
+                Outputs = template.Outputs?.Select(item => item with { TemplateNodeId = In(id, item.TemplateNodeId) }).ToArray(),
+                LiveInputs = template.LiveInputs?.Select(item => Capture(item, id)).ToArray(),
+                CapturedInputs = template.CapturedInputs?.Select(item => Capture(item, id)).ToArray(),
+                SignalInputs = template.SignalInputs?.Select(item => item with { TemplateNodeId = In(id, item.TemplateNodeId) }).ToArray(),
+                SignalOutputs = template.SignalOutputs?.Select(item => item with { TemplateNodeId = In(id, item.TemplateNodeId) }).ToArray()
+            };
+        }
+        for (var index = 0; index < destroyRoutes.Count; index++)
+        {
+            var route = destroyRoutes[index];
+            destroyRoutes[index] = route with { Captures = route.Captures.Select(item => Capture(item, route.TargetContainerId)).ToArray() };
+        }
+        for (var index = 0; index < signalRoutes.Count; index++)
+            signalRoutes[index] = signalRoutes[index] with
+            {
+                SourceNodeId = In(signalRoutes[index].SourceContainerId, signalRoutes[index].SourceNodeId)
+            };
     }
 
     private static GraphSnapshot LowerSignalInputs(GraphSnapshot graph,

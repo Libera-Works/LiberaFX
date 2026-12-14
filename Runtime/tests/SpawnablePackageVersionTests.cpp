@@ -95,8 +95,12 @@ int main()
     put(endWhenIdleOnly.data() + 20, liberafx::kLbPackageHeaderTemplateEndWhenIdle, 4);
     require(liberafx::loadSpawnablePackage(endWhenIdleOnly.data(), endWhenIdleOnly.size(), package) ==
         liberafx::Result::InvalidBinary);
+    // #180: header flag 8 (shared template bodies) needs at least one template that shares a body.
+    auto bodiesOnly = bytes;
+    put(bodiesOnly.data() + 20, liberafx::kLbPackageHeaderTemplateBodies, 4);
+    require(liberafx::loadSpawnablePackage(bodiesOnly.data(), bodiesOnly.size(), package) == liberafx::Result::InvalidBinary);
     auto unknownFlag = bytes;
-    put(unknownFlag.data() + 20, 8, 4);
+    put(unknownFlag.data() + 20, 16, 4);
     require(liberafx::loadSpawnablePackage(unknownFlag.data(), unknownFlag.size(), package) == liberafx::Result::InvalidBinary);
     for (auto version : {0u, 2u, 5u, 6u, 14u})
     {

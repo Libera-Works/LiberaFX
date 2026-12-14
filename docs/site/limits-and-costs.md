@@ -72,10 +72,11 @@ one core. It allocates nothing once the particle count stops growing. **No** cos
 
 ### Effect nodes
 
-Each placed [Effect node](groups.md#effect-nodes) is one more Spawnable template in the package, with its own copy
-of the other effect's programs, so placing the same effect twice doubles its share of the package. To play an effect
-several times, spawn one Effect node from several Signals: every spawn is a new instance of the same template. Each
-running instance costs what the other effect costs on its own. Effect nodes nest at most 4 deep.
+Each placed [Effect node](groups.md#effect-nodes) is one more Spawnable template in the package. Effect nodes that
+play the same file at the same revision share one copy of its programs: the second and later ones add only their
+pins and routes, a few hundred bytes. An Effect node you Make Unique, one locked at another revision, or one whose
+effect has Effect nodes of its own stores its own copy. Each running instance costs what the other effect costs on its
+own. Effect nodes nest at most 4 deep.
 
 ## What is counted
 

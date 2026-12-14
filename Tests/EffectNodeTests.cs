@@ -27,6 +27,7 @@ internal static class EffectNodeTests
             Cycles(folder);
             Package(folder);
             Playback(folder);
+            SharedPlayback(folder);
         }
         finally { Directory.Delete(folder, true); }
         Console.WriteLine("Effect node passed.");
@@ -153,6 +154,20 @@ internal static class EffectNodeTests
         Require(SpawnableGroupPackageBinary.Deserialize(bytes).Templates.All(item => item.EndWhenIdle), "The flag round-trips.");
         var plain = SpawnableGroupPackage.Compile(graph with { Nodes = graph.Nodes.Select(node => node.ChildGraph is { } child
             ? node with { ChildGraph = child with { EndWhenIdle = false } } : node).ToArray() });
+        // Same file, same revision: one body in the package (header flag 8). Make Unique on one keeps two bodies.
+        Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0, "Two Effect nodes of the same file share one template body.");
+        var unique = graph with { Nodes = graph.Nodes.Select(node => node.Id == second.Id ? EffectNodeSchema.WithLink(node, null) : node).ToArray() };
+        var uniqueBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(unique));
+        var body = package.Templates[0].Bytecode.Length + package.Templates[0].CpuPrograms.Length;
+        Require((BitConverter.ToUInt32(uniqueBytes, 20) & 8) == 0 && uniqueBytes.Length - bytes.Length >= body,
+            $"A unique copy stores its own body ({bytes.Length} shared vs {uniqueBytes.Length} unique bytes).");
+        var read = SpawnableGroupPackageBinary.Deserialize(bytes);
+        Require(read.Templates[1].Bytecode.AsSpan().SequenceEqual(read.Templates[0].Bytecode) &&
+                read.Templates[0].ContainerId != read.Templates[1].ContainerId, "The shared body is restored for both templates.");
+        var older = graph with { Nodes = graph.Nodes.Select(node => node.Id == second.Id
+            ? EffectNodeSchema.WithLink(node, EffectNodeSchema.Read(node)! with { Revision = "older" }) : node).ToArray() };
+        Require((BitConverter.ToUInt32(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(older)), 20) & 8) == 0,
+            "A different revision keeps its own body.");
         var plainBytes = SpawnableGroupPackageBinary.Serialize(plain);
         Require((BitConverter.ToUInt32(plainBytes, 20) & 4) == 0 && plainBytes.Length == bytes.Length - 2,
             "Without Effect nodes the package has no end-when-idle block.");
@@ -174,6 +189,50 @@ internal static class EffectNodeTests
         Require(startCount == 1 && endCount == 0 && finished, $"The played effect ends by itself and so does the parent ({startCount}, {endCount}, {finished}).");
         (startCount, endCount, finished) = native.Run(endless, 6.0);
         Require(startCount == 1 && endCount == 1 && !finished, $"Without the flag a Spawnable instance lives on ({startCount}, {endCount}, {finished}).");
+    }
+
+    // Two Effect nodes share one body but play as separate instances, each placed by its own Matrix.
+    private static void SharedPlayback(string folder)
+    {
+        var effect = EffectNodeAssets.Load(Write(folder, "shared.lfxproj", Burst()));
+        var start = Node("OnStart", "On Start", Guid.NewGuid());
+        var sequence = Node("Sequence", "Both", Guid.NewGuid());
+        var left = EffectNodeAssets.CreateNode(effect, null, null, 0, 0);
+        var right = EffectNodeAssets.CreateNode(effect, null, null, 0, 300);
+        GraphNodeSnapshot Place(string name, double x)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "MatrixCompose");
+            return new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: [new("row0", "vector4", JsonSerializer.SerializeToElement(new[] { 1, 0, 0, x }))]); // translation = column 3
+        }
+        var leftPlace = Place("Left", -10);
+        var rightPlace = Place("Right", 10);
+        string Matrix(GraphNodeSnapshot node) => SpawnableGroupSchema.PortId(EffectNodeSchema.MatrixInput(node.ChildGraph)!.Id);
+        var graph = new GraphSnapshot([start, sequence, left, right, leftPlace, rightPlace],
+        [
+            new(start.Id, sequence.Id, "signal", "then"),
+            new(sequence.Id, left.Id, "spawn", SequenceSchema.OutputId(0)), new(sequence.Id, right.Id, "spawn", SequenceSchema.OutputId(1)),
+            new(leftPlace.Id, left.Id, Matrix(left), "value"), new(rightPlace.Id, right.Id, Matrix(right), "value")
+        ]);
+        var package = SpawnableGroupPackage.Compile(graph);
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0 && package.AssetId == Guid.Empty, "The two placed effects share one body.");
+        // The body indices close the package (no asset id): a package where no template shares is refused.
+        var broken = bytes.ToArray();
+        broken[^1] = broken[^2] = 0xFF;
+        Require(Throws(() => SpawnableGroupPackageBinary.Deserialize(broken), "body"), "Body indices that share nothing are refused.");
+        // The shared body's CPU systems: the copy's ids are the first node's.
+        var systems = left.ChildGraph!.Nodes
+            .Where(node => node.Kind.Value == "CpuParticle").Select(node => node.Id).ToArray();
+        using var native = new Native();
+        Require(native.CreateResult(broken) == 2, "Core refuses body indices that share nothing.");
+        var result = native.RunScoped(bytes, systems, 6.0);
+        Require(result.Spawned.Count == 2 && result.Spawned.Select(item => item.Container).Distinct().Count() == 2,
+            $"Both Effect nodes spawn an instance ({result.Spawned.Count}).");
+        var leftX = result.MeanX[(left.Id, result.Spawned.Single(item => item.Container == left.Id).Instance)];
+        var rightX = result.MeanX[(right.Id, result.Spawned.Single(item => item.Container == right.Id).Instance)];
+        Require(leftX < -5 && rightX > 5, $"Each instance plays at its own Matrix ({leftX:0.00}, {rightX:0.00}).");
+        Require(result.Ended == 2 && result.Finished, $"Both instances end by themselves ({result.Ended}, {result.Finished}).");
     }
 
     // A short burst: one CPU system that emits 8 particles at start, each living 0.5 s.
@@ -258,6 +317,88 @@ internal static class EffectNodeTests
             }
             finally { Check(release(host), "release"); }
         }
+
+        public int CreateResult(byte[] package)
+        {
+            var result = Export<Create>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host);
+            if (result == 0) Check(Export<Release>("libera_spawnable_host_release")(host), "release");
+            return result;
+        }
+
+        public sealed record ScopedRun(List<(Guid Container, ulong Instance)> Spawned,
+            Dictionary<(Guid, ulong), double> MeanX, int Ended, bool Finished);
+
+        /// <summary>Plays the package at 60 fps; records spawns, the mean particle X of each instance a few frames in,
+        /// natural ends, and whether the root finished.</summary>
+        public ScopedRun RunScoped(byte[] package, Guid[] systems, double seconds)
+        {
+            var create = Export<Create>("libera_spawnable_host_create");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var finished = Export<Finished>("libera_spawnable_host_root_finished");
+            var next = Export<NextEvent>("libera_spawnable_host_next_event");
+            var count = Export<ScopedCount>("libera_spawnable_host_scoped_cpu_particle_count");
+            var particle = Export<ScopedParticle>("libera_spawnable_host_scoped_cpu_particle_at");
+            Check(create(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
+            var spawned = new List<(Guid Container, ulong Instance)>();
+            var meanX = new Dictionary<(Guid, ulong), double>();
+            var ended = new HashSet<(Guid, ulong)>();
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+            try
+            {
+                for (var frame = 0; frame <= (int)(seconds * 60); frame++)
+                {
+                    var status = advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0);
+                    while (true)
+                    {
+                        Check(next(host, out var item, out var has), "next event");
+                        if (has == 0) break;
+                        var container = new Guid(item.Container, bigEndian: true);
+                        if (item.Kind == 1) spawned.Add((container, item.Instance));
+                        else if (item.Kind is 2 or 3) ended.Add((container, item.Instance));
+                    }
+                    Check(finished(host, out var done), "finished");
+                    if (done != 0) break;
+                    Check(status, $"advance {frame}");
+                    if (frame != 6) continue;
+                    foreach (var (container, instance) in spawned)
+                    {
+                        var sum = 0.0;
+                        var total = 0u;
+                        foreach (var system in systems)
+                        {
+                            var systemBytes = system.ToByteArray(true);
+                            Check(count(host, container.ToByteArray(true), instance, systemBytes, out var alive), "scoped count");
+                            for (uint index = 0; index < alive; index++)
+                            {
+                                Check(particle(host, container.ToByteArray(true), instance, systemBytes, index, memory), "scoped particle");
+                                sum += CpuParticleSnapshotLayout.Lane(memory, 0);
+                            }
+                            total += alive;
+                        }
+                        meanX[(container, instance)] = total == 0 ? double.NaN : sum / total;
+                    }
+                }
+                Check(finished(host, out var rootFinished), "finished");
+                return new(spawned, meanX, ended.Count, rootFinished != 0);
+            }
+            finally { Marshal.FreeHGlobal(memory); Check(release(host), "release"); }
+        }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
+        private struct HostEvent
+        {
+            public uint Kind, Reserved;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] Container;
+            public ulong Instance;
+            public double Time;
+            public ulong Seed;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] Signal;
+            public ulong Parent;
+        }
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, out HostEvent item, out uint has);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedCount(ulong host, byte[] container, ulong instance, byte[] system, out uint count);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ScopedParticle(ulong host, byte[] container, ulong instance, byte[] system, uint index, nint output);
 
         public void Dispose() => NativeLibrary.Free(_library);
         private static void Check(int status, string step) => Require(status == 0, $"Native operation {step} failed: {status}");

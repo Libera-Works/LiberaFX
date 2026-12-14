@@ -291,7 +291,8 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     if (!reader.readU16(formatVersion) || !reader.readU16(encodedHeaderSize) ||
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
-        totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle)) != 0)
+        totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
+            kLbPackageHeaderTemplateBodies)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -403,6 +404,40 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             }
             if (!any)
                 return Result::InvalidBinary;
+        }
+        // #180: shared template bodies (Effect nodes of the same file), present only with their header flag.
+        if (headerFlags & kLbPackageHeaderTemplateBodies)
+        {
+            auto bodies = std::vector<std::uint16_t>(package.templates.size());
+            auto shared = false;
+            for (auto& body : bodies)
+            {
+                if (!reader.readU16(body))
+                    return Result::InvalidBinary;
+                shared = shared || body != kLbTemplateOwnBody;
+            }
+            if (!shared)
+                return Result::InvalidBinary;
+            for (auto index = std::size_t{}; index < bodies.size(); ++index)
+            {
+                auto& item = package.templates[index];
+                if (bodies[index] == kLbTemplateOwnBody)
+                {
+                    if (item.bytecode.empty())
+                        return Result::InvalidBinary;
+                    continue;
+                }
+                if (bodies[index] >= index || bodies[bodies[index]] != kLbTemplateOwnBody || !item.bytecode.empty() ||
+                    !item.renderConfiguration.empty() || !item.gpuContainersJson.empty() ||
+                    !item.gpuProgramsJson.empty() || !item.cpuPrograms.empty())
+                    return Result::InvalidBinary;
+                const auto& body = package.templates[bodies[index]];
+                item.bytecode = body.bytecode;
+                item.renderConfiguration = body.renderConfiguration;
+                item.gpuContainersJson = body.gpuContainersJson;
+                item.gpuProgramsJson = body.gpuProgramsJson;
+                item.cpuPrograms = body.cpuPrograms;
+            }
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

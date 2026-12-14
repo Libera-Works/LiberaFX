@@ -98,10 +98,23 @@ deep. Spawnable nesting stays limited to 12 levels.
 - **Engine assets**: the source effect's resource identity document is kept on the copy. On export,
   `ResourceIdentityExport.MergeEmbedded` merges the source's resources, engine bindings and uses into the export,
   under the Effect node's instance path. Resources keep their ids.
-- **Package size**: each placed Effect node is one template, like each Spawnable Group. To play the same effect
-  several times, spawn one Effect node from several signals; every spawn is a new instance of the same template.
-  Two Effect nodes of the same file are two templates. Sharing one template between them would need a "prototype"
-  in the package and Core, and is not done.
+- **Package size (shared bodies)**: each placed Effect node is one template, like each Spawnable Group, but Effect
+  nodes of the same file and revision store one body:
+  - **Compile:** `SpawnableGroupPackage.CompileCore` builds every template's body in its own scope. For an Effect
+    node, `EffectNodeAssets.BodyFor` returns the first copy seen with the same key (asset id, or else path, plus
+    revision) when the two copies are equivalent apart from ids. The later template is built from that copy. Its
+    ports keep the parent's own port ids. `ShareTemplateIds` then moves the template node ids in its ports,
+    captures and routes to the shared copy's. A copy that holds Spawnable Groups of its own keeps its own body,
+    because nested templates name their container by node id.
+  - **Package:** header flag `8` (`kLbPackageHeaderTemplateBodies`) adds one u16 per template after the
+    end-when-idle block: `0xFFFF` for its own body, otherwise the index of an earlier template that has its own body.
+    A sharing template stores its bytecode, render configuration, GPU containers, GPU programs and CPU programs
+    empty. The writer finds byte-identical bodies itself, so any templates whose bodies match are stored once. Packages
+    without shared bodies are byte-identical to before.
+  - **Core:** `loadSpawnablePackage` checks the indices (earlier, own body, blobs empty, at least one shared) and
+    copies the body in. Each template is still its own container: own instances, inputs, Matrix and routes.
+  - Make Unique clears the link, and a node locked at another revision has another key, so either stores its own
+    body.
 
 ## Editor and tools
 
@@ -122,6 +135,6 @@ deep. Spawnable nesting stays limited to 12 levels.
   - root Game I/O that has no Spawn I/O kind.
 - The parent previews and exports the copy, not the file. An unlocked node picks up file changes when you return to
   its tab, or at CLI compile time.
-- There is no template sharing between two Effect nodes of the same file.
+- Effect nodes whose effect holds Effect nodes (or Spawnable Groups) of its own do not share bodies.
 - The child's warm-up, fixed step and Render View come from the parent (the warm-up time is kept on the copy). The
   child's own Sort Groups apply inside the node.

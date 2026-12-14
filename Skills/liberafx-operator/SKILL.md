@@ -148,8 +148,9 @@ graph or assuming hidden behavior.
   `libera_effect_node_status` lists file, lock, missing, updateAvailable. The
   copy is read-only here: edit the file, or Make Unique (`makeUnique: true`).
   Refused: cycles (an effect containing itself, by path or asset id), sources
-  with Field/Topology/Attribute graphs or On Destroy. Each placed node is its own
-  package template; spawn one node several times instead of placing copies.
+  with Field/Topology/Attribute graphs or On Destroy. Nodes of the same file and
+  revision share one body in the package (each keeps its own inputs/Matrix);
+  Make Unique or another revision stores its own.
 - **Signals.** A Signal says "do this now" and carries no value. Each Signal
   output has at most one destination; use **Sequence** to branch. Signal inputs
   run on every arrival and do not synchronize.
