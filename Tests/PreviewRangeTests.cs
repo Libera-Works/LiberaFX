@@ -1,4 +1,4 @@
-using LiberaFx.Models.Graph;
+﻿using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
@@ -89,6 +89,17 @@ internal static class PreviewRangeTests
         Require(playback.IsAutoRange && playback.RangeEnd == 180 && raised.Count == 2, "A document without a range is Auto.");
         playback.EndText = "-5";
         Require(playback.IsAutoRange && raised.Count == 2, "An invalid range is refused and stays Auto.");
+
+        // The Auto check box: off keeps the range on screen as Custom; on goes back to Auto in one click,
+        // also for an endless effect (no need to type ∞).
+        playback.AutoRange = false;
+        Require(!playback.IsAutoRange && playback.RangeEnd == 180 && raised.Count == 3 && raised[2] == new PreviewTimeRange(0, 3),
+            "Clearing Auto keeps the measured range as a Custom range.");
+        playback.EndText = "1";
+        playback.SetAutoLength(new EffectLength(EffectLengthKind.NeverEnds, Reason: "test"));
+        playback.AutoRange = true;
+        Require(playback.IsAutoRange && playback.IsEndless && playback.EndText == "∞" && raised.Count == 5 && raised[4] is null,
+            "Checking Auto returns to the endless range without typing ∞.");
     }
 
     private static void Persistence()

@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.Input;
+﻿using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 
@@ -77,6 +77,24 @@ public sealed partial class EditorPlayback
                 (_autoLength.Reason is { Length: > 0 } why ? " (" + why + ")" : ""),
             _ => LocalizationService.Shared.Get("Timeline.AutoMeasuringHelp")
         };
+
+    /// <summary>The Auto check box: on follows the effect's length and locks the range boxes; off keeps the range
+    /// on screen as a Custom range the boxes can edit (an endless Auto range starts as 0 to its visible end).</summary>
+    public bool AutoRange
+    {
+        get => IsAutoRange;
+        set
+        {
+            if (value == IsAutoRange) return;
+            if (value)
+            {
+                UseAutoRangeCommand.Execute(null);
+                return;
+            }
+            SetUserRange(_start, _end);
+            if (IsAutoRange) NotifyRangeMode();
+        }
+    }
 
     /// <summary>Back to Auto: the range follows the effect's length again.</summary>
     public IRelayCommand UseAutoRangeCommand => _useAutoRangeCommand ??= new RelayCommand(() =>
@@ -199,6 +217,7 @@ public sealed partial class EditorPlayback
     private void NotifyRangeMode()
     {
         OnPropertyChanged(nameof(IsAutoRange));
+        OnPropertyChanged(nameof(AutoRange));
         OnPropertyChanged(nameof(IsEndless));
         OnPropertyChanged(nameof(AutoRangeText));
         OnPropertyChanged(nameof(AutoRangeTip));

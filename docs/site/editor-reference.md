@@ -287,12 +287,13 @@ ends, then starts over, so you never have to look up how long an effect is. The
 editor measures the length by playing the effect on the same runtime the engines
 use, from 0 s until it has finished (its emitters are done, its particles have
 died and nothing is pending). **Auto Destroy When Idle** does not matter here: it
-only decides whether the engine removes the finished instance. The **Auto**
-button beside the range shows the
-result, for example `Auto 3.73 s`; while it measures it shows `Auto …`. The
+only decides whether the engine removes the finished instance. While the **Auto**
+check box beside **Range** is on, the range boxes are locked and show the
+result, for example `0`–`3.73`; the check box's tooltip shows `Auto 3.73 s`, or
+`Auto …` while it measures. The
 length is measured again when you change the effect.
 
-An effect that does not end on its own shows `Auto ∞` and keeps playing without
+An effect that does not end on its own shows `∞` as its end and keeps playing without
 wrapping; the timeline scrolls along with the playhead. That is the case when:
 
 * it keeps emitting or never goes idle (a continuous emitter, a root Draw with
@@ -311,9 +312,11 @@ when they spawn at a rate, their rate is wired, an Update kernel rewrites Age or
 Lifetime, the Lifetime reads anything else (time, attributes, noise), or they
 live longer than 60 s. Set your own range for these.
 
-Type a start or an end to set **your own range** (for example 0–1 s). It is saved
+Clear **Auto** to set **your own range**: the boxes unlock, starting from the
+range on screen, and you type a start or an end (for example 0–1 s). It is saved
 in the `.lfxproj`, so everyone who opens the file gets the same range, and the
-change can be undone. Click **Auto** to go back; the saved range is removed. The
+change can be undone. Check **Auto** again to go back, also to an endless `∞`
+range, without typing anything; the saved range is removed. The
 range is kept in seconds, so changing **FPS** keeps it. The MCP tool
 `libera_preview_range` reads and sets it too.
 
