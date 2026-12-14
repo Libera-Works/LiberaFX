@@ -56,7 +56,7 @@ internal static class ContainingSpawnableInspectorTests
                 .SelectMany(host => host.GetVisualDescendants().OfType<TextBox>()).First();
             Click(box, window);
             box.SelectAll();
-            SendMessage(window.TryGetPlatformHandle()!.Handle, 0x0102, (nuint)'3', 0);
+            InProcessInput.TypeText(window, "3");
             Pump(window);
             Click(other, window);
             AssertValue(graph, container.Id, ownerId, itemId, 3);
@@ -132,21 +132,5 @@ internal static class ContainingSpawnableInspectorTests
     }
 
     private static void Click(Control control, Window window, Point? positionInControl = null)
-    {
-        var handle = window.TryGetPlatformHandle()!.Handle;
-        var point = control.PointToScreen(positionInControl ?? new Point(control.Bounds.Width / 2, control.Bounds.Height / 2));
-        var client = new NativePoint { X = point.X, Y = point.Y };
-        if (!ScreenToClient(handle, ref client)) throw new InvalidOperationException("Invalid window coordinates.");
-        var position = (nint)((client.Y << 16) | (client.X & 0xffff));
-        SendMessage(handle, 0x0200, 0, position);
-        SendMessage(handle, 0x0201, 1, position);
-        Pump(window);
-        SendMessage(handle, 0x0202, 0, position);
-        Pump(window);
-    }
-
-    [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X; public int Y; }
-    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint handle, ref NativePoint point);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern nint SendMessage(nint handle, uint message, nuint wParam, nint lParam);
+        => InProcessInput.Click(control, window, positionInControl);
 }

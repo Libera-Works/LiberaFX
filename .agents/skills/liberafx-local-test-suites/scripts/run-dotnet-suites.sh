@@ -77,9 +77,9 @@ run_one() {
 export -f run_one suite_args win
 export out B
 
-# Suites that drive a real window with OS keyboard messages need the focus: they run one at a time after
-# the parallel pass (a focus change from another suite's window loses their key presses).
-serial_switches="--editor-appearance-audit --group-exposed-schema --inline-groups-ui --matrix-ui-review --sequence --spawnable-group"
+# No suite needs the OS focus or mouse any more: the UI suites raise Avalonia input events in process (Tests/InProcessInput.cs).
+# Only the audit that reads pixels back from its window keeps running alone, in case it is ever selected by name.
+serial_switches="--editor-appearance-audit"
 parallel=$(printf '%s\n' $switches | grep -vFx -f <(printf '%s\n' $serial_switches))
 # Longest first, so the slow suites do not start last and leave the other jobs idle at the end. A suite missing
 # from the times file counts as slow (new suites start early).

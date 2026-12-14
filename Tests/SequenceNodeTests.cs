@@ -292,19 +292,6 @@ internal static class SequenceNodeTests
     {
         Require(control.IsEffectivelyVisible && control.IsEffectivelyEnabled && control.Bounds.Width > 0,
             "The Sequence output button is not usable.");
-        var point = control.PointToScreen(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2));
-        var position = new NativePoint { X = point.X, Y = point.Y };
-        var handle = window.TryGetPlatformHandle()!.Handle;
-        Require(ScreenToClient(handle, ref position), "Invalid Sequence button coordinates.");
-        var packed = (nint)((position.Y << 16) | (position.X & 0xffff));
-        SendMessage(handle, 0x0200, 0, packed);
-        SendMessage(handle, 0x0201, 1, packed);
-        Pump(window);
-        SendMessage(handle, 0x0202, 0, packed);
-        Pump(window);
+        InProcessInput.Click(control, window);
     }
-
-    [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
-    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint handle, ref NativePoint point);
-    [DllImport("user32.dll")] private static extern nint SendMessage(nint handle, uint message, nuint wParam, nint lParam);
 }

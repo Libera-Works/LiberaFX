@@ -62,8 +62,7 @@ internal static class GroupExposedInterfaceTests
                 .SelectMany(host => host.GetVisualDescendants().OfType<TextBox>()).First();
             Click(box, window);
             box.SelectAll();
-            var handle = window.TryGetPlatformHandle()?.Handle ?? 0;
-            SendMessage(handle, 0x0102, (nuint)'7', 0);
+            InProcessInput.TypeText(window, "7");
             Pump(window);
             Click(other, window);
             if (graph.GetNode(groupId).GroupOverrides?.Single().Components.Single().Value?.GetDouble() != 7)
@@ -283,8 +282,7 @@ internal static class GroupExposedInterfaceTests
                     valueBox.SelectAll();
                     if (index == 0)
                     {
-                        var handle = curveWindow.TryGetPlatformHandle()?.Handle ?? 0;
-                        SendMessage(handle, 0x0102, (nuint)'2', 0);
+                        InProcessInput.TypeText(curveWindow, "2");
                     }
                     else valueBox.Text = (index + 2).ToString();
                     Pump(curveWindow);
@@ -342,22 +340,6 @@ internal static class GroupExposedInterfaceTests
     {
         if (!control.IsEffectivelyVisible || control.Bounds.Width <= 0)
             throw new InvalidOperationException("The inspector control is not visible.");
-        var handle = window.TryGetPlatformHandle()?.Handle ?? 0;
-        if (handle == 0) throw new InvalidOperationException("The test window has no native handle.");
-        var point = control.PointToScreen(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2));
-        var client = new NativePoint { X = point.X, Y = point.Y };
-        if (!ScreenToClient(handle, ref client)) throw new InvalidOperationException("Invalid window coordinates.");
-        var position = (nint)((client.Y << 16) | (client.X & 0xffff));
-        SendMessage(handle, 0x0200, 0, position);
-        SendMessage(handle, 0x0201, 1, position);
-        Pump(window);
-        SendMessage(handle, 0x0202, 0, position);
-        Pump(window);
+        InProcessInput.Click(control, window);
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativePoint { public int X; public int Y; }
-    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint handle, ref NativePoint point);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern nint SendMessage(nint handle, uint message, nuint wParam, nint lParam);
 }

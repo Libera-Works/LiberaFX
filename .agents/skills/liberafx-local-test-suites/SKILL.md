@@ -51,7 +51,7 @@ Three false failures it avoids:
 - Some suites create projects and collide in a shared data root ("Project names must be unique"). Give each suite its own data root.
 - `--sequence` needs `LIBERAFX_NATIVE_TEST_LIBRARY`.
 - `--shader-sdk` looks for `LiberaFx.slnx` from the working directory, then above its output: run the built binary from the repository root (the script does).
-- No suite moves the OS cursor. `--standard-modules-ui` drives the catalog row with in-process Avalonia pointer events (`NodeCatalogView.DragStarter` captures the `DataTransfer`) and raises DragOver/Drop on the editor; the other real-window suites raise Avalonia pointer events or post window messages (`SendMessage`) to their own window. Moving the mouse or covering the window does not fail them. Do not add `SetCursorPos`, `mouse_event` or `SendInput` to a test.
+- No suite moves the OS cursor. `--standard-modules-ui` drives the catalog row with in-process Avalonia pointer events (`NodeCatalogView.DragStarter` captures the `DataTransfer`) and raises DragOver/Drop on the editor; every other real-window suite raises Avalonia pointer, key and text events in process (`Tests/InProcessInput.cs`); none posts window messages either. Moving the mouse or covering the window does not fail them. Do not add `SetCursorPos`, `mouse_event` or `SendInput` to a test.
 
 ## Past assets (#117)
 
