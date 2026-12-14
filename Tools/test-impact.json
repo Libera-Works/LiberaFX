@@ -133,7 +133,7 @@
       "title": "Unreal plugin build and Libera automation against the fixtures",
       "requires": ["fixtures-regen"],
       "steps": [
-        { "run": ["{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "unreal", "-Purpose", "Unreal plugin build (Select-Tests)", "-Run", "& '{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat' {ueProjectName}Editor Win64 Development '-Project={ueProject}' -WaitMutex"] },
         {
           "$comment": "-Command, because -File would read the -Extra value as a parameter name. The text-preview fixture lets one run cover LiveDisconnect too.",
           "run": ["{pwsh}", "-NoProfile", "-Command",
@@ -150,7 +150,7 @@
       "requires": ["fixtures-regen"],
       "steps": [
         { "run": ["cmake", "-S", "Runtime/Integrations/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON"] },
-        { "run": ["cmake", "--build", "{godotBuildDir}", "--config", "Release"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests)", "-Run", "& cmake --build '{godotBuildDir}' --config Release"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
       ]
