@@ -7,8 +7,12 @@
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
+#include <godot_cpp/classes/light3d.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/core/object.hpp>
@@ -35,16 +39,47 @@ struct View final {
     bool used = false, active = false;
 };
 
+// A scene light copied onto a slot's layer (mirrorLights): its own light base (Godot lights one instance per base) and
+// instance.
+struct MirroredLight final {
+    ObjectID node;
+    RID base, instance;
+};
+
+// The scene's lights mirrored onto one slot's layer in one scenario. One set per scenario and slot, whatever the number
+// of cameras, so no light is counted twice.
+struct LightMirror final {
+    std::uint64_t scenario = 0;
+    std::string slot;
+    std::vector<MirroredLight> lights;
+    std::uint64_t generation = ~std::uint64_t{};
+    std::uint64_t frame = 0; // the sync that last updated it
+};
+
 struct Manager final {
     std::map<std::uint64_t, std::pair<ObjectID, std::string>> handles; // layer key -> node, slot
     std::vector<View> views;
+    std::vector<LightMirror> mirrors;
+    std::uint64_t frame = 0; // sync count
     bool connected = false;
+    // Bumped when a scene tree changes (lights added, removed or moved): the views look for lights again.
+    std::uint64_t lightGeneration = 0;
+    std::vector<ObjectID> trees; // scene trees whose tree_changed bumps it
 };
 
 auto manager() -> Manager&
 {
     static Manager value;
     return value;
+}
+
+void releaseLights(LightMirror& mirror)
+{
+    if (auto* server = RenderingServer::get_singleton())
+        for (const auto& light : mirror.lights)
+            for (const auto& rid : {light.instance, light.base})
+                if (rid.is_valid()) server->free_rid(rid);
+    mirror.lights.clear();
 }
 
 void release(View& view)
@@ -54,6 +89,11 @@ void release(View& view)
             if (rid->is_valid()) server->free_rid(*rid);
     view.viewport = view.layerCamera = view.environment = RID{};
     view.compositor.unref();
+}
+
+void lightsChanged()
+{
+    ++manager().lightGeneration;
 }
 
 auto effect(std::int32_t callback, std::uint64_t camera, const std::string& slot, bool capture) -> Ref<LiberaRenderTargetLayerEffect>
@@ -104,6 +144,8 @@ auto create(RenderingServer& server, Viewport& parent, std::uint64_t camera, con
     return view;
 }
 
+void mirrorLights(RenderingServer& server, const std::string& slot, Viewport& parent, Camera3D& camera, const RID& scenario);
+
 // The layer camera follows the main camera; the layer viewport its viewport's size, 3D scale and world.
 void follow(RenderingServer& server, View& view, Viewport& parent, Camera3D& camera)
 {
@@ -124,7 +166,114 @@ void follow(RenderingServer& server, View& view, Viewport& parent, Camera3D& cam
     const auto size = parent.get_visible_rect().size;
     server.viewport_set_size(view.viewport, std::max(int(size.x), 1), std::max(int(size.y), 1));
     server.viewport_set_scaling_3d_scale(view.viewport, parent.get_scaling_3d_scale());
-    if (const auto world = parent.find_world_3d(); world.is_valid()) server.viewport_set_scenario(view.viewport, world->get_scenario());
+    if (const auto world = parent.find_world_3d(); world.is_valid())
+    {
+        server.viewport_set_scenario(view.viewport, world->get_scenario());
+        mirrorLights(server, view.slot, parent, camera, world->get_scenario());
+    }
+}
+
+// The layer camera sees only the slot's layer, so on its own it would also cull every light of the scene (a light is
+// drawn for the cameras whose cull mask holds one of its layers) and lit materials would come out black. Each light
+// of the camera's world that the main camera sees is mirrored onto the slot's layer, so the layer view is lit as the
+// main view is (ambient stays off). Godot lights only one instance per light base, so a mirror is a light of its own
+// whose settings are copied every frame (copyLight). Main cameras with Godot's default cull mask (layers 1-20) never
+// see the mirrors. The lights are looked up again when a scene tree changes.
+void copyLight(RenderingServer& server, const Light3D& light, const RID& base)
+{
+    auto color = light.get_color();
+    // Light3D::set_color: with physical light units the colour carries the light's temperature.
+    if (ProjectSettings::get_singleton()->get_setting("rendering/lights_and_shadows/use_physical_light_units"))
+        color = (color.srgb_to_linear() * light.get_correlated_color().srgb_to_linear()).linear_to_srgb();
+    server.light_set_color(base, color);
+    for (auto param = 0; param < Light3D::PARAM_MAX; ++param) // Light3D::Param is RenderingServer::LightParam
+        server.light_set_param(base, RenderingServer::LightParam(param), light.get_param(Light3D::Param(param)));
+    server.light_set_shadow(base, light.has_shadow());
+    server.light_set_negative(base, light.is_negative());
+    server.light_set_cull_mask(base, light.get_cull_mask());
+    server.light_set_shadow_caster_mask(base, light.get_shadow_caster_mask());
+    server.light_set_reverse_cull_face_mode(base, light.get_shadow_reverse_cull_face());
+    server.light_set_distance_fade(base, light.is_distance_fade_enabled(), light.get_distance_fade_begin(),
+        light.get_distance_fade_shadow(), light.get_distance_fade_length());
+    const auto projector = light.get_projector();
+    server.light_set_projector(base, projector.is_valid() ? projector->get_rid() : RID{});
+    if (light.is_class("DirectionalLight3D"))
+    {
+        server.light_directional_set_shadow_mode(base,
+            RenderingServer::LightDirectionalShadowMode(int(light.get("directional_shadow_mode"))));
+        server.light_directional_set_blend_splits(base, bool(light.get("directional_shadow_blend_splits")));
+        server.light_directional_set_sky_mode(base, RenderingServer::LightDirectionalSkyMode(int(light.get("sky_mode"))));
+    }
+    else if (light.is_class("OmniLight3D"))
+    {
+        server.light_omni_set_shadow_mode(base, RenderingServer::LightOmniShadowMode(int(light.get("omni_shadow_mode"))));
+    }
+}
+
+void mirrorLights(RenderingServer& server, const std::string& slot, Viewport& parent, Camera3D& camera, const RID& scenario)
+{
+    auto& value = manager();
+    auto mirror = std::find_if(value.mirrors.begin(), value.mirrors.end(),
+        [&](const auto& entry) { return entry.scenario == std::uint64_t(scenario.get_id()) && entry.slot == slot; });
+    if (mirror == value.mirrors.end())
+    {
+        value.mirrors.push_back(LightMirror{std::uint64_t(scenario.get_id()), slot});
+        mirror = std::prev(value.mirrors.end());
+    }
+    // Another camera of this world already did this frame (its cull mask decides which lights show).
+    if (mirror->frame == value.frame) return;
+    mirror->frame = value.frame;
+    if (auto* tree = parent.get_tree())
+    {
+        const auto id = tree->get_instance_id();
+        if (std::find(value.trees.begin(), value.trees.end(), ObjectID(id)) == value.trees.end())
+        {
+            tree->connect("tree_changed", callable_mp_static(&lightsChanged));
+            value.trees.push_back(ObjectID(id));
+            ++value.lightGeneration;
+        }
+    }
+    const auto mask = layerMask(slot);
+    if (mirror->generation != value.lightGeneration)
+    {
+        auto found = std::vector<MirroredLight>{};
+        const auto world = parent.find_world_3d();
+        const auto nodes = parent.find_children("*", "Light3D", true, false);
+        for (auto index = std::int64_t{}; index < nodes.size(); ++index)
+        {
+            auto* light = Object::cast_to<Light3D>(nodes[index]);
+            if (!light || light->get_world_3d() != world) continue;
+            const auto id = ObjectID(light->get_instance_id());
+            auto kept = std::find_if(mirror->lights.begin(), mirror->lights.end(), [&](const auto& entry) { return entry.node == id; });
+            if (kept != mirror->lights.end())
+            {
+                found.push_back(*kept);
+                *kept = MirroredLight{};
+                continue;
+            }
+            auto base = RID{};
+            if (light->is_class("DirectionalLight3D")) base = server.directional_light_create();
+            else if (light->is_class("OmniLight3D")) base = server.omni_light_create();
+            else if (light->is_class("SpotLight3D")) base = server.spot_light_create();
+            if (!base.is_valid()) continue; // a light type the layer view does not mirror
+            const auto instance = server.instance_create2(base, scenario);
+            server.instance_set_layer_mask(instance, mask);
+            found.push_back({id, base, instance});
+        }
+        releaseLights(*mirror);
+        mirror->lights = std::move(found);
+        mirror->generation = value.lightGeneration;
+    }
+    for (const auto& light : mirror->lights)
+    {
+        auto* node = Object::cast_to<Light3D>(ObjectDB::get_instance(light.node));
+        const auto shown = node && node->is_inside_tree() && node->is_visible_in_tree() &&
+            (node->get_layer_mask() & camera.get_cull_mask()) != 0;
+        server.instance_set_visible(light.instance, shown);
+        if (!shown) continue;
+        server.instance_set_transform(light.instance, node->get_global_transform());
+        copyLight(server, *node, light.base);
+    }
 }
 
 // A main camera leaves the tree: its layer views go while its world (the views' scenario) still exists.
@@ -149,6 +298,7 @@ void sync()
     auto* server = RenderingServer::get_singleton();
     if (!server) return;
     auto& value = manager();
+    ++value.frame;
     for (auto& view : value.views) view.used = false;
     for (const auto& [key, handle] : value.handles)
     {
@@ -190,6 +340,17 @@ void sync()
         if (view->active != view->used) server->viewport_set_active(view->viewport, view->used);
         view->active = view->used;
         ++view;
+    }
+    // Mirrored lights of worlds and slots no layer view showed this frame go.
+    for (auto mirror = value.mirrors.begin(); mirror != value.mirrors.end();)
+    {
+        if (mirror->frame == value.frame)
+        {
+            ++mirror;
+            continue;
+        }
+        releaseLights(*mirror);
+        mirror = value.mirrors.erase(mirror);
     }
 }
 
@@ -234,8 +395,15 @@ void shutdownLayers()
     if (auto* server = RenderingServer::get_singleton(); server && value.connected)
         server->disconnect("frame_pre_draw", callable_mp_static(&sync));
     value.connected = false;
+    for (const auto& id : value.trees)
+        if (auto* tree = Object::cast_to<SceneTree>(ObjectDB::get_instance(id)))
+            if (tree->is_connected("tree_changed", callable_mp_static(&lightsChanged)))
+                tree->disconnect("tree_changed", callable_mp_static(&lightsChanged));
+    value.trees.clear();
     for (auto& view : value.views) release(view);
     value.views.clear();
+    for (auto& mirror : value.mirrors) releaseLights(mirror);
+    value.mirrors.clear();
 }
 
 } // namespace liberafx::godot_adapter::render_targets

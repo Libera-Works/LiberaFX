@@ -278,7 +278,11 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   compositor writes the main view's previous-frame depth into the layer depth (reversed z, keep the nearer) before
   the opaque and the transparent pass, and copies the linear pre-tonemap colour after the transparent pass. The
   main slot pass composites the layer once per slot (blend of the first layer renderer, at its order; all-zero
-  texels discarded). Limits: in-layer blending is the materials' own; lit materials get lights but no ambient;
+  texels discarded). Lights: the layer camera's cull mask would also cull every scene light (a light shows for the
+  cameras whose cull mask holds one of its layers), so each directional, omni and spot light of the world that the
+  main camera sees is mirrored onto the slot's layer, one set per scenario and slot: a light base of its own (Godot
+  lights one instance per base) whose settings and transform are copied every frame, looked up again when the scene
+  tree changes. Limits: in-layer blending is the materials' own; lit materials get lights but no ambient;
   depth test and signed values need Forward+; materials with the depth test off ignore it. CPU, Direct and GPU
   metaball surfaces take the same layer (their instance / MultiMesh node on the slot's layer).
   Test: `render_target_smoke.gd` with `slot-direct-model`, `slot-direct-ribbon`, `slot-gpu-model`,

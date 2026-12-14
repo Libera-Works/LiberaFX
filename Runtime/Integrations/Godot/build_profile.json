@@ -12,6 +12,7 @@
     "ImageTexture",
     "JSON",
     "Label",
+    "Light3D",
     "Marshalls",
     "Mesh",
     "MeshInstance3D",

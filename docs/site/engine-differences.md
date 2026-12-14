@@ -127,7 +127,7 @@ checked in all three engines.
   Metaball and Ribbon renderers and Engine Material sprites into their slot
   through a layer view (their own Godot materials; signed values and the depth
   test need Forward+; a lit material, such as the built-in metaball surface,
-  gets the scene's lights but no ambient light). Godot's Distortion composite needs Forward+ (on Mobile the slots
+  gets the directional, omni and spot lights the camera sees, but no ambient light). Godot's Distortion composite needs Forward+ (on Mobile the slots
   are drawn but the composite is skipped). All three keep **InUse** slots
   while something draws into them. Framebuffer renderers draw as usual
   everywhere.
