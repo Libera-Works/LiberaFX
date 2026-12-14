@@ -1436,32 +1436,6 @@
       ]
     },
     {
-      "kernelId": "decomposeQuaternion",
-      "inputPosition": [
-        0.9396926,
-        0.41158646,
-        0.47819364
-      ],
-      "inputVelocity": [
-        -0.6840403,
-        -0.081587955,
-        1.3881248
-      ],
-      "inputColor": [
-        1.6275953,
-        -0.27191907,
-        0.30731118,
-        1
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        -0.12767944,
-        0.14487813,
-        0.26853582,
-        0.9437143
-      ]
-    },
-    {
       "kernelId": "decomposeScale",
       "inputPosition": [
         0.9396926,
@@ -1507,6 +1481,32 @@
       "outputAttribute": "Rotation",
       "expected": [
         1
+      ]
+    },
+    {
+      "kernelId": "decomposeQuaternion",
+      "inputPosition": [
+        0.9396926,
+        0.41158646,
+        0.47819364
+      ],
+      "inputVelocity": [
+        -0.6840403,
+        -0.081587955,
+        1.3881248
+      ],
+      "inputColor": [
+        1.6275953,
+        -0.27191907,
+        0.30731118,
+        1
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.12767944,
+        0.14487813,
+        0.26853582,
+        0.9437143
       ]
     },
     {
@@ -1560,32 +1560,6 @@
       ]
     },
     {
-      "kernelId": "decomposeQuaternion",
-      "inputPosition": [
-        -1,
-        0,
-        -0
-      ],
-      "inputVelocity": [
-        -0,
-        -0,
-        3
-      ],
-      "inputColor": [
-        0,
-        -2,
-        0,
-        -4
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        0,
-        0,
-        0.70710677,
-        0.70710677
-      ]
-    },
-    {
       "kernelId": "decomposeScale",
       "inputPosition": [
         -1,
@@ -1631,6 +1605,32 @@
       "outputAttribute": "Rotation",
       "expected": [
         1
+      ]
+    },
+    {
+      "kernelId": "decomposeQuaternion",
+      "inputPosition": [
+        -1,
+        0,
+        -0
+      ],
+      "inputVelocity": [
+        -0,
+        -0,
+        3
+      ],
+      "inputColor": [
+        0,
+        -2,
+        0,
+        -4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0.70710677,
+        0.70710677
       ]
     },
     {
@@ -1684,32 +1684,6 @@
       ]
     },
     {
-      "kernelId": "decomposeQuaternion",
-      "inputPosition": [
-        -0,
-        0.90630776,
-        -0.4226183
-      ],
-      "inputVelocity": [
-        1,
-        0,
-        -0
-      ],
-      "inputColor": [
-        -0,
-        -0.4226183,
-        -0.90630776,
-        0.5
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        0.15304594,
-        -0.6903455,
-        0.15304594,
-        0.6903455
-      ]
-    },
-    {
       "kernelId": "decomposeScale",
       "inputPosition": [
         -0,
@@ -1755,6 +1729,32 @@
       "outputAttribute": "Rotation",
       "expected": [
         1
+      ]
+    },
+    {
+      "kernelId": "decomposeQuaternion",
+      "inputPosition": [
+        -0,
+        0.90630776,
+        -0.4226183
+      ],
+      "inputVelocity": [
+        1,
+        0,
+        -0
+      ],
+      "inputColor": [
+        -0,
+        -0.4226183,
+        -0.90630776,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.15304594,
+        -0.6903455,
+        0.15304594,
+        0.6903455
       ]
     },
     {
@@ -1808,32 +1808,6 @@
       ]
     },
     {
-      "kernelId": "decomposeQuaternion",
-      "inputPosition": [
-        -0.00040957605,
-        0.00068137865,
-        0.0006066059
-      ],
-      "inputVelocity": [
-        0.0005735765,
-        0.0007094065,
-        -0.00040957605
-      ],
-      "inputColor": [
-        -0.0007094065,
-        0.00018018232,
-        -0.00068137865,
-        7
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        0.06854005,
-        -0.8367139,
-        -0.39320856,
-        0.37496537
-      ]
-    },
-    {
       "kernelId": "decomposeScale",
       "inputPosition": [
         -0.00040957605,
@@ -1879,6 +1853,32 @@
       "outputAttribute": "Rotation",
       "expected": [
         1
+      ]
+    },
+    {
+      "kernelId": "decomposeQuaternion",
+      "inputPosition": [
+        -0.00040957605,
+        0.00068137865,
+        0.0006066059
+      ],
+      "inputVelocity": [
+        0.0005735765,
+        0.0007094065,
+        -0.00040957605
+      ],
+      "inputColor": [
+        -0.0007094065,
+        0.00018018232,
+        -0.00068137865,
+        7
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.06854005,
+        -0.8367139,
+        -0.39320856,
+        0.37496537
       ]
     },
     {
@@ -1932,32 +1932,6 @@
       ]
     },
     {
-      "kernelId": "decomposeQuaternion",
-      "inputPosition": [
-        0,
-        1,
-        0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        1
-      ],
-      "inputColor": [
-        1,
-        0.5,
-        0,
-        0
-      ],
-      "outputAttribute": "Color",
-      "expected": [
-        0,
-        0,
-        0,
-        1
-      ]
-    },
-    {
       "kernelId": "decomposeScale",
       "inputPosition": [
         0,
@@ -2003,6 +1977,32 @@
       "outputAttribute": "Rotation",
       "expected": [
         0
+      ]
+    },
+    {
+      "kernelId": "decomposeQuaternion",
+      "inputPosition": [
+        0,
+        1,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        1
+      ],
+      "inputColor": [
+        1,
+        0.5,
+        0,
+        0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0,
+        1
       ]
     }
   ]

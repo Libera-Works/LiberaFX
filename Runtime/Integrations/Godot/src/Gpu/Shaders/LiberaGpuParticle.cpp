@@ -1967,10 +1967,17 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 
 
 // #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
-// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows. FieldMappings holds 22 rows.
+// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
     return 16u;
+}
+
+// #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each step. FieldMappings holds 27 rows.
+uint LiberaGpuEmitterDeltaRow()
+{
+    return 22u;
 }
 
 uint LiberaGpuCustomCount()
@@ -2005,13 +2012,13 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uvec4 bits, uint
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
-    else if (slot == 2u) p.color = v;
+)LFX"
+R"LFX(    else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
-)LFX"
-R"LFX(    else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
+    else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
     else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
@@ -2238,13 +2245,13 @@ void LiberaGpuRunParticle(uint i, bool tracing)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
         if ((i + capacity - pc.SpawnStart) % capacity >= pc.SpawnCount || p.seedAlive.y != 0u) return;
-        if (tracing) LiberaGpuTraceBirth(i, capacity);
+)LFX"
+R"LFX(        if (tracing) LiberaGpuTraceBirth(i, capacity);
         p.positionAge = vec4(pc.EmitterPosition.xyz, 0.0);
         p.velocityLifetime = vec4(0.0, 0.0, 0.0, 1.0);
         p.color = vec4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = vec4(1.0, 1.0, 0.0, 0.0);
-)LFX"
-R"LFX(        p.seedAlive = uvec4(LiberaGpuHash(i ^ pc.EmitterSeed ^ LiberaGpuHash(pc.FrameIndex)), 1u, 0u, 0u);
+        p.seedAlive = uvec4(LiberaGpuHash(i ^ pc.EmitterSeed ^ LiberaGpuHash(pc.FrameIndex)), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
        for (uint c = 0u; c < customCount; ++c) _CustomData[i * customCount + c]=0u;
     }
@@ -2291,6 +2298,8 @@ R"LFX(        p.seedAlive = uvec4(LiberaGpuHash(i ^ pc.EmitterSeed ^ LiberaGpuHa
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? pc.EmitterRows[0] :
                 aux == 4u ? pc.EmitterRows[1] : aux == 5u ? pc.EmitterRows[2] : pc.EmitterRows[3]);
+            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[LiberaGpuEmitterDeltaRow() + aux - 7u]);
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
             else if (aux >= 24u && aux <= 26u)
