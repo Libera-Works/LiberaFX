@@ -1,0 +1,300 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "AssetCompilingManager.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
+#include "MaterialShared.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+
+// #175 box 7 visual check in Unreal Engine, same expectations as Godot's visual_decal_soft_smoke and Unity's
+// LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray lit
+// ground, with the default effect axes (effect Y up = host Z, 100 units per metre):
+//  - Top-down (orthographic SceneCapture; the deferred decal is measured in Base Color, so it shows without lights,
+//    and the unlit marker in Scene Color): the Direct Decal
+//    (2 x 0.5 m box, the engine's default decal material) lies along a flat Box model of the same footprint (both
+//    turned 30 degrees about Y) and is long and narrow like it.
+//  - Side view (Scene Color HDR): twin sprites cut the ground; the one with Depth Fade (soft) is fainter than the hard
+//    one near the ground and matches it 0.8 m up.
+// Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.ps1: -LiberaVisualCheckFixtures);
+// -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaVisualDecalSoftTest
+{
+constexpr int32 Width = 1152;
+constexpr int32 Height = 648;
+
+struct FFootprint
+{
+    int32 Count = 0;
+    double Angle = 0;
+    double Elongation = 0;
+};
+
+// Pixels in columns [x0, x1) that differ from the ground: count, principal-axis angle (degrees, y up) and elongation.
+FFootprint Footprint(const TArray<FFloat16Color>& image, int32 x0, int32 x1, const FLinearColor& ground)
+{
+    double n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (auto y = 0; y < Height; ++y)
+        for (auto x = FMath::Max(0, x0); x < FMath::Min(Width, x1); ++x)
+        {
+            const auto& pixel = image[y * Width + x];
+            if (FMath::Abs(pixel.R.GetFloat() - ground.R) + FMath::Abs(pixel.G.GetFloat() - ground.G) +
+                FMath::Abs(pixel.B.GetFloat() - ground.B) < .15f)
+                continue;
+            const double fx = x, fy = -y;
+            n++; sx += fx; sy += fy; sxx += fx * fx; syy += fy * fy; sxy += fx * fy;
+        }
+    if (n == 0) return {};
+    const auto mx = sx / n, my = sy / n;
+    const auto cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
+    const auto spread = FMath::Sqrt(FMath::Max((cxx - cyy) * (cxx - cyy) / 4 + cxy * cxy, 0.0));
+    const auto longAxis = (cxx + cyy) / 2 + spread;
+    const auto shortAxis = FMath::Max((cxx + cyy) / 2 - spread, 1e-6);
+    return {static_cast<int32>(n), .5 * FMath::Atan2(2 * cxy, cxx - cyy) * 180 / UE_DOUBLE_PI, FMath::Sqrt(longAxis / shortAxis)};
+}
+
+// A capture's pixel of a world point: Unreal cameras look along +X with +Y right and +Z up.
+FIntPoint Project(const USceneCaptureComponent2D& view, const FVector& point)
+{
+    const auto local = view.GetComponentQuat().UnrotateVector(point - view.GetComponentLocation());
+    const auto scale = view.ProjectionType == ECameraProjectionMode::Orthographic
+        ? Width / view.OrthoWidth
+        : Width / 2 / FMath::Tan(FMath::DegreesToRadians(view.FOVAngle) / 2) / local.X;
+    return {static_cast<int32>(FMath::RoundToInt(Width / 2 + local.Y * scale)), static_cast<int32>(FMath::RoundToInt(Height / 2 - local.Z * scale))};
+}
+
+float Luminance(const TArray<FFloat16Color>& image, const FIntPoint& at)
+{
+    const auto& pixel = image[FMath::Clamp(at.Y, 0, Height - 1) * Width + FMath::Clamp(at.X, 0, Width - 1)];
+    return .2126f * pixel.R.GetFloat() + .7152f * pixel.G.GetFloat() + .0722f * pixel.B.GetFloat();
+}
+
+void Save(const TArray<FFloat16Color>& pixels, const TCHAR* name)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVisualCheckOutput="), directory)) return;
+    auto copy = pixels;
+    for (auto& pixel : copy) pixel.A = FFloat16(1.0f);
+    FImageUtils::SaveImageByExtension(*FPaths::Combine(directory, FString(name) + TEXT(".png")),
+        FImageView(copy.GetData(), Width, Height, ERawImageFormat::RGBA16F));
+}
+
+// A gray, rough, default-lit material: deferred decals write into its GBuffer.
+UMaterial* MakeGround()
+{
+    auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    auto* gray = NewObject<UMaterialExpressionConstant3Vector>(material);
+    gray->Constant = FLinearColor(.25f, .25f, .25f);
+    auto* rough = NewObject<UMaterialExpressionConstant>(material);
+    rough->R = 1;
+    material->GetExpressionCollection().AddExpression(gray);
+    material->GetExpressionCollection().AddExpression(rough);
+    material->GetEditorOnlyData()->BaseColor.Connect(0, gray);
+    material->GetEditorOnlyData()->Roughness.Connect(0, rough);
+    material->PostEditChange();
+    return material;
+}
+
+void WaitForShaders()
+{
+    const auto deadline = FPlatformTime::Seconds() + 300;
+    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
+    {
+        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
+        FAssetCompilingManager::Get().ProcessAsyncTasks(true);
+        FPlatformProcess::Sleep(0.01f);
+    }
+}
+}
+
+bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
+{
+    using namespace LiberaVisualDecalSoftTest;
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVisualCheckFixtures="), directory))
+    {
+        AddWarning(TEXT("Visual check fixtures not supplied; pass -LiberaVisualCheckFixtures=<dir> to execute this test."));
+        return true;
+    }
+    if (GUsingNullRHI)
+    {
+        AddWarning(TEXT("The visual check needs a real RHI."));
+        return true;
+    }
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read visual-check.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("visual-check.lfxp")))))
+        return false;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept visual-check.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+
+    auto* groundMaterial = MakeGround();
+    groundMaterial->ForceRecompileForRendering();
+    {
+        auto* resource = groundMaterial->GetMaterialResource(GMaxRHIShaderPlatform);
+        const auto deadline = FPlatformTime::Seconds() + 120;
+        while (resource && !resource->IsGameThreadShaderMapComplete() && FPlatformTime::Seconds() < deadline)
+        {
+            resource->FinishCompilation();
+            FAssetCompilingManager::Get().ProcessAsyncTasks(true);
+            if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, true);
+            FPlatformProcess::Sleep(0.05f);
+            resource = groundMaterial->GetMaterialResource(GMaxRHIShaderPlatform);
+        }
+        if (!TestTrue(TEXT("Ground material compiles"), resource && resource->IsGameThreadShaderMapComplete())) return false;
+    }
+    auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+    if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->Package = package;
+    auto* camera = NewObject<UCameraComponent>(actor);
+    camera->RegisterComponent();
+    effect->EffectCameraOverride = camera;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    const auto toHost = effect->EffectToHostMatrix();
+    const auto world3 = [&](double x, double y, double z) { return toHost.TransformPosition(FVector(x, y, z)); };
+    const auto unitsPerMetre = (world3(1, 0, 0) - world3(0, 0, 0)).Size();
+
+    // A 30 x 30 m ground at effect y = 0 (the engine plane is 1 x 1 m at scale 1 with 100 units per metre).
+    auto* ground = world->SpawnActor<AStaticMeshActor>(world3(0, 0, 0), FRotator::ZeroRotator);
+    ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+    ground->GetStaticMeshComponent()->SetStaticMesh(plane);
+    ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
+    ground->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
+
+    auto* capture = world->SpawnActor<ASceneCapture2D>();
+    auto* view = capture->GetCaptureComponent2D();
+    auto* target = NewObject<UTextureRenderTarget2D>(capture);
+    target->ClearColor = FLinearColor::Black;
+    target->InitCustomFormat(Width, Height, PF_FloatRGBA, true);
+    target->UpdateResourceImmediate();
+    view->TextureTarget = target;
+    view->bCaptureEveryFrame = false;
+    view->bCaptureOnMovement = false;
+    view->ShowFlags.SetTemporalAA(false);
+    view->ShowFlags.SetAntiAliasing(false);
+    view->ShowFlags.SetEyeAdaptation(false);
+    view->ShowFlags.SetMotionBlur(false);
+    view->ShowFlags.SetBloom(false);
+    view->ShowFlags.SetFog(false);
+    view->ShowFlags.SetAtmosphere(false);
+
+    const auto played = effect->Play();
+    if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
+    ON_SCOPE_EXIT { effect->Stop(); };
+    const auto look = [&](const FVector& eye, const FRotator& rotation, int32 frames)
+    {
+        capture->SetActorLocationAndRotation(eye, rotation);
+        camera->SetWorldLocationAndRotation(eye, rotation);
+        for (auto frame = 0; frame < frames; ++frame)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+            FlushRenderingCommands();
+        }
+        WaitForShaders();
+    };
+    const auto shoot = [&](TArray<FFloat16Color>& pixels) -> bool
+    {
+        // Twice: the first capture after a shader finished compiling may still use the fallback.
+        for (auto pass = 0; pass < 2; ++pass)
+        {
+            world->SendAllEndOfFrameUpdates();
+            FlushRenderingCommands();
+            view->CaptureScene();
+            FlushRenderingCommands();
+            WaitForShaders();
+        }
+        return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) && pixels.Num() == Width * Height;
+    };
+
+    // Top-down, orthographic, 16 x 9 m; Base Color shows the decal without lights.
+    view->ProjectionType = ECameraProjectionMode::Orthographic;
+    view->OrthoWidth = 16 * unitsPerMetre;
+    view->CaptureSource = ESceneCaptureSource::SCS_BaseColor;
+    look(world3(0, 10, 0), (world3(0, 0, 0) - world3(0, 10, 0)).Rotation(), 30);
+    TArray<FFloat16Color> top;
+    if (!TestTrue(TEXT("Capture top-down"), shoot(top))) return false;
+    Save(top, TEXT("visual-top"));
+    const auto groundColour = top[2 * Width + 2].GetFloats();
+    const auto decalAt = Project(*view, world3(-2.5, 0, 0)).X;
+    const auto split = (decalAt + Project(*view, world3(2.5, 0, 0)).X) / 2;
+    const auto decal = decalAt < split ? Footprint(top, 0, split, groundColour) : Footprint(top, split, Width, groundColour);
+    // The marker's Procedural Material is unlit (emissive), so it is not in Base Color: its footprint comes from
+    // Scene Color of the same view, where the unlit ground is black.
+    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+    TArray<FFloat16Color> topColour;
+    if (!TestTrue(TEXT("Capture top-down scene colour"), shoot(topColour))) return false;
+    Save(topColour, TEXT("visual-top-colour"));
+    const auto blackGround = topColour[2 * Width + 2].GetFloats();
+    const auto marker = decalAt < split ? Footprint(topColour, split, Width, blackGround) : Footprint(topColour, 0, split, blackGround);
+    AddInfo(FString::Printf(TEXT("ground %s; decal %d px %.1f deg x%.2f; marker %d px %.1f deg x%.2f"), *groundColour.ToString(),
+        decal.Count, decal.Angle, decal.Elongation, marker.Count, marker.Angle, marker.Elongation));
+    TestTrue(TEXT("The decal draws with the default material"), decal.Count > 200);
+    TestTrue(TEXT("The marker model draws"), marker.Count > 200);
+    TestTrue(TEXT("The decal lies along the marker"), FMath::Abs(marker.Angle) > 15 && FMath::Abs(decal.Angle - marker.Angle) < 8);
+    TestTrue(TEXT("The decal is long and narrow like its box"), decal.Elongation > 2);
+
+    // Side view: twin sprites cutting the ground.
+    view->ProjectionType = ECameraProjectionMode::Perspective;
+    view->FOVAngle = 90;
+    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+    look(world3(0, 1.2, 2), (world3(0, .4, -6) - world3(0, 1.2, 2)).Rotation(), 10);
+    TArray<FFloat16Color> side;
+    if (!TestTrue(TEXT("Capture the side view"), shoot(side))) return false;
+    Save(side, TEXT("visual-side"));
+    const auto lift = [&](double x, double y)
+    {
+        return Luminance(side, Project(*view, world3(x, y, -6))) - Luminance(side, Project(*view, world3(0, y, -6)));
+    };
+    const auto nearSoft = lift(-1.5, .03), nearHard = lift(1.5, .03), highSoft = lift(-1.5, .8), highHard = lift(1.5, .8);
+    AddInfo(FString::Printf(TEXT("sprite lift near ground soft %.3f hard %.3f; 0.8 m up soft %.3f hard %.3f"), nearSoft, nearHard,
+        highSoft, highHard));
+    TestTrue(TEXT("The hard sprite shows"), nearHard > .05f && highHard > .05f);
+    TestTrue(TEXT("The soft sprite fades where it meets the ground"), nearSoft < .6f * nearHard);
+    TestTrue(TEXT("Away from the ground the soft sprite matches the hard one"), highSoft > .8f * highHard);
+    return true;
+}
+#endif

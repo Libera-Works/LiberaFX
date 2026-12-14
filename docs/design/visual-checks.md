@@ -32,7 +32,7 @@ is written.
 | --- | --- | --- |
 | Godot (mobile, forward_plus) | Pass: 30.0–30.6° against 30.0°, elongation 4.0 (the Z flip is handled) | Pass: soft 0.06 against hard 0.16 near the ground; 0.62 = 0.62 at 0.8 m |
 | Unity 6.3 URP (DBuffer) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px = the 2 × 0.5 m box at 72 px/m | Pass: soft 0.024 against hard 0.067 near the ground; 0.129 = 0.129 at 0.8 m |
-| Unreal | Not written yet | Not written yet |
+| Unreal Engine 5.9 (D3D12) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px; the engine's default deferred decal material | Pass: soft 0.145 against hard 0.396 near the ground; 0.362 = 0.362 at 0.8 m |
 
 The Unity check (`LiberaVisualDecalSoftVerification`) saves a URP asset and Universal Renderer under
 `Assets/LiberaFxVisualCheckUrp`, with a Decal renderer feature stored as a sub-asset of the renderer and Depth Texture
@@ -49,3 +49,9 @@ Unity findings (two product bugs, both fixed):
   It now reads the camera's Depth Texture setting (camera override, else the URP asset's).
 - `LiberaGpuDecalVerification` now also looks at pixels. Using the same saved URP, it views the 16 decals top-down;
   they make one strip, 99 144 px, 0.0°, elongation 8.5, as expected for 8.5 × 1 m.
+
+Unreal check (`Libera.Runtime.VisualDecalSoft`, `-LiberaVisualCheckFixtures`, PNGs with `-LiberaVisualCheckOutput`):
+an isolated game world with a gray default-lit ground and no lights, and orthographic and perspective SceneCaptures.
+The decal footprint is read from **Base Color**, where a deferred decal shows without lights. The marker's Procedural
+Material is unlit, so it is not in Base Color; its footprint is read from **Scene Color HDR** of the same view, where
+the unlit ground is black. The sprites are read from Scene Color HDR from the side.

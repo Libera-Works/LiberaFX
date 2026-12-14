@@ -149,8 +149,8 @@ checked in all three engines.
   Unreal and Godot compared with Unity. Procedural Textures read the same in
   every engine.
 * **Decal renderer (all engines):** built in every engine. A pixel check
-  (a decal against a marker model with the same footprint) passes in Godot
-  and in Unity URP; Unreal Engine is not checked with pixels yet. Unreal Engine has no Max angle: a decal projects on every surface in
+  (a decal against a marker model with the same footprint) passes in all
+  three engines (Unity with URP). Unreal Engine has no Max angle: a decal projects on every surface in
   its box. Unity draws decals with URP only (a URP Decal Renderer Feature on
   the renderer); the built-in pipeline draws nothing and logs a warning once.
   Unity cannot tint a decal by Color: only Color's alpha reaches the decal

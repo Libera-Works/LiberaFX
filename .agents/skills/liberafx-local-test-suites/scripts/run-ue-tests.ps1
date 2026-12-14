@@ -20,7 +20,7 @@ Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Enter-EngineLock -Engine unreal -Purpose 'Unreal automation run'  # one Unreal job at a time; freed when this process ends
 $S = $Fixtures; $O = $Output
 if (-not $Log) { $Log = Join-Path $O "ue.log" }
-New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball" | Out-Null
+New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball", "$O\visual" | Out-Null
 $a = @(
  "`"$Project`"", "-d3d12", "-unattended", "-nopause", "-nosplash", "-abslog=`"$Log`"",
  "-LiberaParticleSpriteFixtures=$S\particle-sprite",
@@ -35,7 +35,7 @@ $a = @(
  "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaGpuParticleSortFixture=$S\gpu-particle-sort.json", "-LiberaGpuProceduralModelFixture=$S\gpu-procedural-model.lfxp", "-LiberaDrivenModelMaterialFixture=$S\driven-gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
- "-LiberaWorldFieldFixtures=$S\wf", "-LiberaUnitsFixtures=$S\units", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaEmitterDeltaFixtures=$S\emitter-delta", "-LiberaGpuModulesFixtures=$S\gpu-modules", "-LiberaMovingHomeFixtures=$S\moving-home", "-LiberaSharedChandelierFixtures=$S\shared-chandelier", "-LiberaEngineContentFixtures=$S\engine-content", "-LiberaReferenceFixtures=$S\samples", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph",
+ "-LiberaWorldFieldFixtures=$S\wf", "-LiberaUnitsFixtures=$S\units", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaEmitterDeltaFixtures=$S\emitter-delta", "-LiberaGpuModulesFixtures=$S\gpu-modules", "-LiberaMovingHomeFixtures=$S\moving-home", "-LiberaSharedChandelierFixtures=$S\shared-chandelier", "-LiberaEngineContentFixtures=$S\engine-content", "-LiberaReferenceFixtures=$S\samples", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph", "-LiberaVisualCheckFixtures=$S\visual-check", "-LiberaVisualCheckOutput=$O\visual",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""

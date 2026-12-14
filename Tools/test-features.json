@@ -3012,10 +3012,12 @@
         "Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaVisualScene.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs",
-        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs"
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp"
       ],
       "dependsOn": ["decal", "cpu-particles"],
       "tests": {
+        "unreal": ["Libera.Runtime.VisualDecalSoft"],
         "godot": ["visual_decal_soft_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"]
       }
