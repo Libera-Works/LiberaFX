@@ -10,6 +10,9 @@
 # <Output>/bin), which starts Unity itself; LIBERAFX_UNITY_EDITOR names the Unity executable for it.
 # Exit code 0 when every run passed. Drawing verifications get -enable-builtin-rp-fallback on Unity 7000+,
 # where the built-in pipeline is off by default.
+# -Workers N (default 3, or $env:LIBERAFX_UNITY_WORKERS) splits the selected entries into N shards that run at the same time, each in its own copy
+# of the staged project (one project can be open in only one Unity): an entry stays with the one it runs "after",
+# and every driver entry goes to one shard. -Workers 1 runs them one by one in the staged project.
 param(
     [Parameter(Mandatory)][string] $UnityExe,
     [Parameter(Mandatory)][string] $UnityProject,
@@ -17,6 +20,7 @@ param(
     [Parameter(Mandatory)][string] $Output,
     [string[]] $Methods = @('all'),
     [string] $TestBin = '',
+    [ValidateRange(1, 8)] [int] $Workers = $(if ($env:LIBERAFX_UNITY_WORKERS) { [int]$env:LIBERAFX_UNITY_WORKERS } else { 3 }),
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
@@ -88,6 +92,84 @@ function Get-TestBinary {
         $script:testBinary = $exe
     }
     $script:testBinary
+}
+
+# Durations of earlier runs on this machine balance the shards: $env:LIBERAFX_TEST_TIMINGS, else
+# G:\libera_agent_test_work_space\.timings (else <temp>\liberafx-timings), file unity-verifications.json.
+$timingFolder = if ($env:LIBERAFX_TEST_TIMINGS) { $env:LIBERAFX_TEST_TIMINGS }
+    elseif (Test-Path -LiteralPath 'G:\libera_agent_test_work_space') { 'G:\libera_agent_test_work_space\.timings' }
+    else { Join-Path ([IO.Path]::GetTempPath()) 'liberafx-timings' }
+$timingFile = Join-Path $timingFolder 'unity-verifications.json'
+$knownSeconds = @{}
+if (Test-Path -LiteralPath $timingFile) {
+    try { foreach ($p in (Get-Content -LiteralPath $timingFile -Raw | ConvertFrom-Json).PSObject.Properties) { $knownSeconds[$p.Name] = [double]$p.Value } } catch { }
+}
+
+function Write-Summary($Results, [switch] $Record) {
+    $Results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
+    [IO.File]::WriteAllText((Join-Path $Output 'results.json'), (@($Results) | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
+    if ($Record) {
+        foreach ($r in @($Results | Where-Object { $_.Result -eq 'PASS' -and $_.Seconds })) { $knownSeconds[$r.Method] = [double]$r.Seconds }
+        [IO.Directory]::CreateDirectory($timingFolder) | Out-Null
+        $sorted = [ordered]@{}; foreach ($k in ($knownSeconds.Keys | Sort-Object)) { $sorted[$k] = $knownSeconds[$k] }
+        try { [IO.File]::WriteAllText($timingFile, ($sorted | ConvertTo-Json), [Text.UTF8Encoding]::new($false)) } catch { }
+    }
+    $failed = @($Results | Where-Object Result -eq 'FAIL')
+    Write-Host ("Unity verifications: {0} passed, {1} failed, {2} skipped" -f @($Results | Where-Object Result -eq 'PASS').Count, $failed.Count, @($Results | Where-Object Result -eq 'SKIP').Count)
+    if ($failed.Count) { exit 1 }
+    exit 0
+}
+
+# --- Shards: several Unity processes at once, each in its own project copy ------------------------------
+$groups = [Collections.Generic.List[object]]::new()
+$driverGroup = [Collections.Generic.List[string]]::new()
+foreach ($method in $wanted) {
+    $entry = $manifest.verifications.$method
+    if ($entry.driver) { $driverGroup.Add($method); continue }
+    if ($entry.after) {
+        $owner = $groups | Where-Object { $_ -contains $entry.after } | Select-Object -First 1
+        if ($owner) { $owner.Add($method); continue }
+    }
+    $group = [Collections.Generic.List[string]]::new(); $group.Add($method); $groups.Add($group)
+}
+if ($driverGroup.Count) { $groups.Add($driverGroup) }
+$shardCount = [Math]::Min($Workers, $groups.Count)
+if ($shardCount -gt 1) {
+    # Heavier groups first (seconds from earlier runs, else 10), each to the lightest shard so far.
+    $weight = { param($g) ($g | ForEach-Object { if ($knownSeconds.ContainsKey($_)) { $knownSeconds[$_] } else { 10 } } | Measure-Object -Sum).Sum }
+    $shards = @(1..$shardCount | ForEach-Object { [pscustomobject]@{ Methods = [Collections.Generic.List[string]]::new(); Weight = 0 } })
+    foreach ($group in @($groups | Sort-Object { - (& $weight $_) })) {
+        $target = $shards | Sort-Object Weight | Select-Object -First 1
+        $target.Methods.AddRange([string[]]$group); $target.Weight += (& $weight $group)
+    }
+    $children = for ($i = 0; $i -lt $shardCount; $i++) {
+        $shardOutput = Join-Path $Output "worker-$i"
+        $shardProject = $UnityProject
+        if ($i -gt 0) {
+            $shardProject = Join-Path $Output "worker-$i-project"
+            if (Test-Path -LiteralPath $shardProject) { Remove-Item -LiteralPath $shardProject -Recurse -Force }
+            foreach ($folder in @('Assets', 'Packages', 'ProjectSettings', 'Library')) {
+                $source = Join-Path $UnityProject $folder
+                if (Test-Path -LiteralPath $source) { robocopy $source (Join-Path $shardProject $folder) /E /NFL /NDL /NJH /NJS /NP | Out-Null }
+            }
+        }
+        $env:LIBERAFX_UNITY_SHARD = "$i"
+        $arguments = @('-NoProfile', '-File', $PSCommandPath, '-UnityExe', $UnityExe, '-UnityProject', $shardProject, '-Fixtures', $Fixtures,
+            '-Output', $shardOutput, '-Methods', ($shards[$i].Methods -join ','), '-Workers', '1', '-Repo', $Repo)
+        if ($TestBin) { $arguments += @('-TestBin', $TestBin) }
+        Write-Host "Shard $i`: $($shards[$i].Methods.Count) verifications in $shardProject (log $shardOutput.log)"
+        Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $arguments -PassThru -NoNewWindow `
+            -RedirectStandardOutput "$shardOutput.log" -RedirectStandardError "$shardOutput.err.log"
+    }
+    $merged = [Collections.Generic.List[object]]::new()
+    for ($i = 0; $i -lt $shardCount; $i++) {
+        $children[$i].WaitForExit()
+        $file = Join-Path $Output "worker-$i/results.json"
+        if (Test-Path -LiteralPath $file) { foreach ($r in @(Get-Content -LiteralPath $file -Raw | ConvertFrom-Json)) { $merged.Add($r) } }
+        else { $merged.Add([pscustomobject]@{ Method = "shard $i"; Result = 'FAIL'; Seconds = 0; Detail = "no results; see $(Join-Path $Output "worker-$i.log")" }) }
+        Get-Content -LiteralPath (Join-Path $Output "worker-$i.log") -ErrorAction SilentlyContinue | Where-Object { $_ -match '^(PASS|FAIL|SKIP) ' -or $_ -match '^\s{5}' } | Write-Host
+    }
+    Write-Summary $merged -Record
 }
 
 $results = [Collections.Generic.List[object]]::new()
@@ -177,8 +259,4 @@ foreach ($method in $wanted) {
     }
 }
 
-$results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
-$failed = @($results | Where-Object Result -eq 'FAIL')
-Write-Host ("Unity verifications: {0} passed, {1} failed, {2} skipped" -f @($results | Where-Object Result -eq 'PASS').Count, $failed.Count, @($results | Where-Object Result -eq 'SKIP').Count)
-if ($failed.Count) { exit 1 }
-exit 0
+Write-Summary $results -Record:($Workers -gt 1 -or -not $env:LIBERAFX_UNITY_SHARD)
