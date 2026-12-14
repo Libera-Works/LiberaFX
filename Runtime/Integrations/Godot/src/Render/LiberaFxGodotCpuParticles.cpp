@@ -178,6 +178,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         const auto drawLinear = effectDraw.basis;
         const auto drawLinearInvertible = std::abs(drawLinear.determinant()) > 1e-12;
         const auto drawLinearInverse = drawLinearInvertible ? drawLinear.inverse() : godot::Basis{};
+        // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, so camera
+        // distances, velocities and world-space sizes do not change with the owner's scale. Its outputs are taken back
+        // into the draw space the instance places. A singular Draw Matrix evaluates in draw space instead.
+        const auto evalDraw = drawLinearInvertible ? effectDraw : godot::Transform3D{};
+        const auto evalInverse = evalDraw.affine_inverse();
         // Draw order (sort-order.md): the instance sits at the sort anchor; particle positions shift into it.
         auto drawTransform = godot::Transform3D{};
         auto placement = draw_order::Placement{};
@@ -368,8 +373,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         {
             // #144 stage 5: through the placement (draw = instance x shift, instance at the sort anchor), so a far
             // effect's camera is taken relative to the anchor, not from world coordinates a million units out.
-            const auto local = godot::Transform3D(godot::Basis(), -placement.shift) *
-                (placement.instance.affine_inverse() * camera->get_global_transform());
+            const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
+                (placement.instance.affine_inverse() * camera->get_global_transform()));
             // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
             hostProjection(camera, projection);
             projection = scaledProjection(projection, local.basis.get_column(1).length());
@@ -378,9 +383,14 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             for (auto column = 0; column < 4; ++column)
                 for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
         }
-        static constexpr double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+        for (auto row = 0; row < 3; ++row)
+        {
+            for (auto column = 0; column < 3; ++column) context[row * 4 + column] = evalDraw.basis.get_column(column)[row];
+            context[row * 4 + 3] = evalDraw.origin[row];
+        }
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
-        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(identity, draw.drawScale);
+        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
         // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
@@ -412,7 +422,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             }
         }
         const auto& slots = draw.renderSlots;
-        // A model's host axes in effect directions (the inverse direction basis), one row per host axis.
+        // A model's host axes in effect space (the inverse basis, units included: the mesh is in host units like an
+        // engine mesh, and the instance adds the units back), one row per host axis (#162).
         auto modelBasis = std::array<std::array<double, 3>, 3>{};
         if (draw.model)
         {
@@ -420,7 +431,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             {
                 double unit[3]{};
                 unit[axis] = 1;
-                if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Direction, false, unit, 3,
+                if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Vector, false, unit, 3,
                         modelBasis[axis].data()) != Result::Ok)
                 {
                     return Result::InvalidArgument;
@@ -439,13 +450,20 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     return Result::InvalidBinary;
                 }
                 const auto* row = renderable.renderOutputs.data() + particleIndex * stride;
-                const auto vector = [row](std::uint32_t slot) { return godot::Vector3(row[slot], row[slot + 1], row[slot + 2]); };
+                // Effect-world outputs back in the instance's draw space: points through the inverse Draw Matrix,
+                // axes through its linear part.
+                const auto vector = [row, &evalInverse](std::uint32_t slot) {
+                    return evalInverse.basis.xform(godot::Vector3(row[slot], row[slot + 1], row[slot + 2]));
+                };
+                const auto point = [row, &evalInverse](std::uint32_t slot) {
+                    return evalInverse.xform(godot::Vector3(row[slot], row[slot + 1], row[slot + 2]));
+                };
                 if (draw.model)
                 {
                     // Lanes 12-15 are the instance custom data (INSTANCE_CUSTOM): the Render Graph color.
                     // The effect-world model M (columns: the Render Graph's axes times its scale) times the
                     // inverse direction basis, so the host mesh's own axes follow the effect axes.
-                    const auto scale = vector(slots[4]);
+                    const auto scale = godot::Vector3(row[slots[4]], row[slots[4] + 1], row[slots[4] + 2]); // unitless
                     const godot::Vector3 effectAxes[] = {vector(slots[1]) * scale.x, vector(slots[2]) * scale.y, vector(slots[3]) * scale.z};
                     const auto column = [&](std::size_t host) {
                         return effectAxes[0] * modelBasis[host][0] + effectAxes[1] * modelBasis[host][1] + effectAxes[2] * modelBasis[host][2];
@@ -453,7 +471,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     const auto axisX = column(0), axisY = column(1), axisZ = column(2);
                     // A procedural mesh is placed around its pivot, as the procedural model draw places it.
                     const auto& pivot = renderable.modelPivot;
-                    const auto origin = vector(slots[0]) + placement.shift - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
+                    const auto origin = point(slots[0]) + placement.shift - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
                     // A mirrored placement goes to the mirrored MultiMesh as kMirror * placement (x row negated).
                     const auto mirrored = axisX.dot(axisY.cross(axisZ)) < 0;
                     const auto flip = mirrored ? -1.0 : 1.0;
@@ -493,7 +511,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 const auto right = unsized(vector(slots[1])), up = unsized(vector(slots[2]));
                 const auto sx = row[slots[3]], sy = row[slots[3] + 1];
                 auto axisX = right * sx, axisY = up * sy;
-                auto origin = vector(slots[0]) + placement.shift;
+                auto origin = point(slots[0]) + placement.shift;
                 auto *data = buffer + (part * sourceCount + particleIndex) * instanceStride;
                 const auto& particle = renderable.renderParticles[particleIndex];
                 auto sprite = ParticleSpriteSample{};

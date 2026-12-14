@@ -117,6 +117,12 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     renderable.placed = placement.instance;
     renderable.sortShift = placement.shift;
     renderable.hasPlaced = true;
+    // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, so a decal's
+    // size is metres in the world whatever the owner's scale; each box is then taken back into the instance's draw space.
+    // A singular Draw Matrix evaluates in draw space instead.
+    const auto drawInvertible = std::abs(effectDraw.basis.determinant()) > 1e-12;
+    const auto evalDraw = drawInvertible ? effectDraw : godot::Transform3D{};
+    const auto evalInverse = evalDraw.affine_inverse();
     auto count = std::size_t{};
     auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
     if (result != Result::Ok) return result;
@@ -143,8 +149,8 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         auto* viewport = node.get_viewport();
         if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
         {
-            const auto local = godot::Transform3D(godot::Basis(), -placement.shift) *
-                (placement.instance.affine_inverse() * camera->get_global_transform());
+            const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
+                (placement.instance.affine_inverse() * camera->get_global_transform()));
             hostProjection(camera, projection);
             projection = scaledProjection(projection, local.basis.get_column(1).length());
             const godot::Vector3 columns[] = {local.basis.get_column(0).normalized(), local.basis.get_column(1).normalized(),
@@ -152,9 +158,14 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
             for (auto column = 0; column < 4; ++column)
                 for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
         }
-        static constexpr double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+        for (auto row = 0; row < 3; ++row)
+        {
+            for (auto column = 0; column < 3; ++column) context[row * 4 + column] = evalDraw.basis.get_column(column)[row];
+            context[row * 4 + 3] = evalDraw.origin[row];
+        }
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
-        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(identity, 1);
+        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, 1);
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
@@ -189,8 +200,9 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         const auto axis = [&](std::size_t slot, std::size_t lane) {
             return godot::Vector3(row[slots[slot]], row[slots[slot] + 1], row[slots[slot] + 2]) * row[slots[4] + lane];
         };
-        const auto basis = godot::Basis(axis(1, 0), axis(2, 1), axis(3, 2)); // columns: the box's axes
-        const auto center = godot::Vector3(row[slots[0]], row[slots[0] + 1], row[slots[0] + 2]) + placement.shift;
+        // columns: the box's axes; effect world back in the draw space
+        const auto basis = evalInverse.basis * godot::Basis(axis(1, 0), axis(2, 1), axis(3, 2));
+        const auto center = evalInverse.xform(godot::Vector3(row[slots[0]], row[slots[0] + 1], row[slots[0] + 2])) + placement.shift;
         const auto color = godot::Color(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]);
         const auto determinant = basis.determinant();
         if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12 || !center.is_finite()) continue;

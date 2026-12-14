@@ -275,9 +275,9 @@ void RibbonRenderer::setShaderParameter(const godot::StringName& name, const god
     }
 }
 
-void RibbonRenderer::setSort(const draw_order::Key& key)
+void RibbonRenderer::setSort(const draw_order::Key& key, double unitsPerMetre)
 {
-    draw_order::applyInstance(instance_.get(), key);
+    draw_order::applyInstance(instance_.get(), key, unitsPerMetre);
     draw_order::prioritize(material_, key);
     hostMaterial_ = draw_order::prioritized(hostMaterial_, key);
 }

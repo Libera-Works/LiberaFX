@@ -67,8 +67,8 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
 auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement;
 
 // The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
-void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre = 1.0);
-void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre = 1.0);
+void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre);
+void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre);
 
 // Global Order on a material this renderer owns (changed in place). Nothing changes for Global Order 0, so
 // materials keep their authored priority by default.

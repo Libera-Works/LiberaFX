@@ -147,9 +147,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
-    const auto ownerScale = drawWorld.GetScaledAxis(EAxis::X).Size();
+    // #162 one rule in every engine (Unity, Godot, GPU): Render Particle Size carries the renderer's Draw scale only,
+    // never the owner's or the Draw Matrix's scale.
     auto& evaluator = *batch.ModelEvaluator;
-    if (evaluator.setContext(context, ownerScale / basis.unitsPerMetre) != liberafx::Result::Ok)
+    if (evaluator.setContext(context, static_cast<double>(system.DrawScale)) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU model Draw Matrix."));
     // The Render View: the camera of the scope's Render View, the same one sprites and metaballs use (#128).
     auto view = std::array<double, 16>{};

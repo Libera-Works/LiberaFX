@@ -21,15 +21,20 @@ namespace LiberaFx.Unity
         internal readonly LiberaFxProceduralDefinition definition;
 
         internal static LiberaFxProceduralResource Acquire(LiberaFxProceduralDescription description, LiberaFxProceduralDefinition definition,
-            Dictionary<string, LiberaFxProceduralResource> resources, LiberaFxRenderStatisticsCounter statistics)
+            Dictionary<string, LiberaFxProceduralResource> resources, LiberaFxRenderStatisticsCounter statistics,
+            CoordinateBasis? basis = null)
         {
-            var key = definition.identity;
+            // #162: a model's vertices are converted into the scope's host basis, so the basis is part of its key.
+            var hostBasis = basis ?? CoordinateBasis.Unity;
+            var key = definition.identity == null ? null : definition.kind != "ProceduralModel" ? definition.identity
+                : definition.identity + "|" + hostBasis.axisX + "," + hostBasis.axisY + "," + hostBasis.axisZ + "," +
+                  hostBasis.unitsPerMetre.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             if (key != null && cache.TryGetValue(key, out var weak) && weak.TryGetTarget(out var shared) && !shared.disposed)
             {
                 ++shared.leases;
                 return shared;
             }
-            var resource = new LiberaFxProceduralResource(description, definition, statistics);
+            var resource = new LiberaFxProceduralResource(description, definition, statistics, hostBasis);
             try { resource.Connect(resources); }
             catch { resource.Dispose(); throw; }
             resource.sharedKey = key;
@@ -58,6 +63,9 @@ namespace LiberaFx.Unity
             public Vector2 uv, uv2;
         }
         private uint[] indices;
+        // #162: the host basis the model's vertices, pivot and bounds are converted with; a mirroring basis flips the winding.
+        private readonly Matrix4x4 hostLinear = Matrix4x4.identity;
+        private readonly bool mirrors;
         private ulong vertexRevision, indexRevision;
         private ComputeShader compute;
         private ComputeBuffer operationBuffer;
@@ -71,9 +79,12 @@ namespace LiberaFx.Unity
         private bool connected;
 
         internal LiberaFxProceduralResource(LiberaFxProceduralDescription description, LiberaFxProceduralDefinition definition,
-            LiberaFxRenderStatisticsCounter statistics = null)
+            LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? basis = null)
         {
             this.statistics = statistics;
+            // #162: effect space (metres, Y up) to the host basis (axes and units per metre), like Unreal and Godot.
+            hostLinear = (basis ?? CoordinateBasis.Unity).EffectToHostMatrix();
+            mirrors = hostLinear.determinant < 0;
             this.definition = definition;
             model = definition.kind == "ProceduralModel";
             LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_create(description.Handle, definition.index,
@@ -209,7 +220,10 @@ namespace LiberaFx.Unity
                 for (var i = 0; i < uploadVertices.Length; ++i)
                 {
                     var v = vertices[i];
-                    uploadVertices[i] = new UploadVertex { position = v.position, normal = v.normal, tangent = v.tangent,
+                    var tangent = hostLinear.MultiplyVector(new Vector3(v.tangent.x, v.tangent.y, v.tangent.z)).normalized;
+                    uploadVertices[i] = new UploadVertex { position = hostLinear.MultiplyPoint3x4(v.position),
+                        normal = hostLinear.MultiplyVector(v.normal).normalized,
+                        tangent = new Vector4(tangent.x, tangent.y, tangent.z, mirrors ? -v.tangent.w : v.tangent.w),
                         color = v.color, uv = v.uv, uv2 = v.uv2 };
                 }
                 mesh.SetVertexBufferData(uploadVertices, 0, 0, uploadVertices.Length, 0, flags); vertexRevision = view.vertexRevision;
@@ -218,13 +232,15 @@ namespace LiberaFx.Unity
             if (indexRevision != view.indexRevision)
             {
                 var source = (uint*)view.indices;
-                for (var i = 0; i < indices.Length; ++i) indices[i] = source[i];
+                for (var i = 0; i < indices.Length; ++i) indices[i] = source[mirrors && i % 3 != 0 ? i + (i % 3 == 1 ? 1 : -1) : i];
                 mesh.SetIndexBufferData(indices, 0, 0, indices.Length, flags); indexRevision = view.indexRevision;
                 mesh.subMeshCount = 1;
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, indices.Length, MeshTopology.Triangles), flags);
             }
-            mesh.bounds = new Bounds((view.boundsMin + view.boundsMax) * .5f, view.boundsMax - view.boundsMin);
-            pivot = view.pivot; ++revision;
+            var bounds = new Bounds(hostLinear.MultiplyPoint3x4(view.boundsMin), Vector3.zero);
+            bounds.Encapsulate(hostLinear.MultiplyPoint3x4(view.boundsMax));
+            mesh.bounds = bounds;
+            pivot = hostLinear.MultiplyPoint3x4(view.pivot); ++revision;
         }
         public void Dispose()
         {

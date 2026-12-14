@@ -16,8 +16,8 @@ public:
     ProceduralPackageRenderer();
     ~ProceduralPackageRenderer();
     auto prepare(const SpawnablePackage& package) -> Result;
-    // `axes` is the player's coordinate basis: Procedural Models are converted into it (#162).
-    auto attach(godot::Node3D& owner, const std::array<int, 3>& axes) -> Result;
+    // `basis` is the player's coordinate basis: Procedural Models are converted into it, axes and units (#162).
+    auto attach(godot::Node3D& owner, const CoordinateBasis& basis) -> Result;
     auto handleEvent(const SpawnableHostEvent& event) -> Result;
     auto update(SpawnableHost& host, double time) -> Result;
     auto hasResources() const -> bool;

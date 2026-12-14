@@ -151,13 +151,22 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         return placed;
     const auto determinant = drawTransform.basis.determinant();
     if (!std::isfinite(determinant) || determinant == 0) return Result::InvalidArgument;
+    // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, and the surface
+    // is built there, so radii, the voxel size and camera distances are metres whatever the owner's scale. The instance
+    // carries only the basis and the Draw Matrix's position (the sort anchor); the surface is relative to that position.
+    const auto drawOffset = effectDraw.origin;
+    auto surfaceTransform = godot::Transform3D{};
+    auto surfacePlacement = draw_order::Placement{};
+    if (const auto placed = placeEffectDraw(host.coordinateBasis(), godot::Transform3D(godot::Basis(), drawOffset), surfaceTransform,
+            surfacePlacement); placed != Result::Ok)
+        return placed;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
-    server->instance_set_transform(renderable.instance.get(), placement.instance);
+    server->instance_set_transform(renderable.instance.get(), surfacePlacement.instance);
     draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
-    renderable.drawWorld = drawTransform;
+    renderable.drawWorld = surfaceTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
-    renderable.placed = placement.instance;
-    renderable.sortShift = placement.shift;
+    renderable.placed = surfacePlacement.instance;
+    renderable.sortShift = surfacePlacement.shift;
     renderable.hasPlaced = true;
     // A Procedural Material blends and culls as it says, once its scope exists; its program binds each frame.
     const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
@@ -203,8 +212,8 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr)) // #128
         {
             // #144 stage 5: through the placement (instance at the sort anchor), not world coordinates far out.
-            const auto local = godot::Transform3D(godot::Basis(), -placement.shift) *
-                (placement.instance.affine_inverse() * camera->get_global_transform());
+            const auto local = godot::Transform3D(godot::Basis(), drawOffset - surfacePlacement.shift) *
+                (surfacePlacement.instance.affine_inverse() * camera->get_global_transform());
             // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
             hostProjection(camera, projection);
             projection = scaledProjection(projection, local.basis.get_column(1).length());
@@ -213,9 +222,14 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
             for (auto column = 0; column < 4; ++column)
                 for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
         }
-        static constexpr double identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+        for (auto row = 0; row < 3; ++row)
+        {
+            for (auto column = 0; column < 3; ++column) context[row * 4 + column] = effectDraw.basis.get_column(column)[row];
+            context[row * 4 + 3] = effectDraw.origin[row];
+        }
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
-        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(identity, draw.drawScale);
+        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
         // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
@@ -227,7 +241,8 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         {
             const auto* row = renderable.renderOutputs.data() + index * stride;
             auto sphere = liberafx::metaball::Sphere{};
-            for (auto lane = 0u; lane < 3; ++lane) sphere.position[lane] = static_cast<float>(row[slots[0] + lane]);
+            // Effect world, relative to the Draw Matrix's position (the instance's frame).
+            for (auto lane = 0u; lane < 3; ++lane) sphere.position[lane] = static_cast<float>(row[slots[0] + lane] - drawOffset[lane]);
             sphere.radius = static_cast<float>(row[slots[1]]);
             sphere.weight = static_cast<float>(row[slots[2]]);
             for (auto lane = 0u; lane < 4; ++lane) sphere.color[lane] = static_cast<float>(row[slots[3] + lane]);
@@ -256,7 +271,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     for (auto index = std::int64_t{}; index < vertexCount; ++index)
     {
         const auto& vertex = mesh.vertices[static_cast<std::size_t>(index)];
-        positions.set(index, godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + placement.shift);
+        positions.set(index, godot::Vector3(vertex.position[0], vertex.position[1], vertex.position[2]) + surfacePlacement.shift);
         normals.set(index, godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]));
         uvs.set(index, godot::Vector2(vertex.uv[0], vertex.uv[1]));
         colors.set(index, godot::Color(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]));
@@ -285,7 +300,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     auto box = renderable.metaballMesh->get_aabb();
     if (renderable.bounds.present)
     {
-        if (!bounds::resolve(renderable.bounds, owner_, placement.instance, box, box)) return Result::NonFinite;
+        if (!bounds::resolve(renderable.bounds, owner_, surfacePlacement.instance, box, box)) return Result::NonFinite;
         renderable.metaballMesh->set_custom_aabb(box);
         renderable.cullBox = box;
     }

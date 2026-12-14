@@ -213,6 +213,11 @@ public:
                 return code(result);
             }
             auto& package = candidate->package->runtime().package();
+            // #162: the debug playback uses Godot's axes and units like LiberaEffectPlayer (Core's default is Unity's).
+            result = candidate->package->runtime().setCoordinateBasis(CoordinateBasis::godot());
+            if (result != Result::Ok) {
+                return code(result);
+            }
             result = PackageGpuRenderer::create(package, textureBindings_,
                 candidate->gpu, gpuError_,
                 [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) {
@@ -227,7 +232,7 @@ public:
                     textureBindings_, materialBindings_, candidate->renderer);
             }
             if (result == Result::Ok) {
-                result = candidate->renderer->attach(*this);
+                result = candidate->renderer->attach(*this, CoordinateBasis::godot());
             }
             if (result == Result::Ok && candidate->gpu) {
                 result = candidate->gpu->attach(*this, gpuError_);

@@ -5,11 +5,15 @@
 //   the same place giving the same influence and a force that converts with the basis;
 // - spatial Game I/O (setGameSpatialProperty) taking host values to the same effect values;
 // - draw placement: one sort stack position is 1 mm in host units and bounds padding is metres in the world, not
-//   scaled by the owner.
+//   scaled by the owner;
+// - host frame values: one sprite Render Graph seen by the same camera given in each engine's units gives host
+//   positions, directions and sizes that differ only by the basis (x100 and the axes for Unreal), and a camera in host
+//   units reaches the graph as the same effect-space view (projection lengths divided by the units).
 #include "TestCheck.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/host/LbDrawPlacement.h"
 #include <array>
@@ -206,6 +210,90 @@ void placement()
         LIBERAFX_CHECK(std::fabs((out.max[0] - measured.max[0]) * scale - 50) < 1e-9);
     }
 }
+
+// The same sprite seen by the same camera, given to each engine in its own units: the Render Graph sees one effect view,
+// and its host outputs differ only by the basis (positions and sizes x unitsPerMetre, directions turned only).
+void hostFrame(const std::string &root)
+{
+    auto program = std::shared_ptr<const RenderGraphProgram>{};
+    const auto bytes = read(root + "/render-graph/SpriteBillboard.lfrg");
+    LIBERAFX_CHECK(RenderGraphProgram::load(bytes.data(), bytes.size(), program) == Result::Ok && program);
+    const auto slot = [&](const char *id) {
+        const auto index = program->find(id);
+        LIBERAFX_CHECK(index >= 0);
+        return program->output(static_cast<std::size_t>(index))->offset;
+    };
+    const auto position = slot("position"), right = slot("right"), up = slot("up"), size = slot("size");
+    // Effect space: a camera at (0, 1.5, -6) m looking down +Z, a 4 m high orthographic view with a 0.25 m near plane.
+    const auto effectCamera = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 1.5, 0, 0, 1, -6, 0, 0, 0, 1};
+    const double effectLens[4]{1, 4, 1.5, 0.25};
+    auto particle = RenderParticle{};
+    particle.position[0] = 1;
+    particle.position[1] = 2;
+    particle.position[2] = 3;
+    particle.size[0] = 0.5;
+    particle.size[1] = 0.25;
+    // A Draw Matrix that moves 2 m along X and scales by 3: positions move, sprite sizes do not (Draw scale only).
+    const double draw[16]{3, 0, 0, 2, 0, 3, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1};
+    struct Frame final
+    {
+        std::vector<double> effect, host;
+    };
+    const auto frame = [&](const CoordinateBasis &basis) {
+        // The camera as the engine gives it: each column in host axes, the position and the lens lengths in host units.
+        auto hostCamera = std::array<double, 16>{};
+        hostCamera[15] = 1;
+        for (auto column = 0; column < 4; ++column)
+        {
+            const auto value =
+                toHost(basis, column == 3 ? SpatialValueKind::Position : SpatialValueKind::Direction,
+                       {effectCamera[column], effectCamera[4 + column], effectCamera[8 + column]});
+            for (auto row = 0; row < 3; ++row) hostCamera[row * 4 + column] = value[row];
+        }
+        const double hostLens[4]{1, 4 * basis.unitsPerMetre, 1.5, 0.25 * basis.unitsPerMetre};
+        double view[16]{}, lens[4]{};
+        LIBERAFX_CHECK(renderViewFromHost(basis, hostCamera.data(), view) == Result::Ok);
+        LIBERAFX_CHECK(renderProjectionFromHost(basis, hostLens, lens) == Result::Ok);
+        for (auto index = 0; index < 16; ++index) LIBERAFX_CHECK(std::fabs(view[index] - effectCamera[index]) < 1e-9);
+        for (auto index = 0; index < 4; ++index) LIBERAFX_CHECK(std::fabs(lens[index] - effectLens[index]) < 1e-12);
+        auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+        LIBERAFX_CHECK(RenderGraphEvaluator::create(program, evaluator) == Result::Ok);
+        LIBERAFX_CHECK(evaluator->setView(view, lens) == Result::Ok && evaluator->setContext(draw, 1) == Result::Ok);
+        auto out = Frame{std::vector<double>(program->stride()), {}};
+        LIBERAFX_CHECK(evaluator->evaluate(&particle, 1, nullptr, 0, out.effect.data()) == Result::Ok);
+        out.host = out.effect;
+        LIBERAFX_CHECK(convertRenderOutputsToHost(*program, basis, out.host.data(), 1) == Result::Ok);
+        return out;
+    };
+    const auto unity = frame(kLbUnity), unreal = frame(kLbUnreal), godot = frame(CoordinateBasis::godot());
+    for (std::size_t index = 0; index < unity.effect.size(); ++index)
+        LIBERAFX_CHECK(std::fabs(unity.effect[index] - unreal.effect[index]) < 1e-6 &&
+                       std::fabs(unity.effect[index] - godot.effect[index]) < 1e-6);
+    // Effect world: the Draw Matrix moved the particle to (5, 6, 9) m and left its size at 0.5 x 0.25 m.
+    LIBERAFX_CHECK(std::fabs(unity.effect[position] - 5) < 1e-6 && std::fabs(unity.effect[position + 2] - 9) < 1e-6);
+    LIBERAFX_CHECK(std::fabs(unity.effect[size] - 0.5) < 1e-6 && std::fabs(unity.effect[size + 1] - 0.25) < 1e-6);
+    for (const auto *basis : {&kLbUnreal, &kLbUnity})
+    {
+        const auto &host = basis == &kLbUnreal ? unreal.host : unity.host;
+        const auto at = toHost(*basis, SpatialValueKind::Position,
+                               {unity.effect[position], unity.effect[position + 1], unity.effect[position + 2]});
+        const auto turned = toHost(*basis, SpatialValueKind::Direction,
+                                   {unity.effect[right], unity.effect[right + 1], unity.effect[right + 2]});
+        const auto lifted = toHost(*basis, SpatialValueKind::Direction,
+                                   {unity.effect[up], unity.effect[up + 1], unity.effect[up + 2]});
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            LIBERAFX_CHECK(std::fabs(host[position + axis] - at[axis]) < 1e-4);
+            LIBERAFX_CHECK(std::fabs(host[right + axis] - turned[axis]) < 1e-6);
+            LIBERAFX_CHECK(std::fabs(host[up + axis] - lifted[axis]) < 1e-6);
+        }
+        for (auto lane = 0; lane < 2; ++lane)
+            LIBERAFX_CHECK(std::fabs(host[size + lane] - unity.effect[size + lane] * basis->unitsPerMetre) < 1e-4);
+    }
+    // Unreal: effect Z (9 m) is Unreal X in cm, the 0.5 m sprite is 50 cm wide.
+    LIBERAFX_CHECK(std::fabs(unreal.host[position] - 900) < 1e-3 && std::fabs(unreal.host[size] - 50) < 1e-4);
+    std::printf("SpriteBillboard: host frame values under Unreal, Unity and Godot differ only by the basis\n");
+}
 } // namespace liberafx::units_basis_parity_tests
 
 int main(int argc, char **argv)
@@ -219,6 +307,7 @@ int main(int argc, char **argv)
     }
     liberafx::units_basis_parity_tests::ownerMatrix(argv[1], "batch/CpuFountain-100.lfxp");
     liberafx::units_basis_parity_tests::externalField(argv[1]);
+    liberafx::units_basis_parity_tests::hostFrame(argv[1]);
     std::puts("The same effect behaves the same under the Unreal (cm, Z up) and Unity (m, Y up) bases.");
     return 0;
 }

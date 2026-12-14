@@ -132,7 +132,8 @@ namespace LiberaFx.Unity
                 var procedural = prepared.procedural;
                 foreach (var resource in (procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>()).OrderBy(p => p.kind == "ProceduralModel" ? 0 : p.kind == "ProceduralTexture" ? 1 : 2))
                 {
-                    var producer = LiberaFxProceduralResource.Acquire(procedural, resource, scope.proceduralResources, statistics);
+                    var producer = LiberaFxProceduralResource.Acquire(procedural, resource, scope.proceduralResources, statistics,
+                        coordinateBasis);
                     scope.proceduralResources.Add(resource.nodeId, producer);
                 }
                 foreach (var producer in scope.proceduralResources.Values)

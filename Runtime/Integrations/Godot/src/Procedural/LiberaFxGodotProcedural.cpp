@@ -86,7 +86,7 @@ struct ProceduralPackageRenderer::Impl
     std::map<procedural_godot::Id, procedural_godot::Definition> templates;
     std::vector<std::unique_ptr<procedural_godot::Scope>> scopes;
     godot::Node3D* owner = nullptr;
-    std::array<int, 3> axes{1, 2, -3};
+    CoordinateBasis basis = CoordinateBasis::godot();
     godot::Ref<godot::ImageTexture> white;
     std::uint64_t retained = 0;
     auto create(const procedural_godot::Definition& definition, const procedural_godot::Id& container,
@@ -116,10 +116,14 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
                 continue;
             }
             static auto cache = procedural_adapter::StaticResourceCache<Resource>{};
-            // #162: a model's vertices are converted into the player's axes, so the axes are part of its key.
+            // #162: a model's vertices are converted into the player's basis, so the basis is part of its key.
             auto key = data.identity;
             if (!key.empty() && phase == 0)
-                for (const auto axis : axes) key.push_back(static_cast<std::uint8_t>(static_cast<std::int8_t>(axis)));
+            {
+                for (const auto axis : basis.axes) key.push_back(static_cast<std::uint8_t>(static_cast<std::int8_t>(axis)));
+                const auto* units = reinterpret_cast<const std::uint8_t*>(&basis.unitsPerMetre);
+                key.insert(key.end(), units, units + sizeof(basis.unitsPerMetre));
+            }
             if (auto shared = cache.find(key))
             {
                 scope->resources.emplace(id, std::move(shared));
@@ -138,7 +142,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             {
                 auto view = LiberaProceduralModelView{};
                 resource.mesh = std::make_unique<ProceduralMesh>();
-                if (resource.native->view(view) != LIBERA_OK || !resource.mesh->initialize(view, axes))
+                if (resource.native->view(view) != LIBERA_OK || !resource.mesh->initialize(view, basis))
                 {
                     return Result::InvalidBinary;
                 }
@@ -196,10 +200,10 @@ auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package) -> Resu
     }
     return Result::Ok;
 }
-auto ProceduralPackageRenderer::attach(Node3D& owner, const std::array<int, 3>& axes) -> Result
+auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& basis) -> Result
 {
     impl_->owner = &owner;
-    impl_->axes = axes;
+    impl_->basis = basis;
     auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8); image->fill(Color(1, 1, 1, 1));
     impl_->white = ImageTexture::create_from_image(image);
     return impl_->create(impl_->rootDefinition, {}, 0, 0);

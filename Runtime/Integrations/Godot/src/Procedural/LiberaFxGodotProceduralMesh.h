@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbProceduralModel.h"
 #include <array>
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -8,9 +9,9 @@ namespace liberafx::godot_adapter {
 class ProceduralMesh final
 {
 public:
-    // #162: the vertices are effect-space numbers; they are turned into the host's axes (the instance placement adds
-    // the units per metre), so the mesh's local axes are the host's like an engine mesh's.
-    auto initialize(const LiberaProceduralModelView& view, const std::array<int, 3>& axes) -> bool;
+    // #162: the vertices are effect-space metres; they are turned into the host's axes and units, so the mesh is in
+    // host units and axes like an engine mesh (the CPU and GPU model draws take both back to effect space).
+    auto initialize(const LiberaProceduralModelView& view, const CoordinateBasis& basis) -> bool;
     auto update(const LiberaProceduralModelView& view) -> bool;
     auto mesh() const -> godot::Ref<godot::ArrayMesh> { return mesh_; }
     auto pivot() const -> godot::Vector3 { return pivot_; }
@@ -21,11 +22,12 @@ private:
     std::uint32_t positionOffset_ = 0, normalOffset_ = 0, tangentOffset_ = 0, uvOffset_ = 0, uv2Offset_ = 0, colorOffset_ = 0;
     std::uint64_t vertexRevision_ = 0, indexRevision_ = 0;
     godot::Vector3 pivot_;
-    std::array<int, 3> axes_{1, 2, 3};
+    CoordinateBasis basis_{};
     // Godot is right-handed and the effect space left-handed: a basis that keeps the handedness mirrors the shape,
     // so the triangles are wound the other way and the tangent sign follows the basis determinant.
     bool flip_ = false;
     float tangentSign_ = 1;
     auto direction(const float* value) const -> godot::Vector3;
+    auto position(const float* value) const -> godot::Vector3;
 };
 }

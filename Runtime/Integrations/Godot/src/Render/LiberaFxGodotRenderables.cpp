@@ -80,7 +80,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
                 ? godot::String("Ribbon scope is unavailable.") : error);
             return Result::InvalidArgument;
         }
-        out.ribbon->setSort(draw.sort);
+        out.ribbon->setSort(draw.sort, coordinates_.unitsPerMetre);
         out.ribbon->setBounds(draw.bounds);
         if (draw.target.renderTexture)
         {

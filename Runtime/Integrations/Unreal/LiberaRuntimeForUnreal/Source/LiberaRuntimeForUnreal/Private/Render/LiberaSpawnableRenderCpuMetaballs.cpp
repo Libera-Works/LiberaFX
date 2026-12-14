@@ -116,14 +116,14 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
 
-    const auto basis = Owner.EffectCoordinateBasis();
     const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
-    const auto ownerScale = drawWorld.GetScaledAxis(EAxis::X).Size();
+    // #162 one rule in every engine (Unity, Godot, GPU): Render Particle Size carries the renderer's Draw scale only,
+    // never the owner's or the Draw Matrix's scale.
     auto& evaluator = *batch.ModelEvaluator;
-    if (evaluator.setContext(context, ownerScale / basis.unitsPerMetre) != liberafx::Result::Ok)
+    if (evaluator.setContext(context, static_cast<double>(system.DrawScale)) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU metaball Draw Matrix."));
 
     // The Render View: the effect's camera override, the player camera or the editor viewport.

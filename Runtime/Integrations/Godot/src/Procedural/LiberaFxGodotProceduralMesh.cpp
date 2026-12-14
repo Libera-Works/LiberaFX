@@ -16,13 +16,20 @@ auto ProceduralMesh::direction(const float* value) const -> Vector3
 {
     const double source[3] = {value[0], value[1], value[2]};
     double host[3] = {};
-    const auto basis = CoordinateBasis{axes_, 1};
-    if (convertCoordinates(basis, SpatialValueKind::Direction, true, source, 3, host) != Result::Ok) return Vector3{};
+    if (convertCoordinates(basis_, SpatialValueKind::Direction, true, source, 3, host) != Result::Ok) return Vector3{};
     return Vector3(host[0], host[1], host[2]);
 }
-auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const std::array<int, 3>& axes) -> bool
+auto ProceduralMesh::position(const float* value) const -> Vector3
 {
-    axes_ = axes;
+    const double source[3] = {value[0], value[1], value[2]};
+    double host[3] = {};
+    if (convertCoordinates(basis_, SpatialValueKind::Position, true, source, 3, host) != Result::Ok) return Vector3{};
+    return Vector3(host[0], host[1], host[2]);
+}
+auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const CoordinateBasis& basis) -> bool
+{
+    basis_ = basis;
+    const auto& axes = basis.axes;
     auto determinant = 1;
     for (auto i = 0; i < 3; ++i)
     {
@@ -42,7 +49,7 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const std
     for (auto i = 0u; i < vertexCount_; ++i)
     {
         const auto& v = view.vertices[i];
-        vertices.set(i, direction(v.position));
+        vertices.set(i, position(v.position));
         normals.set(i, direction(v.normal));
         const auto tangent = direction(v.tangent);
         for (auto c = 0u; c < 3; ++c)
@@ -111,8 +118,8 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         for (auto i = 0u; i < vertexCount_; ++i)
         {
             const auto& v = view.vertices[i];
-            const auto position = direction(v.position);
-            const float lanes[3] = {static_cast<float>(position.x), static_cast<float>(position.y), static_cast<float>(position.z)};
+            const auto at = position(v.position);
+            const float lanes[3] = {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)};
             std::memcpy(vertices + i * vertexStride_ + positionOffset_, lanes, 12);
             packOct(vertices + normalOffset_ + i * normalStride_, direction(v.normal).octahedron_encode());
             packOct(vertices + tangentOffset_ + i * normalStride_,
@@ -151,10 +158,10 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         indexRevision_ = view.indexRevision;
     }
     // The bounds corners turn with the axes (a negated axis swaps its minimum and maximum).
-    auto box = AABB(direction(view.boundsMin), Vector3{});
-    box.expand_to(direction(view.boundsMax));
+    auto box = AABB(position(view.boundsMin), Vector3{});
+    box.expand_to(position(view.boundsMax));
     mesh_->set_custom_aabb(box);
-    pivot_ = direction(view.pivot);
+    pivot_ = position(view.pivot);
     return true;
 }
 }

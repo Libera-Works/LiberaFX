@@ -122,6 +122,12 @@ namespace LiberaFx.Unity
             // Effect world is the host world under the coordinate basis, relative to O (#144 stage 5); an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
             var effectToWorld = host.EffectToHostMatrix();
+            // #162: the mesh is in host units and axes (engine meshes, and procedural meshes converted at upload), so it is
+            // taken back to effect space before the effect-space model matrix: EffectToHost x M x HostToEffect, like the GPU
+            // model and Unreal. Identity under the default Unity basis.
+            var hostLinear = effectToWorld;
+            hostLinear.SetColumn(3, new Vector4(0, 0, 0, 1));
+            var meshToEffect = hostLinear.inverse * pivot;
             var drawMatrix = definition.drawRows != null
                 ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
                 : Matrix4x4.identity;
@@ -165,7 +171,7 @@ namespace LiberaFx.Unity
                 if (index == 0)
                 {
                     firstLocal = local;
-                    worldMatrix = effectToWorld * local * pivot;
+                    worldMatrix = effectToWorld * local * meshToEffect;
                 }
                 var customData = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
                     ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
@@ -176,7 +182,7 @@ namespace LiberaFx.Unity
                     if (ownedMaterial) states[rank][slot].SetVector(ColorId, customData);
                     SetDrivenInputs(states[rank][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
-                    submissions[slot].SetMatrix(effectToWorld * local * pivot);
+                    submissions[slot].SetMatrix(effectToWorld * local * meshToEffect);
                     submissions[slot].effectToWorld = effectToWorld;
                     submissions[slot].enabled = true;
                     liveSubmissions.Add(submissions[slot]);

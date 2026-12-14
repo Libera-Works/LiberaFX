@@ -81,9 +81,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
-    const auto ownerScale = drawWorld.GetScaledAxis(EAxis::X).Size();
+    // #162 one rule in every engine (Unity, Godot, GPU): Render Particle Size carries the renderer's Draw scale only,
+    // never the owner's or the Draw Matrix's scale.
     auto& evaluator = *batch.ModelEvaluator;
-    if (evaluator.setContext(context, ownerScale / basis.unitsPerMetre) != liberafx::Result::Ok)
+    if (evaluator.setContext(context, 1.0) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU decal Draw Matrix."));
     auto view = std::array<double, 16>{};
     auto projection = std::array<double, 4>{};
@@ -126,7 +127,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
         for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
         box[15] = 1;
         double host[16];
-        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Transform, true, box, 16, host) != liberafx::Result::Ok)
+        // #162: the box's columns are lengths in metres (axes times size), so the basis multiplies from the left only
+        // (CanonicalDrawTransform); a conjugation would keep them as metre numbers and draw a 1 m decal 1 cm wide.
+        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, box, 16, host) !=
+            liberafx::Result::Ok)
             return Fail(TEXT("CPU decal transform is not finite."));
         const auto column = [&host](int32 c) { return FVector(host[c], host[4 + c], host[8 + c]); };
         const auto width = column(0), depth = column(1), length = column(2);

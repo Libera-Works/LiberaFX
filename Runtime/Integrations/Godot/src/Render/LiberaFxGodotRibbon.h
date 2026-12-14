@@ -46,7 +46,8 @@ public:
     void setShaderParameter(const godot::StringName& name, const godot::Variant& value);
     // Draw order (sort-order.md): the ribbon's place in the Draw Stack (once, before its first update), and the
     // sort anchor its next update draws from (geometry is placed relative to it).
-    void setSort(const draw_order::Key& key);
+    // unitsPerMetre: the host basis (#162), so one Draw Stack position is 1 mm in the host.
+    void setSort(const draw_order::Key& key, double unitsPerMetre);
     // Its RenderingServer instance (a Render Texture target puts it on the slot's layer, #132).
     auto renderingInstance() const -> godot::RID { return instance_.get(); }
     void setSortAnchor(const godot::Vector3& anchor) { sortAnchor_ = anchor; }
