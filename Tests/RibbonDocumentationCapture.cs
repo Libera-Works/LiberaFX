@@ -97,6 +97,17 @@ internal static class RibbonDocumentationCapture
             [.. inputs.Select((input, index) => new GraphConnectionSnapshot(input.Id, list.Id, $"position{index}")),
                 new GraphConnectionSnapshot(list.Id, draw.Id, TopologyLayer.DrawPort)]));
         var direct = graph.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind) with { Name = "Rope Draw", X = 820, Y = 160 };
+        // #181: as in the editor, the card comes with its Material input, so the Direct Draw shows the card's Material pin.
+        var directChild = direct.ChildGraph!;
+        var (materialInputs, materialWires) = RendererInputs.Create(directChild.Nodes.Single(node => node.Id == draw.Id));
+        direct = direct with
+        {
+            ChildGraph = directChild with
+            {
+                Nodes = [.. directChild.Nodes, .. materialInputs],
+                Connections = [.. directChild.Connections, .. materialWires]
+            }
+        };
         graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == direct.Id ? direct : node).ToArray() };
         GraphValidator.ValidateDocument(graph);
         _ = SpawnableGroupPackage.Compile(graph);
