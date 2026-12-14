@@ -31,10 +31,11 @@
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
     // Four rows per texture slot: 2D fields map effect space to uv (rows 0-1) with the texel size in
     // rows 2-3 .w; volumes map to the normalized domain (rows 0-2) with (W, H, D, cells) in row 3.
-    // 22 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
+    // 27 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
     // Discontinuity rows, per frame from the Effect Graph (render configuration gpuDiscontinuity):
     // 16 = (Happened, Kind, Distance, 0), 17 = (Offset, 0), 18-21 = the Delta Matrix rows. Engines always
-    // write them (zeros, identity delta, when unused).
+    // write them (zeros, identity delta, when unused). #182: rows 22-25 the Emitter Delta Matrix rows and 26 the
+    // (Delta Position, 0), computed by the host each step from the Emitter Matrix (LbGpuEmitterDelta.h).
     { "name": "FieldMappings", "kind": "buffer", "type": "float4" },
     { "name": "FlowMapSampler", "kind": "sampler" },
     { "name": "FlowMap0", "kind": "texture2D", "sampler": "FlowMapSampler" },

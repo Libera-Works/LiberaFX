@@ -56,7 +56,8 @@ public sealed class GpuParticleMcpTools
             "unconnected inputs auto-wire to an Owner Discontinuity node when read, connected ones (e.g. a far-jump gate) win. Effect-package playback only. " +
             "Update ages particles before the program, so spare this step's newborns with select(greaterthan(@Age, dt), 1.0, 0.0). " +
             "Kill: @Lifetime = lerp(@Lifetime, 0.0, discontinuity * older); relocate: transformPoint(discontinuityDeltaMatrix, @Position). " +
-            "There is no GPU Emitter Delta Matrix: wire the change you want (e.g. Camera Anchor of New x inverse of Camera Anchor of Previous) into Delta Matrix.",
+            "Spawn/Update also read emitterDeltaMatrix (Matrix) and emitterDeltaPosition (Float3): the Emitter Matrix change since the previous step, identity / zero on the first step, as the CPU Emitter Input. " +
+            "The Discontinuity Delta Matrix is what you wire (e.g. Camera Anchor of New x inverse of Camera Anchor of Previous).",
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",

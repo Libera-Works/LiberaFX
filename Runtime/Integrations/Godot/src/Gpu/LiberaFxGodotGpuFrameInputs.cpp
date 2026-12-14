@@ -1,5 +1,6 @@
 // Per-frame Effect Graph inputs of a GPU Particle, read on the main thread before the simulation is recorded:
-// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, FieldMappings rows 16-21), and the
+// burst triggers, the Emitter Matrix with its step delta (#182, FieldMappings rows 22-26), the Owner Discontinuity
+// rows (#128, FieldMappings rows 16-21), and the
 // Render Graph view rows of the current camera.
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotRenderViews.h"
@@ -55,6 +56,8 @@ auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Re
             }
         }
     }
+    // #182: the Emitter Delta Matrix / Position of this step (identity and zero on the first step).
+    emitter.emitterDelta.advance(emitter.emitterTransform.data());
     // #128 Owner Discontinuity: six FloatX4 rows, uploaded as they are (row 0 lane 3 and row 1 lane 3 unused).
     if (emitter.hasDiscontinuity) {
         for (auto row = 0u; row < 6u; ++row) {
@@ -79,6 +82,8 @@ auto writeEffectValues(Emitter& emitter) -> bool
     if (bytes.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return false;
     for (auto lane = 0u; lane < emitter.effectValueRows.size(); ++lane)
         putFloat(bytes.ptrw() + kLbDiscontinuityRow * 16u + lane * 4u, emitter.effectValueRows[lane]);
+    for (auto lane = 0u; lane < emitter.emitterDelta.rows.size(); ++lane)
+        putFloat(bytes.ptrw() + liberafx::gpu::kLbGpuEmitterDeltaRow * 16u + lane * 4u, emitter.emitterDelta.rows[lane]);
     return true;
 }
 

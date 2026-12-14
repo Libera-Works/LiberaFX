@@ -302,7 +302,7 @@ public static class ParticleAbi
         new ReadOnlyDictionary<string, GpuType>(new Dictionary<string, GpuType>
         { ["deltaTime"] = GpuType.Float, ["time"] = GpuType.Float, ["emitterPosition"] = GpuType.Float3,
             ["particleId"] = GpuType.Float,
-            ["emitterMatrix"] = GpuType.Matrix,
+            ["emitterMatrix"] = GpuType.Matrix, ["emitterDeltaMatrix"] = GpuType.Matrix,
             ["emitterDeltaPosition"] = GpuType.Float3,
             // #109: the live quality tier, 0 Low .. 4 Cinematic (High when the host provides none). Spawn and Update only.
             ["qualityTier"] = GpuType.Float,
@@ -321,6 +321,7 @@ public static class ParticleAbi
         new ReadOnlyDictionary<string, string[]>(new Dictionary<string, string[]>
         {
             ["emitterMatrix"] = ["emitterRow0", "emitterRow1", "emitterRow2", "emitterRow3"],
+            ["emitterDeltaMatrix"] = ["emitterDeltaRow0", "emitterDeltaRow1", "emitterDeltaRow2", "emitterDeltaRow3"],
             ["discontinuityDeltaMatrix"] = ["discontinuityDeltaRow0", "discontinuityDeltaRow1", "discontinuityDeltaRow2", "discontinuityDeltaRow3"]
         });
 

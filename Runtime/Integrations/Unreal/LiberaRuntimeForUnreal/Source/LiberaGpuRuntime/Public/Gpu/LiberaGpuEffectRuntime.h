@@ -38,7 +38,9 @@ struct FLiberaGpuEffectValues
 {
     static constexpr int32 RowCount = 6;
     static constexpr int32 FieldMappingsRow = 16; // liberafx::gpu::kLbGpuDiscontinuityRow (static_assert in LiberaGpuShaders.h)
-    static constexpr int32 FieldMappingsRowCount = FieldMappingsRow + RowCount;
+    // #182: then the five Emitter Delta rows (Delta Matrix rows, (Delta Position, 0)), computed by the runtime each step.
+    static constexpr int32 EmitterDeltaRowCount = 5;
+    static constexpr int32 FieldMappingsRowCount = FieldMappingsRow + RowCount + EmitterDeltaRowCount;
     FVector4f Rows[RowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(1, 0, 0, 0),
         FVector4f(0, 1, 0, 0), FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1)};
     bool operator==(const FLiberaGpuEffectValues& other) const
@@ -311,6 +313,9 @@ private:
     TArray<double> LastFieldPoints;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
+    // #182: the Emitter Matrix of the previous step, for the Emitter Delta Matrix (identity on the first step).
+    FMatrix44f PreviousEmitterTransform = FMatrix44f::Identity;
+    bool bHasPreviousEmitterTransform = false;
     FLiberaGpuEffectValues EffectValues;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
     // #140: the GPU Point Set sources of this runtime's scope (SetPointSetScope), passed to each step.

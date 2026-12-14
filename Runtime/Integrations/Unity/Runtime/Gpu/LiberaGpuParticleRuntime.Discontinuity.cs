@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         internal const int MaxTextureSlots = 4;
         // The first discontinuity row in _FieldMappings (LiberaGpuDiscontinuityRow() in GpuParticle.lsl): 4 rows per slot.
         internal const int DiscontinuityRow = MaxTextureSlots * 4;
-        internal const int FieldMappingRowCount = DiscontinuityRow + EffectValueRowCount;
+        internal const int FieldMappingRowCount = DiscontinuityRow + EffectValueRowCount + EmitterDeltaRowCount;
         static readonly Vector4[] DefaultEffectValues =
         {
             Vector4.zero, Vector4.zero,
@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
         {
             var rows = new Vector4[FieldMappingRowCount];
             Array.Copy(DefaultEffectValues, 0, rows, DiscontinuityRow, EffectValueRowCount);
+            Array.Copy(DefaultEmitterDelta, 0, rows, EmitterDeltaRow, EmitterDeltaRowCount); // #182
             return rows;
         }
 
@@ -55,6 +56,7 @@ namespace LiberaFx.Unity
         void ResetEffectValues()
         {
             Array.Copy(DefaultEffectValues, effectValueRows, EffectValueRowCount);
+            ResetEmitterDelta();
             effectValuesDirty = false;
         }
     }

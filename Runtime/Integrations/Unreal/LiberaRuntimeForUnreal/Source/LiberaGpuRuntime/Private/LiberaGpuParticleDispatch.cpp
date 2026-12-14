@@ -236,6 +236,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             // #128: the six Owner Discontinuity rows after the 4 x 4 texture-slot rows; the defaults when the effect provides none.
             for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
                 fieldMappings[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
+            for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row) // #182
+                fieldMappings[FLiberaGpuEffectValues::FieldMappingsRow + FLiberaGpuEffectValues::RowCount + row] = frame.EmitterDelta[row];
             parameters->LiberaGpuParticles = graph.CreateUAV(particles);
             parameters->LiberaGpuCustomData = graph.CreateUAV(customData);
             parameters->LiberaGpuRegisters = graph.CreateUAV(registers);

@@ -1,0 +1,97 @@
+using System;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    // #182 the GPU Emitter Delta Matrix (uniforms 7-10) and Emitter Delta Position (uniform 11): the change of the
+    // Emitter Matrix since the previous simulation step, as the CPU Emitter Input computes it. They reach Spawn and
+    // Update through _FieldMappings rows 22-26 (LiberaGpuEmitterDeltaRow() in GpuParticle.lsl), after the Owner
+    // Discontinuity rows. The C++ engines use Runtime/include/liberafx/gpu/LbGpuEmitterDelta.h, the same math.
+    public sealed partial class LiberaGpuParticleRuntime
+    {
+        internal const int EmitterDeltaRow = DiscontinuityRow + EffectValueRowCount;
+        internal const int EmitterDeltaRowCount = 5;
+        static readonly Vector4[] DefaultEmitterDelta =
+        {
+            new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1), Vector4.zero
+        };
+        readonly Vector4[] emitterDeltaRows = (Vector4[])DefaultEmitterDelta.Clone();
+
+        /// <summary>This step's delta rows: delta = current x previous^-1 and the translation change; identity and
+        /// zero on the first step after a (re)start or when the previous matrix cannot be inverted.</summary>
+        internal static void EmitterDelta(Matrix4x4 previous, bool hasPrevious, Matrix4x4 current, Vector4[] rows)
+        {
+            Array.Copy(DefaultEmitterDelta, rows, EmitterDeltaRowCount);
+            if (!hasPrevious) return;
+            if (InvertAffine(previous, out var inverse))
+            {
+                for (var r = 0; r < 4; ++r)
+                {
+                    var row = new Vector4();
+                    for (var c = 0; c < 4; ++c)
+                    {
+                        var sum = 0.0;
+                        for (var k = 0; k < 4; ++k) sum += (double)current[r, k] * inverse[k * 4 + c];
+                        row[c] = double.IsNaN(sum) || double.IsInfinity(sum) ? DefaultEmitterDelta[r][c] : (float)sum;
+                    }
+                    rows[r] = row;
+                }
+            }
+            rows[4] = new Vector4((float)((double)current.m03 - previous.m03), (float)((double)current.m13 - previous.m13),
+                (float)((double)current.m23 - previous.m23), 0);
+        }
+
+        static bool InvertAffine(Matrix4x4 m, out double[] inverse)
+        {
+            inverse = new double[16];
+            double A(int r, int c) => m[r, c];
+            var c00 = A(1, 1) * A(2, 2) - A(1, 2) * A(2, 1);
+            var c01 = A(1, 2) * A(2, 0) - A(1, 0) * A(2, 2);
+            var c02 = A(1, 0) * A(2, 1) - A(1, 1) * A(2, 0);
+            var det = A(0, 0) * c00 + A(0, 1) * c01 + A(0, 2) * c02;
+            var scale = 0.0;
+            for (var r = 0; r < 3; ++r)
+                for (var c = 0; c < 3; ++c) scale = Math.Max(scale, Math.Abs(A(r, c)));
+            if (double.IsNaN(det) || double.IsInfinity(det) || scale == 0 || Math.Abs(det) <= 1e-12 * scale * scale * scale) return false;
+            var inv = 1.0 / det;
+            var linear = new[]
+            {
+                c00 * inv, (A(0, 2) * A(2, 1) - A(0, 1) * A(2, 2)) * inv, (A(0, 1) * A(1, 2) - A(0, 2) * A(1, 1)) * inv,
+                c01 * inv, (A(0, 0) * A(2, 2) - A(0, 2) * A(2, 0)) * inv, (A(0, 2) * A(1, 0) - A(0, 0) * A(1, 2)) * inv,
+                c02 * inv, (A(0, 1) * A(2, 0) - A(0, 0) * A(2, 1)) * inv, (A(0, 0) * A(1, 1) - A(0, 1) * A(1, 0)) * inv
+            };
+            for (var r = 0; r < 3; ++r)
+            {
+                var translated = 0.0;
+                for (var c = 0; c < 3; ++c)
+                {
+                    inverse[r * 4 + c] = linear[r * 3 + c];
+                    translated -= linear[r * 3 + c] * A(c, 3);
+                }
+                inverse[r * 4 + 3] = translated;
+            }
+            inverse[15] = 1;
+            return true;
+        }
+
+        // Advances the delta rows to emitterTransform before a simulation step (StepInternal).
+        void AdvanceEmitterDelta()
+        {
+            var next = new Vector4[EmitterDeltaRowCount];
+            EmitterDelta(prevEmitterTransform, hasPrevEmitterTransform, emitterTransform, next);
+            for (var row = 0; row < EmitterDeltaRowCount; ++row)
+                if (emitterDeltaRows[row] != next[row])
+                {
+                    emitterDeltaRows[row] = next[row];
+                    effectValuesDirty = true;
+                }
+        }
+
+        void ResetEmitterDelta()
+        {
+            Array.Copy(DefaultEmitterDelta, emitterDeltaRows, EmitterDeltaRowCount);
+            prevEmitterTransform = Matrix4x4.identity;
+            hasPrevEmitterTransform = false;
+        }
+    }
+}

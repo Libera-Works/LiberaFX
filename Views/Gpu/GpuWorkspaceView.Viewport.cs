@@ -284,6 +284,7 @@ public partial class GpuWorkspaceView : UserControl
             entries.Add(("Emitter Position", "emitterPosition", null, "emitterPosition", GpuType.Float3));
             entries.Add(("Emitter Delta Position", "emitterDeltaPosition", null, "emitterDeltaPosition", GpuType.Float3));
             entries.Add(("Emitter Matrix", "emitterMatrix", null, "emitterMatrix", GpuType.Matrix));
+            entries.Add(("Delta Matrix", "emitterDeltaMatrix", null, "emitterDeltaMatrix", GpuType.Matrix));
             entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float));
             entries.Add(("Time", "time", null, "time", GpuType.Float));
             entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float));

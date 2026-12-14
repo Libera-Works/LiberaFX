@@ -25,6 +25,9 @@ struct FLiberaGpuFrame
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 16-21): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.
     FLiberaGpuEffectValues EffectValues;
+    // #182 the Emitter Delta Matrix rows and (Delta Position, 0) of this step (FieldMappings rows 22-26).
+    FVector4f EmitterDelta[FLiberaGpuEffectValues::EmitterDeltaRowCount] = {FVector4f(1, 0, 0, 0), FVector4f(0, 1, 0, 0),
+        FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1), FVector4f(0, 0, 0, 0)};
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFields;
     // #140: the GPU Point Set sources of the scope, installed into WorldFields before the step.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSets;

@@ -121,11 +121,10 @@ policy:
   six FloatX4 rows (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix, identity when unwired)
   listed in render_config `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six
   effect values each frame and write them to rows 16-21 of the GpuParticle module's `FieldMappings` buffer, after the
-  4 × 4 texture-slot rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 22 rows; always six rows, zeros + identity
+  4 × 4 texture-slot rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 27 rows, the last five the #182 Emitter Delta rows; always six rows, zeros + identity
   when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 8 SRVs and
   4 UAVs (docs/design/limits-and-costs.md). Born-this-step: Update ages a particle by dt before its
-  packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. The GPU Emitter Delta Matrix stays
-  unsupported, so `GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
+  packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. `GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
   Delta Matrix; on a jump frame that equals the CPU twin's emitter delta. `GpuCameraSnowFollow` / `GpuCameraDustAhead`
   are the GPU twins of the CPU samples (`--camera-weather` checks the rows from the native host against the CPU
   reaction).

@@ -174,9 +174,10 @@ GPU Particle には不連続の入力（**Happened**、**Kind**、**Distance**�
 など）は自分の値をつなぎます。Update はプログラムの前にパーティクルの年齢を
 進めるので、このステップで生まれたパーティクルは `@Age == dt` です。CPU と同じく
 残すには `greaterthan(@Age, dt)` で絞ります。`GpuCameraSnowFollow` と
-`GpuCameraDustAhead` は上の 2 つのサンプルの GPU 版です。GPU Particle には
-Emitter Delta Matrix がないので、塵の Delta Matrix はアンカーの変化（新しい行列の
-Camera Anchor × 前の行列の Camera Anchor の逆行列）です。
+`GpuCameraDustAhead` は上の 2 つのサンプルの GPU 版です。塵の Delta Matrix は
+アンカーの変化（新しい行列の Camera Anchor × 前の行列の Camera Anchor の逆行列）です。
+GPU のプログラムも、CPU と同じく前のステップからの Emitter Matrix の変化
+（Emitter Delta Matrix、`emitterDeltaMatrix`）を読めます。
 
 ## 制限
 

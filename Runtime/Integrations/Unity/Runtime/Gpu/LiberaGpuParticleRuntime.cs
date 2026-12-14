@@ -499,6 +499,7 @@ namespace LiberaFx.Unity
             var state = resources;
             state.BeginMutation();
             elapsed += deltaTime;
+            AdvanceEmitterDelta(); // #182: before prevEmitterTransform moves on
             BindSimulationFrame(state, deltaTime, elapsed, ref frame, emitterPosition, emitterRows);
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
@@ -813,6 +814,8 @@ namespace LiberaFx.Unity
             billboardSubmission?.Clear();
             constraintSpawnTotal = 0;
             cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
+            ResetEmitterDelta(); // #182: the next step reads an identity delta
+            effectValuesDirty = true;
         }
         // Explicit diagnostics only; never called by the simulation or renderer.
         public void ReadbackForDiagnostics(LiberaGpuParticle[] destination)

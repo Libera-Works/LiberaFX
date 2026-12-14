@@ -86,6 +86,7 @@
   "Gpu.Uniform.time": "時間 (time)",
   "Gpu.Uniform.emitterPosition": "Emitter 位置 (emitterPosition)",
   "Gpu.Uniform.emitterMatrix": "Emitter 行列",
+  "Gpu.Uniform.emitterDeltaMatrix": "差分行列",
   "Gpu.Uniform.qualityTier": "品質ティア (qualityTier, 0 Low .. 4 Cinematic)",
   "Gpu.Uniform.discontinuity": "不連続: Happened（起きた） (discontinuity)",
   "Gpu.Uniform.discontinuityKind": "不連続: Kind（種類） (discontinuityKind)",

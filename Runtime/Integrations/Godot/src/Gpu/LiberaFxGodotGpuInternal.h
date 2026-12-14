@@ -13,6 +13,7 @@
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotFluid3D.h"
 #include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/gpu/LbGpuEmitterDelta.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
 
@@ -358,6 +359,8 @@ struct EmitterFrame {
     std::uint32_t qualityTier = 0; // also the gpu-render-graph QualityTier constant
     // #128: this frame's Owner Discontinuity rows (FieldMappings rows 16-21): (Happened, Kind, Distance, 0), (Offset, 0), Delta Matrix rows 0-3.
     std::array<float, 24> effectValueRows{0,0,0,0, 0,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    // #182: the Emitter Delta Matrix rows and (Delta Position, 0) of this step (FieldMappings rows 22-26).
+    liberafx::gpu::LbGpuEmitterDelta emitterDelta;
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

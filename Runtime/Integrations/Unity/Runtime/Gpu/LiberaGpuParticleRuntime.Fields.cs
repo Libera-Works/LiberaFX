@@ -22,6 +22,7 @@ namespace LiberaFx.Unity
             fieldMappings ??= NewFieldMappings();
             // #128: the Owner Discontinuity rows after the field rows (LiberaGpuParticleRuntime.Discontinuity.cs).
             Array.Copy(effectValueRows, 0, fieldMappings, DiscontinuityRow, EffectValueRowCount);
+            Array.Copy(emitterDeltaRows, 0, fieldMappings, EmitterDeltaRow, EmitterDeltaRowCount); // #182
             effectValuesDirty = false;
             var consumerToWorld = effectToWorld * drawRows;
             // Without a depth source, capture the main camera (built-in render pipeline).

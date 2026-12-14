@@ -6,10 +6,17 @@
 LIBERA_DECLARATIONS
 
 // #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
-// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows. FieldMappings holds 22 rows.
+// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
     return 16u;
+}
+
+// #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each step. FieldMappings holds 27 rows.
+uint LiberaGpuEmitterDeltaRow()
+{
+    return 22u;
 }
 
 uint LiberaGpuCustomCount()
@@ -328,6 +335,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? LIBERA_CONST(EmitterRows)[0] :
                 aux == 4u ? LIBERA_CONST(EmitterRows)[1] : aux == 5u ? LIBERA_CONST(EmitterRows)[2] : LIBERA_CONST(EmitterRows)[3]);
+            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            else if (aux >= 7u && aux <= 11u) result = asuint(LIBERA_LOAD(FieldMappings, LiberaGpuEmitterDeltaRow() + aux - 7u));
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
             else if (aux >= 24u && aux <= 26u)

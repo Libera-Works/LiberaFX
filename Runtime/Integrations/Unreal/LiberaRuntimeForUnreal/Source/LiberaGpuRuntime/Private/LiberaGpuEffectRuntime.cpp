@@ -3,6 +3,7 @@
 #include "LiberaGpuSceneDepth.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneTexturesConfig.h"
+#include "liberafx/gpu/LbGpuEmitterDelta.h"
 
 UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output)
 {
@@ -771,6 +772,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     SpawnCursor = FrameIndex = 0;
     Elapsed = SpawnRemainder = 0;
     PendingBurst = 0;
+    PreviousEmitterTransform = FMatrix44f::Identity;
+    bHasPreviousEmitterTransform = false; // #182
     LastError.Reset();
     return true;
 }
@@ -867,6 +870,8 @@ void ULiberaGpuEffectRuntime::Stop()
     SpawnCursor = FrameIndex = 0;
     Elapsed = SpawnRemainder = 0;
     PendingBurst = 0;
+    PreviousEmitterTransform = FMatrix44f::Identity;
+    bHasPreviousEmitterTransform = false; // #182
     DrawTransform = FMatrix44f::Identity;
     AuthoredDrawTransform = FMatrix44f::Identity;
     bHasDrawTransform = false;
@@ -946,6 +951,23 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Position = position;
     frame.EmitterTransform = EmitterTransform;
     frame.EffectValues = EffectValues;
+    {
+        // #182: the Emitter Delta Matrix / Position of this step, as the CPU Emitter Input (LbGpuEmitterDelta.h).
+        auto delta = liberafx::gpu::LbGpuEmitterDelta{};
+        delta.hasPrevious = bHasPreviousEmitterTransform;
+        auto current = std::array<float, 16>{};
+        for (auto row = 0; row < 4; ++row)
+            for (auto column = 0; column < 4; ++column)
+            {
+                delta.previous[row * 4 + column] = PreviousEmitterTransform.M[row][column];
+                current[row * 4 + column] = EmitterTransform.M[row][column];
+            }
+        delta.advance(current.data());
+        for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row)
+            frame.EmitterDelta[row] = FVector4f(delta.rows[row * 4], delta.rows[row * 4 + 1], delta.rows[row * 4 + 2], delta.rows[row * 4 + 3]);
+        PreviousEmitterTransform = EmitterTransform;
+        bHasPreviousEmitterTransform = true;
+    }
     frame.WorldFields = WorldFieldData;
     frame.PointSets = PointSetInstalls;
     frame.QualityTier = QualityTier;

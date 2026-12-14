@@ -616,7 +616,7 @@ namespace LiberaFx.Unity
             dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             privateQueuedBurst = 0;
-            prevEmitterTransform = Matrix4x4.identity; hasPrevEmitterTransform = false;
+            ResetEmitterDelta();
             selectedInputs = null;
             selectedFrame = null; // Return to a fresh, empty legacy scope.
             previous.admission.Close();

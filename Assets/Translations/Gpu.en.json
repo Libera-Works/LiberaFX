@@ -86,6 +86,7 @@
   "Gpu.Uniform.time": "Time",
   "Gpu.Uniform.emitterPosition": "Emitter Position",
   "Gpu.Uniform.emitterMatrix": "Emitter Matrix",
+  "Gpu.Uniform.emitterDeltaMatrix": "Delta Matrix",
   "Gpu.Uniform.qualityTier": "Quality Tier (qualityTier, 0 Low .. 4 Cinematic)",
   "Gpu.Uniform.discontinuity": "Discontinuity: Happened (discontinuity)",
   "Gpu.Uniform.discontinuityKind": "Discontinuity: Kind (discontinuityKind)",
