@@ -68,6 +68,15 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 sorts that renderer's particles every frame on the CPU: about 0.7 ms for 10,000 particles and 9 ms for 100,000 on
 one core. It allocates nothing once the particle count stops growing. **No** costs nothing.
 
+<a id="effect-nodes"></a>
+
+### Effect nodes
+
+Each placed [Effect node](groups.md#effect-nodes) is one more Spawnable template in the package, with its own copy
+of the other effect's programs, so placing the same effect twice doubles its share of the package. To play an effect
+several times, spawn one Effect node from several Signals: every spawn is a new instance of the same template. Each
+running instance costs what the other effect costs on its own. Effect nodes nest at most 4 deep.
+
 ## What is counted
 
 | Counter | Kind | Limit |

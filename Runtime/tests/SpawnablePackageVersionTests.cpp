@@ -90,8 +90,13 @@ int main()
     auto flagOnly = bytes;
     put(flagOnly.data() + 20, liberafx::kLbPackageHeaderFixedStep, 4);
     require(liberafx::loadSpawnablePackage(flagOnly.data(), flagOnly.size(), package) == liberafx::Result::InvalidBinary);
+    // #180: header flag 4 needs at least one template that ends when idle; this package has no templates.
+    auto endWhenIdleOnly = bytes;
+    put(endWhenIdleOnly.data() + 20, liberafx::kLbPackageHeaderTemplateEndWhenIdle, 4);
+    require(liberafx::loadSpawnablePackage(endWhenIdleOnly.data(), endWhenIdleOnly.size(), package) ==
+        liberafx::Result::InvalidBinary);
     auto unknownFlag = bytes;
-    put(unknownFlag.data() + 20, 4, 4);
+    put(unknownFlag.data() + 20, 8, 4);
     require(liberafx::loadSpawnablePackage(unknownFlag.data(), unknownFlag.size(), package) == liberafx::Result::InvalidBinary);
     for (auto version : {0u, 2u, 5u, 6u, 14u})
     {

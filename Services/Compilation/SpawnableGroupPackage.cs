@@ -116,6 +116,18 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
+        // #180: Effect node templates that end when idle, read from the authored document for the same reason.
+        var endWhenIdle = new HashSet<Guid>();
+        void CollectEndWhenIdle(GraphSnapshot scope)
+        {
+            foreach (var node in scope.Nodes)
+            {
+                if (node.ChildGraph is not { } inner) continue;
+                if (node.Kind == GraphNodeKind.SpawnableGroup && inner.EndWhenIdle) endWhenIdle.Add(node.Id);
+                CollectEndWhenIdle(inner);
+            }
+        }
+        CollectEndWhenIdle(graph);
         // Emission is the one spawn source (cpu-particles.md#emission-host-graph). A particle without its Emission
         // stage (older programmatic graphs, retired Burst pins) gets the one the editor builds when it loads the
         // document, so an engine plays what the editor shows; GPU programs carry no initial burst of their own.
@@ -300,7 +312,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     DynamicEmissionKeepAlive = childBuild.EmissionKeepAlive || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     WarmupTime = child.WarmupTime,
                     WarmupFps = child.WarmupFps,
-                    EndWhenIdle = child.EndWhenIdle
+                    EndWhenIdle = endWhenIdle.Contains(node.Id)
                 });
             }
 

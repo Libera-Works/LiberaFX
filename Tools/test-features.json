@@ -125,7 +125,7 @@
     "DrawOrder": "draw-order",
     "Editor": "editor-shell",
     "Emission": "cpu-particles",
-    "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals",
+    "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "Effect": "effect-node",
     "ExecutionDebug": "execution-debugger",
     "Extensions": "extensions",
     "Field": "local-field",
@@ -647,6 +647,24 @@
         "unreal": ["Libera.Runtime.Matrix.WorldBillboards"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run"]
       }
+    },
+    {
+      "id": "effect-node",
+      "title": "Effect node",
+      "group": "authoring",
+      "summary": "#180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).",
+      "paths": [
+        "Models/Graph/EffectNodeSchema.cs",
+        "Services/Assets/EffectNodeAssets.cs",
+        "Services/Mcp/EffectNodeMcpTools.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
+        "ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
+        "Tests/EffectNodeTests.cs",
+        "docs/design/effect-node.md"
+      ],
+      "dependsOn": ["spawnable-package", "graph-groups"],
+      "tests": { "dotnet": ["--effect-node"] },
+      "smoke": { "dotnet": ["--effect-node"] }
     },
     {
       "id": "spawnable-package",

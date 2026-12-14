@@ -23,15 +23,10 @@ internal static class EffectNodeTests
         try
         {
             Copy(folder);
-            Console.WriteLine("  Copy ok");
             Link(folder);
-            Console.WriteLine("  Link ok");
             Cycles(folder);
-            Console.WriteLine("  Cycles ok");
             Package(folder);
-            Console.WriteLine("  Package ok");
             Playback(folder);
-            Console.WriteLine("  Playback ok");
         }
         finally { Directory.Delete(folder, true); }
         Console.WriteLine("Effect node passed.");

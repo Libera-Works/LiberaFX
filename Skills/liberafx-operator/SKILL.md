@@ -138,6 +138,18 @@ graph or assuming hidden behavior.
 - **Scopes and groups.** The root and each Spawnable Group are scopes. A Graph
   Group only organizes nodes; a **Spawnable Group** is a template whose Signals
   create independent runtime instances with their own time and lifetime.
+- **Effect nodes** (#180). An Effect node plays another `.lfxproj` inside this
+  effect: a Spawnable Group whose contents are a linked copy of that file. Add it
+  with `libera_effect_node_add` (absolute path); its pins are the other effect's
+  Game I/O (Input/Output Property, Input/Output Signal), **Matrix** (unconnected =
+  this effect's owner), Spawn, Then (immediate), Destroy (natural). The instance
+  ends by itself when idle. Unlocked copies follow the file (when the tab is
+  revisited, or with `libera_effect_node_update`); locked ones keep the copy;
+  `libera_effect_node_status` lists file, lock, missing, updateAvailable. The
+  copy is read-only here: edit the file, or Make Unique (`makeUnique: true`).
+  Refused: cycles (an effect containing itself, by path or asset id), sources
+  with Field/Topology/Attribute graphs or On Destroy. Each placed node is its own
+  package template; spawn one node several times instead of placing copies.
 - **Signals.** A Signal says "do this now" and carries no value. Each Signal
   output has at most one destination; use **Sequence** to branch. Signal inputs
   run on every arrival and do not synchronize.

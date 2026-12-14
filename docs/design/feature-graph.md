@@ -39,6 +39,7 @@ flowchart LR
     game_io["Game I/O"]
   end
   subgraph authoring_group ["Editor and authoring"]
+    effect_node["Effect node"]
     graph_editor["Graph Editor UI"]
     node_availability["Node availability (places)"]
     graph_groups["Groups and Modules"]
@@ -120,6 +121,8 @@ flowchart LR
   large_worlds --> world_field
   matrix_transforms --> builtin_nodes
   matrix_transforms --> runtime_host
+  effect_node --> spawnable_package
+  effect_node --> graph_groups
   spawnable_package --> vfx_program
   spawnable_package --> format_versions
   runtime_host --> spawnable_package
@@ -424,7 +427,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.
 
 - Depends on: `vfx-program`, `format-versions`
-- Used by: `bake`, `engine-resources`, `gpu-particles`, `live-preview`, `past-assets`, `runtime-host`
+- Used by: `bake`, `effect-node`, `engine-resources`, `gpu-particles`, `live-preview`, `past-assets`, `runtime-host`
 - Files: `Services/Compilation/SpawnableGroupPackage.cs`, `Services/Compilation/SpawnableGroupPackageBinary.cs`, `Models/Graph/SpawnableGroupSchema.cs`, `Models/Graph/SequenceSchema.cs`, `Runtime/Core/LbSpawnablePackage.cpp`, `Runtime/include/liberafx/LbSpawnablePackage.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Runtime/tests/SpawnablePackageTests.cpp`, `Runtime/tests/NestedSpawnableTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxHierarchyVerification.cs`, `Runtime/Integrations/Godot/Tests/nested_cpu_render_smoke.gd`, `Assets/Nodes/Spawn*.json`, `Assets/Nodes/Sequence.json`, `Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |
@@ -483,6 +486,19 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 ### Editor and authoring
 
+#### Effect node (`effect-node`)
+
+#180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).
+
+- Depends on: `spawnable-package`, `graph-groups`
+- Used by: nothing
+- Files: `Models/Graph/EffectNodeSchema.cs`, `Services/Assets/EffectNodeAssets.cs`, `Services/Mcp/EffectNodeMcpTools.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `docs/design/effect-node.md`
+- Translations: `Effect.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--effect-node` (smoke) |
+
 #### Graph Editor UI (`graph-editor`)
 
 Node graph editor: workspace view models, node views, connections and snapping, reroutes, layout, outliner, properties and history panes.
@@ -515,7 +531,7 @@ Where each node is usable (node JSON places): menus, paste red frames, wire type
 Inline groups, group assets/library, exposed group parameters and the standard module library.
 
 - Depends on: `graph-model`, `vfx-program`, `graph-editor`
-- Used by: nothing
+- Used by: `effect-node`
 - Files: `Models/Graph/GroupBoundaryLowering.cs`, `Models/Graph/GroupBoundarySchema.cs`, `Models/Graph/GroupExposedItem.cs`, `Services/Assets/GroupAsset*.cs`, `Services/Assets/GroupCompilationResolver.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `ViewModels/Graph/GroupUpdateCandidate.cs`, `Views/Graph/InlineGraphHost.cs`, `Views/Windows/GroupExposedEditorWindow*`, `Views/Windows/GroupUpdatesWindow*`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Assets/Nodes/Group*.json`, `Assets/Nodes/GraphGroup.json`
 - Translations: `Inline.*`, `Modules.*`
 
@@ -1475,6 +1491,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `DirectDraw` | `direct-draw` |
 | `DrawOrder` | `draw-order` |
 | `Editor` | `editor-shell` |
+| `Effect` | `effect-node` |
 | `Emission` | `cpu-particles` |
 | `EnumBranches` | `lifecycle-signals` |
 | `ExecutionDebug` | `execution-debugger` |
