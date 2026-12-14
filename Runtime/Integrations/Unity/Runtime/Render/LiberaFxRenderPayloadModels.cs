@@ -132,6 +132,9 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
         public float metaballIsoLevel = 0.5f, metaballVoxelSize = 0.1f;
         public int metaballMaxGridResolution = 48;
+        // #175 a GPU Decal Renderer and its Engine Material (null: URP's default decal).
+        public bool decal;
+        public LiberaFxPreparedMetaballMaterial decalMaterial;
         // The renderer's draw order and bounds (#130, #133); each topology draw carries its own.
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();

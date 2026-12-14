@@ -509,6 +509,7 @@ namespace LiberaFx.Unity
             BuildTopologies(state, elapsed, camera);
             ReduceFieldSource(state);
             GatherParticleFields(state); // #120
+            StepDecals(state, camera); // #175
             RuntimeExecuted = true;
             DecideVisibility(); // #135
             billboardSubmission.Update(emitterPosition, camera);
@@ -742,6 +743,7 @@ namespace LiberaFx.Unity
             }
             if (!IsConfigured) return;
             DrawTopologies(camera, emitterPosition);
+            if (gpuProgram.IsDecal) return; // #175: decals are scene objects placed by the step (LiberaGpuParticleRuntime.Decal.cs)
             // Under a Render Texture target the renderer draws into its slot instead (LiberaGpuParticleRuntime.Slots.cs).
             if (slotSprites != null || slotRenderer != null) return;
             if (spriteAnimation?.partCount == 0)
@@ -886,6 +888,7 @@ namespace LiberaFx.Unity
             ReleaseParticleFieldGathers();
             ReleaseModel();
             ReleaseMetaball();
+            ReleaseDecal();
             ReleaseConstraints();
             ReleaseSprite();
             ReleaseSort();

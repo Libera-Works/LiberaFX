@@ -24,6 +24,7 @@ namespace LiberaFx.Unity
             var metadata = gpuProgram.Metadata;
             var isModel = gpuProgram.IsModel;
             var isMetaball = gpuProgram.IsMetaball;
+            var isDecal = gpuProgram.IsDecal;
             if (float.IsNaN(configured.spawnRate) || float.IsInfinity(configured.spawnRate) || configured.spawnRate < 0 ||
                 float.IsNaN(configured.sizeScale) || float.IsInfinity(configured.sizeScale) ||
                 configured.sizeScale <= 0 || configured.sizeScale > 10000)
@@ -41,7 +42,7 @@ namespace LiberaFx.Unity
             var sizeScale = 1f;
             LiberaFxPreparedSpriteMaterial spriteMaterial = null;
             LiberaFxPreparedRenderNode model = null;
-            LiberaFxPreparedMetaballMaterial metaballMaterial = null;
+            LiberaFxPreparedMetaballMaterial metaballMaterial = null, decalMaterial = null;
             ParticleSpriteAnimation spriteAnimation = null;
             // #181: a Procedural Model on the Model pin: the scope's mesh, drawn with its Procedural Material or white.
             var proceduralModel = isModel && (renderer.flags & NativeDescriptions.RendererHasProceduralModel) != 0
@@ -69,6 +70,12 @@ namespace LiberaFx.Unity
                 metaballMaterial = ResolveMetaballMaterial(nodeId, proceduralMaterial, materials, textures, inputs, null,
                     "GPU Metaball Renderer " + nodeId);
             }
+            else if (isDecal)
+            {
+                // #175: the decal's Engine Material (a URP decal material), or none for URP's default decal.
+                decalMaterial = materials.Length == 0 ? null : ResolveMetaballMaterial(nodeId, null, materials, textures, inputs, null,
+                    "GPU Decal Renderer " + nodeId);
+            }
             else if (!isModel)
             {
                 sizeScale = (float)renderer.sizeScale;
@@ -90,7 +97,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    isModel || isMetaball ? null : spriteMaterial.engineMaterial, configured.textures, generatedIds);
+                    isModel || isMetaball || isDecal ? null : spriteMaterial.engineMaterial, configured.textures, generatedIds);
             }
             catch (ArgumentException error)
             {
@@ -158,9 +165,11 @@ namespace LiberaFx.Unity
                 spawnRate = metadata.AuthoredSpawnRate ? metadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 spriteMaterial = spriteMaterial,
-                frameBlend = !isModel && !isMetaball && (renderer.flags & NativeDescriptions.RendererFrameBlend) != 0,
+                frameBlend = !isModel && !isMetaball && !isDecal && (renderer.flags & NativeDescriptions.RendererFrameBlend) != 0,
                 spriteAnimation = spriteAnimation,
                 metaballMaterial = metaballMaterial,
+                decal = isDecal,
+                decalMaterial = decalMaterial,
                 metaballIsoLevel = (float)renderer.metaballIsoLevel,
                 metaballVoxelSize = (float)renderer.metaballVoxelSize,
                 metaballMaxGridResolution = (int)renderer.metaballMaxGridResolution,

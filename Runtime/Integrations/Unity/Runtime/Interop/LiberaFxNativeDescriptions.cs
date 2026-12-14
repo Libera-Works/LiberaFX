@@ -82,6 +82,7 @@ namespace LiberaFx.Unity
         public fixed byte proceduralMaterial[16], proceduralTexture[16], proceduralModel[16];
         public uint materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
         public uint sortMode, reserved; // #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first
+        public double decalMaxAngle; // #175 Decal: degrees, 180 = every surface
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -260,7 +261,7 @@ namespace LiberaFx.Unity
         internal const uint StageSpawn = 0, StageUpdate = 1;
         internal const uint ResourceTexture2D = 0, ResourceFlowMap2D = 1, ResourceField2D = 2, ResourceSceneDepth = 3;
         internal const uint OutputNone = 0, OutputDye = 1, OutputColor = 2, OutputField = 3, OutputVolume = 4;
-        internal const uint RendererSprite = 0, RendererModel = 1, RendererMetaball = 2;
+        internal const uint RendererSprite = 0, RendererModel = 1, RendererMetaball = 2, RendererDecal = 3;
         internal const uint ProducerFluid2D = 0, ProducerFluid3D = 1;
         internal const uint ProgramHasSpawnRate = 1u << 0, ProgramDynamicSpawnRate = 1u << 1, ProgramHasConstraints = 1u << 2,
             ProgramHasFieldSource = 1u << 3, ProgramHasDrawMatrix = 1u << 4, ProgramHasEmitterMatrix = 1u << 5,
@@ -401,7 +402,7 @@ namespace LiberaFx.Unity
         {
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(64);
-            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(248);
+            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(256);
             Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(304);

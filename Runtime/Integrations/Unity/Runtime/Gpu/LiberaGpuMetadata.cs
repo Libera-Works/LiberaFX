@@ -52,8 +52,13 @@ namespace LiberaFx.Unity
         internal readonly int[] modelSlots = new int[6];
         // A GPU Metaball Renderer: float offsets of position, radius, weight, color.
         internal readonly int[] metaballSlots = new int[4];
+        // #175 a GPU Decal Renderer: float offsets of position, xAxis, yAxis, zAxis, size and color; its rows are read
+        // back and placed as URP decals (LiberaGpuParticleRuntime.Decal.cs).
+        internal readonly int[] decalSlots = new int[6];
         public bool IsModel { get; }
         public bool IsMetaball { get; }
+        public bool IsDecal { get; }
+        public double DecalMaxAngle { get; } = 180;
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint SortMode { get; }
         public bool HasRenderGraph => renderWords != null;
@@ -128,8 +133,10 @@ namespace LiberaFx.Unity
                 "libera_gpu_payload_renderer");
             IsModel = renderer.kind == NativeDescriptions.RendererModel;
             IsMetaball = renderer.kind == NativeDescriptions.RendererMetaball;
-            SortMode = IsMetaball || renderer.sortMode > 4 ? 0u : renderer.sortMode;
-            var slots = IsMetaball ? metaballSlots : IsModel ? modelSlots : renderSlots;
+            IsDecal = renderer.kind == NativeDescriptions.RendererDecal;
+            if (IsDecal) DecalMaxAngle = renderer.decalMaxAngle;
+            SortMode = IsMetaball || IsDecal || renderer.sortMode > 4 ? 0u : renderer.sortMode;
+            var slots = IsMetaball ? metaballSlots : IsDecal ? decalSlots : IsModel ? modelSlots : renderSlots;
             for (var slot = 0; slot < slots.Length; ++slot) slots[slot] = renderer.renderSlots[slot];
             renderStride = (int)renderer.renderStride;
             renderRegisters = (int)renderer.renderRegisters;

@@ -674,6 +674,13 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"

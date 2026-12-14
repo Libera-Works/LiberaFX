@@ -205,6 +205,8 @@ namespace LiberaFx.Unity
                     else if (gpu.metaballMaterial != null)
                         runtime.ConfigureMetaball(gpu.metaballMaterial, gpu.metaballIsoLevel, gpu.metaballVoxelSize,
                             gpu.metaballMaxGridResolution, scope.proceduralResources, Resolve);
+                    // #175 a GPU Decal Renderer: URP decals from the read-back Render Graph rows.
+                    else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, scope.proceduralResources, Resolve);
                     // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
                     else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
