@@ -211,8 +211,10 @@ internal static class PreviewTelemetryTests
             store.Disconnect(legacy);
         }
         var control = Encoding.UTF8.GetBytes("""{"type":"watch_values","nodeIds":[]}""");
-        var padded = control.Concat(Enumerable.Repeat((byte)' ', 4096 - control.Length)).ToArray();
-        Require(CompiledPreviewProtocol.CreateControl(padded).Length == 4144, "Exactly4096 byte valid controls must be accepted.");
+        // Controls may be up to 32 KiB (#179: 64 preview owner matrices).
+        var padded = control.Concat(Enumerable.Repeat((byte)' ', CompiledPreviewProtocol.MaxControlBytes - control.Length)).ToArray();
+        Require(CompiledPreviewProtocol.CreateControl(padded).Length == CompiledPreviewProtocol.MaxControlBytes + 48,
+            "Controls of exactly the largest size must be accepted.");
         foreach (var invalid in new[]
         {
             padded.Concat(new byte[] { 32 }).ToArray(), new byte[] { 0xff },
