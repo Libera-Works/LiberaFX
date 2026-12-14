@@ -5,8 +5,10 @@ extends SceneTree
 # LiberaPointSource under one shared name (A: child nodes, B: local points, C: set_world_points); ONE effect spawns a
 # flame on every candle. B leaves the tree: its candles read Alive 0 (flames of size 0) during the grace, then they are
 # gone. Before anything publishes, the effect's read is a dangling read (#203 stage C).
-# Fixtures: LiberaFx.Tests --shared-chandelier-fixtures <dir>; copy shared-chandelier.lfxp and shared-chandelier.txt
-# next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
+# #217: dependency-check.godot.lfxp's table has a resource that exists, one that does not and one named only by its
+# display name: check_package_dependencies reports exactly the last two, without loading anything.
+# Fixtures: LiberaFx.Tests --shared-chandelier-fixtures <dir>; copy shared-chandelier.lfxp, shared-chandelier.txt and
+# dependency-check.godot.lfxp next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 var system := ""
 var shared_name := ""
@@ -52,6 +54,8 @@ func run() -> void:
 		return
 	var bytes := FileAccess.get_file_as_bytes("res://shared-chandelier.lfxp")
 	if not check(not bytes.is_empty(), "shared-chandelier.lfxp exists"):
+		return
+	if not check_dependencies():
 		return
 	# Frames near 60 a second: the removal grace counts frames, the checks wait for flames to age by time.
 	Engine.max_fps = 60
@@ -172,3 +176,15 @@ func check(condition: bool, label: String) -> bool:
 		push_error(label)
 		quit(1)
 	return condition
+
+
+# #217: the hard dependencies of the dependency-check package's table.
+func check_dependencies() -> bool:
+	var package := FileAccess.get_file_as_bytes("res://dependency-check.godot.lfxp")
+	if not check(not package.is_empty(), "dependency-check.godot.lfxp exists"):
+		return false
+	var problems: PackedStringArray = ClassDB.class_call_static("LiberaEffectPlayer", "check_package_dependencies", package)
+	var text := "\n".join(problems)
+	return check(problems.size() == 2 and text.contains("res://liberafx_missing/gone.tres") and text.contains("Lantern Glass") and
+			not text.contains("res://liberafx.gdextension") and not text.contains("builtin:") and not text.contains("Candle Flame"),
+			"The table's missing resource and display-name-only resource are reported, nothing else (%s)" % [text])

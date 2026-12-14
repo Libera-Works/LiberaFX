@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     [CreateAssetMenu(menuName = "LiberaFx/Spawnable Package", fileName = "SpawnableEffect")]
-    public sealed class LiberaFxSpawnableAsset : ScriptableObject
+    public sealed partial class LiberaFxSpawnableAsset : ScriptableObject
     {
         [SerializeField] private byte[] packageBytes;
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] autoResolvedAssets = Array.Empty<LiberaFxUnityRenderAssetBinding>();
@@ -27,6 +27,8 @@ namespace LiberaFx.Unity
             {
                 var summary = LiberaFxPackage.DescribeDependencies(LiberaFxPackage.ReadDependencies(packageBytes));
                 if (summary.Length > 0) Debug.Log($"LIBERA FX: {name} {summary}");
+                // #217: the hard dependencies the build carries (the bindings import resolved) or misses.
+                foreach (var problem in CheckDependencies()) Debug.LogWarning("LIBERA FX: " + problem);
             }
             catch (InvalidOperationException) { }
         }

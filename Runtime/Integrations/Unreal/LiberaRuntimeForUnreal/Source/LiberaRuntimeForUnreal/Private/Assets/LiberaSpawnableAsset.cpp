@@ -119,6 +119,19 @@ UObject* ULiberaSpawnableAsset::FindResourceOverride(const FString& identity, EL
     return binding ? binding->Asset.Get() : nullptr;
 }
 
+bool ULiberaSpawnableAsset::HasResourceOverride(const FString& identity) const
+{
+    return ResourceOverrides.ContainsByPredicate([&](const auto& entry) {
+        return entry.Asset != nullptr && entry.Identity.Equals(identity, ESearchCase::CaseSensitive);
+    });
+}
+
+int32 ULiberaSpawnableAsset::CheckDependencies(TArray<FString>& Problems) const
+{
+    Problems = LiberaCheckPackageDependencies(*this);
+    return Problems.Num();
+}
+
 bool ULiberaSpawnableAsset::HasUniqueResourceOverride(const FString& identity,
     ELiberaPackageResourceKind kind) const
 {

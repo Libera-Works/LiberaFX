@@ -188,6 +188,8 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("clear_effect_origin"), &LiberaEffectPlayer::clear_effect_origin);
     godot::ClassDB::bind_static_method("LiberaEffectPlayer", godot::D_METHOD("math_determinism_check"),
         &LiberaEffectPlayer::math_determinism_check);
+    godot::ClassDB::bind_static_method("LiberaEffectPlayer", godot::D_METHOD("check_package_dependencies", "package_bytes"),
+        &LiberaEffectPlayer::check_package_dependencies);
     godot::ClassDB::bind_method(godot::D_METHOD("set_preview_transform", "values"), &LiberaEffectPlayer::set_preview_transform);
     godot::ClassDB::bind_method(godot::D_METHOD("get_preview_transform"), &LiberaEffectPlayer::get_preview_transform);
     godot::ClassDB::bind_method(godot::D_METHOD("copy_bindings_from", "source"), &LiberaEffectPlayer::copy_bindings_from);

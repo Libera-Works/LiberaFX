@@ -16,7 +16,8 @@
 // Unity's LiberaSharedChandelierVerification and Godot's shared_chandelier_smoke. Three chandelier actors carry a Libera
 // Point Source (A: one child Scene Component a candle, B: Local Points, C: Set World Points) under one shared name; ONE
 // effect spawns a flame on every candle. B is destroyed: its candles read Alive 0 (flames of size 0) during the grace,
-// then they are gone. Before anything publishes, the effect's read is a dangling read (#203 stage C).
+// then they are gone. Before anything publishes, the effect's read is a dangling read (#203 stage C). #217: the hard
+// dependencies of dependency-check.unreal.lfxp's table (ULiberaSpawnableAsset::CheckDependencies).
 // Fixtures: `LiberaFx.Tests --shared-chandelier-fixtures <dir>`, passed as -LiberaSharedChandelierFixtures=<dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedChandelierTest, "Libera.Runtime.SharedChandelier",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -80,6 +81,25 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     if (!TestTrue(TEXT("shared-chandelier.txt is complete"), system.IsValid() && !sharedName.IsEmpty() && chandeliers.Num() == 3 &&
                                                                   rise > 0 && life > 0 && size > 0 && tolerance > 0))
         return false;
+
+    // #217: dependency-check.unreal.lfxp's table names a resource that exists, one that does not and one only by its
+    // display name: the asset reports exactly the last two (and warns about them when it gets the bytes).
+    {
+        TArray<uint8> checkBytes;
+        if (!TestTrue(TEXT("Read dependency-check.unreal.lfxp"),
+                      FFileHelper::LoadFileToArray(checkBytes, *FPaths::Combine(directory, TEXT("dependency-check.unreal.lfxp")))))
+            return false;
+        AddExpectedMessage(TEXT("/Game/LiberaMissing/Gone.Gone"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+        AddExpectedMessage(TEXT("Lantern Glass"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+        auto *checked = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Accept the dependency-check package"), checked->SetPackageBytes(checkBytes), ELiberaRuntimeResult::Ok)) return false;
+        TArray<FString> problems;
+        const auto count = checked->CheckDependencies(problems);
+        const auto text = FString::Join(problems, TEXT("\n"));
+        TestTrue(FString::Printf(TEXT("The table's missing and display-name-only resources are reported, nothing else (%s)"), *text),
+                 count == 2 && problems.Num() == 2 && text.Contains(TEXT("/Game/LiberaMissing/Gone.Gone")) && text.Contains(TEXT("Lantern Glass")) &&
+                     !text.Contains(TEXT("/Engine/BasicShapes/Cube.Cube")) && !text.Contains(TEXT("builtin:")) && !text.Contains(TEXT("Candle Flame")));
+    }
 
     auto *package = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("Accept package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;

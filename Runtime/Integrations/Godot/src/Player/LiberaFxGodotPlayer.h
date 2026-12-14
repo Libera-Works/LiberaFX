@@ -74,9 +74,11 @@ class LiberaEffectPlayer;
 // LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
 void registerFieldNodes();
 void registerPointSourceNodes();
-// #203 stage C: logs a package's dependency table the first time this process plays it, and warns about res://
-// resources it needs that do not exist (LiberaFxGodotPointSource.cpp).
+// #203 stage C / #217: logs a package's dependency table the first time this process plays it, and warns about each
+// unresolved hard dependency (LiberaFxGodotPackageDependencies.cpp).
 void reportPackageDependencies(const SpawnablePackage& package, const std::uint8_t* bytes, std::size_t count);
+// #217: the unresolved hard dependencies of a package's table, one line each (empty when all are there).
+godot::PackedStringArray checkPackageDependencies(const SpawnablePackage& package);
 class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
     struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
@@ -341,6 +343,8 @@ public:
     // and VM table operations hashed over fixed inputs against the golden bits, in this GDExtension build. Keys:
     // matches, contraction_off (bools), functions, operations, expected_functions, expected_operations (hex strings).
     static Dictionary math_determinism_check();
+    // #217: the unresolved hard dependencies of a package's dependency table (nothing is loaded).
+    static godot::PackedStringArray check_package_dependencies(const godot::PackedByteArray& bytes);
 
     int set_preview_transform(const PackedFloat64Array& values);
     godot::Transform3D get_preview_transform() const { return previewTransform_; }

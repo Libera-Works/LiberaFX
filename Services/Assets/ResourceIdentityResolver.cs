@@ -123,6 +123,29 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
         return new(resolver.Project.ProjectId, resources);
     }
 
+    /// <summary>
+    /// #217: the engine asset a resource is bound to in this project (as the render configuration names it), or null
+    /// when it is not bound or the binding is not an asset of the project's engine.
+    /// </summary>
+    public string? EngineIdentity(Guid resourceId)
+    {
+        var resource = resolver.Document.Resources.FirstOrDefault(item => item.Id == resourceId);
+        if (resource is null) return null;
+        var result = resolver.ResolveResource(resourceId, resource.Kind);
+        if (result.Status != ResourceResolutionStatus.Resolved || result.Binding is not { } binding) return null;
+        try
+        {
+            return (resolver.Project.Engine, binding.Format) switch
+            {
+                ("Unreal", "unreal.object-path") or ("Godot", "godot.res-path.v1") => binding.Value,
+                ("Unity", "unity.asset-guid-local-id.v1") => NormalizeUnityAssetBinding(binding.Value),
+                _ when EngineTargets.Find(resolver.Project.Engine) is { } engine && binding.Format == engine.BindingFormat => binding.Value,
+                _ => null
+            };
+        }
+        catch (InvalidDataException) { return null; }
+    }
+
     public bool HasResourceUse(Guid nodeId, string location) =>
         HasResourceUse(nodeId, location, Array.Empty<Guid>());
 

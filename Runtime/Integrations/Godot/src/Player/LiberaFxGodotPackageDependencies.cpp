@@ -1,0 +1,100 @@
+// #203 stage C / #217 (docs/design/dependency-graph.md §7): a package's dependency table, logged the first time this
+// process plays it, and its hard dependencies. A Godot export names each engine resource by its res:// (or uid://)
+// path; a resource named only by its display name has no Godot asset in the package. Embedded effects are inside the
+// package. Nothing is loaded here: ResourceLoader.exists only looks the path up.
+#include "LiberaFxGodotPlayer.h"
+#include <godot_cpp/classes/resource_loader.hpp>
+#include <mutex>
+#include <unordered_set>
+
+namespace liberafx::godot_adapter {
+
+using godot::PackedStringArray;
+using godot::String;
+
+namespace {
+
+auto zeroId(const std::array<std::uint8_t, 16>& id) -> bool
+{
+    for (const auto byte : id)
+        if (byte != 0) return false;
+    return true;
+}
+
+auto idText(const std::array<std::uint8_t, 16>& id) -> String
+{
+    static const char* const digits = "0123456789abcdef";
+    auto text = std::string{};
+    for (auto i = 0; i < 16; ++i) {
+        if (i == 4 || i == 6 || i == 8 || i == 10) text += '-';
+        text += digits[id[i] >> 4];
+        text += digits[id[i] & 15];
+    }
+    return String(text.c_str());
+}
+
+} // namespace
+
+PackedStringArray checkPackageDependencies(const SpawnablePackage& package)
+{
+    auto problems = PackedStringArray{};
+    auto checked = std::unordered_set<std::string>{};
+    for (const auto& item : package.dependencies) {
+        if (item.kind != 2 || item.strength != 0) continue;
+        const auto name = String::utf8(item.name.c_str());
+        if (name.begins_with("res://") || name.begins_with("uid://")) {
+            if (checked.insert(item.name).second && !godot::ResourceLoader::get_singleton()->exists(name))
+                problems.push_back(String("an effect needs ") + name +
+                    ", which does not exist. Restore it, export the effect for this project again, or bind a replacement.");
+        }
+        else if (!zeroId(item.id) && !name.begins_with("builtin:"))
+            problems.push_back(String("an effect references the resource '") + name + "' (" + idText(item.id) +
+                "), but the package names no Godot resource for it. Bind the resource to a Godot resource in the editor and export the effect for Godot again.");
+    }
+    return problems;
+}
+
+void reportPackageDependencies(const SpawnablePackage& package, const std::uint8_t* bytes, std::size_t count)
+{
+    if (package.dependencies.empty()) return;
+    // Once a package content a process (FNV-1a of its bytes): players replay the same package often.
+    static std::mutex mutex;
+    static std::unordered_set<std::uint64_t> seen;
+    auto hash = std::uint64_t{14695981039346656037ull};
+    for (auto i = std::size_t{}; i < count; ++i) hash = (hash ^ bytes[i]) * 1099511628211ull;
+    {
+        const auto lock = std::lock_guard<std::mutex>(mutex);
+        if (!seen.insert(hash).second) return;
+    }
+    static const char* const channels[] = {"", "particles", "fields", "fluids", "game", "points"};
+    auto resources = 0;
+    auto embedded = String{}, reads = String{}, publishes = String{};
+    for (const auto& item : package.dependencies) {
+        const auto name = String::utf8(item.name.c_str());
+        const auto channel = String(item.category < 6 ? channels[item.category] : "");
+        if (item.kind == 1) {
+            if (!embedded.is_empty()) embedded += ", ";
+            embedded += name;
+        }
+        else if (item.kind == 2) ++resources;
+        else {
+            auto& list = item.kind == 3 ? reads : publishes;
+            if (!list.is_empty()) list += ", ";
+            list += channel + String(" ") + name;
+        }
+    }
+    godot::UtilityFunctions::print(String("LIBERA FX: package depends on ") + String::num_int64(static_cast<int64_t>(package.dependencies.size())) +
+        ": embedded effects [" + embedded + "], " + String::num_int64(resources) + " resource(s); reads [" + reads +
+        "]; publishes [" + publishes + "]");
+    for (const auto& problem : checkPackageDependencies(package)) godot::UtilityFunctions::push_warning(String("LIBERA FX: ") + problem);
+}
+
+PackedStringArray LiberaEffectPlayer::check_package_dependencies(const godot::PackedByteArray& bytes)
+{
+    auto package = SpawnablePackage{};
+    if (bytes.is_empty() || liberafx::loadSpawnablePackage(bytes.ptr(), static_cast<std::size_t>(bytes.size()), package) != Result::Ok)
+        return PackedStringArray{String("the bytes are not a LIBERA FX package")};
+    return checkPackageDependencies(package);
+}
+
+} // namespace liberafx::godot_adapter

@@ -9,9 +9,16 @@ namespace LiberaFx.Unity
     // and the asset override check (#141, LiberaFxAssetOverride.GameHasAsset) share it.
     internal static class LiberaFxEngineAssetIdentity
     {
-        internal static UnityEngine.Object LoadInEditor(string identity, out string assetPath)
+        internal static UnityEngine.Object LoadInEditor(string identity, out string assetPath) =>
+            (assetPath = AssetPath(identity)) == null ? null : UnityEditor.AssetDatabase.LoadMainAssetAtPath(assetPath);
+
+        // #217: whether the identity names an asset of the project, without loading it.
+        internal static bool Exists(string identity) =>
+            AssetPath(identity) is { } path && UnityEditor.AssetDatabase.GetMainAssetTypeAtPath(path) != null;
+
+        private static string AssetPath(string identity)
         {
-            assetPath = null;
+            string assetPath = null;
             if (string.IsNullOrEmpty(identity)) return null;
             if (identity.StartsWith("Assets/", StringComparison.Ordinal) ||
                 identity.StartsWith("Packages/", StringComparison.Ordinal))
@@ -35,7 +42,7 @@ namespace LiberaFx.Unity
                 if (Guid.TryParse(guidPart, out var parsedGuid) && parsedGuid != Guid.Empty)
                     assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(parsedGuid.ToString("N"));
             }
-            return string.IsNullOrEmpty(assetPath) ? null : UnityEditor.AssetDatabase.LoadMainAssetAtPath(assetPath);
+            return string.IsNullOrEmpty(assetPath) ? null : assetPath;
         }
 
         [Serializable] private sealed class GuidBinding { public string guid; }

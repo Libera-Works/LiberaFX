@@ -338,6 +338,10 @@
         {
           "from": "shared-chandelier/shared-chandelier.txt",
           "to": "shared-chandelier.txt"
+        },
+        {
+          "from": "shared-chandelier/dependency-check.godot.lfxp",
+          "to": "dependency-check.godot.lfxp"
         }
       ],
       "repoFiles": [],

@@ -436,6 +436,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   one node (`nodeId`, `scope`, `parameterId`), one undoable edit. Engine
   records that stored the old path (Unreal, Godot) follow; Unity's own
   reference changes only when the slot is picked in Unity.
+  In the engines, an exported package's dependency table names each resource
+  by that engine's asset; each engine warns about a hard dependency it cannot
+  satisfy (asset missing and not overridden, or a resource with no asset for
+  that engine: bind it and export for that engine again) without loading
+  anything (#217).
 - Every save records dependencies (custom nodes, groups, engine assets, tool and
   format versions); opening logs what is missing. File → Export Archive
   gathers project + groups + custom node definitions into one empty folder.

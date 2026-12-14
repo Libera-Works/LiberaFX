@@ -116,7 +116,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #141: the saved asset's identity, taken before the lowerings rebuild the root.
         var assetId = graph.AssetId ?? Guid.Empty;
         // #203: the effect's own dependencies (Effect nodes' content included: it is compiled into this package).
-        var dependencies = PackageDependency.From(graph);
+        // #217: an engine export names each resource by the engine asset it is bound to.
+        var dependencies = PackageDependency.From(graph,
+            resourceContext is LiberaFx.Services.Assets.ResourceIdentityRenderContext context ? context.EngineIdentity : null);
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).

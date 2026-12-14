@@ -265,9 +265,13 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   - 独自エンジンは、`libera_effect_world_set_shared_points`、`libera_effect_world_remove_shared_point_publisher`、`libera_effect_world_set_shared_point_schema`、`libera_effect_world_shared_point_stats` を、所有スレッドで進める合間に呼びます。
 - **宙ぶらりんの読み取り**：エフェクトが読んでいるのに、誰も出していない共有名です。各エンジンは 1 秒に 2 回確かめ、1 秒続いた名前について警告を 1 回だけ出します。独自エンジンは `libera_effect_world_dangling_shared_reads` と `libera_effect_world_dangling_shared_read` で一覧を読みます。
 - **読み込み時の依存の一覧**：どのパッケージにも、埋め込んだエフェクト、必要なリソース、読む・出すチャンネルの一覧が入っています。`libera_package_read_info`（`dependencyCount`）と `libera_package_read_dependency` で読みます。
-  - Unreal は、アセットを読み込んだときと新しいバイト列を受け取ったときに一覧をログに出します（`LogLiberaDependencies`）。オブジェクトパスのパッケージがなく、リソースの置き換えもない描画アセットには警告を出します。
-  - Unity はインポート時に一覧をログに出し、プロジェクトになく置き換えもないエンジンのアセットに警告を出します。開発用ビルドのプレイヤーは、アセットを読み込んだときにも出します。`LiberaFxPackage.ReadDependencies(bytes)` で一覧を取れます。
-  - Godot は、パッケージを最初に再生したときに一覧を出し、存在しない `res://` リソースに警告を出します。
+- **ハードの依存**：各エンジンは一覧のハードの依存を確かめ、満たせないものごとに警告を出します。エンジン向けに書き出したパッケージは、各リソースをそのエンジンのアセット（オブジェクトパス、GUID:ローカル ID、`res://` パス）で名指しします。
+  - プロジェクトになく、置き換えもないリソースを報告します。
+  - 表示名でしか名指しされていないリソースも報告します。このエンジンのアセットがないので、エディターで結び付けてから、このエンジン向けに書き出し直してください。
+  - 埋め込んだエフェクトはパッケージの中にあるので、いつもそろっています。
+  - Unreal は、アセットを読み込んだときと新しいバイト列を受け取ったときに一覧をログに出し（`LogLiberaDependencies`）、問題ごとに警告します。`ULiberaSpawnableAsset::CheckDependencies(Problems)`（Blueprint からも）で問題の一覧を取れます。
+  - Unity はインポート時に一覧をログに出して警告します。開発用ビルドのプレイヤーは、アセットを読み込んだときに両方を行います。プレイヤーは、インポートが解決した結び付け（Unity 自身の参照）を確かめます。`LiberaFxPackage.ReadDependencies(bytes)` で一覧を、`LiberaFxSpawnableAsset.CheckDependencies()` で問題を取れます。
+  - Godot は、パッケージを最初に再生したときに一覧を出して警告します。`LiberaEffectPlayer.check_package_dependencies(bytes)`（static）で問題を取れます。
   - 依存を確かめるために何かを読み込むことはありません。読み込みはエンジンに任せます。
 - **エフェクトをまたぐ順番**：どのエフェクトも、フレームの始めの共有ワールドを読みます。エフェクトを進める順番で読む内容が変わることはなく、2 つのフレームの間に出した点は、次のフレームですべての読み手に届きます。
 

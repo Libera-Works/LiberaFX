@@ -17,7 +17,10 @@ public sealed record PackageDependency(PackageDependencyKind Kind, DependencyStr
 
     /// <summary>The table for a package compiled from <paramref name="root"/>: the Effect nodes' content is compiled
     /// in, so their reads, publishes and resources are listed too, and every effect played at any depth.</summary>
-    public static IReadOnlyList<PackageDependency> From(GraphSnapshot root)
+    /// <param name="engineIdentity">#217: for a package exported for one engine, the engine asset a resource id is
+    /// bound to (an Unreal object path, a Unity GUID:local id, a Godot res:// path); the entry's name is then that
+    /// identity, so the engine checks its hard resources from the table alone. Null or no binding: the display name.</param>
+    public static IReadOnlyList<PackageDependency> From(GraphSnapshot root, Func<Guid, string?>? engineIdentity = null)
     {
         var list = EffectDependencies.Collect(root, null, "", embedded: true);
         var targets = list.Targets.GroupBy(item => item.Key).ToDictionary(item => item.Key, item => item.First());
@@ -32,7 +35,7 @@ public sealed record PackageDependency(PackageDependencyKind Kind, DependencyStr
                     new(PackageDependencyKind.EmbeddedEffect, DependencyStrength.Hard, DependencyChannelCategory.None, target.Id, target.Name),
                 (DependencyEdgeKind.Reference, DependencyVertexKind.Resource) =>
                     new(PackageDependencyKind.Resource, DependencyStrength.Hard, DependencyChannelCategory.None, target.Id,
-                        target.Path ?? target.Name),
+                        target.Path ?? (target.Id != Guid.Empty ? engineIdentity?.Invoke(target.Id) : null) ?? target.Name),
                 // #201: a shared-name read keeps the registry id (engines resolve publishers and library assets by it).
                 (DependencyEdgeKind.Read, _) => new(PackageDependencyKind.Read, DependencyStrength.Soft, target.Category,
                     target.Category == DependencyChannelCategory.Points ? target.Id : Guid.Empty, target.Tag),

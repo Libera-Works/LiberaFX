@@ -3,14 +3,11 @@
 // the points of all its publishers. Several nodes may publish under one name: one effect then lights the candles of
 // every chandelier. The node follows moves every frame and leaves the name when it leaves the tree. Loading follows
 // Godot's: the points exist while the node that carries them is in the tree.
-// #203 stage C: the shared world warns once about a name effects read that nothing publishes (a dangling read), and a
-// package's dependency table is logged the first time it plays.
+// #203 stage C: the shared world warns once about a name effects read that nothing publishes (a dangling read); the
+// dependency table and its hard checks are in LiberaFxGodotPackageDependencies.cpp.
 #include "LiberaFxGodotPlayer.h"
-#include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
-#include <mutex>
-#include <unordered_set>
 
 namespace liberafx::godot_adapter {
 
@@ -76,44 +73,6 @@ void LiberaSharedEffectWorld::reportDanglingReads()
         danglingWarned_.erase(std::remove(danglingWarned_.begin(), danglingWarned_.end(), item->first), danglingWarned_.end());
         item = danglingSince_.erase(item);
     }
-}
-
-void reportPackageDependencies(const SpawnablePackage& package, const std::uint8_t* bytes, std::size_t count)
-{
-    if (package.dependencies.empty()) return;
-    // Once a package content a process (FNV-1a of its bytes): players replay the same package often.
-    static std::mutex mutex;
-    static std::unordered_set<std::uint64_t> seen;
-    auto hash = std::uint64_t{14695981039346656037ull};
-    for (auto i = std::size_t{}; i < count; ++i) hash = (hash ^ bytes[i]) * 1099511628211ull;
-    {
-        const auto lock = std::lock_guard<std::mutex>(mutex);
-        if (!seen.insert(hash).second) return;
-    }
-    static const char* const channels[] = {"", "particles", "fields", "fluids", "game", "points"};
-    auto embedded = 0, resources = 0;
-    auto reads = String{}, publishes = String{};
-    for (const auto& item : package.dependencies) {
-        const auto name = String::utf8(item.name.c_str());
-        const auto channel = String(item.category < 6 ? channels[item.category] : "");
-        if (item.kind == 1) ++embedded;
-        else if (item.kind == 2) {
-            ++resources;
-            // Hard: a res:// resource that does not exist (nothing is loaded here).
-            if (item.strength == 0 && (name.begins_with("res://") || name.begins_with("uid://")) &&
-                !godot::ResourceLoader::get_singleton()->exists(name))
-                godot::UtilityFunctions::push_warning(String("LIBERA FX: an effect needs ") + name +
-                    ", which does not exist. Restore it, export the effect for this project again, or bind a replacement.");
-        }
-        else {
-            auto& list = item.kind == 3 ? reads : publishes;
-            if (!list.is_empty()) list += ", ";
-            list += channel + String(" ") + name;
-        }
-    }
-    godot::UtilityFunctions::print(String("LIBERA FX: package depends on ") + String::num_int64(static_cast<int64_t>(package.dependencies.size())) +
-        ": " + String::num_int64(embedded) + " embedded effect(s), " + String::num_int64(resources) + " resource(s); reads [" + reads +
-        "]; publishes [" + publishes + "]");
 }
 
 class LiberaPointSource final : public godot::Node3D {

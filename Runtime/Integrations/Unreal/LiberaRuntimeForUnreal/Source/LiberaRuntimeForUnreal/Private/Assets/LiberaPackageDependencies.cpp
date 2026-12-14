@@ -19,40 +19,99 @@ const TCHAR *LiberaDependencyCategory(uint8 category)
     default: return TEXT("");
     }
 }
+
+bool LiberaLoadDependencyPackage(const ULiberaSpawnableAsset &asset, liberafx::SpawnablePackage &package)
+{
+    const auto bytes = asset.GetPackageBytes();
+    return !bytes.IsEmpty() && liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) == liberafx::Result::Ok;
+}
+
+bool LiberaZeroId(const std::array<std::uint8_t, 16> &id)
+{
+    for (const auto byte : id)
+        if (byte != 0) return false;
+    return true;
+}
+
+FString LiberaDependencyId(const std::array<std::uint8_t, 16> &id)
+{
+    return FString::Printf(TEXT("%08x-%04x-%04x-%04x-%02x%02x%02x%02x%02x%02x"),
+                           (uint32(id[0]) << 24) | (uint32(id[1]) << 16) | (uint32(id[2]) << 8) | id[3], (uint32(id[4]) << 8) | id[5],
+                           (uint32(id[6]) << 8) | id[7], (uint32(id[8]) << 8) | id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
+}
+
+// An object path that names no package and that no override replaces.
+bool LiberaMissingObject(const ULiberaSpawnableAsset &asset, const FString &identity)
+{
+    if (asset.HasResourceOverride(identity)) return false;
+    return !FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(identity));
+}
+
+FString LiberaMissingText(const ULiberaSpawnableAsset &asset, const FString &identity)
+{
+    return FString::Printf(TEXT("%s needs %s, which does not exist. Restore it, export the effect for this project again, or set a resource override on the asset."),
+                           *asset.GetPathName(), *identity);
+}
 } // namespace
+
+TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asset)
+{
+    TArray<FString> problems;
+    auto package = liberafx::SpawnablePackage{};
+    if (!LiberaLoadDependencyPackage(asset, package)) return problems;
+    TSet<FString> checked;
+    // #217: the table's hard resources. An Unreal export names each by its object path; a display name means the
+    // resource has no Unreal asset in this package. A path fallback (no id) that is not an object path is the
+    // game's own (a built-in or a name it binds), so it is not checked.
+    for (const auto &item : package.dependencies)
+    {
+        if (item.kind != 2 || item.strength != 0) continue;
+        const auto name = FString(UTF8_TO_TCHAR(item.name.c_str()));
+        if (FPackageName::IsValidObjectPath(name))
+        {
+            if (checked.Contains(name)) continue;
+            checked.Add(name);
+            if (LiberaMissingObject(asset, name)) problems.Add(LiberaMissingText(asset, name));
+        }
+        else if (!LiberaZeroId(item.id) && !name.StartsWith(TEXT("builtin:")))
+            problems.Add(FString::Printf(TEXT("%s references the resource '%s' (%s), but the package names no Unreal asset for it. Bind the resource to an Unreal asset in the editor and export the effect for Unreal again."),
+                                         *asset.GetPathName(), *name, *LiberaDependencyId(item.id)));
+    }
+#if WITH_EDITOR
+    // The renderers' resource keys (#203 stage C), for what the table does not list.
+    TArray<FLiberaPackageResourceOverride> keys;
+    FString error;
+    if (asset.GetPackageResourceKeys(keys, error))
+        for (const auto &key : keys)
+        {
+            if (!FPackageName::IsValidObjectPath(key.Identity) || checked.Contains(key.Identity)) continue;
+            checked.Add(key.Identity);
+            if (asset.FindResourceOverride(key.Identity, key.Kind) == nullptr && LiberaMissingObject(asset, key.Identity))
+                problems.Add(LiberaMissingText(asset, key.Identity));
+        }
+#endif
+    return problems;
+}
 
 int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset)
 {
-    const auto bytes = asset.GetPackageBytes();
     auto package = liberafx::SpawnablePackage{};
-    if (bytes.IsEmpty() || liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) != liberafx::Result::Ok) return 0;
-    auto embedded = 0, resources = 0;
-    TArray<FString> reads, publishes;
+    if (!LiberaLoadDependencyPackage(asset, package)) return 0;
+    TArray<FString> embedded, reads, publishes;
+    auto resources = 0;
     for (const auto &item : package.dependencies)
     {
         const auto name = FString(UTF8_TO_TCHAR(item.name.c_str()));
-        if (item.kind == 1) ++embedded;
+        if (item.kind == 1) embedded.Add(name);
         else if (item.kind == 2) ++resources;
         else if (item.kind == 3) reads.Add(FString::Printf(TEXT("%s %s"), LiberaDependencyCategory(item.category), *name));
         else if (item.kind == 4) publishes.Add(FString::Printf(TEXT("%s %s"), LiberaDependencyCategory(item.category), *name));
     }
     if (!package.dependencies.empty())
-        UE_LOG(LogLiberaDependencies, Log, TEXT("LIBERA FX: %s depends on %d: %d embedded effect(s), %d resource(s); reads [%s]; publishes [%s]"),
-               *asset.GetPathName(), static_cast<int32>(package.dependencies.size()), embedded, resources,
+        UE_LOG(LogLiberaDependencies, Log, TEXT("LIBERA FX: %s depends on %d: embedded effects [%s], %d resource(s); reads [%s]; publishes [%s]"),
+               *asset.GetPathName(), static_cast<int32>(package.dependencies.size()), *FString::Join(embedded, TEXT(", ")), resources,
                *FString::Join(reads, TEXT(", ")), *FString::Join(publishes, TEXT(", ")));
-    // Hard: the engine resources its renderers use. Unresolved: an object path with no package and no override.
-    auto unresolved = 0;
-    TArray<FLiberaPackageResourceOverride> keys;
-    FString error;
-    if (!asset.GetPackageResourceKeys(keys, error)) return 0;
-    for (const auto &key : keys)
-    {
-        if (!FPackageName::IsValidObjectPath(key.Identity) || asset.FindResourceOverride(key.Identity, key.Kind)) continue;
-        if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(key.Identity))) continue;
-        ++unresolved;
-        UE_LOG(LogLiberaDependencies, Warning,
-               TEXT("LIBERA FX: %s needs %s, which does not exist. Restore it, export the effect for this project again, or set a resource override on the asset."),
-               *asset.GetPathName(), *key.Identity);
-    }
-    return unresolved;
+    const auto problems = LiberaCheckPackageDependencies(asset);
+    for (const auto &problem : problems) UE_LOG(LogLiberaDependencies, Warning, TEXT("LIBERA FX: %s"), *problem);
+    return problems.Num();
 }

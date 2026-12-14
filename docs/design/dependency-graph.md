@@ -2,7 +2,8 @@
 
 Status: contract written 2026-12-15. Stage A (this note) and Stage B (editor, compiler, package, Core reader)
 are implemented. Stage C (runtime diagnostics in the three engines: dependency table at load, dangling reads,
-cross-effect order checks) is implemented; auto-load follows with the #201 library kind.
+cross-effect order checks) is implemented, and so are the hard-dependency checks from the table (#217, §7); auto-load
+follows with the #201 library kind.
 
 One project-wide graph answers "who depends on whom". Effect nodes (#184), engine resources (#97, #61), Graph
 Group libraries, World Field tags and, later, shared Point Sets and library assets (#201) are all edges of
@@ -129,7 +130,8 @@ count × {
   u8   reserved   0
   16 B id         asset or resource id; a points read (#201) the shared name's registry id; otherwise all zero for
                   a channel or a path fallback
-  u32 + UTF-8     name: the tag of a channel, the display name of a reference (≤ 512 bytes)
+  u32 + UTF-8     name: the tag of a channel, the display name of a reference (≤ 512 bytes); a resource of a
+                  package exported for one engine: the engine asset it is bound to (#217)
 }
 ```
 
@@ -143,6 +145,17 @@ count × {
   import and when a development player loads the asset, Godot the first time a package plays) and warns about hard
   dependencies it cannot resolve without loading anything: Unreal renderer object paths with no package and no
   override, Unity engine assets not in the project and not overridden, Godot `res://` resources that do not exist.
+- Hard-dependency checks from the table (#217, implemented): an export for one engine names each resource entry by
+  the engine asset its id is bound to (`ResourceIdentityRenderContext.EngineIdentity`; Unreal object path, Unity
+  `GUID:local id`, Godot `res://`). Each engine checks every hard entry of the table without loading: a resource
+  whose engine asset does not exist and is not overridden, and a resource with an id but only a display name (not
+  bound for this engine), are problems; a path fallback that is not an engine asset (`builtin:...`) is the game's;
+  embedded effects are inside the package, so they are always satisfied. Renderer resource keys the table does not
+  list are still checked. API: Unreal `ULiberaSpawnableAsset::CheckDependencies` (warnings in `LogLiberaDependencies`
+  at load), Unity `LiberaFxSpawnableAsset.CheckDependencies` (import warnings; a player checks the import's
+  bindings), Godot `LiberaEffectPlayer.check_package_dependencies` (warnings at first play). Tests:
+  `dependency-check.<engine>.lfxp` beside the shared chandelier fixtures, checked by each engine's shared chandelier
+  test.
 
 ## 8. Rename, move and delete
 

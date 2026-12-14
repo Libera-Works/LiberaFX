@@ -13,7 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// Libera.Runtime.SharedChandelier and Godot's shared_chandelier_smoke. Three chandeliers carry a Libera Point Source
     /// under one shared name (A: child objects, B: local points, C: SetWorldPoints); ONE effect spawns a flame on every
     /// candle. B is destroyed: its candles read Alive 0 (flames of size 0) during the grace, then they are gone. Before
-    /// anything publishes, the effect's read is a dangling read (#203 stage C).
+    /// anything publishes, the effect's read is a dangling read (#203 stage C). #217: the hard dependencies of
+    /// dependency-check.unity.lfxp's table (LiberaFxSpawnableAsset.CheckDependencies).
     /// Fixtures: LiberaFx.Tests --shared-chandelier-fixtures DIR; set LIBERAFX_UNITY_SHARED_CHANDELIER_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -45,6 +46,26 @@ namespace LiberaFx.Unity.Editor
         }
 
         static float F(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+
+        // #217: dependency-check.unity.lfxp's table names a resource the asset's bindings carry, one no project has and one
+        // only by its display name: CheckDependencies reports exactly the last two (nothing is loaded).
+        static void CheckDependencies(string directory)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "dependency-check.unity.lfxp")));
+            const string present = "5f0d6a8e-7c1b-4b2a-9e3d-0a1b2c3d4e5f:2800000", missing = "6a1e7b9f-8d2c-4c3b-af4e-1b2c3d4e5f60:2800000";
+            asset.SetResolvedBindings(new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = present, texture = Texture2D.whiteTexture } },
+                null, null, null);
+            var problems = asset.CheckDependencies();
+            var text = string.Join("\n", problems);
+            Require(problems.Count == 2 && text.Contains(missing) && text.Contains("Lantern Glass") && !text.Contains(present) &&
+                    !text.Contains("builtin:") && !text.Contains("Candle Flame"),
+                "The table's missing resource and display-name-only resource are reported, nothing else: " + text);
+            asset.SetResolvedBindings(null, null, null, null);
+            Require(asset.CheckDependencies().Count == 3, "Without the binding the present resource is missing too.");
+            report += "dependency check: " + problems.Count + " problem(s)\n";
+            UnityEngine.Object.DestroyImmediate(asset);
+        }
 
         static void Changed(PlayModeStateChange state)
         {
@@ -83,6 +104,7 @@ namespace LiberaFx.Unity.Editor
                                               d.Name == sharedName && d.Id == sharedId),
                     "The dependency table lists the shared points read with its registry id: " + LiberaFxPackage.DescribeDependencies(dependencies));
                 report += LiberaFxPackage.DescribeDependencies(dependencies) + "\n";
+                CheckDependencies(directory);
                 var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject("Every chandelier's flames");

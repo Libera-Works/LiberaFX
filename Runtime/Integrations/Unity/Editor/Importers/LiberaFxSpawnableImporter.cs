@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 asset.SetPackageBytes(bytes);
                 ResolvePackageBindings(bytes, context, out var resolvedAssets, out var resolvedMaterials);
                 asset.SetResolvedBindings(resolvedAssets, resourceOverrides, resolvedMaterials, materialOverrides);
-                ReportDependencies(bytes, context);
+                ReportDependencies(asset, bytes, context);
                 // Preserve the established local ID so scene/prefab references survive reimport.
                 context.AddObjectToAsset("package", asset);
                 context.SetMainObject(asset);
@@ -145,21 +145,24 @@ namespace LiberaFx.Unity.Editor
             return obj;
         }
 
-        // #203 stage C (dependency-graph.md §7): the dependency table at import, and the hard dependencies Unity cannot
-        // resolve: an engine asset a renderer names that is neither in the project nor replaced by an override.
-        private void ReportDependencies(byte[] bytes, AssetImportContext context)
+        // #203 stage C / #217 (dependency-graph.md §7): the dependency table at import, and the hard dependencies Unity
+        // cannot resolve: the table's engine resources (LiberaFxSpawnableAsset.CheckDependencies), then an engine asset a
+        // renderer names that is neither in the project nor replaced by an override.
+        private void ReportDependencies(LiberaFxSpawnableAsset asset, byte[] bytes, AssetImportContext context)
         {
             var summary = LiberaFxPackage.DescribeDependencies(LiberaFxPackage.ReadDependencies(bytes));
             if (summary.Length > 0) Debug.Log($"LIBERA FX: {context.assetPath} {summary}");
+            var reported = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var problem in asset.CheckDependencies(context.assetPath))
+                if (reported.Add(problem)) context.LogImportWarning("LIBERA FX: " + problem);
             foreach (var identity in RendererIdentities(bytes))
             {
                 bool Covered(string key) =>
                     LiberaFxEngineAssetIdentity.LoadInEditor(key, out _) != null ||
                     Array.Exists(resourceOverrides ?? Array.Empty<LiberaFxUnityRenderAssetBinding>(), b => b.assetIdentity == key && (b.mesh || b.texture)) ||
                     Array.Exists(materialOverrides ?? Array.Empty<LiberaFxUnityMaterialBinding>(), b => b.assetIdentity == key && b.material);
-                if (!Covered(identity))
-                    context.LogImportWarning($"LIBERA FX: {context.assetPath} needs {identity}, which does not exist in this project. " +
-                                             "Restore it, export the effect for this project again, or set a resource override.");
+                if (!Covered(identity) && reported.Add(LiberaFxSpawnableAsset.MissingText(context.assetPath, identity)))
+                    context.LogImportWarning("LIBERA FX: " + LiberaFxSpawnableAsset.MissingText(context.assetPath, identity));
             }
         }
 

@@ -1447,7 +1447,10 @@
         "Runtime/Integrations/Godot/Tests/shared_chandelier_smoke.gd",
         "Services/Samples/ParticleSamples.SharedChandelier.cs",
         "Assets/Samples/CpuSharedChandelier.lfxproj",
-        "Tests/SharedChandelierFixtures.cs"
+        "Tests/SharedChandelierFixtures.cs",
+        "Tests/DependencyCheckFixtures.cs",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableAsset.Dependencies.cs",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPackageDependencies.cpp"
       ],
       "dependsOn": [
         "point-sets",

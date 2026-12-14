@@ -46,6 +46,16 @@ public:
     static ELiberaRuntimeResult ValidatePackageBuffer(TConstArrayView<uint8> bytes);
     TConstArrayView<uint8> GetPackageBytes() const { return PackageBytes; }
     UObject* FindResourceOverride(const FString& identity, ELiberaPackageResourceKind kind) const;
+    /** #217: an override of any kind replaces the engine asset named identity. */
+    bool HasResourceOverride(const FString& identity) const;
+
+    /** #217 (dependency-graph.md §7): checks the hard dependencies of the package's dependency table without loading
+        anything: every engine resource it names must exist in this project (or be replaced by a resource override),
+        and a resource the package names only by its display name has no Unreal asset (the effect was not exported
+        for Unreal). Embedded effects are inside the package. Fills Problems with one line each; returns their count.
+        The same lines are logged as warnings when the asset loads or gets new bytes. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    int32 CheckDependencies(TArray<FString>& Problems) const;
     // Checks the selected key without changing the existing lookup behavior.
     bool HasUniqueResourceOverride(const FString& identity, ELiberaPackageResourceKind kind) const;
     virtual void PostLoad() override;

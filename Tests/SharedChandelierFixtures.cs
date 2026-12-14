@@ -38,6 +38,7 @@ internal static class SharedChandelierFixtures
         File.WriteAllBytes(Path.Combine(directory, "shared-chandelier.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "shared-chandelier.txt"), Lines(graph));
+        DependencyCheckFixtures.Write(directory); // #217
         Console.WriteLine($"Shared chandelier fixtures written to {directory}.");
     }
 

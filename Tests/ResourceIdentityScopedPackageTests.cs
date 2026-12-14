@@ -48,6 +48,16 @@ internal static class ResourceIdentityScopedPackageTests
         Require(package.RootRenderConfiguration.Length > 0,
             "Spawnable package root render configuration was not produced.");
 
+        // #217: an engine export names each hard resource of its dependency table by the engine asset it is bound to,
+        // so the engine checks the table alone (Unreal object path here, Unity GUID:local id below).
+        var tabled = SpawnableGroupPackage.Compile(graph with { ResourceIdentities = document }, resourceContext: context);
+        Require(tabled.Dependencies.Any(item => item.Kind == PackageDependencyKind.Resource && item.Id == resourceId && item.Name == movedPath),
+            "The dependency table names the resource by its Unreal object path: " +
+            string.Join(", ", tabled.Dependencies.Select(item => $"{item.Kind} {item.Name}")));
+        Require(SpawnableGroupPackage.Compile(graph with { ResourceIdentities = document }).Dependencies
+                .Any(item => item.Kind == PackageDependencyKind.Resource && item.Name == "Explicit model"),
+            "Without an engine binding the table keeps the resource's display name.");
+
         var manifestBytes = ResourceIdentityExport.CreateManifest(graph, document, project,
             new ResourceIdentitySnapshotProbe(snapshot));
         using var manifest = JsonDocument.Parse(manifestBytes);
@@ -85,6 +95,8 @@ internal static class ResourceIdentityScopedPackageTests
             requireMappings: true, graph: unityGraph);
         Require(DrawJson.Draws(unityGraph, unityContext).Single().GetProperty("model").GetProperty("assetPath").GetString() == unityCanonicalBinding,
             "Unity render_config identity must use the same canonical GUID/local-file-ID key as binding delivery.");
+        Require(unityContext.EngineIdentity(unityResourceId) == unityCanonicalBinding && unityContext.EngineIdentity(Guid.NewGuid()) is null,
+            "#217: the dependency table names a Unity resource by the same canonical GUID/local-file-ID key.");
 
         var unityMaterialId = Guid.NewGuid();
         var unityParameterId = Guid.NewGuid();
