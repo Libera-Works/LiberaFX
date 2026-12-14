@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -209,17 +210,17 @@ internal static class MatrixInterfaceTests
     {
         Require(control.IsEffectivelyVisible && control.Bounds.Width > 0, "A requested pin must be visible and measurable.");
         var window = TopLevel.GetTopLevel(control) as Window;
-        var handle = window?.TryGetPlatformHandle()?.Handle ?? 0;
-        Require(handle != 0, "Native pointer input requires the isolated verification window.");
-        var position = control.PointToScreen(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2));
-        // Target only this native window; never move the global pointer on a shared desktop.
-        var client = new NativePoint { X = position.X, Y = position.Y };
-        Require(ScreenToClient(handle, ref client), "The isolated window must have valid client coordinates.");
-        var coordinates = (nint)((client.Y << 16) | (client.X & 0xffff));
-        SendMessage(handle, 0x0200, 0, coordinates);
-        SendMessage(handle, 0x0201, 1, coordinates);
+        Require(window is not null, "Pointer input requires the isolated verification window.");
+        // In-process Avalonia pointer events on the control: no OS cursor, focus or window message is involved.
+        var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window!) ?? default;
+        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        control.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, control, pointer, window!, point, 1,
+            new(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
+        control.RaiseEvent(new PointerPressedEventArgs(control, pointer, window!, point, 2,
+            new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
         Pump();
-        SendMessage(handle, 0x0202, 0, coordinates);
+        control.RaiseEvent(new PointerReleasedEventArgs(control, pointer, window!, point, 3,
+            new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
         Pump();
     }
 
@@ -237,8 +238,4 @@ internal static class MatrixInterfaceTests
         if (!value) throw new InvalidOperationException(message);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativePoint { public int X, Y; }
-    [DllImport("user32.dll")] private static extern bool ScreenToClient(nint window, ref NativePoint point);
-    [DllImport("user32.dll")] private static extern nint SendMessage(nint window, uint message, nuint buttons, nint coordinates);
 }

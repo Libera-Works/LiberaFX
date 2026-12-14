@@ -12,6 +12,10 @@ namespace LiberaFx.Views.Panels;
 public partial class NodeCatalogView : UserControl
 {
     private Control? _dragSource;
+    /// <summary>Starts the OS drag of a catalog row. Tests replace it to capture the transfer without moving the OS cursor.</summary>
+    public static Func<PointerPressedEventArgs, DataTransfer, Task> DragStarter { get; set; } =
+        (pressed, transfer) => DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Copy);
+
     private PointerPressedEventArgs? _pressed;
     private Point _dragStart;
 
@@ -54,7 +58,7 @@ public partial class NodeCatalogView : UserControl
         {
             var transfer = new DataTransfer();
             transfer.Add(DataTransferItem.CreateText(kindName));
-            await DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Copy);
+            await DragStarter(pressed, transfer);
         }
         catch (Exception ex) { HandlerFailure.Report(this, ex, "Graph"); }
     }

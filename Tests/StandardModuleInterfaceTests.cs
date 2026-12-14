@@ -4,6 +4,8 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -59,7 +61,7 @@ internal static class StandardModuleInterfaceTests
             var row = list.GetVisualDescendants().OfType<Border>().Single(control =>
                 control.DataContext is NodeCatalogEntryViewModel { GroupAssetId: not null } &&
                 control.Tag is string identifier && identifier.StartsWith(NodeCatalogEntryViewModel.GroupPrefix));
-            Drag(row, editor);
+            Drag(window, row, editor);
             Pump(window);
             Require(workspace.Nodes.Count == 1, "Dragging the actual standard-library search row must insert one ordinary Group.");
             var group = workspace.Nodes.Single();
@@ -124,34 +126,54 @@ internal static class StandardModuleInterfaceTests
         }
     }
 
-    private static void Drag(Control source, Control target)
+    // Drags without the OS cursor: the row receives real Avalonia pointer events (press, move past the drag
+    // threshold), whose DragStarter seam captures the DataTransfer the catalog would hand to the OS drag loop;
+    // the editor then receives that transfer as DragOver and Drop events.
+    private static void Drag(Window window, Control source, GraphEditorView target)
     {
-        var from = source.PointToScreen(new Point(source.Bounds.Width / 2, source.Bounds.Height / 2));
-        var to = target.PointToScreen(new Point(target.Bounds.Width * 0.4, target.Bounds.Height * 0.35));
-        var frame = new DispatcherFrame();
-        var driver = Task.Run(() =>
+        DataTransfer? sent = null;
+        var previous = NodeCatalogView.DragStarter;
+        NodeCatalogView.DragStarter = (_, transfer) => { sent = transfer; return Task.CompletedTask; };
+        try
         {
-            try
-            {
-                SetCursorPos(from.X, from.Y);
-                Thread.Sleep(150);
-                MouseEvent(0x0002, 0, 0, 0, 0);
-                for (var step = 1; step <= 20; step++)
-                {
-                    SetCursorPos(from.X + (to.X - from.X) * step / 20, from.Y + (to.Y - from.Y) * step / 20);
-                    Thread.Sleep(30);
-                }
-                Thread.Sleep(150);
-            }
-            finally
-            {
-                MouseEvent(0x0004, 0, 0, 0, 0);
-                Thread.Sleep(300);
-                Dispatcher.UIThread.Post(() => frame.Continue = false);
-            }
-        });
-        Dispatcher.UIThread.PushFrame(frame);
-        driver.GetAwaiter().GetResult();
+            var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+            var from = source.TranslatePoint(new Point(source.Bounds.Width / 2, source.Bounds.Height / 2), window) ?? default;
+            source.RaiseEvent(new PointerPressedEventArgs(source, pointer, window, from, 1,
+                new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+            for (var step = 1; step <= 4; step++)
+                source.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, source, pointer, window,
+                    from + new Vector(step * 4, step * 2), (ulong)(1 + step),
+                    new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), KeyModifiers.None));
+            Require(sent is not null, "Moving the pressed catalog row past the threshold must start a drag.");
+            Require(sent!.TryGetText() is { } text && text.StartsWith(NodeCatalogEntryViewModel.GroupPrefix),
+                "The catalog row must drag its Group asset identifier.");
+            source.RaiseEvent(new PointerReleasedEventArgs(source, pointer, window, from, 10,
+                new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        }
+        finally { NodeCatalogView.DragStarter = previous; }
+
+        var canvas = target.GetVisualDescendants().OfType<Control>().First(control => control.Name == "GraphCanvas");
+        var drop = canvas.TranslatePoint(new Point(canvas.Bounds.Width * 0.4, canvas.Bounds.Height * 0.35), canvas) ?? default;
+        var over = MakeDragEvent(DragDrop.DragOverEvent, canvas, sent!, drop);
+        canvas.RaiseEvent(over);
+        Require(over.DragEffects == DragDropEffects.Copy, "The editor must accept the dragged standard-library Group.");
+        canvas.RaiseEvent(MakeDragEvent(DragDrop.DropEvent, canvas, sent!, drop));
+    }
+
+    // DragEventArgs has no public constructor: build it the way Avalonia's own drag manager does.
+    private static DragEventArgs MakeDragEvent(RoutedEvent<DragEventArgs> routed, Interactive target, DataTransfer data, Point point)
+    {
+        var constructor = typeof(DragEventArgs).GetConstructors(System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Single();
+        var arguments = constructor.GetParameters().Select<System.Reflection.ParameterInfo, object>(parameter =>
+            parameter.ParameterType == typeof(RoutedEvent) || parameter.ParameterType == typeof(RoutedEvent<DragEventArgs>) ? routed :
+            parameter.ParameterType.IsAssignableFrom(typeof(DataTransfer)) ? data :
+            parameter.ParameterType == typeof(Interactive) || parameter.ParameterType == typeof(object) ? target :
+            parameter.ParameterType == typeof(Point) ? point :
+            parameter.ParameterType == typeof(KeyModifiers) ? KeyModifiers.None :
+            parameter.ParameterType == typeof(DragDropEffects) ? DragDropEffects.Copy :
+            throw new InvalidOperationException("Unexpected DragEventArgs constructor parameter " + parameter)).ToArray();
+        return (DragEventArgs)constructor.Invoke(arguments);
     }
 
     private static void Pump(Window window)
@@ -179,8 +201,6 @@ internal static class StandardModuleInterfaceTests
     }
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
-    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll", EntryPoint = "mouse_event")] private static extern void MouseEvent(uint flags, uint x, uint y, uint data, nuint extra);
     [DllImport("user32.dll")] private static extern bool ScreenToClient(nint handle, ref NativePoint point);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint SendMessage(nint handle, uint message, nuint wParam, nint lParam);
 }
