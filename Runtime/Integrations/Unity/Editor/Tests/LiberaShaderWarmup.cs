@@ -188,8 +188,10 @@ namespace LiberaFx.Unity.Editor
             var watch = Stopwatch.StartNew();
             foreach (var mode in modes)
             {
-                var instancing = space.FirstOrDefault(k => k.name == mode);
-                if (mode.Length > 0 && !instancing.isValid) continue;
+                // Unity 7.0 throws on isValid of a default LocalKeyword, so test for the name first.
+                var found = space.Where(k => k.name == mode).ToArray();
+                if (mode.Length > 0 && found.Length == 0) continue;
+                var instancing = found.FirstOrDefault();
                 foreach (var combination in Combinations(keywords.Length))
                 {
                     var material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };

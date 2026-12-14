@@ -197,6 +197,12 @@ public interface IShaderBackend
 
 測り方：生成された Unity の `.compute` / シェーダーを Windows SDK の `fxc.exe /T cs_5_0 /O3`（ピクセルは `ps_5_0`）で単体でコンパイルし、時間と命令数を見る。エンジンでの数字は `run-unity-verifications.ps1` のウォームアップのログ（`LIBERA-WARMUP` の行）。
 
+**FXC と DXC。** Unity は `#pragma use_dxc` がないシェーダーを D3D11 / D3D12 とも FXC でコンパイルする（Unreal は SM6 で DXC）。同じ生成コードを Windows SDK の `dxc.exe -O3`（`cs_6_0` / `ps_6_0`）で測ると、直す前のコードでも数秒だった（Sprite 1.7 秒、Fluid 2D `ApplyForces` 5.5 秒、`Simulate` 3.5 秒）。遅かったのは FXC で、上の決まりはその FXC で数秒にするためのもの。`#pragma use_dxc` は使わない（2026-12-15 に Unity 6.3 で確認）:
+
+- `Libera/Sprite` がコンパイルできない（プロシージャルインスタンシングで `unity_ObjectToWorld` に書く。DXC では const）。
+- 直した後のコードでは、速くなるのは `Simulate`（31.5 → 2.5 秒）だけで、Fluid のカーネルは遅くなる（2.4 → 5 秒）。合計は D3D11 で 86.5 → 57.5 秒、D3D12 では 104.5 秒と遅い。
+- コンパイラーが変わるので、エンジン間の結果の一致を確かめ直す必要がある。
+
 ## 7. 進め方
 
 - [x] **S1 土台:**
