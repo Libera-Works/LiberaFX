@@ -297,6 +297,7 @@ public partial class MainViewModel : ViewModelBase
         NodeDefinitions = new NodeDefinitionCatalog(TeamProfiles);
         Tags = new TagCatalog(TeamProfiles);
         Log.Add("Application", LocalizationService.Shared.Get("Messages.EditorStarted"));
+        LiberaFx.Services.PointSets.EngineMeshPreviews.BasisWarning += OnEngineMeshBasisWarning;
         McpAccessToken = mcpAccessToken;
         PreviewAccessToken = previewAccessToken;
         PreviewFingerprint = previewFingerprint;
@@ -475,6 +476,12 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    // #204: a connected engine sent a mesh in another basis than its engine definition.
+    private void OnEngineMeshBasisWarning(LiberaFx.Services.PointSets.EngineMeshPreview preview) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Log.Add("Engine", LocalizationService.Shared.Get(
+            "Messages.EngineMeshBasisMismatch", preview.BasisWarning!.Engine, preview.Identity, preview.BasisWarning.Sent,
+            preview.BasisWarning.Defined)));
+
     public void DisposeStorageFiles()
     {
         foreach (var document in Documents.ToArray())
@@ -499,6 +506,7 @@ public partial class MainViewModel : ViewModelBase
             pane.ReleaseView();
         }
         DisposeAssetBrowser();
+        LiberaFx.Services.PointSets.EngineMeshPreviews.BasisWarning -= OnEngineMeshBasisWarning;
         Extensions.Dispose();
         _lengthMeasurement?.Cancel();
         Playback.Dispose();

@@ -94,6 +94,8 @@ SDK は、位置・ベクトル・方向・法線・角速度ベクトル・変�
 
 この制作手順にはエディター側の Y-up／Z-up 切り替えはありません。グラフは共通の Y-up で作り、Z-up の独自ゲームなどでは SDK 側の座標基底を設定します。
 
+表の値は、各エンジンの定義（`Assets/Engines/<engine>.json` の `coordinates`）にあります。エディターはそこから読み、アダプターの既定値が違えば `--engine-resources` が失敗します。独自の空間を持つゲームは、エフェクトを再生するところで座標基底を設定します（[単位](engine-differences.md#units)）。新しいエンジンは、その定義に空間を書きます（[自作のエンジンへの組み込み](custom-engine.md#engine-definition)）。
+
 <span id="rendering"></span>
 
 

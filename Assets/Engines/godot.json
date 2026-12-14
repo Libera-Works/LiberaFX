@@ -5,6 +5,10 @@
   "bindingFormat": "godot.res-path.v1",
   "binding": "path",
   "pathPrefix": "res://",
+  "coordinates": {
+    "axes": [1, 2, -3],
+    "unitsPerMetre": 1
+  },
   "preview": {
     "capability": "godotPackagePreview",
     "framing": "package",

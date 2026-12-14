@@ -240,6 +240,17 @@ so the same `.lfxp` looks the same size everywhere:
 * **One world, one basis:** effects that share a world (World Fields) must use
   the same axes and units per metre. If they do not, the engine warns once
   and the world uses the first effect's basis.
+* **Where the table comes from:** each engine's axes and units are written in
+  its engine definition (`coordinates` in `Assets/Engines/<engine>.json`). The
+  editor converts engine meshes with it, and a test holds each engine's default
+  to it. An engine of your own declares its space the same way
+  ([Integrate into your own engine](custom-engine.md#engine-definition)).
+* **A game with its own space** (a Z-up game, other units) changes the basis
+  where the effect plays: Unity `LiberaFxSpawnableComponent.CoordinateBasis`
+  (Inspector or script, from the next Play), Unreal **Effect Axes** and
+  **Host Units Per Metre** on Libera Effect / Libera Spawnable (Details or
+  Blueprint), Godot `set_coordinate_basis()` on the player before it plays.
+  Effects are still authored in metres, Y up.
 
 ## Same feature, different call
 

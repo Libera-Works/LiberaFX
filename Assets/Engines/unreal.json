@@ -5,6 +5,10 @@
   "bindingFormat": "unreal.object-path",
   "binding": "path",
   "pathPrefix": "/",
+  "coordinates": {
+    "axes": [2, 3, 1],
+    "unitsPerMetre": 100
+  },
   "preview": {
     "capability": "unrealPackagePreview",
     "framing": "package",

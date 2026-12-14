@@ -22,6 +22,16 @@ namespace LiberaFx.Unity
         public static CoordinateBasis Unity => new CoordinateBasis { axisX = 1, axisY = 2, axisZ = 3, unitsPerMetre = 1 };
         public static CoordinateBasis Unreal => new CoordinateBasis { axisX = 2, axisY = 3, axisZ = 1, unitsPerMetre = 100 };
         public static CoordinateBasis Godot => new CoordinateBasis { axisX = 1, axisY = 2, axisZ = -3, unitsPerMetre = 1 };
+        // #204: each axis 1, 2 or 3 (signed) once and units per metre 1e-9 to 1e9: what Core accepts.
+        public bool IsValid
+        {
+            get
+            {
+                int x = Math.Abs(axisX), y = Math.Abs(axisY), z = Math.Abs(axisZ);
+                return x >= 1 && x <= 3 && y >= 1 && y <= 3 && z >= 1 && z <= 3 && x != y && y != z && x != z &&
+                    unitsPerMetre >= 1e-9 && unitsPerMetre <= 1e9;
+            }
+        }
 
         public double[] Convert(SpatialValueKind kind, bool toHost, double[] values)
         {

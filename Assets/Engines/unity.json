@@ -4,6 +4,10 @@
   "fileSuffix": "unity",
   "bindingFormat": "unity.asset-guid-local-id.v1",
   "binding": "engine",
+  "coordinates": {
+    "axes": [1, 2, 3],
+    "unitsPerMetre": 1
+  },
   "preview": {
     "capability": "unityPackagePreview",
     "framing": "packageWithBindings",

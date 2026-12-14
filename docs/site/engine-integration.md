@@ -95,6 +95,8 @@ The SDK converts values according to their spatial role: position, vector, direc
 
 There is no editor-side Y-up/Z-up selector in this workflow. Keep authored graphs in the canonical Y-up basis. For a custom host such as a Z-up game, configure the SDK basis for that host rather than changing the meaning of the graph's axes.
 
+The table's values live in each engine's definition (`coordinates` in `Assets/Engines/<engine>.json`); the editor reads them there, and `--engine-resources` fails when an adapter's default differs. A game with its own space sets the basis where the effect plays ([Units](engine-differences.md#units)); a new engine declares its space in its definition ([Integrate into your own engine](custom-engine.md#engine-definition)).
+
 <span id="rendering"></span>
 
 

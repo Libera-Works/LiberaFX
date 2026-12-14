@@ -122,7 +122,8 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
     public async Task<PointSets.EngineMeshPreview> MeshAsync(string path, Guid? clientId = null, CancellationToken cancellation = default)
     {
         ValidateAssetPath(path);
-        var response = await RequestAsync("mesh", clientId, request => new { type = "asset_mesh", requestId = request, path }, cancellation);
+        var peer = SelectPeer(clientId);
+        var response = await RequestAsync("mesh", peer, request => new { type = "asset_mesh", requestId = request, path }, cancellation);
         if (response.GetProperty("path").GetString() != path) throw new InvalidDataException("The engine mesh does not match the requested path.");
         static T[] Decode<T>(JsonElement value) where T : unmanaged
         {
@@ -130,10 +131,17 @@ public sealed class PreviewAssetStore(PreviewTelemetryStore telemetry)
             if (bytes.Length % 4 != 0) throw new InvalidDataException("Invalid engine mesh array.");
             return System.Runtime.InteropServices.MemoryMarshal.Cast<byte, T>(bytes).ToArray();
         }
-        var axes = response.GetProperty("axes").EnumerateArray().Select(axis => axis.GetInt32()).ToArray();
-        var preview = PointSets.EngineMeshPreviews.Convert(path, axes, response.GetProperty("unitsPerMetre").GetDouble(),
+        // #204: the engine definition is the basis; an engine may also name the basis its mesh data is in.
+        var engine = telemetry.Clients(peer).SingleOrDefault()?.Engine;
+        int[]? axes = response.TryGetProperty("axes", out var axesValue) && axesValue.ValueKind == JsonValueKind.Array
+            ? axesValue.EnumerateArray().Select(axis => axis.GetInt32()).ToArray() : null;
+        double? units = response.TryGetProperty("unitsPerMetre", out var unitsValue) && unitsValue.ValueKind == JsonValueKind.Number
+            ? unitsValue.GetDouble() : null;
+        var basis = PointSets.EngineMeshPreviews.ChooseBasis(engine, EngineTargets.Find(engine)?.Coordinates, axes, units,
+            out var warning);
+        var preview = PointSets.EngineMeshPreviews.Convert(path, basis.Axes, basis.UnitsPerMetre,
             Decode<float>(response.GetProperty("positions")), Decode<float>(response.GetProperty("normals")),
-            Decode<int>(response.GetProperty("indices")), response.GetProperty("sourceTriangles").GetInt32());
+            Decode<int>(response.GetProperty("indices")), response.GetProperty("sourceTriangles").GetInt32()) with { BasisWarning = warning };
         PointSets.EngineMeshPreviews.Store(preview);
         return preview;
     }

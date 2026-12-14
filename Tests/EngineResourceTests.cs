@@ -25,6 +25,7 @@ public static class EngineResourceTests
         RootEditKeepsResources();
         RecordPerEngine();
         EngineDefinitionFiles();
+        EngineCoordinateTests.Run();
         EngineTexture();
         PackagesPerEngine();
         ParameterOfItsMaterial();
@@ -138,7 +139,7 @@ public static class EngineResourceTests
         try
         {
             File.WriteAllText(Path.Combine(root, "LiberaFx", "Engines", "re.json"),
-                """{ "id": "ReEngine", "displayName": "RE ENGINE", "fileSuffix": "re", "bindingFormat": "re.path.v1", "pathPrefix": "natives/", "preview": { "capability": "rePackagePreview", "framing": "packageWithBindings", "signalControl": "re_preview_signals" } }""");
+                """{ "id": "ReEngine", "displayName": "RE ENGINE", "fileSuffix": "re", "bindingFormat": "re.path.v1", "pathPrefix": "natives/", "coordinates": { "axes": [1, 3, -2], "unitsPerMetre": 100 }, "preview": { "capability": "rePackagePreview", "framing": "packageWithBindings", "signalControl": "re_preview_signals" } }""");
             Environment.SetEnvironmentVariable("LIBERAFX_DATA_ROOT", root);
             EngineTargets.Reset();
             Require(EngineTargets.All.SequenceEqual(["Unreal", "Unity", "Godot", "ReEngine"]), "The engine file was not loaded.");
@@ -146,6 +147,9 @@ public static class EngineResourceTests
             Require(EngineResourceBindings.BindingFor(new EngineAsset("natives/fx/rock.mesh", "Rock", "model", "ReEngine")).Format ==
                 "re.path.v1", "The added engine's binding format is not used.");
             Require(EnginePackageExport.FileName("Fire", re) == "Fire.re.lfxp", "The added engine's file name is wrong.");
+            // #204: the definition alone gives the editor the engine's space.
+            Require(re.Coordinates is { Up: "+Z", RightHanded: false, UnitsPerMetre: 100 },
+                "The added engine's coordinates were not read from its definition.");
             // #139: package preview comes from the definition; the editor names no engine.
             Require(EngineTargets.FindPreview(capability => capability == "rePackagePreview") == re &&
                 EngineTargets.FindPreview(capability => capability == "unityPackagePreview")?.Id == "Unity" &&
@@ -166,7 +170,7 @@ public static class EngineResourceTests
                 "Engine suffixes are not removed from chosen names.");
 
             File.WriteAllText(Path.Combine(root, "LiberaFx", "Engines", "twin.json"),
-                """{ "id": "Twin", "displayName": "Twin", "fileSuffix": "unity", "bindingFormat": "twin.v1" }""");
+                """{ "id": "Twin", "displayName": "Twin", "fileSuffix": "unity", "bindingFormat": "twin.v1", "coordinates": { "axes": [1, 2, 3], "unitsPerMetre": 1 } }""");
             EngineTargets.Reset();
             var rejected = false;
             try { _ = EngineTargets.All; }

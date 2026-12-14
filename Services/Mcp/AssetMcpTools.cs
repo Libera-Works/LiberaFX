@@ -155,7 +155,7 @@ public sealed class AssetMcpTools
     }
 
     [McpServerTool(Name = "libera_target_engines", Destructive = false, OpenWorld = false)]
-    [Description("Read or set the active effect's target engines (#97): the engines it is made for. Each engine asset slot holds one asset per target engine, and Export VFX writes Name.<engine>.lfxp for each. Engines come from definition files (built-in Unreal, Unity, Godot plus <data root>/LiberaFx/Engines/*.json). Omit engines to read; pass the full list to set it (undoable, at least one). Returns targets and every known engine with its file suffix.")]
+    [Description("Read or set the active effect's target engines (#97): the engines it is made for. Each engine asset slot holds one asset per target engine, and Export VFX writes Name.<engine>.lfxp for each. Engines come from definition files (built-in Unreal, Unity, Godot plus <data root>/LiberaFx/Engines/*.json). Omit engines to read; pass the full list to set it (undoable, at least one). Returns targets and every known engine with its file suffix and coordinates (#204: axes = the engine axis of effect X, Y, Z, signed; unitsPerMetre; up; rightHanded).")]
     public static async Task<string> TargetEngines(ActiveGraphProvider graph,
         [Description("Engine ids to target, e.g. [\"Unreal\", \"Godot\"]; omit to only read.")] string[]? engines = null)
     {
@@ -172,7 +172,13 @@ public sealed class AssetMcpTools
             return Json(new
             {
                 targets = workspace.TargetEngines,
-                known = EngineTargets.Definitions.Select(engine => new { engine.Id, engine.DisplayName, engine.FileSuffix })
+                known = EngineTargets.Definitions.Select(engine => new
+                {
+                    engine.Id, engine.DisplayName, engine.FileSuffix,
+                    coordinates = engine.Coordinates is { } basis
+                        ? new { axes = basis.Axes, basis.UnitsPerMetre, up = basis.Up, rightHanded = basis.RightHanded }
+                        : null
+                })
             });
         });
     }

@@ -118,6 +118,17 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 * **1 つのワールドに 1 つの座標系：** ワールドを共有するエフェクト（World Field）は、
   同じ軸と 1 m あたりの単位を使ってください。違う場合、エンジンは 1 回だけ警告を
   出し、ワールドは最初のエフェクトの座標系を使います。
+* **表の値の出どころ：** 各エンジンの軸と単位は、エンジン定義
+  （`Assets/Engines/<engine>.json` の `coordinates`）に書いてあります。エディターは
+  これでエンジンのメッシュを変換し、各エンジンの既定値がこれと同じことをテストで
+  確かめています。自作のエンジンも同じように空間を書きます
+  （[自作のエンジンへの組み込み](custom-engine.md#engine-definition)）。
+* **独自の空間を持つゲーム**（Z アップのゲーム、別の単位）は、エフェクトを再生する
+  ところで座標系を変えます。Unity は `LiberaFxSpawnableComponent.CoordinateBasis`
+  （インスペクターかスクリプト、次の Play から）、Unreal は Libera Effect / Libera
+  Spawnable の **Effect Axes** と **Host Units Per Metre**（詳細パネルか
+  Blueprint）、Godot は再生前にプレイヤーの `set_coordinate_basis()` です。
+  エフェクトはこれまでどおりメートル・Y アップで作ります。
 
 ## 同じ機能で、呼び方が違うもの
 

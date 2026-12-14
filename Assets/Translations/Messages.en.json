@@ -183,6 +183,7 @@
   "Messages.History.EditCurveKey": "Edit F-Curve key",
   "Messages.Error.ExportNeedsFolder": "Saving packages for several engines needs a folder on this computer.",
   "Messages.ProjectDependencyIssue": "{0}: {1}",
+  "Messages.EngineMeshBasisMismatch": "{0} sent the mesh {1} in another coordinate basis ({2}) than its engine definition ({3}). The mesh uses the basis the engine sent; fix the adapter or the engine definition.",
   "Messages.ProjectUnknownNodes": "{0}: {1} unknown node(s) whose definition is missing. They are kept; export is refused until they are installed or replaced.",
   "Messages.ExportArchiveTitle": "Choose an empty folder for the archive",
   "Messages.ArchiveExported": "Archive written to {0}: {1} file(s); {2} item(s) could not be collected (see the log).",

@@ -19,7 +19,19 @@ namespace LiberaFx.Unity
         [SerializeField] private LiberaFxUnityBindingAsset engineBindings;
         [SerializeField] private bool playOnEnable = true;
         [SerializeField, Min(0)] private float playRate = 1;
-        [SerializeField] private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
+        [SerializeField, Tooltip("#204: where the effect's X, Y and Z point in this scene and how many units a metre is. Unity's default comes from Assets/Engines/unity.json; change it for a game with its own space. Applies from the next Play.")]
+        private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
+        /// <summary>#204: this game's coordinate basis (Unity's default: CoordinateBasis.Unity). Applies from the next
+        /// Play; an invalid basis (an axis repeated or out of 1..3, units not positive) throws.</summary>
+        public CoordinateBasis CoordinateBasis
+        {
+            get => coordinateBasis;
+            set
+            {
+                if (!value.IsValid) throw new ArgumentException("Invalid coordinate basis: each axis 1, 2 or 3 (signed) once, units per metre positive.");
+                coordinateBasis = value;
+            }
+        }
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
         [SerializeField, Min(1)] private int maxActivePerTemplate = 32;

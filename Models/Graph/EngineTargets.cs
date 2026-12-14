@@ -13,8 +13,9 @@ namespace LiberaFx.Models.Graph;
 //                 resourceBinding), as Unity's <guid>:<localId>
 //   pathPrefix    optional: a path reference must start with it ("/", "res://")
 //   preview       optional: how live package preview reaches this engine (EnginePreview; none = no package preview)
+//   coordinates   #204: the engine's space (EngineCoordinates): the one place the editor learns it; required
 public sealed record EngineDefinition(string Id, string DisplayName, string FileSuffix, string BindingFormat,
-    string Binding = "path", string? PathPrefix = null, EnginePreview? Preview = null)
+    string Binding = "path", string? PathPrefix = null, EnginePreview? Preview = null, EngineCoordinates? Coordinates = null)
 {
     public bool EngineSuppliesBinding => Binding == "engine";
 }
@@ -32,6 +33,47 @@ public sealed record EnginePreview(string Capability, string Framing = EnginePre
 {
     public const string Package = "package";
     public const string PackageWithBindings = "packageWithBindings";
+}
+
+// #204 (docs/design/units.md#engine-definition): where the effect axes point in the engine and how many engine units
+// one metre is, as Core's LiberaCoordinateBasis. Effects are authored in metres, X right, Y up, Z forward (a
+// left-handed space).
+//   axes           the engine axis of effect X, Y and Z: 1, 2 or 3 (the engine's X, Y, Z), signed; each once
+//   unitsPerMetre  engine units in one metre, 1e-9 to 1e9 as Core accepts (Unreal 100)
+// The built-in adapters' defaults must equal their definition (--engine-resources checks the sources).
+public sealed record EngineCoordinates(int[] Axes, double UnitsPerMetre)
+{
+    public static EngineCoordinates Effect { get; } = new([1, 2, 3], 1);
+
+    public bool IsValid => Axes is { Length: 3 } && Axes.All(axis => Math.Abs(axis) is >= 1 and <= 3) &&
+        Axes.Select(Math.Abs).Distinct().Count() == 3 && double.IsFinite(UnitsPerMetre) && UnitsPerMetre is >= 1e-9 and <= 1e9;
+
+    // The determinant of the axis map: +1 keeps effect space's handedness (left-handed), -1 mirrors it.
+    public int Orientation
+    {
+        get
+        {
+            var sign = Axes.Aggregate(1, (product, axis) => product * Math.Sign(axis));
+            var order = Axes.Select(Math.Abs).ToArray();
+            for (var i = 0; i < 3; i++)
+                for (var j = i + 1; j < 3; j++)
+                    if (order[i] > order[j]) sign = -sign;
+            return sign;
+        }
+    }
+
+    public bool RightHanded => Orientation < 0;
+
+    // The engine axis that effect up (+Y) becomes, as "+Z".
+    public string Up => (Axes[1] < 0 ? "-" : "+") + "XYZ"[Math.Abs(Axes[1]) - 1];
+
+    // "axes [2, 3, 1], 100 unit(s) a metre (+Z up, left-handed)"
+    public string Describe() => $"axes [{string.Join(", ", Axes)}], " +
+        $"{UnitsPerMetre.ToString(System.Globalization.CultureInfo.InvariantCulture)} unit(s) a metre " +
+        $"({Up} up, {(RightHanded ? "right" : "left")}-handed)";
+
+    public bool SameAs(IReadOnlyList<int> axes, double unitsPerMetre) =>
+        axes.Count == 3 && axes.SequenceEqual(Axes) && unitsPerMetre == UnitsPerMetre;
 }
 
 public static class EngineTargets
@@ -90,6 +132,9 @@ public static class EngineTargets
                 preview.ParameterDeltaCapability is not null && !Name(preview.ParameterDeltaCapability)))
             throw new InvalidDataException($"Engine definition '{engine.Id}' has an invalid preview: capability and " +
                 "signalControl are names, framing is \"package\" or \"packageWithBindings\".");
+        if (engine.Coordinates is not { IsValid: true })
+            throw new InvalidDataException($"Engine definition '{engine.Id}' needs coordinates: \"axes\" names the engine axis " +
+                "of effect X, Y and Z (1, 2 or 3, signed, each once) and \"unitsPerMetre\" is between 1e-9 and 1e9.");
     }
 
     private static IReadOnlyList<EngineDefinition> Load()

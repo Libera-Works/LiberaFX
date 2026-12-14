@@ -1105,6 +1105,13 @@ offers asset search.
   `Name.<engine>.lfxp` per target engine and stops, naming the engine and node,
   when a used asset is missing for one; set it or remove that engine from the
   targets. Engines are JSON definition files (built-in Unreal, Unity, Godot).
+- **Each engine's space is in its definition** (#204): `libera_target_engines`
+  lists every engine's `coordinates` (axes, unitsPerMetre, up, rightHanded).
+  Author in metres, X right, Y up, Z forward whatever the engine; never rotate
+  a graph or scale an actor to suit an engine. A game with its own space
+  (Z up, other units) changes the basis on the component or player in the
+  engine, not in the effect. A mesh basis warning in the editor log means an
+  adapter or a game disagrees with its definition.
 
 ## Preview and evidence
 

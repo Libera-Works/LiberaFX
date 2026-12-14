@@ -124,6 +124,50 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   (17, 23, 31) m is at the converted host position, its size × units.
 * Unreal `Libera.Runtime.Spawnable.RootGpuFixture`: the standalone GpuEffect's preview bounds go through the basis.
 
+## The engine definition is the basis (#204) {#engine-definition}
+
+Each engine's basis is written once, in its engine definition (`Assets/Engines/<engine>.json`, or
+`<data root>/LiberaFx/Engines/<engine>.json` for an engine of your own):
+
+```json
+"coordinates": { "axes": [2, 3, 1], "unitsPerMetre": 100 }
+```
+
+`axes` names the engine axis that effect X, Y and Z become (1, 2 or 3 = the engine's X, Y, Z; a minus sign flips
+it; each axis once); `unitsPerMetre` is how many engine units one metre is (1e-9 to 1e9, as Core accepts). The field
+is required: the editor refuses a definition without it or with a broken basis. The editor works out the handedness
+from the axes (the sign of the axis map; effect space is left-handed, so an odd count of flips and swaps makes a
+right-handed engine, as Godot) and shows it with the up axis (`libera_target_engines`).
+
+What reads it:
+
+* **Editor.** The Engine Mesh preview and bake (`EngineMeshPreviews.ChooseBasis`): an `asset_mesh` reply may leave
+  out `axes` / `unitsPerMetre`, and then the definition converts it, so an engine of its own needs nothing more than
+  its JSON. When a reply names a basis that differs from the definition, the editor converts that mesh with the basis
+  the reply names (the data is in it) and writes a warning to the editor log (an adapter that disagrees with its
+  definition, or a game that changed the basis).
+* **Engines.** The adapters keep their default in code (`CoordinateBasis::unity()/unreal()/godot()` in Core, Unity's
+  `CoordinateBasis.Unity/Unreal/Godot`, Unreal's `EffectAxes` / `HostUnitsPerMetre`, Godot's player and its resource
+  adapter). A game ships without the editor's files, so the runtime does not read the JSON; `--engine-resources`
+  (`Tests/EngineCoordinateTests.cs`) reads those sources and fails when one differs from its definition.
+
+Why not in the package: the basis belongs to the host and the game, not to the effect. One package plays in a game
+that turned its basis (a Z-up game on Godot), and the package stays the same; carrying the basis in the package
+would make a second source that the game's own setting then has to override.
+
+**A game with its own space** changes the basis where the effect is played, in all three engines: Unity
+`LiberaFxSpawnableComponent.CoordinateBasis` (Inspector or script, from the next Play), Unreal `EffectAxes` and
+`HostUnitsPerMetre` on Libera Effect / Libera Spawnable (Details or Blueprint), Godot
+`LiberaEffectPlayer.set_coordinate_basis()` before playing. A custom host calls `setCoordinateBasis` /
+`libera_spawnable_host_set_coordinate_basis` with the values of its definition.
+
+Tests (`--engine-resources`): the three definitions; the adapter defaults against them; validation (repeated, zero or
+out-of-range axes, units 0, negative or past 1e9); the editor's handedness against the sign of Core's draw transform
+for all 48 bases; the mesh basis choice (definition, same, different = warning, partial, none); an engine of its own
+(Z up, left-handed, cm: `[1, 3, -2]`, 100) through Core: a cone tip at effect up lands at engine (0, 0, 100),
+forward is -Y, normals are not scaled, points and model matrices round-trip, and the editor's Engine Mesh preview
+brings its cone back to effect space.
+
 ## Engine-mesh Point Sets (#161)
 
 Engine meshes, morphs, poses, splines and external points enter through Core's point-set intake
