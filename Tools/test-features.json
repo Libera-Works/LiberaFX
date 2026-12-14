@@ -2982,6 +2982,29 @@
       }
     },
     {
+      "id": "gpu-standard-modules",
+      "title": "GPU Standard Modules",
+      "group": "particles",
+      "summary": "The CPU standard modules (#170) as GPU kernel-text snippets with the same math and setting names (#175); gpu_modules MCP tool; the GpuStandardModules sample compares a CPU row and a GPU row in every engine.",
+      "paths": [
+        "Gpu/LiberaGpu.Core/GpuModuleLibrary.cs",
+        "Services/Samples/ParticleSamples.GpuModules.cs",
+        "Assets/Samples/GpuStandardModules.lfxproj",
+        "Tests/GpuModuleTests.cs",
+        "docs/design/gpu-standard-modules.md",
+        "Runtime/Integrations/Godot/Tests/gpu_modules_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuModulesVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModulesTests.cpp"
+      ],
+      "dependsOn": ["cpu-particles", "gpu-particles"],
+      "tests": {
+        "dotnet": ["--gpu-modules"],
+        "unreal": ["Libera.Runtime.GpuModules"],
+        "godot": ["gpu_modules_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuModulesVerification.Run"]
+      }
+    },
+    {
       "id": "decal",
       "title": "Decal Renderer",
       "group": "render",

@@ -1026,6 +1026,28 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "gpu_modules_smoke": {
+      "files": [
+        {
+          "from": "gpu-modules/gpu-modules.lfxp",
+          "to": "gpu-modules.lfxp"
+        },
+        {
+          "from": "gpu-modules/gpu-modules.txt",
+          "to": "gpu-modules.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_decal_smoke": {
       "files": [
         {

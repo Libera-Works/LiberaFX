@@ -244,6 +244,30 @@ GPU Model Renderer では、モデルとマテリアルの種類をそろえま�
 
 目標へ向かわせたり Home へバネで戻したりするには、カスタム属性 `Target`・`TargetColor`・`Home` を宣言し、**Spring**・**Arrive**・**Arrive Progress** の演算を使います。[目標へ向かわせる（Goal）](particle-goals.md#gpu-particles) を参照してください。
 
+### カーネルで標準モジュールを使う {#gpu-standard-modules}
+
+[CPU の標準モジュール](cpu-particles.md#standard-modules)には GPU 版があります。計算と設定の名前が同じ、短いカーネルの文です。Spawn か Update のカーネルのテキストに貼り付けて使います。MCP のツール `gpu_modules` が一覧を返し、いくつかを設定つきで 1 つの文にまとめます。サンプル `GpuStandardModules` は、同じモジュールを CPU の列と GPU の列で並べて動かします。
+
+| ステージ | GPU のモジュール |
+| --- | --- |
+| Spawn | **Initialize Particle**（Mass はなし）、**Add Velocity**、**Add Velocity from Point**、**Inherit Velocity** |
+| Update | **Size / Color / Alpha / Velocity / Rotation over Life**、**Rotation Rate**、**Size by Speed**、**Color by Speed**、**Limit Velocity**、**Point Attraction Force**、**Kill in Sphere**、**Kill in Box** |
+
+たとえば、既定の設定の Initialize Particle：
+
+```
+@Lifetime = lerp(1, 2, random(@Seed + 1000u));
+let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed + 1001u));
+@Size = float2(0.2, 0.2) * initializeParticle_variation;
+@Color = float4(1, 1, 1, 1);
+@Rotation = lerp(0, 0, random(@Seed + 1002u)) * 0.017453292519943295;
+```
+
+* 乱数を使わないモジュールは、CPU のモジュールと同じ結果になります。3 つのエンジンで、サンプルを使って確かめています。
+* 乱数を使うモジュールは、CPU と同じ範囲に散らばりますが、値は同じになりません。GPU は自分の乱数を使います。
+* CPU のモジュールのカーブ（**Scale Curve**、**Alpha Curve**）は文に入っていません。カーネルのグラフで FCurve を足してください。
+* **Spawn per Unit Distance** と **Camera Offset** に GPU の文はありません。GPU Particle の Emission グラフと、レンダラーの Render Graph で CPU のモジュールをそのまま使います。
+
 ### 行列
 
 **Emitter State Input** は **Emitter Matrix** と **Delta Matrix** を行列のピンで出します。名前も値も CPU の Emitter Input と同じです。Delta Matrix は前のステップからの Emitter Matrix の変化（最初のステップは単位行列）で、**Emitter Delta Position** はその移動量です。不連続のピンには Owner Discontinuity の **Delta Matrix** もあります。行列のピンをつなげるのは次の演算だけです。

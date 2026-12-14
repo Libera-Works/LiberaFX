@@ -267,6 +267,30 @@ change the particles: check that its result reaches another calculation or the
 
 To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Particle Goals](particle-goals.md#gpu-particles).
 
+### Standard modules in kernels {#gpu-standard-modules}
+
+The [CPU standard modules](cpu-particles.md#standard-modules) have GPU counterparts: short kernel texts with the same math and the same setting names. Paste one into the text form of a Spawn or Update kernel. The MCP tool `gpu_modules` lists them and joins several into one text with your settings. The `GpuStandardModules` sample runs one stack on a CPU row and on a GPU row side by side.
+
+| Stage | GPU module |
+| --- | --- |
+| Spawn | **Initialize Particle** (no Mass), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
+| Update | **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation Rate**, **Size by Speed**, **Color by Speed**, **Limit Velocity**, **Point Attraction Force**, **Kill in Sphere**, **Kill in Box** |
+
+For example, Initialize Particle with the defaults:
+
+```
+@Lifetime = lerp(1, 2, random(@Seed + 1000u));
+let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed + 1001u));
+@Size = float2(0.2, 0.2) * initializeParticle_variation;
+@Color = float4(1, 1, 1, 1);
+@Rotation = lerp(0, 0, random(@Seed + 1002u)) * 0.017453292519943295;
+```
+
+* Modules with no random values give the same result as the CPU module. The three engines check this on the sample.
+* Random modules give the same spread as the CPU module, but not the same values: the GPU draws its own random numbers.
+* The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
+* **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
+
 ### Matrices
 
 **Emitter State Input** gives **Emitter Matrix** and **Delta Matrix** as Matrix pins, with the same names and values as the CPU Emitter Input: Delta Matrix is the change of the Emitter Matrix since the previous step (the identity on the first step), and **Emitter Delta Position** its move. The Owner Discontinuity **Delta Matrix** is among the Discontinuity pins. A Matrix pin connects only to these operations:

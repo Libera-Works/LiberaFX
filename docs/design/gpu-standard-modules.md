@@ -1,0 +1,57 @@
+# GPU standard modules (#175 box 5, #170 on the GPU)
+
+The CPU standard modules (#170, `Services/Assets/CpuParticleModuleLibrary.Common.cs`) are locked Graph Groups of CPU
+nodes. GPU particles run kernels on the shared interpreter, so they cannot host those groups. This note records how
+the same modules reach GPU particles.
+
+## Decisions
+
+**(a) DSL snippets, no format change.** `Gpu/LiberaGpu.Core/GpuModuleLibrary.cs` holds one kernel-text snippet per
+module, for its stage (Spawn or Update), with named settings and the same math as the CPU module. A snippet is ordinary
+kernel text: `GpuDsl` compiles it like text the user typed. There is no runtime change, no new opcode, no new group
+format and no new package field.
+
+- Settings become literals. Setting names are the CPU module's setting names (checked by `--gpu-modules`), so a
+  settings table can move between the two.
+- Local `let` names are prefixed per placement (`$` in the template), so several modules, and the same module twice,
+  join into one kernel text (`GpuModuleLibrary.Compose`).
+- `Writes` lists the attributes a snippet writes, read from its template.
+
+**(b) Random modules: same distribution, not the same values.** Initialize Particle, Add Velocity, Add Velocity from
+Point, Size over Life and Rotation Rate draw `random(@Seed + n)`, where n is the CPU module's Sample Index (1000 up).
+Size over Life repeats Initialize Particle's draw (1001), as on the CPU. The GPU hash is not the CPU hash, so a GPU
+particle does not get the values its CPU twin would get. The hash stays as it is: sharing one hash between CPU and GPU
+is a separate change, proposed as its own issue.
+
+**(c) No editor menu yet** (features before UI). The library, the MCP tool `gpu_modules` (list, or one joined text
+with settings, ready for a `gpu_apply_plan` text edit), the docs and the `GpuStandardModules` sample. An "Add module"
+menu in the GPU kernel editor is UI-phase work, proposed as its own issue.
+
+## Coverage
+
+| CPU module | GPU |
+| --- | --- |
+| Initialize Particle | Snippet (Spawn). No Mass: GPU particles have no inverse mass. |
+| Add Velocity, Add Velocity from Point, Inherit Velocity | Snippets (Spawn). Inherit Velocity uses `emitterDeltaPosition / dt`. |
+| Size / Color / Alpha / Velocity / Rotation over Life, Rotation Rate | Snippets (Update). No Scale Curve or Alpha Curve: add an FCurve in the kernel graph. |
+| Size by Speed, Color by Speed, Limit Velocity, Point Attraction Force | Snippets (Update). |
+| Kill in Sphere, Kill in Box | Snippets (Update): Lifetime becomes 0, as Life on the CPU. |
+| Spawn per Unit Distance | The CPU module itself: GPU particles are spawned by the same CPU Emission graph. |
+| Camera Offset | The CPU module itself, in the renderer's Render Graph. |
+
+## Parity check
+
+The `GpuStandardModules` sample runs one module stack on a CPU row (CPU modules) and a GPU row (snippets), 2 m apart in
+Z: Initialize Particle (Life Min = Max, no Size Random, so deterministic), Point Attraction Force, Limit Velocity, the
+position step, Velocity over Life, Color over Life (fades), Size over Life and Rotation over Life.
+
+- .NET `--gpu-modules`: every snippet compiles alone, with changed settings and twice in one kernel; the settings are
+  named as on the CPU; every #170 module has a snippet or is shared; the sample compiles and the CPU row runs.
+- Engines (`--gpu-modules-fixtures`): after 60 frames, each GPU particle (moved back by the row offset) matches the
+  nearest CPU particle. Measured: Unreal and Unity 4.8e-7 m, color 1.2e-7; Godot 2e-7. Tolerances: 2e-3 m, 2e-3 color,
+  1e-3 size.
+  - Unreal `Libera.Runtime.GpuModules`
+  - Godot `gpu_modules_smoke` (mobile, forward_plus)
+  - Unity `LiberaGpuModulesVerification`
+
+Random modules are checked only by compiling: their values differ by design (decision b).

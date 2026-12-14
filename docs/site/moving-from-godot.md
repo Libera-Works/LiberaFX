@@ -29,7 +29,7 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 | Amount, Explosiveness | The particle's **Emission** graph and **Capacity** |
 | Draw Passes + material | Renderer cards, each with a **Render Graph** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups.
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. GPU particles have the same modules as kernel texts ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
 
 ## Feature map
 
@@ -67,7 +67,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Collision + GPUParticlesCollision nodes | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
-| GPUParticlesAttractor (sphere, box) | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
+| GPUParticlesAttractor (sphere, box) | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
 | GPUParticlesAttractor (vector field) | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Custom process shader / custom data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 

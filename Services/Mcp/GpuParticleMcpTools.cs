@@ -147,6 +147,43 @@ public sealed class GpuParticleMcpTools
         }
     });
 
+    [McpServerTool(Name = "gpu_modules"), Description("#175: the GPU standard modules, the GPU counterparts of the CPU standard modules (#170: Initialize Particle, Add Velocity, Size / Color / Alpha / Velocity / Rotation over Life, Rotation Rate, by Speed, Limit / Inherit Velocity, Point Attraction Force, Kill in Sphere / Box) as kernel text snippets with the same math and setting names. Without moduleId: every module (id, CPU module id, stage Spawn|Update, settings with defaults, attributes written, random or not) and the CPU modules GPU particles use as they are (Spawn per Unit Distance in Emission, Camera Offset in the Render Graph). With moduleIds: one kernel text joining those modules (one stage) with the given settings, ready for a gpu_apply_plan text edit; append it to the kernel's own text in place. Random modules draw the CPU module's distribution with the GPU hash (random(@Seed + n)), not the CPU's values. Snippets leave out the CPU modules' curves (Scale Curve, Alpha Curve) and Mass.")]
+    public static string Modules(
+        [Description("Optional comma-separated module ids or names to join into one kernel text, in order (all of one stage).")] string? moduleIds = null,
+        [Description("Optional JSON object: module id -> {setting key or name: number or array of numbers}. Missing settings keep their defaults.")] string? settingsJson = null)
+    {
+        if (string.IsNullOrWhiteSpace(moduleIds))
+            return Json(new
+            {
+                modules = GpuModuleLibrary.Modules.Select(module => new
+                {
+                    module.Id, module.Name, module.CpuModuleId, stage = module.Stage.ToString(), module.Description, module.Differences,
+                    module.UsesRandom, writes = module.Writes,
+                    settings = module.Parameters.Select(parameter => new { parameter.Key, parameter.Name, type = parameter.Type.ToString(), parameter.Default, parameter.Description }),
+                    text = GpuModuleLibrary.Text(module.Id)
+                }),
+                sharedWithCpu = GpuModuleLibrary.SharedWithCpu.Select(item => new { item.CpuModuleId, item.Name, item.Use }),
+                random = "Random modules use random(@Seed + n) with the CPU module's Sample Index n: the same distribution as the CPU module, not the same values.",
+                sample = "GpuStandardModules: the same stack on a CPU row and a GPU row."
+            });
+        try
+        {
+            var settings = string.IsNullOrWhiteSpace(settingsJson) ? new Dictionary<string, Dictionary<string, JsonElement>>()
+                : JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, JsonElement>>>(settingsJson) ?? [];
+            var modules = moduleIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(id =>
+            {
+                var module = GpuModuleLibrary.Find(id);
+                var values = settings.TryGetValue(id, out var byId) || settings.TryGetValue(module.Id, out byId) ? byId : null;
+                return (module.Id, (IReadOnlyDictionary<string, double[]>?)values?.ToDictionary(item => item.Key, item =>
+                    item.Value.ValueKind == JsonValueKind.Array ? item.Value.EnumerateArray().Select(number => number.GetDouble()).ToArray() : [item.Value.GetDouble()]));
+            }).ToArray();
+            var stage = GpuModuleLibrary.Find(modules[0].Item1).Stage;
+            return Json(new { stage = stage.ToString(), text = GpuModuleLibrary.Compose(modules) });
+        }
+        catch (Exception e) when (e is ArgumentException or JsonException or InvalidOperationException or FormatException)
+        { throw new McpException(e.Message); }
+    }
+
     [McpServerTool(Name = "gpu_create_particle"), Description("Create a persistent GPU Particle CPU container with valid Spawn/Update/Billboard starter IR. Returns stable node ID; no GPU execution.")]
     public static async Task<string> Create(ActiveGraphProvider activeGraph,
         [Description("Horizontal graph coordinate.")] double x = 80,

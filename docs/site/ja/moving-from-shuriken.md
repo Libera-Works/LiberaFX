@@ -30,7 +30,7 @@ title: Unity の Particle System（Shuriken）から移る
 | …over Lifetime のモジュール | **Update** ステージ |
 | Renderer モジュール | レンダラーのカード（それぞれ **Render Graph** つき） |
 
-1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。GPU パーティクルには、同じモジュールがカーネルの文としてあります（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
 
 ## 機能の対応表
 

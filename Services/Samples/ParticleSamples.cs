@@ -20,7 +20,7 @@ public static partial class ParticleSamples
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
             "CpuEventFireworks", "CpuEventRainSplash",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
-            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats];
+            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -31,6 +31,7 @@ public static partial class ParticleSamples
         if (name is "CpuMetaball" or "GpuMetaball" or "DirectMetaball") return Metaball(name);
         if (name == "HitFlash") return HitFlash();
         if (name == GpuDecalSplats) return GpuDecal();
+        if (name == GpuStandardModules) return GpuModules();
         if (name.StartsWith("Reference", StringComparison.Ordinal)) return Reference(name);
         if (name == "DistortionShockwave") return DistortionShockwave();
         if (name == "DistortionTrailFade") return DistortionTrailFade();

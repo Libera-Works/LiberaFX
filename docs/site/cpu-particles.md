@@ -150,7 +150,7 @@ Most layers need the same few steps. They are standard modules (locked Graph Gro
 | Emission | **Spawn per Unit Distance** | Per Metre particles for each metre the emitter moves (at most Max Rate per second); add its Emitted Total into Spawn requests |
 | Render Graph | **Camera Offset** | Moves the drawn Position toward the camera; see [Render Graph](render-graph.md) |
 
-Modules that read the particle's Seed, Age or Life (Initialize Particle, Add Velocity, the over-life modules) work in a CPU particle's Spawn or Update. Their random values use Sample Indices from 1000 up, so they never repeat a Random node of your own. For streaks that grow longer when fast, use the sprite Render Graph preset **Stretch by Speed**. The `Reference*` samples are built from these modules: a layer is about 15 nodes.
+Modules that read the particle's Seed, Age or Life (Initialize Particle, Add Velocity, the over-life modules) work in a CPU particle's Spawn or Update. Their random values use Sample Indices from 1000 up, so they never repeat a Random node of your own. For streaks that grow longer when fast, use the sprite Render Graph preset **Stretch by Speed**. The `Reference*` samples are built from these modules: a layer is about 15 nodes. GPU particles have the same modules as kernel texts: see [GPU particles](gpu-particles.md#gpu-standard-modules).
 
 ## Emit from a procedural mesh (Point Sets)
 

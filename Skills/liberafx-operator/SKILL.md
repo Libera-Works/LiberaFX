@@ -930,6 +930,12 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
 - `gpu_describe` first: operation arities, attributes, limits and the edit
   schema. Then `gpu_read_program`, and `gpu_apply_plan` with
   `requireValid: true` for one undoable edit.
+- `gpu_modules` lists the GPU standard modules (the CPU standard modules as
+  kernel text: same math, same setting names); with `moduleIds` and
+  `settingsJson` it returns one joined text for a `gpu_apply_plan` text edit
+  (append it to the kernel's text). Random modules match the CPU's spread, not
+  its values. Spawn per Unit Distance and Camera Offset: use the CPU modules
+  in Emission and in the Render Graph (sample GpuStandardModules).
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the
   workspace for the user.
 - `gpu_compile`, `gpu_export_source` and `gpu_export_bundle` validate or return

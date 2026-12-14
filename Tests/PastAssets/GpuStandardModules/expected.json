@@ -1,0 +1,126 @@
+{
+  "asset": "GpuStandardModules",
+  "load": {
+    "problems": [],
+    "nodes": 179,
+    "connections": 195,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 193258,
+    "packageSha256": "97103817ade2888bb6658ae0c5f7917ea2f4a34f2957df6b7dba91c4e2fbbc16"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 16,
+            "min": [
+              -3.6369,
+              1.1592,
+              -1
+            ],
+            "max": [
+              3.6884,
+              1.2212,
+              -1
+            ],
+            "mean": [
+              0.0253,
+              1.1853,
+              -1
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 16,
+            "min": [
+              -2.7603,
+              2.0978,
+              -1
+            ],
+            "max": [
+              2.9625,
+              2.393,
+              -1
+            ],
+            "mean": [
+              0.0919,
+              2.1897,
+              -1
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 16,
+            "min": [
+              -0.8835,
+              2.0984,
+              -1
+            ],
+            "max": [
+              1.3008,
+              2.5916,
+              -1
+            ],
+            "mean": [
+              0.2357,
+              2.3003,
+              -1
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}
