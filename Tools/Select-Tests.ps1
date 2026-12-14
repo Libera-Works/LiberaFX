@@ -456,7 +456,8 @@ $placeholderParameters = @{
 function New-Placeholders {
     if (-not $WorkRoot) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $script:WorkRoot = if ($IsWindows) { "G:\libera_agent_test_work_space\select-$stamp" } else { Join-Path ([IO.Path]::GetTempPath()) "lfx-select-$stamp" }
+        # The process id keeps two runs started in the same second out of each other's folders (and build folder).
+        $script:WorkRoot = if ($IsWindows) { "G:\libera_agent_test_work_space\select-$stamp-$PID" } else { Join-Path ([IO.Path]::GetTempPath()) "lfx-select-$stamp-$PID" }
     }
     $work = [IO.Path]::GetFullPath($WorkRoot)
     $nativeBuild = Join-Path $work 'native'
@@ -673,6 +674,18 @@ if ($missingParameters.Count) {
     exit 1
 }
 
+# One run at a time per checkout and per work folder. The .NET builds share the checkout's obj folders and its
+# Runtime/build-native (LiberaFx.csproj builds liberafx_native there on every build), and the setup builds
+# <work>/native: two CMake builds of one build folder at once fail with "Cannot restore timestamp ...
+# generate.stamp: access denied" and leave targets unbuilt. Runs in different worktrees still run side by side.
+Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1') -Force
+$buildLocks = foreach ($folder in @($repository, $values.work)) {
+    $key = [IO.Path]::GetFullPath($folder).TrimEnd('\', '/').ToLowerInvariant()
+    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key))).Substring(0, 16)
+    "build-$hash"
+}
+foreach ($lock in $buildLocks) { Enter-EngineLock -Name $lock -Purpose "Select-Tests -Run builds ($repository, $($values.work))" }
+
 $failed = $false
 :tiers foreach ($tier in $tierOrder) {
     foreach ($suite in @($selected | Where-Object { $map.suites.$_.tier -eq $tier })) {
@@ -706,6 +719,8 @@ $failed = $false
         }
     }
 }
+
+foreach ($lock in $buildLocks) { Exit-EngineLock -Name $lock }
 
 Write-Host "`n=== Selected test summary ===" -ForegroundColor White
 $results | Format-Table -AutoSize | Out-String | Write-Host
