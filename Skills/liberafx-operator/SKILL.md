@@ -483,8 +483,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   turned by each Direct Draw's `drawMatrix`. No particle system is needed; the
   topology is built once. Procedural Disk/Ring points run row by row from +X
   towards +Z (UV0.y = the row), splines along the curve. Point Order is for
-  Point Set sources only; Sort Points not on curves or GPU sources. A Direct
-  Draw-only effect needs `AutoDestroyWhenIdle` false to keep playing. Sample
+  Point Set sources only; Sort Points not on curves or GPU sources. An effect
+  whose root holds only Direct Draws has no end of its own: it plays until
+  stopped, with `AutoDestroyWhenIdle` on or off. Sample
   `DirectPointSetRings`.
 - Trail / Chain *drafts* and the topology "DAG" from early previews cannot
   compile, and the tools that write them are legacy. Use

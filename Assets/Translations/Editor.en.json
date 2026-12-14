@@ -80,7 +80,7 @@
   "Editor.DynamicPins.AddOutput": "Add output pin",
   "Editor.DynamicPins.RemoveOutput": "Remove output pin",
   "Editor.AutoDestroyWhenIdle": "End automatically when idle",
-  "Editor.AutoDestroyWhenIdleHelp": "When enabled, the root begins natural shutdown after its startup signals and root-local queued work drain, notifies live Spawnable instances, then waits for them and their work before On Destroy. Disable to keep an idle launcher alive for future game signals. Effects without Spawnable Groups remain infinite.",
+  "Editor.AutoDestroyWhenIdleHelp": "When enabled, the root begins natural shutdown after its startup signals and root-local queued work drain, notifies live Spawnable instances, then waits for them and their work before On Destroy. Disable to keep an idle launcher alive for future game signals. An effect whose root holds only Direct Draws (nothing that ends by itself, no Spawnable Group) has no end of its own and stays until stopped either way.",
   "Editor.NodeGroup.Lifecycle": "Lifecycle",
   "Editor.Parameter.Seconds": "Seconds",
   "Editor.Node.OnStart": "On Start",

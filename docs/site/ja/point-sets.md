@@ -157,7 +157,7 @@ Point Set はそのまま描けます。**Attribute Graph → World Topology →
 2. **World Topology：** ソース名 **Disk** の **ソース** → **閉じる** をオンにした **点の順** → **◆ Rim**。
 3. **Effect Graph：** 4 つの Direct Draw。それぞれの **Direct Ribbon Renderer** が **◆ Rim** を描きます。各 Draw Matrix が輪の大きさ・傾き・回転（Effect Time × 毎秒の角度）を決めます。
 
-Point Set が変わらない間、輪は一度だけ作られ、動くのは行列だけです。Disk の中心は 1 点にまとまり、何も描きません。このエフェクトは **アイドル時に自動終了** がオフなので（Direct Draw だけのエフェクトは、オンだとすぐに終わります）、ゲームが止めるまで輪は回り続けます。
+Point Set が変わらない間、輪は一度だけ作られ、動くのは行列だけです。Disk の中心は 1 点にまとまり、何も描きません。ルートに Direct Draw だけがあるエフェクトには寿命がないので、ゲームが止めるまで輪は回り続けます。
 
 ### 形の点の順番
 

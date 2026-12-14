@@ -157,7 +157,7 @@ A Point Set can be drawn directly: **Attribute Graph → World Topology → Dire
 2. **World Topology:** a **Source** named **Disk** → **Point Order** with **Closed** on → **◆ Rim**.
 3. **Effect Graph:** four Direct Draws, each with a **Direct Ribbon Renderer** that draws **◆ Rim**. Each Draw Matrix sizes, tilts and turns its ring (Effect Time × degrees a second).
 
-The ring is built once while the Point Set does not change; only the matrices move it. The disk's centre collapses to one point and draws nothing. The effect has **End automatically when idle** off (an effect of only Direct Draws otherwise ends at once), so the rings turn until the game stops it.
+The ring is built once while the Point Set does not change; only the matrices move it. The disk's centre collapses to one point and draws nothing. An effect whose root holds only Direct Draws has no end of its own, so the rings turn until the game stops it.
 
 ### The order of a shape's points
 
