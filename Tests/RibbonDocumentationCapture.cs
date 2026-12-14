@@ -153,8 +153,9 @@ internal static class RibbonDocumentationCapture
     private static GraphNodeSnapshot Node(GraphNodeKind kind, double x, double y, params (string Id, string Value)[] parameters)
     {
         var definition = GraphNodeDefinition.Find(kind)!;
-        return new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, x, y, definition.PortType, definition.PortCategory,
-            Parameters: parameters.Length == 0 ? null : parameters
-                .Select(parameter => new NodeParameterSnapshot(parameter.Id, "string", JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+        // A renderer always has a Render Graph; WithDefault gives one to renderers and leaves other nodes alone.
+        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, x, y,
+            definition.PortType, definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters
+                .Select(parameter => new NodeParameterSnapshot(parameter.Id, "string", JsonSerializer.SerializeToElement(parameter.Value))).ToArray()));
     }
 }

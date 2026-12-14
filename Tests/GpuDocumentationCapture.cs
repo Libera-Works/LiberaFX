@@ -57,7 +57,7 @@ internal static class GpuDocumentationCapture
             ChildGraph = new GraphSnapshot([source, trail, output],
                 [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
         };
-        var ribbon = Node(RibbonRendererSchema.CpuKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
+        var ribbon = Node(RibbonRendererSchema.GpuKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
             ("assetPath", RibbonRendererSchema.WhiteTexture), (RendererBounds.ModeParameterId, RendererBounds.Fixed)) with { Name = "GPU Ribbon Renderer" };
         var child = withTopology.ChildGraph!;
         particle = withTopology with
@@ -113,8 +113,9 @@ internal static class GpuDocumentationCapture
     private static GraphNodeSnapshot Node(GraphNodeKind kind, double x, double y, params (string Id, string Value)[] parameters)
     {
         var definition = GraphNodeDefinition.Find(kind)!;
-        return new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, x, y, definition.PortType, definition.PortCategory,
-            Parameters: parameters.Length == 0 ? null : parameters
-                .Select(parameter => new NodeParameterSnapshot(parameter.Id, "string", JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+        // A renderer always has a Render Graph; WithDefault gives one to renderers and leaves other nodes alone.
+        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, x, y,
+            definition.PortType, definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters
+                .Select(parameter => new NodeParameterSnapshot(parameter.Id, "string", JsonSerializer.SerializeToElement(parameter.Value))).ToArray()));
     }
 }
