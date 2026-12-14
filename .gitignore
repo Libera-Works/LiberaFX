@@ -30,3 +30,10 @@ Assets/Inspectors/
 
 # Unity .meta files are generated locally; the 23 already tracked stay tracked (add new ones with git add -f).
 *.meta
+
+# test scratch written to the working directory by .NET suites
+/archive-*/
+/conversion-registry-tests/
+/poly-group-tests/
+/dependency-graph-package-*/
+/dependency-graph-scan-*/
