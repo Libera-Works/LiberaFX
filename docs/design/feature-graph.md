@@ -46,6 +46,7 @@ flowchart LR
     editor_shell["Editor Shell and Settings"]
     project_files["Project Files and Revisions"]
     samples["Authoring Samples"]
+    reference_effects["Reference Effects"]
   end
   subgraph particles_group ["Particles and simulation"]
     cpu_particles["CPU Particles"]
@@ -294,6 +295,9 @@ flowchart LR
   samples --> post_process
   samples --> render_targets
   samples --> point_sets
+  reference_effects --> samples
+  reference_effects --> cpu_particles
+  reference_effects --> direct_draw
   past_assets --> project_files
   past_assets --> samples
   past_assets --> spawnable_package
@@ -592,12 +596,27 @@ Project documents, archives and dependencies, graph revision diff and file compa
 Built-in sample effects and templates authored in code and shipped as .lfxproj samples.
 
 - Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
-- Used by: `past-assets`
-- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/ParticleSamples.Reference.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.ps1`
+- Used by: `past-assets`, `reference-effects`
+- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.ps1`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render` |
+
+#### Reference Effects (`reference-effects`)
+
+The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura and beam, played in the three engines.
+
+- Depends on: `samples`, `cpu-particles`, `direct-draw`
+- Used by: nothing
+- Files: `Services/Samples/ParticleSamples.Reference.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaReferenceEffectsTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaReferenceEffectsVerification.cs`, `Runtime/Integrations/Godot/Tests/reference_effects_smoke.gd`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--particle-samples` (smoke) |
+| Engine | Unreal | `Libera.Runtime.ReferenceEffects` (smoke) |
+| Engine | Godot | `reference_effects_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run` (smoke) |
 
 ### Particles and simulation
 
@@ -606,7 +625,7 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 CPU particle emitters, update stages, custom attributes, modules and the native batch simulator.
 
 - Depends on: `runtime-host`, `builtin-nodes`, `world-field`, `point-sets`
-- Used by: `camera-weather`, `collide-shapes`, `constraints`, `decal`, `event-points`, `gpu-emitter-delta`, `limits-and-costs`, `metaball`, `model-renderers`, `particle-goal`, `particle-sort`, `past-assets`, `render-targets`, `ribbon`, `samples`, `scalability`, `sprite-material`, `topology`
+- Used by: `camera-weather`, `collide-shapes`, `constraints`, `decal`, `event-points`, `gpu-emitter-delta`, `limits-and-costs`, `metaball`, `model-renderers`, `particle-goal`, `particle-sort`, `past-assets`, `reference-effects`, `render-targets`, `ribbon`, `samples`, `scalability`, `sprite-material`, `topology`
 - Files: `Models/Graph/CpuParticleNodeCatalog.cs`, `Models/Graph/CpuParticleSchema.cs`, `Models/Graph/ParticleEmission.cs`, `Services/Compilation/CpuParticleCompilation.cs`, `Services/Compilation/CpuParticleCompilation.Draws.cs`, `Services/Compilation/CpuParticleCompilation.AttributeStages.cs`, `Services/Compilation/CpuParticleCompilation.RenderAttributes.cs`, `Services/Compilation/ParticleEmissionLowering.cs`, `Services/Compilation/EmitterContextLowering.cs`, `Services/Assets/CpuParticleModuleLibrary*.cs`, `Services/Assets/StandardGroupAssetLibrary.cs`, `Assets/Modules/**`, `Runtime/Core/CpuParticles/CpuParticles.cmake`, `Runtime/Core/CpuParticles/LbCpuParticleBatch.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleBatchKernels.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleBatchPlan.h`, `Runtime/Core/CpuParticles/LbCpuParticleSlots.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleNodes.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlePackage.cpp`, `Runtime/Core/CpuParticles/LbCpuParticles.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleSimulation.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlesInternal.h`, `Runtime/include/liberafx/LbCpuParticles.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleBatchKernels.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleSlots.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleNodes.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticlePackage.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticles.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleSimulation.cpp`, `ViewModels/Graph/GraphWorkspaceViewModel.CpuFlow.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Emission.cs`, `Views/Graph/CpuParticleFlowView*`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuParticles.cpp`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuParticleRenderInstance.cs`, `Tests/CpuParticleCompilationTests.cs`, `Tests/CpuParticleFlowTests.cs`, `Tests/EmissionGraphTests.cs`, `Tests/ParticleDynamicRateTests.cs`, `Tests/StandardModuleTests.cs`, `Tests/StandardModuleInterfaceTests.cs`, `Tests/ParticleBenchmarkFixtures.cs`, `Tests/EngineComparisonFixtures.cs`, `Runtime/tests/CpuParticleTests.cpp`, `Runtime/tests/CpuParticleBatchTests.cpp`, `Runtime/Integrations/Godot/Tests/cpu_render_submission_smoke.gd`, `Runtime/Integrations/Godot/Tests/sort_order_spike_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.shader`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSortOrderSpikeTests.cpp`, `Assets/Nodes/CpuParticleDelta*.json`, `Assets/Nodes/CpuParticleEmitter*.json`, `Assets/Nodes/CpuParticleOutput*.json`, `Assets/Nodes/CpuParticleRead*.json`, `Assets/Nodes/Emitter*.json`, `Assets/Nodes/CpuParticle.json`, `Assets/Nodes/CpuParticleAge.json`, `Assets/Nodes/CpuParticleAttributesInput.json`, `Assets/Nodes/CpuParticleAttributesOutput.json`, `Assets/Nodes/CpuParticleBurst.json`, `Assets/Nodes/CpuParticleColor.json`, `Assets/Nodes/CpuParticleCustomRead.json`, `Assets/Nodes/CpuParticleCustomWrite.json`, `Assets/Nodes/CpuParticleId.json`, `Assets/Nodes/CpuParticleInputBool.json`, `Assets/Nodes/CpuParticleInputFloat.json`, `Assets/Nodes/CpuParticleInputSignal.json`, `Assets/Nodes/CpuParticleInputVector3.json`, `Assets/Nodes/CpuParticleInputVector4.json`, `Assets/Nodes/CpuParticleIntegrateMotion.json`, `Assets/Nodes/CpuParticleLife.json`, `Assets/Nodes/CpuParticleLocationRuntimeRead.json`, `Assets/Nodes/CpuParticleLocationRuntimeWrite.json`, `Assets/Nodes/CpuParticleMove.json`, `Assets/Nodes/CpuParticlePosition.json`, `Assets/Nodes/CpuParticleSeed.json`, `Assets/Nodes/CpuParticleSetAge.json`, `Assets/Nodes/CpuParticleSetColor.json`, `Assets/Nodes/CpuParticleSetLife.json`, `Assets/Nodes/CpuParticleSetPosition.json`, `Assets/Nodes/CpuParticleSetSize.json`, `Assets/Nodes/CpuParticleSetVelocity.json`, `Assets/Nodes/CpuParticleSize.json`, `Assets/Nodes/CpuParticleSpawn.json`, `Assets/Nodes/CpuParticleStageEvent.json`, `Assets/Nodes/CpuParticleStepDelta.json`, `Assets/Nodes/CpuParticleUpdate.json`, `Assets/Nodes/CpuParticleVelocity.json`, `Assets/Nodes/EmissionBurst.json`, `Assets/Nodes/EmissionStart.json`, `Assets/Nodes/LifeTime.json`, `Assets/Nodes/ParticleEmission.json`
 - Translations: `CpuParticles.*`, `Emission.*`
 
@@ -1099,7 +1118,7 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 Direct Draw node: sprite, model and ribbon cards drawn straight from the Render Graph without a particle system.
 
 - Depends on: `render-graph`, `sprite-material`, `model-renderers`, `ribbon`
-- Used by: `point-set-ribbons`, `render-targets`
+- Used by: `point-set-ribbons`, `reference-effects`, `render-targets`
 - Files: `Models/Graph/DirectDrawSchema.cs`, `Services/Samples/DirectDrawAuthoring.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDirectRenderNodeInstance.cs`, `Tests/DirectDrawTests.cs`, `Tests/DirectDrawLifecycleTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDirectModelTests.cpp`, `Runtime/Integrations/Godot/Tests/direct_*.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDirectModelVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDirectRibbonVerification.cs`, `Assets/Nodes/DirectDraw.json`
 - Translations: `DirectDraw.*`
 
