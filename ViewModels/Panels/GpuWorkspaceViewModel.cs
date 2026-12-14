@@ -223,6 +223,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             ? Graph.PointSetNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("PointSet.AddFirst"))
             : null;
         if (op == GpuOp.PointSetRead) type = GpuType.Float3;
+        // #182 Decompose Transform starts on Position (output 0).
+        if (op == GpuOp.DecomposeTransform) type = GpuType.Float3;
         if (op == GpuOp.ReadAttributeById)
         {
             var targetAttr = State.Program.Attributes.FirstOrDefault(a => a.Type == type)
@@ -239,7 +241,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
             Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id :
                 op == GpuOp.ReadAttributeById ? (State.Program.Attributes.FirstOrDefault(a => a.Type == type)?.Id ?? "Position") : null,
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
-            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField or GpuOp.SceneCollide or GpuOp.CollideShape or GpuOp.PointSetRead ? 0 :
+            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField or GpuOp.SceneCollide or GpuOp.CollideShape or GpuOp.PointSetRead or GpuOp.DecomposeTransform ? 0 :
                 op is GpuOp.PointSetSample or GpuOp.PointSetCount ? 1 : null,
             Resource = op == GpuOp.SampleFlowMap
                 ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id

@@ -418,6 +418,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000010")] = "MatrixRuntimeOrderedTransformRow1",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000011")] = "MatrixRuntimeOrderedTransformRow2",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000012")] = "MatrixRuntimeOrderedTransformRow3",
+        [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000013")] = "MatrixRuntimeDecomposeQuaternion",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000020")] = "ExtractTRMatrix"
     }));
 

@@ -23,7 +23,10 @@ public enum GpuInstructionOpcode : uint
     // Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).
     SceneDepth = 55, SceneCollide = 56,
     // Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.
-    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59
+    PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
+    // #182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 quaternion,
+    // 3 scale, 4 valid), as the CPU Decompose Transform.
+    DecomposeTransform = 66
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
@@ -181,7 +184,7 @@ public sealed class CompiledRegisterKernel
                     // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
                     _ when k.Stage == KernelStage.Render && GpuRenderKernel.TopologyInput(n.Uniform) is { } topologyInput => 32u + topologyInput,
                     _ => throw new InvalidOperationException() },
-                GpuOp.Component => (uint)n.ComponentIndex!.Value,
+                GpuOp.Component or GpuOp.DecomposeTransform => (uint)n.ComponentIndex!.Value,
                 GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside => resourceIndices[n.Resource!],
                 GpuOp.WorldField => (uint)GpuWorldFields.Index(worldFields, n.Resource!),
                 GpuOp.SceneDepth or GpuOp.SceneCollide => resourceIndices[GpuSceneDepth.SlotId],

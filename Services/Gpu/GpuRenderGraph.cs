@@ -545,6 +545,15 @@ public static class GpuRenderGraph
                         Output(Coerce(Input("a", Vector(name[6] - '0')), type));
                         break;
                     case "ColorToVector4" or "Vector4ToColor": Output(Input("a", GpuType.Float4)); break;
+                    // #182: Decompose Transform's row form (GraphMatrixLowering) is the interpreter's opcode 66 per output.
+                    case "MatrixRuntimeDecomposePosition" or "MatrixRuntimeDecomposeRotation" or "MatrixRuntimeDecomposeQuaternion"
+                        or "MatrixRuntimeDecomposeScale" or "MatrixRuntimeDecomposeValid":
+                        {
+                            var selector = GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(name["MatrixRuntimeDecompose".Length..].ToLowerInvariant());
+                            Output(Emit(GpuOp.DecomposeTransform, GpuOperationRegistry.DecomposeType(selector),
+                                Enumerable.Range(0, 4).Select(row => Input($"row{row}", GpuType.Float4)).ToArray(), component: selector));
+                            break;
+                        }
                     // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
                     // lowering; NodeAvailabilityTests check that every such node has a translation here.
                     default:

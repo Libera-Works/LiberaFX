@@ -175,7 +175,41 @@ public static class GpuSamples
             string target = op == GpuOp.Cross ? "Position" : op is GpuOp.Dot or GpuOp.Distance ? "Rotation" : "Color";
             kernels.Add(GpuDsl.Compile($"let a = @Color; let b = float4(0.5,2,-2,0); @{target} = {expression}; @Age = 0; @Lifetime = 100;", name, KernelStage.Update));
         }
+        kernels.AddRange(Enumerable.Range(0, GpuOperationRegistry.DecomposeOutputs.Count).Select(CreateDecomposeProbe));
         return new() { Id = "mathProbe", Capacity = capacity, Kernels = kernels, Flow = [new() { Id = "evaluateMath", Kind = FlowKind.Update, Kernel = "abs" }] };
+    }
+
+    /// <summary>#182: one Update kernel per Decompose Transform output for the canonical math references. Each
+    /// particle carries its own matrix: rows (Color), (Position, 2), (Velocity, -3), (0, 0, 0, 1). Position,
+    /// rotation and scale go to Position, the quaternion to Color and Valid to Rotation.</summary>
+    public static KernelGraph CreateDecomposeProbe(int selector)
+    {
+        var output = GpuOperationRegistry.DecomposeOutputs[selector];
+        GpuNode Node(string id, GpuOp op, GpuType type, string[] inputs, double[]? value = null, string? attribute = null, int? component = null) =>
+            new() { Id = id, Op = op, Type = type, Inputs = [.. inputs], Value = [.. value ?? []], Attribute = attribute, ComponentIndex = component };
+        List<GpuNode> nodes =
+        [
+            Node("row0", GpuOp.ReadAttribute, GpuType.Float4, [], attribute: "Color"),
+            Node("p", GpuOp.ReadAttribute, GpuType.Float3, [], attribute: "Position"),
+            Node("v", GpuOp.ReadAttribute, GpuType.Float3, [], attribute: "Velocity"),
+            Node("ty", GpuOp.Constant, GpuType.Float, [], [2]),
+            Node("tz", GpuOp.Constant, GpuType.Float, [], [-3]),
+            Node("row3", GpuOp.Constant, GpuType.Float4, [], [0, 0, 0, 1]),
+            Node("zero", GpuOp.Constant, GpuType.Float, [], [0]),
+            Node("life", GpuOp.Constant, GpuType.Float, [], [100])
+        ];
+        foreach (var (source, row, w) in new[] { ("p", "row1", "ty"), ("v", "row2", "tz") })
+        {
+            for (var lane = 0; lane < 3; lane++) nodes.Add(Node($"{source}{lane}", GpuOp.Component, GpuType.Float, [source], component: lane));
+            nodes.Add(Node(row, GpuOp.Compose, GpuType.Float4, [$"{source}0", $"{source}1", $"{source}2", w]));
+        }
+        nodes.Add(Node("decompose", GpuOp.DecomposeTransform, GpuOperationRegistry.DecomposeType(selector), ["row0", "row1", "row2", "row3"], component: selector));
+        var target = selector == 2 ? "Color" : selector == 4 ? "Rotation" : "Position";
+        return new()
+        {
+            Id = "decompose" + char.ToUpperInvariant(output[0]) + output[1..], Stage = KernelStage.Update, Nodes = nodes,
+            Writes = [new("w0", target, "decompose"), new("w1", "Age", "zero"), new("w2", "Lifetime", "life")]
+        };
     }
     public static GpuProgram CreateEmitter(uint capacity = 4096)
     {

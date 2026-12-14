@@ -262,32 +262,22 @@ public partial class GpuWorkspaceView
         }
         particleItems.Add(("particleId", "Particle ID", GpuType.Float, true));
 
+        // #182: the same names and order as the CPU Emitter Input; matrices are one Matrix pin each (rows exist only
+        // after compilation).
         var emitterItems = new List<(string Key, string Label, GpuType Type, bool IsUniform)>
         {
             ("deltaTime", "DeltaTime", GpuType.Float, true),
             ("time", "Time", GpuType.Float, true),
+            ("emitterMatrix", LocalizationService.Shared.Get("Gpu.Uniform.emitterMatrix"), GpuType.Matrix, true),
+            ("emitterDeltaMatrix", LocalizationService.Shared.Get("Gpu.Uniform.emitterDeltaMatrix"), GpuType.Matrix, true),
             ("emitterPosition", "Emitter Position", GpuType.Float3, true),
             ("emitterDeltaPosition", "Emitter Delta Position", GpuType.Float3, true)
         };
-        for (var row = 0; row < 4; row++)
-        {
-            var key = $"emitterRow{row}";
-            emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float4, true));
-        }
-        for (var row = 0; row < 4; row++)
-        {
-            var key = $"emitterDeltaRow{row}";
-            emitterItems.Add((key, $"Emitter Delta Row {row}", GpuType.Float4, true));
-        }
         // #128: the GPU Particle's Owner Discontinuity inputs (per frame, from the Effect Graph).
         foreach (var (key, type) in new[] { ("discontinuity", GpuType.Float), ("discontinuityKind", GpuType.Float),
-                     ("discontinuityDistance", GpuType.Float), ("discontinuityOffset", GpuType.Float3) })
+                     ("discontinuityDistance", GpuType.Float), ("discontinuityOffset", GpuType.Float3),
+                     ("discontinuityDeltaMatrix", GpuType.Matrix) })
             emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), type, true));
-        for (var row = 0; row < 4; row++)
-        {
-            var key = $"discontinuityDeltaRow{row}";
-            emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float4, true));
-        }
 
         var minX = _nodeVisuals.Values.Select(v => v.Position.X).DefaultIfEmpty(300).Min();
         var minY = _nodeVisuals.Values.Select(v => v.Position.Y).DefaultIfEmpty(40).Min();
@@ -339,7 +329,6 @@ public partial class GpuWorkspaceView
             Margin = new Thickness(4, 2)
         });
         var pins = new Dictionary<string, (Button Pin, GpuType Type)>();
-        StackPanel? matrixRowsPanel = null;
         foreach (var (key, labelText, type, isUniform) in items)
         {
             var pin = PortButton("gpu-stage-input-" + key);
@@ -416,38 +405,9 @@ public partial class GpuWorkspaceView
             row.Children.Add(label);
             Grid.SetColumn(pin, 1);
             row.Children.Add(pin);
-            if (key.StartsWith("emitterRow", StringComparison.Ordinal) ||
-                key.StartsWith("emitterDeltaRow", StringComparison.Ordinal) ||
-                key.StartsWith("discontinuityDeltaRow", StringComparison.Ordinal))
-            {
-                matrixRowsPanel ??= new StackPanel { Spacing = 4 };
-                matrixRowsPanel.Children.Add(row);
-            }
-            else
-            {
-                panel.Children.Add(row);
-            }
+            panel.Children.Add(row);
             pins[key] = (pin, type);
         }
-        if (matrixRowsPanel is not null)
-        {
-            var hasConnectedRow = k.Nodes.Any(n => n.Op == GpuOp.ReadUniform &&
-                (n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true ||
-                 n.Uniform?.StartsWith("emitterDeltaRow", StringComparison.Ordinal) == true ||
-                 n.Uniform?.StartsWith("discontinuityDeltaRow", StringComparison.Ordinal) == true));
-            var matrixExpander = new Expander
-            {
-                Header = "Emitter Matrix (Rows)",
-                IsExpanded = hasConnectedRow,
-                Content = matrixRowsPanel,
-                Padding = new Thickness(0),
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
-            };
-            matrixExpander.Expanded += (_, _) => { _anchorsDirty = true; ScheduleFrame(); };
-            matrixExpander.Collapsed += (_, _) => { _anchorsDirty = true; ScheduleFrame(); };
-            panel.Children.Add(matrixExpander);
-        }
-
         var border = new Border
         {
             Width = 225,

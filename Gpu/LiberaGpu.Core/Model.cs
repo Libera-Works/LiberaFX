@@ -4,7 +4,10 @@ using System.Text.Json.Serialization;
 
 namespace LiberaGpu.Core;
 
-public enum GpuType { Float = 0, Int = 1, UInt = 2, Bool = 3, Float2 = 4, Float3 = 5, Float4 = 6, Quaternion = 7 }
+// Matrix (#182): an authoring type for the emitter matrices and the nodes that take them (Decompose Transform,
+// Transform Point / Direction). GpuMatrixLowering turns every Matrix into four Float4 rows before packets, so no
+// packet, register or attribute ever holds one.
+public enum GpuType { Float = 0, Int = 1, UInt = 2, Bool = 3, Float2 = 4, Float3 = 5, Float4 = 6, Quaternion = 7, Matrix = 8 }
 public enum GpuOp
 {
     Constant = 0, ReadAttribute = 1, ReadUniform = 2, Add = 3, Sub = 4, Mul = 5, Div = 6,
@@ -50,7 +53,16 @@ public enum GpuOp
     // Collide Shape (#167, GpuCollideLowering): inputs position, velocity, settings (radius, bounce, friction), center, size;
     // Value = [shape (0 plane, 1 sphere, 2 box), inside (0 or 1)]; ComponentIndex 0 position, 1 velocity, 2 hit (Float).
     // Lowered to existing math before packets, so no interpreter opcode exists for it.
-    CollideShape = 65
+    CollideShape = 65,
+    // Decompose Transform (#182): a matrix into position, rotation and scale, as the CPU Decompose Transform
+    // (Runtime/Core/LbTypedRotation.cpp decompose). Authored with one Matrix input; GpuMatrixLowering gives it the four
+    // Float4 rows, and the packet instruction (opcode 66) reads them as a, b, c, d. ComponentIndex (packet aux) selects
+    // the output: 0 position, 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 rotation quaternion (x, y, z, w),
+    // 3 scale (reflection sign on X), 4 valid (1 TRS, 0 failure; every output then reads zero, the quaternion identity).
+    DecomposeTransform = 66,
+    // Transform Point / Direction (#182): inputs Matrix, Float3; the Float3 rows · (v, 1) / (v, 0), as on the CPU.
+    // Lowered to Dot and Compose before packets, so no interpreter opcode exists for them.
+    TransformPoint = 67, TransformDirection = 68
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }
@@ -280,24 +292,47 @@ public static class ParticleAbi
         new("Age", GpuType.Float), new("Lifetime", GpuType.Float), new("Alive", GpuType.Bool), new("Seed", GpuType.UInt),
         new("Custom0", GpuType.Float), new("Custom1", GpuType.Float), new("Custom2", GpuType.Float)
     });
+    /// <summary>
+    /// The uniforms an authored kernel reads (DSL names, editor Emitter State Input). The emitter matrices are Matrix
+    /// values (#182): Emitter Matrix (simulation space to effect world), Emitter Delta Matrix (this frame's emitter
+    /// matrix times the previous one's inverse) and the Owner Discontinuity Delta Matrix.
+    /// </summary>
     public static IReadOnlyDictionary<string, GpuType> Uniforms { get; } =
         new ReadOnlyDictionary<string, GpuType>(new Dictionary<string, GpuType>
         { ["deltaTime"] = GpuType.Float, ["time"] = GpuType.Float, ["emitterPosition"] = GpuType.Float3,
             ["particleId"] = GpuType.Float,
-            ["emitterRow0"] = GpuType.Float4, ["emitterRow1"] = GpuType.Float4,
-            ["emitterRow2"] = GpuType.Float4, ["emitterRow3"] = GpuType.Float4,
-            ["emitterDeltaRow0"] = GpuType.Float4, ["emitterDeltaRow1"] = GpuType.Float4,
-            ["emitterDeltaRow2"] = GpuType.Float4, ["emitterDeltaRow3"] = GpuType.Float4,
+            ["emitterMatrix"] = GpuType.Matrix, ["emitterDeltaMatrix"] = GpuType.Matrix,
             ["emitterDeltaPosition"] = GpuType.Float3,
             // #109: the live quality tier, 0 Low .. 4 Cinematic (High when the host provides none). Spawn and Update only.
             ["qualityTier"] = GpuType.Float,
             // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 16-21,
             // docs/design/camera-views.md "Owner discontinuity"): Happened (1 on the frame, else 0), Kind, Distance,
-            // Offset (new - previous position) and the Delta Matrix rows (new x previous^-1), effect space. Spawn and Update only.
+            // Offset (new - previous position) and the Delta Matrix (new x previous^-1), effect space. Spawn and Update only.
             ["discontinuity"] = GpuType.Float, ["discontinuityKind"] = GpuType.Float,
             ["discontinuityDistance"] = GpuType.Float, ["discontinuityOffset"] = GpuType.Float3,
-            ["discontinuityDeltaRow0"] = GpuType.Float4, ["discontinuityDeltaRow1"] = GpuType.Float4,
-            ["discontinuityDeltaRow2"] = GpuType.Float4, ["discontinuityDeltaRow3"] = GpuType.Float4 });
+            ["discontinuityDeltaMatrix"] = GpuType.Matrix });
+
+    /// <summary>
+    /// #182: the Float4 row uniforms a Matrix uniform lowers to (GpuMatrixLowering). Only lowered kernels read them; the
+    /// authoring surface (DSL, editor, MCP) offers the Matrix uniforms instead.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string[]> MatrixRows { get; } =
+        new ReadOnlyDictionary<string, string[]>(new Dictionary<string, string[]>
+        {
+            ["emitterMatrix"] = ["emitterRow0", "emitterRow1", "emitterRow2", "emitterRow3"],
+            ["emitterDeltaMatrix"] = ["emitterDeltaRow0", "emitterDeltaRow1", "emitterDeltaRow2", "emitterDeltaRow3"],
+            ["discontinuityDeltaMatrix"] = ["discontinuityDeltaRow0", "discontinuityDeltaRow1", "discontinuityDeltaRow2", "discontinuityDeltaRow3"]
+        });
+
+    /// <summary>The type of a uniform an authored or lowered kernel reads: <see cref="Uniforms"/> or a Float4 matrix row.</summary>
+    public static bool TryGetUniform(string? uniform, out GpuType type)
+    {
+        type = GpuType.Float;
+        if (uniform is null) return false;
+        if (Uniforms.TryGetValue(uniform, out type)) return true;
+        type = GpuType.Float4;
+        return MatrixRows.Values.Any(rows => rows.Contains(uniform, StringComparer.Ordinal));
+    }
 
     /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (FieldMappings rows 16-21).</summary>
     public static bool IsDiscontinuityUniform(string? uniform) =>

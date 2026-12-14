@@ -22,8 +22,8 @@ internal static partial class Program
             var p = LiberaGpu.Core.GpuSamples.CreateMathProbe();
             Check(LiberaGpu.Core.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaGpu.Core.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18, "All common math extension operations");
-            foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaGpu.Core.GpuOp.ReadAttributeById or LiberaGpu.Core.GpuOp.SampleField or LiberaGpu.Core.GpuOp.WorldField or LiberaGpu.Core.GpuOp.SceneDepth or LiberaGpu.Core.GpuOp.SceneCollide or LiberaGpu.Core.GpuOp.CollideShape or LiberaGpu.Core.GpuOp.PointSetRead)))
+            Check(c.Kernels.Count == 18 + 5, "All common math extension operations and the five Decompose Transform outputs");
+            foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaGpu.Core.GpuOp.ReadAttributeById or LiberaGpu.Core.GpuOp.SampleField or LiberaGpu.Core.GpuOp.WorldField or LiberaGpu.Core.GpuOp.SceneDepth or LiberaGpu.Core.GpuOp.SceneCollide or LiberaGpu.Core.GpuOp.CollideShape or LiberaGpu.Core.GpuOp.PointSetRead or LiberaGpu.Core.GpuOp.DecomposeTransform)))
             {
                 var defaults = LiberaGpu.Core.GpuOperationRegistry.GetDefaultInputs(op);
                 Check(LiberaGpu.Core.GpuOperationRegistry.TryInferType(op, defaults.Select(i => i.DefaultType).ToArray(), out _), $"Valid registry defaults {op}");
@@ -43,7 +43,8 @@ internal static partial class Program
                 [LiberaGpu.Core.GpuType.Float4, LiberaGpu.Core.GpuType.Float4], out t) && t == LiberaGpu.Core.GpuType.Float, "Dot float4->float");
             var remapDefaults = LiberaGpu.Core.GpuOperationRegistry.GetDefaultInputs(LiberaGpu.Core.GpuOp.Remap, LiberaGpu.Core.GpuType.Float4);
             Check(remapDefaults[0].DefaultType == LiberaGpu.Core.GpuType.Float4 && remapDefaults[1].DefaultValue.SequenceEqual(new double[] { 0, 1 }), "Remap defaults keep ranges while adapting lanes");
-            foreach (var kernel in p.Kernels)
+            // The Decompose Transform probes read rows, which only lowered programs have (#182).
+            foreach (var kernel in p.Kernels.Where(kernel => !kernel.Id.StartsWith("decompose", StringComparison.Ordinal)))
             {
                 var text = LiberaGpu.Core.GpuDsl.Emit(kernel);
                 var copy = LiberaGpu.Core.GpuDsl.Compile(text.Text, kernel.Id, kernel.Stage, options: new()
@@ -292,7 +293,7 @@ internal static partial class Program
                         var refs = new[] { instruction.A, instruction.B, instruction.C, instruction.D }.Take(d.MaxInputs).Where(r => r != uint.MaxValue).ToArray();
                         if (d.Policy is not (LiberaGpu.Core.TypePolicy.Literal or LiberaGpu.Core.TypePolicy.Attribute or LiberaGpu.Core.TypePolicy.Uniform))
                             Check(LiberaGpu.Core.GpuOperationRegistry.TypesMatch(op, instruction.Type, refs.Select(r => types[r]).ToArray()), $"Packet types {op}");
-                        if ((int)op >= 19) Check((int)instruction.Opcode == (int)op && instruction.Aux == 0, "New ops no aux or opcode drift");
+                        if ((int)op >= 19) Check((int)instruction.Opcode == (int)op && (instruction.Aux == 0 || op == LiberaGpu.Core.GpuOp.DecomposeTransform), "New ops no aux or opcode drift");
                         types[instruction.Destination] = instruction.Type;
                     }
                     var bytes = k.SerializeLittleEndian();
@@ -365,6 +366,49 @@ internal static partial class Program
                     expected
                 });
             }
+        // #182 Decompose Transform: rotation with non-uniform scale, a reflection (negative scale), a gimbal-lock pitch,
+        // a tiny uniform scale and a shear (not TRS: zeros, quaternion identity, Valid 0). Expected values are the CPU
+        // algorithm's (GpuDecompose is its port; --matrix-nodes checks the native CPU against the same matrices).
+        foreach (var (row0, row1, row2) in DecomposeReferenceMatrices())
+        {
+            var result = LiberaGpu.Core.GpuDecompose.Decompose(row0, row1, row2, new(0, 0, 0, 1));
+            for (var selector = 0; selector < LiberaGpu.Core.GpuOperationRegistry.DecomposeOutputs.Count; selector++)
+            {
+                var value = result.Output(selector);
+                var output = LiberaGpu.Core.GpuOperationRegistry.DecomposeOutputs[selector];
+                mathCases.Add(new
+                {
+                    kernelId = "decompose" + char.ToUpperInvariant(output[0]) + output[1..],
+                    inputPosition = new[] { row1.X, row1.Y, row1.Z },
+                    inputVelocity = new[] { row2.X, row2.Y, row2.Z },
+                    inputColor = Array4(row0),
+                    outputAttribute = selector == 2 ? "Color" : selector == 4 ? "Rotation" : "Position",
+                    expected = selector == 2 ? Array4(value) : selector == 4 ? [value.X] : new[] { value.X, value.Y, value.Z }
+                });
+            }
+        }
         File.WriteAllText(Path.Combine(directory, "math.reference.json"), JsonSerializer.Serialize(new { absoluteTolerance = 0.0002, relativeTolerance = 0.0001, cases = mathCases }, options));
+    }
+
+    private static float[] Array4(Vector4 v) => [v.X, v.Y, v.Z, v.W];
+
+    // Rows 0..2 of the Decompose Transform reference matrices; translation is (row0.w, 2, -3) as in
+    // GpuSamples.CreateDecomposeProbe.
+    internal static (Vector4 Row0, Vector4 Row1, Vector4 Row2)[] DecomposeReferenceMatrices()
+    {
+        (Vector4, Vector4, Vector4) Trs(Vector3 degrees, Vector3 scale, float x)
+        {
+            var r = LiberaGpu.Core.GpuDecompose.Rotation(degrees);
+            return (new(r[0] * scale.X, r[1] * scale.Y, r[2] * scale.Z, x), new(r[3] * scale.X, r[4] * scale.Y, r[5] * scale.Z, 2),
+                new(r[6] * scale.X, r[7] * scale.Y, r[8] * scale.Z, -3));
+        }
+        return
+        [
+            Trs(new(10, -20, 30), new(2, 0.5f, 1.5f), 1),
+            Trs(new(0, 0, 90), new(-1, 2, 3), -4),
+            Trs(new(15, 90, 40), new(1, 1, 1), 0.5f),
+            Trs(new(-120, 35, -150), new(0.001f, 0.001f, 0.001f), 7),
+            (new(1, 0.5f, 0, 0), new(0, 1, 0, 2), new(0, 0, 1, -3))
+        ];
     }
 }

@@ -107,13 +107,15 @@ public partial class GpuWorkspaceView : UserControl
         if (n is null) return;
         var type = new ComboBox
         {
-            ItemsSource = Enum.GetValues<GpuType>().Where(t => t != GpuType.Quaternion).ToArray(),
+            // Matrix is only a stage input or a Decompose / Transform input, never a chosen result type (#182).
+            ItemsSource = Enum.GetValues<GpuType>().Where(t => t is not (GpuType.Quaternion or GpuType.Matrix)).ToArray(),
             ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<GpuType>((t, _) => new TextBlock { Text = GpuTypeLabel(t) }),
             SelectedItem = n.Type
         };
         if (n.Op == GpuOp.SampleFlowMap)
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.FlowMapTypeFromInput") });
-        else if (n.Op != GpuOp.Scalability) // #109: always Float
+        // #109 Scalability is always Float; a uniform's type and Decompose Transform's output decide theirs (#182).
+        else if (n.Op is not (GpuOp.Scalability or GpuOp.ReadUniform or GpuOp.DecomposeTransform))
         {
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ResultType") });
             NodeInspector.Children.Add(type);
@@ -257,6 +259,19 @@ public partial class GpuWorkspaceView : UserControl
             SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, 3)
         };
         if (n.Op == GpuOp.Component) { NodeInspector.Children.Add(new TextBlock { Text = "Component" }); NodeInspector.Children.Add(component); }
+        // #182 Decompose Transform: Position, Rotation (degrees), Rotation (Quaternion XYZW), Scale or Valid.
+        var decomposeOutputBox = new ComboBox
+        {
+            ItemsSource = Enumerable.Range(0, GpuOperationRegistry.DecomposeOutputs.Count)
+                .Select(index => LocalizationService.Shared.Get("Gpu.DecomposeOutput." + GpuOperationRegistry.DecomposeOutputs[index])).ToArray(),
+            SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, GpuOperationRegistry.DecomposeOutputs.Count - 1),
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
+        if (n.Op == GpuOp.DecomposeTransform)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
+            NodeInspector.Children.Add(decomposeOutputBox);
+        }
         // W6-1: World Field reads a Field of the effect's World Field graph; the output decides the type.
         var worldOutputs = GpuWorldFields.Outputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray();
         var worldFieldBox = new ComboBox { ItemsSource = vm.Graph.ReadableFieldNames(vm.ContainerId), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
@@ -446,6 +461,7 @@ public partial class GpuWorkspaceView : UserControl
                     ? GpuSceneDepth.CollideOutputs[collideOutput]
                 : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? Math.Clamp(pointSetPickBox.SelectedIndex, 0, pickCount)
                 : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute() is null ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, GpuPointSets.Attributes.Count - 1) : null
+                : n.Op == GpuOp.DecomposeTransform ? Math.Clamp(decomposeOutputBox.SelectedIndex, 0, GpuOperationRegistry.DecomposeOutputs.Count - 1)
                 : n.ComponentIndex;
             var nextType = n.Op == GpuOp.SampleFlowMap
                 ? n.Type
@@ -453,6 +469,9 @@ public partial class GpuWorkspaceView : UserControl
                 : n.Op == GpuOp.SceneCollide ? GpuSceneDepth.Type(n.Op, nextSelector ?? 0)
                 : n.Op == GpuOp.CollideShape ? GpuCollideLowering.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Type ?? GpuPointSets.AttributeType(nextSelector ?? 0)
+                : n.Op == GpuOp.DecomposeTransform ? GpuOperationRegistry.DecomposeType(nextSelector ?? 0)
+                : n.Op == GpuOp.ReadUniform && uniform.SelectedItem is string chosenUniform &&
+                    ParticleAbi.Uniforms.TryGetValue(chosenUniform, out var uniformType) ? uniformType
                 : n.Op == GpuOp.PointSetSample ? GpuType.Float4
                 : n.Op == GpuOp.PointSetCount ? GpuType.Float
                 : n.Op == GpuOp.FieldInside ? GpuType.Bool
@@ -460,7 +479,7 @@ public partial class GpuWorkspaceView : UserControl
                     ? fields.FirstOrDefault(field => field.Name == nextField) is { } chosen ? GpuFieldSlots.ValueType(chosen) : n.Type
                 : n.Op == GpuOp.ReadAttributeById && nextAttr is not null
                     ? vm.State.Program.Attributes.FirstOrDefault(a => a.Id == nextAttr)?.Type ?? n.Type
-                    : (GpuType)type.SelectedItem!;
+                    : type.SelectedItem as GpuType? ?? n.Type;
             var updated = n with
             {
                 Type = nextType,
@@ -518,6 +537,7 @@ public partial class GpuWorkspaceView : UserControl
         collideFieldBox.SelectionChanged += (_, _) => CommitInspector();
         collideOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideShapeBox.SelectionChanged += (_, _) => CommitInspector();
+        decomposeOutputBox.SelectionChanged += (_, _) => CommitInspector();
 
         for (var i = 0; i < n.Inputs.Count; i++)
         {
@@ -666,7 +686,7 @@ public partial class GpuWorkspaceView : UserControl
         };
         var customTypeBox = new ComboBox
         {
-            ItemsSource = Enum.GetValues<GpuType>().Where(t => t != GpuType.Quaternion).ToArray(),
+            ItemsSource = Enum.GetValues<GpuType>().Where(t => t is not (GpuType.Quaternion or GpuType.Matrix)).ToArray(),
             ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<GpuType>((t, _) => new TextBlock { Text = GpuTypeLabel(t) }),
             SelectedItem = GpuType.Float,
             IsEnabled = !vm.Graph.IsReadOnly

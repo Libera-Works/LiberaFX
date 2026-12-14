@@ -137,7 +137,7 @@ public partial class GpuWorkspaceView : UserControl
         {
             if (e.Property == Visual.RenderTransformProperty) _grid?.InvalidateVisual();
         };
-        TypeChoice.ItemsSource = Enum.GetValues<GpuType>().Where(t => t != GpuType.Quaternion).ToArray();
+        TypeChoice.ItemsSource = Enum.GetValues<GpuType>().Where(t => t is not (GpuType.Quaternion or GpuType.Matrix)).ToArray();
         TypeChoice.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<GpuType>((t, _) => new TextBlock { Text = GpuTypeLabel(t) });
         TypeChoice.SelectedItem = GpuType.Float;
         ExportFormat.ItemsSource = new[] { "json", "packets", "resources" };

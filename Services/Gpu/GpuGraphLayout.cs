@@ -4,14 +4,14 @@ namespace LiberaFx.Services.Gpu;
 
 public static class GpuGraphLayout
 {
+    // Decompose Transform takes one Matrix (its four rows exist only after lowering).
     public static double NodeHeight(GpuNode node) =>
-        80 + 28 * GpuOperationRegistry.Operations[node.Op].MaxInputs;
+        80 + 28 * GpuOperationRegistry.Operations[node.Op].Inputs.Count;
 
     public static bool IsStageInputNode(GpuNode node) =>
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
         (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "emitterDeltaPosition" or "particleId" or
-            "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3" or
-            "emitterDeltaRow0" or "emitterDeltaRow1" or "emitterDeltaRow2" or "emitterDeltaRow3") ||
+            "emitterMatrix" or "emitterDeltaMatrix") ||
         node.Op == GpuOp.ReadUniform && ParticleAbi.IsDiscontinuityUniform(node.Uniform);
 
     public static Dictionary<string, GpuPosition> CreatePositions(KernelGraph kernel)

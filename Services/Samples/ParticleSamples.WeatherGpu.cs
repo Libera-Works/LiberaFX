@@ -72,8 +72,7 @@ public static partial class ParticleSamples
                     @Position += @Velocity * dt;
                     // On a jump, particles older than this step move with the anchor's change (the Delta Matrix input).
                     let older = select(greaterthan(@Age, dt), 1.0, 0.0);
-                    let p = float4(@Position.x, @Position.y, @Position.z, 1);
-                    let moved = float3(dot(discontinuityDeltaRow0, p), dot(discontinuityDeltaRow1, p), dot(discontinuityDeltaRow2, p));
+                    let moved = transformPoint(discontinuityDeltaMatrix, @Position);
                     @Position = lerp(@Position, moved, discontinuity * older);
                     let n = @Age / max(@Lifetime, 0.000001);
                     @Color.a = 0.7 * saturate(min(n, 1 - n) * 8);

@@ -101,11 +101,12 @@ public static class GpuCompiler
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
 
     /// <summary>
-    /// The program as the engines run it: emitter shapes, goals, constraints, the Orientation default (#127) and
+    /// The program as the engines run it: matrices as rows (#182), emitter shapes, goals, constraints, the Orientation default (#127) and
     /// scalability lowered. Its attributes fix the custom attribute layout that Render Graph kernels read.
     /// </summary>
     public static GpuProgram Lower(GpuProgram program) =>
-        GpuScalabilityLowering.Lower(GpuOrientation.Lower(GpuConstraints.Lower(GpuCollideLowering.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(program))))));
+        GpuScalabilityLowering.Lower(GpuOrientation.Lower(GpuConstraints.Lower(GpuCollideLowering.Lower(GpuGoalLowering.Lower(
+            GpuEmitterShapeLowering.Lower(GpuMatrixLowering.Lower(program)))))));
 
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);
     private static void CheckLimits(GpuLimits l)
@@ -156,7 +157,7 @@ public static class GpuCompiler
             var abi = ParticleAbi.Attributes.FirstOrDefault(x => x.Id == a.Id);
             if (abi is not null && abi.Type != a.Type)
                 Add("AttributeAbi", $"Attribute '{a.Id}' does not match the fixed particle ABI.");
-            else if (abi is null && (!Enum.IsDefined(a.Type) || a.Type == GpuType.Quaternion))
+            else if (abi is null && (!Enum.IsDefined(a.Type) || a.Type is GpuType.Quaternion or GpuType.Matrix))
                 Add("AttributeAbi", $"Custom attribute '{a.Id}' has an unsupported type.");
         }
         foreach (var required in ParticleAbi.Attributes)
@@ -333,7 +334,7 @@ public static class GpuCompiler
                 n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
                     or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.Resource is not null ||
                 n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.CollideShape
-                    or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.ComponentIndex is not null ||
+                    or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount or GpuOp.DecomposeTransform) && n.ComponentIndex is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
                 Add("Payload", "Unexpected operation payload.", n.Id);
             if (n.Op == GpuOp.WorldField)
@@ -413,6 +414,14 @@ public static class GpuCompiler
                 if (k.Stage == KernelStage.Render)
                     Add("CollideShapeStage", "Collide Shape moves particles in Spawn and Update kernels, not in render kernels.", n.Id);
             }
+            if (n.Op == GpuOp.DecomposeTransform)
+            {
+                // #182: ComponentIndex = output (position, rotation, quaternion, scale, valid); the type follows the output.
+                if (n.ComponentIndex is not (>= 0 and <= 4))
+                    Add("DecomposeOutput", "Decompose Transform needs one of its outputs: position, rotation, quaternion, scale or valid.", n.Id, "component");
+                else if (n.Type != GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value))
+                    Add("TypeMismatch", $"Decompose Transform output {GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex.Value]} is {GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value)}.", n.Id, "out");
+            }
             if (GpuGoalLowering.IsGoalOp(n.Op) && k.Stage == KernelStage.Render)
                 Add("GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.", n.Id);
             if (n.Op == GpuOp.Scalability)
@@ -434,9 +443,9 @@ public static class GpuCompiler
             if (n.Op == GpuOp.Constant)
             {
                 if (n.Value.Count != GpuOperationRegistry.Components(n.Type)) Add("Components", "Wrong literal component count.", n.Id, "value");
-                foreach (var v in n.Value.Take(4))
+                foreach (var v in n.Value.Take(n.Type == GpuType.Matrix ? 16 : 4))
                 {
-                    bool valid = double.IsFinite(v) && (GpuOperationRegistry.Float(n.Type) ? Math.Abs(v) <= float.MaxValue :
+                    bool valid = double.IsFinite(v) && (GpuOperationRegistry.Float(n.Type) || n.Type == GpuType.Matrix ? Math.Abs(v) <= float.MaxValue :
                         n.Type == GpuType.Int ? v >= int.MinValue && v <= int.MaxValue && Math.Truncate(v) == v :
                         n.Type == GpuType.UInt ? v >= 0 && v <= uint.MaxValue && Math.Truncate(v) == v :
                         n.Type == GpuType.Bool && v is 0 or 1);
@@ -448,7 +457,7 @@ public static class GpuCompiler
             {
                 TypePolicy.Literal => true,
                 TypePolicy.Attribute => n.Attribute is not null && attrs.TryGetValue(n.Attribute, out var t) && t == n.Type,
-                TypePolicy.Uniform => n.Uniform is not null && ParticleAbi.Uniforms.TryGetValue(n.Uniform, out var t) && t == n.Type,
+                TypePolicy.Uniform => ParticleAbi.TryGetUniform(n.Uniform, out var t) && t == n.Type,
                 TypePolicy.ReadById => n.Attribute is not null && attrs.TryGetValue(n.Attribute, out var t) && t == n.Type &&
                     input.Count == 1 && GpuOperationRegistry.IsIdInput(input[0]),
                 TypePolicy.ReadByIdFound => n.Type == GpuType.Bool &&

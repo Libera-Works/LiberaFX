@@ -217,6 +217,8 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     else if (op == 40u) result = asuint(float4(LiberaGpuCurlNoise(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x)), 0.0));
     else if (op == 42u) result = uint4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     else if (op == 43u) result = uint4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
+    // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
+    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
     return true;
 }

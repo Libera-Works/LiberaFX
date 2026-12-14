@@ -104,7 +104,7 @@ public partial class GpuWorkspaceView : UserControl
                 destinationLabel.IsVisible = false;
 
                 var inputsPanel = new StackPanel { Spacing = 4 };
-                var inputs = new Button[GpuOperationRegistry.Operations[n.Op].MaxInputs];
+                var inputs = new Button[GpuOperationRegistry.Operations[n.Op].Inputs.Count];
                 var inputLabels = new TextBlock[inputs.Length];
                 for (var i = 0; i < inputs.Length; i++)
                 {
@@ -406,6 +406,8 @@ public partial class GpuWorkspaceView : UserControl
             GpuOp.PointSetCount => "▲ " + node.Resource + " · " + (node.ComponentIndex == 0 ? "points" : "triangles"),
             GpuOp.PointSetRead when node.Resource is not null => OperationDisplayName(node.Op) + " · " + node.Resource,
             GpuOp.PointSetRead => OperationDisplayName(node.Op) + " · " + GpuPointSets.Attributes[Math.Clamp(node.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1)],
+            GpuOp.DecomposeTransform => OperationDisplayName(node.Op) + " · " + LocalizationService.Shared.Get("Gpu.DecomposeOutput." +
+                GpuOperationRegistry.DecomposeOutputs[Math.Clamp(node.ComponentIndex ?? 0, 0, GpuOperationRegistry.DecomposeOutputs.Count - 1)]),
             GpuOp.Scalability => OperationDisplayName(node.Op) + " · " +
                 string.Join(" / ", node.Value.Select(value => value.ToString("G4", System.Globalization.CultureInfo.InvariantCulture))),
             _ => OperationDisplayName(node.Op)

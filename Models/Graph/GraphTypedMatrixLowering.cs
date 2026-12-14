@@ -280,6 +280,14 @@ public static class GraphTypedMatrixLowering
                                 break;
                             case "DecomposeTransform":
                                 Expect(node, "matrix", GraphMatrixTypes.Matrix3x4, GraphMatrixTypes.Matrix4x4);
+                                // #182: the quaternion output is Quaternion From Euler of the decomposed rotation (the VM
+                                // operation has position, rotation, scale and valid); a failure gives the identity.
+                                if (current.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "quaternion"))
+                                {
+                                    var quaternion = Create("QuaternionFromEuler", Derived(node.Id, "quaternion"), $"{node.Name}: quaternion", node);
+                                    edges.Add(new(node.Id, quaternion.Id, "euler", "rotation"));
+                                    redirect[(node.Id, "quaternion")] = (quaternion.Id, "value");
+                                }
                                 break;
                         }
                     }

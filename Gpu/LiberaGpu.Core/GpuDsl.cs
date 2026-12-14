@@ -197,7 +197,7 @@ public static class GpuDsl
                         parameter = Current.Text; index++; Require(",");
                         args.Add(Expression()); Require(")");
                     }
-                    else if (name is "sceneDepth" or "collide" or "collideShape" or "pointSetSample" or "pointSetRead" or "pointSetCount")
+                    else if (name is "sceneDepth" or "collide" or "collideShape" or "pointSetSample" or "pointSetRead" or "pointSetCount" or "decompose")
                     {
                         // W7c / Point Sets: "Field:output", then the position (and for collide the velocity and settings).
                         if (!Current.String) throw Error($"{name} requires a fixed Scene Depth Field name string.", Current.Span);
@@ -207,7 +207,8 @@ public static class GpuDsl
                     }
                     else if (!Take(")"))
                     {
-                        do { args.Add(Expression()); if (args.Count > 5) throw Error("Function arity limit exceeded.", Current.Span); /* spring, arrive take five */ } while (Take(","));
+                        // spring and arrive take five arguments; matrix (#182) takes its 16 numbers.
+                        do { args.Add(Expression()); if (args.Count > (name == "matrix" ? 16 : 5)) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
                         Require(")");
                     }
                     left = new DslCall(name, args.AsReadOnly(), parameter, Through(first.Start, tokens[index - 1]));
@@ -467,6 +468,26 @@ public static class GpuDsl
                 return New(new() { Op = GpuOp.CollideShape, Type = GpuCollideLowering.Type(shapeSelector), Inputs = shapeArguments.Select(argument => argument.Id).ToList(),
                     Value = [shape, inside ? 1 : 0], ComponentIndex = shapeSelector }, c.Span);
             }
+            if (c.Name == "decompose")
+            {
+                // #182: decompose("position|rotation|quaternion|scale|valid", matrix), as the CPU Decompose Transform.
+                var output = GpuOperationRegistry.DecomposeOutputs.ToList().IndexOf(c.Parameter ?? "");
+                if (c.Arguments.Count != 1 || output < 0)
+                    throw Error("decompose needs \"position\", \"rotation\", \"quaternion\", \"scale\" or \"valid\" and one Matrix (emitterMatrix, emitterDeltaMatrix or discontinuityDeltaMatrix).", c.Span, id);
+                var matrix = Expression(c.Arguments[0]);
+                if (matrix.Type != GpuType.Matrix) throw Error("decompose reads a Matrix.", c.Span, id, matrix.Id);
+                return New(new() { Op = GpuOp.DecomposeTransform, Type = GpuOperationRegistry.DecomposeType(output), Inputs = [matrix.Id], ComponentIndex = output }, c.Span);
+            }
+            if (c.Name == "matrix")
+            {
+                // #182: matrix(16 number literals), row-major; the value of an unconnected Matrix input.
+                var entries = c.Arguments.Select(a => a is DslLiteral { Type: GpuType.Float } literal ? literal.Value :
+                    a is DslUnary { Operator: "+" or "-", Value: DslLiteral { Type: GpuType.Float } l } unary ? (unary.Operator == "-" ? -l.Value : l.Value) :
+                    double.NaN).ToList();
+                if (c.Parameter is not null || entries.Count != 16 || entries.Any(v => !double.IsFinite(v)))
+                    throw Error("matrix needs 16 number literals, row by row.", c.Span, id);
+                return New(new() { Op = GpuOp.Constant, Type = GpuType.Matrix, Value = entries }, c.Span);
+            }
             if (c.Name == "scalability")
             {
                 // #109: scalability(low, medium, high, ultra, cinematic) with five number literals; follows the live tier.
@@ -592,6 +613,7 @@ public static class GpuDsl
                 GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",
                 GpuOp.CollideShape => $"collideShape(\"{GpuCollideLowering.Format((int)n.Value[0], n.Value[1] == 1, n.ComponentIndex!.Value)}\", {string.Join(", ", args)})",
+                GpuOp.DecomposeTransform => $"decompose(\"{GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.Scalability => $"scalability({string.Join(", ", n.Value.Select(v => ((float)v).ToString("R", CultureInfo.InvariantCulture)))})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",
@@ -628,6 +650,6 @@ public static class GpuDsl
     private static string DslTypeName(GpuType t) => t switch
     {
         GpuType.Float => "float", GpuType.Int => "int", GpuType.UInt => "uint", GpuType.Bool => "bool",
-        GpuType.Float2 => "float2", GpuType.Float3 => "float3", GpuType.Float4 => "float4", _ => throw new InvalidOperationException()
+        GpuType.Float2 => "float2", GpuType.Float3 => "float3", GpuType.Float4 => "float4", GpuType.Matrix => "matrix", _ => throw new InvalidOperationException()
     };
 }

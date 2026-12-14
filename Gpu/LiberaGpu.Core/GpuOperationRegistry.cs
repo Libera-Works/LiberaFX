@@ -7,7 +7,9 @@ public enum TypePolicy
     Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, FlowMapSample, ScalarComparison, Identity,
     ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField, SceneDepth, SceneCollide,
-    PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability, ArriveColor, CollideShape
+    PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability, ArriveColor, CollideShape,
+    // #182: Decompose Transform (Matrix, or its four Float4 rows once lowered) and Transform Point / Direction (Matrix, Float3).
+    Decompose, MatrixTransform
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -20,7 +22,16 @@ public sealed record GpuOperationDescriptor(GpuOp Op, int MinInputs, int MaxInpu
 public static class GpuOperationRegistry
 {
     private static GpuInputDescriptor Input(string id, GpuType t, double value = 0, bool optional = false, double? min = null, double? max = null)
-        => new(id, t, Array.AsReadOnly(Enumerable.Repeat(value, Components(t)).ToArray()), optional, min, max);
+        => new(id, t, Array.AsReadOnly(t == GpuType.Matrix ? IdentityMatrix.ToArray() : Enumerable.Repeat(value, Components(t)).ToArray()), optional, min, max);
+
+    /// <summary>#182: the value of an unconnected Matrix input, row-major (rows 0..3), as an unconnected CPU matrix.</summary>
+    public static IReadOnlyList<double> IdentityMatrix { get; } = Array.AsReadOnly(new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 });
+
+    /// <summary>#182: Decompose Transform outputs (ComponentIndex): position, rotation (degrees), quaternion, scale, valid.</summary>
+    public static IReadOnlyList<string> DecomposeOutputs { get; } = Array.AsReadOnly(new[] { "position", "rotation", "quaternion", "scale", "valid" });
+
+    /// <summary>The result type of a Decompose Transform output.</summary>
+    public static GpuType DecomposeType(int selector) => selector switch { 2 => GpuType.Float4, 4 => GpuType.Float, _ => GpuType.Float3 };
     private static GpuOperationDescriptor Describe(GpuOperationDescriptor d)
     {
         var inputs = d.Policy switch
@@ -50,6 +61,8 @@ public static class GpuOperationRegistry
                 .Select(i => Input(new[] { "x", "y", "z", "w" }[i], GpuType.Float)).ToArray(),
             TypePolicy.FloatUnary or TypePolicy.NumericUnary => new[] { Input("value", GpuType.Float) },
             TypePolicy.ReadById or TypePolicy.ReadByIdFound => new[] { Input("id", GpuType.Float) },
+            TypePolicy.Decompose => new[] { Input("matrix", GpuType.Matrix) },
+            TypePolicy.MatrixTransform => new[] { Input("matrix", GpuType.Matrix), Input(d.Op == GpuOp.TransformPoint ? "point" : "direction", GpuType.Float3) },
             // Particle Goal (#99): unconnected inputs are constants like every op; the editor wires the particle's own values.
             TypePolicy.Spring => new[] { Input("position", GpuType.Float3), Input("velocity", GpuType.Float3), Input("target", GpuType.Float3),
                 Input("stiffness", GpuType.Float, 20, min: 0), Input("dampingRatio", GpuType.Float, 1, min: 0) },
@@ -70,8 +83,8 @@ public static class GpuOperationRegistry
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", GpuOp.CollideShape => "Collide Shape", GpuOp.PointSetSample => "Point Set Sample", GpuOp.PointSetRead => "Read Point Attributes", GpuOp.PointSetCount => "Point Set Info", GpuOp.ArriveProgress => "Arrive Progress", GpuOp.ArriveColor => "Arrive Color", _ => d.Op.ToString() },
-            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", GpuOp.SceneDepth => "sceneDepth", GpuOp.SceneCollide => "collide", GpuOp.CollideShape => "collideShape", GpuOp.PointSetSample => "pointSetSample", GpuOp.PointSetRead => "pointSetRead", GpuOp.PointSetCount => "pointSetCount", GpuOp.ArriveProgress => "arriveProgress", GpuOp.ArriveColor => "arriveColor", _ => d.Op.ToString().ToLowerInvariant() },
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", GpuOp.CollideShape => "Collide Shape", GpuOp.PointSetSample => "Point Set Sample", GpuOp.PointSetRead => "Read Point Attributes", GpuOp.PointSetCount => "Point Set Info", GpuOp.ArriveProgress => "Arrive Progress", GpuOp.ArriveColor => "Arrive Color", GpuOp.DecomposeTransform => "Decompose Transform", GpuOp.TransformPoint => "Transform Point", GpuOp.TransformDirection => "Transform Direction", _ => d.Op.ToString() },
+            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", GpuOp.SceneDepth => "sceneDepth", GpuOp.SceneCollide => "collide", GpuOp.CollideShape => "collideShape", GpuOp.PointSetSample => "pointSetSample", GpuOp.PointSetRead => "pointSetRead", GpuOp.PointSetCount => "pointSetCount", GpuOp.ArriveProgress => "arriveProgress", GpuOp.ArriveColor => "arriveColor", GpuOp.DecomposeTransform => "decompose", GpuOp.TransformPoint => "transformPoint", GpuOp.TransformDirection => "transformDirection", _ => d.Op.ToString().ToLowerInvariant() },
             Inputs = Array.AsReadOnly(inputs)
         };
     }
@@ -122,7 +135,10 @@ public static class GpuOperationRegistry
             new(GpuOp.ArriveProgress,3,3,TypePolicy.ArriveProgress),
             new(GpuOp.Scalability,0,0,TypePolicy.Scalability),
             new(GpuOp.ArriveColor,5,5,TypePolicy.ArriveColor),
-            new(GpuOp.CollideShape,5,5,TypePolicy.CollideShape)
+            new(GpuOp.CollideShape,5,5,TypePolicy.CollideShape),
+            new(GpuOp.DecomposeTransform,1,4,TypePolicy.Decompose),
+            new(GpuOp.TransformPoint,2,2,TypePolicy.MatrixTransform),
+            new(GpuOp.TransformDirection,2,2,TypePolicy.MatrixTransform)
         }.Select(Describe).ToDictionary(x => x.Op));
 
     public static bool TryInferType(GpuOp op, IReadOnlyList<GpuType> inputs, out GpuType result)
@@ -131,7 +147,7 @@ public static class GpuOperationRegistry
         if (!Operations.TryGetValue(op, out var d) || inputs is null || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
         if (d.Policy is TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.ReadById) return false;
-        if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide or TypePolicy.CollideShape or TypePolicy.PointSetRead) return false; // the type comes from the selected output
+        if (d.Policy is TypePolicy.WorldField or TypePolicy.SceneDepth or TypePolicy.SceneCollide or TypePolicy.CollideShape or TypePolicy.PointSetRead or TypePolicy.Decompose) return false; // the type comes from the selected output
         if (d.Policy == TypePolicy.FieldSample)
         {
             // A sampled value's type comes from the field declaration; only the inside flag is fixed.
@@ -141,7 +157,7 @@ public static class GpuOperationRegistry
         result = d.Policy switch
         {
             TypePolicy.Length or TypePolicy.Random or TypePolicy.Component or TypePolicy.Dot or TypePolicy.Distance or TypePolicy.GradientNoise => GpuType.Float,
-            TypePolicy.Cross or TypePolicy.EmitterShape or TypePolicy.Spring or TypePolicy.Arrive => GpuType.Float3,
+            TypePolicy.Cross or TypePolicy.EmitterShape or TypePolicy.Spring or TypePolicy.Arrive or TypePolicy.MatrixTransform => GpuType.Float3,
             TypePolicy.ArriveProgress => GpuType.Float,
             TypePolicy.PointSetSample or TypePolicy.ArriveColor => GpuType.Float4,
             TypePolicy.PointSetCount or TypePolicy.Scalability => GpuType.Float,
@@ -159,6 +175,9 @@ public static class GpuOperationRegistry
     {
         if (!Operations.TryGetValue(op, out var d) || inputs.Count < d.MinInputs || inputs.Count > d.MaxInputs ||
             !Enum.IsDefined(result) || result == GpuType.Quaternion || inputs.Any(t => !Enum.IsDefined(t) || t == GpuType.Quaternion)) return false;
+        // #182: a Matrix only flows through a reroute into the operations that take one.
+        if ((result == GpuType.Matrix || inputs.Contains(GpuType.Matrix)) &&
+            d.Policy is not (TypePolicy.Identity or TypePolicy.Decompose or TypePolicy.MatrixTransform)) return false;
         return d.Policy switch
         {
             TypePolicy.ArithmeticBroadcast => (Float(result) || result is GpuType.Int or GpuType.UInt) &&
@@ -198,6 +217,9 @@ public static class GpuOperationRegistry
             TypePolicy.ArriveProgress => result == GpuType.Float && inputs.Count == 3 && inputs.All(type => type == GpuType.Float),
             TypePolicy.ArriveColor => result == GpuType.Float4 && inputs.Count == 5 && inputs.Take(2).All(type => type == GpuType.Float4) &&
                 inputs.Skip(2).All(type => type == GpuType.Float),
+            TypePolicy.Decompose => result is GpuType.Float or GpuType.Float3 or GpuType.Float4 &&
+                (inputs.Count == 1 && inputs[0] == GpuType.Matrix || inputs.Count == 4 && inputs.All(type => type == GpuType.Float4)),
+            TypePolicy.MatrixTransform => result == GpuType.Float3 && inputs.Count == 2 && inputs[0] == GpuType.Matrix && inputs[1] == GpuType.Float3,
             TypePolicy.EmitterShape => result == GpuType.Float3 && inputs.Count == 1 &&
                 inputs[0] == (op == GpuOp.EmitterBox ? GpuType.Float3 : GpuType.Float),
             _ => false
@@ -214,6 +236,8 @@ public static class GpuOperationRegistry
         }
         if (d.Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.Select or TypePolicy.VectorUnary or TypePolicy.Remap))
             return d.Inputs;
+        // A Matrix result is never valid here (#182); validation reports the type mismatch.
+        if (preferredResult == GpuType.Matrix) return d.Inputs;
         if (!Float(preferredResult) && preferredResult is not (GpuType.Int or GpuType.UInt or GpuType.Bool))
             throw new ArgumentOutOfRangeException(nameof(preferredResult));
         var defaults = Array.AsReadOnly(d.Inputs.Select((input, i) =>
@@ -227,11 +251,11 @@ public static class GpuOperationRegistry
     public static bool TryGetDslOperation(string name, out GpuOp op)
     {
         foreach (var d in Operations.Values)
-            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Scalability))
+            if (d.DslName == name && d.Policy is not (TypePolicy.Literal or TypePolicy.Attribute or TypePolicy.Uniform or TypePolicy.Component or TypePolicy.FieldSample or TypePolicy.Scalability or TypePolicy.Decompose))
             { op = d.Op; return true; }
         op = default; return false;
     }
-    internal static int Components(GpuType t) => t switch { GpuType.Float2 => 2, GpuType.Float3 => 3, GpuType.Float4 => 4, _ => 1 };
+    internal static int Components(GpuType t) => t switch { GpuType.Float2 => 2, GpuType.Float3 => 3, GpuType.Float4 => 4, GpuType.Matrix => 16, _ => 1 };
     internal static bool Float(GpuType t) => t is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
     internal static bool Broadcast(GpuType a, GpuType result) => a == result || a == GpuType.Float && Float(result);
 }

@@ -4,10 +4,12 @@
   "namespace": "LiberaFx", "kind": "DecomposeTransform", "name": "Decompose Transform",
   "displayNameKey": "Matrix.Node.Decompose", "group": "Matrices", "groupNameKey": "Matrix.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],
   "outputPorts": [
     { "id": "position", "name": "Position", "portType": "FloatX3" },
     { "id": "rotation", "name": "Rotation (degrees: X roll, Y pitch, Z yaw)", "portType": "FloatX3" },
+    { "id": "quaternion", "name": "Rotation (Quaternion XYZW)", "portType": "FloatX4" },
     { "id": "scale", "name": "Scale (reflection sign on X)", "portType": "FloatX3" },
     { "id": "valid", "name": "Valid (1=TRS, 0=failure; outputs zero)", "portType": "Float" }
   ]

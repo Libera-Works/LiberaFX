@@ -241,13 +241,13 @@ internal static class GpuParticleEditorTests
             "Cyclic, disconnected and missing-input drafts remain editable without IR mutation");
         var matrixInputs = new KernelGraph { Id = "matrixInputs", Nodes =
         [
-            .. Enumerable.Range(0, 4).Select(row => new GpuNode
-                { Id = $"row{row}", Op = GpuOp.ReadUniform, Uniform = $"emitterRow{row}", Type = GpuType.Float4 }),
-            new() { Id = "consumer", Op = GpuOp.Add, Type = GpuType.Float4, Inputs = ["row0", "row1"] }
+            new() { Id = "matrix", Op = GpuOp.ReadUniform, Uniform = "emitterMatrix", Type = GpuType.Matrix },
+            new() { Id = "delta", Op = GpuOp.ReadUniform, Uniform = "emitterDeltaMatrix", Type = GpuType.Matrix },
+            new() { Id = "consumer", Op = GpuOp.DecomposeTransform, Type = GpuType.Float3, ComponentIndex = 0, Inputs = ["matrix"] }
         ] };
         var matrixLayout = GpuGraphLayout.CreatePositions(matrixInputs);
         Check(matrixLayout.Count == 1 && matrixLayout.ContainsKey(GpuParticleEditorService.Key("matrixInputs", "consumer")),
-            "Emitter Matrix row uniforms belong to the stage input card, not standalone node layout.");
+            "Emitter Matrix uniforms belong to the stage input card, not standalone node layout.");
     }
     // Only GPU program version 1 is read (docs/design/format-versions.md); the removed experimental
     // ribbon states are refused, not migrated.
@@ -520,9 +520,11 @@ internal static class GpuParticleEditorTests
             nodeLabels.Any(text => text.Contains("DeltaTime", StringComparison.Ordinal)) &&
             nodeLabels.All(text => !text.Contains("in0", StringComparison.Ordinal)),
             "GPU graph labels expose particle attributes, uniforms and semantic math inputs");
-        Check(Enumerable.Range(0, 4).All(row => nodeLabels.Any(label =>
-                label.Contains(LocalizationService.Shared.Get($"Gpu.Uniform.emitterRow{row}"), StringComparison.Ordinal))),
-            "The stage input card exposes all four localized Emitter Matrix rows.");
+        // #182: Emitter Matrix and Delta Matrix are Matrix pins with the CPU Emitter Input's names; no row pins.
+        Check(new[] { "emitterMatrix", "emitterDeltaMatrix", "discontinuityDeltaMatrix" }.All(key => nodeLabels.Any(label =>
+                label.Contains(LocalizationService.Shared.Get("Gpu.Uniform." + key) + " (Matrix)", StringComparison.Ordinal))) &&
+              nodeLabels.All(label => !label.Contains("Row 0", StringComparison.Ordinal)),
+            "The Emitter State Input card shows Emitter Matrix, Delta Matrix and the Discontinuity Delta Matrix as Matrix pins, without rows.");
         foreach (var (language, expected) in new[] { ("en", "Kernel Graph"), ("ja", "カーネルグラフ") })
         {
             using var strings = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/Translations/Gpu.{language}.json"));

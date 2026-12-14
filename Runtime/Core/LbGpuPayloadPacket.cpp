@@ -37,7 +37,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
     if (basicMath) return 2;
     if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48) return 2;
     if (op >= 30 && op <= 32) return 3;
-    if (op >= 38 && op <= 40) return 4;
+    if ((op >= 38 && op <= 40) || op == 66) return 4;
     if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58) return 1;
     if (op == 59) return 0;
     if (op == 56) return 3;
@@ -84,8 +84,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
-        // Opcodes 0..43, 48 (Ease, #99) and 52..59.
-        if ((op > 43 && op != 48 && (op < 52 || op > 59)) || type > 6)
+        // Opcodes 0..43, 48 (Ease, #99), 52..59 and 66 (Decompose Transform, #182).
+        if ((op > 43 && op != 48 && (op < 52 || op > 59) && op != 66) || type > 6)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
         const auto operands = arity(op, type);
@@ -204,6 +204,13 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         else if (op == 42 || op == 43)
         {
             valid = aux == 0 && type == 3 && argType(0) == 0 && argType(1) == 0;
+        }
+        else if (op == 66)
+        {
+            // Decompose Transform (#182): four Float4 matrix rows; aux = output (0 position, 1 rotation, 3 scale: Float3;
+            // 2 quaternion: Float4; 4 valid: Float).
+            valid = aux <= 4 && type == (aux == 2 ? 6u : aux == 4 ? 0u : 5u);
+            for (auto j = 0u; j < 4u; ++j) valid &= argType(j) == 6;
         }
         else if (op == 52 || op == 53)
         {
@@ -336,7 +343,7 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
         out.registers != 0 && out.registers <= 8192 && size == kBlock + std::uint64_t{out.count} * kBlock;
 }
 
-// The instructions every Render-stage kernel runs: opcodes 0..36, 42, 43, 48 (Ease); references to earlier registers; attribute
+// The instructions every Render-stage kernel runs: opcodes 0..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182); references to earlier registers; attribute
 // reads 0..11; stores inside the output row. uniform decides which uniform inputs (op 2) the kernel provides.
 template <typename Uniform>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
@@ -354,7 +361,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
             references &= reference == kLbMissingRegister || reference < layout.registers;
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!(op <= 36 || op == 42 || op == 43 || op == 48) || !references || type > 6 || (op != 18 && dst >= layout.registers) ||
+        if (!(op <= 36 || op == 42 || op == 43 || op == 48 || op == 66) || !references || type > 6 || (op != 18 && dst >= layout.registers) ||
             (op == 1 && aux > 11) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;
         writes += op == 18 ? 1u : 0u;
