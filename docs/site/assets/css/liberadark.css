@@ -147,6 +147,14 @@ body {
 }
 
 /* Blender Manual / Foundry Nuke style category cards and badges */
+.doc-download {
+  background: var(--libera-surface);
+  border: 1px solid var(--libera-border);
+  border-radius: .75rem;
+  padding: .75rem 1.25rem;
+  margin-bottom: 1rem;
+  font-size: 1.1rem;
+}
 .doc-hero {
   background: var(--libera-surface);
   border: 1px solid var(--libera-border);

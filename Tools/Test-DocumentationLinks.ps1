@@ -18,7 +18,8 @@ foreach ($file in $documents) {
         [TimeSpan]::FromSeconds(1))
     foreach ($match in @($pattern.Matches($text)) + @($htmlPattern.Matches($text))) {
         $target = [Uri]::UnescapeDataString(($match.Groups['target'].Value -split '[#?]', 2)[0])
-        if (-not $target -or $target -match '^(https?://|mailto:)') { continue }
+        # A Liquid value ({{ site.data... }}) is filled in by the Pages build and checked on the rendered page.
+        if (-not $target -or $target -match '^(https?://|mailto:)' -or $target.StartsWith('{{')) { continue }
         if ([IO.Path]::IsPathRooted($target) -or $target -match '^[A-Za-z][A-Za-z0-9+.-]*:') {
             $failures.Add("$($file.Name): non-repository link $target")
             continue

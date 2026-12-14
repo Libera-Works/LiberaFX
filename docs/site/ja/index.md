@@ -4,6 +4,9 @@ title: LIBERA FX ドキュメント
 
 # LIBERA FX マニュアル
 
+**[LIBERA FX {{ site.data.latest_release.version }} をダウンロード]({{ site.data.latest_release.url }})**（最新版） · [変更点](release-notes.md) · [インストールと起動](getting-started.md)
+{: .doc-download}
+
 <div class="doc-hero" markdown="1">
 
 **LIBERA FX とは？**  

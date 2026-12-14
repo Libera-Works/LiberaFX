@@ -69,6 +69,18 @@ def main():
                 target = args.destination / f"{relative}.md"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(page, target)
+    # The top page links the newest release (versions.json is newest first). GitHub's releases/latest skips
+    # pre-releases, so the link names the tag.
+    latest = {"version": versions[0], "url": f"https://github.com/Libera-Works/LiberaFX/releases/tag/v{versions[0]}"}
+    if args.verify_rendered:
+        for prefix in ["", "ja/"]:
+            top = PageLinks((args.destination / f"{prefix}index.html").read_text(encoding="utf-8"))
+            if latest["url"] not in top.links:
+                raise ValueError(f"The {prefix or 'en/'}top page does not link the latest release {versions[0]}.")
+    else:
+        data = args.destination / "_data/latest_release.json"
+        data.parent.mkdir(parents=True, exist_ok=True)
+        data.write_text(json.dumps(latest), encoding="utf-8")
     print(f"{'Verified' if args.verify_rendered else 'Staged'} {len(versions)} versioned releases in English and Japanese.")
 
 

@@ -4,6 +4,9 @@ title: LIBERA FX Documentation
 
 # LIBERA FX Manual
 
+**[Download LIBERA FX {{ site.data.latest_release.version }}]({{ site.data.latest_release.url }})** (latest) · [What's new](release-notes.md) · [Install and start](getting-started.md)
+{: .doc-download}
+
 <div class="doc-hero" markdown="1">
 
 **What is LIBERA FX?**  
