@@ -3,9 +3,10 @@ extends SceneTree
 # #164 engine content, as Unreal's Libera.Runtime.EngineContent.SocketAttach: attach.lfxp of CommentImageSmokeTests
 # --engine-content-fixtures <dir> holds three one-particle systems pinned to (1, 0, 0), (0, 2, 0) and (0, 0, 3) m of
 # their owner (Owner Matrix -> Draw Matrix, 2 cm sprites, Auto bounds without padding). The player sits under a
-# BoneAttachment3D on the bone "Hand" of a Skeleton3D; while it plays, the character moves, turns and has scale 2 and
-# the bone moves and turns. Each pin's CPU draw box must be centred on the player's global transform applied to its
-# local point (Godot basis: effect (x, y, z) is Godot (x, y, -z), 1 unit per metre). Needs a real window.
+# BoneAttachment3D on the bone "Hand" of a Skeleton3D, so its owner (the nearest Node3D ancestor) is the attachment.
+# While it plays, the character moves, turns and has scale 2 and the bone moves and turns. Each pin's CPU draw box must
+# be centred on the attachment's global transform applied to its local point (Godot basis: effect (x, y, z) is Godot
+# (x, y, -z), 1 unit per metre). Needs a real window.
 var failures := 0
 
 
@@ -69,12 +70,12 @@ func run() -> void:
 		player.advance(1.0 / 60.0)
 		await process_frame
 	await process_frame
-	var placed: Transform3D = player.global_transform
+	var placed: Transform3D = attachment.global_transform # the Owner Matrix: the nearest Node3D ancestor
 	var bone_global: Transform3D = skeleton.global_transform * skeleton.get_bone_global_pose(bone)
 	print("OBS player ", placed, " bone ", bone_global)
 	check(placed.origin.distance_to(bone_global.origin) < 1e-4 and placed.basis.is_equal_approx(bone_global.basis),
-			"the player sits on the bone")
-	check(absf(placed.basis.get_scale().x - 2) < 1e-4, "the player has the character's scale 2")
+			"the attachment (the player's owner) sits on the bone")
+	check(absf(placed.basis.get_scale().x - 2) < 1e-4, "the owner has the character's scale 2")
 	var centres := []
 	for entry in player.get_render_stats().get("draw_bounds", []):
 		if entry.kind == "cpu":
