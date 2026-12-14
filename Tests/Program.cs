@@ -545,6 +545,16 @@ internal static class Program
             LiberaFx.Tests.EmitterDeltaFixtures.Write(emitterDeltaDirectory);
             return;
         }
+        if (args is ["--moving-home-fixtures", var movingHomeDirectory])
+        {
+            LiberaFx.Tests.MovingHomeFixtures.Write(movingHomeDirectory);
+            return;
+        }
+        if (args is ["--moving-home"])
+        {
+            LiberaFx.Tests.MovingHomeFixtures.Run();
+            return;
+        }
         if (args is ["--emitter-delta"])
         {
             LiberaFx.Tests.EmitterDeltaFixtures.Run();

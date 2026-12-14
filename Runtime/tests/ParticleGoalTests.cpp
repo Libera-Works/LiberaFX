@@ -89,6 +89,37 @@ void verifySpring(const std::filesystem::path& directory)
     for (auto axis = 0; axis < 3; ++axis) LIBERAFX_CHECK(std::abs(particle.position[axis]) < 1e-3);
     LIBERAFX_CHECK(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
 }
+// #197 Moving Home: Home drifts on the same curl noise as the particle, and a Spring pulls the particle to it. The calm
+// particle stays on its Home and drifts far from its birth place; the pushed one (ages 0.5-1 s) leaves the calm path
+// and settles back onto it, not onto its birth place.
+void verifyMovingHome(const std::filesystem::path& directory)
+{
+    auto calm = open(directory, "goal-moving-home-calm");
+    auto pushed = open(directory, "goal-moving-home-pushed");
+    const double birth[3] = {0, 1, 0};
+    auto widest = 0.0;
+    auto separation = 0.0, drift = 0.0;
+    for (auto frame = 1; frame <= 480; ++frame) {
+        auto age = 0.0;
+        const auto a = step(calm, frame / 60.0, 1 / 60.0, age);
+        const auto b = step(pushed, frame / 60.0, 1 / 60.0, age);
+        separation = 0.0;
+        drift = 0.0;
+        for (auto axis = 0; axis < 3; ++axis) {
+            separation += (a.position[axis] - b.position[axis]) * (a.position[axis] - b.position[axis]);
+            drift += (a.position[axis] - birth[axis]) * (a.position[axis] - birth[axis]);
+        }
+        separation = std::sqrt(separation);
+        drift = std::sqrt(drift);
+        widest = std::max(widest, separation);
+    }
+    std::cout << "Moving Home: widest " << widest << " m, final separation " << separation << " m, calm drift " << drift << " m\n";
+    LIBERAFX_CHECK(widest > 0.2);       // the push moved it off the path
+    LIBERAFX_CHECK(separation < 0.005); // and it came back onto the calm path
+    LIBERAFX_CHECK(drift > 0.5);        // which is far from the birth place: Home moved
+    LIBERAFX_CHECK(libera_spawnable_host_release(calm.host) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_release(pushed.host) == LIBERA_OK);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -100,6 +131,7 @@ int main(int argc, char** argv)
     const auto directory = std::filesystem::path(argv[1]);
     verifyArrive(directory);
     verifySpring(directory);
+    verifyMovingHome(directory);
     std::cout << "Particle Goal runtime checks passed.\n";
     return 0;
 }

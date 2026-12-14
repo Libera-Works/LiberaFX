@@ -35,6 +35,8 @@ public static class ParticleGoalTests
         Directory.CreateDirectory(directory);
         Write(directory, "goal-arrive", ArriveGraph());
         Write(directory, "goal-spring", SpringGraph());
+        // #197 Moving Home: a calm and a pushed particle whose Home drifts on curl noise.
+        MovingHomeFixtures.WriteNative(directory);
     }
 
     private static void Write(string directory, string name, GraphSnapshot graph)
