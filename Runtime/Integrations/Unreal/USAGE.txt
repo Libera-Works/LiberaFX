@@ -38,9 +38,19 @@ Scope
 Ribbon
   RibbonDraw uses one effect-owned native scene primitive per
   root/Spawnable instance; it does not create a UMeshComponent. Bind its
-  authored texture identity to a UTexture and bind "builtin:ribbon" to
-  a Material exposing the global Texture parameter and consuming vertex color.
-  There is no material fallback.
+  authored texture identity to a UTexture. With nothing bound to
+  "builtin:ribbon" it draws with the plugin's M_LiberaRibbon (unlit,
+  translucent, two-sided, global Texture parameter x vertex color, #211);
+  bind "builtin:ribbon" to your own Material exposing the global Texture
+  parameter and consuming vertex color to replace it.
+
+Attaching (#209)
+  ULiberaEffectComponent ("Libera Effect") is a USceneComponent. Attach it to a
+  component, socket or bone (Blueprint component list + Parent Socket,
+  SetupAttachment, or Spawn Libera Effect Attached at runtime); its own world
+  transform is then the effect's owner (Owner Matrix, re-attachment, bounds
+  anchor, Engine Spline space). One created at runtime and never attached uses
+  the actor's root component, as before.
   Camera-facing mode uses EffectCameraOverride or the first player's camera.
   Fixed-up mode also works without a camera. Ribbon colors must be within 0..1.
   UE 5.7.4 NullRHI automation checks native descriptor registration, bounds,
