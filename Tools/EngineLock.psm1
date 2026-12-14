@@ -80,7 +80,12 @@ function Get-EngineLock {
 function Write-EngineLockWait([string] $Name, [string] $Purpose, [double] $Seconds) {
     if (-not $env:LIBERAFX_LOCK_WAIT_LOG) { return }
     $line = [ordered]@{ engine = $Name; purpose = $Purpose; waitSeconds = [math]::Round($Seconds, 1) } | ConvertTo-Json -Compress
-    try { [IO.File]::AppendAllText($env:LIBERAFX_LOCK_WAIT_LOG, $line + "`n") } catch { }
+    # Several processes may append at once: retry a sharing violation briefly.
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        try { [IO.File]::AppendAllText($env:LIBERAFX_LOCK_WAIT_LOG, $line + "`n"); return }
+        catch [System.IO.IOException] { Start-Sleep -Milliseconds 50 }
+        catch { return }
+    }
 }
 
 function Enter-EngineLock {
