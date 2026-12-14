@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 88398,
-    "packageSha256": "fca21a6bad89510fde7a1fa8669be97ff6f676ff29141970040d697a8182de90"
+    "packageBytes": 88415,
+    "packageSha256": "0fb7f3a4d7c1d3cded565eb9fab1649df9fe72c771b124aad2845654e4c81a11"
   },
   "play": {
     "step": "1/60",

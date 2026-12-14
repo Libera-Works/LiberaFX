@@ -127,7 +127,7 @@
     "DrawOrder": "draw-order",
     "Editor": "editor-shell",
     "Emission": "cpu-particles",
-    "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "Effect": "effect-node",
+    "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "FixedSeed": "lifecycle-signals", "Effect": "effect-node",
     "ExecutionDebug": "execution-debugger",
     "Extensions": "extensions",
     "Field": "local-field",
@@ -894,7 +894,7 @@
       "paths": [
         "Runtime/HOST-SIGNAL-CONTEXT.txt",
         "Runtime/SCOPED-LIFECYCLE.txt",
-        "Models/Graph/GraphLogicalSchema.cs", "Models/Graph/FixedStepSettings.cs", "ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs",
+        "Models/Graph/GraphLogicalSchema.cs", "Models/Graph/FixedStepSettings.cs", "ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs", "Services/Mcp/FixedSeedMcpTools.cs", "ViewModels/Panels/NodePropertiesPaneViewModel.FixedSeed.cs",
         "Models/Graph/GraphEnumBranchSchema.cs",
         "Models/Graph/TemporalValueSchema.cs",
         "Runtime/Core/LbBuiltinSignalNodes.cpp",
