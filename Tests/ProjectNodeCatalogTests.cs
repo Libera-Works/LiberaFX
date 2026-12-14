@@ -129,14 +129,21 @@ internal static class ProjectNodeCatalogTests
             var watchedType = Guid.NewGuid();
             var watchedKind = new GraphNodeKind(watchedType.ToString("D"));
             var watchedFile = Path.Combine(secondDirectory, "watched.json");
+            // The quick search is a light-dismiss popup: it closes when its window loses activation, which another
+            // test process's window causes when suites run in parallel, and a closed search is not refreshed. This
+            // check is about refreshing an open search, so keep it open.
+            view.FindControl<Avalonia.Controls.Primitives.Popup>("NodeSearchPopup")!.IsLightDismissEnabled = false;
             typeof(GraphEditorView).GetMethod("ShowNodeSearch", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(view, [new Point(120, 120)]);
             search.Text = "Shared";
             File.WriteAllText(watchedFile, Definition(watchedType, "Watched", "Shared"));
             WaitFor(() => catalog.AvailableDefinitions.Any(item => item.Kind == watchedKind));
-            if (results.ItemsSource!.Cast<NodeCatalogEntryViewModel>().Count() != 2 ||
-                !nodeList.Groups.SelectMany(group => group.Nodes).Any(entry => entry.DragIdentifier == watchedKind.Value))
-                throw new InvalidOperationException("File watcher updates missed the node list or open quick search.");
+            var searchOpen = view.FindControl<Avalonia.Controls.Primitives.Popup>("NodeSearchPopup")!.IsOpen;
+            var searchCount = results.ItemsSource!.Cast<NodeCatalogEntryViewModel>().Count();
+            var listed = nodeList.Groups.SelectMany(group => group.Nodes).Any(entry => entry.DragIdentifier == watchedKind.Value);
+            if (!searchOpen || searchCount != 2 || !listed)
+                throw new InvalidOperationException("File watcher updates missed the node list or open quick search " +
+                                                    $"(search open {searchOpen}, {searchCount} results, listed {listed}).");
             graph.CreateNode(watchedKind);
             var beforeRemoval = graph.CreateSnapshot();
             File.Delete(watchedFile);
