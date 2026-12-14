@@ -7,6 +7,8 @@
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 
+#include <cmath>
+
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
@@ -32,10 +34,14 @@ void placeNode(std::uint64_t visualId, const godot::Vector3& anchor, const draw_
     // GPU positions never reach the CPU: only a Fixed box replaces the scene-wide one (Auto is a compile error).
     auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(node);
     const auto multiMesh = instance ? instance->get_multimesh() : godot::Ref<godot::MultiMesh>{};
+    if (multiMesh.is_null()) return;
     auto aabb = godot::AABB{};
-    if (!box.present || !box.fixed || multiMesh.is_null() || !bounds::resolve(box, owner, transform, {}, aabb)) return;
+    const auto fixed = box.present && box.fixed && bounds::resolve(box, owner, transform, {}, aabb);
+    // #162: without a package box the scene-wide box is metres, so it follows the effect's units per metre.
+    if (!fixed) aabb = gpuDrawBounds(owner.coordinates.unitsPerMetre);
     if (multiMesh->get_custom_aabb() == aabb) return;
     multiMesh->set_custom_aabb(aabb);
+    if (!fixed) return;
     if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), false);
 }
 
@@ -92,9 +98,18 @@ auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>
     return rows;
 }
 
-auto gpuDrawBounds() -> godot::AABB
+auto unitsPerMetreOf(const Emitter& emitter) -> double
 {
-    constexpr auto extent = 1.0e5f;
+    const auto& rows = emitter.effectToHost;
+    const auto units = std::sqrt(static_cast<double>(rows[0]) * rows[0] + static_cast<double>(rows[4]) * rows[4] +
+        static_cast<double>(rows[8]) * rows[8]);
+    return units > 0.0 && std::isfinite(units) ? units : 1.0;
+}
+
+auto gpuDrawBounds(double unitsPerMetre) -> godot::AABB
+{
+    const auto units = unitsPerMetre > 0.0 && std::isfinite(unitsPerMetre) ? unitsPerMetre : 1.0;
+    const auto extent = static_cast<float>(kLbGpuDrawExtentMetres * units);
     return godot::AABB(godot::Vector3(-extent, -extent, -extent), godot::Vector3(2 * extent, 2 * extent, 2 * extent));
 }
 

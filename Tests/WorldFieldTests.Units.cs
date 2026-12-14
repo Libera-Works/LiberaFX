@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -118,7 +119,27 @@ internal static partial class WorldFieldTests
         };
         foreach (var reading in unity)
             lines.Add("probe " + string.Join(' ', reading.Select(value => value.ToString("R", c))));
+        // units-decal.lfxp: the Magic circle reference (its Ground glow is a Direct Decal Renderer whose Render Graph
+        // size is a constant box in metres) and "decal x y z", that box: an engine decal must be that many metres.
+        var circle = ParticleSamples.Create("ReferenceMagicCircle");
+        var decalSize = DecalSize(circle.Nodes, "Ground glow size");
+        Require(decalSize is { Length: 3 }, "The Magic circle's Ground glow has a constant decal size.");
+        File.WriteAllBytes(Path.Combine(directory, "units-decal.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(circle)));
+        lines.Add("decal " + string.Join(' ', decalSize!.Select(value => value.ToString("R", c))));
         File.WriteAllLines(Path.Combine(directory, "units.txt"), lines);
+    }
+
+    // The value of the FloatX3 node named name anywhere in the graph and its child graphs.
+    private static double[]? DecalSize(IEnumerable<GraphNodeSnapshot> nodes, string name)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Name == name && node.Parameters?.FirstOrDefault(parameter => parameter.Id == "value") is { } value)
+                return [.. value.Value.EnumerateArray().Select(lane => lane.GetDouble())];
+            if (node.ChildGraph is { } child && DecalSize(child.Nodes, name) is { } found) return found;
+        }
+        return null;
     }
 
     // Plays units.lfxp for UnitsFrames frames with the owner given in the basis' units and axes; returns each Probe

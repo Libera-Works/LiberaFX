@@ -345,7 +345,8 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     const auto seed = EmitterSeed;
     const auto emitter = EmitterTransform;
     const auto effectValues = EffectValues;
-    const auto position = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(Owner->GetActorLocation());
+    auto position = FVector3f::ZeroVector;
+    EmitterAnchor(position);
     if (!source || !source->Host || !source->Host->isCurrent() || source->Host->terminal() ||
         (forceRoot && (deltaTime != 0 || emissionDelta != 0)) ||
         !source->Scope.isCurrent() || !inputs.isCurrent() || !admission.isCurrent() ||
@@ -406,7 +407,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
         !source->Scope.isCurrent() || LiberaLoadSelected(*state) != source || PendingBurst != burst ||
         EmitterSeed != seed || (DynamicSpawnRate >= 0) != dynamicRate || EmitterTransform != emitter || EffectValues != effectValues ||
         (DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond)) != rate ||
-        !Owner.IsValid() || (bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(Owner->GetActorLocation())) != position)
+        !Owner.IsValid() || [this, position] { auto now = FVector3f::ZeroVector; EmitterAnchor(now); return now != position; }())
     {
         LastError = error.IsEmpty() ? TEXT("Private selected proposal aborted; committed frame retained.") : error;
         return;

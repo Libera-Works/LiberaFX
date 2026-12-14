@@ -344,6 +344,9 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         material->set_shader_parameter("pixel_output", static_cast<int>(definition.pixel.outputRegister));
         material->set_shader_parameter("pixel_time", resource.localTime);
         material->set_shader_parameter("pixel_emission", definition.emission);
+        // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
+        material->set_shader_parameter("libera_metres_per_unit",
+            impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
         for (auto slot = 0u; slot < 4; ++slot)
         {
             const auto texture = resource.retainedDependencies[slot] ?

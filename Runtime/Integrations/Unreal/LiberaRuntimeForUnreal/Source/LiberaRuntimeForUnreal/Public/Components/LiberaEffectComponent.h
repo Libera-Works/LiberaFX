@@ -167,6 +167,17 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetGameTransformProperty(const FString& name, const FTransform& transform);
 
+    /** #162 an Output Property's values (effect space: metres, Y up, relative to the effect's origin) in Unreal world
+        coordinates (cm, Z up): Position and Transform get the origin back; Vector and Direction only turn (Vector
+        scales). 3 values (16 row-major for Transform). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
+        TArray<double>& worldValues) const;
+
+    /** #162 an effect-space position from an Output Property as an Unreal world location (cm). */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Game I/O")
+    FVector EffectLocationToWorld(FVector effectLocation) const;
+
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
 

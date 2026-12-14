@@ -3,6 +3,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
+#include "liberafx/LbCoordinateBasis.h"
 
 auto ULiberaEffectComponent::ReportPackageError(ELiberaRuntimeResult result, const FString& message) -> ELiberaRuntimeResult
 {
@@ -298,6 +299,32 @@ auto ULiberaEffectComponent::SetGameTransformProperty(const FString& name, const
     check(IsInGameThread());
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
     return LastResult = PackagePlayback->SetGameTransformProperty(name, transform);
+}
+
+auto ULiberaEffectComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
+    TArray<double>& worldValues) const -> ELiberaRuntimeResult
+{
+    if (PackagePlayback) return PackagePlayback->ConvertEffectToWorld(kind, effectValues, worldValues);
+    // Not playing yet: this component's basis, origin at the world origin.
+    worldValues.Reset();
+    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
+    if (effectValues.Num() != width) return ELiberaRuntimeResult::InvalidArgument;
+    worldValues.SetNumZeroed(width);
+    if (liberafx::effectToWorld(liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre},
+            static_cast<liberafx::SpatialValueKind>(kind), effectValues.GetData(), static_cast<std::size_t>(width), nullptr,
+            worldValues.GetData()) != liberafx::Result::Ok)
+    {
+        worldValues.Reset();
+        return ELiberaRuntimeResult::InvalidArgument;
+    }
+    return ELiberaRuntimeResult::Ok;
+}
+
+FVector ULiberaEffectComponent::EffectLocationToWorld(FVector effectLocation) const
+{
+    auto world = TArray<double>{};
+    return ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {effectLocation.X, effectLocation.Y, effectLocation.Z},
+        world) == ELiberaRuntimeResult::Ok ? FVector(world[0], world[1], world[2]) : FVector(NAN, NAN, NAN);
 }
 
 auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult

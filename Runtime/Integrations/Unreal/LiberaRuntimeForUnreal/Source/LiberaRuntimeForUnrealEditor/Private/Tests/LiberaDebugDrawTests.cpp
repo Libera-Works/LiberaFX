@@ -57,6 +57,17 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
     auto old = TWeakObjectPtr<UTextRenderComponent>(labels[0]);
     TestTrue(TEXT("Position is world-space Matrix translation"), labels[0]->GetComponentLocation().Equals(FVector(17, 23, 31)));
     TestEqual(TEXT("Actual world text"), labels[0]->Text.ToString(), FString(TEXT("World label")));
+    // #162: the Matrix is effect space (metres, Y up). Under Unreal's basis effect (17, 23, 31) m is Unreal
+    // (31, 17, 23) x 100 cm, and a text's size is metres (2 m = 200 cm); the rotation stays the identity.
+    scope.SetBasis(liberafx::CoordinateBasis::unreal());
+    TestTrue(TEXT("Effect-space update under the Unreal basis"), scope.Update(1, error));
+    AddInfo(FString::Printf(TEXT("Unreal basis: location %s, scale %s"), *labels[0]->GetComponentLocation().ToString(),
+        *labels[0]->GetComponentScale().ToString()));
+    TestTrue(TEXT("The debug position is converted once to Unreal cm and axes"),
+        labels[0]->GetComponentLocation().Equals(FVector(3100, 1700, 2300), 0.01));
+    TestTrue(TEXT("A debug text's size is metres"), labels[0]->GetComponentScale().Equals(FVector(200), 0.001));
+    TestTrue(TEXT("An identity rotation stays the identity"), labels[0]->GetComponentQuat().Equals(FQuat::Identity, 1e-4));
+    scope.SetBasis(liberafx::CoordinateBasis{});
     scope.Clear(); // Used for stop, disconnect and retransfer.
     TestEqual(TEXT("Scope ownership released"), scope.Count(), 0);
     TestTrue(TEXT("Old component is not retained/rendered"), !old.IsValid() || !old->IsRegistered());
@@ -230,7 +241,8 @@ bool FLiberaDebugEngineAssetPreviewTest::RunTest(const FString&)
         camera->ShowOnlyComponent(primitive);
         const auto forward = primitive->GetForwardVector();
         const auto isText = Cast<UTextRenderComponent>(primitive) != nullptr;
-        const auto distance = isText ? 30.0 : 350.0;
+        // A text 1 high is 1 m since #162 (its size is metres): frame it from proportionally further away.
+        const auto distance = isText ? 30.0 * FMath::Max(1.0, primitive->GetComponentScale().GetAbsMax()) : 350.0;
         camera->FOVAngle = isText ? 10.0f : 90.0f;
         const auto directions = TArray<FVector>{
             forward, -forward, primitive->GetRightVector(), -primitive->GetRightVector(),

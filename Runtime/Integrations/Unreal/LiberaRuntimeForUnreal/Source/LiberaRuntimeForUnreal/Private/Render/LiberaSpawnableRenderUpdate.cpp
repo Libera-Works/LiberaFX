@@ -192,6 +192,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         {
             auto error = FString{};
             instance->Debug->SetOrigin(Owner.EffectOrigin());
+            instance->Debug->SetBasis(Owner.EffectCoordinateBasis());
             if (!instance->Debug->Update(1, error)) return Fail(error);
         }
         if (instance->CpuDraws.Num() != instance->Definition->CpuParticles.Num())

@@ -18,7 +18,8 @@ namespace LiberaFx.Unity
         public float distance;
         public int count;
         public Vector3 direction, nearest;
-        // Acceleration (m/s²) the Fields push with.
+        // Acceleration the Fields push with, in Unity units/s² (the effect basis' units per metre: m/s² at the default
+        // basis, #162).
         public Vector3 force;
     }
 

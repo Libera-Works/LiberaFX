@@ -337,6 +337,12 @@ private:
     bool bHasRenderBasis = false;
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
+    // #162: the host draw transform of an unconnected Draw Matrix (identity in effect space): the basis, or identity
+    // without one.
+    FMatrix44f UnconnectedDrawTransform() const { return bHasRenderBasis ? RenderEffectToHost : FMatrix44f::Identity; }
+    // #162: the owner actor's location in the simulation's space: effect space (metres) under a render basis, the
+    // host location without one; zero for a canonical simulation.
+    bool EmitterAnchor(FVector3f& anchor) const;
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
     TMap<FString, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;

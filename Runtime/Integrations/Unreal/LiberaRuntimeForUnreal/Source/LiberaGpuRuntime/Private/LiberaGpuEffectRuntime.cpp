@@ -482,18 +482,37 @@ bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& ba
     RenderBasis = basis;
     bHasRenderBasis = true;
     RenderEffectToHost = effectToHost;
+    // #162: without a Draw Matrix the Render Graph's draw is identity in effect space, so the host draw is the basis.
+    if (!bHasDrawTransform) DrawTransform = AuthoredDrawTransform = effectToHost;
     if (State)
     {
         auto state = State;
-        ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBasis)([state, basis, effectToHost](FRHICommandListImmediate&)
+        const auto unconnected = !bHasDrawTransform;
+        ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBasis)([state, basis, effectToHost, unconnected](FRHICommandListImmediate&)
         {
             state->bHasRenderBasis = true;
             state->RenderBasis = basis;
             state->EffectToHost = effectToHost;
             state->UnitsPerMetre = float(basis.unitsPerMetre);
+            if (unconnected) state->DrawTransform = effectToHost;
         });
     }
     return true;
+}
+
+bool ULiberaGpuEffectRuntime::EmitterAnchor(FVector3f& anchor) const
+{
+    anchor = FVector3f::ZeroVector;
+    if (bCanonicalSimulation) return true;
+    const auto* owner = Owner.Get();
+    if (!owner) return false;
+    const auto location = owner->GetActorLocation();
+    if (location.ContainsNaN()) return false;
+    double lanes[3]{location.X, location.Y, location.Z};
+    if (bHasRenderBasis && liberafx::convertCoordinates(RenderBasis, liberafx::SpatialValueKind::Position, false,
+        lanes, 3, lanes) != liberafx::Result::Ok) return false;
+    anchor = FVector3f(float(lanes[0]), float(lanes[1]), float(lanes[2]));
+    return FMath::IsFinite(anchor.X) && FMath::IsFinite(anchor.Y) && FMath::IsFinite(anchor.Z);
 }
 
 bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
@@ -506,7 +525,7 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
         LastError = TEXT("GPU draw Matrix must be finite and affine so its bounds remain conservative.");
         return false;
     }
-    auto nextAuthoredTransform = connected ? drawTransform : FMatrix44f::Identity;
+    auto nextAuthoredTransform = connected ? drawTransform : UnconnectedDrawTransform();
     auto nextDrawTransform = nextAuthoredTransform;
     if (connected)
     {
@@ -516,8 +535,8 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
             LastError = TEXT("GPU draw Matrix requires a finite emitter anchor.");
             return false;
         }
-        auto anchor = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(owner->GetActorLocation());
-        if (!FMath::IsFinite(anchor.X) || !FMath::IsFinite(anchor.Y) || !FMath::IsFinite(anchor.Z))
+        auto anchor = FVector3f::ZeroVector;
+        if (!EmitterAnchor(anchor))
         {
             LastError = TEXT("GPU draw Matrix emitter anchor exceeds finite float range.");
             return false;
@@ -803,7 +822,9 @@ bool ULiberaGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
     {
         if (!TransformGpuBounds(LocalPreviewBounds, AuthoredDrawTransform, outBounds)) return false;
     }
-    else outBounds = LocalPreviewBounds.ShiftBy(Owner->GetActorLocation());
+    // #162: the box is in effect units around the emitter; the basis turns it into host units.
+    else if (!TransformGpuBounds(LocalPreviewBounds, UnconnectedDrawTransform(), outBounds)) return false;
+    else outBounds = outBounds.ShiftBy(Owner->GetActorLocation());
     return !outBounds.Min.ContainsNaN() && !outBounds.Max.ContainsNaN();
 }
 
@@ -872,8 +893,7 @@ void ULiberaGpuEffectRuntime::Stop()
     PendingBurst = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
     bHasPreviousEmitterTransform = false; // #182
-    DrawTransform = FMatrix44f::Identity;
-    AuthoredDrawTransform = FMatrix44f::Identity;
+    DrawTransform = AuthoredDrawTransform = UnconnectedDrawTransform();
     bHasDrawTransform = false;
 }
 
@@ -921,8 +941,8 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
         return;
     }
 #endif
-    auto position = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(owner->GetActorLocation());
-    if (!FMath::IsFinite(position.X) || !FMath::IsFinite(position.Y) || !FMath::IsFinite(position.Z))
+    auto position = FVector3f::ZeroVector;
+    if (!EmitterAnchor(position))
     {
         return;
     }

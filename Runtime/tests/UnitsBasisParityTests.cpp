@@ -190,6 +190,24 @@ void spatialGameIo()
     // Unreal: 1 m up in effect space is 100 cm along Unreal Z.
     const auto up = toHost(kLbUnreal, SpatialValueKind::Position, {0, 1, 0});
     LIBERAFX_CHECK(up[0] == 0 && up[1] == 0 && up[2] == 100);
+    // Outputs back to the world (effectToWorld): converted once, positions and transforms relative to O get O back,
+    // directions and vectors do not.
+    const auto origin = std::array<double, 3>{1000, -2000, 30};
+    auto world = std::array<double, 16>{};
+    LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Position, effect.data(), 3, origin.data(), world.data()) ==
+                   Result::Ok);
+    LIBERAFX_CHECK(world[0] == 1300 && world[1] == -1900 && world[2] == 230);
+    LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Vector, effect.data(), 3, origin.data(), world.data()) ==
+                   Result::Ok);
+    LIBERAFX_CHECK(world[0] == 300 && world[1] == 100 && world[2] == 200);
+    const auto moved = std::array<double, 16>{1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1};
+    LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Transform, moved.data(), 16, origin.data(), world.data()) ==
+                   Result::Ok);
+    LIBERAFX_CHECK(world[3] == 1300 && world[7] == -1900 && world[11] == 230 && world[0] == 1 && world[5] == 1 &&
+                   world[10] == 1);
+    LIBERAFX_CHECK(effectToWorld(kLbUnreal, SpatialValueKind::Position, effect.data(), 3, nullptr, world.data()) ==
+                   Result::Ok);
+    LIBERAFX_CHECK(world[0] == 300 && world[1] == 100 && world[2] == 200);
 }
 
 // One sort stack position is 1 mm in host units; padding is metres in the world whatever the owner's scale.

@@ -184,7 +184,9 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         scalarInput(TEXT("ExtraCount"), TEXT("ParticleExtraCount")); scalarInput(TEXT("ExtraWidth"), TEXT("ParticleExtraWidth"));
         auto* uv = NewObject<UMaterialExpressionTextureCoordinate>(material); expressions.AddExpression(uv); addInput(TEXT("UV"), uv);
         // Soft particles (soft-particles.md): the scene depth behind the pixel and the pixel's camera distance, both
-        // in centimetres here; the evaluator gets metres. The masters are translucent, so Scene Depth is readable.
+        // in host units here; the evaluator gets metres. MetresPerUnit is 1 / the effect's units per metre (#162),
+        // set by FLiberaProceduralScope::BindMaterial; its default fits the Unreal basis (100 units per metre).
+        // The masters are translucent, so Scene Depth is readable.
         auto* sceneDepth = NewObject<UMaterialExpressionSceneDepth>(material); expressions.AddExpression(sceneDepth);
         auto* pixelDepth = NewObject<UMaterialExpressionPixelDepth>(material); expressions.AddExpression(pixelDepth);
         auto* worldPosition = NewObject<UMaterialExpressionWorldPosition>(material); expressions.AddExpression(worldPosition);
@@ -193,6 +195,9 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         cameraDistance->A.Connect(0, worldPosition); cameraDistance->B.Connect(0, cameraPosition);
         expressions.AddExpression(cameraDistance);
         addInput(TEXT("SceneDepth"), sceneDepth); addInput(TEXT("PixelDepth"), pixelDepth); addInput(TEXT("CameraDistance"), cameraDistance);
+        auto* metresPerUnit = NewObject<UMaterialExpressionScalarParameter>(material);
+        metresPerUnit->ParameterName = TEXT("MetresPerUnit"); metresPerUnit->DefaultValue = 0.01f;
+        expressions.AddExpression(metresPerUnit); addInput(TEXT("MetresPerUnit"), metresPerUnit);
         evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.outputRegister=(uint)Output;context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
         evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);")
             : hasParticleValues ? TEXT("particle.index=(uint)(ParticleIndex+0.5);") : TEXT("particle.index=0.0;");
@@ -226,7 +231,7 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         }
         // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
         if (!sprite) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
-        evaluator->Code += TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*0.01,CameraDistance*0.01,0,0);");
+        evaluator->Code += TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
         evaluator->Code += sprite
             ? TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program,Texture0,Texture1,Texture2,Texture3,ExtraValues,Texture0Sampler):float4(1,1,1,1);")
             : hasParticleValues

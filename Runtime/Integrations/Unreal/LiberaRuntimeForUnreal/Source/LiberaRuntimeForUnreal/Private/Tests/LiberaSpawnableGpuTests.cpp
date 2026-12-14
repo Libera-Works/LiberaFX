@@ -197,6 +197,26 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
             component->SetGpuEffect(standaloneAsset), ELiberaRuntimeResult::Ok);
         TestEqual(TEXT("Standalone GPU starts"), component->Play(), ELiberaRuntimeResult::Ok);
         TestEqual(TEXT("Standalone GPU owns one active state"), component->GetGpuInstanceCount(), 1);
+        // #162: the standalone GPU path runs in effect space (metres) and reaches the world through the component's
+        // basis, like spawnables: a 1 x 2 x 3 m framing box is that many metres in host units around the actor.
+        const auto standalone = FindGpuRuntimes(actor);
+        if (TestEqual(TEXT("One standalone GPU runtime"), standalone.Num(), 1))
+        {
+            standalone[0]->LocalPreviewBounds = FBox(FVector::ZeroVector, FVector(1, 2, 3));
+            double corner[3]{1, 2, 3};
+            const auto basis = liberafx::CoordinateBasis{{component->EffectAxes.X, component->EffectAxes.Y,
+                component->EffectAxes.Z}, component->HostUnitsPerMetre};
+            TestTrue(TEXT("The component's basis converts"), liberafx::convertCoordinates(basis,
+                liberafx::SpatialValueKind::Position, true, corner, 3, corner) == liberafx::Result::Ok);
+            const auto far = FVector(corner[0], corner[1], corner[2]);
+            const auto expected = FBox(far.ComponentMin(FVector::ZeroVector), far.ComponentMax(FVector::ZeroVector));
+            auto bounds = FBox(ForceInit);
+            TestTrue(TEXT("Standalone GPU framing bounds"), standalone[0]->GetPreviewBounds(bounds));
+            TestTrue(FString::Printf(TEXT("Standalone GPU bounds are in host units (%s, expected %s)"),
+                *bounds.ToString(), *expected.ToString()),
+                bounds.Min.Equals(expected.Min, 1e-3) && bounds.Max.Equals(expected.Max, 1e-3));
+            standalone[0]->LocalPreviewBounds = FBox(ForceInit);
+        }
         component->Pause();
         TestEqual(TEXT("Standalone pause retains its active state"), component->GetGpuInstanceCount(), 1);
         component->Stop();

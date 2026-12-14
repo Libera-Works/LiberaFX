@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
             owned.SetActive(false);
             try
             {
-                // Deliberately unparented: the authored Matrix is WORLD space.
+                // Deliberately unparented: the authored Matrix is effect WORLD space (converted to Unity's world).
                 // The scope keeps explicit ownership even if its owner moves.
                 if (definition.debugDraw.kind == "debugText")
                 {
@@ -81,14 +81,11 @@ namespace LiberaFx.Unity
             if (!visible) { owned.SetActive(false); return; }
             if (matrix.m30 != 0 || matrix.m31 != 0 || matrix.m32 != 0 || matrix.m33 != 1)
                 throw new InvalidOperationException("Debug draw world Matrix must be affine.");
-            // #144 stage 5: effect values are relative to the instance origin O; O is added back in double.
-            var origin = new double[3];
-            if (host.GetHostOrigin(origin, out _) == NativeResult.Ok)
-            {
-                matrix.m03 = (float)(matrix.m03 + origin[0]);
-                matrix.m13 = (float)(matrix.m13 + origin[1]);
-                matrix.m23 = (float)(matrix.m23 + origin[2]);
-            }
+            // #162: the Matrix is effect space (metres, Y up) relative to the instance origin O (#144 stage 5); the debug
+            // object shows where it is in the Unity world, so it converts like an engine mesh placement:
+            // EffectToHost (basis x Translate(O)) x M x basis^-1, the translation in host units and a unitless scale.
+            var basis = host.CoordinateBasis.EffectToHostMatrix();
+            matrix = host.EffectToHostMatrix() * matrix * basis.inverse;
             var x = (Vector3)matrix.GetColumn(0);
             var y = (Vector3)matrix.GetColumn(1);
             var z = (Vector3)matrix.GetColumn(2);
@@ -101,7 +98,9 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Unity world Text/Model debug rendering does not support a sheared Matrix.");
             if (Vector3.Dot(Vector3.Cross(x, y), z) < 0) { x = -x; scale.x = -scale.x; }
             owned.transform.SetPositionAndRotation(matrix.GetColumn(3), Quaternion.LookRotation(z, y));
-            owned.transform.localScale = scale * Finite(definition.debugDraw.size);
+            // Text size is metres (a text 1 high is 1 m); a model keeps its engine mesh's own size (host units).
+            var units = definition.debugDraw.kind == "debugText" ? (float)host.CoordinateBasis.unitsPerMetre : 1f;
+            owned.transform.localScale = scale * (Finite(definition.debugDraw.size) * units);
             owned.SetActive(visible);
         }
 

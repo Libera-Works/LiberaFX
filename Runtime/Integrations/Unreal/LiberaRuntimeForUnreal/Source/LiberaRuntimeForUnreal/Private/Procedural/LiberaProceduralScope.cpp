@@ -407,6 +407,12 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
     material->SetScalarParameterValue(TEXT("PixelOutput"), binding.OutputRegister);
     material->SetScalarParameterValue(TEXT("PixelTime"), binding.Time);
     material->SetScalarParameterValue(TEXT("Emission"), binding.Emission);
+    // #162: Depth / Camera Fade read host-unit depths; the master turns them into metres with the effect's basis.
+    if (const auto* owner = Impl->Owner.Get())
+    {
+        const auto units = owner->EffectCoordinateBasis().unitsPerMetre;
+        material->SetScalarParameterValue(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
+    }
     for (auto slot = 0; slot < 4; ++slot)
     {
         material->SetTextureParameterValue(FName(*FString::Printf(TEXT("PixelTexture%d"), slot)), binding.Textures[slot]);

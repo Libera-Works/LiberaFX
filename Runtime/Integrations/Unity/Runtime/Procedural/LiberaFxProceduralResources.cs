@@ -24,11 +24,12 @@ namespace LiberaFx.Unity
             Dictionary<string, LiberaFxProceduralResource> resources, LiberaFxRenderStatisticsCounter statistics,
             CoordinateBasis? basis = null)
         {
-            // #162: a model's vertices are converted into the scope's host basis, so the basis is part of its key.
+            // #162: a model's vertices are converted into the scope's host basis, so the basis is part of its key; a
+            // material's Depth / Camera Fade turn host-unit depths into metres, so its units per metre are.
             var hostBasis = basis ?? CoordinateBasis.Unity;
-            var key = definition.identity == null ? null : definition.kind != "ProceduralModel" ? definition.identity
-                : definition.identity + "|" + hostBasis.axisX + "," + hostBasis.axisY + "," + hostBasis.axisZ + "," +
-                  hostBasis.unitsPerMetre.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            var units = hostBasis.unitsPerMetre.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            var key = definition.identity == null ? null : definition.kind != "ProceduralModel" ? definition.identity + "|" + units
+                : definition.identity + "|" + hostBasis.axisX + "," + hostBasis.axisY + "," + hostBasis.axisZ + "," + units;
             if (key != null && cache.TryGetValue(key, out var weak) && weak.TryGetTarget(out var shared) && !shared.disposed)
             {
                 ++shared.leases;
@@ -66,6 +67,8 @@ namespace LiberaFx.Unity
         // #162: the host basis the model's vertices, pivot and bounds are converted with; a mirroring basis flips the winding.
         private readonly Matrix4x4 hostLinear = Matrix4x4.identity;
         private readonly bool mirrors;
+        // #162: 1 / the basis' units per metre, for the soft-particle depths (LiberaSceneView.hlsl).
+        private readonly float metresPerUnit = 1f;
         private ulong vertexRevision, indexRevision;
         private ComputeShader compute;
         private ComputeBuffer operationBuffer;
@@ -83,8 +86,10 @@ namespace LiberaFx.Unity
         {
             this.statistics = statistics;
             // #162: effect space (metres, Y up) to the host basis (axes and units per metre), like Unreal and Godot.
-            hostLinear = (basis ?? CoordinateBasis.Unity).EffectToHostMatrix();
+            var hostBasis = basis ?? CoordinateBasis.Unity;
+            hostLinear = hostBasis.EffectToHostMatrix();
             mirrors = hostLinear.determinant < 0;
+            if (hostBasis.unitsPerMetre > 0 && !double.IsInfinity(hostBasis.unitsPerMetre)) metresPerUnit = (float)(1.0 / hostBasis.unitsPerMetre);
             this.definition = definition;
             model = definition.kind == "ProceduralModel";
             LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_create(description.Handle, definition.index,
@@ -194,6 +199,7 @@ namespace LiberaFx.Unity
             }
             previousTime = time;
         }
+        private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit");
         internal void BindFragment(Material material)
         {
             if (model || definition.kind != "ProceduralMaterial")
@@ -206,6 +212,7 @@ namespace LiberaFx.Unity
             material.SetInteger("_OutputRegister", (int)outputRegister);
             material.SetFloat("_LocalTime", double.IsNaN(previousTime) ? 0 : (float)previousTime);
             material.SetFloat("_Emission", definition.emission);
+            material.SetFloat(MetresPerUnitId, metresPerUnit);
             for (var slot = 0; slot < 4; ++slot)
                 material.SetTexture("_Texture" + slot, fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }

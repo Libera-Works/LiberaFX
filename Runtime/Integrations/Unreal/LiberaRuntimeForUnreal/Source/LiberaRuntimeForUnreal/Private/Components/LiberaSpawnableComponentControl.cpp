@@ -1,6 +1,7 @@
 // Game-facing control: signals, game and node properties, owner matrix, time scale, instance targets and values.
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "liberafx/LbCoordinateBasis.h"
 
 auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult
 {
@@ -90,6 +91,31 @@ auto ULiberaSpawnableComponent::SetGameTransformProperty(const FString& name, co
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
     return SetGameSpatialProperty(name, ELiberaSpatialValueKind::Transform, values);
+}
+
+auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
+    TArray<double>& worldValues) const -> ELiberaRuntimeResult
+{
+    worldValues.Reset();
+    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
+    if (effectValues.Num() != width) return ELiberaRuntimeResult::InvalidArgument;
+    const auto origin = EffectOriginHost();
+    const double host[3]{origin.X, origin.Y, origin.Z};
+    worldValues.SetNumZeroed(width);
+    if (liberafx::effectToWorld(EffectCoordinateBasis(), static_cast<liberafx::SpatialValueKind>(kind), effectValues.GetData(),
+            static_cast<std::size_t>(width), host, worldValues.GetData()) != liberafx::Result::Ok)
+    {
+        worldValues.Reset();
+        return ELiberaRuntimeResult::InvalidArgument;
+    }
+    return ELiberaRuntimeResult::Ok;
+}
+
+FVector ULiberaSpawnableComponent::EffectLocationToWorld(FVector effectLocation) const
+{
+    auto world = TArray<double>{};
+    return ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {effectLocation.X, effectLocation.Y, effectLocation.Z},
+        world) == ELiberaRuntimeResult::Ok ? FVector(world[0], world[1], world[2]) : FVector(NAN, NAN, NAN);
 }
 
 liberafx::CoordinateBasis ULiberaSpawnableComponent::EffectCoordinateBasis() const

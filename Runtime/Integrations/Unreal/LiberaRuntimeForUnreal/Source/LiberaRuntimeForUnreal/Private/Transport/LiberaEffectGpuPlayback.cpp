@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "liberafx/LbCoordinateBasis.h"
 
 auto ULiberaEffectComponent::SetGpuEffect(ULiberaGpuEffectAsset* newEffect) -> ELiberaRuntimeResult
 {
@@ -60,7 +61,10 @@ auto ULiberaEffectComponent::EnsureGpuPlayback() -> ELiberaRuntimeResult
         ReleaseGpuPlayback();
         return ELiberaRuntimeResult::InvalidArgument;
     }
-    if (!GpuPlayback->ConfigureEmitter(GpuSpawnPerSecond, GpuEmitterSeed))
+    // #162: the Render Graph runs in effect space (metres); the outputs reach the world through this component's
+    // basis, as for spawnables (ULiberaSpawnableComponent::EffectCoordinateBasis).
+    if (!GpuPlayback->SetRenderBasis(liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre}) ||
+        !GpuPlayback->ConfigureEmitter(GpuSpawnPerSecond, GpuEmitterSeed))
     {
         LastError = GpuPlayback->LastError;
         ReleaseGpuPlayback();

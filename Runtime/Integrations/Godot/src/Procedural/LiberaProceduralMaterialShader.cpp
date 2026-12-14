@@ -31,9 +31,11 @@ PixelOperation ReadPixelOperation(int i)
     return PixelOperation(packed&63u,uint(header.y),uint(header.z),(packed>>6u)|(uint(header.w)<<16u),texelFetch(pixel_program,ivec2(1,i),0),texelFetch(pixel_program,ivec2(2,i),0),texelFetch(pixel_program,ivec2(3,i),0));
 }
 // Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the
-// fragment's camera distance, in metres (Godot units). Call from fragment() with SCREEN_UV, VERTEX and
-// INV_PROJECTION_MATRIX. Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1.
+// fragment's camera distance, in metres. Call from fragment() with SCREEN_UV, VERTEX and INV_PROJECTION_MATRIX.
+// Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1. libera_metres_per_unit is
+// 1 / the effect's unitsPerMetre (#162), set with the material binding; 1 at Godot's default basis.
 uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
+uniform float libera_metres_per_unit=1.0;
 vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 {
     float raw=texture(libera_scene_depth,screen_uv).r;
@@ -44,7 +46,7 @@ vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 #endif
     vec4 view=inv_projection*vec4(ndc,1.0);
     float scene=-view.z/view.w;
-    return vec4(max(scene+view_vertex.z,0.0),length(view_vertex),0.0,0.0);
+    return vec4(max(scene+view_vertex.z,0.0)*libera_metres_per_unit,length(view_vertex)*libera_metres_per_unit,0.0,0.0);
 }
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
@@ -258,13 +260,13 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
     return lanes[channel%4u];
 }
 uniform sampler2D particle_extra_values : filter_nearest,repeat_disable;
-uniform int particle_extra_count=0;
+)LFX"
+R"LFX(uniform int particle_extra_count=0;
 uniform int particle_extra_width=1;
 float ParticleExtraRaw(float index, uint lane)
 {
     if(lane>=uint(particle_extra_count)) return 0.0;
-)LFX"
-R"LFX(    uint scalar=uint(index)*uint(particle_extra_count)+lane;
+    uint scalar=uint(index)*uint(particle_extra_count)+lane;
     uint texel=scalar/4u;
     return texelFetch(particle_extra_values,ivec2(int(texel%uint(particle_extra_width)),int(texel/uint(particle_extra_width))),0)[scalar%4u];
 }

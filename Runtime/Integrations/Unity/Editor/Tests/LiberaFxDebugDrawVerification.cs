@@ -35,6 +35,22 @@ namespace LiberaFx.Unity.Editor
                 Require(labels[0].transform.position == new Vector3(17, 23, 31), "World Matrix translation lost.");
                 owner.transform.position = new Vector3(100, 200, 300);
                 Require(labels[0].transform.position == new Vector3(17, 23, 31), "Debug text incorrectly inherits owner position.");
+                // #162: the Matrix is effect space (metres). At 100 units per metre effect (17, 23, 31) m is
+                // (1700, 2300, 3100) Unity units, and a text's size is metres (100 times the units).
+                var unitScale = labels[0].transform.localScale;
+                component.Stop();
+                var basisField = typeof(LiberaFxSpawnableComponent).GetField("coordinateBasis", flags);
+                var centimetres = CoordinateBasis.Unity;
+                centimetres.unitsPerMetre = 100;
+                basisField.SetValue(component, centimetres);
+                Require(component.Play() == NativeResult.Ok, component.LastError);
+                labels = Labels();
+                Require(labels.Length == 1, "One debug text at 100 units per metre.");
+                Require(Vector3.Distance(labels[0].transform.position, new Vector3(1700, 2300, 3100)) < 0.01f,
+                    "The debug position is converted once to host units: " + labels[0].transform.position.ToString("F3"));
+                Require(Vector3.Distance(labels[0].transform.localScale, unitScale * 100) < 1e-3f * unitScale.magnitude * 100,
+                    "A debug text's size is metres: " + labels[0].transform.localScale.ToString("F3") + " vs " + unitScale.ToString("F3"));
+                basisField.SetValue(component, CoordinateBasis.Unity);
                 component.Stop();
                 Require(Labels().Length == 0, "Stop retained debug text.");
                 Require(component.Play() == NativeResult.Ok && Labels().Length == 1, "Retransfer/restart accumulated draws.");

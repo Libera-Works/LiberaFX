@@ -493,7 +493,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             zero.fill(0.0f);
             resourceOwner.multiMesh->set_buffer(zero);
             resourceOwner.multiMesh->set_visible_instance_count(emitter.capacity);
-            resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds());
+            resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds(unitsPerMetreOf(emitter)));
             auto* node = memnew(godot::MultiMeshInstance3D);
             node->set_as_top_level(true); // host world under the basis: never the owner's transform
             node->set_multimesh(resourceOwner.multiMesh);
@@ -549,7 +549,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         zero.fill(0.0f);
         resourceOwner.multiMesh->set_buffer(zero);
         resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(instances));
-        resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds());
+        resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds(unitsPerMetreOf(emitter)));
         auto* node = memnew(godot::MultiMeshInstance3D);
         node->set_as_top_level(true); // host world under the basis: never the owner's transform
         node->set_multimesh(resourceOwner.multiMesh);

@@ -497,6 +497,18 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetGameTransformProperty(const FString& name, const FTransform& transform);
 
+    /** #162 the other way: a value the effect hands out (an Output Property's values, ReadRootValue) is in effect space
+        (metres, Y up, relative to the effect's origin). This gives it in Unreal world coordinates (cm, Z up) with this
+        component's basis: Position and Transform also get the origin back; Vector and Direction only turn (Vector
+        scales). 3 values (16 row-major for Transform). Numbers that are not positions or directions need nothing. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
+        TArray<double>& worldValues) const;
+
+    /** #162 an effect-space position (metres, Y up, relative to the effect's origin) as an Unreal world location (cm). */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Game I/O")
+    FVector EffectLocationToWorld(FVector effectLocation) const;
+
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation);
 

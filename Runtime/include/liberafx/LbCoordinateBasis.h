@@ -34,4 +34,19 @@ inline auto sameCoordinateBasis(const CoordinateBasis& left, const CoordinateBas
 LIBERA_RUNTIME_CORE_API auto convertCoordinates(const CoordinateBasis& basis,
     SpatialValueKind kind, bool toHost, const double* source, std::size_t width,
     double* out) noexcept -> Result;
+// #162: an effect-space value the effect hands out (a Game I/O output, a root value, a debug Matrix), relative to the
+// instance origin O as every effect output is (#144 stage 5), in host world coordinates: the basis converts it once
+// and a Position or a Transform gets O (hostOrigin, host coordinates; null = the world origin). Vector, Direction and
+// Normal only turn (and scale) with the basis. Same rules as convertCoordinates otherwise.
+inline auto effectToWorld(const CoordinateBasis& basis, SpatialValueKind kind, const double* effect, std::size_t width,
+    const double* hostOrigin, double* out) noexcept -> Result
+{
+    const auto result = convertCoordinates(basis, kind, true, effect, width, out);
+    if (result != Result::Ok || !hostOrigin) return result;
+    if (kind == SpatialValueKind::Position)
+        for (auto axis = 0; axis < 3; ++axis) out[axis] += hostOrigin[axis];
+    else if (kind == SpatialValueKind::Transform || kind == SpatialValueKind::CanonicalDrawTransform)
+        for (auto axis = 0; axis < 3; ++axis) out[axis * 4 + 3] += hostOrigin[axis];
+    return result;
+}
 }

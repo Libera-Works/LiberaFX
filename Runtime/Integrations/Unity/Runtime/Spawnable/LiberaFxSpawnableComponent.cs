@@ -616,6 +616,8 @@ namespace LiberaFx.Unity
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
+                // #162: the shared world converts Fields with its effects' basis from the start, not after the first tick.
+                if (useSharedSimulation && Application.isPlaying) LiberaFxSharedSimulation.Adopt(coordinateBasis);
                 if (effectOriginOverride is { } origin)
                 {
                     // #144 stage 5: before any owner is published, so it fixes O. NotReady: the effect reads no

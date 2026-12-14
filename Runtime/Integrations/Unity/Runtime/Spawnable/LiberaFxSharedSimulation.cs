@@ -30,8 +30,11 @@ namespace LiberaFx.Unity
         private int count;
         private ulong world;
         private bool running;
-        // World Field glue: the effects' host coordinates (taken from the hosts that advance).
+        // World Field glue: the effects' host coordinates. #162: the first effect that joins the world sets it (Adopt,
+        // before its first frame), so Field Sources and queries never use a default basis; each tick then takes it
+        // from the first host that advances.
         private CoordinateBasis basis = CoordinateBasis.Unity;
+        private bool hasBasis;
         private bool mixedBasisWarned; // #162: one world = one basis
         private readonly FieldPhysicsEvent[] physics = new FieldPhysicsEvent[256];
         private readonly List<Collider> overlapped = new List<Collider>();
@@ -116,9 +119,21 @@ namespace LiberaFx.Unity
             if (!instance || instance.preparedCache == 0) return false;
             return PreparedNative.libera_prepared_cache_trim(instance.preparedCache, (uint)Math.Max(0, keep)) == NativeResult.Ok;
         }
+        /// <summary>#162 an effect that plays in the shared world: its basis becomes the world's when the world has none
+        /// yet, so external shapes and queries before the first tick already use it.</summary>
+        internal static void Adopt(CoordinateBasis effectBasis)
+        {
+            var owner = Ensure();
+            if (owner.hasBasis) return;
+            owner.basis = effectBasis;
+            owner.hasBasis = true;
+        }
+        /// <summary>The basis the shared world converts Fields, queries and physics events with (tests).</summary>
+        internal static CoordinateBasis WorldBasis => instance ? instance.basis : CoordinateBasis.Unity;
         internal static bool Queue(LiberaFxSpawnableComponent component, NativeSpawnableHost host, double time, double delta)
         {
             var owner = Ensure();
+            Adopt(host.CoordinateBasis);
             if (owner.running || owner.count == MaximumEffects) return false;
             if (owner.world == 0)
                 NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out owner.world));
@@ -137,7 +152,7 @@ namespace LiberaFx.Unity
             {
                 var next = pending[i]; pending[i] = default;
                 if (!next.component || !next.component.SharedFrameIsCurrent(next.host)) continue;
-                if (valid == 0) basis = next.host.CoordinateBasis;
+                if (valid == 0) { basis = next.host.CoordinateBasis; hasBasis = true; }
                 else if (!mixedBasisWarned && !basis.Equals(next.host.CoordinateBasis))
                 {
                     // #162: Fields, queries and physics events of the world use the first effect's basis.

@@ -59,7 +59,9 @@ namespace LiberaFx.Unity.Editor
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // The camera at effect (6, 0, -20) m looking along +Z (Unity's axes; host units).
             var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
-            cameraObject.AddComponent<Camera>().farClipPlane = (float)(100 * units);
+            var view = cameraObject.AddComponent<Camera>();
+            view.farClipPlane = (float)(100 * units);
+            var target = new RenderTexture(64, 48, 24);
             cameraObject.transform.position = new Vector3((float)camera[0], (float)camera[1], (float)camera[2]) * (float)units;
             var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
             asset.SetPackageBytes(bytes);
@@ -81,6 +83,11 @@ namespace LiberaFx.Unity.Editor
                 {
                     gameObject.transform.position = new Vector3((float)((start + speed * frame / 60.0) * units), 0, 0);
                     Require(component.AdvancePreview(frame / 60d) == NativeResult.Ok, label + ": advance failed: " + component.LastError);
+                    // A frame as a game draws it: the camera renders what was advanced (#135 skips the render data of
+                    // draws no camera saw, refreshing them every 8 frames; without this the sprites trail 3 frames).
+                    view.targetTexture = target;
+                    view.Render();
+                    view.targetTexture = null;
                 }
                 // Field readings, as Core gives them under both bases.
                 var nodeId = new NativeSignal(system).Id;
@@ -118,19 +125,18 @@ namespace LiberaFx.Unity.Editor
                     centres.Add(centre);
                 }
                 centres.Sort((a, b) => a.x.CompareTo(b.x));
-                // Spacing: 1 m local x owner scale 2, exactly. The centres may trail by up to a few frames of owner motion in
-                // manual preview time (seen: 0.05 m = 3 frames at 1 m/s, the same at every unit scale), so they get the
-                // other engines' 0.06 m tolerance; a unit error would be off by metres.
-                Check(Mathf.Abs(centres[1].x - centres[0].x - 2) < 0.01f,
+                // Spacing: 1 m local x owner scale 2, and the centres of this frame, exactly (float rounding only).
+                Check(Mathf.Abs(centres[1].x - centres[0].x - 2) < 1e-3f,
                     $"{label}: the particles are drawn 2 m apart ({centres[0]}, {centres[1]}).");
-                Check(Vector3.Distance(centres[0], new Vector3(5, 0, 0)) < 0.06f && Vector3.Distance(centres[1], new Vector3(7, 0, 0)) < 0.06f,
-                    $"{label}: the particles are drawn at x = 5 and 7 m ({centres[0]}, {centres[1]}).");
+                Check(Vector3.Distance(centres[0], new Vector3(5, 0, 0)) < 1e-3f && Vector3.Distance(centres[1], new Vector3(7, 0, 0)) < 1e-3f,
+                    $"{label}: the particles are drawn at x = 5 and 7 m ({centres[0]:F5}, {centres[1]:F5}).");
             }
             finally
             {
                 component.Stop();
                 Object.DestroyImmediate(gameObject);
                 Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(target);
                 Object.DestroyImmediate(asset);
             }
         }

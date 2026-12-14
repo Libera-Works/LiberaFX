@@ -413,8 +413,12 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
 auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>;
 // The GPU writes the instance buffer, so the AABB Godot derives from the (all-zero) CPU buffer is empty
 // and Godot skips the draw even with culling ignored: MultiMesh bounds that cover any scene, until the package
-// box replaces them (placeSortedDraws; culling then uses that box).
-auto gpuDrawBounds() -> godot::AABB;
+// box replaces them (placeSortedDraws; culling then uses that box). The box is kLbGpuDrawExtentMetres on each side
+// of the node, in host units: unitsPerMetre is the effect basis' (#162).
+inline constexpr double kLbGpuDrawExtentMetres = 1.0e5;
+auto gpuDrawBounds(double unitsPerMetre) -> godot::AABB;
+// The basis' units per metre carried by emitter.effectToHost (the length of its first column); 1 before it is set.
+auto unitsPerMetreOf(const Emitter& emitter) -> double;
 // A renderer under a Render Texture target never draws into the scene: a sprite's node is hidden and its instances
 // draw into the slot (submitRenderTargets, #131); any other renderer's node moves to the slot's layer (#132).
 void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);

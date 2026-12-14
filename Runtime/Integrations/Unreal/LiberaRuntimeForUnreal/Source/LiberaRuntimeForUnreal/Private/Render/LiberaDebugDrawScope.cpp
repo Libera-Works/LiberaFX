@@ -7,7 +7,8 @@
 #include "Misc/PackageName.h"
 
 namespace {
-auto makeTransform(const liberafx::DebugDrawCommand& command, FTransform& out) -> bool
+// command.world is host world; a text's size is metres, so it gets the units per metre (a model keeps its mesh size).
+auto makeTransform(const liberafx::DebugDrawCommand& command, double unitsPerMetre, FTransform& out) -> bool
 {
     const auto* m = command.world;
     auto x = FVector(m[0], m[4], m[8]);
@@ -22,7 +23,8 @@ auto makeTransform(const liberafx::DebugDrawCommand& command, FTransform& out) -
     if (FVector::DotProduct(FVector::CrossProduct(x, y), z) < 0) { x = -x; scale.X = -scale.X; }
     auto rotation = FMatrix::Identity;
     rotation.SetAxes(&x, &y, &z);
-    out = FTransform(FQuat(rotation), FVector(m[3], m[7], m[11]), scale * command.size);
+    const auto size = command.kind == liberafx::DebugDrawKind::Text ? command.size * unitsPerMetre : double(command.size);
+    out = FTransform(FQuat(rotation), FVector(m[3], m[7], m[11]), scale * size);
     return !out.ContainsNaN();
 }
 }
@@ -149,10 +151,15 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
                 for (auto lane = 0; lane < 4; ++lane) command.world[row * 4 + lane] = static_cast<float>(value[lane]);
             }
         }
-        for (auto row = 0; row < 3; ++row)
-            command.world[row * 4 + 3] = static_cast<float>(double(command.world[row * 4 + 3]) + effectOrigin[row]);
+        // #162: effect space (metres, relative to O) -> the engine world, by conjugation like an engine mesh placement.
+        double world[16];
+        for (auto lane = 0; lane < 16; ++lane) world[lane] = command.world[lane];
+        for (auto row = 0; row < 3; ++row) world[row * 4 + 3] += effectOrigin[row];
+        if (command.visible && liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Transform, true, world, 16,
+            world) != liberafx::Result::Ok) return fail();
+        for (auto lane = 0; lane < 16; ++lane) command.world[lane] = static_cast<float>(world[lane]);
         auto transform = FTransform{};
-        if (!liberafx::DebugDrawQueue::valid(command) || (command.visible && !makeTransform(command, transform)) ||
+        if (!liberafx::DebugDrawQueue::valid(command) || (command.visible && !makeTransform(command, basis.unitsPerMetre, transform)) ||
             queue.append(command) != liberafx::RenderResult::Ok) return fail();
     }
     if (queue.seal() != liberafx::RenderResult::Ok) return fail();
@@ -165,7 +172,7 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
         {
             auto transform = FTransform{};
             if (!self.entries[static_cast<int32>(index)].component.IsValid() ||
-                (batch.commands[index].visible && !makeTransform(batch.commands[index], transform))) return false;
+                (batch.commands[index].visible && !makeTransform(batch.commands[index], self.basis.unitsPerMetre, transform))) return false;
         }
         for (auto index = size_t{0}; index < batch.count; ++index)
         {
@@ -173,7 +180,7 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
             auto component = self.entries[static_cast<int32>(index)].component.Get();
             if (batch.commands[index].visible)
             {
-                makeTransform(batch.commands[index], transform);
+                makeTransform(batch.commands[index], self.basis.unitsPerMetre, transform);
                 component->SetWorldTransform(transform);
             }
             component->SetVisibility(batch.commands[index].visible);

@@ -7,8 +7,10 @@
 Texture2D<float4> _CameraDepthTexture;
 SamplerState libera_point_clamp_sampler;
 float _LiberaSceneDepthReady;
-// x: how far the scene's depth lies behind the pixel along the view axis, y: the pixel's camera distance, in metres
-// (Unity units). svPosition is the fragment's SV_POSITION, viewPosition its view-space position (z toward -forward).
+// 1 / the effect's units per metre (#162), set with the procedural material binding; 0 (unset) counts as 1.
+float _LiberaMetresPerUnit;
+// x: how far the scene's depth lies behind the pixel along the view axis, y: the pixel's camera distance, in metres.
+// svPosition is the fragment's SV_POSITION, viewPosition its view-space position in Unity units (z toward -forward).
 float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
 {
     float behind = 65504.0;
@@ -19,6 +21,7 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
         float scene = 1.0 / (_ZBufferParams.z * raw + _ZBufferParams.w);
         behind = max(scene + viewPosition.z, 0.0);
     }
-    return float4(behind, length(viewPosition), 0.0, 0.0);
+    float metres = _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0;
+    return float4(behind < 65504.0 ? behind * metres : behind, length(viewPosition) * metres, 0.0, 0.0);
 }
 #endif

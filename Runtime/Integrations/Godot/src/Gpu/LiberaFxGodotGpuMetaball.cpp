@@ -299,9 +299,9 @@ auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaba
         std::copy(std::begin(values), std::end(values), rows + instance * 12);
     }
     resources.multiMesh->set_buffer(identity);
-    // The GPU owns the surface; no readback recomputes bounds, so they cover any scene.
-    constexpr auto extent = 1.0e5f;
-    resources.multiMesh->set_custom_aabb(AABB(Vector3(-extent, -extent, -extent), Vector3(2 * extent, 2 * extent, 2 * extent)));
+    // The GPU owns the surface; no readback recomputes bounds, so they cover any scene (placeSortedDraws then sets
+    // the package box, or this box in the effect's units, #162).
+    resources.multiMesh->set_custom_aabb(gpuDrawBounds(1.0));
     auto* node = memnew(MultiMeshInstance3D);
     node->set_name("LiberaFxGpuMetaball");
     node->set_as_top_level(true); // host scene: never the owner's transform
