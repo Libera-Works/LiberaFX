@@ -186,9 +186,17 @@ void rebuildChain(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleS
     addStyledStrip(topology, strip);
 }
 
+// #183: two points closer than float rounding of their coordinates (a ring's seam is computed twice, at 0 and 2 pi).
+auto samePlace(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> bool
+{
+    const auto scale = std::max({1.0, std::fabs(static_cast<double>(a.x)), std::fabs(static_cast<double>(a.y)),
+        std::fabs(static_cast<double>(a.z))});
+    return distance(a, b) <= 1e-5 * scale;
+}
+
 // #183 Point Order: the points in id order (a Point Set's own order, Sort Points); a new strip starts where the id's
-// high word (the strip Sort Points gave the point) changes. A point at the same place as the one before it (a seam) is
-// joined once. Particles have no strips (ids below 2^32): they make one strip in birth order.
+// high word (the strip Sort Points gave the point) changes. A point at the same place as the one before it (samePlace,
+// a seam) is joined once. Particles have no strips (ids below 2^32): they make one strip in birth order.
 void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
 {
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
@@ -205,7 +213,7 @@ void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuPart
         }
         current = key;
         const auto next = point(particle);
-        if (!strip.empty() && strip.back().x == next.x && strip.back().y == next.y && strip.back().z == next.z) continue;
+        if (!strip.empty() && samePlace(strip.back(), next)) continue;
         strip.push_back(next);
     }
     addStyledStrip(topology, strip);

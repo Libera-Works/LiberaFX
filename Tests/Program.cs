@@ -355,6 +355,12 @@ internal static class Program
             LiberaFx.Tests.NodeAvailabilityTests.Run();
             return;
         }
+        if (args is ["--point-set-sort"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PointSetSortTests.Run();
+            return;
+        }
         if (args is ["--custom-topology"])
         {
             InitializeIsolatedUi();

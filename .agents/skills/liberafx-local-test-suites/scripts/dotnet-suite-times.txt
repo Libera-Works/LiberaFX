@@ -119,6 +119,7 @@
 1 --event-points
 1 --driven-model-material
 1 --custom-topology
+2 --point-set-sort
 1 --custom-node-compilation
 0 --post-process
 0 --limits

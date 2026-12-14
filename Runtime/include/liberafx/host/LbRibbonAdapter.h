@@ -221,7 +221,7 @@ inline auto validate(const Definition& definition) -> bool
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
             definition.maxAge == 0 && definition.maxLength == 0 && definition.minDistance == 0 &&
-            definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_CUSTOM &&
+            definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_POINT_ORDER &&
             (topology.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM) == !definition.program.empty() &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
