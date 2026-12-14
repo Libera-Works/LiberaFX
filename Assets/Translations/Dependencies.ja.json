@@ -22,6 +22,6 @@
   "Dependencies.Problem.Dangling": "'{0}' はタグ {1}（{2}）を読みますが、プロジェクトのどのエフェクトも出していません。出すエフェクトが現れるまで空のままです。",
   "Dependencies.Problem.Category": "'{0}' はタグ {1} を読みますが、プロジェクトでは {2} としてしか出されていません。",
   "Dependencies.Problem.Similar": "{2} のことですか？ '{0}' が読む {1} は、どこからも出されていません。",
-  "Dependencies.Problem.Loop": "'{0}' は {2} から {1} を読み、{2} もこのエフェクトから読んでいます。互いに 1 フレーム前の値を読みます。",
+  "Dependencies.Problem.Loop": "'{0}' は {2} から {1} を読み、相手もこのエフェクトから読んでいます。互いに 1 フレーム前の値を読みます。",
   "Dependencies.ExportWarnings": "依存関係の警告 {0} 件：{1}"
 }

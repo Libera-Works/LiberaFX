@@ -277,8 +277,9 @@ internal static class EffectNodeTests
         var package = SpawnableGroupPackage.Compile(graph);
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0 && package.AssetId == Guid.Empty, "The two placed effects share one body.");
-        // The body indices close the package (no asset id): a package where no template shares is refused.
-        var broken = bytes.ToArray();
+        // The body indices close a package with no asset id and no dependency table (#203: the Effect nodes are listed
+        // there, after the bodies): a package where no template shares is refused.
+        var broken = SpawnableGroupPackageBinary.Serialize(package with { Dependencies = [] });
         broken[^1] = broken[^2] = 0xFF;
         Require(Throws(() => SpawnableGroupPackageBinary.Deserialize(broken), "body"), "Body indices that share nothing are refused.");
         // The shared body's CPU systems: the copy's ids are the first node's.

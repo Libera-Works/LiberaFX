@@ -130,7 +130,7 @@ internal static class DependencyGraphTests
                 !moved.Edges.Any(edge => edge.To == "channel:fields:Weather" && edge.Kind == DependencyEdgeKind.Read),
             "An open document replaces the file with the same identity even when its path differs.");
         var roots = ProjectDependencyIndex.Roots([Path.Combine(folder, "Leaves.lfxproj"), Path.Combine(folder, "Wind.lfxproj"), null], null);
-        Require(roots.SequenceEqual([folder]), "The project folders are the open effects' folders, once each.");
+        Require(roots.SequenceEqual([Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)]), "The project folders are the open effects' folders, once each.");
     }
 
     private static void Package()
