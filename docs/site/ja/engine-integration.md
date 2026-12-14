@@ -480,7 +480,7 @@ GPU Model Renderer では、Procedural Model に Engine Material、Engine Model 
 
 | リボン（マテリアルなし） | Unity | Unreal | Godot |
 |---|---|---|---|
-| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。割り当ては不要です。 | 同梱の `M_LiberaRibbon`（Unlit・半透明・両面。グローバルの `Texture` パラメーター×頂点色）。割り当ては不要です。`builtin:ribbon` に自分のマテリアルを割り当てると置き換わります。そのマテリアルにはグローバルの `Texture` パラメーターが要り、頂点色（8 bit、0〜1。白より明るい（HDR）リボンの色は白に切り詰めます）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
+| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。頂点色は float なので、白より明るい色も明るいまま描きます。割り当ては不要です。 | 同梱の `M_LiberaRibbon`（Unlit・半透明・両面。グローバルの `Texture` パラメーター×リボンの色）。割り当ては不要です。`builtin:ribbon` に自分のマテリアルを割り当てると置き換わります。そのマテリアルにはグローバルの `Texture` パラメーターが要ります。白より明るい（HDR）色も含めた正確な色は **UV2**（`TexCoord[2]`：赤・緑）と **UV3**（`TexCoord[3]`：青・アルファ）に入っています。8 bit の頂点色には、同じ色を 0〜1 に切り詰めたものが入ります。 | 組み込みの Unshaded・半透明のシェーダーが、正確な色を `CUSTOM0` から読みます。自分で割り当てる `ShaderMaterial` も、そこ（`vertex()` の `CUSTOM0`）から読めます。`COLOR` には同じ色を 0〜1 に切り詰めたものが入ります。 |
 
 カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。平行投影のカメラでは、カメラの位置ではなく視線の向きに向きます。
 

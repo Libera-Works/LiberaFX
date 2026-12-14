@@ -89,7 +89,12 @@ private:
     std::uint32_t lastTopologyFallback_ = LIBERA_TOPOLOGY_FALLBACK_NONE;
     OwnedRenderingRid instance_;
     godot::Ref<godot::ArrayMesh> mesh_;
-    godot::Ref<godot::StandardMaterial3D> material_;
+    // #223 the built-in ribbon material: unshaded, its texture times the exact (HDR) colour it reads from CUSTOM0.
+    godot::Ref<godot::ShaderMaterial> material_;
+    bool additive_ = false;
+    bool doubleSided_ = true;
+    bool repeat_ = false;
+    void applyBuiltInShader();
     godot::Ref<godot::Material> hostMaterial_;
     godot::PackedVector3Array vertices_;
     godot::PackedVector2Array uv_;
@@ -106,6 +111,7 @@ private:
     std::uint32_t vertexOffset_ = 0;
     std::uint32_t uvOffset_ = 0;
     std::uint32_t colorOffset_ = 0;
+    std::uint32_t customOffset_ = 0;
     bool surfaceInitialized_ = false;
     bool hasGeometry_ = false;
     std::uint64_t surfaceUpdates_ = 0;

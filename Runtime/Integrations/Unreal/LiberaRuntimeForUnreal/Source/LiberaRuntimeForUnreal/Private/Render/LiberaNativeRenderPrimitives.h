@@ -128,6 +128,11 @@ private:
     bool bRemovalPending = false;
 };
 
+// #223 a ribbon vertex carries its exact (HDR) colour in two float UV channels: UV2 = (r, g), UV3 = (b, a). UV0 is the
+// ribbon UV; the 8-bit vertex colour is the same colour clamped to [0,1]. M_LiberaRibbon reads UV2 and UV3.
+constexpr int32 kLbRibbonColorUV = 2;
+constexpr uint32 kLbRibbonTexCoords = kLbRibbonColorUV + 2;
+
 class FLiberaNativeRibbonPrimitive final
 {
 public:

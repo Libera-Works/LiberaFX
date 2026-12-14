@@ -275,8 +275,10 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
             error = TEXT("Unreal Ribbon vertex colors must be finite.");
             return false;
         }
-        // Colors may be HDR (particle trails, Direct and Topology ribbons alike); the dynamic mesh stores 8-bit vertex
-        // colors, so they are clamped to [0,1] (engine-integration.md, "Ribbon, no material").
+        // #223 colours may be HDR (brighter than white). The vertex colour is 8-bit, so the exact float colour travels
+        // in two float UV channels: UV2 = (r, g), UV3 = (b, a). M_LiberaRibbon reads them; the 8-bit vertex colour
+        // keeps the colour clamped to [0,1] for materials that read Vertex Color (engine-integration.md).
+        const auto hdr = FLinearColor(vertex.r, vertex.g, vertex.b, vertex.a);
         vertex.r = FMath::Clamp(vertex.r, 0.f, 1.f);
         vertex.g = FMath::Clamp(vertex.g, 0.f, 1.f);
         vertex.b = FMath::Clamp(vertex.b, 0.f, 1.f);
@@ -302,8 +304,10 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         {
             normal = FVector3f(0, 0, 1);
         }
-        upload.Vertices.Emplace(FVector3f(vertex.x, vertex.y, vertex.z), tangent, normal,
+        auto& out = upload.Vertices.Emplace_GetRef(FVector3f(vertex.x, vertex.y, vertex.z), tangent, normal,
             FVector2f(vertex.u, vertex.v), FLinearColor(vertex.r, vertex.g, vertex.b, vertex.a).ToFColor(false));
+        out.TextureCoordinate[kLbRibbonColorUV] = FVector2f(hdr.R, hdr.G);
+        out.TextureCoordinate[kLbRibbonColorUV + 1] = FVector2f(hdr.B, hdr.A);
     }
     for (auto index = 0u; index < counts.indices; ++index)
     {

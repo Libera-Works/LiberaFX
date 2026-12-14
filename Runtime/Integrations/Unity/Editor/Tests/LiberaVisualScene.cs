@@ -117,6 +117,42 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // #223 an HDR capture: the camera renders into a half-float target, so colours brighter than white survive.
+        // Returns the linear pixels, row by row from the bottom.
+        internal static Color[] CaptureHdr(Camera camera, int width, int height, string label)
+        {
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            var allowHdr = camera.allowHDR;
+            camera.allowHDR = true;
+            camera.targetTexture = target;
+            try
+            {
+                camera.Render();
+                RenderTexture.active = target;
+                var image = new Texture2D(width, height, TextureFormat.RGBAHalf, false, true);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
+                var pixels = image.GetPixels();
+                var preview = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                var scaled = new Color[pixels.Length];
+                for (var i = 0; i < pixels.Length; i++) scaled[i] = new Color(pixels[i].r / 4, pixels[i].g / 4, pixels[i].b / 4, 1).gamma;
+                preview.SetPixels(scaled);
+                preview.Apply();
+                File.WriteAllBytes(Path.Combine(Directory.GetParent(Application.dataPath).FullName, label + ".png"), preview.EncodeToPNG());
+                Object.DestroyImmediate(preview);
+                Object.DestroyImmediate(image);
+                return pixels;
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                camera.allowHDR = allowHdr;
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(target);
+            }
+        }
+
         // The mean colour of the pixels in columns [x0, x1) that differ from the ground (black when none do).
         internal static Color MeanDifferent(Texture2D image, int x0, int x1, Color ground)
         {

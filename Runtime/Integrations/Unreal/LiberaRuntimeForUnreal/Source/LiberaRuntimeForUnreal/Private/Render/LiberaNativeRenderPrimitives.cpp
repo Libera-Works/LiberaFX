@@ -205,7 +205,7 @@ public:
             }
             else if (!Vertices.IsEmpty())
             {
-                auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel());
+                auto builder = FDynamicMeshBuilder(views[viewIndex]->GetFeatureLevel(), kLbRibbonTexCoords);
                 builder.ReserveVertices(Vertices.Num());
                 builder.AddVertices(Vertices);
                 builder.AddTriangles(Indices);

@@ -9,6 +9,9 @@ extends SceneTree
 #   the soft one is fainter than the hard one; higher up they match.
 # - #219 the same with the built-in sprite material (Soft distance 0.6 m against off) at effect z = +6, seen from the
 #   other side, and a built-in sprite with Camera fade (start 0, length 20 m) about 9 m away: fainter everywhere.
+# - #223 top-down: two Direct Ribbon rings with the built-in ribbon material at effect z = +10, Tint (4, 2, 1) and
+#   (0.5, 0.5, 0.5). Under a linear tonemap with exposure 0.2 (so the HDR ring stays below 1 on screen) the first is
+#   8, 4 and 2 times the second in red, green and blue: HDR ribbon colours are not clamped to white.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures <dir>; copy visual-check.lfxp next to this script.
 
 const TOLERANCE_DEGREES := 8.0
@@ -101,6 +104,28 @@ func run() -> void:
 	if not check(b_high_fade > 0.1 * b_high_hard and b_high_fade < 0.85 * b_high_hard,
 			"The built-in camera fade sprite is fainter than the hard one but still shows"):
 		return
+	# #223 HDR ribbon colours. Effect z = +10 is Godot z = -10.
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color.BLACK
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	environment.tonemap_exposure = 0.2
+	camera.environment = environment
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 4.5
+	camera.look_at_from_position(Vector3(0, 10, -10), Vector3(0, 0.5, -10), Vector3(0, 0, -1))
+	var rings := await picture("visual-ribbon-hdr")
+	camera.environment = null
+	var hdr := rim(rings, camera, -1.5)
+	var grey := rim(rings, camera, 1.5)
+	print("OBS: ribbon rings (linear, exposure 0.2) HDR %s gray %s" % [hdr, grey])
+	if not check(grey.r > 0.02 and absf(grey.g - grey.r) < 0.1 * grey.r and absf(grey.b - grey.r) < 0.1 * grey.r,
+			"The gray ribbon shows, neutral"):
+		return
+	if not check(hdr.r > 6.5 * grey.r and hdr.r < 9.5 * grey.r and hdr.g > 3.2 * grey.g and hdr.g < 4.8 * grey.g
+			and hdr.b > 1.6 * grey.b and hdr.b < 2.4 * grey.b,
+			"The HDR ribbon is 8, 4 and 2 times the gray one, not clamped to white (HDR %s, gray %s)" % [hdr, grey]):
+		return
 	player.stop()
 	print("VISUAL_DECAL_SOFT_SMOKE_PASS")
 	quit(0)
@@ -158,6 +183,21 @@ func lift(image: Image, camera: Camera3D, point: Vector3) -> float:
 	var value := image.get_pixelv(Vector2i(at)).get_luminance()
 	var ground := image.get_pixelv(Vector2i(middle)).get_luminance()
 	return value - ground
+
+
+# The mean linear colour of 7 x 7 pixel patches on the four points of a ring's rim (radius 1 m, centre x, 0.5, -10).
+func rim(image: Image, camera: Camera3D, x: float) -> Color:
+	var sum := Color(0, 0, 0, 0)
+	var n := 0
+	for offset in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var at := Vector2i(camera.unproject_position(Vector3(x, 0.5, -10) + offset))
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var pixel := image.get_pixel(clampi(at.x + dx, 0, image.get_width() - 1),
+						clampi(at.y + dy, 0, image.get_height() - 1)).srgb_to_linear()
+				sum += pixel
+				n += 1
+	return sum / float(n)
 
 
 func check(condition: bool, message: String) -> bool:

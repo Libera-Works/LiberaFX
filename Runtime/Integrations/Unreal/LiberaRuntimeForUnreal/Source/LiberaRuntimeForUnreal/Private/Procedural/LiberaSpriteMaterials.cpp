@@ -28,7 +28,6 @@
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
-#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
@@ -425,19 +424,32 @@ UMaterialInterface* DefaultRibbon(FString& error)
         material->TwoSided = true;
         material->TranslucencyPass = MTP_BeforeDOF;
         auto graph = FGraph{material, material, nullptr};
-        // The global Texture parameter the ribbon renderer sets (white, or a Fluid 2D output), times the vertex colour.
+        // The global Texture parameter the ribbon renderer sets (white, or a Fluid 2D output), times the ribbon colour.
         auto* texture = graph.Add<UMaterialExpressionTextureSampleParameter2D>();
         texture->ParameterName = TEXT("Texture");
         texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
         texture->AutoSetSampleType();
-        auto* vertex = graph.Add<UMaterialExpressionVertexColor>();
-        // Output 0 is RGB, output 4 is A, on both the texture sample and the vertex colour.
+        // #223 the exact (HDR) colour: UV2 = (r, g), UV3 = (b, a) (the 8-bit vertex colour is clamped to white).
+        auto* rg = graph.Add<UMaterialExpressionTextureCoordinate>();
+        rg->CoordinateIndex = 2;
+        auto* ba = graph.Add<UMaterialExpressionTextureCoordinate>();
+        ba->CoordinateIndex = 3;
+        auto* blue = graph.Add<UMaterialExpressionComponentMask>();
+        blue->R = true; blue->G = blue->B = blue->A = false;
+        blue->Input.Connect(0, ba);
+        auto* rgb = graph.Add<UMaterialExpressionAppendVector>();
+        rgb->A.Connect(0, rg);
+        rgb->B.Connect(0, blue);
+        auto* opacity = graph.Add<UMaterialExpressionComponentMask>();
+        opacity->G = true; opacity->R = opacity->B = opacity->A = false;
+        opacity->Input.Connect(0, ba);
+        // The texture sample's output 0 is RGB and output 4 is A.
         auto* colour = graph.Add<UMaterialExpressionMultiply>();
         colour->A.Connect(0, texture);
-        colour->B.Connect(0, vertex);
+        colour->B.Connect(0, rgb);
         auto* alpha = graph.Add<UMaterialExpressionMultiply>();
         alpha->A.Connect(4, texture);
-        alpha->B.Connect(4, vertex);
+        alpha->B.Connect(0, opacity);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, colour);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         material->UpdateCachedExpressionData();

@@ -39,6 +39,9 @@
 //    one near the ground and matches it 0.8 m up.
 //  - #219 the same with the built-in sprite material (M_LiberaSprite_Alpha: Soft distance 0.6 m against off) at effect
 //    z = +6, seen from the other side, and a built-in sprite with Camera fade (start 0, length 20 m): fainter everywhere.
+//  - #223 top-down (Scene Color HDR): two Direct Ribbon rings with the built-in M_LiberaRibbon at effect z = +10, Tint
+//    (4, 2, 1) and (0.5, 0.5, 0.5). The first is 8, 4 and 2 times the second in red, green and blue: HDR ribbon colours
+//    are not clamped to white.
 // Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.ps1: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
@@ -87,6 +90,20 @@ FIntPoint Project(const USceneCaptureComponent2D& view, const FVector& point)
         ? Width / view.OrthoWidth
         : Width / 2 / FMath::Tan(FMath::DegreesToRadians(view.FOVAngle) / 2) / local.X;
     return {static_cast<int32>(FMath::RoundToInt(Width / 2 + local.Y * scale)), static_cast<int32>(FMath::RoundToInt(Height / 2 - local.Z * scale))};
+}
+
+// The mean colour of a (2 * radius + 1)^2 pixel patch.
+FLinearColor Patch(const TArray<FFloat16Color>& image, const FIntPoint& at, int32 radius = 3)
+{
+    auto sum = FLinearColor(0, 0, 0, 0);
+    auto n = 0;
+    for (auto y = at.Y - radius; y <= at.Y + radius; ++y)
+        for (auto x = at.X - radius; x <= at.X + radius; ++x)
+        {
+            sum += image[FMath::Clamp(y, 0, Height - 1) * Width + FMath::Clamp(x, 0, Width - 1)].GetFloats();
+            ++n;
+        }
+    return sum / static_cast<float>(n);
 }
 
 float Luminance(const TArray<FFloat16Color>& image, const FIntPoint& at)
@@ -316,6 +333,28 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     TestTrue(TEXT("Away from the ground the built-in soft sprite matches the hard one"), bHighSoft > .8f * bHighHard);
     TestTrue(TEXT("The built-in camera fade sprite is fainter than the hard one but still shows"),
         bHighFade > .1f * bHighHard && bHighFade < .85f * bHighHard);
+
+    // #223 HDR ribbon colours: two rings seen from above, on the four points of each rim.
+    view->ProjectionType = ECameraProjectionMode::Orthographic;
+    view->OrthoWidth = 8 * unitsPerMetre;
+    look(world3(0, 10, 10), (world3(0, .5, 10) - world3(0, 10, 10)).Rotation(), 10);
+    TArray<FFloat16Color> rings;
+    if (!TestTrue(TEXT("Capture the ribbon rings"), shoot(rings))) return false;
+    Save(rings, TEXT("visual-ribbon-hdr"));
+    const auto rim = [&](double x)
+    {
+        auto sum = FLinearColor(0, 0, 0, 0);
+        for (const auto& [dx, dz] : {TPair<double, double>(1, 0), {-1, 0}, {0, 1}, {0, -1}})
+            sum += Patch(rings, Project(*view, world3(x + dx, .5, 10 + dz)));
+        return sum / 4.f;
+    };
+    const auto hdr = rim(-1.5), gray = rim(1.5);
+    AddInfo(FString::Printf(TEXT("ribbon rings: HDR %s, gray %s"), *hdr.ToString(), *gray.ToString()));
+    TestTrue(TEXT("The gray ribbon shows, neutral"), gray.R > .05f && FMath::Abs(gray.G - gray.R) < .1f * gray.R &&
+        FMath::Abs(gray.B - gray.R) < .1f * gray.R);
+    TestTrue(TEXT("The HDR ribbon is 8, 4 and 2 times the gray one (not clamped to white)"),
+        hdr.R > 6.5f * gray.R && hdr.R < 9.5f * gray.R && hdr.G > 3.2f * gray.G && hdr.G < 4.8f * gray.G &&
+        hdr.B > 1.6f * gray.B && hdr.B < 2.4f * gray.B);
     return true;
 }
 #endif

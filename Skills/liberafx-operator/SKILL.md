@@ -218,7 +218,10 @@ that holds the effect: in Unreal the Libera Effect component itself (a scene
 component: attach it to a socket or bone, or use Spawn Libera Effect Attached),
 in Unity its Transform, in Godot the nearest Node3D ancestor of the player.
 Ribbons with nothing on their Material pin draw with each engine's shipped
-default ribbon material (Unreal `M_LiberaRibbon`); nothing to bind.
+default ribbon material (Unreal `M_LiberaRibbon`); nothing to bind. Ribbon
+colors brighter than white (HDR Tint or point colors) reach the screen in all
+three engines; an engine material reads the exact color from UV2/UV3 (Unreal) or
+`CUSTOM0` (Godot), since the 8-bit vertex color is clamped to 0–1.
 
 Large worlds (#144): positions inside an effect are relative to its origin O,
 the owner's position when the effect starts (world origin if nothing reads Owner

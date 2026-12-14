@@ -15,7 +15,8 @@ namespace LiberaFx.Unity.Editor
     /// top-down, the Direct Decal (2 x 0.5 m box, default material) lies along a flat Box model of the same footprint
     /// (both turned 30 degrees about Y), and is long and narrow like it; from the side, the soft twin sprite (Depth Fade)
     /// is fainter than the hard one where they cut the ground and matches it higher up, at URP render scale 1 and 0.5.
-    /// The decal takes the fixture's red Color tint.
+    /// The decal takes the fixture's red Color tint. #223: seen from above in an HDR capture, the Direct Ribbon ring
+    /// with Tint (4, 2, 1) is 8, 4 and 2 times the (0.5, 0.5, 0.5) one in red, green and blue (not clamped to white).
     /// Fixtures: LiberaFx.Tests --visual-check-fixtures DIR; set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES=DIR.
     /// Needs com.unity.render-pipelines.universal (the check builds a URP asset with a Decal renderer feature and the
     /// depth texture). Run LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run (no -quit); it exits the Editor.
@@ -167,7 +168,40 @@ namespace LiberaFx.Unity.Editor
                         "The built-in camera fade sprite is fainter than the hard one but still shows: " + report);
                 }
                 renderScale?.SetValue(GraphicsSettings.currentRenderPipeline, 1f);
-                File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker and soft sprites (procedural and built-in) fade at the ground\n");
+
+                // #223 HDR ribbon colours: the two rings at effect z = +10, seen from above in an HDR capture.
+                var hdrProperty = GraphicsSettings.currentRenderPipeline.GetType().GetProperty("supportsHDR");
+                var previousHdr = hdrProperty?.GetValue(GraphicsSettings.currentRenderPipeline);
+                hdrProperty?.SetValue(GraphicsSettings.currentRenderPipeline, true);
+                camera.orthographic = true;
+                camera.orthographicSize = 2.25f;
+                camera.transform.SetPositionAndRotation(World(0, 10, 10), Quaternion.LookRotation(World(0, .5, 10) - World(0, 10, 10), Vector3.forward));
+                var rings = LiberaVisualScene.CaptureHdr(camera, Width, Height, "visual-ribbon-hdr");
+                hdrProperty?.SetValue(GraphicsSettings.currentRenderPipeline, previousHdr);
+                Color Rim(double x)
+                {
+                    var sum = Color.clear;
+                    var n = 0;
+                    foreach (var (dx, dz) in new[] { (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0) })
+                    {
+                        var screen = camera.WorldToScreenPoint(World(x + dx, .5, 10 + dz));
+                        var (px, py) = ((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight));
+                        for (var y = py - 3; y <= py + 3; y++)
+                            for (var x2 = px - 3; x2 <= px + 3; x2++)
+                            {
+                                sum += rings[Mathf.Clamp(y, 0, Height - 1) * Width + Mathf.Clamp(x2, 0, Width - 1)];
+                                n++;
+                            }
+                    }
+                    return sum / n;
+                }
+                var (hdr, gray) = (Rim(-1.5), Rim(1.5));
+                report += $"color space {QualitySettings.activeColorSpace}; URP HDR {(hdrProperty != null ? "set" : "not found")}; ribbon rings HDR {hdr} gray {gray}\n";
+                Require(gray.r > .02f && Math.Abs(gray.g - gray.r) < .1f * gray.r && Math.Abs(gray.b - gray.r) < .1f * gray.r, "The gray ribbon shows, neutral: " + report);
+                Require(hdr.r > 6.5f * gray.r && hdr.r < 9.5f * gray.r && hdr.g > 3.2f * gray.g && hdr.g < 4.8f * gray.g &&
+                        hdr.b > 1.6f * gray.b && hdr.b < 2.4f * gray.b,
+                    "The HDR ribbon is 8, 4 and 2 times the gray one (not clamped to white): " + report);
+                File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker, soft sprites (procedural and built-in) fade at the ground and HDR ribbon colours reach the screen\n");
                 Finish(null);
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }

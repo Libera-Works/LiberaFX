@@ -1,4 +1,4 @@
-# Visual checks: decals and soft particles (#175 box 7)
+# Visual checks: decals, soft particles and HDR ribbons (#175 box 7, #223)
 
 Fixture: `ParticleSamples.DecalSoftVisualCheck` (test-only, not a bundled sample), written by
 `--visual-check-fixtures DIR` (`visual-check.lfxp`). The fixture's own CPU sprites are checked alive in Core when it
@@ -44,6 +44,26 @@ The Unity check now sets the camera's aspect to the capture's. Points are measur
 back to the screen, whose batchmode aspect differs. Without this, the camera-fade sprite at x = +4.5 was sampled
 outside its quad. With the fixed aspect, the procedural side view reads soft 0.094 against hard 0.266 near the ground
 and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
+
+## HDR ribbon colours (#223, top-down capture)
+
+- Two Direct Ribbon rings (the closed Point Order of a Disk's rim: radius 1 m, 0.3 m wide, lying flat with fixed up Y,
+  so no camera enters the geometry; no material) at effect (∓1.5, 0.5, +10): Tint (4, 2, 1) and Tint (0.5, 0.5, 0.5).
+- Read: the mean colour of 7 × 7 pixel patches on the four points of each rim, in linear values.
+- Requirements: the gray ring shows and is neutral; the HDR ring is 6.5–9.5, 3.2–4.8 and 1.6–2.4 times the gray one in
+  red, green and blue (8, 4 and 2 exactly). A colour clamped to white would give 2, 2 and 2.
+- How each engine keeps it:
+  - Unreal: the dynamic mesh's vertex colour is 8-bit (`FColor`). The exact colour travels in two float UV channels,
+    UV2 = (r, g) and UV3 = (b, a), and `M_LiberaRibbon` reads them. Two float UVs rather than an 8-bit colour plus a
+    float intensity (RGBM): no quantisation of hue at any brightness and nothing to decode beyond an append, at 16
+    bytes a vertex. UV1 stays the ribbon UV (Procedural Materials read UV1.x elsewhere). The 8-bit vertex colour keeps
+    the colour clamped to 0–1 for materials that read Vertex Color.
+  - Unity: `Mesh.SetColors(List<Color>)` stores float colours, and `LiberaGeneratedTexture.shader` multiplies them
+    unclamped: no change was needed; the check proves it. The capture is half-float with URP HDR on.
+  - Godot: `ARRAY_COLOR` is RGBA8 and the dynamic upload packed it to 8 bits. The ribbon mesh now also carries
+    `ARRAY_CUSTOM0` as RGBA float, and the built-in ribbon material is a small unshaded spatial shader (it replaced the
+    vertex-coloured `StandardMaterial3D`; same blend, cull, texture repeat and emission settings) that reads it. The
+    capture uses a linear tonemap with exposure 0.2, so the HDR ring stays below 1 on screen.
 
 ## Results (2026-12-15)
 

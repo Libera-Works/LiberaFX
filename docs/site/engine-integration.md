@@ -519,7 +519,7 @@ With nothing on the pin each engine draws its built-in ribbon:
 
 | Ribbon, no material | Unity | Unreal | Godot |
 |---|---|---|---|
-| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial`; nothing to bind. | The shipped `M_LiberaRibbon` (unlit, translucent, two-sided: its global `Texture` parameter times the vertex color); nothing to bind. Bind your own material to `builtin:ribbon` to replace it; it needs a global `Texture` parameter and uses vertex color (8-bit, 0–1: brighter-than-white (HDR) ribbon colors are clamped to white). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
+| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial` (vertex colors are floats, so colors brighter than white stay bright); nothing to bind. | The shipped `M_LiberaRibbon` (unlit, translucent, two-sided: its global `Texture` parameter times the ribbon color); nothing to bind. Bind your own material to `builtin:ribbon` to replace it; it needs a global `Texture` parameter. The exact color, including brighter than white (HDR), is in **UV2** (`TexCoord[2]`: red, green) and **UV3** (`TexCoord[3]`: blue, alpha); the 8-bit vertex color holds the same color clamped to 0–1. | A built-in unshaded, transparent shader reads the exact color from `CUSTOM0`. A `ShaderMaterial` you bind reads it there too (`CUSTOM0` in `vertex()`); `COLOR` holds the same color clamped to 0–1. |
 
 Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot). Under an orthographic camera they face the view direction instead of the camera position.
 

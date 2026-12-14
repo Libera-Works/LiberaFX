@@ -1,8 +1,8 @@
 #include "LiberaFxGodotRibbon.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
-#include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/core/memory.hpp>
@@ -19,6 +19,35 @@
 #include <cstring>
 
 namespace liberafx::godot_adapter {
+namespace {
+// #223 the built-in ribbon shader, one a blend, cull and texture-repeat choice. A ribbon vertex carries its exact
+// colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
+auto builtInRibbonShader(bool additive, bool doubleSided, bool repeat) -> godot::Ref<godot::Shader>
+{
+    static godot::Ref<godot::Shader> shaders[8];
+    auto& shader = shaders[(additive ? 4 : 0) + (doubleSided ? 2 : 0) + (repeat ? 1 : 0)];
+    if (shader.is_null())
+    {
+        shader.instantiate();
+        shader->set_code(godot::String("shader_type spatial;\n") +
+            "render_mode unshaded, depth_draw_opaque, " + (additive ? "blend_add" : "blend_mix") + ", " +
+            (doubleSided ? "cull_disabled" : "cull_back") + ";\n" +
+            "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
+            (repeat ? "repeat_enable" : "repeat_disable") + ";\n" +
+            "uniform float emission_energy = 0.0;\n" +
+            "varying vec4 ribbon_color;\n" +
+            "void vertex() { ribbon_color = CUSTOM0; }\n" +
+            "void fragment() {\n" +
+            "    vec4 albedo = texture(albedo_texture, UV);\n" +
+            "    ALBEDO = albedo.rgb * ribbon_color.rgb;\n" +
+            "    ALPHA = albedo.a * ribbon_color.a;\n" +
+            "    EMISSION = vec3(emission_energy);\n" +
+            "}\n");
+    }
+    return shader;
+}
+}
+
 RibbonRenderer::RibbonRenderer(const ribbon_adapter::Definition& definition)
     : definition_(definition), geometry_(definition)
 {
@@ -70,13 +99,10 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     }
     if (instance->material_.is_valid())
     {
-        instance->material_->set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, texture);
-        instance->material_->set_shading_mode(godot::BaseMaterial3D::SHADING_MODE_UNSHADED);
-        instance->material_->set_transparency(godot::BaseMaterial3D::TRANSPARENCY_ALPHA);
-        instance->material_->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-        instance->material_->set_flag(godot::BaseMaterial3D::FLAG_USE_TEXTURE_REPEAT, definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
-            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD);
-        instance->material_->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
+        instance->repeat_ = definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
+            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD;
+        instance->applyBuiltInShader();
+        instance->material_->set_shader_parameter("albedo_texture", texture);
     }
     // Particle and Field topologies produce a varying strip count: start small, grow in update().
     auto maximumPoints = definition.particles ? 128u : definition.history ? definition.capacity
@@ -129,9 +155,14 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
     arrays[godot::Mesh::ARRAY_VERTEX] = vertices_;
     arrays[godot::Mesh::ARRAY_TEX_UV] = uv_;
     arrays[godot::Mesh::ARRAY_COLOR] = colors_;
+    // #223 the exact colour, four floats a vertex (written by updateSurface).
+    auto custom = godot::PackedFloat32Array{};
+    custom.resize(static_cast<std::int64_t>(maxVertices_) * 4);
+    arrays[godot::Mesh::ARRAY_CUSTOM0] = custom;
     arrays[godot::Mesh::ARRAY_INDEX] = indices_;
     mesh_->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays, {},
-        godot::Dictionary{}, godot::Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE);
+        godot::Dictionary{}, godot::Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE |
+            (static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
     if (mesh_->get_surface_count() != 1) {
         error = "Godot could not create the Ribbon dynamic mesh surface.";
         return false;
@@ -159,11 +190,13 @@ auto RibbonRenderer::initializeSurface(godot::String& error) -> bool
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_TEX_UV);
     colorOffset_ = server->mesh_surface_get_format_offset(serverFormat,
         static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_COLOR);
+    customOffset_ = server->mesh_surface_get_format_offset(serverFormat,
+        static_cast<std::int32_t>(maxVertices_), godot::Mesh::ARRAY_CUSTOM0);
     if (vertexStride_ == 0 || attributeStride_ == 0 ||
         (indexStride_ != 2 && indexStride_ != 4) ||
         vertexOffset_ + sizeof(godot::Vector3) > vertexStride_ ||
         uvOffset_ + sizeof(godot::Vector2) > attributeStride_ ||
-        colorOffset_ + 4 > attributeStride_) {
+        colorOffset_ + 4 > attributeStride_ || customOffset_ + 4 * sizeof(float) > attributeStride_) {
         error = "Godot returned an unsupported Ribbon mesh format.";
         return false;
     }
@@ -213,6 +246,8 @@ auto RibbonRenderer::updateSurface(godot::String& error) -> bool
         attributeData[colorOffset + 1] = packColor(color.g);
         attributeData[colorOffset + 2] = packColor(color.b);
         attributeData[colorOffset + 3] = packColor(color.a);
+        const float exact[4] = {color.r, color.g, color.b, color.a};
+        std::memcpy(attributeData + static_cast<std::size_t>(index) * attributeStride_ + customOffset_, exact, sizeof(exact));
     }
     for (auto index = 0u; index < maxIndices_; ++index) {
         const auto meshIndex = static_cast<std::uint32_t>(indices[index]);
@@ -243,8 +278,13 @@ void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
     }
     if (material_.is_valid())
     {
-        material_->set_texture(godot::BaseMaterial3D::TEXTURE_ALBEDO, texture);
+        material_->set_shader_parameter("albedo_texture", texture);
     }
+}
+
+void RibbonRenderer::applyBuiltInShader()
+{
+    if (material_.is_valid()) material_->set_shader(builtInRibbonShader(additive_, doubleSided_, repeat_));
 }
 
 void RibbonRenderer::applyProceduralSettings(int blend, bool doubleSided, float emission)
@@ -253,18 +293,11 @@ void RibbonRenderer::applyProceduralSettings(int blend, bool doubleSided, float 
     {
         return;
     }
-    material_->set_blend_mode(blend == 1
-        ? godot::BaseMaterial3D::BLEND_MODE_ADD
-        : godot::BaseMaterial3D::BLEND_MODE_MIX);
-    material_->set_cull_mode(doubleSided
-        ? godot::BaseMaterial3D::CULL_DISABLED
-        : godot::BaseMaterial3D::CULL_BACK);
-    material_->set_feature(godot::BaseMaterial3D::FEATURE_EMISSION, emission > 0.0f);
-    if (emission > 0.0f)
-    {
-        material_->set_emission(godot::Color(1.0f, 1.0f, 1.0f, 1.0f));
-        material_->set_emission_energy_multiplier(emission);
-    }
+    // White emission times the Procedural Material's Emission, as the StandardMaterial3D this shader replaced set it.
+    additive_ = blend == 1;
+    doubleSided_ = doubleSided;
+    applyBuiltInShader();
+    material_->set_shader_parameter("emission_energy", emission > 0.0f ? emission : 0.0f);
 }
 
 void RibbonRenderer::setShaderParameter(const godot::StringName& name, const godot::Variant& value)

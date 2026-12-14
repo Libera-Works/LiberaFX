@@ -14,6 +14,12 @@ public static partial class ParticleSamples
         VisualCheckBuiltInFadeName = "Built-in camera fade sprite";
     /// <summary>#219 the built-in camera-fade sprite's fade length (m, start 0).</summary>
     public const double VisualCheckCameraFadeLength = 20;
+    /// <summary>#223 the HDR ribbon ring and the gray one (Direct Ribbons with the built-in ribbon material).</summary>
+    public const string VisualCheckHdrRibbonName = "HDR ribbon", VisualCheckGrayRibbonName = "Gray ribbon";
+    /// <summary>#223 the rings' centres: effect (∓1.5, <see cref="VisualCheckRibbonHeight"/>, <see cref="VisualCheckRibbonZ"/>), radius 1 m.</summary>
+    public const double VisualCheckRibbonZ = 10, VisualCheckRibbonHeight = .5, VisualCheckRibbonWidth = .3;
+    /// <summary>#223 the rings' Tint: brighter than white, and an ordinary gray.</summary>
+    public static readonly double[] VisualCheckHdrTint = [4, 2, 1, 1], VisualCheckGrayTint = [.5, .5, .5, 1];
 
     /// <summary>
     /// #175 box 7 visual check (test fixture, not a bundled sample). Engine tests put it on a ground plane (y = 0) and
@@ -29,6 +35,8 @@ public static partial class ParticleSamples
     /// <item>#219 the same with the built-in sprite material (no Material connected) at z = +6, viewed from the other
     /// side: x = −1.5 with Soft distance 0.6 m, x = +1.5 with both fades off, and x = +4.5 with Camera fade start 0 and
     /// length 20 m (about 8 m from the camera: some 0.4 of the hard one's lift everywhere).</item>
+    /// <item>#223 top-down at z = +10: two flat Direct Ribbon rings, Tint (4, 2, 1) and (0.5, 0.5, 0.5), with the
+    /// built-in ribbon material. The first is 8, 4 and 2 times the second: HDR ribbon colours are not clamped.</item>
     /// </list>
     /// </summary>
     public static GraphSnapshot DecalSoftVisualCheck()
@@ -70,7 +78,43 @@ public static partial class ParticleSamples
         AddStillSprite(root, VisualCheckBuiltInHardName, 1.5, 6, null, null);
         AddStillSprite(root, VisualCheckBuiltInFadeName, 4.5, 6, null, null,
             (SpriteSoftParticles.FadeStartId, 0), (SpriteSoftParticles.FadeLengthId, VisualCheckCameraFadeLength));
-        return root.Graph;
+        return AddHdrRibbonRings(root);
+    }
+
+    // #223 two rings (radius 1 m, 0.3 m wide, lying flat: fixed up = Y, so no camera dependence; no material) at
+    // effect z = +10, 0.5 m up: x = −1.5 with
+    // Tint (4, 2, 1) and x = +1.5 with Tint (0.5, 0.5, 0.5). Seen from above, the first must be 8, 4 and 2 times the
+    // second in red, green and blue: a ribbon colour brighter than white reaches the screen unclamped.
+    private static GraphSnapshot AddHdrRibbonRings(Builder root)
+    {
+        const string set = "Ribbon ring", ring = "Ribbon ring";
+        foreach (var (name, x, tint) in new[]
+                 {
+                     (VisualCheckHdrRibbonName, -1.5, VisualCheckHdrTint), (VisualCheckGrayRibbonName, 1.5, VisualCheckGrayTint)
+                 })
+        {
+            var draw = root.DirectRibbon(name, (TopologyLayer.DrawParameter, "string", ring),
+                ("width", "float", VisualCheckRibbonWidth), ("tint", "vector4", tint), ("cameraFacing", "bool", false));
+            root.Wire(root.Add("Transform", name + " placement",
+                ("position", "vector3", new[] { x, VisualCheckRibbonHeight, VisualCheckRibbonZ })), draw, "drawMatrix", "value");
+        }
+        var attributes = new Builder();
+        var disk = attributes.Add("ProceduralModel", "Disk", ("proceduralState", "proceduralState",
+            ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 6, Size = [2, 1, 2], SegmentsU = 96, SegmentsV = 1 })));
+        var sort = attributes.Add(PointSetTable.SortKind, "Around Y, a strip a ring", ("sortBy", "string", "angle"), ("axis", "string", "y"),
+            ("strips", "string", "attribute"), ("stripAttribute", "string", "UV0"), ("stripLane", "string", "y"), ("stripStep", "float", .5d));
+        var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", set));
+        attributes.Wire(disk, sort, "value", "value");
+        attributes.Wire(sort, output, "model", "points");
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
+        var topology = new Builder();
+        var source = topology.Add("TopologySource", set, (TopologyLayer.SourceParameter, "string", set));
+        var rule = topology.Add(TopologyLayer.PointOrderKind.Value, "In the set's order, closed", ("closed", "bool", true));
+        var output2 = topology.Add("TopologyOutput", ring, (TopologyLayer.OutputParameter, "string", ring));
+        topology.Wire(source, rule, TopologyLayer.DrawPort);
+        topology.Wire(rule, output2, TopologyLayer.DrawPort);
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
     }
 
     // One CPU particle that stays at (x, 0.4, z): size 2 m, white, alpha blended, with the given material recipe (null:

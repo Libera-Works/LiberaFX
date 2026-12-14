@@ -2871,12 +2871,13 @@
           "liberafx_ribbon_adapter_tests",
           "liberafx_ribbon_topology_draw_matrix_tests"
         ],
-        "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.ReferenceEffects"],
-        "godot": ["topology_ribbon_smoke", "ribbon_render_submission_smoke"],
+        "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.ReferenceEffects", "Libera.Runtime.VisualDecalSoft"],
+        "godot": ["topology_ribbon_smoke", "ribbon_render_submission_smoke", "visual_decal_soft_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage"
+          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage",
+          "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"
         ]
       },
       "smoke": {
@@ -3012,9 +3013,9 @@
     },
     {
       "id": "visual-checks",
-      "title": "Visual Checks (decal, soft particles)",
+      "title": "Visual Checks (decal, soft particles, HDR ribbons)",
       "group": "render",
-      "summary": "#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view).",
+      "summary": "#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view); #223 a ribbon brighter than white is not clamped (top-down rings).",
       "paths": [
         "Services/Samples/ParticleSamples.VisualChecks.cs",
         "Tests/VisualCheckFixtures.cs",
@@ -3026,7 +3027,7 @@
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp"
       ],
-      "dependsOn": ["decal", "cpu-particles"],
+      "dependsOn": ["decal", "cpu-particles", "ribbon"],
       "tests": {
         "unreal": ["Libera.Runtime.VisualDecalSoft"],
         "godot": ["visual_decal_soft_smoke"],
