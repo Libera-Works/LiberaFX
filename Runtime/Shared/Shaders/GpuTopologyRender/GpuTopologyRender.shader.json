@@ -10,7 +10,7 @@
   "version": 1,
   "prefix": "LiberaGpuTopologyRender",
   "source": "GpuTopologyRender.lsl",
-  "imports": [ "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
   "resources": [
     // The gpu-topology buffers: 3 float4 per point (position + width, color, (u, packed Normal, first, last)),
     // counters (0 = points built).

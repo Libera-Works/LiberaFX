@@ -64,13 +64,13 @@ void CompositeMain(uint3 id)
 
     if (options.x != 0.0)
     {
-        colour *= exp2(block0.x);
+        colour *= LiberaMathExp2(block0.x);
         colour *= max(float3(0.0, 0.0, 0.0), float3(1.0 + block0.w, 1.0 + block1.x, 1.0 + block1.y));
         float luminance = dot(colour, float3(0.2126, 0.7152, 0.0722));
         colour = max(float3(0.0, 0.0, 0.0), lerp(float3(luminance, luminance, luminance), colour, 1.0 + block0.y));
         // Contrast around 18% grey, as a power on the ratio (1 + x = 1 leaves the image unchanged).
         float3 grey = float3(0.18, 0.18, 0.18);
-        colour = grey * pow(max(colour / grey, float3(1.0e-6, 1.0e-6, 1.0e-6)), float3(1.0 + block0.z, 1.0 + block0.z, 1.0 + block0.z));
+        colour = grey * LiberaMathPow3(max(colour / grey, float3(1.0e-6, 1.0e-6, 1.0e-6)), float3(1.0 + block0.z, 1.0 + block0.z, 1.0 + block0.z));
         float edge = length(fromCentre) * 1.41421356;
         colour *= 1.0 - saturate(block1.z) * smoothstep(0.35, 1.0, edge);
         colour += max(float3(0.0, 0.0, 0.0), block2.xyz);

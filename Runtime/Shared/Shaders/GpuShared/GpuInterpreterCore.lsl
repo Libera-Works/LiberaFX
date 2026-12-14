@@ -81,6 +81,22 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, float2 sourceR
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
     if (op == 32u) return LiberaGpuRemap(a, sourceRange, targetRange);
     if (op == 48u) return LiberaGpuEase(a, b);
+    // #144 Fast math (FSin family): the guarded policy of the float operations above, nonfinite in or out is zero.
+    if (op >= 70u && op <= 78u)
+    {
+        if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
+        float r = 0.0;
+        if (op == 70u) r = LiberaMathFSin(a);
+        else if (op == 71u) r = LiberaMathFCos(a);
+        else if (op == 72u) r = LiberaMathFTan(a);
+        else if (op == 73u) r = LiberaMathFExp(a);
+        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
+        else if (op == 75u) r = a > 0.0 ? LiberaMathFSqrt(a) : 0.0;
+        else if (op == 76u) r = a > 0.0 ? LiberaMathFRsqrt(a) : 0.0;
+        else if (op == 77u) r = LiberaMathFAtan2(a, b);
+        else r = LiberaMathFPow(a, b);
+        return LiberaGpuFiniteOrZero(r);
+    }
     return LiberaGpuSaturate(a);
 }
 
@@ -135,8 +151,8 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
             result = asuint(r);
         }
     }
-    else if (op == 7u) result = asuint(sin(asfloat(a)));
-    else if (op == 8u) result = asuint(cos(asfloat(a)));
+    else if (op == 7u) result = asuint(LiberaMathSin4(asfloat(a)));
+    else if (op == 8u) result = asuint(LiberaMathCos4(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
         float4 v = asfloat(a);
@@ -150,7 +166,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
-    else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u)
+    else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 78u))
     {
         if (type == 1u)
         {
@@ -174,7 +190,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
             float4 x = asfloat(a);
             float4 y = asfloat(b);
             float4 z = asfloat(c);
-            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u)
+            if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 77u || op == 78u)
             {
                 x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);

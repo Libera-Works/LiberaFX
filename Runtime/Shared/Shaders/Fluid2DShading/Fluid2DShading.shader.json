@@ -7,6 +7,8 @@
   "version": 1,
   "prefix": "LiberaFluid2DShading",
   "source": "Fluid2DShading.lsl",
+  // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
+  "imports": [ "../GpuShared/LiberaMath.lsl" ],
   "profiles": {
     "material": {
       "outputs": {

@@ -88,12 +88,12 @@ void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out float4 curr
 float2 LiberaParticleCorner(float2 corner, float2 size, float angle, bool sprite, float2 spriteOffset, float2 spriteScale, float spriteAngle)
 {
     float2 shape = sprite ? corner * spriteScale : corner;
-    float cs = cos(spriteAngle);
-    float ss = sin(spriteAngle);
+    float cs = LiberaMathCos(spriteAngle);
+    float ss = LiberaMathSin(spriteAngle);
     shape = float2(cs * shape.x - ss * shape.y, ss * shape.x + cs * shape.y) + 2.0 * spriteOffset;
     shape *= 0.5 * size;
-    float s = sin(angle);
-    float c = cos(angle);
+    float s = LiberaMathSin(angle);
+    float c = LiberaMathCos(angle);
     return float2(c * shape.x - s * shape.y, s * shape.x + c * shape.y);
 }
 

@@ -62,7 +62,11 @@ struct Reduced final
 
 auto reduce(float x) noexcept -> Reduced
 {
-    if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
+    // Each pass shrinks |x| by 2^-23 or more: six reach the reduction range from any finite float.
+    for (auto pass = 0; pass < 6; ++pass)
+    {
+        if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
+    }
     const auto n = std::floor(x * twoOverPi + 0.5f);
     const auto r = (x - n * halfPi1) - n * halfPi2;
     const auto q = n - 4.0f * std::floor(n * 0.25f);

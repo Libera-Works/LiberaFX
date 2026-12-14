@@ -10,6 +10,8 @@
   "version": 2,
   "prefix": "LiberaFluid3DVolume",
   "source": "Fluid3DVolume.lsl",
+  // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
+  "imports": [ "../GpuShared/LiberaMath.lsl" ],
   "resources": [
     // Per texel rgb velocity (effect axes, m/s), a density.
     { "name": "Fields", "kind": "texture3D", "sampler": "Linear" },

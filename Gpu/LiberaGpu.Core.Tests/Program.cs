@@ -270,6 +270,7 @@ internal static partial class Program
                 Check(rk.SerializeLittleEndian().Length == 64 + rk.Instructions.Count * 64, "Serialized packet length matches");
             });
             RunExtensionTests();
+            RunFastMathTwinTests();
             RunFluid2DTests();
             RunResourcePlanTests();
             RunFieldContractTests();

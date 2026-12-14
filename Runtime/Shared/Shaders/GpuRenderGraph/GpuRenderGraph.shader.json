@@ -7,7 +7,7 @@
   "version": 3,
   "prefix": "LiberaGpuRender",
   "source": "GpuRenderGraph.lsl",
-  "imports": [ "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     // #127: the program's custom attributes (the simulation's CustomData), Instructions[3].y words per particle.

@@ -160,12 +160,13 @@ public static class GpuSamples
     public static GpuProgram CreateMathProbe(uint capacity = 256)
     {
         var kernels = new List<KernelGraph>();
-        foreach (var op in GpuOperationRegistry.Operations.Keys.Where(op => op is >= GpuOp.Abs and <= GpuOp.Saturate))
+        // #144: Sin and Cos (LiberaMath.lsl) and the Fast ops (FSin … FPow) join the common math ops.
+        foreach (var op in GpuOperationRegistry.Operations.Keys.Where(op => op is >= GpuOp.Abs and <= GpuOp.Saturate or GpuOp.Sin or GpuOp.Cos or >= GpuOp.FSin and <= GpuOp.FPow))
         {
             var name = GpuOperationRegistry.Operations[op].DslName;
             string expression = op switch
             {
-                GpuOp.Mod or GpuOp.Pow => $"{name}(a,b)",
+                GpuOp.Mod or GpuOp.Pow or GpuOp.FAtan2 or GpuOp.FPow => $"{name}(a,b)",
                 GpuOp.Lerp => "lerp(a,b,0.25)",
                 GpuOp.Smoothstep => "smoothstep(-1,1,a)",
                 GpuOp.Remap => "remap(a,float2(-1,1),float2(0,10))",

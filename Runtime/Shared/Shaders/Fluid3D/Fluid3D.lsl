@@ -199,7 +199,7 @@ float3 LiberaFluid3DAuthoredForce(int3 cell, float density, float temperature)
         else if (kind == 6) result = float3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
         else if (kind == 8) result = (a * b) * strength;
-        else if (kind == 9) result = sin(a) * strength;
+        else if (kind == 9) result = LiberaMathSin3(a) * strength;
         else if (kind == 10)
         {
             float3 t = saturate((a - info.y) / max(info.z - info.y, 0.000001));

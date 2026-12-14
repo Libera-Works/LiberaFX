@@ -22,7 +22,7 @@ internal static partial class Program
             var p = LiberaGpu.Core.GpuSamples.CreateMathProbe();
             Check(LiberaGpu.Core.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaGpu.Core.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18 + 5, "All common math extension operations and the five Decompose Transform outputs");
+            Check(c.Kernels.Count == 18 + 2 + 9 + 5, "All common math extension operations, Sin, Cos, the nine Fast ops and the five Decompose Transform outputs");
             foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaGpu.Core.GpuOp.ReadAttributeById or LiberaGpu.Core.GpuOp.SampleField or LiberaGpu.Core.GpuOp.WorldField or LiberaGpu.Core.GpuOp.SceneDepth or LiberaGpu.Core.GpuOp.SceneCollide or LiberaGpu.Core.GpuOp.CollideShape or LiberaGpu.Core.GpuOp.PointSetRead or LiberaGpu.Core.GpuOp.DecomposeTransform)))
             {
                 var defaults = LiberaGpu.Core.GpuOperationRegistry.GetDefaultInputs(op);
@@ -319,6 +319,9 @@ internal static partial class Program
         LiberaGpu.Core.GpuOp.Smoothstep => LiberaGpu.Core.GpuMath.Smoothstep(-1, 1, a),
         LiberaGpu.Core.GpuOp.Remap => LiberaGpu.Core.GpuMath.Remap(a, new(-1, 1), new(0, 10)),
         LiberaGpu.Core.GpuOp.Saturate => LiberaGpu.Core.GpuMath.Saturate(a),
+        LiberaGpu.Core.GpuOp.Sin => LiberaGpu.Core.GpuShaderMath.Sin(a),
+        LiberaGpu.Core.GpuOp.Cos => LiberaGpu.Core.GpuShaderMath.Cos(a),
+        >= LiberaGpu.Core.GpuOp.FSin and <= LiberaGpu.Core.GpuOp.FPow => LiberaGpu.Core.GpuMath.Fast(op, a, b),
         _ => throw new InvalidOperationException()
     };
     private static float[] Array(Vector3 p) => [p.X, p.Y, p.Z];
@@ -348,7 +351,7 @@ internal static partial class Program
         var options = new JsonSerializerOptions { WriteIndented = true };
         File.WriteAllText(Path.Combine(directory, "noise.reference.json"), JsonSerializer.Serialize(new { floatTolerance = 0.0002, finiteDifferenceEpsilon = h, divergenceTolerance = 0.006, cases }, options));
         var mathCases = new List<object>();
-        foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o is >= 19 and <= 36))
+        foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o is >= 19 and <= 36 or 7 or 8 or >= 70 and <= 78))
             foreach (var inputs in new[] { new float[] { -2.5f, -1.5f, 0.25f, 4 }, new[] { 0f, 1, 2, 0.5f }, new[] { 100f, 1e30f, -1e30f, -0f } })
             {
                 var a = new Vector3(1, 2, 3); var b = new Vector3(4, 5, 6);

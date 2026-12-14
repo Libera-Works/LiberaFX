@@ -11,6 +11,8 @@
   "version": 1,
   "prefix": "LiberaPostProcess",
   "source": "PostProcess.lsl",
+  // #144: deterministic shader math (sin, cos, exp, pow ... see docs/design/vm-typed-values.md).
+  "imports": [ "../GpuShared/LiberaMath.lsl" ],
   "resources": [
     { "name": "SceneColor", "kind": "texture2D", "sampler": "LinearClamp" },
     { "name": "Distortion", "kind": "texture2D", "sampler": "LinearClamp" },

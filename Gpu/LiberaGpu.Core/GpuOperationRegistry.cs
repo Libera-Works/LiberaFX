@@ -85,7 +85,8 @@ public static class GpuOperationRegistry
         if (d.Op == GpuOp.Ease) inputs = [Input("t", GpuType.Float, 0), Input("type", GpuType.Float, 0)];
         if (d.Op == GpuOp.EmitterBox) inputs = [Input("halfExtents", GpuType.Float3, 1)];
         if (d.Op is GpuOp.EmitterSphere or GpuOp.EmitterCircle) inputs = [Input("radius", GpuType.Float, 1)];
-        if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
+        if (d.Op == GpuOp.FAtan2) inputs = [Input("y", GpuType.Float), Input("x", GpuType.Float, 1)];
+        if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow or GpuOp.FPow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
             DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", GpuOp.CollideShape => "Collide Shape", GpuOp.PointSetSample => "Point Set Sample", GpuOp.PointSetRead => "Read Point Attributes", GpuOp.PointSetCount => "Point Set Info", GpuOp.EmitEvent => "Emit Event", GpuOp.ArriveProgress => "Arrive Progress", GpuOp.ArriveColor => "Arrive Color", GpuOp.DecomposeTransform => "Decompose Transform", GpuOp.TransformPoint => "Transform Point", GpuOp.TransformDirection => "Transform Direction", _ => d.Op.ToString() },
@@ -124,6 +125,11 @@ public static class GpuOperationRegistry
             new(GpuOp.ReadAttributeById,1,1,TypePolicy.ReadById),
             new(GpuOp.ReadParticleFound,1,1,TypePolicy.ReadByIdFound),
             new(GpuOp.Ease,2,2,TypePolicy.FloatBroadcast),
+            new(GpuOp.FSin,1,1,TypePolicy.FloatUnary),new(GpuOp.FCos,1,1,TypePolicy.FloatUnary),
+            new(GpuOp.FTan,1,1,TypePolicy.FloatUnary),new(GpuOp.FExp,1,1,TypePolicy.FloatUnary),
+            new(GpuOp.FLog,1,1,TypePolicy.FloatUnary),new(GpuOp.FSqrt,1,1,TypePolicy.FloatUnary),
+            new(GpuOp.FRsqrt,1,1,TypePolicy.FloatUnary),new(GpuOp.FAtan2,2,2,TypePolicy.FloatBroadcast),
+            new(GpuOp.FPow,2,2,TypePolicy.FloatBroadcast),
             new(GpuOp.EmitterBox,1,1,TypePolicy.EmitterShape),
             new(GpuOp.EmitterSphere,1,1,TypePolicy.EmitterShape),
             new(GpuOp.EmitterCircle,1,1,TypePolicy.EmitterShape),

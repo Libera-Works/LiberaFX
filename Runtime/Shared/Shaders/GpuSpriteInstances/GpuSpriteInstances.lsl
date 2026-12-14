@@ -83,8 +83,8 @@ void InstancesMain(uint3 id)
         LiberaSpriteFlipbook(part, age, info.y != 0u, current, next, blend, framePosition, frameCount, phase);
     }
     // The part's 2D placement on the quad (scale, then turn, then offset in units of size).
-    float cs = cos(angle);
-    float sn = sin(angle);
+    float cs = LiberaMathCos(angle);
+    float sn = LiberaMathSin(angle);
     float3 sx = right * size.x;
     float3 sy = up * size.y;
     float3 c0 = sx * (cs * partScale.x) + sy * (sn * partScale.x);

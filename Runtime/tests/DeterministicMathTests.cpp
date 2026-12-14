@@ -209,6 +209,10 @@ void checkFastAccuracy()
     require(fast::pow(-2.0f, 3.0f) == -8.0f && std::isnan(fast::pow(-2.0f, 0.5f)) && fast::pow(0.0f, 0.0f) == 1.0f, "FPow signs");
     require(fast::rsqrt(0.0f) == std::numeric_limits<float>::infinity() && fast::sqrt(0.0f) == 0.0f, "FRsqrt / FSqrt at 0");
     require(std::isnan(fast::sin(std::numeric_limits<float>::infinity())), "FSin of infinity");
+    for (const auto huge : {1e30f, -3e38f, 7.5e12f, 16777217.0f})
+    {
+        require(std::fabs(fast::sin(huge)) <= 1.0001f && std::fabs(fast::cos(huge)) <= 1.0001f, "FSin / FCos stay bounded for huge angles");
+    }
 }
 
 void checkGoldenBits()

@@ -126,10 +126,10 @@ float4 VolumePixelMain(VolumeVaryings varyings)
                 float3 surface = origin + direction * highT;
                 float3 normal = LiberaFluid3DVolumeNormal(surface, cellMin);
                 float facing = saturate(dot(normal, -direction));
-                float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
+                float fresnel = 0.04 + 0.96 * LiberaMathPow(1.0 - facing, 5.0);
                 float diffuse = 0.35 + 0.65 * saturate(dot(normal, light));
                 float3 halfway = normalize(light - direction);
-                float highlight = pow(saturate(dot(normal, halfway)), 64.0);
+                float highlight = LiberaMathPow(saturate(dot(normal, halfway)), 64.0);
                 float speed = length(LiberaFluid3DVolumeSampleFields(surface).xyz);
                 float foam = saturate(speed * 0.25 * LIBERA_CONST(Look).w);
                 // Depth below the surface darkens the water towards its tint.
@@ -147,7 +147,7 @@ float4 VolumePixelMain(VolumeVaryings varyings)
         float4 heat = LiberaFluid3DVolumeSampleHeat(position);
         float density = model == 1u ? heat.y : LiberaFluid3DVolumeSampleFields(position).w;
         float sigma = max(density, 0.0) * LIBERA_CONST(Domain).w;
-        float stepAlpha = 1.0 - exp(-sigma * stepLength);
+        float stepAlpha = 1.0 - LiberaMathExp(-sigma * stepLength);
         float3 colour = LIBERA_CONST(Color).rgb * (0.55 + 0.45 * saturate(light.y * 0.5 + 0.5));
         if (model == 1u)
         {

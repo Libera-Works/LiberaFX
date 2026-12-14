@@ -24,15 +24,33 @@ public static class GpuMath
     public static int Mod(int a, int b) => b == 0 || a == int.MinValue && b == -1 ? 0 : a % b;
     public static uint Mod(uint a, uint b) => b == 0 ? 0 : a % b;
     public static float Sqrt(float a) => float.IsFinite(a) && a > 0 ? MathF.Sqrt(a) : 0;
-    public static float Exp(float a) => float.IsFinite(a) ? Finite(MathF.Exp(a)) : 0;
-    public static float Log(float a) => float.IsFinite(a) && a > 0 ? MathF.Log(a) : 0;
+    public static float Exp(float a) => float.IsFinite(a) ? Finite(GpuShaderMath.Exp(a)) : 0;
+    public static float Log(float a) => float.IsFinite(a) && a > 0 ? GpuShaderMath.Log(a) : 0;
     public static float Pow(float a, float b)
     {
         if (!float.IsFinite(a) || !float.IsFinite(b)) return 0;
         if (a == 0) return b == 0 ? 1 : 0;
         if (a < 0 && b != MathF.Floor(b)) return 0;
-        float v = Finite(MathF.Pow(MathF.Abs(a), b));
+        float v = Finite(GpuShaderMath.Pow(MathF.Abs(a), b));
         return a < 0 && MathF.Abs(b) % 2 == 1 ? -v : v;
+    }
+    /// <summary>#144 Fast math (GpuOp.FSin … FPow, opcodes 70-78): the guarded GPU policy, nonfinite in or out is zero.</summary>
+    public static float Fast(GpuOp op, float a, float b)
+    {
+        if (!float.IsFinite(a) || !float.IsFinite(b)) return 0;
+        return Finite(op switch
+        {
+            GpuOp.FSin => GpuShaderMath.FSin(a),
+            GpuOp.FCos => GpuShaderMath.FCos(a),
+            GpuOp.FTan => GpuShaderMath.FTan(a),
+            GpuOp.FExp => GpuShaderMath.FExp(a),
+            GpuOp.FLog => a > 0 ? GpuShaderMath.FLog(a) : 0,
+            GpuOp.FSqrt => a > 0 ? GpuShaderMath.FSqrt(a) : 0,
+            GpuOp.FRsqrt => a > 0 ? GpuShaderMath.FRsqrt(a) : 0,
+            GpuOp.FAtan2 => GpuShaderMath.FAtan2(a, b),
+            GpuOp.FPow => GpuShaderMath.FPow(a, b),
+            _ => throw new ArgumentOutOfRangeException(nameof(op))
+        });
     }
     public static float Lerp(float a, float b, float amount)
         => float.IsFinite(a) && float.IsFinite(b) && float.IsFinite(amount) ? Finite(a + (b - a) * amount) : 0;
@@ -60,33 +78,33 @@ public static class GpuMath
         }
         return k switch
         {
-            1 => 1f - MathF.Cos((x * pi) / 2f),
-            2 => MathF.Sin((x * pi) / 2f),
-            3 => -(MathF.Cos(pi * x) - 1f) / 2f,
+            1 => 1f - GpuShaderMath.Cos((x * pi) / 2f),
+            2 => GpuShaderMath.Sin((x * pi) / 2f),
+            3 => -(GpuShaderMath.Cos(pi * x) - 1f) / 2f,
             4 => x * x,
             5 => 1f - (1f - x) * (1f - x),
-            6 => x < 0.5f ? 2f * x * x : 1f - MathF.Pow(-2f * x + 2f, 2f) / 2f,
+            6 => x < 0.5f ? 2f * x * x : 1f - GpuShaderMath.Pow(-2f * x + 2f, 2f) / 2f,
             7 => x * x * x,
-            8 => 1f - MathF.Pow(1f - x, 3f),
-            9 => x < 0.5f ? 4f * x * x * x : 1f - MathF.Pow(-2f * x + 2f, 3f) / 2f,
+            8 => 1f - GpuShaderMath.Pow(1f - x, 3f),
+            9 => x < 0.5f ? 4f * x * x * x : 1f - GpuShaderMath.Pow(-2f * x + 2f, 3f) / 2f,
             10 => x * x * x * x,
-            11 => 1f - MathF.Pow(1f - x, 4f),
-            12 => x < 0.5f ? 8f * x * x * x * x : 1f - MathF.Pow(-2f * x + 2f, 4f) / 2f,
+            11 => 1f - GpuShaderMath.Pow(1f - x, 4f),
+            12 => x < 0.5f ? 8f * x * x * x * x : 1f - GpuShaderMath.Pow(-2f * x + 2f, 4f) / 2f,
             13 => x * x * x * x * x,
-            14 => 1f - MathF.Pow(1f - x, 5f),
-            15 => x < 0.5f ? 16f * x * x * x * x * x : 1f - MathF.Pow(-2f * x + 2f, 5f) / 2f,
-            16 => x == 0f ? 0f : MathF.Pow(2f, 10f * x - 10f),
-            17 => x == 1f ? 1f : 1f - MathF.Pow(2f, -10f * x),
-            18 => x == 0f ? 0f : x == 1f ? 1f : x < 0.5f ? MathF.Pow(2f, 20f * x - 10f) / 2f : (2f - MathF.Pow(2f, -20f * x + 10f)) / 2f,
+            14 => 1f - GpuShaderMath.Pow(1f - x, 5f),
+            15 => x < 0.5f ? 16f * x * x * x * x * x : 1f - GpuShaderMath.Pow(-2f * x + 2f, 5f) / 2f,
+            16 => x == 0f ? 0f : GpuShaderMath.Pow(2f, 10f * x - 10f),
+            17 => x == 1f ? 1f : 1f - GpuShaderMath.Pow(2f, -10f * x),
+            18 => x == 0f ? 0f : x == 1f ? 1f : x < 0.5f ? GpuShaderMath.Pow(2f, 20f * x - 10f) / 2f : (2f - GpuShaderMath.Pow(2f, -20f * x + 10f)) / 2f,
             19 => 1f - MathF.Sqrt(MathF.Max(0f, 1f - x * x)),
-            20 => MathF.Sqrt(MathF.Max(0f, 1f - MathF.Pow(x - 1f, 2f))),
-            21 => x < 0.5f ? (1f - MathF.Sqrt(MathF.Max(0f, 1f - MathF.Pow(2f * x, 2f)))) / 2f : (MathF.Sqrt(MathF.Max(0f, 1f - MathF.Pow(-2f * x + 2f, 2f))) + 1f) / 2f,
+            20 => MathF.Sqrt(MathF.Max(0f, 1f - GpuShaderMath.Pow(x - 1f, 2f))),
+            21 => x < 0.5f ? (1f - MathF.Sqrt(MathF.Max(0f, 1f - GpuShaderMath.Pow(2f * x, 2f)))) / 2f : (MathF.Sqrt(MathF.Max(0f, 1f - GpuShaderMath.Pow(-2f * x + 2f, 2f))) + 1f) / 2f,
             22 => c3 * x * x * x - c1 * x * x,
-            23 => 1f + c3 * MathF.Pow(x - 1f, 3f) + c1 * MathF.Pow(x - 1f, 2f),
-            24 => x < 0.5f ? (MathF.Pow(2f * x, 2f) * ((c2 + 1f) * 2f * x - c2)) / 2f : (MathF.Pow(2f * x - 2f, 2f) * ((c2 + 1f) * (x * 2f - 2f) + c2) + 2f) / 2f,
-            25 => x == 0f ? 0f : x == 1f ? 1f : -MathF.Pow(2f, 10f * x - 10f) * MathF.Sin((x * 10f - 10.75f) * c4),
-            26 => x == 0f ? 0f : x == 1f ? 1f : MathF.Pow(2f, -10f * x) * MathF.Sin((x * 10f - 0.75f) * c4) + 1f,
-            27 => x == 0f ? 0f : x == 1f ? 1f : x < 0.5f ? -(MathF.Pow(2f, 20f * x - 10f) * MathF.Sin((20f * x - 11.125f) * c5)) / 2f : (MathF.Pow(2f, -20f * x + 10f) * MathF.Sin((20f * x - 11.125f) * c5)) / 2f + 1f,
+            23 => 1f + c3 * GpuShaderMath.Pow(x - 1f, 3f) + c1 * GpuShaderMath.Pow(x - 1f, 2f),
+            24 => x < 0.5f ? (GpuShaderMath.Pow(2f * x, 2f) * ((c2 + 1f) * 2f * x - c2)) / 2f : (GpuShaderMath.Pow(2f * x - 2f, 2f) * ((c2 + 1f) * (x * 2f - 2f) + c2) + 2f) / 2f,
+            25 => x == 0f ? 0f : x == 1f ? 1f : -GpuShaderMath.Pow(2f, 10f * x - 10f) * GpuShaderMath.Sin((x * 10f - 10.75f) * c4),
+            26 => x == 0f ? 0f : x == 1f ? 1f : GpuShaderMath.Pow(2f, -10f * x) * GpuShaderMath.Sin((x * 10f - 0.75f) * c4) + 1f,
+            27 => x == 0f ? 0f : x == 1f ? 1f : x < 0.5f ? -(GpuShaderMath.Pow(2f, 20f * x - 10f) * GpuShaderMath.Sin((20f * x - 11.125f) * c5)) / 2f : (GpuShaderMath.Pow(2f, -20f * x + 10f) * GpuShaderMath.Sin((20f * x - 11.125f) * c5)) / 2f + 1f,
             28 => 1f - OutBounce(1f - x),
             29 => OutBounce(x),
             30 => x < 0.5f ? (1f - OutBounce(1f - 2f * x)) / 2f : (1f + OutBounce(2f * x - 1f)) / 2f,

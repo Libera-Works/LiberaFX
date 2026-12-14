@@ -669,7 +669,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
         else
         {
             float gap = length(r);
-            float weight = gap < radius ? pow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u LIBERA_CONTEXT_ARGS)) : 0.0;
+            float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u LIBERA_CONTEXT_ARGS)) : 0.0;
             worldDirection = gap > 0.0 ? r / gap : float3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;

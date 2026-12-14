@@ -26,7 +26,12 @@ float LiberaMathScale(float value, int n)
 float2 LiberaMathFReduce(float x)
 {
     float y = x;
-    if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
+    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
+    // bounded, deterministic sine; only less accurate.
+    for (int round = 0; round < 6; round++)
+    {
+        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
+    }
     float n = floor(y * 0.636619772 + 0.5);
     float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
     float q = n - 4.0 * floor(n * 0.25);
@@ -166,7 +171,12 @@ float LiberaMathFSqrt(float x)
 float2 LiberaMathReduce(float x)
 {
     float y = x;
-    if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
+    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
+    // bounded, deterministic sine; only less accurate.
+    for (int round = 0; round < 6; round++)
+    {
+        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
+    }
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -320,3 +330,10 @@ float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false
 float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
+float3 LiberaMathPow3(float3 x, float3 y) { return float3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+float4 LiberaMathPow4(float4 x, float4 y)
+{
+    return float4(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z), LiberaMathPow(x.w, y.w));
+}
+float4 LiberaMathSin4(float4 x) { return float4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
+float4 LiberaMathCos4(float4 x) { return float4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }

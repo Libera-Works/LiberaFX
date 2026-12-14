@@ -145,13 +145,13 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
     {
         float angle=op.q.x*.0174532925199433;
         float2 p=(a.xy-op.q.yz)*op.p.xy;
-        v.xy=float2(cos(angle)*p.x-sin(angle)*p.y,sin(angle)*p.x+cos(angle)*p.y)+op.q.yz+op.p.zw;
+        v.xy=float2(LiberaMathCos(angle)*p.x-LiberaMathSin(angle)*p.y,LiberaMathSin(angle)*p.x+LiberaMathCos(angle)*p.y)+op.q.yz+op.p.zw;
         break;
     }
     case 4u: v=LIBERA_SPLAT4(dot(a.xy,op.p.xy)+op.p.z); break;
     case 5u: v=LIBERA_SPLAT4(length(a.xy-op.p.xy)*op.p.z); break;
     case 6u: v=LIBERA_SPLAT4(1.0-psmooth(op.p.w,op.p.w+max(op.q.x,1e-6),abs(length(a.xy-op.p.xy)-op.p.z))); break;
-    case 7u: v=LIBERA_SPLAT4(.5+.5*sin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
+    case 7u: v=LIBERA_SPLAT4(.5+.5*LiberaMathSin((dot(a.xy,op.p.xy)+op.p.z)*6.28318530718)); break;
     case 8u: v=LIBERA_SPLAT4(fmod(abs(floor(a.x*op.p.x)+floor(a.y*op.p.y)),2.0)); break;
     case 9u: v=LIBERA_SPLAT4(pvalue(uv,op.seed)); break;
     case 10u: v=LIBERA_SPLAT4(pgrad(uv,op.seed)); break;
@@ -168,7 +168,7 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
     case 20u: v=min(a,b); break;
     case 21u: v=max(a,b); break;
     case 22u: v=lerp(a,b,op.p.x); break;
-    case 23u: v=pow(max(a,LIBERA_SPLAT4(1e-6)),LIBERA_SPLAT4(clamp(op.p.x,-32.0,32.0))); break;
+    case 23u: v=LiberaMathPow4(max(a,LIBERA_SPLAT4(1e-6)),LIBERA_SPLAT4(clamp(op.p.x,-32.0,32.0))); break;
     case 24u: v=saturate(a); break;
     case 25u: v=1.0-a; break;
     case 26u: v=float4(psmooth(op.p.x,op.p.y,a.x),psmooth(op.p.x,op.p.y,a.y),psmooth(op.p.x,op.p.y,a.z),psmooth(op.p.x,op.p.y,a.w)); break;

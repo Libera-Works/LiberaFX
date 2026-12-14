@@ -20,8 +20,8 @@ namespace math_determinism_detail
 // Recorded on Windows x64 (MSVC 19.52, /fp:precise) when the library was written, 2026-12-12. Change them only
 // together with a deliberate change of a formula, and say so in the commit. 2026-12-15: re-recorded once for the Fast
 // functions (FSin family) added to both lists; the 17 accurate function digests did not change.
-constexpr std::uint64_t goldenFunctions = 0xa9161589c74f20a0ull;
-constexpr std::uint64_t goldenOperations = 0x87043c7fdea5cd61ull;
+constexpr std::uint64_t goldenFunctions = 0x3d2c842d77f3c429ull;
+constexpr std::uint64_t goldenOperations = 0xe8c6cca88bf8c8a2ull;
 constexpr auto functionSamples = 4096u;
 constexpr auto operationSamples = 256u;
 constexpr auto fnvOffset = 14695981039346656037ull;

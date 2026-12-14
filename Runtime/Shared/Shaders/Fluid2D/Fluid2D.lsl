@@ -231,7 +231,7 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
         else if (kind == 6) result = float2(temperature, temperature);
         else if (kind == 7) result = (a + b) * info.w;
         else if (kind == 8) result = (a * b) * info.w;
-        else if (kind == 9) result = sin(a) * info.w;
+        else if (kind == 9) result = LiberaMathSin2(a) * info.w;
         else if (kind == 10)
         {
             float2 t = clamp((a - info.y) / max(info.z - info.y, 0.000001), 0.0, 1.0);
@@ -322,7 +322,7 @@ void AdvectVelocityMain(uint3 id)
         advected = float2(LiberaFluidMacSample0(previousU - float2(0.5, 0), 0), LiberaFluidMacSample0(previousV - float2(0, 0.5), 1));
     }
     else advected = LiberaFluidSample0(previous).xy;
-    advected *= exp(-LIBERA_CONST(Domain).z * LIBERA_CONST(Grid).z);
+    advected *= LiberaMathExp(-LIBERA_CONST(Domain).z * LIBERA_CONST(Grid).z);
     LIBERA_STORE(Write0, index, float4(LiberaFluidBoundary(advected, cell), 0, 0));
 }
 
@@ -408,7 +408,7 @@ void AdvectDyeMain(uint3 id)
     float4 nextDye;
     float injection = LIBERA_CONST(Source).w * LiberaFluidSourceWeight(cell) * LIBERA_CONST(Grid).z;
     float4 sampledDye = max(LiberaFluidSample0(previous), float4(0, 0, 0, 0));
-    float densityDecay = exp(-LIBERA_CONST(Domain).w * LIBERA_CONST(Grid).z);
+    float densityDecay = LiberaMathExp(-LIBERA_CONST(Domain).w * LIBERA_CONST(Grid).z);
     if (LiberaFluidModelId() == 1)
     {
         float volume = max(LiberaFluidLoad0(cell).w, 0.0);
@@ -423,9 +423,9 @@ void AdvectDyeMain(uint3 id)
         chemistry.y = lerp(chemistry.y, LIBERA_CONST(Model).w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - LIBERA_CONST(Reaction).y) / max(LIBERA_CONST(Reaction).y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - exp(-LIBERA_CONST(Reaction).x * ignition * LIBERA_CONST(Grid).z));
+        float burnt = chemistry.x * (1.0 - LiberaMathExp(-LIBERA_CONST(Reaction).x * ignition * LIBERA_CONST(Grid).z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * LIBERA_CONST(Reaction).z) * exp(-LIBERA_CONST(Reaction).w * LIBERA_CONST(Grid).z);
+        chemistry.y = (chemistry.y + burnt * LIBERA_CONST(Reaction).z) * LiberaMathExp(-LIBERA_CONST(Reaction).w * LIBERA_CONST(Grid).z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(LIBERA_CONST(Grid).z, 0.000001);
         nextDye = chemistry;
@@ -463,7 +463,7 @@ void RenderDyeMain(uint3 id)
     uint index = LiberaFluidIndex(cell);
     float4 dye = LiberaFluidLoad0(cell);
     float density = max(dye.w, 0.0);
-    float alpha = 1.0 - exp(-density);
+    float alpha = 1.0 - LiberaMathExp(-density);
     float3 color = clamp(dye.xyz / max(density, 0.000001), float3(0, 0, 0), float3(1, 1, 1));
     float4 outputColor = float4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
@@ -475,7 +475,7 @@ void RenderDyeMain(uint3 id)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - LIBERA_CONST(Model).z) / max(LIBERA_CONST(Model).z, 0.0001), 0.0, 1.0);
-        alpha = (1.0 - exp(-height * 4.0)) * LIBERA_CONST(Color).w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * LIBERA_CONST(Color).w;
         outputColor = float4(LIBERA_CONST(Color).xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -484,7 +484,7 @@ void RenderDyeMain(uint3 id)
         float emission = clamp(heat, 0.0, 4.0);
         color = clamp(float3(emission * 2.0, emission * 0.7, emission * 0.2), float3(0, 0, 0), float3(1, 1, 1));
         color = max(color, float3(0.12, 0.12, 0.12));
-        alpha = 1.0 - exp(-(max(dye.z, 0.0) + heat * 0.25));
+        alpha = 1.0 - LiberaMathExp(-(max(dye.z, 0.0) + heat * 0.25));
         outputColor = float4(color * alpha, alpha);
     }
     LIBERA_STORE(Output, cell, outputColor);
@@ -528,7 +528,7 @@ void ShallowWaterMain(uint3 id)
     q.yz += q.x * LIBERA_CONST(Grid).z * LIBERA_CONST(Force).xy * source;
     q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
     q.yz += q.x * LIBERA_CONST(Grid).z * LiberaFluidWorldForce(cell);
-    q.yz *= exp(-LIBERA_CONST(Domain).z * LIBERA_CONST(Grid).z);
+    q.yz *= LiberaMathExp(-LIBERA_CONST(Domain).z * LIBERA_CONST(Grid).z);
     if (q.x <= 0.000001) q.yz = float2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);
     LIBERA_STORE(Write0, index, float4(q, guarded));
@@ -601,7 +601,7 @@ void RenderColorMain(uint3 id)
     uint index = LiberaFluidIndex(cell);
     float4 dye = LiberaFluidLoad0(cell);
     float density = max(dye.w, 0.0);
-    float alpha = 1.0 - exp(-density);
+    float alpha = 1.0 - LiberaMathExp(-density);
     float3 color = clamp(dye.xyz / max(density, 0.000001), float3(0, 0, 0), float3(1, 1, 1));
     float4 outputColor = float4(color * alpha, alpha);
     if (LiberaFluidModelId() == 1)
@@ -613,7 +613,7 @@ void RenderColorMain(uint3 id)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - LIBERA_CONST(Model).z) / max(LIBERA_CONST(Model).z, 0.0001), 0.0, 1.0);
-        alpha = (1.0 - exp(-height * 4.0)) * LIBERA_CONST(Color).w;
+        alpha = (1.0 - LiberaMathExp(-height * 4.0)) * LIBERA_CONST(Color).w;
         outputColor = float4(LIBERA_CONST(Color).xyz * shade * alpha, alpha);
     }
     else if (LiberaFluidModelId() == 3)
@@ -622,7 +622,7 @@ void RenderColorMain(uint3 id)
         float emission = clamp(heat, 0.0, 4.0);
         color = clamp(float3(emission * 2.0, emission * 0.7, emission * 0.2), float3(0, 0, 0), float3(1, 1, 1));
         color = max(color, float3(0.12, 0.12, 0.12));
-        alpha = 1.0 - exp(-(max(dye.z, 0.0) + heat * 0.25));
+        alpha = 1.0 - LiberaMathExp(-(max(dye.z, 0.0) + heat * 0.25));
         outputColor = float4(color * alpha, alpha);
     }
     outputColor.rgb /= max(outputColor.a, 0.000001);

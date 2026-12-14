@@ -32,6 +32,12 @@ struct float3
     float3() = default;
     float3(float a, float b, float c) : x(a), y(b), z(c) {}
 };
+struct float4
+{
+    float x, y, z, w;
+    float4() = default;
+    float4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
+};
 inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f; }
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline float floor(float v) { return std::floor(v); }

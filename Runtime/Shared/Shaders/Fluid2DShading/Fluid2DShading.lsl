@@ -20,7 +20,7 @@ float4 LiberaFluid2DShade(float4 dye, float4 field, uint model, float ignition, 
         float3 fire = saturate(float3(heat * 2.0, heat * 0.7, heat * 0.2));
         return float4((float3(0.08, 0.08, 0.09) + fire * (1.0 + min(heat, 8.0))) * dye.w, dye.w);
     }
-    float fresnel = 0.02 + 0.98 * pow(1.0 - saturate(abs(dot(view, normal))), 5.0);
+    float fresnel = 0.02 + 0.98 * LiberaMathPow(1.0 - saturate(abs(dot(view, normal))), 5.0);
     float3 tint = dye.xyz / max(dye.w, 0.000001);
     float light = 0.45 + 0.55 * saturate(dot(normal, lightDirection));
     float3 water = lerp(tint * light, float3(0.45, 0.65, 0.85), fresnel);
@@ -28,6 +28,6 @@ float4 LiberaFluid2DShade(float4 dye, float4 field, uint model, float ignition, 
     float foam = saturate(edge * (0.3 + length(field.xy) * 0.2));
     water = lerp(water, float3(0.9, 0.96, 1.0), foam);
     float3 halfVector = normalize(view + lightDirection);
-    water += pow(saturate(dot(normal, halfVector)), 48.0) * 0.5;
+    water += LiberaMathPow(saturate(dot(normal, halfVector)), 48.0) * 0.5;
     return float4(water * dye.w, dye.w);
 }

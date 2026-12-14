@@ -61,14 +61,14 @@ int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 float LiberaGpuMod(float a, float b) { if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || b == 0.0) return 0.0; return LiberaGpuFiniteOrZero(fmod(a, b)); }
 float LiberaGpuSqrt(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? sqrt(a) : 0.0; }
-float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(exp(a)) : 0.0; }
-float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? log(a) : 0.0; }
+float LiberaGpuExp(float a) { return LiberaGpuIsFinite(a) ? LiberaGpuFiniteOrZero(LiberaMathExp(a)) : 0.0; }
+float LiberaGpuLog(float a) { return LiberaGpuIsFinite(a) && a > 0.0 ? LiberaMathLog(a) : 0.0; }
 float LiberaGpuPow(float a, float b)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b)) return 0.0;
     if (a == 0.0) return b == 0.0 ? 1.0 : 0.0;
     if (a < 0.0 && b != floor(b)) return 0.0;
-    float v = LiberaGpuFiniteOrZero(pow(abs(a), b));
+    float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
 }
 float LiberaGpuLerp(float a, float b, float amount)
@@ -104,33 +104,33 @@ float LiberaGpuEase(float t, float type)
     float c3 = c1 + 1.0;
     float c4 = (2.0 * pi) / 3.0;
     float c5 = (2.0 * pi) / 4.5;
-    if (k == 1) return 1.0 - cos((x * pi) * 0.5);
-    if (k == 2) return sin((x * pi) * 0.5);
-    if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
+    if (k == 1) return 1.0 - LiberaMathCos((x * pi) * 0.5);
+    if (k == 2) return LiberaMathSin((x * pi) * 0.5);
+    if (k == 3) return -(LiberaMathCos(pi * x) - 1.0) * 0.5;
     if (k == 4) return x * x;
     if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
-    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
+    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
-    if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
-    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
+    if (k == 8) return 1.0 - LiberaMathPow(1.0 - x, 3.0);
+    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 3.0) * 0.5;
     if (k == 10) return x * x * x * x;
-    if (k == 11) return 1.0 - pow(1.0 - x, 4.0);
-    if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 4.0) * 0.5;
+    if (k == 11) return 1.0 - LiberaMathPow(1.0 - x, 4.0);
+    if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 4.0) * 0.5;
     if (k == 13) return x * x * x * x * x;
-    if (k == 14) return 1.0 - pow(1.0 - x, 5.0);
-    if (k == 15) return x < 0.5 ? 16.0 * x * x * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 5.0) * 0.5;
-    if (k == 16) return x == 0.0 ? 0.0 : pow(2.0, 10.0 * x - 10.0);
-    if (k == 17) return x == 1.0 ? 1.0 : 1.0 - pow(2.0, -10.0 * x);
-    if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? pow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - pow(2.0, -20.0 * x + 10.0)) * 0.5));
+    if (k == 14) return 1.0 - LiberaMathPow(1.0 - x, 5.0);
+    if (k == 15) return x < 0.5 ? 16.0 * x * x * x * x * x : 1.0 - LiberaMathPow(-2.0 * x + 2.0, 5.0) * 0.5;
+    if (k == 16) return x == 0.0 ? 0.0 : LiberaMathPow(2.0, 10.0 * x - 10.0);
+    if (k == 17) return x == 1.0 ? 1.0 : 1.0 - LiberaMathPow(2.0, -10.0 * x);
+    if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? LiberaMathPow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - LiberaMathPow(2.0, -20.0 * x + 10.0)) * 0.5));
     if (k == 19) return 1.0 - sqrt(max(0.0, 1.0 - x * x));
-    if (k == 20) return sqrt(max(0.0, 1.0 - pow(x - 1.0, 2.0)));
-    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - pow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - pow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
+    if (k == 20) return sqrt(max(0.0, 1.0 - LiberaMathPow(x - 1.0, 2.0)));
+    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - LiberaMathPow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - LiberaMathPow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
     if (k == 22) return c3 * x * x * x - c1 * x * x;
-    if (k == 23) return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0);
-    if (k == 24) return x < 0.5 ? (pow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (pow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
-    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -pow(2.0, 10.0 * x - 10.0) * sin((x * 10.0 - 10.75) * c4));
-    if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : pow(2.0, -10.0 * x) * sin((x * 10.0 - 0.75) * c4) + 1.0);
-    if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(pow(2.0, 20.0 * x - 10.0) * sin((20.0 * x - 11.125) * c5)) * 0.5 : (pow(2.0, -20.0 * x + 10.0) * sin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
+    if (k == 23) return 1.0 + c3 * LiberaMathPow(x - 1.0, 3.0) + c1 * LiberaMathPow(x - 1.0, 2.0);
+    if (k == 24) return x < 0.5 ? (LiberaMathPow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (LiberaMathPow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
+    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -LiberaMathPow(2.0, 10.0 * x - 10.0) * LiberaMathSin((x * 10.0 - 10.75) * c4));
+    if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : LiberaMathPow(2.0, -10.0 * x) * LiberaMathSin((x * 10.0 - 0.75) * c4) + 1.0);
+    if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(LiberaMathPow(2.0, 20.0 * x - 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 : (LiberaMathPow(2.0, -20.0 * x + 10.0) * LiberaMathSin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
     if (k == 28) return 1.0 - LiberaGpuEaseOutBounce(1.0 - x);
     if (k == 29) return LiberaGpuEaseOutBounce(x);
     if (k == 30) return x < 0.5 ? (1.0 - LiberaGpuEaseOutBounce(1.0 - 2.0 * x)) * 0.5 : (1.0 + LiberaGpuEaseOutBounce(2.0 * x - 1.0)) * 0.5;
@@ -320,20 +320,20 @@ float4 LiberaGpuDecompose(float4 row0, float4 row1, float4 row2, float4 row3, ui
     }
     float sinPitch = clamp(a0.z, -1.0, 1.0);
     float cosPitch = sqrt(a0.x * a0.x + a0.y * a0.y);
-    float3 rotation = float3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(atan2(-a1.x, a1.y)));
+    float3 rotation = float3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.x, a1.y)));
     if (cosPitch > shear)
-        rotation = float3(LiberaGpuWrapDegrees(atan2(-a1.z, a2.z)), atan2(sinPitch, cosPitch) * 57.29577951308232,
-            LiberaGpuWrapDegrees(atan2(a0.y, a0.x)));
+        rotation = float3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
+            LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     float3 scale = float3(m0, m1, m2) * up;
     if (!LiberaGpuIsFinite(scale)) return failure;
     // The angles must rebuild the matrix (Rz(yaw) Ry(-pitch) Rx(-roll), then the scale per column).
     float3 angles = rotation * 0.017453292519943295;
-    float sr = sin(angles.x);
-    float cr = cos(angles.x);
-    float sp = sin(angles.y);
-    float cp = cos(angles.y);
-    float sy = sin(angles.z);
-    float cy = cos(angles.z);
+    float sr = LiberaMathSin(angles.x);
+    float cr = LiberaMathCos(angles.x);
+    float sp = LiberaMathSin(angles.y);
+    float cp = LiberaMathCos(angles.y);
+    float sy = LiberaMathSin(angles.z);
+    float cy = LiberaMathCos(angles.z);
     float3 r0 = float3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     float3 r1 = float3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
     float3 r2 = float3(sp, -cp * sr, cp * cr) * scale;
@@ -349,8 +349,8 @@ float4 LiberaGpuDecompose(float4 row0, float4 row1, float4 row2, float4 row3, ui
     if (selector == 2u) return float4(scale, 0.0);
     if (selector == 3u) return float4(1.0, 0.0, 0.0, 0.0);
     float3 halfAngles = rotation * (0.5 * 0.017453292519943295);
-    float4 qx = float4(sin(-halfAngles.x), 0.0, 0.0, cos(-halfAngles.x));
-    float4 qy = float4(0.0, sin(-halfAngles.y), 0.0, cos(-halfAngles.y));
-    float4 qz = float4(0.0, 0.0, sin(halfAngles.z), cos(halfAngles.z));
+    float4 qx = float4(LiberaMathSin(-halfAngles.x), 0.0, 0.0, LiberaMathCos(-halfAngles.x));
+    float4 qy = float4(0.0, LiberaMathSin(-halfAngles.y), 0.0, LiberaMathCos(-halfAngles.y));
+    float4 qz = float4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
     return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }

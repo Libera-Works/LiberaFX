@@ -238,7 +238,7 @@ float4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, u
     float angle = roll + (total > 0.0 ? LiberaPointSetFloat(knots LIBERA_CONTEXT_ARGS) * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     float3 n = LiberaPointSetPerpendicular(transported, tangent);
-    n = n * cos(angle) + cross(tangent, n) * sin(angle);
+    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
     if (column == 6u) return float4(cross(tangent, n), 0.0);
     return float4(n, 0.0);
 }
