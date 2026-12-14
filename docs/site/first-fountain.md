@@ -70,7 +70,7 @@ Back in the Effect Graph, double-click `Glow texture`. It generates a soft round
 ### 7. Inspect timing and movement
 
 Set **Speed ×** to `0.25`, inspect the arc and fade, then restore `1`.
-Under **Preview motion**, select **Circle** or **Sphere** to see the effect while its owner moves.
+Under **Preview motion**, select **Circle** or **Sphere** to see the effect while its owner moves, or **Drag by hand** to move it yourself ([Preview motion](editor-reference.md#preview-motion)).
 This works because `Owner Matrix` is wired to the Fountain's **Emitter Matrix**: particles are born at the moving owner and then fly on in world space. Save your work.
 
 You have now found the controls for emission, initial velocity, gravity, size, lifetime and appearance.

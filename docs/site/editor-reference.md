@@ -320,6 +320,30 @@ range, without typing anything; the saved range is removed. The
 range is kept in seconds, so changing **FPS** keeps it. The MCP tool
 `libera_preview_range` reads and sets it too.
 
+#### Preview motion: move the effect while you watch {#preview-motion}
+
+**Preview motion** (above the transport) moves the effect's owner in the
+connected engine previews, so you can check what depends on movement: **Spawn
+per Unit Distance**, **Inherit Velocity**, trails and ribbons. The owner reaches
+the effect through its **Owner Matrix**, as in a game; an effect without an Owner
+Matrix node does not move.
+
+| Motion | What it does |
+| --- | --- |
+| **Stationary** | The owner stays at the origin (the default). |
+| **Circle** / **Sphere** | The owner orbits the origin: set the **Radius** in metres and the **Speed** in radians per second. |
+| **Drag by hand** | Drag on the **motion pad**, a top view of the preview (X to the right, Z up), the way you move an actor with a manipulator in an engine viewport. How fast you drag is how fast the owner moves. **Height Y** sets the height. **When you let go** chooses **Stay there** or **Go back to the origin**. |
+| **Path** | The owner travels through points along a smooth curve at **Speed** metres per second. Type the points one per line (`x, y, z` in metres), or drag on the pad and click **Add point**. **At the last point**: **Loop** goes on to the first point (the path is closed, nothing jumps), **Ping-pong** goes back the same way. |
+
+Circle, Sphere and Path follow the timeline, so scrubbing shows the owner at the
+same place every time. **Pad size** only changes how much of the scene the pad
+shows.
+
+The motion is saved in the `.lfxproj` (never in a package), so everyone who
+opens the file previews the same motion, and a change can be undone. Where you
+dragged the owner is not saved. The MCP tool `libera_preview_motion` reads and
+sets it, and can move the owner like a drag.
+
 Scrub or step the playhead to inspect timing, then connect
 a supported engine viewer to see the rendered result. Use the timeline toolbar's
 **Zoom Out** / **Zoom In** buttons to adjust the visible time span and the clock

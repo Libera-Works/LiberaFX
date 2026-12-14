@@ -638,6 +638,15 @@ and refreshes the graph context before the next shared message.
   the .lfxproj (undoable) so everyone who opens the file gets it. Prefer Auto;
   set a custom range only when the user asks for one or for GPU/endless effects.
   The range is preview only: it never changes the runtime lifetime.
+- **Preview motion** (#179, effect root only): `libera_preview_motion` reads and
+  sets how the engine previews move the effect's owner (it reaches the effect
+  only through its Owner Matrix). `kind`: `stationary` (default), `circle` /
+  `sphere` (`radius` m, `speed` rad/s), `drag` (the user drags on the motion
+  pad; `release` `stay`/`return`; `dragX`/`dragY`/`dragZ` move the owner now,
+  live, not saved), `path` (`points` [[x,y,z],...] m, Catmull-Rom,
+  `pathSpeed` m/s, `pathEnd` `loop` closes the path / `pingPong`). Use it to
+  check Spawn per Unit Distance, Inherit Velocity and trails. Saved in the
+  .lfxproj (undoable), never in a package; the result has the current `offset`.
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
   reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),
   undoable. On: the CPU simulation (CPU particles, topologies, constraints, World
