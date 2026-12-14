@@ -1,9 +1,8 @@
 // Documentation search. Loads the index Jekyll generated for this page's
 // language (search.json or ja/search.json) and matches by substring, so
-// Japanese works without word splitting. A section is [anchor, heading, text,
-// bold terms]; explicit anchors (sort-particles) count like words of the
-// heading. When no entry contains every term,
-// entries that share most of the query's character pairs (bigrams) are shown.
+// Japanese works without word splitting. A section is [anchor, heading, text];
+// explicit anchors (sort-particles) count like words of the heading. When no
+// entry contains every term, entries that share most of the query's character pairs (bigrams) are shown.
 (function () {
   "use strict";
   var form = document.getElementById("site-search");
@@ -53,12 +52,11 @@
             page.s.forEach(function (section) {
               var heading = decode(section[1]);
               var text = decode(section[2]);
-              var terms = decode(section[3] || "");
               entries.push({
                 url: page.u + (section[0] ? "#" + encodeURIComponent(section[0]) : ""),
-                title: title, heading: heading, text: text, terms: terms,
+                title: title, heading: heading, text: text,
                 keyTitle: normalize(title), keyHeading: normalize(heading), keyText: normalize(text),
-                keyTerms: normalize(terms), keyAnchor: normalize(section[0].replace(/-/g, " "))
+                keyAnchor: normalize(section[0].replace(/-/g, " "))
               });
             });
           });
@@ -86,12 +84,10 @@
         var inHeading = entry.keyHeading.indexOf(term);
         var inTitle = entry.keyTitle.indexOf(term);
         var inText = entry.keyText.indexOf(term);
-        var inTerms = entry.keyTerms.indexOf(term);
         var inAnchor = entry.keyAnchor.indexOf(term);
-        if (inHeading < 0 && inTitle < 0 && inText < 0 && inTerms < 0 && inAnchor < 0) return;
+        if (inHeading < 0 && inTitle < 0 && inText < 0 && inAnchor < 0) return;
         if (inHeading >= 0) score += inHeading === 0 ? 12 : 10;
         else if (inAnchor >= 0) score += 9;
-        if (inTerms >= 0) score += 2;
         if (inTitle >= 0) score += 5;
         if (inText >= 0) score += 3 + Math.max(0, 2 - inText / 200);
       }
@@ -102,7 +98,7 @@
       var pairs = bigrams(terms.join(""));
       if (pairs.length >= 2) {
         entries.forEach(function (entry) {
-          var key = entry.keyHeading + " " + entry.keyTitle + " " + entry.keyText + " " + entry.keyTerms;
+          var key = entry.keyHeading + " " + entry.keyTitle + " " + entry.keyText;
           var found = pairs.filter(function (pair) { return key.indexOf(pair) >= 0; });
           var ratio = found.length / pairs.length;
           if (ratio >= 0.6) results.push({ entry: entry, score: ratio, terms: found });
@@ -142,15 +138,8 @@
   function snippet(entry, terms) {
     var at = -1;
     var text = entry.text;
-    var key = entry.keyText;
-    for (var pass = 0; pass < 2 && at < 0; pass++) {
-      if (pass === 1) { text = entry.terms; key = entry.keyTerms; }
-      for (var i = 0; i < terms.length && at < 0; i++) at = key.indexOf(terms[i]);
-    }
-    if (at < 0) {
-      text = entry.text;
-      return text.length > CONTEXT * 2 ? text.slice(0, CONTEXT * 2) + "…" : text;
-    }
+    for (var i = 0; i < terms.length && at < 0; i++) at = entry.keyText.indexOf(terms[i]);
+    if (at < 0) return text.length > CONTEXT * 2 ? text.slice(0, CONTEXT * 2) + "…" : text;
     var start = Math.max(0, at - CONTEXT);
     var end = Math.min(text.length, at + CONTEXT * 2);
     return (start > 0 ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");

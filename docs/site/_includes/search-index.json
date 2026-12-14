@@ -1,17 +1,15 @@
 {%- comment -%}
 Search index for one language (include.lang). One entry per page: its URL (with
 baseurl), title and sections; one section per h1-h5 heading: [anchor, heading,
-short text, bold terms]. The anchor is the heading id, or the language-neutral
-<a id>/<span id> placed right before the heading. Sections keep the first
-`limit` characters of their text, plus the bold terms (UI labels, key ideas)
-found after that, so the index stays small; node reference entries keep the
-node's description only.
+text]. The anchor is the heading id, or the language-neutral <a id>/<span id>
+placed right before the heading. Sections keep their whole text (tags and extra
+whitespace removed) so every word on a page can be found; node reference
+entries keep the node's description only.
 Pages render in no fixed order, so p.content is either the converted HTML or
 still Markdown: convert it here when it has not been converted yet.
 {%- endcomment -%}
 {%- assign mark = '<!--libera-section-->' -%}
 {%- assign close = '<!--/libera-section-->' -%}
-{%- assign limit = 400 -%}
 {%- assign separator = '' -%}
 [
 {%- for p in site.pages -%}
@@ -21,6 +19,13 @@ still Markdown: convert it here when it has not been converted yet.
     {%- assign html = p.content -%}
   {%- else -%}
     {%- assign html = p.content | markdownify -%}
+  {%- endif -%}
+  {%- comment -%} The "On this page" table of contents only repeats the headings. {%- endcomment -%}
+  {%- if html contains '<details class="page-toc">' -%}
+    {%- assign parts = html | split: '<details class="page-toc">' -%}
+    {%- assign toc = parts[1] | split: '</details>' | first -%}
+    {%- assign after = parts[1] | remove_first: toc | remove_first: '</details>' -%}
+    {%- assign html = parts[0] | append: after -%}
   {%- endif -%}
   {%- assign html = html | replace: '<h1 id="', mark | replace: '<h2 id="', mark | replace: '<h3 id="', mark | replace: '<h4 id="', mark | replace: '<h5 id="', mark -%}
   {%- assign html = html | replace: '</h1>', close | replace: '</h2>', close | replace: '</h3>', close | replace: '</h4>', close | replace: '</h5>', close -%}
@@ -42,17 +47,9 @@ still Markdown: convert it here when it has not been converted yet.
     {%- if tail == as_link or tail == as_span -%}{%- assign anchor = explicit -%}{%- endif -%}
     {%- assign previous = body -%}
     {%- if reference -%}{%- assign body = body | split: '</p>' | first -%}{%- endif -%}
-    {%- assign text = body | strip_html | normalize_whitespace | strip | truncate: limit, '' -%}
-    {%- assign terms = '' -%}
-    {%- assign bold = body | split: '<strong>' -%}
-    {%- for part in bold offset: 1 -%}
-      {%- assign term = part | split: '</strong>' | first | strip_html | normalize_whitespace | strip -%}
-      {%- if term == '' or text contains term or terms contains term -%}{%- continue -%}{%- endif -%}
-      {%- if terms == '' -%}{%- assign terms = term -%}{%- else -%}{%- assign terms = terms | append: ' · ' | append: term -%}{%- endif -%}
-    {%- endfor -%}
+    {%- assign text = body | strip_html | normalize_whitespace | strip -%}
     {%- if forloop.first -%}{%- assign anchor = '' -%}{%- endif -%}
-    {{- comma -}}[{{ anchor | jsonify }},{{ heading | jsonify }},{{ text | jsonify }}
-    {%- if terms != '' -%},{{ terms | jsonify }}{%- endif -%}]
+    {{- comma -}}[{{ anchor | jsonify }},{{ heading | jsonify }},{{ text | jsonify }}]
     {%- assign comma = ',' -%}
   {%- endfor -%}
   ]}

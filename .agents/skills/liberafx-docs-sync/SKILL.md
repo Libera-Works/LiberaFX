@@ -33,8 +33,8 @@ Map what changed to everything that describes it, and update all of them:
 The site search needs no manual upkeep. At build time Jekyll writes
 `search.json` and `ja/search.json` from every staged page
 (`docs/site/_includes/search-index.json`): one entry per h1–h5 heading with
-its anchor, the first 400 characters of the section and the section's **bold**
-terms; node reference entries keep the node name and description. So:
+its anchor and the section's whole text; node reference entries keep the
+node name and description. So:
 
 - New pages are indexed once they are in `navigation.json` (or are release
   notes). `index.md` is not indexed (cards only).
@@ -42,8 +42,6 @@ terms; node reference entries keep the node name and description. So:
   `<a id="...">` (or `{#id}`) on headings other pages or the search should
   reach in both languages; an `<a id>` on the line right before a heading
   wins over the generated id.
-- Put what a reader would search for early in the section or in **bold**:
-  later plain text is not in the index.
 - `assets/js/search.js` and the box in `_layouts/bilingual.html` read it;
   `Tools/Test-RenderedDocumentation.py` checks that both indexes exist, their
   anchors resolve and every page has the box.
