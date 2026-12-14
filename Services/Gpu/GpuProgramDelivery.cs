@@ -163,7 +163,12 @@ public sealed record GpuProgramDelivery(
     /// <summary>#140: Point Sets this program publishes on the GPU (docs/design/gpu-point-set-sources.md).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuPointSetPublish>? PointSetPublishes { get; init; }
+    /// <summary>#212: K children per event of a GPU Event Points set, decided on the GPU (docs/design/gpu-event-spawn.md).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuEventSpawnDelivery? EventSpawn { get; init; }
 }
+/// <summary>#212 eventSpawn: the Event Points set's index in the scope table and the children per event.</summary>
+public sealed record GpuEventSpawnDelivery(int Set, int PerEvent);
 public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Delivery);
 /// <summary>How a Fluid 2D plane is drawn: one of the builtin:fluid-* looks and the plane scale. Nothing else.</summary>
 public sealed record GpuFluidRenderer(string Material, double SizeScale);
@@ -573,6 +578,12 @@ public static class GpuProgramDeliveryService
                         RegisterKernels = compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,
                             Convert.ToBase64String(k.SerializeLittleEndian(recordsEvents: true)))).ToArray()
                     };
+            }
+            if (GpuEventSpawnLowering.Read(node) is { } eventSpawn)
+            {
+                if (delivery.Metadata.Constraints is not null)
+                    throw new InvalidDataException($"GPU particles '{node.Name}' spawn children per GPU event and have Constraints: constraints count births on the host, which never sees these children. Use one or the other.");
+                delivery = delivery with { EventSpawn = new GpuEventSpawnDelivery(eventSpawn.Set, eventSpawn.PerEvent) };
             }
             if (flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate"))
                 delivery = delivery with

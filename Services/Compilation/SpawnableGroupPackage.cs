@@ -184,6 +184,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
         // GPU particles reading Point Sets index the scope's table; a name not in the Attribute Graph fails here.
         graph = GpuPointSetBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
+        // #212: Events so far × K of GPU Event Points in a GPU system's Emission becomes its event spawn (on the GPU).
+        graph = GpuEventSpawnLowering.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // Point Set Count nodes (#101) read the same table by index.
         graph = PointSetCountBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // #140 GPU particle systems and GPU topologies that are Point Set sources publish them on the GPU.

@@ -884,6 +884,11 @@
           "slot": 12
         },
         {
+          "name": "SpawnState",
+          "engineName": "_SpawnState",
+          "slot": 13
+        },
+        {
           "name": "Capacity",
           "engineName": "pc.Capacity",
           "slot": -1

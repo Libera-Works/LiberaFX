@@ -23,7 +23,8 @@ public static class GpuPointSetBinding
 
     // Whether a GPU particle of this scope (not of nested Spawnable Groups) reads a Point Set.
     public static bool Reads(GraphSnapshot scope) => scope.Nodes.Any(node =>
-        node.KindDomain == "GpuParticle" ? GpuPointSets.Reads(GpuParticleEditorService.ReadState(node).Program) :
+        // #212: an event spawn counts the installed Event Points set, so the system needs the Point Set block.
+        node.KindDomain == "GpuParticle" ? GpuPointSets.Reads(GpuParticleEditorService.ReadState(node).Program) || GpuEventSpawnLowering.Read(node) is not null :
         node.Kind.Value != "SpawnableGroup" && node.ChildGraph is { } child && Reads(child));
 
     public static GraphSnapshot Bind(GraphSnapshot graph, PointSetTable table)

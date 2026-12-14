@@ -422,6 +422,12 @@ internal static class Program
             LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
             return;
         }
+        if (args is ["--gpu-event-spawn"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GpuEventSpawnTests.Run();
+            return;
+        }
         if (args is ["--gpu-point-set-sources"])
         {
             InitializeIsolatedUi();

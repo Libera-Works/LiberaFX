@@ -590,7 +590,8 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         fieldSource(reader, delivery, where + ".fieldSource", out.fieldSource) &&
         particleFields(reader, delivery, where + ".particleFields", out.customFloatStride, out.particleFields) &&
         pointSetPublishes(reader, delivery, where + ".pointSetPublishes", out.capacity, out.topologyDraws, out.pointSetPublishes) &&
-        constraintLinks(reader, where, out) && recordsEvents(reader, where, out);
+        constraintLinks(reader, where, out) && recordsEvents(reader, where, out) &&
+        eventSpawn(reader, delivery, where + ".eventSpawn", out);
 }
 
 } // namespace liberafx::gpu_payload::detail

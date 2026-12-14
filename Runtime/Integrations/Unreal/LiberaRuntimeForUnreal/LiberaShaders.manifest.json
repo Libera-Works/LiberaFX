@@ -918,6 +918,11 @@
           "slot": -1
         },
         {
+          "name": "SpawnState",
+          "engineName": "LiberaGpuSpawnState",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "LiberaGpuCapacity",
           "slot": -1

@@ -43,7 +43,8 @@ enum {
     LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX = 1u << 4,
     LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX = 1u << 5,
     LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY = 1u << 6,
-    LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER = 1u << 7
+    LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER = 1u << 7,
+    LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN = 1u << 8 /* #212: eventSpawnSet / eventSpawnPerEvent, the ring lives on the GPU */
 };
 enum {
     LIBERA_GPU_RESOURCE_GENERATED = 1u << 0,
@@ -146,6 +147,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint8_t discontinuityRows[6][16];
     uint8_t burstCountNode[16], burstValueNode[16];
     uint32_t pointSetPublishCount, reserved1; /* #140 */
+    /* #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope
+       index eventSpawnSet. The engine creates SpawnState (16 words) and runs PrepareSpawn before the Spawn packet. */
+    uint32_t eventSpawnSet, eventSpawnPerEvent;
 } LiberaGpuProgramInfo;
 
 /* #193: links come from the program's link topologies (LIBERA_GPU_TOPOLOGY_LINKS); restScaleOffset and tensionOffset

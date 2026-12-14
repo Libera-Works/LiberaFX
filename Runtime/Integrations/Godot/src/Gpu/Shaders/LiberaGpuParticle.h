@@ -4,4 +4,5 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuParticleSimulate;
 extern const char* const kLbGpuParticleClearEvents;
+extern const char* const kLbGpuParticlePrepareSpawn;
 }

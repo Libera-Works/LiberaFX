@@ -47,6 +47,7 @@ Texture2D<float4> LiberaGpuFlowMap0;
 Texture2D<float4> LiberaGpuFlowMap1;
 Texture2D<float4> LiberaGpuFlowMap2;
 Texture2D<float4> LiberaGpuFlowMap3;
+RWStructuredBuffer<uint> LiberaGpuSpawnState;
 uint LiberaGpuCapacity;
 uint LiberaGpuSpawnStart;
 uint LiberaGpuSpawnCount;
@@ -2269,6 +2270,20 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
     LiberaGpuEvents[index]=p;
 }
 
+// #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): SpawnCount 0xffffffff = the range PrepareSpawn decided.
+bool LiberaGpuSpawnFromState()
+{
+    return LiberaGpuSpawnCount == 0xffffffffu;
+}
+uint LiberaGpuSpawnStart()
+{
+    return LiberaGpuSpawnFromState() ? LiberaGpuSpawnState[1u] : LiberaGpuSpawnStart;
+}
+uint LiberaGpuSpawnCount()
+{
+    return LiberaGpuSpawnFromState() ? LiberaGpuSpawnState[2u] : LiberaGpuSpawnCount;
+}
+
 void LiberaGpuRunParticle(uint i, bool tracing)
 {
     uint capacity = LiberaGpuCapacity;
@@ -2279,7 +2294,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
     if (LiberaGpuInstructions[1u].y == 0u)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
-        if ((i + capacity - LiberaGpuSpawnStart) % capacity >= LiberaGpuSpawnCount || p.seedAlive.y != 0u) return;
+        if ((i + capacity - LiberaGpuSpawnStart()) % capacity >= LiberaGpuSpawnCount() || p.seedAlive.y != 0u) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
         p.positionAge = float4(LiberaGpuEmitterPosition.xyz, 0.0);
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
@@ -2332,6 +2347,9 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux == 1u) result = asuint(float4(LiberaGpuTime, 0.0, 0.0, 0.0));
             else if (aux == 2u) result = asuint(float4(LiberaGpuEmitterPosition.xyz, 0.0));
             else if (aux == 12u) result = asuint(float4(float(i), 0.0, 0.0, 0.0));
+            // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
+            else if (aux == 13u)
+                result = asuint(float4(LiberaGpuInstructions[1u].y == 0u ? float((i + capacity - LiberaGpuSpawnStart()) % capacity) : -1.0, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
             else if (aux == 22u) result = asuint(float4(LiberaGpuQualityTier == 0u ? 2.0 : float(min(LiberaGpuQualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
@@ -2360,7 +2378,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
         else if (op == 57u && integer.x >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer.x, asfloat(a).x, asfloat(immediate).x, LiberaGpuTime,
-                (i + capacity - LiberaGpuSpawnStart) % capacity, LiberaGpuSpawnCount));
+                (i + capacity - LiberaGpuSpawnStart()) % capacity, LiberaGpuSpawnCount()));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
         else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));
@@ -2394,6 +2412,32 @@ void SimulateMain(uint3 id)
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 
+// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
+// SpawnCount = the host's own count c; the Event Points count n is taken once a frame (word 4 = FrameIndex + 1).
+void PrepareSpawnMain(uint3 id)
+{
+    if (id.x != 0u) return;
+    uint capacity = LiberaGpuCapacity;
+    if (capacity == 0u) return;
+    uint stamp = LiberaGpuFrameIndex + 1u;
+    uint events = 0u;
+    if (LiberaGpuSpawnState[4u] != stamp)
+    {
+        events = min(uint(max(LiberaPointSetCount(LiberaGpuSpawnState[6u], 0u), 0.0)), 65536u);
+        LiberaGpuSpawnState[4u]=stamp;
+    }
+    uint perEvent = min(LiberaGpuSpawnState[7u], 1024u);
+    uint want = events * perEvent + min(LiberaGpuSpawnCount, capacity);
+    uint count = min(want, capacity);
+    uint head = LiberaGpuSpawnState[0u] % capacity;
+    LiberaGpuSpawnState[1u]=head;
+    LiberaGpuSpawnState[2u]=count;
+    LiberaGpuSpawnState[0u]=(head + count) % capacity;
+    LiberaGpuSpawnState[3u]=LiberaGpuSpawnState[3u] + count;
+    LiberaGpuSpawnState[5u]=LiberaGpuSpawnState[5u] + (want - count);
+    LiberaGpuSpawnState[8u]=LiberaGpuSpawnState[8u] + events;
+}
+
 void ClearEventsMain(uint3 id)
 {
     if (id.x >= LiberaGpuCapacity * 2u) return;
@@ -2414,4 +2458,9 @@ void Simulate(uint3 id : SV_DispatchThreadID)
 void ClearEvents(uint3 id : SV_DispatchThreadID)
 {
     ClearEventsMain(id);
+}
+[numthreads(1,1,1)]
+void PrepareSpawn(uint3 id : SV_DispatchThreadID)
+{
+    PrepareSpawnMain(id);
 }

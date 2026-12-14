@@ -2356,6 +2356,40 @@
       }
     },
     {
+      "id": "gpu-event-spawn",
+      "title": "Indirect GPU spawn",
+      "group": "particles",
+      "summary": "#212: GPU particles spawn K children per GPU event (death, Emit Event, Collide Hit) on the GPU with no readback: Events so far x K in a GPU Emission lowers to eventSpawn; SpawnState + PrepareSpawn own the ring; cap, dropped count, once a frame; the GpuFireworks sample matches the CPU semantics in every engine.",
+      "paths": [
+        "docs/design/gpu-event-spawn.md",
+        "Runtime/include/liberafx/gpu/LbGpuEventSpawn.h",
+        "Runtime/tests/GpuEventSpawnTests.cpp",
+        "Gpu/LiberaGpu.Core/GpuEventSpawn.cs",
+        "Services/Gpu/GpuEventSpawnLowering.cs",
+        "Services/Samples/ParticleSamples.GpuEventSpawn.cs",
+        "Tests/GpuEventSpawnTests.cs",
+        "Runtime/Shared/Shaders/GpuParticle/**",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventSpawnTests.cpp",
+        "Runtime/Integrations/Godot/Tests/gpu_event_spawn_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventSpawnVerification.cs"
+      ],
+      "dependsOn": [
+        "event-points",
+        "point-sets"
+      ],
+      "tests": {
+        "dotnet": ["--gpu-event-spawn"],
+        "ctest": ["liberafx_gpu_event_spawn_tests"],
+        "unreal": ["Libera.Runtime.GpuEventSpawn"],
+        "godot": ["gpu_event_spawn_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuEventSpawnVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--gpu-event-spawn"],
+        "ctest": ["liberafx_gpu_event_spawn_tests"]
+      }
+    },
+    {
       "id": "collide-shapes",
       "title": "Collision without a Field",
       "group": "particles",

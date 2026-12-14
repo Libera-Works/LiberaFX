@@ -2,6 +2,7 @@
 // Topology and Ribbon Render Graph packets), World Field source and Particle Field rows.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/gpu/LbGpuEventSpawn.h"
 #include "liberafx/LbParticleField.h"
 #include "liberafx/LbRibbonUv.h"
 
@@ -220,6 +221,21 @@ auto recordsEvents(Reader& reader, const std::string& where, const Program& prog
         if ((flag != 0) != wanted)
             return reader.fail(where + ".registerKernels", "the packets record events only for Event Points (pointSetPublishes events)");
     }
+    return true;
+}
+
+// #212 eventSpawn: { set, perEvent }. The scope checks that the set is a GPU Event Points set (readGpuPayload).
+auto eventSpawn(Reader& reader, const json::Value& delivery, const std::string& where, Program& program) -> bool
+{
+    program.eventSpawn.reset();
+    const auto& entry = delivery["eventSpawn"];
+    if (entry.isNull()) return true;
+    auto set = std::int64_t{}, perEvent = std::int64_t{};
+    if (!entry.isObject() || !reader.whole(entry["set"], 0, 63, set) ||
+        !reader.whole(entry["perEvent"], 1, gpu::event_spawn::kLbEventSpawnMaxPerEvent, perEvent))
+        return reader.fail(where, "needs a set below 64 and 1..1024 children per event");
+    if (program.constraints) return reader.fail(where, "GPU constraints count births on the host: no event spawn with constraints");
+    program.eventSpawn = EventSpawn{static_cast<std::uint32_t>(set), static_cast<std::uint32_t>(perEvent)};
     return true;
 }
 

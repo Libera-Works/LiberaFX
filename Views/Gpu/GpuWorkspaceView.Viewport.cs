@@ -288,6 +288,7 @@ public partial class GpuWorkspaceView : UserControl
             entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float));
             entries.Add(("Time", "time", null, "time", GpuType.Float));
             entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float));
+            entries.Add(("Spawn Index", "spawnIndex", null, "spawnIndex", GpuType.Float));
         }
         var items = entries.ToArray();
         var search = new TextBox { PlaceholderText = pendingSourceId is null ? "Search GPU node…" : "Search & connect…" };

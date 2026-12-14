@@ -835,6 +835,11 @@
           "slot": -1
         },
         {
+          "name": "SpawnState",
+          "engineName": "_SpawnState",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "_Capacity",
           "slot": -1

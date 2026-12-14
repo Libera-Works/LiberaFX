@@ -121,7 +121,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             // 12 particle index, 22 quality tier: Float. Owner Discontinuity (FieldMappings rows 16-21): 24-26 Float,
             // 27 Offset Float3, 28-31 Delta Matrix rows Float4. #182 Emitter Delta (FieldMappings rows 22-26):
             // 7-10 Delta Matrix rows Float4, 11 Delta Position Float3.
-            valid = aux == 12 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
+            // #212: 13 Spawn Index Float (Spawn and Update packets).
+            valid = aux == 12 || aux == 13 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
                 : (aux >= 28 && aux <= 31) || (aux >= 7 && aux <= 10) ? type == 6 : aux < 7 && type == uniformTypes[aux];
         }
         else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48)

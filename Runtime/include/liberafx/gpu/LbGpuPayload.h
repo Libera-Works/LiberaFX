@@ -281,6 +281,12 @@ struct BurstTrigger final {
 };
 
 // One GPU particle program.
+// #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per GPU event of an Event Points set of the
+// scope; the program's ring then lives on the GPU (SpawnState, PrepareSpawn).
+struct EventSpawn final {
+    std::uint32_t set = 0, perEvent = 0;
+};
+
 struct Program final {
     Id nodeId{};
     std::string programId, contentHash, canonicalJson;
@@ -298,6 +304,7 @@ struct Program final {
     std::optional<FieldSource> fieldSource;
     std::vector<ParticleField> particleFields;
     std::vector<PointSetPublish> pointSetPublishes; // #140
+    std::optional<EventSpawn> eventSpawn; // #212
     // The render configuration's bindings of this program.
     std::optional<MatrixRows> drawMatrix;    // gpuDrawTransforms
     std::optional<MatrixRows> emitterMatrix; // gpuEmitterTransforms

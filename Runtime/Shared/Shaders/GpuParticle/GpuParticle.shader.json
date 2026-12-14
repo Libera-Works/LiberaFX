@@ -6,8 +6,8 @@
   // Binding budget (docs/design/gpu-particles.md "Binding budget"; recount before adding a resource):
   //   read-only buffers (SRV, kind "buffer"): Instructions, VolumeFields, WorldFieldData, FieldMappings = 4
   //   textures (SRV): FlowMap0-3 = 4 (limit gpu-texture-slots: at most 4 texture reads per GPU Particle program)
-  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace, Events = 5
-  //   Unreal SM5: 8 of 64 SRVs, 5 of 8 UAVs. Unity D3D11: 5 of 8 UAVs, 8 of 128 SRVs. Godot: 13 storage/sampler bindings.
+  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace, Events, SpawnState = 6
+  //   Unreal SM5: 8 of 64 SRVs, 6 of 8 UAVs. Unity D3D11: 6 of 8 UAVs, 8 of 128 SRVs. Godot: 14 storage/sampler bindings.
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
@@ -46,7 +46,11 @@
     { "name": "FlowMap0", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap1", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap2", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap3", "kind": "texture2D", "sampler": "FlowMapSampler" }
+    { "name": "FlowMap3", "kind": "texture2D", "sampler": "FlowMapSampler" },
+    // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md §3): 16 words per system with an event spawn, else one
+    // unused element. PrepareSpawn decides the step's range from the installed Event Points count; Simulate reads it
+    // (SpawnState[1], [2]) when SpawnCount is 0xffffffff.
+    { "name": "SpawnState", "kind": "rwBuffer", "type": "uint" }
   ],
   // 128 bytes: Godot passes them as push constants, so every dispatch of one compute list sets
   // its own. Counts, stage and the default-age flag come from the packet header instead.
@@ -74,7 +78,9 @@
   "kernels": [
     { "name": "Simulate", "threads": [64, 1, 1] },
     // #175: zeroes the 2 x Capacity Events copies before a frame's first step (engines without a buffer clear).
-    { "name": "ClearEvents", "threads": [64, 1, 1] }
+    { "name": "ClearEvents", "threads": [64, 1, 1] },
+    // #212: one thread decides the step's spawn range of a system with an event spawn (SpawnState).
+    { "name": "PrepareSpawn", "threads": [1, 1, 1] }
   ],
   "profiles": {
     "compute": {

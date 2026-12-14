@@ -37,6 +37,8 @@ public enum GpuUniformSlot : uint
     EmitterRow0 = 3, EmitterRow1 = 4, EmitterRow2 = 5, EmitterRow3 = 6,
     EmitterDeltaRow0 = 7, EmitterDeltaRow1 = 8, EmitterDeltaRow2 = 9, EmitterDeltaRow3 = 10,
     EmitterDeltaPosition = 11, ParticleIndex = 12,
+    // #212, Spawn and Update only: Spawn Index (the place among this step's spawns, -1 in Update).
+    SpawnIndex = 13,
     // Render stage only: per-view camera rows (effect world space) and the draw rows
     // (simulation space to effect world space), both row-major 4x4.
     ViewRow0 = 13, ViewRow1 = 14, ViewRow2 = 15, ViewRow3 = 16,
@@ -173,6 +175,8 @@ public sealed class CompiledRegisterKernel
                     "emitterRow0" => 3, "emitterRow1" => 4, "emitterRow2" => 5, "emitterRow3" => 6,
                     "emitterDeltaRow0" => 7, "emitterDeltaRow1" => 8, "emitterDeltaRow2" => 9, "emitterDeltaRow3" => 10,
                     "emitterDeltaPosition" => 11, "particleId" => 12,
+                    // #212 Spawn Index (Spawn/Update; slot 13 is ViewRow0 only in render kernels).
+                    "spawnIndex" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.SpawnIndex,
                     // #109: Spawn/Update read it from the gpu-particle constants, render kernels from the render-graph constants.
                     "qualityTier" => (uint)GpuUniformSlot.QualityTier,
                     "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),

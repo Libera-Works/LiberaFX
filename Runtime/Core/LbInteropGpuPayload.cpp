@@ -331,7 +331,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
         (item->dynamicSpawnRate ? LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE : 0u) |
         (item->constraints ? LIBERA_GPU_PROGRAM_HAS_CONSTRAINTS : 0u) | (item->fieldSource ? LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE : 0u) |
         (item->drawMatrix ? LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX : 0u) | (item->emitterMatrix ? LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX : 0u) |
-        (item->discontinuity ? LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY : 0u) | (item->burstTrigger ? LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER : 0u);
+        (item->discontinuity ? LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY : 0u) | (item->burstTrigger ? LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER : 0u) |
+        (item->eventSpawn ? LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN : 0u);
     std::memcpy(full.nodeId, item->nodeId.data(), 16);
     full.capacity = item->capacity;
     full.customFloatStride = item->customFloatStride;
@@ -343,6 +344,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     full.topologyDrawCount = static_cast<std::uint32_t>(item->topologyDraws.size());
     full.particleFieldCount = static_cast<std::uint32_t>(item->particleFields.size());
     full.pointSetPublishCount = static_cast<std::uint32_t>(item->pointSetPublishes.size());
+    if (item->eventSpawn)
+    {
+        full.eventSpawnSet = item->eventSpawn->set;
+        full.eventSpawnPerEvent = item->eventSpawn->perEvent;
+    }
     if (item->fieldSource)
     {
         full.fieldSourceTagCount = static_cast<std::uint32_t>(item->fieldSource->tags.size());
