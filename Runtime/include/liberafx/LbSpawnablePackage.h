@@ -15,6 +15,8 @@ struct SpawnablePackageCapture final {
     std::uint32_t width = 0;
     std::optional<std::array<std::uint8_t, 16>> sourceContainerId;
     std::array<std::uint8_t, 16> sourceNodeId{};
+    // The source node's output port (#144: a Break Vector lane is its own port); the capture takes `width`
+    // lanes from the start of that port's value.
     std::uint32_t sourceComponent = 0;
 };
 

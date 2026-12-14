@@ -299,8 +299,10 @@ The input node's Binding mode selector changes only that pin. Live pins retain
 their initial capture for startup, then the host applies their LiveInputs
 source mappings through libera_generator_set_live before OnStart and every
 evaluation, after evaluating the enclosing parent. All lanes are applied as
-one validated batch. Read Break sources using SourceComponent, not lane zero;
-ordinary group outputs map to their compiled boundary-node identities.
+one validated batch. A capture's SourceComponent is the source node's output
+port: each Break Vector lane is its own port (#144), so a Break source is read
+at that port, and the capture takes its lanes from the start of the port's
+value. Ordinary group outputs map to their compiled boundary-node identities.
 Life Time and a dispatched Delay capture their duration once, even when driven
 by a Live pin. Live never keeps extending an existing lifetime or timer.
 Live cannot read a naturally completed sibling's final output: choose

@@ -139,8 +139,9 @@ public:
                         double time, std::size_t instructionBudget) noexcept;
     // Last successful update, including the frozen expiry boundary.
     Result lifetime(GeneratorInstanceId id, LifetimeSample& out) noexcept;
+    // port: the node's output port (Instance::valueComponents).
     Result value(GeneratorInstanceId id, const std::uint8_t nodeId[16],
-                 double out[4], std::uint8_t& width) noexcept;
+                 double out[4], std::uint8_t& width, std::uint8_t port = 0) noexcept;
     bool popEvent(GeneratorEvent& out) noexcept;
     bool popSignalEvent(GeneratorSignalEvent& out) noexcept;
     std::size_t pendingEventCount() const noexcept;

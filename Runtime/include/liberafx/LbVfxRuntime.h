@@ -386,8 +386,10 @@ public:
     Result result() const noexcept;
     Result setSignalObserver(SignalObserver observer, void* context) noexcept;
     Result value(const std::uint8_t nodeId[16], double& out) const noexcept;
-    // Values of at most four words (Int32 as its integer value); a matrix reports InvalidValueType.
-    Result valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount) const noexcept;
+    // Values of at most four words (Int32 as its integer value); a matrix reports InvalidValueType. port: the
+    // node's output port (#144: each output of a multi-output node such as Break Vector is its own value).
+    Result valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount,
+                           std::uint8_t port = 0) const noexcept;
     // #144 typed read: output port of a node as raw words (Int32 as bits), vmType an LbVmType id.
     Result valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std::uint8_t& vmType,
                       float out[16], std::uint8_t& wordCount) const noexcept;

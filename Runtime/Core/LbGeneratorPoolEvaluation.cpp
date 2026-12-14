@@ -879,7 +879,7 @@ auto GeneratorPool::setDebugHooks(GeneratorInstanceId id,
 }
 
 auto GeneratorPool::value(GeneratorInstanceId id, const std::uint8_t nodeId[16],
-                          double out[4], std::uint8_t &width) noexcept -> Result
+                          double out[4], std::uint8_t &width, std::uint8_t port) noexcept -> Result
 {
     if (!nodeId || !out)
     {
@@ -891,7 +891,7 @@ auto GeneratorPool::value(GeneratorInstanceId id, const std::uint8_t nodeId[16],
         return Result::Busy;
     }
     auto slot = impl_->find(id);
-    return slot ? slot->instance->valueComponents(nodeId, out, width)
+    return slot ? slot->instance->valueComponents(nodeId, out, width, port)
                 : Result::InvalidHandle;
 }
 

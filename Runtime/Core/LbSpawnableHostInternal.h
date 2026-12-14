@@ -751,27 +751,23 @@ struct SpawnableHost::Impl final {
     return Result::Ok;
   }
 
+  // port: the node's output port. #144 gives every output of a multi-output node (Break Vector lanes) its own
+  // value, so a capture of a Break lane reads that port; a capture's sourceComponent is the port.
   auto readRoot(const std::uint8_t nodeId[16], double out[4],
-                std::uint8_t &width) -> Result {
-    auto handle = ValueHandle{};
-    auto result = rootInstance->bindValue(nodeId, handle);
-    if (result != Result::Ok) {
-      return result;
-    }
-    width = handle.componentCount;
-    return rootInstance->value(handle, out);
+                std::uint8_t &width, std::uint8_t port = 0) -> Result {
+    return rootInstance->valueComponents(nodeId, out, width, port);
   }
 
   auto readChild(TemplateState &state, GeneratorInstanceId instance,
                  const std::uint8_t nodeId[16], double out[4],
-                 std::uint8_t &width) -> Result {
-    return state.pool->value(instance, nodeId, out, width);
+                 std::uint8_t &width, std::uint8_t port = 0) -> Result {
+    return state.pool->value(instance, nodeId, out, width, port);
   }
 
   auto readOwner(std::uint64_t ownerTag,
                  const std::uint8_t *requiredContainer,
                  const std::uint8_t nodeId[16], double out[4],
-                 std::uint8_t &width) -> Result {
+                 std::uint8_t &width, std::uint8_t port = 0) -> Result {
     auto state = static_cast<TemplateState *>(nullptr);
     auto instance = static_cast<InstanceInfo *>(nullptr);
     if (!findScope(ownerTag, state, instance)) {
@@ -781,22 +777,25 @@ struct SpawnableHost::Impl final {
       if (requiredContainer) {
         return Result::InvalidBinary;
       }
-      return readRoot(nodeId, out, width);
+      return readRoot(nodeId, out, width, port);
     }
     if (requiredContainer &&
         !spawnable_host_detail::sameId(requiredContainer,
                                        state->data->containerId.data())) {
       return Result::InvalidBinary;
     }
-    return readChild(*state, instance->id, nodeId, out, width);
+    return readChild(*state, instance->id, nodeId, out, width, port);
+  }
+
+  static auto sourcePort(const SpawnablePackageCapture &binding) -> std::uint8_t {
+    return static_cast<std::uint8_t>(binding.sourceComponent);
   }
 
   auto appendCapture(std::vector<GeneratorCapture> &captures,
                      const SpawnablePackageCapture &binding,
                      const double value[4], std::uint8_t valueWidth) -> Result {
-    if (binding.width < 1 || binding.width > 4 ||
-        binding.sourceComponent > valueWidth ||
-        binding.width > valueWidth - binding.sourceComponent) {
+    // value: the source port binding.sourceComponent, already read (readOwner / readChild with that port).
+    if (binding.width < 1 || binding.width > 4 || binding.width > valueWidth) {
       return Result::InvalidBinary;
     }
     if (captures.size() > 256 - binding.width) {
@@ -806,7 +805,7 @@ struct SpawnableHost::Impl final {
       auto capture = GeneratorCapture{};
       std::memcpy(capture.nodeId, binding.targetNodeId.data(), 16);
       capture.component = static_cast<std::uint8_t>(lane);
-      capture.value = value[binding.sourceComponent + lane];
+      capture.value = value[lane];
       captures.push_back(capture);
     }
     return Result::Ok;
@@ -821,7 +820,8 @@ struct SpawnableHost::Impl final {
                             binding.sourceContainerId
                                 ? binding.sourceContainerId->data()
                                 : nullptr,
-                            binding.sourceNodeId.data(), values.data(), width);
+                            binding.sourceNodeId.data(), values.data(), width,
+                            sourcePort(binding));
     if (result != Result::Ok) {
       return result;
     }

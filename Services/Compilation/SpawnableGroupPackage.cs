@@ -16,6 +16,8 @@ public sealed record SpawnableOutput(string PortId, Guid TemplateNodeId, string 
 public sealed record SpawnableSignalPort(string PortId, Guid TemplateNodeId, Guid ProxyNodeId = default);
 public sealed record SpawnableSignalRoute(Guid SourceContainerId, Guid SourceNodeId, Guid TargetNodeId);
 public sealed record SpawnableLifecycle(Guid? OnStartNodeId, Guid? LifeNodeId, Guid? OwnerDestroyNodeId = null);
+// SourceComponent: the source node's output port (#144: each Break Vector lane is its own port); the capture
+// takes Width lanes from the start of that port's value.
 public sealed record SpawnableRouteCapture(Guid TargetNodeId, int Width, Guid? SourceContainerId,
     Guid SourceNodeId, int SourceComponent);
 public sealed record SpawnableDestroyRoute(Guid SourceContainerId, Guid TargetContainerId,

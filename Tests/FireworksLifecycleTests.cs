@@ -214,17 +214,22 @@ internal static class FireworksLifecycleTests
                 "A sibling spawned by Destroy must also expire in order while the infinite parent remains alive.");
         }
         var rootWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        // #121: Life Time is not usable in the Effect Graph, so MCP refuses to create it there and the history
+        // stays empty; a pasted or hand-edited root Life Time is still rejected by the compiler.
         var createRootLife = LiberaFxMcpTools.CreateNode(new ActiveGraphProvider(rootWorkspace), "LifeTime");
         Dispatcher.UIThread.RunJobs();
-        using var createdRootLife = JsonDocument.Parse(createRootLife.GetAwaiter().GetResult());
-        var rootLifeId = createdRootLife.RootElement.GetProperty("id").GetGuid();
-        var rootLife = rootWorkspace.CreateSnapshot().Nodes.Single(node => node.Id == rootLifeId);
-        Require(rootWorkspace.GetNode(rootLifeId).HasDiagnostics &&
-                rootWorkspace.History.Undo() && !rootWorkspace.Nodes.Any(node => node.Id == rootLifeId) &&
-                rootWorkspace.History.Redo() && rootWorkspace.GetNode(rootLifeId).HasDiagnostics,
-            "Root Life Time must remain visible as an authoring diagnostic through Undo/Redo.");
-        Reject(() => SpawnableGroupPackage.Compile(rootWorkspace.CreateSnapshot()), "root Life Time");
-        rootWorkspace.DeleteNode(rootWorkspace.GetNode(rootLifeId));
+        var rootLifeRefused = false;
+        try { createRootLife.GetAwaiter().GetResult(); }
+        catch (InvalidOperationException error) when (error.Message.Contains("not usable", StringComparison.Ordinal))
+        {
+            rootLifeRefused = true;
+        }
+        Require(rootLifeRefused && rootWorkspace.Nodes.Count == 0 && !rootWorkspace.History.CanUndo,
+            "MCP must refuse a Life Time in the Effect Graph without changing it.");
+        var lifeDefinition = GraphNodeDefinition.Find(new GraphNodeKind("LifeTime"))!;
+        var rootLife = new GraphNodeSnapshot(Guid.NewGuid(), lifeDefinition.Kind, lifeDefinition.Name, 0, 0,
+            lifeDefinition.PortType, lifeDefinition.PortCategory);
+        Reject(() => SpawnableGroupPackage.Compile(rootWorkspace.CreateSnapshot() with { Nodes = [rootLife] }), "root Life Time");
         var rootTime = rootWorkspace.CreateNode(GraphNodeKind.Time);
         var rootNormalized = rootWorkspace.CreateNode(new GraphNodeKind("InstanceNormalizedAge"));
         GraphSnapshot rootGraph;
@@ -1417,8 +1422,9 @@ internal static class FireworksLifecycleTests
         { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(child => child.Kind.Value != "LifeTime").ToArray() } }).ToArray()
     };
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    // #144: VM values are float, so a lane matches to float precision.
     private static void Near(double[] value, double[] expected, string message) =>
-        Require(expected.Select((lane, index) => Math.Abs(value[index] - lane) < 1e-8).All(ok => ok),
+        Require(expected.Select((lane, index) => Math.Abs(value[index] - lane) <= 1e-6 * Math.Max(1, Math.Abs(lane))).All(ok => ok),
             $"{message}: actual=[{string.Join(",", value)}], expected=[{string.Join(",", expected)}]");
     private static void Reject(Action action, string name)
     {

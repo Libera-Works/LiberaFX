@@ -238,13 +238,13 @@ auto Instance::value(const std::uint8_t nodeId[16], double& out) const noexcept 
     return status;
 }
 
-auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount) const noexcept
-    -> Result
+auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount,
+                               std::uint8_t port) const noexcept -> Result
 {
     auto words = std::array<float, 16>{};
     auto type = std::uint8_t{};
     auto count = std::uint8_t{};
-    auto status = valueWords(nodeId, 0, type, words.data(), count);
+    auto status = valueWords(nodeId, port, type, words.data(), count);
     if (status != Result::Ok) return status;
     if (count > 4) return Result::InvalidValueType;
     for (auto lane = 0u; lane < 4; ++lane) out[lane] = lane < count ? wordToDouble(words[lane], type) : 0.0;

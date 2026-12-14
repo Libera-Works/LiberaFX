@@ -68,7 +68,8 @@ auto SpawnableHost::Impl::applyCaptures(
                             binding.sourceContainerId
                                 ? binding.sourceContainerId->data()
                                 : nullptr,
-                            binding.sourceNodeId.data(), values.data(), width);
+                            binding.sourceNodeId.data(), values.data(), width,
+                            sourcePort(binding));
     if (result != Result::Ok) {
       return result;
     }
@@ -649,7 +650,7 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
         auto values = std::array<double, 4>{};
         auto width = std::uint8_t{};
         result = readChild(state, instance.id, binding.sourceNodeId.data(),
-                           values.data(), width);
+                           values.data(), width, sourcePort(binding));
         if (result != Result::Ok) {
           return result;
         }
