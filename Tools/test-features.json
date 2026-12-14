@@ -1556,6 +1556,7 @@
         "Assets/Nodes/PointSetConstrain.json",
         "Gpu/LiberaGpu.Core/GpuConstraints.cs",
         "Gpu/LiberaGpu.Core/GpuConstraintSamples.cs",
+        "Services/Gpu/GpuConstraintLinks.cs",
         "Runtime/Shared/Shaders/GpuConstraint/**",
         "Services/Samples/ParticleSamples.Constraints.cs",
         "Views/Gpu/GpuWorkspaceView.Constraints.cs",

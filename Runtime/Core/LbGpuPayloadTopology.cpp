@@ -82,6 +82,8 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         return reader.fail(where, "invalid ribbon settings");
     if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
     if (entry.has("loop") && !flag("loop", draw.loop)) return reader.fail(where + ".loop", "expected a boolean");
+    if (entry.has("links") && !whole("links", 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");
+
     if (entry.has("texture")) return reader.fail(where + ".texture", "a ribbon takes its texture through its material");
     draw.material = std::string(entry["material"].string());
     if (!entry["material"].isString()) return reader.fail(where + ".material", "expected a material");
@@ -201,7 +203,7 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
         out.push_back(row);
     }
     for (const auto& draw : draws)
-        if (draw.publishOnly && std::none_of(out.begin(), out.end(), [&](const PointSetPublish& row) { return row.topology == static_cast<std::uint32_t>(&draw - draws.data()); }))
+        if (draw.publishOnly && draw.links == 0 && std::none_of(out.begin(), out.end(), [&](const PointSetPublish& row) { return row.topology == static_cast<std::uint32_t>(&draw - draws.data()); }))
             return reader.fail(where, "a publish-only topology draw needs a pointSetPublishes entry");
     return true;
 }

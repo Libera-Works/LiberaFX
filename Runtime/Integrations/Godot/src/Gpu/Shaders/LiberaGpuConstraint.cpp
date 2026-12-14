@@ -356,8 +356,8 @@ R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Position
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints. Tension (when the program has it): the largest
-// |length / rest - 1| over the particle's live links after the step, 0 without one.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -366,9 +366,9 @@ void FinishMain(uvec3 id)
     if (i >= capacity) return;
     LiberaConstraintParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, pc.TensionOffset, asuint(0.0));
-    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;
@@ -879,8 +879,8 @@ R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Position
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints. Tension (when the program has it): the largest
-// |length / rest - 1| over the particle's live links after the step, 0 without one.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -889,9 +889,9 @@ void FinishMain(uvec3 id)
     if (i >= capacity) return;
     LiberaConstraintParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, pc.TensionOffset, asuint(0.0));
-    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;
@@ -1402,8 +1402,8 @@ R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Position
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints. Tension (when the program has it): the largest
-// |length / rest - 1| over the particle's live links after the step, 0 without one.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -1412,9 +1412,9 @@ void FinishMain(uvec3 id)
     if (i >= capacity) return;
     LiberaConstraintParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, pc.TensionOffset, asuint(0.0));
-    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;
@@ -1925,8 +1925,8 @@ R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Position
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints. Tension (when the program has it): the largest
-// |length / rest - 1| over the particle's live links after the step, 0 without one.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -1935,9 +1935,9 @@ void FinishMain(uvec3 id)
     if (i >= capacity) return;
     LiberaConstraintParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, pc.TensionOffset, asuint(0.0));
-    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;
@@ -2448,8 +2448,8 @@ R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Position
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints. Tension (when the program has it): the largest
-// |length / rest - 1| over the particle's live links after the step, 0 without one.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -2458,9 +2458,9 @@ void FinishMain(uvec3 id)
     if (i >= capacity) return;
     LiberaConstraintParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, pc.TensionOffset, asuint(0.0));
-    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;
@@ -2971,8 +2971,8 @@ R"LFX(    vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Position
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints. Tension (when the program has it): the largest
-// |length / rest - 1| over the particle's live links after the step, 0 without one.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -2981,9 +2981,9 @@ void FinishMain(uvec3 id)
     if (i >= capacity) return;
     LiberaConstraintParticle p = _Particles[i];
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
     if (tension) LiberaConstraintStoreWord(i, pc.TensionOffset, asuint(0.0));
-    if (passIndex == 0u || !LiberaConstraintSolving()) return;
     vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
     if (!(startRow.w > 0.5)) return;
     uint last = (passIndex - 1u) & 1u;

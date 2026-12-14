@@ -94,19 +94,23 @@ public sealed class GpuParticleMcpTools
         },
         constraints = new
         {
-            summary = "Constraints (#108 stage 1): an XPBD distance solver that runs after Update and before rendering. Particles are linked by spawn order " +
-                "(Chain: k-1/k+1 inside strands of `strand`; Grid: k-1/k+1 inside rows of `width` and k-width/k+width), so spawn them in order (e.g. one burst). " +
-                "Each link takes its rest length in the first step both ends are alive (after that step's Update).",
-            settings = new GpuConstraintSettings(),
-            patterns = Enum.GetNames<GpuConstraintPattern>(),
+            summary = "Constraints (#108, #193): an XPBD distance solver that runs after Update and before rendering. Its links come from Topology: " +
+                "stretchTopology (required) and bendTopology (optional) name ◆ topologies in this GPU particle's Topology Graph whose Source is this particle " +
+                "(Chain, Spatial, Shortest Path, Propagation or Custom Topology; not Trail or Radial; a Merge builds each branch, at most 8 topologies per system with Ribbon renderers and Topology Points). " +
+                "The topology built at the end of a step links the next step (the same one-step delay as CPU particles). A link keeps its rest length while the topology gives it, " +
+                "takes it in the first step both ends are alive (after that step's Update), is forgotten when the topology drops it, and stays broken while both ends live.",
+            settings = new GpuConstraintSettings { StretchTopology = GpuConstraintSamples.Links },
             pins = $"Declare and write {GpuConstraints.InvMassAttribute} (Float) in Spawn: 0 (or negative / non-finite) = pinned, 1 = free (default; the constraints action declares it). Scale forces by it to keep pins still. " +
                 "Only particles with a live link are solved and damped; unlinked or fully broken ones keep their Update position and velocity, as on CPU.",
-            bend = "bend links particles two apart (k±2, and k±2·width on Grid) with bendCompliance.",
+            attributes = $"Optional Float attributes: {GpuConstraints.RestScaleAttribute} (read; a link's rest length × the mean of its ends' RestScale) and " +
+                $"{GpuConstraints.TensionAttribute} (written after each step: the largest |length / rest - 1| over the particle's live links, 0 without one).",
+            bend = "bendTopology links with bendCompliance (e.g. a Custom Topology joining particles two apart); a pair in both topologies is a Stretch link.",
+            collidePlane = "collidePlane true keeps linked particles on the positive side of the plane dot(planeNormal, x) >= planeOffset (normal normalised, offset in metres), projected in every iteration.",
             breaking = "breakStretch 0 never breaks; > 1 breaks a link for good when its length exceeds rest × breakStretch.",
             velocity = "After the solve every bound particle gets velocity = (position - position before Update) / dt × (1 - damping).",
-            limits = "iterations 1-32, substeps 1-8, strand/width 2-1000000, compliance and bendCompliance >= 0, damping 0-1. Attributes starting with __Constraint are reserved.",
-            cost = "particles × links (2-4, up to 8 with bend) × iterations × substeps per step; gpu_compile metadata.constraints carries the lowered offsets.",
-            engines = "Unreal, Godot and Unity run it with the GpuConstraint shader module (Godot and Unity unverified on hardware)."
+            limits = "iterations 1-32, substeps 1-8, compliance and bendCompliance >= 0, damping 0-1, at most 8 links per particle (more are dropped, the lowest partner ids kept). Attributes starting with __Constraint are reserved.",
+            cost = "particles × 8 links × iterations × substeps per step plus the link topologies' builds; gpu_compile metadata.constraints carries the lowered offsets.",
+            engines = "Unreal, Godot and Unity run it with the GpuConstraint shader module (Begin, Solve, Finish, then Reset / Gather / Link over the link topologies)."
         },
         fields = new
         {

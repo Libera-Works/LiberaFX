@@ -8,14 +8,15 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
 using LiberaGpu.Core;
 
 namespace LiberaFx.Tests;
 
-// Constraint System on GPU particles (#108 stage 1, docs/design/constraints.md): the editor service edits the
-// Constraints section, the package carries the solver metadata, and the engine fixtures. Numeric checks of the
+// Constraint System on GPU particles (#108, #193 stage C, docs/design/constraints.md): the editor service edits the
+// Constraints section, the package carries the solver metadata and the link topology draws, and the engine fixtures. Numeric checks of the
 // solver live in Gpu/LiberaGpu.Core.Tests (ConstraintTests, a managed twin of the GpuConstraint kernels).
 public static class GpuConstraintTests
 {
@@ -32,13 +33,13 @@ public static class GpuConstraintTests
         var edited = GpuParticleEditorService.Apply(graph, node.Id, [new GpuEdit
         {
             Action = "constraints",
-            Constraints = new GpuConstraintSettings { Pattern = GpuConstraintPattern.Grid, Width = 8, Bend = true }
+            Constraints = new GpuConstraintSettings { StretchTopology = "Links", BendTopology = "Bend links", CollidePlane = true }
         }], requireValid: true);
-        Require(edited.Program.Constraints is { Pattern: GpuConstraintPattern.Grid, Width: 8, Bend: true } &&
+        Require(edited.Program.Constraints is { StretchTopology: "Links", BendTopology: "Bend links", CollidePlane: true } &&
             GpuParticleEditorService.ReadState(graph.GetNode(node.Id)).Program.Constraints is not null, "The constraints edit sets the section.");
         try
         {
-            GpuParticleEditorService.Apply(graph, node.Id, [new GpuEdit { Action = "constraints", Constraints = new GpuConstraintSettings { Iterations = 99 } }],
+            GpuParticleEditorService.Apply(graph, node.Id, [new GpuEdit { Action = "constraints", Constraints = new GpuConstraintSettings { StretchTopology = "Links", Iterations = 99 } }],
                 requireValid: true);
             throw new InvalidOperationException("Invalid constraint settings must be rejected.");
         }
@@ -49,18 +50,28 @@ public static class GpuConstraintTests
 
         VerifyCard();
 
-        // The package delivers the solver metadata with the custom word offsets.
-        foreach (var (name, program) in Samples())
+        // The package delivers the solver metadata with the custom word offsets, and a link topology draw per branch of
+        // the picked topologies (the cloth's Custom Topologies merge two branches each).
+        foreach (var (name, program, topologies) in Samples())
         {
-            var package = SpawnableGroupPackage.Compile(Graph(program, Guid.NewGuid()));
+            var package = SpawnableGroupPackage.Compile(Graph(program, Guid.NewGuid(), topologies));
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
-            var metadata = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("metadata");
+            var delivery = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
+            var metadata = delivery.GetProperty("metadata");
             var constraints = metadata.GetProperty("constraints");
             var stride = metadata.GetProperty("customFloatStride").GetInt32();
             Require(constraints.GetProperty("iterations").GetInt32() == program.Constraints!.Iterations &&
-                constraints.GetProperty("restOffset").GetInt32() + 8 <= stride && constraints.GetProperty("prevOffset").GetInt32() + 3 <= stride,
+                constraints.GetProperty("restOffset").GetInt32() + 8 <= stride && constraints.GetProperty("prevOffset").GetInt32() + 3 <= stride &&
+                constraints.GetProperty("linkOffset").GetInt32() + 8 <= stride,
                 $"The {name} package carries the constraint metadata inside the custom stride.");
+            var draws = delivery.GetProperty("topologyDraws").EnumerateArray().ToArray();
+            var stretch = draws.Count(draw => draw.TryGetProperty("links", out var links) && links.GetInt32() == 1);
+            var bend = draws.Count(draw => draw.TryGetProperty("links", out var links) && links.GetInt32() == 2);
+            var expected = topologies.Any(topology => topology.Reach != 0) ? (2, program.Constraints.BendTopology.Length > 0 ? 2 : 0) : (1, 0);
+            Require((stretch, bend) == expected && draws.All(draw => draw.GetProperty("publishOnly").GetBoolean()),
+                $"The {name} package builds its link topologies as publish-only link draws ({stretch} Stretch, {bend} Bend).");
         }
+        RejectsWrongTopologies();
         Console.WriteLine("GPU constraint checks passed.");
     }
 
@@ -108,18 +119,43 @@ public static class GpuConstraintTests
         }
     }
 
-    private static IEnumerable<(string Name, GpuProgram Program)> Samples() =>
+    // A picked name that is not a topology, a topology of another particle, or a Trail is rejected with a message.
+    private static void RejectsWrongTopologies()
+    {
+        void Rejects(GpuProgram program, IReadOnlyList<(string Name, int Reach)> topologies, string expected)
+        {
+            try
+            {
+                SpawnableGroupPackage.Compile(Graph(program, Guid.NewGuid(), topologies));
+            }
+            catch (Exception error) when (error.Message.Contains(expected, StringComparison.Ordinal))
+            {
+                return;
+            }
+            throw new InvalidOperationException($"A GPU Constraint Solver with wrong links must be rejected ({expected}).");
+        }
+        var rope = GpuConstraintSamples.CreateRope();
+        Rejects(rope, [("Other", 0)], "there is no topology ◆ Links");
+        Rejects(rope with { Constraints = rope.Constraints! with { BendTopology = "Missing" } }, Chain, "there is no topology ◆ Missing");
+    }
+
+    private static readonly (string Name, int Reach)[] Chain = [(GpuConstraintSamples.Links, 0)];
+
+    // The fixtures' Topology Graphs: a Chain that breaks past ChainBreak (rope, break, rules), or the cloth's Custom
+    // Topologies (Links: 1 along the row and down; Bend links: 2).
+    private static IEnumerable<(string Name, GpuProgram Program, (string Name, int Reach)[] Topologies)> Samples() =>
     [
-        ("gpu-constraint-rope", GpuConstraintSamples.CreateRope()),
-        ("gpu-constraint-cloth", GpuConstraintSamples.CreateCloth()),
-        ("gpu-constraint-break", GpuConstraintSamples.CreateBreak()),
-        ("gpu-constraint-rules", GpuConstraintSamples.CreateRules())
+        ("gpu-constraint-rope", GpuConstraintSamples.CreateRope(), Chain),
+        ("gpu-constraint-cloth", GpuConstraintSamples.CreateCloth(), [(GpuConstraintSamples.Links, 1), (GpuConstraintSamples.BendLinks, 2)]),
+        ("gpu-constraint-break", GpuConstraintSamples.CreateBreak(), Chain),
+        ("gpu-constraint-rules", GpuConstraintSamples.CreateRules(), Chain)
     ];
 
     /// <summary>
-    /// Engine fixtures: <c>gpu-constraint-rope</c> (4 strands of 8, first of each pinned, gravity), <c>-cloth</c>
-    /// (8 x 8 Grid with bend, top row pinned) and <c>-break</c> (4 pairs, the pushed end breaks free in step 2) and <c>-rules</c> (a rope with 4 substeps
-    /// and a lone particle without links whose Update velocity the solver must not touch), each
+    /// Engine fixtures: <c>gpu-constraint-rope</c> (4 strands of 8, first of each pinned, gravity; a Chain broken
+    /// between strands), <c>-cloth</c> (8 x 8 Custom Topology grid with bend, top row pinned), <c>-break</c> (4 pairs:
+    /// linked from step 2, the pushed end breaks free in step 3) and <c>-rules</c> (a rope with 4 substeps and a lone
+    /// particle without links whose Update velocity the solver must not touch), each
     /// with <c>.node.txt</c> (the GPU Particle node id). Libera.Runtime.GpuConstraints (UE),
     /// gpu_constraint_smoke.gd (Godot) and LiberaGpuConstraintVerification (Unity) step them at 1/60 s and read back.
     /// </summary>
@@ -128,17 +164,17 @@ public static class GpuConstraintTests
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use an absolute new fixture directory.");
         Directory.CreateDirectory(directory);
-        foreach (var (name, program) in Samples())
+        foreach (var (name, program, topologies) in Samples())
         {
             var id = Guid.NewGuid();
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(program, id))));
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(program, id, topologies))));
             File.WriteAllText(Path.Combine(directory, name + ".node.txt"), id.ToString("D"));
         }
         Console.WriteLine("GPU constraint fixtures written to " + directory);
     }
 
-    private static GraphNodeSnapshot Node(GpuProgram program, Guid id)
+    private static GraphNodeSnapshot Node(GpuProgram program, Guid id, IReadOnlyList<(string Name, int Reach)> topologies)
     {
         var state = new GpuEditorState();
         state = state with
@@ -148,10 +184,13 @@ public static class GpuConstraintTests
         };
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var burst = program.InitialBurst ?? 0;
-        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuConstraints", 0, 0, definition.PortType, definition.PortCategory,
+        var width = (int)Math.Round(Math.Sqrt(program.Capacity));
+        return ParticleSamples.WithLinkTopologies(RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuConstraints", 0, 0,
+            definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
-            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, burst)], [])));
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, burst)], []))), topologies, GpuConstraintSamples.ChainBreak, width);
     }
 
-    private static GraphSnapshot Graph(GpuProgram program, Guid id) => new([Node(program, id)], []) { AutoDestroyWhenIdle = false };
+    private static GraphSnapshot Graph(GpuProgram program, Guid id, IReadOnlyList<(string Name, int Reach)> topologies) =>
+        new([Node(program, id, topologies)], []) { AutoDestroyWhenIdle = false };
 }

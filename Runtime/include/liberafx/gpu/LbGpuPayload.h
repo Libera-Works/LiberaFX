@@ -97,15 +97,17 @@ struct Resource final {
     std::optional<FieldContract> field; // Field2D
 };
 
-// metadata.constraints (#108): the constraint solver's settings; offsets lie inside the custom float stride.
+// metadata.constraints (#108, #193): the constraint solver's settings; offsets lie inside the custom float stride
+// (restScaleOffset and tensionOffset are kLbNoConstraintOffset when the program has no RestScale or Tension). Its links
+// come from the program's link topology draws (TopologyDraw::links).
+inline constexpr std::uint32_t kLbNoConstraintOffset = 0xffffffffu;
 struct Constraints final {
-    std::uint32_t pattern = 0; // 0 Chain, 1 Grid
-    std::uint32_t strand = 16, width = 16;
-    bool bend = false;
     std::uint32_t iterations = 8, substeps = 1;
     float compliance = 0, bendCompliance = 0.001f, damping = 0.01f, breakStretch = 0;
-    std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0;
-    std::uint32_t scratchFloat4PerParticle = 5;
+    std::array<float, 4> plane{}; // unit normal xyz, offset (metres) w; all zero without a Collide Plane
+    std::uint32_t idOffset = 0, prevOffset = 0, linkOffset = 0, restOffset = 0, invMassOffset = 0;
+    std::uint32_t restScaleOffset = kLbNoConstraintOffset, tensionOffset = kLbNoConstraintOffset;
+    std::uint32_t scratchFloat4PerParticle = 5, linkWordsPerParticle = 9;
 };
 
 // A Render-stage LGPK packet (stage 2) with its output row. slots are the offsets of the outputs the consumer needs,
@@ -189,6 +191,8 @@ struct TopologyDraw final {
     bool cameraFacing = true, crossRibbon = false, additive = false;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     bool publishOnly = false;
+    // #193: a Constraint Solver's link topology (publish-only, never drawn): 0 none, 1 Stretch links, 2 Bend links.
+    std::uint32_t links = 0;
     // #186 Loop: every strip of three or more points is closed (one more segment, last -> first; GpuTopology's Build
     // marks the strip closed in its points and adds a seam point).
     bool loop = false;

@@ -114,6 +114,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// <summary>#140: built only for GPU Topology Points (a pointSetPublishes entry names it); never drawn.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PublishOnly { get; init; }
+    /// <summary>#193: a Constraint Solver link topology (publish-only, no Point Set entry): 1 Stretch links, 2 Bend links.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Links { get; init; }
     /// <summary>#186 Loop: every strip of 3 or more points is drawn closed (its last point joins its first).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Loop { get; init; }
@@ -470,6 +473,7 @@ public static class GpuProgramDeliveryService
                 if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
                 ownedBytes += GpuParticleFieldBinding.OwnedBytes(item.Node);
                 ownedBytes += GpuPointSetSources.OwnedBytes(item.Node, compiled.Capacity);
+                ownedBytes += GpuConstraintLinks.OwnedBytes(item.Node, compiled.Capacity);
             }
         }
         if (ownedBytes > 256UL * 1024 * 1024)
@@ -557,6 +561,8 @@ public static class GpuProgramDeliveryService
             }
             if (GpuParticleFieldBinding.Resolve(node, delivery.Metadata.CustomAttributes) is { Count: > 0 } particleFields)
                 delivery = delivery with { ParticleFields = particleFields };
+            if (GpuConstraintLinks.Deliver(node, delivery.TopologyDraws) is { } linkDraws)
+                delivery = delivery with { TopologyDraws = linkDraws };
             if (GpuPointSetSources.Deliver(node, delivery.TopologyDraws, compiled.Capacity) is { } published)
             {
                 delivery = delivery with { TopologyDraws = published.Draws, PointSetPublishes = published.Publishes };
@@ -604,7 +610,7 @@ public static class GpuProgramDeliveryService
 
     // History (trail: 3 float4 per point; neighbour rules: 18 float4 per slot), meta, points (3 float4
     // each), segments and counters (neighbour rules: 16 + one per slot). The engines allocate the same.
-    private static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
+    internal static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
     {
         if (route.GpuProgram is { } custom)
         {

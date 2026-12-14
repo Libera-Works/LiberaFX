@@ -319,9 +319,10 @@ void rules()
         rejects(withPrograms(padded, padded + "===="), "Base64");
     }
     // Constraints: solver words inside the custom attributes (the stride is 0 here).
-    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"pattern":0,"strand":4,"width":2,"bend":false,)"
-        R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"idOffset":0,)"
-        R"("prevOffset":0,"restOffset":0,"invMassOffset":0,"scratchFloat4PerParticle":5}})"), "solver words");
+    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"stretchTopology":"Links","bendTopology":"",)"
+        R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
+        R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
+        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9}})"), "solver words");
     // The Emitter Position binding is gone (the Emitter Matrix replaced it): any entry rejects the scope.
     rejects(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[{"nodeId":")" + program1 + R"(","sourceNodeId":")" +
         row1 + R"("}],"gpuBurstTriggers")"), "Emitter Position");

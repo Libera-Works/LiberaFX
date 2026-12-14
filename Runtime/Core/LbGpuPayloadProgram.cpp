@@ -134,18 +134,61 @@ auto constraints(Reader& reader, const json::Value& metadata, const std::string&
     };
     const auto stride = static_cast<double>(customStride);
     constexpr auto maxFloat = static_cast<double>(std::numeric_limits<float>::max());
-    if (!whole("pattern", 0, 1, c.pattern) || !whole("strand", 2, 1000000, c.strand) || !whole("width", 2, 1000000, c.width) ||
-        !values["bend"].isBool() || !whole("iterations", 1, 32, c.iterations) || !whole("substeps", 1, 8, c.substeps) ||
+    const auto optional = [&](const char* name, std::uint32_t& value) {
+        const auto& item = values[name];
+        if (item.isNumber() && item.number() == -1) {
+            value = kLbNoConstraintOffset;
+            return true;
+        }
+        return whole(name, 0, stride - 1, value);
+    };
+    const auto& plane = values["plane"];
+    auto planeOk = plane.isArray() && plane.size() == 4;
+    for (auto lane = 0u; planeOk && lane < 4; ++lane) {
+        auto number = 0.0;
+        planeOk = reader.finite(plane.at(lane), number) && std::abs(number) <= maxFloat;
+        if (planeOk) c.plane[lane] = static_cast<float>(number);
+    }
+    // The normal is unit length (the editor normalises it) or zero (no Collide Plane, offset 0 too).
+    const auto length = std::sqrt(c.plane[0] * c.plane[0] + c.plane[1] * c.plane[1] + c.plane[2] * c.plane[2]);
+    planeOk = planeOk && (length == 0 ? c.plane[3] == 0 : std::abs(length - 1) < 1e-4f);
+    if (!values["stretchTopology"].isString() || !values["bendTopology"].isString() || !planeOk ||
+        !whole("iterations", 1, 32, c.iterations) || !whole("substeps", 1, 8, c.substeps) ||
         !real("compliance", 0, maxFloat, c.compliance) || !real("bendCompliance", 0, maxFloat, c.bendCompliance) ||
         !real("damping", 0, 1, c.damping) || !real("breakStretch", 0, maxFloat, c.breakStretch) ||
         (c.breakStretch != 0 && c.breakStretch <= 1) || !whole("idOffset", 0, stride - 1, c.idOffset) ||
-        !whole("prevOffset", 0, stride - 3, c.prevOffset) || !whole("restOffset", 0, stride - 8, c.restOffset) ||
-        !whole("invMassOffset", 0, stride - 1, c.invMassOffset) ||
-        !whole("scratchFloat4PerParticle", 5, 5, c.scratchFloat4PerParticle))
-        return reader.fail(where, "Chain/Grid sizes 2-1000000, 1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or "
-            "above 1, and solver words inside the custom attributes");
-    c.bend = values["bend"].boolean();
+        !whole("prevOffset", 0, stride - 3, c.prevOffset) || !whole("linkOffset", 0, stride - 8, c.linkOffset) ||
+        !whole("restOffset", 0, stride - 8, c.restOffset) || !whole("invMassOffset", 0, stride - 1, c.invMassOffset) ||
+        !optional("restScaleOffset", c.restScaleOffset) || !optional("tensionOffset", c.tensionOffset) ||
+        !whole("scratchFloat4PerParticle", 5, 5, c.scratchFloat4PerParticle) ||
+        !whole("linkWordsPerParticle", 9, 9, c.linkWordsPerParticle))
+        return reader.fail(where, "link topology names, 1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or above 1, a unit "
+            "plane normal (or none), and solver words inside the custom attributes");
     out = c;
+    return true;
+}
+
+// #193: a program with a Constraint Solver has Stretch link topologies (and Bend ones when it names a Bend topology);
+// link topologies belong to a program with constraints only, and none of them is also a Point Set publish.
+auto constraintLinks(Reader& reader, const std::string& where, const Program& program) -> bool
+{
+    auto stretch = false, bend = false;
+    for (const auto& draw : program.topologyDraws)
+    {
+        stretch = stretch || draw.links == 1;
+        bend = bend || draw.links == 2;
+        // Built only for the solver: never drawn, no Filter and no Loop (links are the rule's pairs, recorded before
+        // the Filter cuts strips); Trail and Radial join no pairs.
+        if (draw.links != 0 && (!draw.publishOnly || draw.loop || draw.filterLength != 0 || draw.rule == TopologyRule::Trail ||
+                draw.rule == TopologyRule::Radial))
+            return reader.fail(where + ".topologyDraws", "a link topology is publish-only, without Loop or Filter, and not a Trail or Radial");
+    }
+    if (!program.constraints) return stretch || bend ? reader.fail(where + ".topologyDraws", "link topologies need constraints") : true;
+    if (!stretch) return reader.fail(where + ".topologyDraws", "the constraint solver needs a Stretch link topology");
+    for (const auto& publish : program.pointSetPublishes)
+        if (publish.topology != kLbNoTopologyDraw && program.topologyDraws[publish.topology].links != 0)
+            return reader.fail(where + ".pointSetPublishes", "a link topology is not a Point Set");
+    (void)bend; // Bend links are optional
     return true;
 }
 
@@ -547,7 +590,7 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         fieldSource(reader, delivery, where + ".fieldSource", out.fieldSource) &&
         particleFields(reader, delivery, where + ".particleFields", out.customFloatStride, out.particleFields) &&
         pointSetPublishes(reader, delivery, where + ".pointSetPublishes", out.capacity, out.topologyDraws, out.pointSetPublishes) &&
-        recordsEvents(reader, where, out);
+        constraintLinks(reader, where, out) && recordsEvents(reader, where, out);
 }
 
 } // namespace liberafx::gpu_payload::detail

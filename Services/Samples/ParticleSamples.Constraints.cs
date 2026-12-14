@@ -158,23 +158,46 @@ public static partial class ParticleSamples
     private static GraphSnapshot WithConstraintTopologies(GraphSnapshot graph, Guid particleId, bool rope)
     {
         var particle = graph.Nodes.Single(node => node.Id == particleId);
+        var withTopology = WithLinkTopologies(particle, rope ? [(RopeLinks, 0)] : [(ClothLinks, 1), (ClothBend, 2)], 0, ClothWidth);
+        var child = withTopology.ChildGraph!;
+        var nodes = child.Nodes.ToList();
+        if (rope)
+        {
+            var flow = new Builder();
+            flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RopeLinks),
+                ("width", "float", .025d));
+            nodes.Add(flow.Graph.Nodes.Single() with { X = 720, Y = 600 });
+        }
+        var updated = withTopology with { ChildGraph = Builder.WithRendererInputs(child with { Nodes = nodes }) };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };
+    }
+
+    /// <summary>
+    /// #193: gives a CPU or GPU particle node a Topology Graph with link topologies: reach 0 = a Chain (segments longer
+    /// than <paramref name="maxSegment"/> break it; 0 never), reach 1 or 2 = Custom Topologies joining the particle
+    /// <c>reach</c> along a row of <paramref name="width"/> and <c>reach</c> rows down (spawn index order), merged.
+    /// </summary>
+    public static GraphNodeSnapshot WithLinkTopologies(GraphNodeSnapshot particle, IReadOnlyList<(string Name, int Reach)> topologies,
+        double maxSegment, int width)
+    {
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var rules = new Builder();
         var roots = new List<Guid>();
-        if (rope)
+        foreach (var (name, reach) in topologies)
         {
-            var chain = rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
-            var output = rules.Add(TopologyLayer.OutputKind.Value, RopeLinks, (TopologyLayer.OutputParameter, "string", RopeLinks));
-            rules.Wire(chain, output, TopologyLayer.DrawPort);
-            roots.Add(chain);
-        }
-        else
-        {
-            foreach (var (name, reach) in new[] { (ClothLinks, 1), (ClothBend, 2) })
+            if (reach == 0)
             {
-                var row = rules.AddChild(TopologyLayer.CustomKind.Value, $"{reach} along the row", ClothRule(reach, false));
-                var column = rules.AddChild(TopologyLayer.CustomKind.Value, $"{reach} down the column", ClothRule(reach, true));
+                var chain = maxSegment > 0 ? rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order", ("maxSegment", "float", maxSegment))
+                    : rules.Add(TopologyLayer.ChainKind.Value, "Join in birth order");
+                var output = rules.Add(TopologyLayer.OutputKind.Value, name, (TopologyLayer.OutputParameter, "string", name));
+                rules.Wire(chain, output, TopologyLayer.DrawPort);
+                roots.Add(chain);
+            }
+            else
+            {
+                var row = rules.AddChild(TopologyLayer.CustomKind.Value, $"{reach} along the row", ClothRule(reach, false, width));
+                var column = rules.AddChild(TopologyLayer.CustomKind.Value, $"{reach} down the column", ClothRule(reach, true, width));
                 var merge = rules.Add("TopologyMerge", name + " (both)");
                 var output = rules.Add(TopologyLayer.OutputKind.Value, name, (TopologyLayer.OutputParameter, "string", name));
                 rules.Wire(row, merge, "a");
@@ -187,22 +210,14 @@ public static partial class ParticleSamples
         var ruleGraph = rules.Graph;
         var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [.. roots.Select(target => new GraphConnectionSnapshot(source.Id, target, TopologyLayer.DrawPort)), .. ruleGraph.Connections]);
+        var built = container with { ChildGraph = topologyGraph };
         var child = withTopology.ChildGraph!;
-        var nodes = child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topologyGraph } : node).ToList();
-        if (rope)
-        {
-            var flow = new Builder();
-            flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", RopeLinks),
-                ("width", "float", .025d));
-            nodes.Add(flow.Graph.Nodes.Single() with { X = 720, Y = 600 });
-        }
-        var updated = withTopology with { ChildGraph = Builder.WithRendererInputs(child with { Nodes = nodes }) };
-        return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };
+        return withTopology with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == built.Id ? built : node).ToArray() } };
     }
 
     // A Custom Topology rule: Link To = the particle `reach` further along the row (-1 past the row's end), or `reach`
     // rows down (past the last row the index is out of range, so it links nothing).
-    private static GraphSnapshot ClothRule(int reach, bool down)
+    private static GraphSnapshot ClothRule(int reach, bool down, int width)
     {
         var rule = new Builder();
         var point = rule.Add("TopologyPoint", "This particle");
@@ -210,7 +225,7 @@ public static partial class ParticleSamples
             GraphNodeDefinition.Find(TopologyLayer.CustomKind)!.TypeId.ToString("D")));
         if (down)
         {
-            var below = rule.Add("Add", $"Index + {reach} × width", ("b", "float", (double)(reach * ClothWidth)));
+            var below = rule.Add("Add", $"Index + {reach} × width", ("b", "float", (double)(reach * width)));
             rule.Wire(point, below, "a", "index");
             rule.Wire(below, output, "linkTo");
         }
@@ -218,9 +233,9 @@ public static partial class ParticleSamples
         {
             // left = width − reach − column: 1 or more while the partner is in the row. Link To = min(max(left, 0), 1)
             // × (index + reach + 1) − 1, which is index + reach inside the row and −1 past its end.
-            var column = rule.Add("Modulo", "Column", ("b", "float", (double)ClothWidth));
+            var column = rule.Add("Modulo", "Column", ("b", "float", (double)width));
             rule.Wire(point, column, "a", "index");
-            var left = rule.Add("Subtract", "Room left in the row", ("a", "float", (double)(ClothWidth - reach)));
+            var left = rule.Add("Subtract", "Room left in the row", ("a", "float", (double)(width - reach)));
             rule.Wire(column, left, "b", "value");
             var floor = rule.Add("Max", "At least 0", ("b", "float", 0d));
             rule.Wire(left, floor, "a");

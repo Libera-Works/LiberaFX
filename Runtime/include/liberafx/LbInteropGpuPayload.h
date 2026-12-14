@@ -73,7 +73,11 @@ enum {
     LIBERA_GPU_TOPOLOGY_HAS_BOUNDS = 1u << 8,
     LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY = 1u << 9, /* #140: built for GPU Topology Points, never drawn */
     LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL = 1u << 10, /* #181: proceduralMaterial is set */
-    LIBERA_GPU_TOPOLOGY_LOOP = 1u << 11 /* #186: the renderer's Loop: Build closes every strip of 3+ points */
+    LIBERA_GPU_TOPOLOGY_LOOP = 1u << 11, /* #186: the renderer's Loop: Build closes every strip of 3+ points */
+    /* #193: a Constraint Solver link topology (publish-only): build it with the identify bit (GpuTopology Rule bit 15,
+       GpuTopologyCustom Layout.w bit 1) and Gather its segments into the solver's Links buffer; LINKS_BEND: Bend links */
+    LIBERA_GPU_TOPOLOGY_LINKS = 1u << 12,
+    LIBERA_GPU_TOPOLOGY_LINKS_BEND = 1u << 13
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,
@@ -144,11 +148,16 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint32_t pointSetPublishCount, reserved1; /* #140 */
 } LiberaGpuProgramInfo;
 
+/* #193: links come from the program's link topologies (LIBERA_GPU_TOPOLOGY_LINKS); restScaleOffset and tensionOffset
+   are 0xffffffff when the program has no RestScale or Tension attribute. plane: unit normal xyz and offset (metres) w,
+   all zero without a Collide Plane. linkWordsPerParticle: the Links buffer holds 4 header words, then this many a slot. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuConstraints {
     uint32_t structSize;
-    uint32_t pattern, strand, width, bend, iterations, substeps;
+    uint32_t iterations, substeps;
     float compliance, bendCompliance, damping, breakStretch;
-    uint32_t idOffset, prevOffset, restOffset, invMassOffset, scratchFloat4PerParticle;
+    float plane[4];
+    uint32_t idOffset, prevOffset, linkOffset, restOffset, invMassOffset, restScaleOffset, tensionOffset;
+    uint32_t scratchFloat4PerParticle, linkWordsPerParticle;
 } LiberaGpuConstraints;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {

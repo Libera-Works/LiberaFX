@@ -9,8 +9,9 @@ using LiberaFx.ViewModels.Panels;
 
 namespace LiberaFx.Views.Gpu;
 
-// The GPU particle's Constraints card (#108, docs/design/constraints.md), shown in the Flow after Update: the
-// solver that keeps distances between particles linked by spawn order (Chain or Grid), with pins from InvMass.
+// The GPU particle's Constraints card (#108, #193, docs/design/constraints.md), shown in the Flow after Update: the
+// solver that keeps distances between particles linked by ◆ topologies of this particle (Stretch, optional Bend), with
+// pins from InvMass and an optional Collide Plane.
 // Every field commits one undoable "constraints" edit; invalid values come back as diagnostics in the status line.
 public partial class GpuWorkspaceView
 {
@@ -42,13 +43,11 @@ public partial class GpuWorkspaceView
         }
         else
         {
-            var patternLabel = text.Get(settings.Pattern == GpuConstraintPattern.Chain ? "Gpu.Constraints.Chain" : "Gpu.Constraints.Grid");
-            var sizeLabel = settings.Pattern == GpuConstraintPattern.Chain
-                ? $"{text.Get("Gpu.Constraints.Strand")}: {settings.Strand}"
-                : $"{text.Get("Gpu.Constraints.Width")}: {settings.Width}";
+            var links = settings.StretchTopology.Trim().Length == 0 ? text.Get("Gpu.Constraints.NoLinks") : $"◆ {settings.StretchTopology.Trim()}";
+            if (settings.BendTopology.Trim().Length > 0) links += $" + ◆ {settings.BendTopology.Trim()}";
             panel.Children.Add(new TextBlock
             {
-                Text = $"{patternLabel} · {sizeLabel} · {text.Get("Gpu.Constraints.Iterations")}: {settings.Iterations} · {text.Get("Gpu.Constraints.Substeps")}: {settings.Substeps}",
+                Text = $"{links} · {text.Get("Gpu.Constraints.Iterations")}: {settings.Iterations} · {text.Get("Gpu.Constraints.Substeps")}: {settings.Substeps}",
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 640
             });
@@ -146,33 +145,40 @@ public partial class GpuWorkspaceView
             box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Apply(); e.Handled = true; } };
             return box;
         }
-        var pattern = new ComboBox
+        TextBox Name(string name, string value, Func<string, GpuConstraintSettings> apply)
         {
-            Name = "ConstraintsPattern",
-            ItemsSource = new[] { text.Get("Gpu.Constraints.Chain"), text.Get("Gpu.Constraints.Grid") },
-            SelectedIndex = (int)settings.Pattern,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
-        };
-        pattern.SelectionChanged += (_, _) =>
-        {
-            if (!_refreshing && pattern.SelectedIndex >= 0 && pattern.SelectedIndex != (int)settings.Pattern)
-                Commit(settings with { Pattern = (GpuConstraintPattern)pattern.SelectedIndex });
-        };
-        Row("Gpu.Constraints.Pattern", pattern);
-        if (settings.Pattern == GpuConstraintPattern.Chain)
-            Row("Gpu.Constraints.Strand", Number("ConstraintsStrand", settings.Strand, v => settings with { Strand = (int)v }));
-        else
-            Row("Gpu.Constraints.Width", Number("ConstraintsWidth", settings.Width, v => settings with { Width = (int)v }));
-        var bend = new CheckBox { Name = "ConstraintsBend", IsChecked = settings.Bend, Content = text.Get("Gpu.Constraints.BendHint") };
-        bend.Click += (_, _) => Commit(settings with { Bend = bend.IsChecked == true });
-        Row("Gpu.Constraints.Bend", bend);
+            var box = new TextBox { Name = name, Text = value, Watermark = "◆" };
+            void Apply()
+            {
+                var next = box.Text?.Trim() ?? "";
+                if (next != value.Trim()) Commit(apply(next));
+            }
+            box.LostFocus += (_, _) => Apply();
+            box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Apply(); e.Handled = true; } };
+            return box;
+        }
+        Row("Gpu.Constraints.StretchTopology", Name("ConstraintsStretchTopology", settings.StretchTopology, v => settings with { StretchTopology = v }));
+        Row("Gpu.Constraints.BendTopology", Name("ConstraintsBendTopology", settings.BendTopology, v => settings with { BendTopology = v }));
         Row("Gpu.Constraints.Iterations", Number("ConstraintsIterations", settings.Iterations, v => settings with { Iterations = (int)v }));
         Row("Gpu.Constraints.Substeps", Number("ConstraintsSubsteps", settings.Substeps, v => settings with { Substeps = (int)v }));
         Row("Gpu.Constraints.Compliance", Number("ConstraintsCompliance", settings.Compliance, v => settings with { Compliance = v }));
-        if (settings.Bend)
+        if (settings.BendTopology.Trim().Length > 0)
             Row("Gpu.Constraints.BendCompliance", Number("ConstraintsBendCompliance", settings.BendCompliance, v => settings with { BendCompliance = v }));
         Row("Gpu.Constraints.Damping", Number("ConstraintsDamping", settings.Damping, v => settings with { Damping = v }));
         Row("Gpu.Constraints.BreakStretch", Number("ConstraintsBreakStretch", settings.BreakStretch, v => settings with { BreakStretch = v }));
+        var plane = new CheckBox { Name = "ConstraintsCollidePlane", IsChecked = settings.CollidePlane, Content = text.Get("Gpu.Constraints.CollidePlaneHint") };
+        plane.Click += (_, _) => Commit(settings with { CollidePlane = plane.IsChecked == true });
+        Row("Gpu.Constraints.CollidePlane", plane);
+        if (settings.CollidePlane)
+        {
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var lane = axis;
+                Row($"Gpu.Constraints.PlaneNormal{"XYZ"[axis]}", Number($"ConstraintsPlaneNormal{"XYZ"[axis]}", settings.PlaneNormal.ElementAtOrDefault(axis),
+                    v => settings with { PlaneNormal = [.. Enumerable.Range(0, 3).Select(i => i == lane ? v : settings.PlaneNormal.ElementAtOrDefault(i))] }));
+            }
+            Row("Gpu.Constraints.PlaneOffset", Number("ConstraintsPlaneOffset", settings.PlaneOffset, v => settings with { PlaneOffset = v }));
+        }
         NodeInspector.Children.Add(grid);
 
         var cost = new TextBlock

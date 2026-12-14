@@ -366,9 +366,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
     const auto* item = program(payload, index);
     if (!item || !item->constraints) return missing(payload);
     const auto& c = *item->constraints;
-    auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.pattern, c.strand, c.width, c.bend ? 1u : 0u, c.iterations,
-        c.substeps, c.compliance, c.bendCompliance, c.damping, c.breakStretch, c.idOffset, c.prevOffset, c.restOffset,
-        c.invMassOffset, c.scratchFloat4PerParticle};
+    auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.iterations, c.substeps, c.compliance, c.bendCompliance,
+        c.damping, c.breakStretch, {c.plane[0], c.plane[1], c.plane[2], c.plane[3]}, c.idOffset, c.prevOffset, c.linkOffset,
+        c.restOffset, c.invMassOffset, c.restScaleOffset, c.tensionOffset, c.scratchFloat4PerParticle, c.linkWordsPerParticle};
     return copyOut(full, constraints);
 }
 
@@ -527,7 +527,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
         (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
         (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |
-        (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u) | (draw->loop ? LIBERA_GPU_TOPOLOGY_LOOP : 0u);
+        (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u) | (draw->loop ? LIBERA_GPU_TOPOLOGY_LOOP : 0u) |
+        (draw->links != 0 ? LIBERA_GPU_TOPOLOGY_LINKS : 0u) | (draw->links == 2 ? LIBERA_GPU_TOPOLOGY_LINKS_BEND : 0u);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     full.materialCount = static_cast<std::uint32_t>(draw->materials.size());
     full.textureCount = static_cast<std::uint32_t>(draw->textures.size());
