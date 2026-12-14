@@ -41,7 +41,7 @@ if (@($wanted | Where-Object { $manifest.smokes.$_.driver }).Count) {
     }
 }
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
-Enter-EngineLock -Purpose 'Godot smoke run'  # one heavy engine job at a time; freed when this process ends
+Enter-EngineLock -Engine godot -Purpose 'Godot smoke run'  # one Godot job at a time; freed when this process ends
 $Fixtures = [IO.Path]::GetFullPath($Fixtures)
 $project = Join-Path $Output 'project'
 $artifacts = Join-Path $Output 'artifacts'

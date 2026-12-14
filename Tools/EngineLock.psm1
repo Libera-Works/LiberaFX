@@ -1,19 +1,24 @@
-# Machine-wide lock for heavy engine work (Unreal/Unity/Godot builds, packaging, engine test runs).
-# Several AIs or people working on one machine take this lock so only one heavy engine job runs at a time.
+# Machine-wide locks for heavy engine work (builds, packaging, engine test runs), one lock per engine.
+# Several AIs or people working on one machine take the lock of the engine they use, so only one heavy job
+# per engine runs at a time; jobs on different engines (Unreal, Unity, Godot) run side by side.
 #
 #   Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
-#   Enter-EngineLock -Purpose 'UE 5.9 binary plugin packaging'
+#   Enter-EngineLock -Engine unreal -Purpose 'UE 5.9 binary plugin packaging'
 #   ... heavy work ...
-#   Exit-EngineLock            # optional: the lock also frees itself when this process exits
+#   Exit-EngineLock -Engine unreal   # optional: the lock also frees itself when this process exits
 #
-# The lock is a file created atomically in the lock folder:
+# A lock is a file created atomically in the lock folder:
 #   $env:LIBERAFX_LOCK_DIR, else G:\libera_agent_test_work_space\.locks when that workspace exists,
 #   else <temp>\liberafx-locks.
 # It records the holder's process id, purpose, user and start time. A lock whose process is gone is
 # stale and is removed automatically. The same process may enter again (nested scripts); only the
-# outermost Exit-EngineLock releases it. Waiting prints who holds the lock once a minute.
+# outermost Exit-EngineLock releases it. A child process started by the holder shares the lock
+# (LIBERAFX_ENGINE_LOCK_OWNER_<ENGINE> carries the owner's PID) instead of waiting on its parent.
+# Waiting prints who holds the lock once a minute. When $env:LIBERAFX_LOCK_WAIT_LOG names a file, each
+# Enter-EngineLock appends one JSON line {engine, purpose, waitSeconds} to it (Select-Tests reads it).
 
 $script:Depth = @{}
+$script:EngineNames = @('unreal', 'unity', 'godot')
 
 function Get-EngineLockDirectory {
     if ($env:LIBERAFX_LOCK_DIR) { return $env:LIBERAFX_LOCK_DIR }
@@ -22,11 +27,22 @@ function Get-EngineLockDirectory {
     return (Join-Path ([IO.Path]::GetTempPath()) 'liberafx-locks')
 }
 
+function Resolve-EngineLockName([string] $Engine) {
+    $name = $Engine.Trim().ToLowerInvariant()
+    # build-<hash>: Select-Tests' per-checkout / per-work-folder build lock (one run at a time per folder).
+    if ($script:EngineNames -notcontains $name -and $name -notmatch '^build-[0-9a-f]{16}$') {
+        throw "Unknown engine lock '$Engine'; use one of: $($script:EngineNames -join ', ') (or build-<hash>)."
+    }
+    return $name
+}
+
 function Get-EngineLockPath([string] $Name) {
     $directory = Get-EngineLockDirectory
     New-Item -ItemType Directory -Force -Path $directory | Out-Null
     return (Join-Path $directory "$Name.lock")
 }
+
+function Get-EngineLockOwnerVariable([string] $Name) { return "LIBERAFX_ENGINE_LOCK_OWNER_$($Name.ToUpperInvariant())" }
 
 function Read-EngineLock([string] $Path) {
     try { return (Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop) }
@@ -49,23 +65,35 @@ function Test-EngineLockHolderAlive($Holder) {
 }
 
 function Get-EngineLock {
-    <# Shows who holds the lock, or nothing when it is free. #>
-    param([string] $Name = 'engine')
-    $path = Get-EngineLockPath $Name
-    $holder = Read-EngineLock $path
-    if ($holder -and (Test-EngineLockHolderAlive $holder)) { return $holder }
-    return $null
+    <# Shows who holds an engine's lock, or nothing when it is free. Without -Engine: every held lock. #>
+    param([string] $Engine)
+    $names = if ($Engine) { @(Resolve-EngineLockName $Engine) } else { $script:EngineNames }
+    foreach ($name in $names) {
+        $holder = Read-EngineLock (Get-EngineLockPath $name)
+        if ($holder -and (Test-EngineLockHolderAlive $holder)) {
+            $holder | Add-Member -NotePropertyName engine -NotePropertyValue $name -Force
+            $holder
+        }
+    }
+}
+
+function Write-EngineLockWait([string] $Name, [string] $Purpose, [double] $Seconds) {
+    if (-not $env:LIBERAFX_LOCK_WAIT_LOG) { return }
+    $line = [ordered]@{ engine = $Name; purpose = $Purpose; waitSeconds = [math]::Round($Seconds, 1) } | ConvertTo-Json -Compress
+    try { [IO.File]::AppendAllText($env:LIBERAFX_LOCK_WAIT_LOG, $line + "`n") } catch { }
 }
 
 function Enter-EngineLock {
-    <# Waits until the lock is free, then takes it for this process. #>
+    <# Waits until the engine's lock is free, then takes it for this process. #>
     param(
+        [Parameter(Mandatory)] [Alias('Name')] [string] $Engine,
         [Parameter(Mandatory)] [string] $Purpose,
-        [string] $Name = 'engine',
         [int] $TimeoutMinutes = 240
     )
-    if ($script:Depth[$Name] -gt 0) { $script:Depth[$Name]++; return }
-    $path = Get-EngineLockPath $Name
+    $name = Resolve-EngineLockName $Engine
+    if ($script:Depth[$name] -gt 0) { $script:Depth[$name]++; return }
+    $path = Get-EngineLockPath $name
+    $ownerVariable = Get-EngineLockOwnerVariable $name
     $self = Get-Process -Id $PID
     $record = [ordered]@{
         pid = $PID
@@ -75,9 +103,23 @@ function Enter-EngineLock {
         machine = [Environment]::MachineName
         started = (Get-Date).ToString('o')
     } | ConvertTo-Json -Compress
-    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    $begin = Get-Date
+    $deadline = $begin.AddMinutes($TimeoutMinutes)
     $lastReport = [datetime]::MinValue
+    $legacyPath = Get-EngineLockPath 'engine'
     while ($true) {
+        # Scripts from before the per-engine locks take one 'engine' lock for everything: wait for it too.
+        $legacy = if ($script:EngineNames -contains $name) { Read-EngineLock $legacyPath } else { $null }
+        if ($legacy -and [int]$legacy.pid -ne $PID -and [int]$legacy.pid -ne [int]("0" + $env:LIBERAFX_ENGINE_LOCK_OWNER) -and
+            (Test-EngineLockHolderAlive $legacy)) {
+            if ((Get-Date) -gt $deadline) { throw "The old machine-wide engine lock is still held by process $($legacy.pid): $($legacy.purpose)." }
+            if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
+                Write-Host "Waiting for the old machine-wide engine lock held by process $($legacy.pid), $($legacy.purpose) ..."
+                $lastReport = Get-Date
+            }
+            Start-Sleep -Seconds 5
+            continue
+        }
         try {
             $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
             try {
@@ -85,33 +127,34 @@ function Enter-EngineLock {
                 $stream.Write($bytes, 0, $bytes.Length)
             }
             finally { $stream.Dispose() }
-            $script:Depth[$Name] = 1
-            $env:LIBERAFX_ENGINE_LOCK_OWNER = "$PID"
-            Write-Host "Engine lock '$Name' taken: $Purpose"
+            $script:Depth[$name] = 1
+            Set-Item -Path "Env:$ownerVariable" -Value "$PID"
+            Write-Host "Engine lock '$name' taken: $Purpose"
+            Write-EngineLockWait $name $Purpose ((Get-Date) - $begin).TotalSeconds
             return
         }
         catch [System.IO.IOException] {
             $holder = Read-EngineLock $path
-            if ($holder -and [int]$holder.pid -eq $PID) { $script:Depth[$Name] = 1; return }
-            # A process started under Invoke-WithEngineLock inherits the owner's PID: share its lock
+            if ($holder -and [int]$holder.pid -eq $PID) { $script:Depth[$name] = 1; return }
+            # A process started under the holder inherits the owner's PID: share its lock
             # instead of waiting on its own parent. Exit-EngineLock removes only a lock of this PID.
-            if ($holder -and $env:LIBERAFX_ENGINE_LOCK_OWNER -and [int]$holder.pid -eq [int]$env:LIBERAFX_ENGINE_LOCK_OWNER -and
-                (Test-EngineLockHolderAlive $holder)) {
-                $script:Depth[$Name] = 1
-                Write-Host "Engine lock '$Name' is held by parent process $($holder.pid); running under it."
+            $owner = [Environment]::GetEnvironmentVariable($ownerVariable)
+            if ($holder -and $owner -and [int]$holder.pid -eq [int]$owner -and (Test-EngineLockHolderAlive $holder)) {
+                $script:Depth[$name] = 1
+                Write-Host "Engine lock '$name' is held by parent process $($holder.pid); running under it."
                 return
             }
             if ($null -ne $holder -and -not (Test-EngineLockHolderAlive $holder)) {
-                Write-Host "Engine lock '$Name': removing a stale lock of process $($holder.pid) ($($holder.purpose))."
+                Write-Host "Engine lock '$name': removing a stale lock of process $($holder.pid) ($($holder.purpose))."
                 Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
                 continue
             }
             if ((Get-Date) -gt $deadline) {
-                throw "Engine lock '$Name' is still held after $TimeoutMinutes minutes by process $($holder.pid): $($holder.purpose) (since $($holder.started))."
+                throw "Engine lock '$name' is still held after $TimeoutMinutes minutes by process $($holder.pid): $($holder.purpose) (since $($holder.started))."
             }
             if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
                 $who = if ($holder) { "process $($holder.pid), $($holder.purpose), since $($holder.started)" } else { 'another process' }
-                Write-Host "Waiting for engine lock '$Name' held by $who ..."
+                Write-Host "Waiting for engine lock '$name' held by $who ..."
                 $lastReport = Get-Date
             }
             Start-Sleep -Seconds 5
@@ -120,16 +163,17 @@ function Enter-EngineLock {
 }
 
 function Exit-EngineLock {
-    <# Releases the lock when the outermost Enter-EngineLock of this process ends. #>
-    param([string] $Name = 'engine')
-    if (-not ($script:Depth[$Name] -gt 0)) { return }
-    $script:Depth[$Name]--
-    if ($script:Depth[$Name] -gt 0) { return }
-    $path = Get-EngineLockPath $Name
+    <# Releases the engine's lock when the outermost Enter-EngineLock of this process ends. #>
+    param([Parameter(Mandatory)] [Alias('Name')] [string] $Engine)
+    $name = Resolve-EngineLockName $Engine
+    if (-not ($script:Depth[$name] -gt 0)) { return }
+    $script:Depth[$name]--
+    if ($script:Depth[$name] -gt 0) { return }
+    $path = Get-EngineLockPath $name
     $holder = Read-EngineLock $path
     if ($holder -and [int]$holder.pid -eq $PID) {
         Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-        Write-Host "Engine lock '$Name' released."
+        Write-Host "Engine lock '$name' released."
     }
 }
 

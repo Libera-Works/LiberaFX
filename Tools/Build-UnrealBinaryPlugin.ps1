@@ -15,7 +15,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
-Enter-EngineLock -Purpose 'Unreal binary plugin build'  # one heavy engine job at a time; freed when this process ends
+# A dry run only stages files: it needs no engine, so it takes no lock. A real build takes the Unreal lock.
+if (-not $DryRun) { Enter-EngineLock -Engine unreal -Purpose 'Unreal binary plugin build' }  # freed when this process ends
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
 if (-not [IO.Path]::IsPathFullyQualified($OutputDirectory)) { throw 'Use an absolute output directory.' }

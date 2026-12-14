@@ -21,7 +21,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
-Enter-EngineLock -Purpose 'Unity verification run'  # one heavy engine job at a time; freed when this process ends
+Enter-EngineLock -Engine unity -Purpose 'Unity verification run'  # one Unity job at a time; freed when this process ends
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Unity/Editor/Tests/verifications.json') -Raw | ConvertFrom-Json
 $all = @($manifest.verifications.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.

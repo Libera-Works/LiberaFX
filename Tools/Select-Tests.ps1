@@ -54,11 +54,16 @@ param(
     [string] $GodotBuildDir,
     [string] $UnityExe,
     [string] $UnityProject,
+    [switch] $SerialEngines,
+    [string] $OnlySuite,
+    [switch] $SkipSetup,
     [string] $MapPath = (Join-Path $PSScriptRoot 'test-impact.json'),
     [string] $FeaturesPath = (Join-Path $PSScriptRoot 'test-features.json')
 )
 
 $ErrorActionPreference = 'Stop'
+$scriptParameters = @{} + $PSBoundParameters
+$scriptPath = $PSCommandPath
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $map = Get-Content -LiteralPath $MapPath -Raw | ConvertFrom-Json
 $suiteIds = @($map.suites.PSObject.Properties.Name)
@@ -576,6 +581,11 @@ if ($filtered.Count) { Write-Host "`nFiltered out by -Engines: $($filtered -join
 if (-not $Run) { exit 0 }
 
 # --- Running -------------------------------------------------------------------------------
+# -OnlySuite (internal): a child started for one engine suite while the others run in parallel.
+if ($OnlySuite) {
+    $selected = @($OnlySuite)
+    $directlySelected = @{ $OnlySuite = $true }
+}
 $values = New-Placeholders
 [IO.Directory]::CreateDirectory($values.work) | Out-Null
 Write-Host "`nRunning in tier order; work folder $($values.work)" -ForegroundColor White
@@ -622,8 +632,96 @@ function Invoke-SelectedStep($Step, [string] $Suite) {
 }
 
 function Skip-Suite([string] $Suite, [string] $Why) {
-    $results.Add([pscustomobject]@{ Suite = $Suite; Status = 'SKIP'; Seconds = 0; Detail = $Why })
+    $results.Add([pscustomobject]@{ Suite = $Suite; Status = 'SKIP'; Seconds = 0; LockWait = 0; Detail = $Why })
     Write-Host "==> [$Suite] SKIP: $Why" -ForegroundColor Yellow
+}
+
+# Engine locks write how long each wait took to $env:LIBERAFX_LOCK_WAIT_LOG (Tools/EngineLock.psm1).
+function Start-LockWaitLog([string] $Suite) {
+    $path = Join-Path $values.work "lock-wait-$Suite.jsonl"
+    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    $env:LIBERAFX_LOCK_WAIT_LOG = $path
+    $path
+}
+
+function Stop-LockWaitLog([string] $Path) {
+    $env:LIBERAFX_LOCK_WAIT_LOG = $null
+    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    $total = 0.0
+    foreach ($line in Get-Content -LiteralPath $Path) { if ($line) { $total += [double]($line | ConvertFrom-Json).waitSeconds } }
+    [Math]::Round($total, 1)
+}
+
+function ConvertTo-PwshLiteral($Value) {
+    if ($Value -is [array]) { return '@(' + (($Value | ForEach-Object { ConvertTo-PwshLiteral $_ }) -join ',') + ')' }
+    "'" + ([string]$Value -replace "'", "''") + "'"
+}
+
+# Engine suites of one tier that run side by side: each engine has its own lock (Tools/EngineLock.psm1).
+function Get-ParallelEngineSuites([string] $Tier) {
+    if ($SerialEngines -or $OnlySuite) { return @() }
+    @($selected | Where-Object {
+        $map.suites.$_.tier -eq $Tier -and $map.suites.$_.engine -and $willRun[$_] -and -not $skipReason.ContainsKey($_)
+    })
+}
+
+# Runs each engine suite in a child Select-Tests (-OnlySuite) after doing their shared setup here once, so
+# two children never build the same native folder. Returns $false when a suite failed.
+function Invoke-ParallelEngineSuites([string[]] $Group) {
+    foreach ($suite in $Group) {
+        $parallelDone[$suite] = $true
+        $setups = @($map.suites.$suite.setup | Where-Object { $_ })
+        # Runners that get {bin} build the test binary when it is missing: build it once here instead.
+        if (($map.suites.$suite.steps | ConvertTo-Json -Depth 6) -match '\{bin\}' -and $map.setup.'dotnet-bin') { $setups = @('dotnet-bin') + $setups }
+        foreach ($setup in $setups) {
+            if ($doneSetup[$setup]) { continue }
+            Write-Host "  setup: $($map.setup.$setup.title)" -ForegroundColor DarkCyan
+            try { foreach ($step in $map.setup.$setup.steps) { Invoke-SelectedStep $step "setup-$setup" } }
+            catch {
+                $results.Add([pscustomobject]@{ Suite = $suite; Status = 'FAIL'; Seconds = 0; LockWait = 0; Detail = $_.Exception.Message })
+                Write-Host "    FAIL: $($_.Exception.Message)" -ForegroundColor Red
+                return $false
+            }
+            $doneSetup[$setup] = $true
+        }
+    }
+    $skip = @('Run', 'IncludeEngines', 'OnlySuite', 'SkipSetup', 'Fixtures', 'WorkRoot', 'ShowCommands', 'SerialEngines', 'Engines', 'Check')
+    $common = foreach ($key in $scriptParameters.Keys) {
+        if ($skip -contains $key) { continue }
+        $value = $scriptParameters[$key]
+        if ($value -is [switch] -or $value -is [System.Management.Automation.SwitchParameter]) { if ($value) { "-$key" } }
+        else { "-$key $(ConvertTo-PwshLiteral $value)" }
+    }
+    $logs = Join-Path $values.work 'logs'
+    [IO.Directory]::CreateDirectory($logs) | Out-Null
+    $pwshPath = (Get-Process -Id $PID).Path
+    $children = foreach ($suite in $Group) {
+        $command = "& $(ConvertTo-PwshLiteral $scriptPath) $($common -join ' ') -Run -IncludeEngines -SkipSetup -OnlySuite '$suite'" +
+            " -Engines '$($map.suites.$suite.engine)' -Fixtures $(ConvertTo-PwshLiteral $values.fixtures) -WorkRoot $(ConvertTo-PwshLiteral $values.work)"
+        $log = Join-Path $logs "$suite.log"
+        Write-Host "==> [$suite] $($map.suites.$suite.title) (in parallel; log $log)" -ForegroundColor Cyan
+        $process = Start-Process -FilePath $pwshPath -ArgumentList @('-NoProfile', '-Command', $command) -WorkingDirectory $repository `
+            -RedirectStandardOutput $log -RedirectStandardError (Join-Path $logs "$suite.err.log") -NoNewWindow -PassThru
+        [pscustomobject]@{ Suite = $suite; Process = $process; Log = $log; Watch = [Diagnostics.Stopwatch]::StartNew() }
+    }
+    $ok = $true
+    foreach ($child in $children) {
+        $child.Process.WaitForExit()
+        $seconds = [Math]::Round($child.Watch.Elapsed.TotalSeconds, 1)
+        $timing = Join-Path $values.work "test-timing-$($child.Suite).json"
+        $entry = if (Test-Path -LiteralPath $timing) { @((Get-Content -LiteralPath $timing -Raw | ConvertFrom-Json).suites | Where-Object { $_.Suite -eq $child.Suite }) | Select-Object -First 1 }
+        $passed = $child.Process.ExitCode -eq 0 -and $entry -and $entry.Status -eq 'PASS'
+        $wait = if ($entry -and $entry.LockWait) { [double]$entry.LockWait } else { 0 }
+        $detail = if ($passed) { '' } elseif ($entry -and $entry.Detail) { $entry.Detail } else { "exit $($child.Process.ExitCode); see $($child.Log)" }
+        $results.Add([pscustomobject]@{ Suite = $child.Suite; Status = $(if ($passed) { 'PASS' } else { 'FAIL' }); Seconds = $seconds; LockWait = $wait; Detail = $detail })
+        if ($passed) { Write-Host "    [$($child.Suite)] PASS ($($seconds)s$(if ($wait) { ", $($wait)s waiting for engine locks" }))" -ForegroundColor Green }
+        else {
+            Write-Host "    [$($child.Suite)] FAIL: $detail" -ForegroundColor Red
+            Get-Content -LiteralPath $child.Log -Tail 30 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "      $_" }
+            $ok = $false
+        }
+    }
+    $ok
 }
 
 $willRun = @{}
@@ -684,18 +782,28 @@ $buildLocks = foreach ($folder in @($repository, $values.work)) {
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key))).Substring(0, 16)
     "build-$hash"
 }
-foreach ($lock in $buildLocks) { Enter-EngineLock -Name $lock -Purpose "Select-Tests -Run builds ($repository, $($values.work))" }
+foreach ($lock in $buildLocks) { Enter-EngineLock -Engine $lock -Purpose "Select-Tests -Run builds ($repository, $($values.work))" }
 
 $failed = $false
+$runStarted = Get-Date
+$runWatch = [Diagnostics.Stopwatch]::StartNew()
+$parallelDone = @{}
 :tiers foreach ($tier in $tierOrder) {
     foreach ($suite in @($selected | Where-Object { $map.suites.$_.tier -eq $tier })) {
         $definition = $map.suites.$suite
         if ($skipReason.ContainsKey($suite)) { Skip-Suite $suite $skipReason[$suite]; continue }
+        if ($parallelDone[$suite]) { continue }
+        $engineGroup = @(Get-ParallelEngineSuites $tier)
+        if ($engineGroup.Count -ge 2 -and $engineGroup -contains $suite) {
+            if (-not (Invoke-ParallelEngineSuites $engineGroup)) { $failed = $true; break tiers }
+            continue
+        }
         $watch = [Diagnostics.Stopwatch]::StartNew()
+        $lockLog = Start-LockWaitLog $suite
         Write-Host "==> [$suite] $($definition.title)" -ForegroundColor Cyan
         try {
             foreach ($setup in @($definition.setup | Where-Object { $_ })) {
-                if ($doneSetup[$setup]) { continue }
+                if ($doneSetup[$setup] -or $SkipSetup) { continue }
                 Write-Host "  setup: $($map.setup.$setup.title)" -ForegroundColor DarkCyan
                 foreach ($step in $map.setup.$setup.steps) { Invoke-SelectedStep $step "setup-$setup" }
                 $doneSetup[$setup] = $true
@@ -708,11 +816,13 @@ $failed = $false
                 }
                 Invoke-SelectedStep $step $suite
             }
-            $results.Add([pscustomobject]@{ Suite = $suite; Status = 'PASS'; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1); Detail = '' })
-            Write-Host "    PASS ($([Math]::Round($watch.Elapsed.TotalSeconds, 1))s)" -ForegroundColor Green
+            $wait = Stop-LockWaitLog $lockLog
+            $results.Add([pscustomobject]@{ Suite = $suite; Status = 'PASS'; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1); LockWait = $wait; Detail = '' })
+            Write-Host "    PASS ($([Math]::Round($watch.Elapsed.TotalSeconds, 1))s$(if ($wait) { ", $($wait)s waiting for engine locks" }))" -ForegroundColor Green
         }
         catch {
-            $results.Add([pscustomobject]@{ Suite = $suite; Status = 'FAIL'; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1); Detail = $_.Exception.Message })
+            $wait = Stop-LockWaitLog $lockLog
+            $results.Add([pscustomobject]@{ Suite = $suite; Status = 'FAIL'; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1); LockWait = $wait; Detail = $_.Exception.Message })
             Write-Host "    FAIL: $($_.Exception.Message)" -ForegroundColor Red
             $failed = $true
             break tiers
@@ -720,9 +830,15 @@ $failed = $false
     }
 }
 
-foreach ($lock in $buildLocks) { Exit-EngineLock -Name $lock }
+foreach ($lock in $buildLocks) { Exit-EngineLock -Engine $lock }
 
-Write-Host "`n=== Selected test summary ===" -ForegroundColor White
+$totalSeconds = [Math]::Round($runWatch.Elapsed.TotalSeconds, 1)
+$timingPath = Join-Path $values.work $(if ($OnlySuite) { "test-timing-$OnlySuite.json" } else { 'test-timing.json' })
+[IO.File]::WriteAllText($timingPath, ([ordered]@{
+    started = $runStarted.ToString('o'); wallSeconds = $totalSeconds; base = $Base; commit = (Invoke-Git @('rev-parse', 'HEAD') | Select-Object -First 1)
+    suites = @($results)
+} | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+Write-Host "`n=== Selected test summary ($($totalSeconds)s wall; timing: $timingPath) ===" -ForegroundColor White
 $results | Format-Table -AutoSize | Out-String | Write-Host
 if ($manual.Count) {
     Write-Host 'Manual follow-up (not run by this script):' -ForegroundColor Yellow
