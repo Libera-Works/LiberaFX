@@ -88,7 +88,8 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 	if not check(player.play_package(package) == 0, label + ": package loads"):
 		return false
 	player.set_process(false)
-	if not check(player.advance(0.0) == 0 and player.advance(0.1 if plane else 1.0) == 0,
+	# play_package ran the start step (#224); one frame then moves the effect.
+	if not check(player.advance(0.1 if plane else 1.0) == 0,
 			label + ": effect advances"):
 		return false
 	var initial_stats: Dictionary = player.get_render_stats()

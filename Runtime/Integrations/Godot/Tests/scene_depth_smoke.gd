@@ -43,14 +43,15 @@ func run() -> void:
 	camera.make_current()
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	holder.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
-		return
+	# #224: Play runs the start step, which already reads the scene depth, so the test depth goes in first.
 	# Godot world -> view: x = x, y = y, z = 5 + z (the plane z = 0 is 5 in front of the view).
 	var depth := PackedFloat32Array()
 	depth.resize(64 * 64)
 	depth.fill(5.0)
 	if not capture and not check(player.call("_test_set_scene_depth", depth, 64, 64,
 			PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), 1.0, 1.0), "Inject the scene depth"):
+		return
+	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
 	var start := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - start < 1500:

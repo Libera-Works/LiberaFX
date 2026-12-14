@@ -80,7 +80,7 @@ internal static class SpawnTimingFixtures
         var id = Guid.NewGuid();
         return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "gpu", 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
-            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 1)], [])));
+            ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, Count)], [])));
     }
 
     // ---- CPU ----

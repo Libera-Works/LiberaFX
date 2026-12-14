@@ -94,11 +94,12 @@ func run() -> void:
 
 	var camera_package := FileAccess.get_file_as_bytes("res://CurrentCamera.lfxp")
 	# Camera outputs are in effect space: the player's default basis turns Godot's +Z into effect -Z.
+	# play_package runs the start step (#224), which already reports the camera outputs.
+	received_events.clear()
 	if not check(not camera_package.is_empty() and player.play_package(camera_package) == 0,
 			"Compiler-produced CurrentCamera package loads"):
 		return
 	player.set_process(false)
-	received_events.clear()
 	if not check(player.advance(0.01) == 0, "Explicit Camera3D snapshot advances"):
 		return
 	if not check(has_event("cameraPosition", "output_property", [10.0, 20.0, -30.0]) and

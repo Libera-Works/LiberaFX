@@ -512,6 +512,8 @@ private:
     host::PlaybackHost completedCpuEventHost_;
     Dictionary scriptActions_;
     bool dispatchingScriptAction_ = false;
+    // #224: play_package inside a script action cannot advance (Busy); the next advance runs the start step first.
+    bool startStepPending_ = false;
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
     MaterialBindings materialBindings_;
