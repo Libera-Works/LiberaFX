@@ -193,6 +193,15 @@ Context and Spawn/Group matrix pins are 3x4; Render View and Matrix Input Proper
 follow the type wired into them; Compose Matrix and Break Matrix have a `type` parameter (0 3x3, 1 3x4, 2 4x4;
 default 1). Mixing types on one node fails compilation; insert To Matrix 4x4 / To Matrix 3x4 / To Matrix 3x3.
 
+**Transform Between Points** (#206, `TwoPointTransform`) is the way to place something between two points (a beam,
+a stretched spark, a Spawn matrix): Start/End/Up/Width → a 3x4 Matrix with Translation at the midpoint (`pivot` 0) or
+at Start (1), the `lengthAxis` (0 X, 1 Y default, 2 Z) along End − Start and scaled by the distance, the other two
+axes scaled by Width. The axis after the length axis (Y for X and Z, Z for Y) leans toward Up; Up parallel to the
+direction falls back to +Z, then +X. Start = End gives no rotation and Length 0. It also outputs Length and Direction.
+Do not hand-build aim math from Cross/Normalize/Compose Matrix. Sample: `DirectBeamBetweenPoints`. **Compose Vector2 / Compose Vector3** (#205) build a
+vector from Float lanes (opposites of Break Vector2/3). All three work in the Effect Graph and in CPU and GPU Render
+Graphs (they compile into ordinary vector and matrix nodes).
+
 **Owner Matrix**:
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**.

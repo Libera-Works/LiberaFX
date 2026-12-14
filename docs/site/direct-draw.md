@@ -55,6 +55,8 @@ The bundled `ProceduralShockwave.lfxproj` is a finished example: a **Procedural 
 
 The item sits at the origin of the **Draw Matrix**. Build that matrix with the matrix nodes (**Transform**, **Matrix Multiply**, **Owner Matrix**, …) and drive them with **Time** or other values to move it.
 
+<a id="between-two-points"></a>**Between two points** (beams, lasers, lightning): **Transform Between Points** turns **Start** and **End** into a Draw Matrix at the midpoint (or at Start), with its **Length axis** (Y by default) along End − Start and scaled to the distance, and the other two axes scaled by **Width**. A mesh 1 m long along that axis, such as a procedural Cylinder with a centre pivot, then always reaches from one point to the other. The axis after the Length axis (Z for Y) leans toward **Up**; when Up is parallel to the beam, +Z (then +X) is used. When Start and End are the same point it has no rotation and Length 0. It also outputs **Length** and **Direction**. `DirectBeamBetweenPoints.lfxproj` draws a beam between two moving points built with **Compose Vector3**; `ReferenceBeam.lfxproj` uses it for a fixed 10 m beam.
+
 Because LIBERA FX separates calculation/scope from rendering, parent-child motion is built explicitly with **Matrix Multiply** (`Parent × Local`), not by nesting nodes in a hierarchy. `SolarSystemMatrix.lfxproj` draws seven models this way—each planet or moon's Draw Matrix is `Parent × Local`:
 
 * **Order matters:** `Parent × Local` moves and rotates the child inside the parent's space (a moon orbiting a moving planet). Swapping the inputs (`Local × Parent`) gives a completely different result.

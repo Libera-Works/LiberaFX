@@ -316,9 +316,9 @@ public static partial class ParticleSamples
                     Alpha = [(0, 1), (1, 0)], AlongVelocity = true
                 });
                 root.Comment("Reference · Beam (looping)\nA 10 m beam along the emitter's +Z (forward): a thin core and a wide glow " +
-                    "(Direct Draw of a procedural Cylinder whose width pulses with Effect Age), a glow at the source and a flash and " +
-                    "sparks where it hits. Wire the muzzle's matrix to the Draw Matrix / Emitter Matrix to aim it.\n" +
-                    "ビーム。エミッターの +Z（前）へ 10 m：細い芯と太い光（Procedural の Cylinder を Direct Draw、太さは Effect Age で脈打つ）、根元の光、当たった所の閃光と火花。");
+                    "(a procedural Cylinder placed by Transform Between Points, whose Width pulses with Effect Age), a glow at the source " +
+                    "and a flash and sparks where it hits. Wire moving points to the placements' Start and End to aim the beam between them.\n" +
+                    "ビーム。エミッターの +Z（前）へ 10 m：細い芯と太い光（Procedural の Cylinder を 2 点の間の変換で置く。太さは Effect Age で脈打つ）、根元の光、当たった所の閃光と火花。配置の始点と終点に動く点をつなぐと、その間にビームを向けられます。");
                 break;
             default:
                 throw new ArgumentException("Unknown reference effect.", nameof(name));
@@ -619,8 +619,9 @@ public static partial class ParticleSamples
         }, color, turn);
     }
 
-    // A beam along +Z: a procedural Cylinder (centre pivot) laid on Z, length metres long from the origin, whose
-    // diameter pulses ±20 % with Effect Age. Scale = (d, length, d) before the Transform lays the Y axis on Z.
+    // A beam along +Z: a procedural Cylinder (centre pivot, 1 m along Y) placed by Transform Between Points (#206) from
+    // the origin to (0, 0, length); its diameter (Width) pulses ±20 % with Effect Age. Wire moving points to Start and
+    // End to aim it between them.
     private static void AddBeam(Builder root, string name, double diameter, double length, double[] color)
     {
         var age = root.Add("EffectAge", name + " age");
@@ -630,15 +631,10 @@ public static partial class ParticleSamples
         root.Wire(phase, wave, "a");
         var width = root.Add("Mad", name + " width", ("b", "float", diameter * .2), ("c", "float", diameter));
         root.Wire(wave, width, "a", "value");
-        var uniform = root.Add("ScalarToVector3", name + " width ×3");
-        root.Wire(width, uniform, "a", "value");
-        var across = root.Add("MultiplyVector3", name + " width on X and Z", ("b", "vector3", new[] { 1, 0, 1d }));
-        root.Wire(uniform, across, "a");
-        var scale = root.Add("AddVector3", name + " length on Y", ("b", "vector3", new[] { 0, length, 0 }));
-        root.Wire(across, scale, "a");
-        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, 0, length * .5 }),
-            ("rotation", "vector3", new[] { 90d, 0, 0 }));
-        root.Wire(scale, placement, "scale");
+        var placement = root.Add("TwoPointTransform", name + " placement", ("start", "vector3", new[] { 0d, 0, 0 }),
+            ("end", "vector3", new[] { 0, 0, length }),
+            ("lengthAxis", "enum:b0af61d2-29f6-4cc9-a71e-000000000205", 1));
+        root.Wire(width, placement, "width", "value");
         AddDirectModel(root, name, new ProceduralRecipe
         {
             Shape = 8, SegmentsU = 24, SegmentsV = 1, Size = [1, 1, 1], PivotMode = 0

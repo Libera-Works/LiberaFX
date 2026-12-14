@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 388 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 392 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -34,11 +34,11 @@ title: 標準ノード図鑑
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
-  - [ベクトル (52)](#family-18)
+  - [ベクトル (54)](#family-18)
     - [ベクトル演算 (24)](#family-18-arithmetic)
-    - [成分と型変換 (18)](#family-18-components)
+    - [成分と型変換 (20)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
-  - [行列 / Transform (15)](#family-10)
+  - [行列 / Transform (16)](#family-10)
   - [向き (2)](#family-12)
   - [クォータニオン (13)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
@@ -59,7 +59,7 @@ title: 標準ノード図鑑
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
-  - [衝突 (3)](#family-group-collision)
+  - [衝突 (4)](#family-group-collision)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
@@ -1578,6 +1578,31 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
+<span id="node-composevector2"></span>
+##### Vector2 を合成
+
+`ComposeVector2` — 2 つの数値（X、Y）から Vector2 を作ります。つないでいない入力は、インスペクターの値を使います。
+
+- **入力:** X `x`: `Float`, Y `y`: `Float`
+- **出力:** Value `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - X `x` (`float`): `0.0`
+  - Y `y` (`float`): `0.0`
+
+<span id="node-composevector3"></span>
+##### Vector3 を合成
+
+`ComposeVector3` — 3 つの数値（X、Y、Z）から Vector3 を作ります。別々の値からスケールやオフセットを作るときに使います。つないでいない入力は、インスペクターの値を使います。逆は Vector3 分解です。
+
+- **入力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
+- **出力:** Value `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - X `x` (`float`): `0.0`
+  - Y `y` (`float`): `0.0`
+  - Z `z` (`float`): `0.0`
+
 <span id="node-composevector4"></span>
 ##### Compose Vector4
 
@@ -1886,7 +1911,7 @@ title: 標準ノード図鑑
 
 - **入力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **出力:** Matrix `value`: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - 行 0 `row0` (`vector4`): `[1, 0, 0, 0]`
   - 行 1 `row1` (`vector4`): `[0, 1, 0, 0]`
@@ -1910,7 +1935,7 @@ title: 標準ノード図鑑
 
 - **入力:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
 - **出力:** Matrix `value`: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
 <span id="node-rotatepoint"></span>
 #### 座標を回転
@@ -1958,7 +1983,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix3x4`
 - **出力:** Matrix `value`: `Matrix3x4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、Local Field
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
@@ -1998,6 +2023,22 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 座標 `point` (`vector3`): `[0, 0, 0]`
   - 移動量 `translation` (`vector3`): `[0, 0, 0]`
+
+<span id="node-twopointtransform"></span>
+#### 2 点の間の変換
+
+`TwoPointTransform` — 2 つの点の間にメッシュを置きます。ビーム、レーザー、動く 2 点の間の稲妻に使います。行列は中点（または Start）に置かれ、Length axis を End の方へ向け、その軸を 2 点の距離に合わせて伸ばします。その軸に沿って 1 m のメッシュが、Start から End まで届きます。残りの 2 軸は Width 倍になります。そのうち Length axis の次の軸（X と Z のときは Y、Y のときは Z）は、できるだけ Up の方を向きます。最後の軸は右手系になるように決まります。Up が向きと平行なときは、代わりに +Z を使います（向きが Z に沿うときは +X）。Start と End が同じ点のときは、回転なし・長さ 0 です。Length（2 点の距離、メートル）と Direction（Start から End への単位ベクトル、2 点が同じなら 0）も出力します。
+
+- **入力:** 始点 `start`: `FloatX3`, 終点 `end`: `FloatX3`, 上 `up`: `FloatX3`, 太さ `width`: `Float`
+- **出力:** Matrix `value`: `Matrix3x4`, 長さ `length`: `Float`, 向き `direction`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - 始点 `start` (`vector3`): `[0, 0, 0]`
+  - 終点 `end` (`vector3`): `[0, 0, 1]`
+  - 上 `up` (`vector3`): `[0, 1, 0]`
+  - 太さ `width` (`float`): `1.0`
+  - 長さの軸（始点から終点へ伸ばすメッシュの軸） `lengthAxis` (`TwoPointLengthAxis`): Y (1) — 選択肢: X / Y / Z
+  - ピボット `pivot` (`TwoPointPivot`): 中央（中点。ピボットが中心のメッシュ用） (0) — 選択肢: 中央（中点。ピボットが中心のメッシュ用） / 始点（ピボットが端にあるメッシュ用）
 
 <span id="family-12"></span>
 ### 向き
@@ -2599,7 +2640,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** Matrix `value`: `Matrix3x4`
-- **使える場所:** Effect Graph、Spawnable Group
+- **使える場所:** Effect Graph、Spawnable Group、Local Field
 
 <span id="node-source"></span>
 #### SOURCE
@@ -3641,7 +3682,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Local Field
 - **設定と既定値:**
   - テクスチャ `assetPath` (`string`): `""`
   - U 軸（0 X、1 Y、2 Z） `axisU` (`int`): `0`
@@ -3661,7 +3702,7 @@ title: 標準ノード図鑑
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group
+- **使える場所:** Local Field
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
@@ -3673,7 +3714,7 @@ title: 標準ノード図鑑
 
 - **入力:** 描画行列 `drawMatrix`: `Matrix`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group
+- **使える場所:** Local Field
 - **設定と既定値:**
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
@@ -3714,6 +3755,8 @@ title: 標準ノード図鑑
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **設定と既定値:**
+  - パーティクルの並べ替え `sortMode` (`string`): `"None"`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
@@ -3724,6 +3767,7 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
+  - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - フレームブレンド `frameBlend` (`bool`): `false`
 
 
@@ -3822,6 +3866,22 @@ title: 標準ノード図鑑
   - Friction（0〜1） `friction` (`float`): `0.1`
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Normal `normal` (`vector3`): `[0, 1, 0]`
+
+<span id="node-collidescenedepth"></span>
+#### シーンの深度に衝突
+
+`CollideSceneDepth` — カメラに映っている物（エンジンのシーンの深度）で CPU パーティクルを跳ね返します。GPU の Collide に Scene Depth の Field をつないだときと同じ計算です。動いたあとのパーティクルの Position と Velocity をつなぎます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。Thickness（m）は、面の後ろのどこまでを当たったとみなすかで、薄い壁を抜けないようにします。当たるのは画面に映っている物だけで、エンジンは深度を 1 フレーム遅れで渡します。画面の外や、深度を渡さないエンジンでは何にも当たりません（Hit は 0）。深度は、エンジンのワールドのすべてのエフェクトで共通です。
+
+- **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, 厚さ（m） `thickness`: `Float`
+- **出力:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius（m） `radius` (`float`): `0.05`
+  - Bounce（0〜1） `bounce` (`float`): `0.5`
+  - Friction（0〜1） `friction` (`float`): `0.1`
+  - 厚さ（m） `thickness` (`float`): `0.5`
 
 <span id="node-collidesphere"></span>
 #### 球に衝突
@@ -4046,7 +4106,7 @@ title: 標準ノード図鑑
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
 
-`WorldFieldSceneDepth` — カメラに映っているものの深度です。GPU パーティクルの当たり判定に使います。GPU カーネルの World Field（Inside、Distance、Direction = 表面の法線、Nearest Point = 表面の点）か Collide で読みます。Thickness は表面の裏側のどこまでを内側とみなすかです。当たるのは画面に映っているものだけで、CPU パーティクルからは読めません。
+`WorldFieldSceneDepth` — カメラに映っているものの深度です。GPU パーティクルの当たり判定に使います。GPU カーネルの World Field（Inside、Distance、Direction = 表面の法線、Nearest Point = 表面の点）か Collide で読みます。Thickness は表面の裏側のどこまでを内側とみなすかです。当たるのは画面に映っているものだけです。CPU パーティクルでは、Field のいらない「シーンの深度に衝突」を使います。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`

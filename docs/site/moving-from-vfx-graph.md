@@ -87,7 +87,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Orient: Face Camera, Along Velocity, Fixed Axis | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Output Particle Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Output Particle Strip | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
-| Output Particle Line / beams | ↔ Different way | Particles stretched along their velocity (Render Graph preset **Stretch by Speed**) for lines; for a beam, a **Direct Draw** of a Procedural **Cylinder** placed and stretched by a **Transform**, see `ReferenceBeam.lfxproj`. |
+| Output Particle Line / beams | ↔ Different way | Particles stretched along their velocity (Render Graph preset **Stretch by Speed**) for lines; for a beam, a **Direct Draw** of a Procedural **Cylinder** placed and stretched between two points by **Transform Between Points**, see `ReferenceBeam.lfxproj`. |
 | Output Point / Line | ↔ Different way | **Particle Facing (velocity)** sprite with a thin Size. |
 | Output Decal | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw, drawn by URP Decal Projectors; see [Decal renderer](decal-renderer.md). GPU particles have no Decal card yet. |
 | Sort | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
@@ -139,7 +139,7 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |
 | `ReferenceAura.lfxproj` | Aura: wisps rising around a character and swayed by curl noise, sparks and a turning ring at the feet. |
-| `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder), a source glow and hit sparks. |
+| `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder placed by Transform Between Points), a source glow and hit sparks. |
 
 For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 

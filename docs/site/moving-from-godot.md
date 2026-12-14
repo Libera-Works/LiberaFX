@@ -117,7 +117,7 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |
 | `ReferenceAura.lfxproj` | Aura: wisps rising around a character and swayed by curl noise, sparks and a turning ring at the feet. |
-| `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder), a source glow and hit sparks. |
+| `ReferenceBeam.lfxproj` | Beam: a 10 m beam along +Z with a pulsing core and glow (Direct Draw of a procedural Cylinder placed by Transform Between Points), a source glow and hit sparks. |
 
 For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 

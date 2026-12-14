@@ -87,7 +87,7 @@ title: Unity VFX Graph から移る
 | Orient: Face Camera, Along Velocity, Fixed Axis | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Output Particle Mesh | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Output Particle Strip | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
-| Output Particle Line・ビーム | ↔ 別のやり方 | 線は、速度の向きに伸ばしたパーティクル（Render Graph のプリセット **速さで伸ばす**）。ビームは、Procedural の **Cylinder** を **Transform** で置いて伸ばす **Direct Draw**。`ReferenceBeam.lfxproj` を参照。 |
+| Output Particle Line・ビーム | ↔ 別のやり方 | 線は、速度の向きに伸ばしたパーティクル（Render Graph のプリセット **速さで伸ばす**）。ビームは、Procedural の **Cylinder** を **2 点の間の変換**で 2 点の間に置いて伸ばす **Direct Draw**。`ReferenceBeam.lfxproj` を参照。 |
 | Output Point / Line | ↔ 別のやり方 | 細い Size で **Particle Facing（速度の向き）** のスプライト。 |
 | Output Decal | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルの Decal カードはまだない。 |
 | Sort | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
@@ -139,7 +139,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceLandingDust.lfxproj` | 着地の土ぼこり（1 回）：地面に沿って広がる土煙と、地面で跳ねる小石（Collide Plane）。 |
 | `ReferenceSplash.lfxproj` | 水しぶき（1 回）：速度の向きに伸びて落ち、地面で止まるしずく、霧、波紋のリング。 |
 | `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
-| `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を Direct Draw）、根元の光、当たった所の火花。 |
+| `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を 2 点の間の変換で置く Direct Draw）、根元の光、当たった所の火花。 |
 
 ほかの軌跡や帯は [リボンレンダラー](ribbon-renderer.md) を参照してください。
 

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 388 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 392 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -34,11 +34,11 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
-  - [Vectors (52)](#family-18)
+  - [Vectors (54)](#family-18)
     - [Vector arithmetic (24)](#family-18-arithmetic)
-    - [Components and conversions (18)](#family-18-components)
+    - [Components and conversions (20)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
-  - [Matrices / Transforms (15)](#family-10)
+  - [Matrices / Transforms (16)](#family-10)
   - [Orientation (2)](#family-12)
   - [Quaternion (13)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
@@ -59,7 +59,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
-  - [Collision (3)](#family-group-collision)
+  - [Collision (4)](#family-group-collision)
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
@@ -1578,6 +1578,31 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
+<span id="node-composevector2"></span>
+##### Compose Vector2
+
+`ComposeVector2` — Makes a Vector2 from two numbers (X, Y). An unconnected input uses its value in the inspector.
+
+- **Inputs:** X `x`: `Float`, Y `y`: `Float`
+- **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - X `x` (`float`): `0.0`
+  - Y `y` (`float`): `0.0`
+
+<span id="node-composevector3"></span>
+##### Compose Vector3
+
+`ComposeVector3` — Makes a Vector3 from three numbers (X, Y, Z), for example a scale or an offset built from separate values. An unconnected input uses its value in the inspector. Break Vector3 does the opposite.
+
+- **Inputs:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
+- **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - X `x` (`float`): `0.0`
+  - Y `y` (`float`): `0.0`
+  - Z `z` (`float`): `0.0`
+
 <span id="node-composevector4"></span>
 ##### Compose Vector4
 
@@ -1886,7 +1911,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **Outputs:** Matrix `value`: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Row 0 `row0` (`vector4`): `[1, 0, 0, 0]`
   - Row 1 `row1` (`vector4`): `[0, 1, 0, 0]`
@@ -1910,7 +1935,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Parent `parent`: `Matrix`, Local `local`: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
 <span id="node-rotatepoint"></span>
 #### Rotate Point
@@ -1958,7 +1983,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix3x4`
 - **Outputs:** Matrix `value`: `Matrix3x4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Local Field
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
@@ -1998,6 +2023,22 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Translation `translation` (`vector3`): `[0, 0, 0]`
+
+<span id="node-twopointtransform"></span>
+#### Transform Between Points
+
+`TwoPointTransform` — Places a mesh between two points, for beams, lasers and lightning between moving points. The matrix sits at the midpoint (or at Start), turns its Length axis toward End and scales that axis to the distance, so a mesh 1 m long along that axis reaches from Start to End. The other two axes are scaled by Width. Of those, the one after the Length axis (Y for X and Z, Z for Y) points as close to Up as it can; the last one completes a right-handed frame. When Up is parallel to the direction, +Z is used instead (+X when the direction is along Z). When Start and End are the same point, the rotation is none and the length is 0. Also outputs Length (the distance in metres) and Direction (unit vector from Start to End, zero when the points are the same).
+
+- **Inputs:** Start `start`: `FloatX3`, End `end`: `FloatX3`, Up `up`: `FloatX3`, Width `width`: `Float`
+- **Outputs:** Matrix `value`: `Matrix3x4`, Length `length`: `Float`, Direction `direction`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Start `start` (`vector3`): `[0, 0, 0]`
+  - End `end` (`vector3`): `[0, 0, 1]`
+  - Up `up` (`vector3`): `[0, 1, 0]`
+  - Width `width` (`float`): `1.0`
+  - Length axis (the mesh axis that runs from Start to End) `lengthAxis` (`TwoPointLengthAxis`): Y (1) — Options: X / Y / Z
+  - Pivot `pivot` (`TwoPointPivot`): Center (midpoint; for meshes with a centre pivot) (0) — Options: Center (midpoint; for meshes with a centre pivot) / Start (for meshes whose pivot is at one end)
 
 <span id="family-12"></span>
 ### Orientation
@@ -2599,7 +2640,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** Matrix `value`: `Matrix3x4`
-- **Usable in:** Effect Graph, Spawnable Group
+- **Usable in:** Effect Graph, Spawnable Group, Local Field
 
 <span id="node-source"></span>
 #### Source
@@ -3641,7 +3682,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Local Field
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
   - U axis (0 X, 1 Y, 2 Z) `axisU` (`int`): `0`
@@ -3661,7 +3702,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group
+- **Usable in:** Local Field
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
@@ -3673,7 +3714,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group
+- **Usable in:** Local Field
 - **Settings and defaults:**
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Field readback cell `fieldCell` (`float`): `0.5`
@@ -3714,6 +3755,8 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Settings and defaults:**
+  - Sort particles `sortMode` (`string`): `"None"`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
@@ -3724,6 +3767,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Usable in:** particle level
 - **Settings and defaults:**
+  - Sort particles `sortMode` (`string`): `"None"`
   - Frame blending `frameBlend` (`bool`): `false`
 
 
@@ -3822,6 +3866,22 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
   - Friction (0-1) `friction` (`float`): `0.1`
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Normal `normal` (`vector3`): `[0, 1, 0]`
+
+<span id="node-collidescenedepth"></span>
+#### Collide Scene Depth
+
+`CollideSceneDepth` — Bounces a CPU particle off what the camera sees (the engine's scene depth), as the GPU Collide does with the Scene Depth field. Wire the particle's Position after it moved and its Velocity. Radius, Bounce, Friction and the outputs are as on Collide Plane; Thickness (m) is how far behind a surface still counts as touching it, so thin walls are not passed. Only what is on screen collides, and the engine hands the depth one frame late; outside the view, or in an engine that gives no depth, nothing is hit (Hit 0). The depth is shared by every effect of the engine world.
+
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Thickness (m) `thickness`: `Float`
+- **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.05`
+  - Bounce (0-1) `bounce` (`float`): `0.5`
+  - Friction (0-1) `friction` (`float`): `0.1`
+  - Thickness (m) `thickness` (`float`): `0.5`
 
 <span id="node-collidesphere"></span>
 #### Collide Sphere
@@ -4046,7 +4106,7 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
 
-`WorldFieldSceneDepth` — The depth of what the camera sees, for GPU particles to collide with. Read it in a GPU kernel with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides; CPU particles cannot read it.
+`WorldFieldSceneDepth` — The depth of what the camera sees, for GPU particles to collide with. Read it in a GPU kernel with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides. CPU particles use Collide Scene Depth instead, which needs no Field.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`

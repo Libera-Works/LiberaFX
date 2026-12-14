@@ -117,7 +117,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceLandingDust.lfxproj` | 着地の土ぼこり（1 回）：地面に沿って広がる土煙と、地面で跳ねる小石（Collide Plane）。 |
 | `ReferenceSplash.lfxproj` | 水しぶき（1 回）：速度の向きに伸びて落ち、地面で止まるしずく、霧、波紋のリング。 |
 | `ReferenceAura.lfxproj` | オーラ：キャラクターの周りで上がり、カールノイズで揺れる炎、火花、足元で回るリング。 |
-| `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を Direct Draw）、根元の光、当たった所の火花。 |
+| `ReferenceBeam.lfxproj` | ビーム：+Z へ 10 m、脈打つ芯と光（Procedural の Cylinder を 2 点の間の変換で置く Direct Draw）、根元の光、当たった所の火花。 |
 
 ほかの軌跡や帯は [リボンレンダラー](ribbon-renderer.md) を参照してください。
 

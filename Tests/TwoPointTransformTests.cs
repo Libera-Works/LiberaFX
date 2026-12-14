@@ -44,6 +44,7 @@ internal static class TwoPointTransformTests
         var program = VfxProgram.Compile(graph);
         _ = EffectBinary.Compile(graph);
         VerifyRenderGraphs();
+        VerifyCpuStage();
         if (fixtureDirectory is null) return;
         Directory.CreateDirectory(fixtureDirectory);
         File.WriteAllBytes(Path.Combine(fixtureDirectory, "program.lfxp"), EffectBinary.Compile(graph));
@@ -215,6 +216,35 @@ internal static class TwoPointTransformTests
             else
                 _ = RenderGraphCompilation.Compile(node);
         }
+    }
+
+    // A CPU Update stage: each particle's position becomes the midpoint between it and a point 2 m above it, composed
+    // by Compose Vector3 (the translation of Transform Between Points).
+    private static void VerifyCpuStage()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var system = workspace.CreateNode(new("CpuParticle"));
+        Require(workspace.EnterGraph(system), "CPU container must open.");
+        var update = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleUpdate");
+        Require(workspace.EnterGraph(update), "CPU Update must open.");
+        var attributes = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleAttributesOutput");
+        var input = workspace.Nodes.Single(node => node.Definition.TypeName == "CpuParticleAttributesInput");
+        var lift = workspace.CreateNode(new("ComposeVector3"));
+        workspace.SetParameter(lift, "y", JsonSerializer.SerializeToElement(2.0));
+        var add = workspace.CreateNode(new("AddVector3"));
+        var transform = workspace.CreateNode(new("TwoPointTransform"));
+        var axes = workspace.CreateNode(new("MatrixAxes"));
+        workspace.DisconnectConnection(workspace.Connections.Single(edge =>
+            edge.Target.Id == attributes.Id && edge.TargetPortId == "position"));
+        Require(workspace.TryConnectNodes(input, add, out _, "a", "position") &&
+                workspace.TryConnectNodes(lift, add, out _, "b", "value") &&
+                workspace.TryConnectNodes(input, transform, out _, "start", "position") &&
+                workspace.TryConnectNodes(add, transform, out _, "end") &&
+                workspace.TryConnectNodes(transform, axes, out _, "matrix", "value") &&
+                workspace.TryConnectNodes(axes, attributes, out _, "position", "translation"),
+            "Transform Between Points must wire into a CPU Update stage.");
+        workspace.NavigateToGraph(0);
+        _ = SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
     }
 
     private static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node =>

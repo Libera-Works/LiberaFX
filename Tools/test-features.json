@@ -461,6 +461,8 @@
         "Assets/Nodes/Color.json",
         "Assets/Nodes/ColorToVector4.json",
         "Assets/Nodes/Compare.json",
+        "Assets/Nodes/ComposeVector2.json",
+        "Assets/Nodes/ComposeVector3.json",
         "Assets/Nodes/ComposeVector4.json",
         "Assets/Nodes/Cos.json",
         "Assets/Nodes/CrossVector3.json",
@@ -641,12 +643,20 @@
         "Assets/Nodes/ExtractTRMatrix.json",
         "Assets/Nodes/OwnerMatrix.json",
         "Assets/Nodes/RotatePoint.json",
-        "Assets/Nodes/TranslatePoint.json"
+        "Assets/Nodes/TranslatePoint.json",
+        "Assets/Nodes/TwoPointTransform.json",
+        "Assets/Enums/TwoPointLengthAxis.json",
+        "Assets/Enums/TwoPointPivot.json",
+        "Services/Compilation/TwoPointTransformLowering.cs",
+        "Tests/TwoPointTransformTests.cs",
+        "Services/Samples/ParticleSamples.TwoPointBeam.cs",
+        "Assets/Samples/DirectBeamBetweenPoints.lfxproj",
+        "docs/design/two-point-transform.md"
       ],
       "dependsOn": ["builtin-nodes", "runtime-host"],
       "tests": {
-        "dotnet": ["--matrix-nodes", "--solar-system", "--billboard-groups"],
-        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests"],
+        "dotnet": ["--matrix-nodes", "--two-point-transform", "--solar-system", "--billboard-groups"],
+        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests"],
         "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units", "Libera.Runtime.DecalUnits"],
         "godot": ["units_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run", "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]

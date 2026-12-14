@@ -1,0 +1,55 @@
+{
+  "asset": "DirectBeamBetweenPoints",
+  "load": {
+    "problems": [],
+    "nodes": 56,
+    "connections": 64,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 0,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 6,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 50168,
+    "packageSha256": "4ee0ca93ddf81aaa662f903d91ea5940e50b3c3be8779a6423ac4348188571c0"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}
