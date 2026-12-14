@@ -3,9 +3,12 @@
   "AutoDestroyWhenIdle": false,
   "WarmupTime": 0,
   "WarmupFps": 60,
+  "FixedStepRate": 0,
+  "FixedStepMaxSteps": 4,
+  "PreviewRange": null,
   "Nodes": [
     {
-      "Id": "fb832238-4463-4216-ac0a-16f300203c6d",
+      "Id": "3b78b6c8-03ce-42ef-bc38-e14a17b3aec1",
       "Name": "Current Camera",
       "Kind": "CurrentCamera",
       "X": 0,
@@ -19,7 +22,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "16d047ef-8fa1-4d46-973c-35915b929970",
+      "Id": "94741fa8-ecc5-4133-b983-14a82b060b77",
       "Name": "Owner Discontinuity",
       "Kind": "OwnerDiscontinuity",
       "X": 0,
@@ -33,7 +36,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "8291a77e-5fa8-4684-95ca-c969e3fa0959",
+      "Id": "6d7cdee2-e614-4c3c-92c4-d5d061c17448",
       "Name": "Follow the camera (position and yaw, 6 m ahead)",
       "Kind": "CameraAnchor",
       "X": 400,
@@ -62,7 +65,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "e4bb8192-8eac-46b3-b8b6-245aa93b39a3",
+      "Id": "0daf369c-8981-429d-a3dd-d53ccd7736a7",
       "Name": "Dust",
       "Kind": "GpuParticle",
       "X": 1600,
@@ -71,7 +74,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "5470e7a3-9452-197e-ca19-89227570fd09",
+            "Id": "c8972101-861e-b792-5518-4c169dcdc9e2",
             "Kind": "ParticleEmission",
             "Name": "Emission",
             "X": 40,
@@ -82,7 +85,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "441f7a16-99e6-b543-ee65-942aacb6ce24",
+                  "Id": "eb7527f9-7a31-3045-3db4-be6da4aea5d9",
                   "Kind": "EmissionStart",
                   "Name": "Emission Start",
                   "X": 40,
@@ -99,7 +102,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "6c7897e7-05bb-a41f-f066-fe2c64309fb7",
+                  "Id": "b1084716-bb3e-6daf-a1b8-ca2414fde371",
                   "Kind": "EmissionBurst",
                   "Name": "Initial Burst",
                   "X": 520,
@@ -122,7 +125,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "861930d7-c99b-5c9b-c044-31f42c761966",
+                  "Id": "bca5ba26-08a9-cc69-8511-fac7fa99fe77",
                   "Kind": "EmitterRate",
                   "Name": "Emitter Rate",
                   "X": 520,
@@ -145,7 +148,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
+                  "Id": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
                   "Kind": "Add",
                   "Name": "Add",
                   "X": 1100,
@@ -162,7 +165,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "2d7a7695-6f0c-88e8-9e94-8e01547ad46f",
+                  "Id": "6998e6d9-9691-49b3-8d82-4bd93f58567a",
                   "Kind": "GroupOutputFloat",
                   "Name": "Spawn requests",
                   "X": 1600,
@@ -181,26 +184,26 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "441f7a16-99e6-b543-ee65-942aacb6ce24",
-                  "TargetNodeId": "6c7897e7-05bb-a41f-f066-fe2c64309fb7",
+                  "SourceNodeId": "eb7527f9-7a31-3045-3db4-be6da4aea5d9",
+                  "TargetNodeId": "b1084716-bb3e-6daf-a1b8-ca2414fde371",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "861930d7-c99b-5c9b-c044-31f42c761966",
-                  "TargetNodeId": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
+                  "SourceNodeId": "bca5ba26-08a9-cc69-8511-fac7fa99fe77",
+                  "TargetNodeId": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
                   "TargetPortId": "a",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "6c7897e7-05bb-a41f-f066-fe2c64309fb7",
-                  "TargetNodeId": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
+                  "SourceNodeId": "b1084716-bb3e-6daf-a1b8-ca2414fde371",
+                  "TargetNodeId": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
                   "TargetPortId": "b",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
-                  "TargetNodeId": "2d7a7695-6f0c-88e8-9e94-8e01547ad46f",
+                  "SourceNodeId": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
+                  "TargetNodeId": "6998e6d9-9691-49b3-8d82-4bd93f58567a",
                   "TargetPortId": null,
                   "SourcePortId": null
                 }
@@ -209,10 +212,14 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
-              "RenderView": null
+              "RenderView": null,
+              "AssetId": null
             },
             "Parameters": [],
             "GroupAsset": null,
@@ -227,10 +234,14 @@
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
-        "RenderView": null
+        "RenderView": null,
+        "AssetId": null
       },
       "Parameters": [
         {
@@ -334,7 +345,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 41,
+                        "start": 42,
                         "length": 20
                       }
                     },
@@ -351,7 +362,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 75,
+                        "start": 77,
                         "length": 1
                       }
                     },
@@ -366,7 +377,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 86,
+                        "start": 88,
                         "length": 5
                       }
                     },
@@ -383,7 +394,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 94,
+                        "start": 96,
                         "length": 2
                       }
                     },
@@ -401,7 +412,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 86,
+                        "start": 88,
                         "length": 10
                       }
                     },
@@ -418,7 +429,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 79,
+                        "start": 81,
                         "length": 18
                       }
                     },
@@ -435,7 +446,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 100,
+                        "start": 102,
                         "length": 1
                       }
                     },
@@ -453,7 +464,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 79,
+                        "start": 81,
                         "length": 22
                       }
                     },
@@ -471,7 +482,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 75,
+                        "start": 77,
                         "length": 26
                       }
                     },
@@ -489,7 +500,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 111,
+                        "start": 114,
                         "length": 18
                       }
                     },
@@ -509,7 +520,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 140,
+                        "start": 144,
                         "length": 24
                       }
                     }
@@ -520,7 +531,7 @@
                       "attribute": "Color",
                       "value": "text_000011",
                       "sourceSpan": {
-                        "start": 131,
+                        "start": 135,
                         "length": 34
                       }
                     },
@@ -529,7 +540,7 @@
                       "attribute": "Lifetime",
                       "value": "text_000009",
                       "sourceSpan": {
-                        "start": 63,
+                        "start": 65,
                         "length": 39
                       }
                     },
@@ -547,7 +558,7 @@
                       "attribute": "Size",
                       "value": "text_000010",
                       "sourceSpan": {
-                        "start": 103,
+                        "start": 106,
                         "length": 27
                       }
                     },
@@ -556,7 +567,7 @@
                       "attribute": "Velocity",
                       "value": "text_000001",
                       "sourceSpan": {
-                        "start": 29,
+                        "start": 30,
                         "length": 33
                       }
                     }
@@ -658,7 +669,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 161,
+                        "start": 163,
                         "length": 4
                       }
                     },
@@ -673,7 +684,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 167,
+                        "start": 169,
                         "length": 2
                       }
                     },
@@ -691,7 +702,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 149,
+                        "start": 151,
                         "length": 21
                       }
                     },
@@ -708,7 +719,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 172,
+                        "start": 174,
                         "length": 3
                       }
                     },
@@ -725,7 +736,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 177,
+                        "start": 179,
                         "length": 3
                       }
                     },
@@ -744,218 +755,45 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 142,
+                        "start": 144,
                         "length": 39
                       }
                     },
                     {
                       "id": "text_000011",
-                      "op": "Component",
-                      "type": "Float",
-                      "inputs": [
-                        "text_000004"
-                      ],
+                      "op": "ReadUniform",
+                      "type": "Matrix",
+                      "inputs": [],
                       "value": [],
                       "attribute": null,
-                      "uniform": null,
-                      "componentIndex": 0,
+                      "uniform": "discontinuityDeltaMatrix",
+                      "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 198,
-                        "length": 11
+                        "start": 213,
+                        "length": 24
                       }
                     },
                     {
                       "id": "text_000012",
-                      "op": "Component",
-                      "type": "Float",
+                      "op": "TransformPoint",
+                      "type": "Float3",
                       "inputs": [
+                        "text_000011",
                         "text_000004"
                       ],
                       "value": [],
                       "attribute": null,
                       "uniform": null,
-                      "componentIndex": 1,
+                      "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 211,
-                        "length": 11
+                        "start": 198,
+                        "length": 51
                       }
                     },
                     {
                       "id": "text_000013",
-                      "op": "Component",
-                      "type": "Float",
-                      "inputs": [
-                        "text_000004"
-                      ],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": 2,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 224,
-                        "length": 11
-                      }
-                    },
-                    {
-                      "id": "text_000014",
-                      "op": "Constant",
-                      "type": "Float",
-                      "inputs": [],
-                      "value": [
-                        1
-                      ],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 237,
-                        "length": 1
-                      }
-                    },
-                    {
-                      "id": "text_000015",
-                      "op": "Compose",
-                      "type": "Float4",
-                      "inputs": [
-                        "text_000011",
-                        "text_000012",
-                        "text_000013",
-                        "text_000014"
-                      ],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 191,
-                        "length": 48
-                      }
-                    },
-                    {
-                      "id": "text_000016",
-                      "op": "ReadUniform",
-                      "type": "Float4",
-                      "inputs": [],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": "discontinuityDeltaRow0",
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 264,
-                        "length": 22
-                      }
-                    },
-                    {
-                      "id": "text_000017",
-                      "op": "Dot",
-                      "type": "Float",
-                      "inputs": [
-                        "text_000016",
-                        "text_000015"
-                      ],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 260,
-                        "length": 30
-                      }
-                    },
-                    {
-                      "id": "text_000018",
-                      "op": "ReadUniform",
-                      "type": "Float4",
-                      "inputs": [],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": "discontinuityDeltaRow1",
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 296,
-                        "length": 22
-                      }
-                    },
-                    {
-                      "id": "text_000019",
-                      "op": "Dot",
-                      "type": "Float",
-                      "inputs": [
-                        "text_000018",
-                        "text_000015"
-                      ],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 292,
-                        "length": 30
-                      }
-                    },
-                    {
-                      "id": "text_000020",
-                      "op": "ReadUniform",
-                      "type": "Float4",
-                      "inputs": [],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": "discontinuityDeltaRow2",
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 328,
-                        "length": 22
-                      }
-                    },
-                    {
-                      "id": "text_000021",
-                      "op": "Dot",
-                      "type": "Float",
-                      "inputs": [
-                        "text_000020",
-                        "text_000015"
-                      ],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 324,
-                        "length": 30
-                      }
-                    },
-                    {
-                      "id": "text_000022",
-                      "op": "Compose",
-                      "type": "Float3",
-                      "inputs": [
-                        "text_000017",
-                        "text_000019",
-                        "text_000021"
-                      ],
-                      "value": [],
-                      "attribute": null,
-                      "uniform": null,
-                      "componentIndex": null,
-                      "resource": null,
-                      "sourceSpan": {
-                        "start": 253,
-                        "length": 102
-                      }
-                    },
-                    {
-                      "id": "text_000023",
                       "op": "ReadUniform",
                       "type": "Float",
                       "inputs": [],
@@ -965,16 +803,16 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 392,
+                        "start": 287,
                         "length": 13
                       }
                     },
                     {
-                      "id": "text_000024",
+                      "id": "text_000014",
                       "op": "Mul",
                       "type": "Float",
                       "inputs": [
-                        "text_000023",
+                        "text_000013",
                         "text_000010"
                       ],
                       "value": [],
@@ -983,18 +821,18 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 392,
+                        "start": 287,
                         "length": 21
                       }
                     },
                     {
-                      "id": "text_000025",
+                      "id": "text_000015",
                       "op": "Lerp",
                       "type": "Float3",
                       "inputs": [
                         "text_000004",
-                        "text_000022",
-                        "text_000024"
+                        "text_000012",
+                        "text_000014"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1002,12 +840,12 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 369,
+                        "start": 264,
                         "length": 45
                       }
                     },
                     {
-                      "id": "text_000026",
+                      "id": "text_000016",
                       "op": "ReadAttribute",
                       "type": "Float",
                       "inputs": [],
@@ -1017,12 +855,12 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 435,
+                        "start": 331,
                         "length": 9
                       }
                     },
                     {
-                      "id": "text_000027",
+                      "id": "text_000017",
                       "op": "Constant",
                       "type": "Float",
                       "inputs": [],
@@ -1034,17 +872,17 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 446,
+                        "start": 342,
                         "length": 8
                       }
                     },
                     {
-                      "id": "text_000028",
+                      "id": "text_000018",
                       "op": "Max",
                       "type": "Float",
                       "inputs": [
-                        "text_000026",
-                        "text_000027"
+                        "text_000016",
+                        "text_000017"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1052,17 +890,17 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 431,
+                        "start": 327,
                         "length": 24
                       }
                     },
                     {
-                      "id": "text_000029",
+                      "id": "text_000019",
                       "op": "Div",
                       "type": "Float",
                       "inputs": [
                         "text_000005",
-                        "text_000028"
+                        "text_000018"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1070,12 +908,12 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 424,
+                        "start": 320,
                         "length": 31
                       }
                     },
                     {
-                      "id": "text_000030",
+                      "id": "text_000020",
                       "op": "Constant",
                       "type": "Float",
                       "inputs": [],
@@ -1087,12 +925,12 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 468,
+                        "start": 365,
                         "length": 3
                       }
                     },
                     {
-                      "id": "text_000031",
+                      "id": "text_000021",
                       "op": "Constant",
                       "type": "Float",
                       "inputs": [],
@@ -1104,17 +942,17 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 490,
+                        "start": 387,
                         "length": 1
                       }
                     },
                     {
-                      "id": "text_000032",
+                      "id": "text_000022",
                       "op": "Sub",
                       "type": "Float",
                       "inputs": [
-                        "text_000031",
-                        "text_000029"
+                        "text_000021",
+                        "text_000019"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1122,17 +960,17 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 490,
+                        "start": 387,
                         "length": 5
                       }
                     },
                     {
-                      "id": "text_000033",
+                      "id": "text_000023",
                       "op": "Min",
                       "type": "Float",
                       "inputs": [
-                        "text_000029",
-                        "text_000032"
+                        "text_000019",
+                        "text_000022"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1140,12 +978,12 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 483,
+                        "start": 380,
                         "length": 13
                       }
                     },
                     {
-                      "id": "text_000034",
+                      "id": "text_000024",
                       "op": "Constant",
                       "type": "Float",
                       "inputs": [],
@@ -1157,17 +995,17 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 499,
+                        "start": 396,
                         "length": 1
                       }
                     },
                     {
-                      "id": "text_000035",
+                      "id": "text_000025",
                       "op": "Mul",
                       "type": "Float",
                       "inputs": [
-                        "text_000033",
-                        "text_000034"
+                        "text_000023",
+                        "text_000024"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1175,16 +1013,16 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 483,
+                        "start": 380,
                         "length": 17
                       }
                     },
                     {
-                      "id": "text_000036",
+                      "id": "text_000026",
                       "op": "Saturate",
                       "type": "Float",
                       "inputs": [
-                        "text_000035"
+                        "text_000025"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1192,17 +1030,17 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 474,
+                        "start": 371,
                         "length": 27
                       }
                     },
                     {
-                      "id": "text_000037",
+                      "id": "text_000027",
                       "op": "Mul",
                       "type": "Float",
                       "inputs": [
-                        "text_000030",
-                        "text_000036"
+                        "text_000020",
+                        "text_000026"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1210,12 +1048,12 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 468,
+                        "start": 365,
                         "length": 33
                       }
                     },
                     {
-                      "id": "text_000038",
+                      "id": "text_000028",
                       "op": "ReadAttribute",
                       "type": "Float4",
                       "inputs": [],
@@ -1225,16 +1063,16 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 457,
+                        "start": 354,
                         "length": 45
                       }
                     },
                     {
-                      "id": "text_000039",
+                      "id": "text_000029",
                       "op": "Component",
                       "type": "Float",
                       "inputs": [
-                        "text_000038"
+                        "text_000028"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1242,16 +1080,16 @@
                       "componentIndex": 0,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 457,
+                        "start": 354,
                         "length": 45
                       }
                     },
                     {
-                      "id": "text_000040",
+                      "id": "text_000030",
                       "op": "Component",
                       "type": "Float",
                       "inputs": [
-                        "text_000038"
+                        "text_000028"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1259,16 +1097,16 @@
                       "componentIndex": 1,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 457,
+                        "start": 354,
                         "length": 45
                       }
                     },
                     {
-                      "id": "text_000041",
+                      "id": "text_000031",
                       "op": "Component",
                       "type": "Float",
                       "inputs": [
-                        "text_000038"
+                        "text_000028"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1276,19 +1114,19 @@
                       "componentIndex": 2,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 457,
+                        "start": 354,
                         "length": 45
                       }
                     },
                     {
-                      "id": "text_000042",
+                      "id": "text_000032",
                       "op": "Compose",
                       "type": "Float4",
                       "inputs": [
-                        "text_000039",
-                        "text_000040",
-                        "text_000041",
-                        "text_000037"
+                        "text_000029",
+                        "text_000030",
+                        "text_000031",
+                        "text_000027"
                       ],
                       "value": [],
                       "attribute": null,
@@ -1296,7 +1134,7 @@
                       "componentIndex": null,
                       "resource": null,
                       "sourceSpan": {
-                        "start": 457,
+                        "start": 354,
                         "length": 45
                       }
                     }
@@ -1305,18 +1143,18 @@
                     {
                       "id": "write_Color",
                       "attribute": "Color",
-                      "value": "text_000042",
+                      "value": "text_000032",
                       "sourceSpan": {
-                        "start": 457,
+                        "start": 354,
                         "length": 45
                       }
                     },
                     {
                       "id": "write_Position",
                       "attribute": "Position",
-                      "value": "text_000025",
+                      "value": "text_000015",
                       "sourceSpan": {
-                        "start": 357,
+                        "start": 252,
                         "length": 58
                       }
                     }
@@ -1374,7 +1212,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "9357c963-423b-4b55-93c2-f03977008960",
+      "Id": "56a67c10-2733-43e4-8a4c-c298855df229",
       "Name": "Anchor before the jump",
       "Kind": "CameraAnchor",
       "X": 400,
@@ -1403,7 +1241,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "68cf8af6-70a5-4c69-86b5-6975e24aee48",
+      "Id": "25daa4c8-049f-4398-aaf6-211be3adef15",
       "Name": "Anchor after the jump",
       "Kind": "CameraAnchor",
       "X": 400,
@@ -1432,7 +1270,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "d412f15a-eb76-4582-9baa-eb23f48ef218",
+      "Id": "71dc2408-d562-4d20-a791-f79cbf729cc5",
       "Name": "Inverse of the anchor before",
       "Kind": "MatrixInverse",
       "X": 800,
@@ -1446,7 +1284,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
+      "Id": "e61df20e-3b39-4cae-a54d-87e897db9c64",
       "Name": "Anchor change",
       "Kind": "MatrixMultiply",
       "X": 1200,
@@ -1460,7 +1298,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "38877afe-be0d-4ef6-b044-fb422c118f97",
+      "Id": "f168781e-3db1-4068-8344-254575bbbdff",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 2060,
@@ -1492,62 +1330,62 @@
   ],
   "Connections": [
     {
-      "SourceNodeId": "fb832238-4463-4216-ac0a-16f300203c6d",
-      "TargetNodeId": "8291a77e-5fa8-4684-95ca-c969e3fa0959",
+      "SourceNodeId": "3b78b6c8-03ce-42ef-bc38-e14a17b3aec1",
+      "TargetNodeId": "6d7cdee2-e614-4c3c-92c4-d5d061c17448",
       "TargetPortId": "camera",
       "SourcePortId": "matrix"
     },
     {
-      "SourceNodeId": "8291a77e-5fa8-4684-95ca-c969e3fa0959",
-      "TargetNodeId": "e4bb8192-8eac-46b3-b8b6-245aa93b39a3",
+      "SourceNodeId": "6d7cdee2-e614-4c3c-92c4-d5d061c17448",
+      "TargetNodeId": "0daf369c-8981-429d-a3dd-d53ccd7736a7",
       "TargetPortId": "emitterMatrix",
       "SourcePortId": "matrix"
     },
     {
-      "SourceNodeId": "16d047ef-8fa1-4d46-973c-35915b929970",
-      "TargetNodeId": "9357c963-423b-4b55-93c2-f03977008960",
+      "SourceNodeId": "94741fa8-ecc5-4133-b983-14a82b060b77",
+      "TargetNodeId": "56a67c10-2733-43e4-8a4c-c298855df229",
       "TargetPortId": "camera",
       "SourcePortId": "previous"
     },
     {
-      "SourceNodeId": "16d047ef-8fa1-4d46-973c-35915b929970",
-      "TargetNodeId": "68cf8af6-70a5-4c69-86b5-6975e24aee48",
+      "SourceNodeId": "94741fa8-ecc5-4133-b983-14a82b060b77",
+      "TargetNodeId": "25daa4c8-049f-4398-aaf6-211be3adef15",
       "TargetPortId": "camera",
       "SourcePortId": "next"
     },
     {
-      "SourceNodeId": "9357c963-423b-4b55-93c2-f03977008960",
-      "TargetNodeId": "d412f15a-eb76-4582-9baa-eb23f48ef218",
+      "SourceNodeId": "56a67c10-2733-43e4-8a4c-c298855df229",
+      "TargetNodeId": "71dc2408-d562-4d20-a791-f79cbf729cc5",
       "TargetPortId": "matrix",
       "SourcePortId": "matrix"
     },
     {
-      "SourceNodeId": "68cf8af6-70a5-4c69-86b5-6975e24aee48",
-      "TargetNodeId": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
+      "SourceNodeId": "25daa4c8-049f-4398-aaf6-211be3adef15",
+      "TargetNodeId": "e61df20e-3b39-4cae-a54d-87e897db9c64",
       "TargetPortId": "parent",
       "SourcePortId": "matrix"
     },
     {
-      "SourceNodeId": "d412f15a-eb76-4582-9baa-eb23f48ef218",
-      "TargetNodeId": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
+      "SourceNodeId": "71dc2408-d562-4d20-a791-f79cbf729cc5",
+      "TargetNodeId": "e61df20e-3b39-4cae-a54d-87e897db9c64",
       "TargetPortId": "local",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
-      "TargetNodeId": "e4bb8192-8eac-46b3-b8b6-245aa93b39a3",
+      "SourceNodeId": "e61df20e-3b39-4cae-a54d-87e897db9c64",
+      "TargetNodeId": "0daf369c-8981-429d-a3dd-d53ccd7736a7",
       "TargetPortId": "discontinuityDelta",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "5aca1b25-9bae-4e51-a38d-0e81ce6eaaee",
-    "CurrentNodeId": "5aca1b25-9bae-4e51-a38d-0e81ce6eaaee",
-    "TimelineRevisionId": "2bcda412-f617-40bf-8993-71332fdf9b64",
+    "RootId": "f9f3b8f8-a51e-4a34-aeaf-5c0caea6ca37",
+    "CurrentNodeId": "f9f3b8f8-a51e-4a34-aeaf-5c0caea6ca37",
+    "TimelineRevisionId": "24c132bf-4ca5-43b4-8c42-4ff122b12d31",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "5aca1b25-9bae-4e51-a38d-0e81ce6eaaee",
+        "Id": "f9f3b8f8-a51e-4a34-aeaf-5c0caea6ca37",
         "ParentId": null,
         "PreferredChildId": null,
         "Description": "GpuCameraDustAhead",
@@ -1556,7 +1394,7 @@
         "State": {
           "Nodes": [
             {
-              "Id": "fb832238-4463-4216-ac0a-16f300203c6d",
+              "Id": "3b78b6c8-03ce-42ef-bc38-e14a17b3aec1",
               "Kind": "CurrentCamera",
               "Name": "Current Camera",
               "X": 0,
@@ -1573,7 +1411,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "16d047ef-8fa1-4d46-973c-35915b929970",
+              "Id": "94741fa8-ecc5-4133-b983-14a82b060b77",
               "Kind": "OwnerDiscontinuity",
               "Name": "Owner Discontinuity",
               "X": 0,
@@ -1590,7 +1428,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "8291a77e-5fa8-4684-95ca-c969e3fa0959",
+              "Id": "6d7cdee2-e614-4c3c-92c4-d5d061c17448",
               "Kind": "CameraAnchor",
               "Name": "Follow the camera (position and yaw, 6 m ahead)",
               "X": 400,
@@ -1622,7 +1460,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "e4bb8192-8eac-46b3-b8b6-245aa93b39a3",
+              "Id": "0daf369c-8981-429d-a3dd-d53ccd7736a7",
               "Kind": "GpuParticle",
               "Name": "Dust",
               "X": 1600,
@@ -1633,7 +1471,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "5470e7a3-9452-197e-ca19-89227570fd09",
+                    "Id": "c8972101-861e-b792-5518-4c169dcdc9e2",
                     "Kind": "ParticleEmission",
                     "Name": "Emission",
                     "X": 40,
@@ -1644,7 +1482,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "441f7a16-99e6-b543-ee65-942aacb6ce24",
+                          "Id": "eb7527f9-7a31-3045-3db4-be6da4aea5d9",
                           "Kind": "EmissionStart",
                           "Name": "Emission Start",
                           "X": 40,
@@ -1661,7 +1499,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "6c7897e7-05bb-a41f-f066-fe2c64309fb7",
+                          "Id": "b1084716-bb3e-6daf-a1b8-ca2414fde371",
                           "Kind": "EmissionBurst",
                           "Name": "Initial Burst",
                           "X": 520,
@@ -1684,7 +1522,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "861930d7-c99b-5c9b-c044-31f42c761966",
+                          "Id": "bca5ba26-08a9-cc69-8511-fac7fa99fe77",
                           "Kind": "EmitterRate",
                           "Name": "Emitter Rate",
                           "X": 520,
@@ -1707,7 +1545,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
+                          "Id": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
                           "Kind": "Add",
                           "Name": "Add",
                           "X": 1100,
@@ -1724,7 +1562,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "2d7a7695-6f0c-88e8-9e94-8e01547ad46f",
+                          "Id": "6998e6d9-9691-49b3-8d82-4bd93f58567a",
                           "Kind": "GroupOutputFloat",
                           "Name": "Spawn requests",
                           "X": 1600,
@@ -1743,26 +1581,26 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "441f7a16-99e6-b543-ee65-942aacb6ce24",
-                          "TargetNodeId": "6c7897e7-05bb-a41f-f066-fe2c64309fb7",
+                          "SourceNodeId": "eb7527f9-7a31-3045-3db4-be6da4aea5d9",
+                          "TargetNodeId": "b1084716-bb3e-6daf-a1b8-ca2414fde371",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "861930d7-c99b-5c9b-c044-31f42c761966",
-                          "TargetNodeId": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
+                          "SourceNodeId": "bca5ba26-08a9-cc69-8511-fac7fa99fe77",
+                          "TargetNodeId": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
                           "TargetPortId": "a",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "6c7897e7-05bb-a41f-f066-fe2c64309fb7",
-                          "TargetNodeId": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
+                          "SourceNodeId": "b1084716-bb3e-6daf-a1b8-ca2414fde371",
+                          "TargetNodeId": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
                           "TargetPortId": "b",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "0c1751d7-40f2-e979-a55e-31eb64d0b14b",
-                          "TargetNodeId": "2d7a7695-6f0c-88e8-9e94-8e01547ad46f",
+                          "SourceNodeId": "0ac725f6-af36-3efe-98f6-2b6c251e6c8f",
+                          "TargetNodeId": "6998e6d9-9691-49b3-8d82-4bd93f58567a",
                           "TargetPortId": null,
                           "SourcePortId": null
                         }
@@ -1771,10 +1609,14 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
-                      "RenderView": null
+                      "RenderView": null,
+                      "AssetId": null
                     },
                     "Parameters": [],
                     "GroupAsset": null,
@@ -1789,10 +1631,14 @@
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
-                "RenderView": null
+                "RenderView": null,
+                "AssetId": null
               },
               "Parameters": [
                 {
@@ -1896,7 +1742,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 41,
+                                "start": 42,
                                 "length": 20
                               }
                             },
@@ -1913,7 +1759,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 75,
+                                "start": 77,
                                 "length": 1
                               }
                             },
@@ -1928,7 +1774,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 86,
+                                "start": 88,
                                 "length": 5
                               }
                             },
@@ -1945,7 +1791,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 94,
+                                "start": 96,
                                 "length": 2
                               }
                             },
@@ -1963,7 +1809,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 86,
+                                "start": 88,
                                 "length": 10
                               }
                             },
@@ -1980,7 +1826,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 79,
+                                "start": 81,
                                 "length": 18
                               }
                             },
@@ -1997,7 +1843,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 100,
+                                "start": 102,
                                 "length": 1
                               }
                             },
@@ -2015,7 +1861,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 79,
+                                "start": 81,
                                 "length": 22
                               }
                             },
@@ -2033,7 +1879,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 75,
+                                "start": 77,
                                 "length": 26
                               }
                             },
@@ -2051,7 +1897,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 111,
+                                "start": 114,
                                 "length": 18
                               }
                             },
@@ -2071,7 +1917,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 140,
+                                "start": 144,
                                 "length": 24
                               }
                             }
@@ -2082,7 +1928,7 @@
                               "attribute": "Color",
                               "value": "text_000011",
                               "sourceSpan": {
-                                "start": 131,
+                                "start": 135,
                                 "length": 34
                               }
                             },
@@ -2091,7 +1937,7 @@
                               "attribute": "Lifetime",
                               "value": "text_000009",
                               "sourceSpan": {
-                                "start": 63,
+                                "start": 65,
                                 "length": 39
                               }
                             },
@@ -2109,7 +1955,7 @@
                               "attribute": "Size",
                               "value": "text_000010",
                               "sourceSpan": {
-                                "start": 103,
+                                "start": 106,
                                 "length": 27
                               }
                             },
@@ -2118,7 +1964,7 @@
                               "attribute": "Velocity",
                               "value": "text_000001",
                               "sourceSpan": {
-                                "start": 29,
+                                "start": 30,
                                 "length": 33
                               }
                             }
@@ -2220,7 +2066,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 161,
+                                "start": 163,
                                 "length": 4
                               }
                             },
@@ -2235,7 +2081,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 167,
+                                "start": 169,
                                 "length": 2
                               }
                             },
@@ -2253,7 +2099,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 149,
+                                "start": 151,
                                 "length": 21
                               }
                             },
@@ -2270,7 +2116,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 172,
+                                "start": 174,
                                 "length": 3
                               }
                             },
@@ -2287,7 +2133,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 177,
+                                "start": 179,
                                 "length": 3
                               }
                             },
@@ -2306,218 +2152,45 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 142,
+                                "start": 144,
                                 "length": 39
                               }
                             },
                             {
                               "id": "text_000011",
-                              "op": "Component",
-                              "type": "Float",
-                              "inputs": [
-                                "text_000004"
-                              ],
+                              "op": "ReadUniform",
+                              "type": "Matrix",
+                              "inputs": [],
                               "value": [],
                               "attribute": null,
-                              "uniform": null,
-                              "componentIndex": 0,
+                              "uniform": "discontinuityDeltaMatrix",
+                              "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 198,
-                                "length": 11
+                                "start": 213,
+                                "length": 24
                               }
                             },
                             {
                               "id": "text_000012",
-                              "op": "Component",
-                              "type": "Float",
+                              "op": "TransformPoint",
+                              "type": "Float3",
                               "inputs": [
+                                "text_000011",
                                 "text_000004"
                               ],
                               "value": [],
                               "attribute": null,
                               "uniform": null,
-                              "componentIndex": 1,
+                              "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 211,
-                                "length": 11
+                                "start": 198,
+                                "length": 51
                               }
                             },
                             {
                               "id": "text_000013",
-                              "op": "Component",
-                              "type": "Float",
-                              "inputs": [
-                                "text_000004"
-                              ],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": 2,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 224,
-                                "length": 11
-                              }
-                            },
-                            {
-                              "id": "text_000014",
-                              "op": "Constant",
-                              "type": "Float",
-                              "inputs": [],
-                              "value": [
-                                1
-                              ],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 237,
-                                "length": 1
-                              }
-                            },
-                            {
-                              "id": "text_000015",
-                              "op": "Compose",
-                              "type": "Float4",
-                              "inputs": [
-                                "text_000011",
-                                "text_000012",
-                                "text_000013",
-                                "text_000014"
-                              ],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 191,
-                                "length": 48
-                              }
-                            },
-                            {
-                              "id": "text_000016",
-                              "op": "ReadUniform",
-                              "type": "Float4",
-                              "inputs": [],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": "discontinuityDeltaRow0",
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 264,
-                                "length": 22
-                              }
-                            },
-                            {
-                              "id": "text_000017",
-                              "op": "Dot",
-                              "type": "Float",
-                              "inputs": [
-                                "text_000016",
-                                "text_000015"
-                              ],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 260,
-                                "length": 30
-                              }
-                            },
-                            {
-                              "id": "text_000018",
-                              "op": "ReadUniform",
-                              "type": "Float4",
-                              "inputs": [],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": "discontinuityDeltaRow1",
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 296,
-                                "length": 22
-                              }
-                            },
-                            {
-                              "id": "text_000019",
-                              "op": "Dot",
-                              "type": "Float",
-                              "inputs": [
-                                "text_000018",
-                                "text_000015"
-                              ],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 292,
-                                "length": 30
-                              }
-                            },
-                            {
-                              "id": "text_000020",
-                              "op": "ReadUniform",
-                              "type": "Float4",
-                              "inputs": [],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": "discontinuityDeltaRow2",
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 328,
-                                "length": 22
-                              }
-                            },
-                            {
-                              "id": "text_000021",
-                              "op": "Dot",
-                              "type": "Float",
-                              "inputs": [
-                                "text_000020",
-                                "text_000015"
-                              ],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 324,
-                                "length": 30
-                              }
-                            },
-                            {
-                              "id": "text_000022",
-                              "op": "Compose",
-                              "type": "Float3",
-                              "inputs": [
-                                "text_000017",
-                                "text_000019",
-                                "text_000021"
-                              ],
-                              "value": [],
-                              "attribute": null,
-                              "uniform": null,
-                              "componentIndex": null,
-                              "resource": null,
-                              "sourceSpan": {
-                                "start": 253,
-                                "length": 102
-                              }
-                            },
-                            {
-                              "id": "text_000023",
                               "op": "ReadUniform",
                               "type": "Float",
                               "inputs": [],
@@ -2527,16 +2200,16 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 392,
+                                "start": 287,
                                 "length": 13
                               }
                             },
                             {
-                              "id": "text_000024",
+                              "id": "text_000014",
                               "op": "Mul",
                               "type": "Float",
                               "inputs": [
-                                "text_000023",
+                                "text_000013",
                                 "text_000010"
                               ],
                               "value": [],
@@ -2545,18 +2218,18 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 392,
+                                "start": 287,
                                 "length": 21
                               }
                             },
                             {
-                              "id": "text_000025",
+                              "id": "text_000015",
                               "op": "Lerp",
                               "type": "Float3",
                               "inputs": [
                                 "text_000004",
-                                "text_000022",
-                                "text_000024"
+                                "text_000012",
+                                "text_000014"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2564,12 +2237,12 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 369,
+                                "start": 264,
                                 "length": 45
                               }
                             },
                             {
-                              "id": "text_000026",
+                              "id": "text_000016",
                               "op": "ReadAttribute",
                               "type": "Float",
                               "inputs": [],
@@ -2579,12 +2252,12 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 435,
+                                "start": 331,
                                 "length": 9
                               }
                             },
                             {
-                              "id": "text_000027",
+                              "id": "text_000017",
                               "op": "Constant",
                               "type": "Float",
                               "inputs": [],
@@ -2596,17 +2269,17 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 446,
+                                "start": 342,
                                 "length": 8
                               }
                             },
                             {
-                              "id": "text_000028",
+                              "id": "text_000018",
                               "op": "Max",
                               "type": "Float",
                               "inputs": [
-                                "text_000026",
-                                "text_000027"
+                                "text_000016",
+                                "text_000017"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2614,17 +2287,17 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 431,
+                                "start": 327,
                                 "length": 24
                               }
                             },
                             {
-                              "id": "text_000029",
+                              "id": "text_000019",
                               "op": "Div",
                               "type": "Float",
                               "inputs": [
                                 "text_000005",
-                                "text_000028"
+                                "text_000018"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2632,12 +2305,12 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 424,
+                                "start": 320,
                                 "length": 31
                               }
                             },
                             {
-                              "id": "text_000030",
+                              "id": "text_000020",
                               "op": "Constant",
                               "type": "Float",
                               "inputs": [],
@@ -2649,12 +2322,12 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 468,
+                                "start": 365,
                                 "length": 3
                               }
                             },
                             {
-                              "id": "text_000031",
+                              "id": "text_000021",
                               "op": "Constant",
                               "type": "Float",
                               "inputs": [],
@@ -2666,17 +2339,17 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 490,
+                                "start": 387,
                                 "length": 1
                               }
                             },
                             {
-                              "id": "text_000032",
+                              "id": "text_000022",
                               "op": "Sub",
                               "type": "Float",
                               "inputs": [
-                                "text_000031",
-                                "text_000029"
+                                "text_000021",
+                                "text_000019"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2684,17 +2357,17 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 490,
+                                "start": 387,
                                 "length": 5
                               }
                             },
                             {
-                              "id": "text_000033",
+                              "id": "text_000023",
                               "op": "Min",
                               "type": "Float",
                               "inputs": [
-                                "text_000029",
-                                "text_000032"
+                                "text_000019",
+                                "text_000022"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2702,12 +2375,12 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 483,
+                                "start": 380,
                                 "length": 13
                               }
                             },
                             {
-                              "id": "text_000034",
+                              "id": "text_000024",
                               "op": "Constant",
                               "type": "Float",
                               "inputs": [],
@@ -2719,17 +2392,17 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 499,
+                                "start": 396,
                                 "length": 1
                               }
                             },
                             {
-                              "id": "text_000035",
+                              "id": "text_000025",
                               "op": "Mul",
                               "type": "Float",
                               "inputs": [
-                                "text_000033",
-                                "text_000034"
+                                "text_000023",
+                                "text_000024"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2737,16 +2410,16 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 483,
+                                "start": 380,
                                 "length": 17
                               }
                             },
                             {
-                              "id": "text_000036",
+                              "id": "text_000026",
                               "op": "Saturate",
                               "type": "Float",
                               "inputs": [
-                                "text_000035"
+                                "text_000025"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2754,17 +2427,17 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 474,
+                                "start": 371,
                                 "length": 27
                               }
                             },
                             {
-                              "id": "text_000037",
+                              "id": "text_000027",
                               "op": "Mul",
                               "type": "Float",
                               "inputs": [
-                                "text_000030",
-                                "text_000036"
+                                "text_000020",
+                                "text_000026"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2772,12 +2445,12 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 468,
+                                "start": 365,
                                 "length": 33
                               }
                             },
                             {
-                              "id": "text_000038",
+                              "id": "text_000028",
                               "op": "ReadAttribute",
                               "type": "Float4",
                               "inputs": [],
@@ -2787,16 +2460,16 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 457,
+                                "start": 354,
                                 "length": 45
                               }
                             },
                             {
-                              "id": "text_000039",
+                              "id": "text_000029",
                               "op": "Component",
                               "type": "Float",
                               "inputs": [
-                                "text_000038"
+                                "text_000028"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2804,16 +2477,16 @@
                               "componentIndex": 0,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 457,
+                                "start": 354,
                                 "length": 45
                               }
                             },
                             {
-                              "id": "text_000040",
+                              "id": "text_000030",
                               "op": "Component",
                               "type": "Float",
                               "inputs": [
-                                "text_000038"
+                                "text_000028"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2821,16 +2494,16 @@
                               "componentIndex": 1,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 457,
+                                "start": 354,
                                 "length": 45
                               }
                             },
                             {
-                              "id": "text_000041",
+                              "id": "text_000031",
                               "op": "Component",
                               "type": "Float",
                               "inputs": [
-                                "text_000038"
+                                "text_000028"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2838,19 +2511,19 @@
                               "componentIndex": 2,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 457,
+                                "start": 354,
                                 "length": 45
                               }
                             },
                             {
-                              "id": "text_000042",
+                              "id": "text_000032",
                               "op": "Compose",
                               "type": "Float4",
                               "inputs": [
-                                "text_000039",
-                                "text_000040",
-                                "text_000041",
-                                "text_000037"
+                                "text_000029",
+                                "text_000030",
+                                "text_000031",
+                                "text_000027"
                               ],
                               "value": [],
                               "attribute": null,
@@ -2858,7 +2531,7 @@
                               "componentIndex": null,
                               "resource": null,
                               "sourceSpan": {
-                                "start": 457,
+                                "start": 354,
                                 "length": 45
                               }
                             }
@@ -2867,18 +2540,18 @@
                             {
                               "id": "write_Color",
                               "attribute": "Color",
-                              "value": "text_000042",
+                              "value": "text_000032",
                               "sourceSpan": {
-                                "start": 457,
+                                "start": 354,
                                 "length": 45
                               }
                             },
                             {
                               "id": "write_Position",
                               "attribute": "Position",
-                              "value": "text_000025",
+                              "value": "text_000015",
                               "sourceSpan": {
-                                "start": 357,
+                                "start": 252,
                                 "length": 58
                               }
                             }
@@ -2937,7 +2610,7 @@
               "KindDomain": "GpuParticle"
             },
             {
-              "Id": "9357c963-423b-4b55-93c2-f03977008960",
+              "Id": "56a67c10-2733-43e4-8a4c-c298855df229",
               "Kind": "CameraAnchor",
               "Name": "Anchor before the jump",
               "X": 400,
@@ -2969,7 +2642,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "68cf8af6-70a5-4c69-86b5-6975e24aee48",
+              "Id": "25daa4c8-049f-4398-aaf6-211be3adef15",
               "Kind": "CameraAnchor",
               "Name": "Anchor after the jump",
               "X": 400,
@@ -3001,7 +2674,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "d412f15a-eb76-4582-9baa-eb23f48ef218",
+              "Id": "71dc2408-d562-4d20-a791-f79cbf729cc5",
               "Kind": "MatrixInverse",
               "Name": "Inverse of the anchor before",
               "X": 800,
@@ -3018,7 +2691,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
+              "Id": "e61df20e-3b39-4cae-a54d-87e897db9c64",
               "Kind": "MatrixMultiply",
               "Name": "Anchor change",
               "X": 1200,
@@ -3035,7 +2708,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "38877afe-be0d-4ef6-b044-fb422c118f97",
+              "Id": "f168781e-3db1-4068-8344-254575bbbdff",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 2060,
@@ -3070,50 +2743,50 @@
           ],
           "Connections": [
             {
-              "SourceNodeId": "fb832238-4463-4216-ac0a-16f300203c6d",
-              "TargetNodeId": "8291a77e-5fa8-4684-95ca-c969e3fa0959",
+              "SourceNodeId": "3b78b6c8-03ce-42ef-bc38-e14a17b3aec1",
+              "TargetNodeId": "6d7cdee2-e614-4c3c-92c4-d5d061c17448",
               "TargetPortId": "camera",
               "SourcePortId": "matrix"
             },
             {
-              "SourceNodeId": "8291a77e-5fa8-4684-95ca-c969e3fa0959",
-              "TargetNodeId": "e4bb8192-8eac-46b3-b8b6-245aa93b39a3",
+              "SourceNodeId": "6d7cdee2-e614-4c3c-92c4-d5d061c17448",
+              "TargetNodeId": "0daf369c-8981-429d-a3dd-d53ccd7736a7",
               "TargetPortId": "emitterMatrix",
               "SourcePortId": "matrix"
             },
             {
-              "SourceNodeId": "16d047ef-8fa1-4d46-973c-35915b929970",
-              "TargetNodeId": "9357c963-423b-4b55-93c2-f03977008960",
+              "SourceNodeId": "94741fa8-ecc5-4133-b983-14a82b060b77",
+              "TargetNodeId": "56a67c10-2733-43e4-8a4c-c298855df229",
               "TargetPortId": "camera",
               "SourcePortId": "previous"
             },
             {
-              "SourceNodeId": "16d047ef-8fa1-4d46-973c-35915b929970",
-              "TargetNodeId": "68cf8af6-70a5-4c69-86b5-6975e24aee48",
+              "SourceNodeId": "94741fa8-ecc5-4133-b983-14a82b060b77",
+              "TargetNodeId": "25daa4c8-049f-4398-aaf6-211be3adef15",
               "TargetPortId": "camera",
               "SourcePortId": "next"
             },
             {
-              "SourceNodeId": "9357c963-423b-4b55-93c2-f03977008960",
-              "TargetNodeId": "d412f15a-eb76-4582-9baa-eb23f48ef218",
+              "SourceNodeId": "56a67c10-2733-43e4-8a4c-c298855df229",
+              "TargetNodeId": "71dc2408-d562-4d20-a791-f79cbf729cc5",
               "TargetPortId": "matrix",
               "SourcePortId": "matrix"
             },
             {
-              "SourceNodeId": "68cf8af6-70a5-4c69-86b5-6975e24aee48",
-              "TargetNodeId": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
+              "SourceNodeId": "25daa4c8-049f-4398-aaf6-211be3adef15",
+              "TargetNodeId": "e61df20e-3b39-4cae-a54d-87e897db9c64",
               "TargetPortId": "parent",
               "SourcePortId": "matrix"
             },
             {
-              "SourceNodeId": "d412f15a-eb76-4582-9baa-eb23f48ef218",
-              "TargetNodeId": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
+              "SourceNodeId": "71dc2408-d562-4d20-a791-f79cbf729cc5",
+              "TargetNodeId": "e61df20e-3b39-4cae-a54d-87e897db9c64",
               "TargetPortId": "local",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "12a4f5fa-89df-425c-a4f8-51cafda0b8b8",
-              "TargetNodeId": "e4bb8192-8eac-46b3-b8b6-245aa93b39a3",
+              "SourceNodeId": "e61df20e-3b39-4cae-a54d-87e897db9c64",
+              "TargetNodeId": "0daf369c-8981-429d-a3dd-d53ccd7736a7",
               "TargetPortId": "discontinuityDelta",
               "SourcePortId": "value"
             }
@@ -3122,10 +2795,14 @@
           "AutoDestroyWhenIdle": false,
           "WarmupTime": 0,
           "WarmupFps": 60,
+          "FixedStepRate": 0,
+          "FixedStepMaxSteps": 4,
+          "PreviewRange": null,
           "ResourceIdentities": null,
           "TargetEngines": null,
           "SortGroups": null,
-          "RenderView": null
+          "RenderView": null,
+          "AssetId": null
         },
         "ArchiveIndex": 0
       }
@@ -3136,5 +2813,6 @@
   "TargetEngines": null,
   "SortGroups": null,
   "RenderView": null,
+  "AssetId": null,
   "Dependencies": null
 }
