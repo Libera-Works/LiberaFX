@@ -406,6 +406,9 @@ public:
     const FLiberaGpuFieldSource& GetFieldSource() const { return FieldSource; }
     const TArray<FLiberaGpuParticleFieldGather>& GetParticleFields() const { return ParticleFields; }
     const TArray<FLiberaGpuPointSetPublishDesc>& GetPointSetPublishes() const { return PointSetPublishes; }
+    // #212: K children per event of the Event Points set at scope index GetEventSpawnSet(), on the GPU (0: none).
+    uint32 GetEventSpawnSet() const { return EventSpawnSet; }
+    uint32 GetEventSpawnPerEvent() const { return EventSpawnPerEvent; }
     const FLiberaGpuConstraints& GetConstraints() const { return Constraints; }
     const FString& GetContentHash() const { return ContentHash; }
 
@@ -448,6 +451,12 @@ private:
 
     UPROPERTY()
     TArray<FLiberaGpuPointSetPublishDesc> PointSetPublishes;
+
+    UPROPERTY()
+    uint32 EventSpawnSet = 0;
+
+    UPROPERTY()
+    uint32 EventSpawnPerEvent = 0;
 
     UPROPERTY()
     FLiberaGpuConstraints Constraints;

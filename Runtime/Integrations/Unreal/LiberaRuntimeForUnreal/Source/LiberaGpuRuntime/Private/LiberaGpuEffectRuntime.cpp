@@ -769,6 +769,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             state->ParticleFields.Add(MakeUnique<FLiberaGpuParticleFieldReadback>(gather));
         for (const auto& publish : Effect->GetPointSetPublishes())
             state->PointSetPublishes.Add(MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(publish));
+        state->EventSpawnSet = Effect->GetEventSpawnSet(); // #212
+        state->EventSpawnPerEvent = Effect->GetEventSpawnPerEvent();
     }
     if (State)
     {

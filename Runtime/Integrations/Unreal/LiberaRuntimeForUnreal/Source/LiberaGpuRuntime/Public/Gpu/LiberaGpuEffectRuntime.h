@@ -261,6 +261,8 @@ public:
     // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
     // color, size/rotation, seed/alive) of the live buffer to the CPU.
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
+    // Tests (#212): the 16 SpawnState words (LbGpuEventSpawn.h) of a program that spawns per GPU event.
+    bool ReadSpawnStateForTest(TArray<uint32>& words, FString& report);
     // Tests (W7c): replaces the captured scene depth with `depth` (width x height linear view
     // depths in Unreal units, row 0 at the top) seen by a camera with this world-to-view matrix
     // (column convention: x right, y up, z forward) and projection scales.

@@ -81,6 +81,38 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     return copied;
 }
 
+bool ULiberaGpuEffectRuntime::ReadSpawnStateForTest(TArray<uint32>& words, FString& report)
+{
+    words.Reset();
+    if (!State || GUsingNullRHI || State->EventSpawnPerEvent == 0)
+    {
+        report = TEXT("No playing GPU instance with an event spawn.");
+        return false;
+    }
+    auto state = State;
+    words.SetNumZeroed(16);
+    auto copied = false;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTestSpawnStateReadback)([state, &words, &copied](FRHICommandListImmediate& commandList)
+    {
+        const auto spawnState = state->ParticleResources->SpawnState;
+        if (!spawnState) return;
+        FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestSpawnState"));
+        FRDGBuilder graph(commandList);
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(spawnState), words.Num() * 4);
+        graph.Execute();
+        if (!WaitForLiberaGpuReadback(commandList, readback)) return;
+        if (const auto* data = readback.Lock(words.Num() * 4))
+        {
+            FMemory::Memcpy(words.GetData(), data, words.Num() * 4);
+            copied = true;
+        }
+        readback.Unlock();
+    });
+    FlushRenderingCommands();
+    if (!copied) { words.Reset(); report = TEXT("SpawnState readback was not available."); }
+    return copied;
+}
+
 #endif
 
 const FLiberaGpuFieldSource* ULiberaGpuEffectRuntime::GetFieldSource() const

@@ -6,7 +6,7 @@
 
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): the C++ reference of the GpuParticle PrepareSpawn kernel.
 // A GPU system with an event spawn owns its ring on the GPU: SpawnState (16 words) holds the head, this step's range,
-// the births, the frame that last took events, the dropped children, the set, K and the events taken.
+// the births, the steps that took events, the dropped children, the set, K and the events taken.
 namespace liberafx::gpu::event_spawn {
 
 inline constexpr std::uint32_t kLbEventSpawnStateWords = 16u;

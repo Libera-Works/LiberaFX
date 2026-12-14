@@ -7,6 +7,7 @@
 #include "LiberaGpuPointSetPublish.h"
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInterpreterCS, "/LiberaGpu/Private/LiberaGpuInterpreter.usf", "Simulate", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPrepareSpawnCS, "/LiberaGpu/Private/LiberaGpuInterpreter.usf", "PrepareSpawn", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS, "/LiberaGpu/Private/LiberaSceneDepth.usf", "Linearize", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaPostProcessCompositeCS, "/LiberaGpu/Private/LiberaPostProcess.usf", "Composite", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuRecordedReceiptCS, "/LiberaGpu/Private/LiberaGpuRecordedReceipt.usf", "Seal", SF_Compute);

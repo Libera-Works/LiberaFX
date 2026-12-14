@@ -44,6 +44,7 @@ void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBuffer
     const auto fromTopology = Desc.Topology >= 0;
     if (fromTopology ? !topology || !topology->bBuilt || !topology->Points || !topology->Segments || !topology->Counters : !particles)
         return;
+    ++Snapshots; // #212
     RDG_EVENT_SCOPE(graph, "LiberaGpu.PointSetSnapshot");
     auto region = Snapshot(graph, Region, Desc.RegionWords, TEXT("LiberaGpu.PointSetRegion"));
     auto scratch = Snapshot(graph, Scratch, Desc.ScratchWords, TEXT("LiberaGpu.PointSetScratch"));

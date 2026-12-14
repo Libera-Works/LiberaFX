@@ -352,6 +352,8 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     FieldSource = LiberaGpuFieldSourceFrom(program.fieldSource);
     ParticleFields = MoveTemp(newParticleFields);
     PointSetPublishes = MoveTemp(newPointSetPublishes);
+    EventSpawnSet = program.eventSpawn ? program.eventSpawn->set : 0u; // #212
+    EventSpawnPerEvent = program.eventSpawn ? program.eventSpawn->perEvent : 0u;
     Constraints = newConstraints;
     error.Reset();
     return true;

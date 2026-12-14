@@ -75,6 +75,8 @@ public:
     std::atomic<bool> bReadBack{false};
     // Tests: readbacks queued so far.
     std::atomic<int32> ReadbacksQueued{0};
+    // Render thread (#212): snapshots recorded so far; a reader's event spawn takes each one once.
+    uint64 Snapshots = 0;
 
     // Render thread: records Count -> Scan -> Write into the snapshot from `particles` (capacity slots) or from the
     // built buffers of `topology` (Desc.Topology), then takes finished readbacks and queues one when bReadBack is set.

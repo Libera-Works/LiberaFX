@@ -78,7 +78,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
 
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Runtime/Shared/Shaders/GpuParticle (gpu-particle). Binding budget (GpuParticle.shader.json):
-        // 8 of SM5's 64 SRVs (4 read-only buffers, 4 flow-map textures) and 5 of its 8 UAVs.
+        // 8 of SM5's 64 SRVs (4 read-only buffers, 4 flow-map textures) and 6 of its 8 UAVs.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuRegisters)
@@ -91,6 +91,8 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuEvents)
         // Recorded frames: two words per slot (passes, births) + failure flags; a stand-in otherwise.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTrace)
+        // #212 SpawnState (16 words): the ring PrepareSpawn decides; a stand-in without an event spawn.
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuSpawnState)
         // Four rows per texture slot (effect space to uv / normalized volume), then the six #128 Owner
         // Discontinuity rows at FLiberaGpuEffectValues::FieldMappingsRow (16).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuFieldMappings)
@@ -113,6 +115,19 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER(FVector4f, LiberaGpuEmitterPosition)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuEmitterRows, [4])
     END_SHADER_PARAMETER_STRUCT()
+
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+
+// #212: PrepareSpawn (1 thread) of the same module, with the interpreter's parameters.
+class FLiberaGpuPrepareSpawnCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLiberaGpuPrepareSpawnCS);
+    using FParameters = FLiberaGpuInterpreterCS::FParameters;
+    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuPrepareSpawnCS, FGlobalShader);
 
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
