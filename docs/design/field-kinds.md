@@ -126,6 +126,11 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
 
 - Local Field グラフは、スコープのグラフ（Effect Graph のルート、または Spawnable Group のグラフ）の直下にある隠しの入れ物 `LocalFieldLayer`（1 スコープに 1 つ）の子グラフ。場所は `localField`。World Field グラフと同じく、キャンバスには出ない（`GraphLayers.IsHidden`）。
 - `GraphLayer.LocalField` のグラフは、World Field と同じ上から下のカードの流れ（`LayerFlowView`）で開く。
+- **フルイドと Flow Map Field も Local Field グラフに保存する（#183、2026-12-15）。** 以前は UI では Local Field なのに、Fluid 2D / Fluid 3D / Flow Map Field はスコープのグラフ（Effect Graph のルートか Spawnable Group の直下）に保存していた。今は places が `localField` だけで、置き場所を決める Owner Matrix・Transform・Matrix Compose・Matrix Multiply も `localField` に置ける。
+  - 読み取り: `LocalFieldScopes` は各スコープの `Fields`（フルイドと Flow Map）も `Kinds`（Field の種類）も、同じ入れ物の子グラフから読む。`LocalFieldEntry.ParentPath` は［スコープの道、入れ物の id］。
+  - コンパイル: 入れ物を分けるのは `LocalFieldLowering.HoistProviders` の 1 か所（`SpawnableGroupPackage` の `NodeAvailability.RequireUsable` の直後）。フルイドと Flow Map と、それに線をつないでいるノード（行列）を、ノード id のままスコープのグラフへ移す。Field の種類は入れ物に残り、今までどおり Field 表になってから `StripLocalFields` で消える。その後の GPU プログラム、Flow Map の lowering、Owner Matrix の経路は変えていない（パッケージの中身は前と同じ。フルイドの 8 つの過去資産は、ノード数のほかは同じ値）。
+  - 古い形式は読まない: スコープのグラフに残ったフルイドは `NodeAvailability` で「Effect Graph では使えない」とノード名つきのビルド エラー。`GraphLayers.Validate` はコンパイル後のグラフのため、Effect の層のフルイドを構造のエラーにはしない（置き場所の判定は places の仕事）。
+  - エディター: 追加は Local Field グラフの Add Node だけ（Local Field 画面の「+ Fluid」系の専用メニューは消した）。フルイドのカードは「グラフを編集」とダブルクリックで Fluid Flow を開く。Fluid Flow の描画の接続先は、入れ物を持つスコープのグラフから探す（`CreateFluidScopeSnapshot`）。サンプルの貼り付け（`PasteDocument`）は、Effect 側と Local Field 側で同じ新しい id を使い、パーティクル → フルイドの参照を保つ。
 
 ### 10.3 ランタイム（ネイティブ、CPU）
 

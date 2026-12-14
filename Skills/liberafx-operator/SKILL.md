@@ -56,8 +56,9 @@ graph or assuming hidden behavior.
 
 - **Document cards (layers).** A `.lfxproj` opens on cards, each with its own
   graph:
-  - **Effect Graph** (the root graph): particles, Fluid 2D / 3D, Direct Draw,
-    Signals, groups and the effect's look.
+  - **Effect Graph** (the root graph): particles, Direct Draw, Signals, groups
+    and the effect's look. Fluid 2D / 3D and Flow Map Fields are not here: they
+    live in the scope's Local Field graph (below).
   - **World Field**: collects tagged particles, Fields, fluids and game shapes
     from the world and publishes named Fields. Field kinds (Primitive, Composite,
     Procedural, Derived, Simulation, Particle) are nodes here when the installed editor
@@ -127,12 +128,15 @@ graph or assuming hidden behavior.
     (hidden `LocalFieldLayer` container; enter it with `libera_graph_enter`
     and nodeId `"localField"` from the scope's graph, created when missing). It
     holds the World Field kinds Primitive, Procedural, Composite, SDF (with SDF
-    Shape) and Derived, without tags; Physics and Linger are build errors there.
+    Shape), Derived and Particle, without tags (Physics and Linger are build
+    errors there), and the scope's **Fluid 2D, Fluid 3D and Flow Map Field**
+    nodes: they can be added only in a Local Field graph, placed by an Owner
+    Matrix / Transform / Matrix Compose / Matrix Multiply wired into their Draw
+    Matrix in the same graph. A fluid left in an Effect Graph is a build error.
   - CPU particles (World Field node) and GPU particles (`worldField`) read a
     Local Field by its Field name. Field names are unique in the effect across
     World and Local. Reading a sibling's or child's Local Field is a build error.
   - A Derived Local Field reads particles as of the frame start (one frame late).
-    Particle-made Fields (density/velocity grids) are not available yet.
 - **Particles.** A CPU Particle has Spawn and Update child graphs and a Flow
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules
@@ -192,9 +196,11 @@ default 1). Mixing types on one node fails compilation; insert To Matrix 4x4 / T
 **Owner Matrix**:
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**.
-- Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**.
+- Direct Draw: **Owner Matrix → Draw Matrix**.
+- Fluid 2D and Fluid 3D: **Owner Matrix → Draw Matrix** inside the scope's
+  Local Field graph (the fluid lives there).
 
-Owner Matrix can be placed anywhere (root, Graph Groups, Spawnable Groups) any
+Owner Matrix can be placed anywhere (root, Graph Groups, Spawnable Groups, Local Field graphs) any
 number of times; the engine feeds it every frame. To pass a matrix into a
 Spawnable instance, use a **Spawn Input (Matrix)**. When an effect "does not
 move with the actor", check this wiring first. World Field reads/writes and

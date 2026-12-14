@@ -1655,9 +1655,11 @@
       "id": "local-field",
       "title": "Local Field and Flow Maps",
       "group": "fields",
-      "summary": "Per-instance Local Field scopes and the Flow Map Field with its flow visualisation.",
+      "summary": "Per-instance Local Field scopes, fluids and Flow Map Fields stored in each scope's Local Field graph and moved into the scope at compile time (#183), and the Flow Map Field with its flow visualisation.",
       "paths": [
         "Views/Gpu/GpuWorkspaceView.LocalFieldInspector.cs",
+        "Services/Compilation/LocalFieldLowering.cs",
+        "Tests/LocalFieldTestGraphs.cs",
         "Models/Graph/LocalFieldScopes.cs",
         "Models/Graph/FlowMapFieldSchema.cs",
         "Services/Compilation/FlowMapFieldLowering.cs",

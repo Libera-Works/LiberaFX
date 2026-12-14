@@ -44,19 +44,22 @@ At run time each spawned instance remembers the instance that spawned it, so a c
 
 ## Add a field
 
-Under each column:
+Everything a scope makes for itself is stored in that scope's **Local Field graph**: its fluids, its Flow Map Fields and the Field kinds of the [next section](#local-field-graph-force-fields). Open it with the column's **Edit Graph** (it is created the first time), right-click empty space and choose **Add Node**:
 
-| Button | Adds |
+| Node | Adds |
 | --- | --- |
-| **+ Fluid 2D** | A [2D fluid](fluid-2d.md). Publishes Velocity, Density and Temperature. |
-| **+ Fluid 3D** | A [3D fluid](fluid-3d.md). Publishes Volume Velocity, Volume Density and Volume Temperature. |
-| **+ Flow Map** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
+| **Fluid 2D** | A [2D fluid](fluid-2d.md). Publishes Velocity, Density and Temperature. |
+| **Fluid 3D** | A [3D fluid](fluid-3d.md). Publishes Volume Velocity, Volume Density and Volume Temperature. |
+| **Flow Map Field** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
+| **Owner Matrix**, **Transform**, **Matrix Compose**, **Matrix Multiply** | Place a fluid: wire one into the fluid's **Draw Matrix**. Without one, the fluid sits at the world origin; Owner Matrix moves it with the object that plays the effect. |
 
-The new node goes into that scope's graph (the root Effect Graph or the Spawnable Group). Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it and set it in the Inspector.
+Fluids and Flow Map Fields can be placed only in a Local Field graph, not in the Effect Graph or a Spawnable Group's graph. A document that still has one there does not build, and the error names the node. When the effect is built, they run as GPU work of their scope, as before.
+
+The columns of the Local Field screen list each scope's fluids and Flow Map Fields as cards: click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it in its Local Field graph and set it in the Inspector. In the Local Field graph, double-click a fluid (or press **Edit Graph** on its card) to open its Fluid Flow.
 
 ## Local Field graph: force fields
 
-Each column also has a **Local Field graph** card. Click its **Edit Graph** to open the scope's Local Field graph (it is created the first time). It looks and works like the [World Field](fields.md) graph, top to bottom, and holds the same Field nodes:
+Each column also has a **Local Field graph** card. Click its **Edit Graph** to open the scope's Local Field graph (it is created the first time). It looks and works like the [World Field](fields.md) graph, top to bottom, and holds the same Field nodes, next to the scope's fluids and Flow Map Fields:
 
 | Kind | What it makes |
 | --- | --- |

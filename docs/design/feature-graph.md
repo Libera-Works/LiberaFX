@@ -777,11 +777,11 @@ Reduces GPU-simulated field data and reads it back to the CPU world field (W6-3)
 
 #### Local Field and Flow Maps (`local-field`)
 
-Per-instance Local Field scopes and the Flow Map Field with its flow visualisation.
+Per-instance Local Field scopes, fluids and Flow Map Fields stored in each scope's Local Field graph and moved into the scope at compile time (#183), and the Flow Map Field with its flow visualisation.
 
 - Depends on: `world-field`, `gpu-particles`
 - Used by: `local-field-kinds`
-- Files: `Views/Gpu/GpuWorkspaceView.LocalFieldInspector.cs`, `Models/Graph/LocalFieldScopes.cs`, `Models/Graph/FlowMapFieldSchema.cs`, `Services/Compilation/FlowMapFieldLowering.cs`, `Services/Gpu/GpuFlowVisualization.cs`, `Views/Graph/LocalFieldView.cs`, `Views/Gpu/GpuWorkspaceView.LocalField.cs`, `Tests/LocalFieldTests.cs`, `Assets/Nodes/FlowMapField.json`
+- Files: `Views/Gpu/GpuWorkspaceView.LocalFieldInspector.cs`, `Services/Compilation/LocalFieldLowering.cs`, `Tests/LocalFieldTestGraphs.cs`, `Models/Graph/LocalFieldScopes.cs`, `Models/Graph/FlowMapFieldSchema.cs`, `Services/Compilation/FlowMapFieldLowering.cs`, `Services/Gpu/GpuFlowVisualization.cs`, `Views/Graph/LocalFieldView.cs`, `Views/Gpu/GpuWorkspaceView.LocalField.cs`, `Tests/LocalFieldTests.cs`, `Assets/Nodes/FlowMapField.json`
 - Translations: `Field.*`
 
 | Layer | Kind | Tests |

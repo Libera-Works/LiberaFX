@@ -120,7 +120,7 @@ public sealed class GpuParticleMcpTools
         },
         fluid2D = new
         {
-            kind = "Fluid2D", node = "Create a Fluid2D graph node; it always simulates a fluid and provides fields.", settings = new Fluid2DSettings(),
+            kind = "Fluid2D", node = "Create a Fluid2D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first; fluids are not usable in the Effect Graph); it always simulates a fluid and provides fields to GPU Particles of that scope and the scopes below.", settings = new Fluid2DSettings(),
             models = Enum.GetNames<Fluid2DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
             worldForces = "settings.worldForces: up to four { field, output (Force | Pull), strength } naming Fields of the effect's World Field graph; they push the fluid at each cell (Collect Libera Fields includes the lingering wind).",
             worldForceOutputs = Enum.GetNames<FluidWorldForceOutput>(),
@@ -135,7 +135,7 @@ public sealed class GpuParticleMcpTools
         fluid3D = new
         {
             kind = "Fluid3D",
-            node = "Create a Fluid3D graph node (Draw Matrix places the box [0, domain] in metres, Y up). It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
+            node = "Create a Fluid3D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first); wire Owner Matrix or Transform there into its Draw Matrix, which places the box [0, domain] in metres, Y up. It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
             settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
             worldForceOutputs = Enum.GetNames<FluidWorldForceOutput>(),
             presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),

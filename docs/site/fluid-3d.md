@@ -18,11 +18,11 @@ Create volumetric smoke, fire and water on a 3D simulation grid, and connect the
 
 ## Make a smoke, fire or water volume
 
-1. Add a **Fluid 3D** node (GPU group) and open its workspace.
+1. Open the scope's [Local Field graph](local-field.md#local-field-graph-force-fields), right-click empty space, choose **Add Node ▸ Fluid 3D**, and double-click it to open its workspace. A fluid belongs to the scope that plays it (the effect root or a Spawnable Group); it cannot be placed in the Effect Graph.
 2. Pick a model: **Smoke / ink volume**, **Fuel / temperature fire** or **Grid water (fraction, free surface)**. Changing model loads its preset at the current grid; force nodes and World forces are kept.
 3. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit.
 4. Adjust the source (normalized position in the box, radius in metres, amount and velocity) and the model values.
-5. Connect a **Draw Matrix** to place, rotate and scale the box. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.
+5. Connect a **Draw Matrix** to place, rotate and scale the box: add an **Owner Matrix** or a **Transform** in the same Local Field graph and wire it in. Without one, the box sits at the world origin, spanning `[0, size]` on each axis (Y up). Wire **Owner Matrix → Draw Matrix** to move it with the object that plays the effect.
 6. Export the whole effect as `.lfxp` and play it in your engine.
 
 | Model | Simulation | Volume renderer |

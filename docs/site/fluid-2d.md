@@ -20,7 +20,7 @@ Fluid2D shares the GPU Particle workspace but simulates grid cells rather than i
 
 ## Make a water or fire effect
 
-1. Add a **Fluid 2D** node and open it. Its **Fluid Flow** screen shows five cards from top to bottom: **Grid and domain**, **Source**, **Forces**, **Outputs (Local Field)** and **Display**. Click a card (or **Show settings**) to jump to its settings in the Inspector; the Inspector shows the fluid's settings for as long as its graph is open, wherever you click. The solver's compute passes and resources are under **Solver steps (advanced)**. A Fluid 2D node always simulates a fluid; GPU particles are a separate **GPU Particle** node.
+1. Open the scope's [Local Field graph](local-field.md#local-field-graph-force-fields) (a fluid belongs to the scope that plays it: the effect root or a Spawnable Group), right-click empty space and choose **Add Node ▸ Fluid 2D**. To move the fluid with the object that plays the effect, add an **Owner Matrix** there too and wire it into the fluid's **Draw Matrix**. Double-click the fluid to open it. Its **Fluid Flow** screen shows five cards from top to bottom: **Grid and domain**, **Source**, **Forces**, **Outputs (Local Field)** and **Display**. Click a card (or **Show settings**) to jump to its settings in the Inspector; the Inspector shows the fluid's settings for as long as its graph is open, wherever you click. The solver's compute passes and resources are under **Solver steps (advanced)**. A Fluid 2D node always simulates a fluid; GPU particles are a separate **GPU Particle** node.
 2. Select **Simulation model / preset**. Changing model loads that preset's settings and clears its previous force nodes.
 3. Adjust the grid, domain, source and model settings. Start with a small grid. Source coordinates are normalized; radius and depth use simulation-domain distance units.
 4. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer. For a continuous root effect, disable **End automatically when idle**. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
@@ -81,7 +81,7 @@ Try the ready-to-edit [Fluid2D velocity and GPU particle sample](gpu-particles.m
 
 A **field** is spatial data with a meaning and a unit, such as fluid velocity or density. A Fluid 2D node provides three fields; a GPU Particle node reads them directly. No Flow Map or texture binding is involved.
 
-1. Put a Fluid 2D node and a GPU Particle node in the same scope. No graph wire is needed.
+1. Put the Fluid 2D in a scope's Local Field graph and the GPU Particle in that scope or a scope below it. No graph wire is needed.
 2. Open the GPU Particle workspace. In the inspector's **Fields** section, select the Fluid 2D node as **Provider**, select **Velocity (m/s, along the fluid plane)**, **Density / water depth** or **Temperature**, enter a name and click **Add field**.
 3. Choose **Outside the area**: **Use the nearest edge value**, **Zero** or **Default value**. This decides what particles outside the fluid domain read.
 4. In a kernel, add **Sample Field** and select the field, or write `sampleField("name", @Position)`. **Field Inside** returns whether the position lies inside the provider's area.

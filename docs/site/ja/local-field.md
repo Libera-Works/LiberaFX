@@ -44,20 +44,23 @@ title: Local Field
 
 ## Field を追加する
 
-各列の下のボタンで追加します。
+スコープが自分のために作るものは、すべてそのスコープの **Local Field グラフ** に保存されます。フルイド、Flow Map Field、そして[次の節](#local-field-graph-force-fields)の Field です。列の **グラフを編集** で開き（最初に押したときに作られます）、空いている所を右クリックして **Add Node** から選びます。
 
-| ボタン | 追加するもの |
+| ノード | 追加するもの |
 | --- | --- |
-| **+ Fluid 2D** | [2D フルイド](fluid-2d.md)。Velocity・Density・Temperature を出します。 |
-| **+ Fluid 3D** | [3D フルイド](fluid-3d.md)。Volume Velocity・Volume Density・Volume Temperature を出します。 |
-| **+ Flow Map** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度（m/s）を出します。 |
+| **Fluid 2D** | [2D フルイド](fluid-2d.md)。Velocity・Density・Temperature を出します。 |
+| **Fluid 3D** | [3D フルイド](fluid-3d.md)。Volume Velocity・Volume Density・Volume Temperature を出します。 |
+| **Flow Map Field** | テクスチャから作る [Flow Map Field](#flow-map-field)。流れの速度（m/s）を出します。 |
+| **Owner Matrix**・**Transform**・**Matrix Compose**・**Matrix Multiply** | フルイドの置き場所を決めます。フルイドの **Draw Matrix** につなぎます。つながないとフルイドはワールド原点に置かれます。Owner Matrix をつなぐと、エフェクトを再生するオブジェクトと一緒に動きます。 |
 
-新しいノードは、そのスコープのグラフ（ルートの Effect Graph または Spawnable Group）に入ります。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すとそのノードが選ばれ、インスペクターで設定できます。
+フルイドと Flow Map Field は Local Field グラフにだけ置けます。Effect Graph や Spawnable Group のグラフには置けません。そこに残っている文書はビルドできず、エラーにノードの名前が出ます。エフェクトをビルドすると、これまでどおりそのスコープの GPU の処理として動きます。
+
+Local Field 画面の各列には、そのスコープのフルイドと Flow Map Field がカードで並びます。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すと、Local Field グラフでそのノードが選ばれ、インスペクターで設定できます。Local Field グラフの中では、フルイドをダブルクリックする（またはカードの **グラフを編集** を押す）と Fluid Flow が開きます。
 
 <a id="local-field-graph-force-fields"></a>
 ## Local Field グラフ：力場
 
-各列には **Local Field グラフ** のカードもあります。**グラフを編集** を押すと、そのスコープの Local Field グラフが開きます（最初に押したときに作られます）。見た目と使い方は [World Field](fields.md) のグラフと同じ（上から下）で、同じ Field ノードを置けます。
+各列には **Local Field グラフ** のカードもあります。**グラフを編集** を押すと、そのスコープの Local Field グラフが開きます（最初に押したときに作られます）。見た目と使い方は [World Field](fields.md) のグラフと同じ（上から下）で、そのスコープのフルイドと Flow Map Field に並べて、同じ Field ノードを置けます。
 
 | 種類 | 作るもの |
 | --- | --- |
