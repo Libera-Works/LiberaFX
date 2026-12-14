@@ -1,22 +1,18 @@
 namespace LiberaGpu.Core;
 
-/// <summary>How a particle's constraint partners follow from spawn order (docs/design/constraints.md).</summary>
-public enum GpuConstraintPattern { Chain = 0, Grid = 1 }
-
 /// <summary>
-/// The Constraints section of a GPU program (#108 stage 1): an XPBD distance solver that runs after the
-/// Update kernel, S substeps x N Jacobi iterations, each thread writing only its own particle. Names and
-/// defaults are the shared CPU/GPU contract.
+/// The Constraints section of a GPU program (#108, #193 stage C): an XPBD distance solver that runs after the
+/// Update kernel, S substeps x N Jacobi iterations, each thread writing only its own particle. Its links come from
+/// Topology: <see cref="StretchTopology"/> (and optionally <see cref="BendTopology"/>) name ◆ topologies of this
+/// system's particles; the package builds them every step and the solver reads the pairs of the previous step
+/// (docs/design/constraint-pillar.md). Names and defaults are the shared CPU/GPU contract.
 /// </summary>
 public sealed record GpuConstraintSettings
 {
-    public GpuConstraintPattern Pattern { get; init; } = GpuConstraintPattern.Chain;
-    /// <summary>Particles per Chain strand (spawn ids k / strand share a strand). Ignored by Grid.</summary>
-    public int Strand { get; init; } = 16;
-    /// <summary>Particles per Grid row. Ignored by Chain.</summary>
-    public int Width { get; init; } = 16;
-    /// <summary>Adds links two apart (and two rows apart on Grid) with <see cref="BendCompliance"/>.</summary>
-    public bool Bend { get; init; }
+    /// <summary>The ◆ topology whose pairs are the Stretch links (Chain, Spatial, Shortest Path, Propagation, Sequential or Custom).</summary>
+    public string StretchTopology { get; init; } = "";
+    /// <summary>The ◆ topology whose pairs are the Bend links (stiffness <see cref="BendCompliance"/>); empty = none.</summary>
+    public string BendTopology { get; init; } = "";
     public int Iterations { get; init; } = 8;
     public int Substeps { get; init; } = 1;
     /// <summary>XPBD compliance (inverse stiffness) of the distance links; 0 = rigid.</summary>
@@ -26,91 +22,71 @@ public sealed record GpuConstraintSettings
     public double Damping { get; init; } = 0.01;
     /// <summary>0 = never; otherwise a link breaks for good once it stretches past rest x breakStretch (&gt; 1).</summary>
     public double BreakStretch { get; init; }
+    /// <summary>Collide Plane inside the iterations: linked particles that can move stay on the side the normal points to.</summary>
+    public bool CollidePlane { get; init; }
+    public double[] PlaneNormal { get; init; } = [0, 1, 0];
+    /// <summary>The plane's offset in metres along its normal (dot(n / |n|, x) &gt;= offset).</summary>
+    public double PlaneOffset { get; init; }
 }
 
-/// <summary>What the engines need to dispatch the GpuConstraint kernels: the settings and where the
-/// solver state lives in each particle's custom words (offsets count 32-bit words).</summary>
+/// <summary>What the engines need to dispatch the GpuConstraint kernels: the settings and where the solver state
+/// lives in each particle's custom words (offsets count 32-bit words; -1 = the program has no such attribute).
+/// Plane is the unit normal and the offset in metres (all zero = no plane). The link topologies are resolved by the
+/// package (GpuProgramDelivery.ConstraintLinks names the topology draws that build them).</summary>
 public sealed record GpuConstraintMetadata(
-    int Pattern, int Strand, int Width, bool Bend, int Iterations, int Substeps,
-    double Compliance, double BendCompliance, double Damping, double BreakStretch,
-    int IdOffset, int PrevOffset, int RestOffset, int InvMassOffset)
+    string StretchTopology, string BendTopology, int Iterations, int Substeps,
+    double Compliance, double BendCompliance, double Damping, double BreakStretch, double[] Plane,
+    int IdOffset, int PrevOffset, int LinkOffset, int RestOffset, int InvMassOffset, int RestScaleOffset, int TensionOffset)
 {
     /// <summary>Scratch the engine allocates per particle (float4s): two ping-pong position rows, two rows of link multipliers, the substep start.</summary>
     public int ScratchFloat4PerParticle { get; init; } = GpuConstraints.ScratchFloat4PerParticle;
+    /// <summary>Words of the persistent Links buffer: a header of 4, then 9 a particle (gathered count and 8 entries).</summary>
+    public int LinkWordsPerParticle { get; init; } = GpuConstraints.LinkWordsPerParticle;
 }
 
 /// <summary>
 /// Validation, lowering and export metadata of <see cref="GpuProgram.Constraints"/>. The compiled snapshot gains
-/// a Float <c>InvMass</c> (written 1 in Spawn unless the Spawn kernel writes it) and four hidden custom attributes:
+/// a Float <c>InvMass</c> (written 1 in Spawn unless the Spawn kernel writes it) and five hidden custom attributes:
 /// the bound spawn id + 1 (0 = not bound yet; Spawn zeroes custom words), the position at the start of the step,
-/// and eight link rest lengths (-1 not captured, -2 broken, else the captured length).
+/// eight link words (partner spawn id + 1, bit 31 = Bend; 0 = empty) and eight rest lengths (-1 not captured,
+/// -2 broken, else the captured length). Optional Float attributes <c>RestScale</c> (read) and <c>Tension</c>
+/// (written by the solver after each step) work as on CPU.
 /// </summary>
 public static class GpuConstraints
 {
     public const string InvMassAttribute = "InvMass";
+    public const string RestScaleAttribute = "RestScale";
+    public const string TensionAttribute = "Tension";
     public const string ReservedPrefix = "__Constraint";
     public const string IdAttribute = "__ConstraintId";
     public const string PrevAttribute = "__ConstraintPrev";
+    public const string LinkAttribute0 = "__ConstraintLink0";
+    public const string LinkAttribute1 = "__ConstraintLink1";
     public const string RestAttribute0 = "__ConstraintRest0";
     public const string RestAttribute1 = "__ConstraintRest1";
     public const int MaximumLinks = 8;
     public const int MaximumIterations = 32;
     public const int MaximumSubsteps = 8;
-    public const int MaximumSize = 1_000_000;
     public const int ScratchFloat4PerParticle = 5;
+    public const int LinkHeaderWords = 4, LinkWordsPerParticle = 9;
     /// <summary>Jacobi over-relaxation the engines pass as the kernel's Relaxation: each XPBD multiplier step is
-    /// scaled by Relaxation / (links a particle has in the pattern). Speeds convergence; the solution is the same.</summary>
+    /// scaled by Relaxation / (the most live links a particle of the system has this step), as on CPU.</summary>
     public const double Relaxation = 1.5;
-    /// <summary>Rest-length sentinels stored in the link words.</summary>
+    /// <summary>Rest-length sentinels stored in the rest words.</summary>
     public const float NotCaptured = -1f, Broken = -2f;
+    /// <summary>Bit 31 of a link word: the link is a Bend link.</summary>
+    public const uint BendBit = 0x80000000u;
 
     public static IReadOnlyList<AttributeDeclaration> HiddenAttributes { get; } = Array.AsReadOnly(new[]
     {
         new AttributeDeclaration(IdAttribute, GpuType.UInt), new(PrevAttribute, GpuType.Float3),
+        new(LinkAttribute0, GpuType.Float4), new(LinkAttribute1, GpuType.Float4),
         new(RestAttribute0, GpuType.Float4), new(RestAttribute1, GpuType.Float4)
     });
 
-    /// <summary>Link slots: 0 k-1, 1 k+1, 2 k-width, 3 k+width, 4 k-2, 5 k+2, 6 k-2width, 7 k+2width (4-7 bend).</summary>
-    public static bool IsBendSlot(int slot) => slot >= 4;
-
-    /// <summary>The partner spawn id of link <paramref name="slot"/> of spawn id <paramref name="k"/>, or null.</summary>
-    public static long? Partner(GpuConstraintSettings s, long k, int slot)
-    {
-        if (IsBendSlot(slot) && !s.Bend) return null;
-        if (s.Pattern == GpuConstraintPattern.Chain)
-        {
-            var position = k % s.Strand;
-            return slot switch
-            {
-                0 when position >= 1 => k - 1,
-                1 when position + 1 < s.Strand => k + 1,
-                4 when position >= 2 => k - 2,
-                5 when position + 2 < s.Strand => k + 2,
-                _ => null
-            };
-        }
-        var column = k % s.Width;
-        return slot switch
-        {
-            0 when column >= 1 => k - 1,
-            1 when column + 1 < s.Width => k + 1,
-            2 when k >= s.Width => k - s.Width,
-            3 => k + s.Width,
-            4 when column >= 2 => k - 2,
-            5 when column + 2 < s.Width => k + 2,
-            6 when k >= 2L * s.Width => k - 2L * s.Width,
-            7 => k + 2L * s.Width,
-            _ => null
-        };
-    }
-
-    /// <summary>Links a particle can hold: Chain 2 (4 with bend), Grid 4 (8 with bend).</summary>
-    public static int LinksPerParticle(GpuConstraintSettings s) =>
-        (s.Pattern == GpuConstraintPattern.Chain ? 2 : 4) * (s.Bend ? 2 : 1);
-
-    /// <summary>Link evaluations per step at full capacity: particles x links x iterations x substeps.</summary>
+    /// <summary>Link evaluations per step at full capacity (an upper bound): particles x 8 links x iterations x substeps.</summary>
     public static ulong Cost(GpuProgram program) => program.Constraints is { } s
-        ? (ulong)program.Capacity * (ulong)LinksPerParticle(s) * (ulong)Math.Max(s.Iterations, 0) * (ulong)Math.Max(s.Substeps, 0)
+        ? (ulong)program.Capacity * MaximumLinks * (ulong)Math.Max(s.Iterations, 0) * (ulong)Math.Max(s.Substeps, 0)
         : 0;
 
     internal static void Validate(GpuProgram p, IReadOnlyDictionary<string, GpuType> attributes, List<GpuDiagnostic> d)
@@ -126,12 +102,15 @@ public static class GpuConstraints
         if (p.Constraints is not { } s) return;
         if (attributes.TryGetValue(InvMassAttribute, out var invMass) && invMass != GpuType.Float)
             Add("ConstraintAttribute", "InvMass must be a Float attribute (1 moves freely, 0 pins the particle).");
-        if (!Enum.IsDefined(s.Pattern))
-            Add("ConstraintPattern", "Constraint pattern must be Chain or Grid.");
-        else if (s.Pattern == GpuConstraintPattern.Chain && s.Strand is < 2 or > MaximumSize)
-            Add("ConstraintSize", $"A Chain needs a strand of 2 to {MaximumSize} particles.");
-        else if (s.Pattern == GpuConstraintPattern.Grid && s.Width is < 2 or > MaximumSize)
-            Add("ConstraintSize", $"A Grid needs a row width of 2 to {MaximumSize} particles.");
+        if (string.IsNullOrWhiteSpace(s.StretchTopology))
+            Add("ConstraintLinks", "The constraint solver needs its links: name a ◆ topology of these particles as Stretch links (for example Source → Chain → Topology Output).");
+        else if (s.BendTopology.Trim() == s.StretchTopology.Trim())
+            Add("ConstraintBendTopology", $"◆ {s.StretchTopology.Trim()} is both the Stretch and the Bend links. Pick a different topology for Bend, or none.");
+        foreach (var (name, label) in new[] { (RestScaleAttribute, "RestScale"), (TensionAttribute, "Tension") })
+            if (attributes.TryGetValue(name, out var type) && type != GpuType.Float)
+                Add("ConstraintAttribute", $"{label} must be a Float attribute.");
+        if (s.CollidePlane && (s.PlaneNormal is not { Length: 3 } normal || normal.Any(v => !Finite(v)) || normal.All(v => v == 0) || !Finite(s.PlaneOffset)))
+            Add("ConstraintPlane", "The Collide Plane needs a finite, non-zero normal and a finite offset.");
         if (s.Iterations is < 1 or > MaximumIterations)
             Add("ConstraintIterations", $"Constraint iterations must be 1 to {MaximumIterations}.");
         if (s.Substeps is < 1 or > MaximumSubsteps)
@@ -186,10 +165,19 @@ public static class GpuConstraints
         if (lowered.Constraints is not { } s) return null;
         var offsets = ParticleAbi.ComputeExtendedLayout(lowered.Attributes).Offsets;
         var rest0 = offsets[RestAttribute0].FloatOffset;
-        if (offsets[RestAttribute1].FloatOffset != rest0 + 4)
-            throw new InvalidOperationException("Constraint rest lengths must be contiguous custom words.");
-        return new GpuConstraintMetadata((int)s.Pattern, s.Strand, s.Width, s.Bend, s.Iterations, s.Substeps,
-            s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch,
-            offsets[IdAttribute].FloatOffset, offsets[PrevAttribute].FloatOffset, rest0, offsets[InvMassAttribute].FloatOffset);
+        var link0 = offsets[LinkAttribute0].FloatOffset;
+        if (offsets[RestAttribute1].FloatOffset != rest0 + 4 || offsets[LinkAttribute1].FloatOffset != link0 + 4)
+            throw new InvalidOperationException("Constraint link words and rest lengths must be contiguous custom words.");
+        int Optional(string id) => offsets.TryGetValue(id, out var o) && o.Type == GpuType.Float ? o.FloatOffset : -1;
+        double[] plane = [0, 0, 0, 0];
+        if (s.CollidePlane && s.PlaneNormal is { Length: 3 } n)
+        {
+            var length = Math.Sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (length > 0 && double.IsFinite(length)) plane = [n[0] / length, n[1] / length, n[2] / length, s.PlaneOffset];
+        }
+        return new GpuConstraintMetadata(s.StretchTopology.Trim(), s.BendTopology.Trim(), s.Iterations, s.Substeps,
+            s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch, plane,
+            offsets[IdAttribute].FloatOffset, offsets[PrevAttribute].FloatOffset, link0, rest0, offsets[InvMassAttribute].FloatOffset,
+            Optional(RestScaleAttribute), Optional(TensionAttribute));
     }
 }

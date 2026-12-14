@@ -405,7 +405,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuConstraint.usf",
       "bindings": [
@@ -422,6 +422,26 @@
         {
           "name": "Positions",
           "engineName": "LiberaGpuConstraintPositions",
+          "slot": -1
+        },
+        {
+          "name": "Links",
+          "engineName": "LiberaGpuConstraintLinks",
+          "slot": -1
+        },
+        {
+          "name": "TopologyPoints",
+          "engineName": "LiberaGpuConstraintTopologyPoints",
+          "slot": -1
+        },
+        {
+          "name": "TopologySegments",
+          "engineName": "LiberaGpuConstraintTopologySegments",
+          "slot": -1
+        },
+        {
+          "name": "TopologyCounters",
+          "engineName": "LiberaGpuConstraintTopologyCounters",
           "slot": -1
         },
         {
@@ -460,28 +480,48 @@
           "slot": -1
         },
         {
-          "name": "Pattern",
-          "engineName": "LiberaGpuConstraintPattern",
+          "name": "LinkOffset",
+          "engineName": "LiberaGpuConstraintLinkOffset",
           "slot": -1
         },
         {
-          "name": "Strand",
-          "engineName": "LiberaGpuConstraintStrand",
+          "name": "RestScaleOffset",
+          "engineName": "LiberaGpuConstraintRestScaleOffset",
           "slot": -1
         },
         {
-          "name": "Width",
-          "engineName": "LiberaGpuConstraintWidth",
-          "slot": -1
-        },
-        {
-          "name": "Bend",
-          "engineName": "LiberaGpuConstraintBend",
+          "name": "TensionOffset",
+          "engineName": "LiberaGpuConstraintTensionOffset",
           "slot": -1
         },
         {
           "name": "Pass",
           "engineName": "LiberaGpuConstraintPass",
+          "slot": -1
+        },
+        {
+          "name": "Iterations",
+          "engineName": "LiberaGpuConstraintIterations",
+          "slot": -1
+        },
+        {
+          "name": "Substeps",
+          "engineName": "LiberaGpuConstraintSubsteps",
+          "slot": -1
+        },
+        {
+          "name": "LinkClass",
+          "engineName": "LiberaGpuConstraintLinkClass",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "LiberaGpuConstraintSegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuConstraintPointCapacity",
           "slot": -1
         },
         {
@@ -520,28 +560,13 @@
           "slot": -1
         },
         {
-          "name": "Iterations",
-          "engineName": "LiberaGpuConstraintIterations",
-          "slot": -1
-        },
-        {
-          "name": "Substeps",
-          "engineName": "LiberaGpuConstraintSubsteps",
-          "slot": -1
-        },
-        {
           "name": "Reserved0",
           "engineName": "LiberaGpuConstraintReserved0",
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "LiberaGpuConstraintReserved1",
-          "slot": -1
-        },
-        {
-          "name": "Reserved2",
-          "engineName": "LiberaGpuConstraintReserved2",
+          "name": "Plane",
+          "engineName": "LiberaGpuConstraintPlane",
           "slot": -1
         }
       ]

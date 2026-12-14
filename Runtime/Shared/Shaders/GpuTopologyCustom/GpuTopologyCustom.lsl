@@ -152,7 +152,7 @@ int LiberaCustomLink(uint slot)
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));
-    if (LIBERA_CONST(Layout).w != 0u) target = ((target % count) + count) % count;
+    if ((LIBERA_CONST(Layout).w & 1u) != 0u) target = ((target % count) + count) % count;
     else if (target < 0 || target >= count) return -1;
     return target == int(LiberaCustomRank(slot)) ? -1 : target;
 }
@@ -169,7 +169,9 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = float4(1.0, 1.0, 1.0, 1.0);
     LIBERA_STORE(Points, index * 3u, float4(p.positionAge.xyz, width));
     LIBERA_STORE(Points, index * 3u + 1u, color * LIBERA_CONST(Tint));
-    LIBERA_STORE(Points, index * 3u + 2u, float4(u, 0.0, asfloat(first), asfloat(first + 1u)));
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
+    LIBERA_STORE(Points, index * 3u + 2u, float4(u, source, asfloat(first), asfloat(first + 1u)));
 }
 
 void BuildMain(uint3 id)

@@ -350,7 +350,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuConstraint.h",
       "sources": [
@@ -371,6 +371,26 @@
           "name": "Positions",
           "engineName": "_Positions",
           "slot": 2
+        },
+        {
+          "name": "Links",
+          "engineName": "_Links",
+          "slot": 3
+        },
+        {
+          "name": "TopologyPoints",
+          "engineName": "_TopologyPoints",
+          "slot": 4
+        },
+        {
+          "name": "TopologySegments",
+          "engineName": "_TopologySegments",
+          "slot": 5
+        },
+        {
+          "name": "TopologyCounters",
+          "engineName": "_TopologyCounters",
+          "slot": 6
         },
         {
           "name": "Capacity",
@@ -408,28 +428,48 @@
           "slot": -1
         },
         {
-          "name": "Pattern",
-          "engineName": "pc.Pattern",
+          "name": "LinkOffset",
+          "engineName": "pc.LinkOffset",
           "slot": -1
         },
         {
-          "name": "Strand",
-          "engineName": "pc.Strand",
+          "name": "RestScaleOffset",
+          "engineName": "pc.RestScaleOffset",
           "slot": -1
         },
         {
-          "name": "Width",
-          "engineName": "pc.Width",
-          "slot": -1
-        },
-        {
-          "name": "Bend",
-          "engineName": "pc.Bend",
+          "name": "TensionOffset",
+          "engineName": "pc.TensionOffset",
           "slot": -1
         },
         {
           "name": "Pass",
           "engineName": "pc.Pass",
+          "slot": -1
+        },
+        {
+          "name": "Iterations",
+          "engineName": "pc.Iterations",
+          "slot": -1
+        },
+        {
+          "name": "Substeps",
+          "engineName": "pc.Substeps",
+          "slot": -1
+        },
+        {
+          "name": "LinkClass",
+          "engineName": "pc.LinkClass",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
           "slot": -1
         },
         {
@@ -468,28 +508,13 @@
           "slot": -1
         },
         {
-          "name": "Iterations",
-          "engineName": "pc.Iterations",
-          "slot": -1
-        },
-        {
-          "name": "Substeps",
-          "engineName": "pc.Substeps",
-          "slot": -1
-        },
-        {
           "name": "Reserved0",
           "engineName": "pc.Reserved0",
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "pc.Reserved1",
-          "slot": -1
-        },
-        {
-          "name": "Reserved2",
-          "engineName": "pc.Reserved2",
+          "name": "Plane",
+          "engineName": "pc.Plane",
           "slot": -1
         }
       ]

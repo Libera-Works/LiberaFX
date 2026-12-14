@@ -1,14 +1,23 @@
 namespace LiberaGpu.Core;
 
 /// <summary>
-/// Constraint programs (#108) shared by the .NET tests, the engine fixtures and the docs: every particle spawns
+/// Constraint programs (#108, #193) shared by the .NET tests, the engine fixtures and the docs: every particle spawns
 /// in one burst (slot = spawn id), the Spawn kernel lays the strands out from <c>particleId</c>, and Update
-/// applies gravity scaled by InvMass so pinned particles stay where they are.
+/// applies gravity scaled by InvMass so pinned particles stay where they are. Their links are the ◆ topologies
+/// <see cref="Links"/> and <see cref="BendLinks"/>.
 /// </summary>
 public static class GpuConstraintSamples
 {
     /// <summary>Spacing between neighbours along a strand or row.</summary>
     public const double Spacing = 0.1;
+    /// <summary>
+    /// The ◆ topology names the samples link with (#193): the engine fixtures and the docs build them in the particle's
+    /// Topology Graph. Rope, break and rules: a Chain that breaks segments longer than <see cref="ChainBreak"/>, so each
+    /// strand (or pair) is its own chain. Cloth: Custom Topologies, the next particle in the row merged with the one below
+    /// (Links) and the same two away (BendLinks).
+    /// </summary>
+    public const string Links = "Links", BendLinks = "Bend links";
+    public const double ChainBreak = 0.2;
 
     private static readonly DslLoweringOptions Options = new()
     {
@@ -32,7 +41,7 @@ public static class GpuConstraintSamples
             @InvMass = min(along, 1);
             """, "spawn", KernelStage.Spawn, options: Options);
         return Program("constraintRope", (uint)(strand * strands), spawn, Gravity(),
-            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = strand, Bend = bend, Iterations = 16 });
+            new GpuConstraintSettings { StretchTopology = Links, BendTopology = bend ? BendLinks : "", Iterations = 16 });
     }
 
     /// <summary>A <paramref name="width"/> x <paramref name="rows"/> cloth in the XY plane hanging from its pinned top row.</summary>
@@ -49,13 +58,14 @@ public static class GpuConstraintSamples
             @InvMass = min(row, 1);
             """, "spawn", KernelStage.Spawn, options: Options);
         return Program("constraintCloth", (uint)(width * rows), spawn, Gravity(),
-            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Grid, Width = width, Bend = bend, Iterations = 16 });
+            new GpuConstraintSettings { StretchTopology = Links, BendTopology = bend ? BendLinks : "", Iterations = 16 });
     }
 
     /// <summary>
-    /// Pairs: particle 0 of each pair is pinned; from the second step on (Age past 1/40 s) Update pushes particle 1
-    /// +X by 6 m/s. The links capture their rest length (0.1) in the first step; at 60 Hz the second step stretches
-    /// them to 0.2 &gt; rest x 1.5, so both ends break them and particle 1 moves freely.
+    /// Pairs: particle 0 of each pair is pinned; from the third step on (Age past 1/24 s) Update pushes particle 1
+    /// +X by 6 m/s. The links come from the first step's topology and capture their rest length (0.1) in the second
+    /// step; at 60 Hz the third step stretches them to 0.2 &gt; rest x 1.5, so both ends break them and particle 1
+    /// moves freely.
     /// </summary>
     public static GpuProgram CreateBreak(int pairs = 4)
     {
@@ -70,16 +80,16 @@ public static class GpuConstraintSamples
             @InvMass = along;
             """, "spawn", KernelStage.Spawn, options: Options);
         var update = GpuDsl.Compile("""
-            @Position += float3(6, 0, 0) * dt * @InvMass * min(floor(@Age * 40), 1);
+            @Position += float3(6, 0, 0) * dt * @InvMass * min(floor(@Age * 24), 1);
             """, "update", KernelStage.Update, options: Options);
         return Program("constraintBreak", (uint)(pairs * 2), spawn, update,
-            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = 2, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
+            new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
     }
 
     /// <summary>
     /// The CPU/GPU solver rules on an engine (docs/design/constraints.md): 5 particles, Chain strand 4, 4 substeps x
-    /// 4 iterations, Damping 0.5. Particles 0-3 are a rope pinned at particle 0. Particle 4 is alone (its partner 5 is
-    /// never born): it has InvMass 0 and drifts +X at 1 m/s, so with no live link the solver leaves its Update
+    /// 4 iterations, Damping 0.5. Particles 0-3 are a rope pinned at particle 0. Particle 4 is alone (the Chain does
+    /// not reach it): it has InvMass 0 and drifts +X at 1 m/s, so with no live link the solver leaves its Update
     /// velocity (1, 0, 0) untouched; a solver that damped it would halve it every step.
     /// </summary>
     public static GpuProgram CreateRules()
@@ -95,7 +105,7 @@ public static class GpuConstraintSamples
             @InvMass = min(along, 1);
             """, "spawn", KernelStage.Spawn, options: Options);
         return Program("constraintRules", 5, spawn, Gravity(),
-            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = 4, Iterations = 4, Substeps = 4, Damping = 0.5 });
+            new GpuConstraintSettings { StretchTopology = Links, Iterations = 4, Substeps = 4, Damping = 0.5 });
     }
 
     private static KernelGraph Gravity() => GpuDsl.Compile("""

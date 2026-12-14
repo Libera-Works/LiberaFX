@@ -858,7 +858,7 @@ int LiberaCustomLink(uint slot)
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));
-    if (pc.Layout.w != 0u) target = ((target % count) + count) % count;
+    if ((pc.Layout.w & 1u) != 0u) target = ((target % count) + count) % count;
     else if (target < 0 || target >= count) return -1;
     return target == int(LiberaCustomRank(slot)) ? -1 : target;
 }
@@ -875,7 +875,9 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-    _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
+    _Points[index * 3u + 2u]=vec4(u, source, asfloat(first), asfloat(first + 1u));
 }
 
 void BuildMain(uvec3 id)
@@ -1767,7 +1769,7 @@ int LiberaCustomLink(uint slot)
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));
-    if (pc.Layout.w != 0u) target = ((target % count) + count) % count;
+    if ((pc.Layout.w & 1u) != 0u) target = ((target % count) + count) % count;
     else if (target < 0 || target >= count) return -1;
     return target == int(LiberaCustomRank(slot)) ? -1 : target;
 }
@@ -1784,7 +1786,9 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-    _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
+    _Points[index * 3u + 2u]=vec4(u, source, asfloat(first), asfloat(first + 1u));
 }
 
 void BuildMain(uvec3 id)
@@ -2676,7 +2680,7 @@ int LiberaCustomLink(uint slot)
     int count = int(LiberaCustomCount());
     if (count <= 0) return -1;
     int target = int(round(link));
-    if (pc.Layout.w != 0u) target = ((target % count) + count) % count;
+    if ((pc.Layout.w & 1u) != 0u) target = ((target % count) + count) % count;
     else if (target < 0 || target >= count) return -1;
     return target == int(LiberaCustomRank(slot)) ? -1 : target;
 }
@@ -2693,7 +2697,9 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-    _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
+    _Points[index * 3u + 2u]=vec4(u, source, asfloat(first), asfloat(first + 1u));
 }
 
 void BuildMain(uvec3 id)

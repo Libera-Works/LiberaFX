@@ -322,7 +322,7 @@
     },
     {
       "module": "gpu-constraint",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuConstraint.compute",
       "bindings": [
@@ -339,6 +339,26 @@
         {
           "name": "Positions",
           "engineName": "_Positions",
+          "slot": -1
+        },
+        {
+          "name": "Links",
+          "engineName": "_Links",
+          "slot": -1
+        },
+        {
+          "name": "TopologyPoints",
+          "engineName": "_TopologyPoints",
+          "slot": -1
+        },
+        {
+          "name": "TopologySegments",
+          "engineName": "_TopologySegments",
+          "slot": -1
+        },
+        {
+          "name": "TopologyCounters",
+          "engineName": "_TopologyCounters",
           "slot": -1
         },
         {
@@ -377,28 +397,48 @@
           "slot": -1
         },
         {
-          "name": "Pattern",
-          "engineName": "_Pattern",
+          "name": "LinkOffset",
+          "engineName": "_LinkOffset",
           "slot": -1
         },
         {
-          "name": "Strand",
-          "engineName": "_Strand",
+          "name": "RestScaleOffset",
+          "engineName": "_RestScaleOffset",
           "slot": -1
         },
         {
-          "name": "Width",
-          "engineName": "_Width",
-          "slot": -1
-        },
-        {
-          "name": "Bend",
-          "engineName": "_Bend",
+          "name": "TensionOffset",
+          "engineName": "_TensionOffset",
           "slot": -1
         },
         {
           "name": "Pass",
           "engineName": "_Pass",
+          "slot": -1
+        },
+        {
+          "name": "Iterations",
+          "engineName": "_Iterations",
+          "slot": -1
+        },
+        {
+          "name": "Substeps",
+          "engineName": "_Substeps",
+          "slot": -1
+        },
+        {
+          "name": "LinkClass",
+          "engineName": "_LinkClass",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "_SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "_PointCapacity",
           "slot": -1
         },
         {
@@ -437,28 +477,13 @@
           "slot": -1
         },
         {
-          "name": "Iterations",
-          "engineName": "_Iterations",
-          "slot": -1
-        },
-        {
-          "name": "Substeps",
-          "engineName": "_Substeps",
-          "slot": -1
-        },
-        {
           "name": "Reserved0",
           "engineName": "_Reserved0",
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "_Reserved1",
-          "slot": -1
-        },
-        {
-          "name": "Reserved2",
-          "engineName": "_Reserved2",
+          "name": "Plane",
+          "engineName": "_Plane",
           "slot": -1
         }
       ]

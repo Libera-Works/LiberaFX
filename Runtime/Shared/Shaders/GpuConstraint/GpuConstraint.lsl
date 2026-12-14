@@ -1,5 +1,6 @@
-// GPU constraint solver kernels (#108 stage 1): Begin, Solve (one Jacobi XPBD iteration with accumulated
-// Lagrange multipliers; substeps re-predict positions), Finish.
+// GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
+// Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
+// the link topologies built this step into each particle's link slots for the next step.
 // The C# twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 struct LiberaConstraintParticle
 {
@@ -35,6 +36,14 @@ float LiberaConstraintInvMass(uint slot)
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
+// RestScale of a particle (1 without the attribute; a non-finite or negative value counts as 1, as unwritten).
+float LiberaConstraintRestScale(uint slot)
+{
+    if (LIBERA_CONST(RestScaleOffset) == 0xffffffffu) return 1.0;
+    float s = asfloat(LiberaConstraintWord(slot, LIBERA_CONST(RestScaleOffset)));
+    return isfinite(s) && s >= 0.0 ? s : 1.0;
+}
+
 // The step solves only with a finite step time above 0 (else links still bind and capture their rest).
 bool LiberaConstraintSolving()
 {
@@ -43,31 +52,31 @@ bool LiberaConstraintSolving()
     return isfinite(dt) && dt > 0.0 && isfinite(h) && h > 0.0;
 }
 
-// The partner spawn id of link slot `link` of spawn id k, or 0xffffffff when the slot has no partner.
-uint LiberaConstraintPartner(uint k, uint link)
+bool LiberaConstraintAlive(uint slot)
 {
-    uint none = 0xffffffffu;
-    if (link >= 4u && LIBERA_CONST(Bend) == 0u) return none;
-    if (LIBERA_CONST(Pattern) == 0u)
-    {
-        uint strand = max(LIBERA_CONST(Strand), 2u);
-        uint along = k % strand;
-        if (link == 0u) return along >= 1u ? k - 1u : none;
-        if (link == 1u) return along + 1u < strand ? k + 1u : none;
-        if (link == 4u) return along >= 2u ? k - 2u : none;
-        if (link == 5u) return along + 2u < strand ? k + 2u : none;
-        return none;
-    }
-    uint width = max(LIBERA_CONST(Width), 2u);
-    uint column = k % width;
-    if (link == 0u) return column >= 1u ? k - 1u : none;
-    if (link == 1u) return column + 1u < width ? k + 1u : none;
-    if (link == 2u) return k >= width ? k - width : none;
-    if (link == 3u) return k + width;
-    if (link == 4u) return column >= 2u ? k - 2u : none;
-    if (link == 5u) return column + 2u < width ? k + 2u : none;
-    if (link == 6u) return k >= 2u * width ? k - 2u * width : none;
-    return k + 2u * width;
+    return LIBERA_LOAD(Particles, slot).seedAlive.y != 0u;
+}
+
+// Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
+bool LiberaConstraintHolds(uint slot, uint idPlusOne)
+{
+    return LiberaConstraintAlive(slot) && LiberaConstraintWord(slot, LIBERA_CONST(IdOffset)) == idPlusOne;
+}
+
+// The first word of a slot's gathered row in Links (count, then 8 entries).
+uint LiberaConstraintLinkRow(uint slot)
+{
+    return 4u + slot * 9u;
+}
+
+// The most live links any particle has this step (Link sets bit d of Links[0]); at least 1.
+float LiberaConstraintMaxDegree()
+{
+    uint bits = LIBERA_LOAD(Links, 0u);
+    float degree = 1.0;
+    LIBERA_UNROLL for (uint d = 2u; d <= 8u; ++d)
+        if ((bits & (1u << d)) != 0u) degree = float(d);
+    return degree;
 }
 
 // Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
@@ -98,10 +107,18 @@ float3 LiberaConstraintSource(uint slot)
     return start + (updated - start) / float(max(LIBERA_CONST(Substeps), 1u));
 }
 
+// Appends one gathered entry to a slot's row (entries past 8 are dropped; the count keeps growing).
+void LiberaConstraintAppend(uint slot, uint entry)
+{
+    uint row = LiberaConstraintLinkRow(slot);
+    uint index = LIBERA_ATOMIC_ADD(Links, row, 1u);
+    if (index < 8u) LIBERA_STORE(Links, row + 1u + index, entry);
+}
+
 LIBERA_KERNELS
 
 // Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
-// slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot) and fresh links;
+// slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot) and empty link slots;
 // every live bound particle stores its step-start position.
 void BeginMain(uint3 id)
 {
@@ -117,26 +134,29 @@ void BeginMain(uint3 id)
         uint k = total - 1u - ((total - 1u - i) % capacity);
         LiberaConstraintStoreWord(i, LIBERA_CONST(IdOffset), k + 1u);
         for (uint link = 0u; link < 8u; ++link)
+        {
+            LiberaConstraintStoreWord(i, LIBERA_CONST(LinkOffset) + link, 0u);
             LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(-1.0));
+        }
     }
     LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset), asuint(p.positionAge.x));
     LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 1u, asuint(p.positionAge.y));
     LiberaConstraintStoreWord(i, LIBERA_CONST(PrevOffset) + 2u, asuint(p.positionAge.z));
 }
 
-// One Jacobi iteration of XPBD: every live link (i, j) with rest r, d = x_i - x_j, C = |d| - r and
-// alpha~ = compliance / h^2 updates its multiplier and moves i:
+// One Jacobi iteration of XPBD: every live link (i, j) with rest r (the captured rest x the mean RestScale of both
+// ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (links a particle has in the pattern) keeps the Jacobi sum from overshooting; it changes
-// only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at each
-// substep. Positions update only in the other half (order-independent).
-// Binding, as on CPU (LbCpuParticleConstraints.cpp): a partner not born yet waits; a partner that died (its slot
-// no longer holds it) breaks the link for good; a link captures its rest length the first step both ends are
-// alive, from both ends' positions after that step's Update (so both ends capture the same value). A link
-// breaks for good when stretched past rest * BreakStretch (both ends see the same positions, so both break it
-// in the same pass). Pass 0 records in row 4's w whether the particle has a live link this step; Finish solves
-// only those particles. Without a step time above 0 the links only bind.
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
+// each substep. Positions update only in the other half (order-independent).
+// Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
+// drops it after the step); a link captures its rest length the first step both ends are alive in it, from both ends'
+// positions after that step's Update (so both ends capture the same value). A link breaks for good when stretched past
+// rest * BreakStretch (both ends see the same positions, so both break it in the same pass). The Collide Plane holds
+// every linked particle that can move inside the same pass. Pass 0 records in row 4's w whether the particle has a
+// live link this step; Finish solves only those particles. Without a step time above 0 the links only capture.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
 void SolveMain(uint3 id)
@@ -148,7 +168,7 @@ void SolveMain(uint3 id)
     uint passIndex = LIBERA_CONST(Pass);
     uint targetIndex = LiberaConstraintRow(passIndex & 1u, i);
     uint boundId = LiberaConstraintWord(i, LIBERA_CONST(IdOffset));
-    if (LIBERA_LOAD(Particles, i).seedAlive.y == 0u || boundId == 0u)
+    if (!LiberaConstraintAlive(i) || boundId == 0u)
     {
         LIBERA_STORE(Positions, targetIndex, float4(xi, 1.0));
         return;
@@ -166,28 +186,24 @@ void SolveMain(uint3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    uint k = boundId - 1u;
     float3 updated = LIBERA_LOAD(Particles, i).positionAge.xyz;
     float wi = LiberaConstraintInvMass(i);
+    float scaleI = LiberaConstraintRestScale(i);
     float h = LIBERA_CONST(SubstepTime);
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float degree = (LIBERA_CONST(Pattern) == 1u ? 4.0 : 2.0) * (LIBERA_CONST(Bend) != 0u ? 2.0 : 1.0);
-    float omega = LIBERA_CONST(Relaxation) / degree;
+    float omega = LIBERA_CONST(Relaxation) / LiberaConstraintMaxDegree();
     float3 sum = float3(0.0, 0.0, 0.0);
     bool linked = false;
     LIBERA_LOOP for (uint link = 0u; link < 8u; ++link)
     {
+        uint word = LiberaConstraintWord(i, LIBERA_CONST(LinkOffset) + link);
+        if (word == 0u) continue;
         float rest = asfloat(LiberaConstraintWord(i, LIBERA_CONST(RestOffset) + link));
         if (rest < -1.5) continue;
-        uint partner = LiberaConstraintPartner(k, link);
-        if (partner == 0xffffffffu || partner >= LIBERA_CONST(SpawnTotal)) continue;
+        uint partner = (word & 2147483647u) - 1u;
         uint j = partner % capacity;
-        if (LIBERA_LOAD(Particles, j).seedAlive.y == 0u || LiberaConstraintWord(j, LIBERA_CONST(IdOffset)) != partner + 1u)
-        {
-            // The partner died (or its slot holds another particle): the link never binds another particle.
-            LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(-2.0));
-            continue;
-        }
+        // The partner died (or its slot holds another particle): Link drops the slot after the step.
+        if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
             float captured = length(updated - LIBERA_LOAD(Particles, j).positionAge.xyz);
@@ -199,17 +215,18 @@ void SolveMain(uint3 id)
         if (!solving) continue;
         float3 d = xi - LiberaConstraintSource(j);
         float len = length(d);
-        if (LIBERA_CONST(BreakStretch) > 0.0 && len > rest * LIBERA_CONST(BreakStretch))
+        float scaled = rest * 0.5 * (scaleI + LiberaConstraintRestScale(j));
+        if (LIBERA_CONST(BreakStretch) > 0.0 && len > scaled * LIBERA_CONST(BreakStretch))
         {
             LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + link, asuint(-2.0));
             continue;
         }
         if (!(len > 0.0)) continue;
-        float alpha = (link >= 4u ? LIBERA_CONST(BendCompliance) : LIBERA_CONST(Compliance)) * inverseH2;
+        float alpha = ((word >> 31) != 0u ? LIBERA_CONST(BendCompliance) : LIBERA_CONST(Compliance)) * inverseH2;
         float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
-        float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
+        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
         if (!isfinite(dlambda)) continue;
         multipliers[link] = lambda + dlambda;
         sum += d * (wi * dlambda / len);
@@ -224,6 +241,13 @@ void SolveMain(uint3 id)
     // A non-finite correction is dropped for this pass.
     float3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
+    else if (solving && linked && wi > 0.0)
+    {
+        // The Collide Plane holds the particle inside the pass (pins never move).
+        float4 plane = LIBERA_CONST(Plane);
+        float depth = dot(plane.xyz, result) - plane.w;
+        if (dot(plane.xyz, plane.xyz) > 0.0 && depth < 0.0) result -= plane.xyz * depth;
+    }
     bool advance = lastIteration && !lastPass;
     if (advance)
     {
@@ -240,21 +264,27 @@ void SolveMain(uint3 id)
 // and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
 // position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
 // Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
-// velocity, like particles of a system without constraints.
+// velocity, like particles of a system without constraints. Tension (when the program has it, in a step that solves):
+// the largest |length / rest - 1| over the particle's live links after the step, 0 without one.
 void FinishMain(uint3 id)
 {
     uint capacity = LIBERA_CONST(Capacity);
     uint i = id.x;
     uint passIndex = LIBERA_CONST(Pass);
-    if (i >= capacity || passIndex == 0u || !LiberaConstraintSolving()) return;
+    if (i >= capacity) return;
     LiberaConstraintParticle p = LIBERA_LOAD(Particles, i);
     if (p.seedAlive.y == 0u || LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
+    if (passIndex == 0u || !LiberaConstraintSolving()) return;
+    bool tension = LIBERA_CONST(TensionOffset) != 0xffffffffu;
+    if (tension) LiberaConstraintStoreWord(i, LIBERA_CONST(TensionOffset), asuint(0.0));
     float4 startRow = LIBERA_LOAD(Positions, LiberaConstraintRow(4u, i));
     if (!(startRow.w > 0.5)) return;
-    float3 x = LIBERA_LOAD(Positions, LiberaConstraintRow((passIndex - 1u) & 1u, i)).xyz;
+    uint last = (passIndex - 1u) & 1u;
+    float3 x = LIBERA_LOAD(Positions, LiberaConstraintRow(last, i)).xyz;
     float3 start = startRow.xyz;
     float time = LIBERA_CONST(SubstepTime);
-    if (!LiberaConstraintFinite(x))
+    bool solved = LiberaConstraintFinite(x);
+    if (!solved)
     {
         x = p.positionAge.xyz;
         start = LiberaConstraintStepStart(i);
@@ -267,4 +297,132 @@ void FinishMain(uint3 id)
     }
     p.positionAge.xyz = x;
     LIBERA_STORE(Particles, i, p);
+    if (!tension) return;
+    float most = 0.0;
+    float scaleI = LiberaConstraintRestScale(i);
+    LIBERA_LOOP for (uint link = 0u; link < 8u; ++link)
+    {
+        uint word = LiberaConstraintWord(i, LIBERA_CONST(LinkOffset) + link);
+        float rest = asfloat(LiberaConstraintWord(i, LIBERA_CONST(RestOffset) + link));
+        if (word == 0u || !(rest > 0.0)) continue;
+        uint partner = (word & 2147483647u) - 1u;
+        uint j = partner % capacity;
+        if (!LiberaConstraintHolds(j, partner + 1u)) continue;
+        float3 other = LIBERA_LOAD(Positions, LiberaConstraintRow(last, j)).xyz;
+        float stretch = abs(length(x - other) / (rest * 0.5 * (scaleI + LiberaConstraintRestScale(j))) - 1.0);
+        if (isfinite(stretch)) most = max(most, stretch);
+    }
+    LiberaConstraintStoreWord(i, LIBERA_CONST(TensionOffset), asuint(most));
+}
+
+// After the step's topology builds, before Gather: empties every slot's gathered row and the degree bits.
+void ResetMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity)) return;
+    if (i == 0u) LIBERA_STORE(Links, 0u, 0u);
+    LIBERA_STORE(Links, LiberaConstraintLinkRow(i), 0u);
+}
+
+// One thread per segment of one link topology draw (built with the identify bit, so lane y of a point's third vector
+// is its source slot): both ends gather the other's slot with the draw's class.
+void GatherMain(uint3 id)
+{
+    uint s = id.x;
+    uint segments = min(LIBERA_LOAD(TopologyCounters, 1u), LIBERA_CONST(SegmentCapacity));
+    if (s >= segments) return;
+    uint first = LIBERA_LOAD(TopologySegments, s);
+    if (first == 0xffffffffu) return;
+    first = first & 2147483647u;
+    if (first + 1u >= LIBERA_CONST(PointCapacity)) return;
+    float sa = LIBERA_LOAD(TopologyPoints, first * 3u + 2u).y;
+    float sb = LIBERA_LOAD(TopologyPoints, (first + 1u) * 3u + 2u).y;
+    if (!(sa >= 0.0) || !(sb >= 0.0)) return;
+    uint a = uint(sa);
+    uint b = uint(sb);
+    uint capacity = LIBERA_CONST(Capacity);
+    if (a == b || a >= capacity || b >= capacity) return;
+    uint bend = LIBERA_CONST(LinkClass) != 0u ? 2147483648u : 0u;
+    LiberaConstraintAppend(a, b | bend);
+    LiberaConstraintAppend(b, a | bend);
+}
+
+// After Gather: each live bound particle merges the links gathered this step with its link slots, as the CPU link
+// table does: a link the topology gives keeps its rest length and broken state (or waits to capture a rest); a link
+// it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
+// gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
+// stored in partner order. Sets bit (live links) of Links[0] for the next step's relaxation.
+void LinkMain(uint3 id)
+{
+    uint capacity = LIBERA_CONST(Capacity);
+    uint i = id.x;
+    if (i >= capacity || !LiberaConstraintAlive(i)) return;
+    if (LiberaConstraintWord(i, LIBERA_CONST(IdOffset)) == 0u) return;
+    uint row = LiberaConstraintLinkRow(i);
+    uint gathered = min(LIBERA_LOAD(Links, row), 8u);
+    uint fresh[8];
+    uint freshBend[8];
+    uint freshCount = 0u;
+    LIBERA_LOOP for (uint e = 0u; e < 8u; ++e)
+    {
+        fresh[e] = 0u;
+        freshBend[e] = 1u;
+        if (e >= gathered) continue;
+        uint entry = LIBERA_LOAD(Links, row + 1u + e);
+        uint slot = entry & 2147483647u;
+        if (slot >= capacity || slot == i || !LiberaConstraintAlive(slot)) continue;
+        uint partner = LiberaConstraintWord(slot, LIBERA_CONST(IdOffset));
+        if (partner == 0u) continue;
+        fresh[freshCount] = partner;
+        freshBend[freshCount] = entry >> 31;
+        freshCount += 1u;
+    }
+    uint oldWord[8];
+    float oldRest[8];
+    LIBERA_LOOP for (uint k = 0u; k < 8u; ++k)
+    {
+        oldWord[k] = LiberaConstraintWord(i, LIBERA_CONST(LinkOffset) + k);
+        oldRest[k] = asfloat(LiberaConstraintWord(i, LIBERA_CONST(RestOffset) + k));
+        // A broken link is kept only while its partner lives.
+        uint partner = oldWord[k] & 2147483647u;
+        if (oldWord[k] != 0u && oldRest[k] < -1.5 && !LiberaConstraintHolds((partner - 1u) % capacity, partner)) oldWord[k] = 0u;
+    }
+    uint previous = 0u;
+    uint degree = 0u;
+    LIBERA_LOOP for (uint pick = 0u; pick < 8u; ++pick)
+    {
+        uint best = 0xffffffffu;
+        LIBERA_LOOP for (uint a = 0u; a < 8u; ++a)
+            if (a < freshCount && fresh[a] > previous && fresh[a] < best) best = fresh[a];
+        LIBERA_LOOP for (uint b = 0u; b < 8u; ++b)
+        {
+            uint kept = oldWord[b] & 2147483647u;
+            if (oldWord[b] != 0u && oldRest[b] < -1.5 && kept > previous && kept < best) best = kept;
+        }
+        uint word = 0u;
+        float rest = -1.0;
+        if (best != 0xffffffffu)
+        {
+            bool given = false;
+            uint bend = 1u;
+            LIBERA_LOOP for (uint c = 0u; c < 8u; ++c)
+                if (c < freshCount && fresh[c] == best)
+                {
+                    given = true;
+                    bend = min(bend, freshBend[c]);
+                }
+            LIBERA_LOOP for (uint m = 0u; m < 8u; ++m)
+                if (oldWord[m] != 0u && (oldWord[m] & 2147483647u) == best)
+                {
+                    rest = oldRest[m];
+                    if (!given) bend = oldWord[m] >> 31;
+                }
+            word = best | (bend << 31);
+            if (rest > -1.5) degree += 1u;
+            previous = best;
+        }
+        LiberaConstraintStoreWord(i, LIBERA_CONST(LinkOffset) + pick, word);
+        LiberaConstraintStoreWord(i, LIBERA_CONST(RestOffset) + pick, asuint(rest));
+    }
+    if (degree > 0u) LIBERA_ATOMIC_OR(Links, 0u, 1u << degree);
 }

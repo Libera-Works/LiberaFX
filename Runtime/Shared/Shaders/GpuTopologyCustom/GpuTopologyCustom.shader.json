@@ -27,7 +27,8 @@
     { "name": "PointCapacity", "type": "uint" },
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
-    // x Link To, y Width, z Color: offsets in the output row; w 1 wraps Link To around.
+    // x Link To, y Width, z Color: offsets in the output row; w bit 0 wraps Link To around, bit 1 (#193) identifies:
+    // lane y of every built point's third vector holds its source slot (a Constraint's link topology).
     { "name": "Layout", "type": "uint4" },
     // #89: as gpu-topology's UvMode / Uv (GpuShared/GpuRibbonUv.lsl).
     { "name": "UvMode", "type": "uint" },

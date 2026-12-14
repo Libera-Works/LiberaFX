@@ -1,22 +1,28 @@
 {
-  // GPU constraint solver (#108 stage 1, docs/design/constraints.md): XPBD distance links between GPU
-  // particles, solved owner-side with Jacobi iterations so each thread writes only its own particle.
-  // Per simulation step the host dispatches, one thread per particle slot:
+  // GPU constraint solver (#108, #193 stage C, docs/design/constraint-pillar.md): XPBD distance links between GPU
+  // particles, solved owner-side with Jacobi iterations so each thread writes only its own particle. The links come
+  // from Topology: the program's link topologies (◆ Stretch / Bend) are built as topology draws (identify bit: every
+  // built point carries its source slot), and the kernels below turn their segments into each particle's link slots.
+  // Per simulation step the host dispatches, one thread per particle slot unless noted:
   //   after Spawn, before Update: Begin  (binds new particles to their spawn id, stores the step-start position);
   //   after Update: Solve x (Substeps * Iterations), Pass = 0, 1, 2, ... (ping-pong positions, XPBD multipliers
   //   restarting each substep, the last pass of a substep predicting the next);
-  //   then Finish with Pass = Substeps * Iterations (positions back, the last substep's velocity, damping).
-  // Particles keep their slot for life (ring allocation: spawn index mod capacity), so a link names its
-  // partner by spawn id: slot = id % Capacity, valid while that slot holds a live particle bound to id.
+  //   then Finish with Pass = Substeps * Iterations (positions back, the last substep's velocity, damping, Tension);
+  //   after the step's topology builds: Reset, Gather once per link topology draw (one thread per segment of that
+  //   draw: LinkClass 0 Stretch, 1 Bend), then Link. The next step solves with them (one-step delay, as on CPU).
+  // Particles keep their slot for life (ring allocation: spawn index mod capacity), so a link names its partner by
+  // spawn id: slot = id % Capacity, valid while that slot holds a live particle bound to id. Link turns the gathered
+  // slots into spawn ids in the same step as the build, so a recycled slot never inherits a link.
   //
-  // Solver state lives in each particle's custom words (the GpuParticle CustomData, CustomStride words per
-  // particle; Spawn zeroes them): IdOffset = spawn id + 1 (0 = not bound yet), PrevOffset = 3 floats of the
-  // step-start position, RestOffset = 8 link rest lengths (-1 not captured, -2 broken or partner died), InvMassOffset =
-  // InvMass (0, negative or non-finite = pinned, as on CPU).
-  // Link slots: 0 k-1, 1 k+1, 2 k-Width, 3 k+Width, 4 k-2, 5 k+2, 6 k-2Width, 7 k+2Width (4-7 only with Bend).
+  // Solver state lives in each particle's custom words (the GpuParticle CustomData, CustomStride words per particle;
+  // Spawn zeroes them): IdOffset = spawn id + 1 (0 = not bound yet), PrevOffset = 3 floats of the step-start position,
+  // LinkOffset = 8 link words (partner spawn id + 1, bit 31 = Bend class; 0 = empty), RestOffset = 8 rest lengths
+  // (-1 not captured, -2 broken), InvMassOffset = InvMass (0, negative or non-finite = pinned, as on CPU),
+  // RestScaleOffset / TensionOffset = the program's RestScale / Tension Float attributes (0xffffffff = none).
+  // A particle's link slots are sorted by partner spawn id, so a step sums the same links in the same order everywhere.
   "schemaVersion": 1,
   "id": "gpu-constraint",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuConstraint",
   "source": "GpuConstraint.lsl",
   "resources": [
@@ -27,9 +33,18 @@
     // Scratch: 5 * Capacity float4. Rows 0-1: pass p reads row (p - 1) & 1 (pass 0 predicts from Particles and
     // the step start) and writes row p & 1. Rows 2-3: the eight link multipliers (lambda). Row 4: the substep's start
     // (xyz) and whether the particle has a live link this step (w = 1, written in pass 0; Finish touches only those).
-    { "name": "Positions", "kind": "rwBuffer", "type": "float4" }
+    { "name": "Positions", "kind": "rwBuffer", "type": "float4" },
+    // Gathered links, persistent: word 0 has bit d set when some particle has d live links (Link; Solve reads the
+    // highest bit), words 1-3 reserved, then per slot 9 words: the count gathered this step and up to 8 entries
+    // (partner slot, bit 31 = Bend class). Size 4 + 9 * Capacity.
+    { "name": "Links", "kind": "rwBuffer", "type": "uint" },
+    // One link topology draw's gpu-topology buffers (Gather): 3 float4 per point (lane y of the third = source slot),
+    // the first point of each segment, and its counters (1 = segments).
+    { "name": "TopologyPoints", "kind": "buffer", "type": "float4" },
+    { "name": "TopologySegments", "kind": "buffer", "type": "uint" },
+    { "name": "TopologyCounters", "kind": "buffer", "type": "uint" }
   ],
-  // 96 bytes (Godot push constants).
+  // 112 bytes (Godot push constants).
   "constants": [
     { "name": "Capacity", "type": "uint" },
     // Particles spawned since the system started, including this step's spawns (the ring cursor's absolute count).
@@ -39,12 +54,17 @@
     { "name": "PrevOffset", "type": "uint" },
     { "name": "RestOffset", "type": "uint" },
     { "name": "InvMassOffset", "type": "uint" },
-    // 0 Chain, 1 Grid.
-    { "name": "Pattern", "type": "uint" },
-    { "name": "Strand", "type": "uint" },
-    { "name": "Width", "type": "uint" },
-    { "name": "Bend", "type": "uint" },
+    { "name": "LinkOffset", "type": "uint" },
+    { "name": "RestScaleOffset", "type": "uint" },
+    { "name": "TensionOffset", "type": "uint" },
     { "name": "Pass", "type": "uint" },
+    { "name": "Iterations", "type": "uint" },
+    { "name": "Substeps", "type": "uint" },
+    // Gather: 0 Stretch, 1 Bend (the class of the draw being gathered).
+    { "name": "LinkClass", "type": "uint" },
+    // Gather: the draw's segment and point capacities.
+    { "name": "SegmentCapacity", "type": "uint" },
+    { "name": "PointCapacity", "type": "uint" },
     // The step time; SubstepTime = DeltaTime / Substeps (XPBD alpha~ = compliance / SubstepTime^2).
     { "name": "DeltaTime", "type": "float" },
     { "name": "SubstepTime", "type": "float" },
@@ -53,18 +73,20 @@
     { "name": "Damping", "type": "float" },
     // 0 = never; else a link breaks once |d| > rest * BreakStretch.
     { "name": "BreakStretch", "type": "float" },
-    // Jacobi over-relaxation (1.5, GpuConstraints.Relaxation): each multiplier step is scaled by Relaxation / (links a particle has in the pattern).
+    // Jacobi over-relaxation (1.5, GpuConstraints.Relaxation): each multiplier step is scaled by Relaxation / (the most
+    // live links any particle of the system has this step), as on CPU.
     { "name": "Relaxation", "type": "float" },
-    { "name": "Iterations", "type": "uint" },
-    { "name": "Substeps", "type": "uint" },
     { "name": "Reserved0", "type": "uint" },
-    { "name": "Reserved1", "type": "uint" },
-    { "name": "Reserved2", "type": "uint" }
+    // Collide Plane: xyz the unit normal, w the offset in metres (dot(n, x) >= w); a zero normal = off.
+    { "name": "Plane", "type": "float4" }
   ],
   "kernels": [
     { "name": "Begin", "threads": [64, 1, 1] },
     { "name": "Solve", "threads": [64, 1, 1] },
-    { "name": "Finish", "threads": [64, 1, 1] }
+    { "name": "Finish", "threads": [64, 1, 1] },
+    { "name": "Reset", "threads": [64, 1, 1] },
+    { "name": "Gather", "threads": [64, 1, 1] },
+    { "name": "Link", "threads": [64, 1, 1] }
   ],
   "profiles": {
     "compute": {
