@@ -36,6 +36,24 @@ foreach ($stale in @("Tests\bin", "Tests\obj")) {
     $path = Join-Path $dst $stale
     if (Test-Path $path) { Remove-Item -Recurse -Force $path }
 }
+# Packages the verifications need beyond a new project's defaults. Engine Spline Point Sets (#105) compile only with
+# com.unity.splines (LIBERA_UNITY_SPLINES); without it LiberaPointSetEngineSplineVerification fails. 2.9.2 ships with
+# the Unity 6.3 and 7.0 editors, so it resolves offline. An entry the project already has is left alone.
+$manifestPath = Join-Path $UnityProject "Packages\manifest.json"
+if (Test-Path -LiteralPath $manifestPath) {
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    $added = @()
+    foreach ($package in @(@{ Name = 'com.unity.splines'; Version = '2.9.2' })) {
+        if (-not $manifest.dependencies.PSObject.Properties[$package.Name]) {
+            $manifest.dependencies | Add-Member -NotePropertyName $package.Name -NotePropertyValue $package.Version
+            $added += "$($package.Name)@$($package.Version)"
+        }
+    }
+    if ($added.Count) {
+        $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
+        "Added to Packages/manifest.json: $($added -join ', ')"
+    }
+}
 if ($NativeDll) {
     $plugins = Join-Path $UnityProject "Assets\Plugins\x86_64"
     New-Item -ItemType Directory -Force $plugins | Out-Null
