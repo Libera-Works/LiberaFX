@@ -40,8 +40,49 @@ public sealed partial class EditorPlayback
     public bool IsOrbitMotion => _motionSettings.Kind is PreviewMotionKind.Circle or PreviewMotionKind.Sphere;
     public bool IsDragMotion => _motionSettings.Kind == PreviewMotionKind.Drag;
     public bool IsPathMotion => _motionSettings.Kind == PreviewMotionKind.Path;
+    public bool IsScatterMotion => _motionSettings.Kind == PreviewMotionKind.Scatter;
+    public bool PathOrient
+    {
+        get => _motionSettings.PathOrient;
+        set => SetUserMotion(_motionSettings with { PathOrient = value });
+    }
+    public string ScatterCountText
+    {
+        get => _motionSettings.ScatterCount.ToString(CultureInfo.CurrentCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out var count) && count is >= 1 and <= PreviewMotion.MaxInstances)
+                SetUserMotion(_motionSettings with { ScatterCount = count });
+            else OnPropertyChanged(nameof(ScatterCountText));
+        }
+    }
+    public string ScatterSizeText
+    {
+        get => FormatPoints([_motionSettings.ScatterSize]);
+        set
+        {
+            if (TryParsePoints(value, out var points) && points.Count == 1 && points[0].X >= 0 && points[0].Y >= 0 && points[0].Z >= 0)
+                SetUserMotion(_motionSettings with { ScatterSize = points[0] });
+            else OnPropertyChanged(nameof(ScatterSizeText));
+        }
+    }
+    public bool ScatterRandomYaw
+    {
+        get => _motionSettings.ScatterRandomYaw;
+        set => SetUserMotion(_motionSettings with { ScatterRandomYaw = value });
+    }
+    public string ScatterSeedText
+    {
+        get => _motionSettings.ScatterSeed.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed))
+                SetUserMotion(_motionSettings with { ScatterSeed = seed });
+            else OnPropertyChanged(nameof(ScatterSeedText));
+        }
+    }
     /// <summary>The motion pad shows a place to drag (Drag) or the path and a place to add points (Path).</summary>
-    public bool ShowMotionPad => IsDragMotion || IsPathMotion;
+    public bool ShowMotionPad => IsDragMotion || IsPathMotion || IsScatterMotion;
 
     public string MotionRadiusText
     {
@@ -169,6 +210,10 @@ public sealed partial class EditorPlayback
         NotifyMotion();
     }
 
+    /// <summary>The owner matrices of every preview instance for a playback state (what the engines are sent).</summary>
+    public static double[][] PreviewInstances(PreviewPlaybackState state) =>
+        PreviewMotionEvaluator.Instances(state.MotionSettings, state.Frame / state.FramesPerSecond, state.LoopCount, state.DragPosition);
+
     /// <summary>The owner offset (effect space, metres) for a playback state.</summary>
     public static double[] PreviewOffset(PreviewPlaybackState state) =>
         PreviewMotionEvaluator.Offset(state.MotionSettings, state.Frame / state.FramesPerSecond, state.DragPosition);
@@ -197,6 +242,12 @@ public sealed partial class EditorPlayback
         OnPropertyChanged(nameof(IsOrbitMotion));
         OnPropertyChanged(nameof(IsDragMotion));
         OnPropertyChanged(nameof(IsPathMotion));
+        OnPropertyChanged(nameof(IsScatterMotion));
+        OnPropertyChanged(nameof(PathOrient));
+        OnPropertyChanged(nameof(ScatterCountText));
+        OnPropertyChanged(nameof(ScatterSizeText));
+        OnPropertyChanged(nameof(ScatterRandomYaw));
+        OnPropertyChanged(nameof(ScatterSeedText));
         OnPropertyChanged(nameof(ShowMotionPad));
         OnPropertyChanged(nameof(MotionRadiusText));
         OnPropertyChanged(nameof(MotionSpeedText));

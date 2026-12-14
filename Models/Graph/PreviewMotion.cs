@@ -1,8 +1,9 @@
 namespace LiberaFx.Models.Graph;
 
 /// <summary>#179 how the preview moves the effect's owner. Stationary, Circle and Sphere orbit the origin;
-/// Drag follows the motion pad (the user moves the owner by hand); Path travels along points.</summary>
-public enum PreviewMotionKind { Stationary, Circle, Sphere, Drag, Path }
+/// Drag follows the motion pad (the user moves the owner by hand); Path travels along points; Scatter plays several
+/// instances at random places in a box at once.</summary>
+public enum PreviewMotionKind { Stationary, Circle, Sphere, Drag, Path, Scatter }
 
 /// <summary>#179 what the owner does when the drag on the motion pad ends: stay where it was let go, or go back to
 /// the origin.</summary>
@@ -24,6 +25,7 @@ public sealed record PreviewMotion
 {
     public const double PositionLimit = 1000;
     public const int MaxPathPoints = 64;
+    public const int MaxInstances = 64;
 
     public PreviewMotionKind Kind { get; init; }
     /// <summary>Circle and Sphere: the orbit radius in metres.</summary>
@@ -37,16 +39,29 @@ public sealed record PreviewMotion
     /// <summary>Path: metres per second along the path.</summary>
     public double PathSpeed { get; init; } = 2;
     public PreviewPathEnd PathEnd { get; init; }
+    /// <summary>Path: the owner turns to face along the path (its forward, +Z, follows the tangent).</summary>
+    public bool PathOrient { get; init; }
+    /// <summary>Scatter: how many instances play at once (1-64).</summary>
+    public int ScatterCount { get; init; } = 5;
+    /// <summary>Scatter: the box's half size in metres; each instance is placed in ±this around the origin.</summary>
+    public PreviewPoint ScatterSize { get; init; } = new(2, 0, 2);
+    /// <summary>Scatter: each instance also turns by a random angle around Y.</summary>
+    public bool ScatterRandomYaw { get; init; }
+    /// <summary>Scatter: the random seed; the places are drawn again on every loop of the timeline.</summary>
+    public int ScatterSeed { get; init; } = 1;
 
     public bool Equals(PreviewMotion? other) =>
         other is not null && Kind == other.Kind && Radius.Equals(other.Radius) && Speed.Equals(other.Speed) &&
         DragRelease == other.DragRelease && PathSpeed.Equals(other.PathSpeed) && PathEnd == other.PathEnd &&
+        PathOrient == other.PathOrient && ScatterCount == other.ScatterCount && ScatterSize == other.ScatterSize &&
+        ScatterRandomYaw == other.ScatterRandomYaw && ScatterSeed == other.ScatterSeed &&
         PathPoints.SequenceEqual(other.PathPoints);
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
         hash.Add(Kind); hash.Add(Radius); hash.Add(Speed); hash.Add(DragRelease); hash.Add(PathSpeed); hash.Add(PathEnd);
+        hash.Add(PathOrient); hash.Add(ScatterCount); hash.Add(ScatterSize); hash.Add(ScatterRandomYaw); hash.Add(ScatterSeed);
         foreach (var point in PathPoints) hash.Add(point);
         return hash.ToHashCode();
     }
@@ -65,6 +80,11 @@ public sealed record PreviewMotion
             throw new InvalidDataException("The preview motion speed must be 0 to 100 radians per second.");
         if (!double.IsFinite(motion.PathSpeed) || motion.PathSpeed is < 0 or > 1000)
             throw new InvalidDataException("The preview path speed must be 0 to 1000 m/s.");
+        if (motion.ScatterCount is < 1 or > MaxInstances)
+            throw new InvalidDataException($"Scatter plays 1 to {MaxInstances} instances.");
+        if (!InRange(motion.ScatterSize.X) || !InRange(motion.ScatterSize.Y) || !InRange(motion.ScatterSize.Z) ||
+            motion.ScatterSize.X < 0 || motion.ScatterSize.Y < 0 || motion.ScatterSize.Z < 0)
+            throw new InvalidDataException($"The scatter box size must be 0 to {PositionLimit} m on each axis.");
         if (motion.PathPoints is null || motion.PathPoints.Count > MaxPathPoints)
             throw new InvalidDataException($"A preview path has at most {MaxPathPoints} points.");
         foreach (var point in motion.PathPoints)

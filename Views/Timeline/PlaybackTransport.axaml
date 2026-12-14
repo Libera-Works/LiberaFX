@@ -48,6 +48,17 @@
                     <TextBox Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionPathEnd}" />
                     <ComboBox ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" MinWidth="100" />
+                    <CheckBox Content="{DynamicResource Text.Timeline.MotionPathOrient}" IsChecked="{Binding PathOrient}" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsScatterMotion}">
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterHelp}" TextWrapping="Wrap" Opacity="0.75" />
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
+                    <TextBox x:Name="ScatterCount" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSize}" />
+                    <TextBox Text="{Binding ScatterSizeText, UpdateSourceTrigger=LostFocus}" Width="140" HorizontalAlignment="Left" />
+                    <CheckBox Content="{DynamicResource Text.Timeline.MotionScatterYaw}" IsChecked="{Binding ScatterRandomYaw}" />
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSeed}" />
+                    <TextBox Text="{Binding ScatterSeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                 </StackPanel>
             </StackPanel>
         </Expander>

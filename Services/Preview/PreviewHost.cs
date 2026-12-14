@@ -354,7 +354,7 @@ public sealed class PreviewHost : IDisposable
         ResourceIdentityRenderContext? resourceContext = null;
         var resourceFailed = false;
         string? displayedDocument = null;
-        double[]? lastMotion = null;
+        double[][]? lastMotion = null;
         var lastQuality = -1;
         var unsupportedReported = false;
         string? lastLoggedError = null;
@@ -465,12 +465,13 @@ public sealed class PreviewHost : IDisposable
             }
             if (publication.Playback is { } playback && (Moves(playback) || lastMotion is not null))
             {
-                var offset = EditorPlayback.PreviewOffset(playback);
-                if (message?.Kind == CompiledPreviewKind.Program || lastMotion is null || !offset.SequenceEqual(lastMotion))
+                // #179 one owner matrix per preview instance (Scatter plays several copies of the same package).
+                var instances = EditorPlayback.PreviewInstances(playback);
+                if (message?.Kind == CompiledPreviewKind.Program || lastMotion is null || !SameInstances(instances, lastMotion))
                 {
-                    var motion = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", offset }));
+                    var motion = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", instances }));
                     await SendSerializedAsync(socket, client, motion, WebSocketMessageType.Binary, cancellation);
-                    lastMotion = Moves(playback) ? offset : null;
+                    lastMotion = Moves(playback) ? instances : null;
                 }
             }
         }
@@ -479,6 +480,9 @@ public sealed class PreviewHost : IDisposable
     // #179 a Stationary motion sends nothing (after once returning the owner to the origin).
     private static bool Moves(PreviewPlaybackState playback) =>
         playback.MotionSettings is { Kind: not LiberaFx.Models.Graph.PreviewMotionKind.Stationary };
+
+    private static bool SameInstances(double[][] left, double[][] right) =>
+        left.Length == right.Length && left.Zip(right).All(pair => pair.First.SequenceEqual(pair.Second));
 
     private static async Task SendSerializedAsync(WebSocket socket, PreviewClient client, byte[] bytes,
         WebSocketMessageType type, CancellationToken cancellation)

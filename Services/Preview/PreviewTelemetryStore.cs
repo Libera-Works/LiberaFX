@@ -1,4 +1,4 @@
-using LiberaFx.Models.Graph;
+﻿using LiberaFx.Models.Graph;
 using System.Globalization;
 using System.Text.Json;
 
@@ -295,16 +295,30 @@ public sealed class PreviewTelemetryStore
         }
     }
 
+    private static bool ValidPreviewMatrix(JsonElement matrix)
+    {
+        if (matrix.ValueKind != JsonValueKind.Array || matrix.GetArrayLength() != 16) return false;
+        var lanes = new double[16];
+        var index = 0;
+        foreach (var value in matrix.EnumerateArray())
+        {
+            if (!value.TryGetDouble(out lanes[index]) || !double.IsFinite(lanes[index]) || Math.Abs(lanes[index]) > 1000) return false;
+            index++;
+        }
+        return lanes[12] == 0 && lanes[13] == 0 && lanes[14] == 0 && lanes[15] == 1;
+    }
+
     internal static void ValidateControl(JsonElement root)
     {
         ValidateObject(root);
         switch (Text(root, "type", 32))
         {
             case "preview_motion":
-                if (root.EnumerateObject().Count() != 2 ||
-                    root.GetProperty("offset").ValueKind != JsonValueKind.Array || root.GetProperty("offset").GetArrayLength() != 3 ||
-                    root.GetProperty("offset").EnumerateArray().Any(value => !value.TryGetDouble(out var lane) || !double.IsFinite(lane) || Math.Abs(lane) > 1000))
-                    throw new InvalidOperationException("Invalid preview motion offset.");
+                // #179 1-64 owner matrices (row-major, column vectors, effect space, metres; last row 0 0 0 1).
+                if (root.EnumerateObject().Count() != 2 || !root.TryGetProperty("instances", out var instances) ||
+                    instances.ValueKind != JsonValueKind.Array || instances.GetArrayLength() is < 1 or > 64 ||
+                    instances.EnumerateArray().Any(matrix => !ValidPreviewMatrix(matrix)))
+                    throw new InvalidOperationException("Invalid preview motion instances.");
                 break;
             case "preview_reset":
                 if (root.EnumerateObject().Count() != 1) throw new InvalidOperationException("Invalid preview reset.");

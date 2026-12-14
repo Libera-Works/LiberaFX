@@ -44,6 +44,79 @@ public static class PreviewMotionEvaluator
         }
     }
 
+    /// <summary>
+    /// The owner matrices of every preview instance (row-major, column vectors, effect space in metres: the basis
+    /// vectors in columns 0-2, the place in column 3). One instance for every motion but Scatter. Scatter draws its
+    /// places again on every loop of the timeline (<paramref name="loopCount"/>), the same way every time.
+    /// </summary>
+    public static double[][] Instances(PreviewMotion? motion, double seconds, long loopCount, PreviewPoint? dragPosition)
+    {
+        motion ??= new PreviewMotion();
+        if (motion.Kind == PreviewMotionKind.Scatter)
+        {
+            var instances = new double[motion.ScatterCount][];
+            for (var index = 0; index < instances.Length; index++)
+            {
+                double Draw(int lane) => Random01(motion.ScatterSeed, loopCount, index, lane);
+                var size = motion.ScatterSize;
+                var place = new PreviewPoint((Draw(0) * 2 - 1) * size.X, (Draw(1) * 2 - 1) * size.Y, (Draw(2) * 2 - 1) * size.Z);
+                var yaw = motion.ScatterRandomYaw ? Draw(3) * 2 * Math.PI : 0;
+                instances[index] = Yawed(place, yaw);
+            }
+            return instances;
+        }
+        var offset = Offset(motion, seconds, dragPosition);
+        var point = new PreviewPoint(offset[0], offset[1], offset[2]);
+        if (motion.Kind == PreviewMotionKind.Path && motion.PathOrient && motion.PathPoints.Count >= 2 && motion.PathSpeed > 0)
+        {
+            // The tangent from a short step either side (a ping-pong path faces the way it travels).
+            var step = 0.01 / motion.PathSpeed;
+            var behind = PathPosition(motion, Math.Max(0, seconds - step));
+            var ahead = PathPosition(motion, seconds + step);
+            return [Facing(point, new(ahead.X - behind.X, ahead.Y - behind.Y, ahead.Z - behind.Z))];
+        }
+        return [Yawed(point, 0)];
+    }
+
+    /// <summary>A matrix that turns by <paramref name="yaw"/> radians around Y (forward +Z towards +X) at a place.</summary>
+    public static double[] Yawed(PreviewPoint place, double yaw)
+    {
+        var cos = Math.Cos(yaw);
+        var sin = Math.Sin(yaw);
+        return [cos, 0, sin, Clamp(place.X), 0, 1, 0, Clamp(place.Y), -sin, 0, cos, Clamp(place.Z), 0, 0, 0, 1];
+    }
+
+    /// <summary>A matrix whose forward (+Z) points along <paramref name="direction"/>, up (+Y) as close to world up as
+    /// it can; a vertical or zero direction keeps the identity rotation.</summary>
+    public static double[] Facing(PreviewPoint place, PreviewPoint direction)
+    {
+        var length = Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z);
+        if (!(length > 1e-9)) return Yawed(place, 0);
+        var f = (X: direction.X / length, Y: direction.Y / length, Z: direction.Z / length);
+        // right = up × forward, up' = forward × right.
+        var right = (X: f.Z, Y: 0.0, Z: -f.X);
+        var rightLength = Math.Sqrt(right.X * right.X + right.Z * right.Z);
+        if (rightLength < 1e-6) return Yawed(place, 0);
+        right = (right.X / rightLength, 0, right.Z / rightLength);
+        var up = (X: f.Y * right.Z - f.Z * right.Y, Y: f.Z * right.X - f.X * right.Z, Z: f.X * right.Y - f.Y * right.X);
+        return [right.X, up.X, f.X, Clamp(place.X), right.Y, up.Y, f.Y, Clamp(place.Y), right.Z, up.Z, f.Z, Clamp(place.Z), 0, 0, 0, 1];
+    }
+
+    private static double Clamp(double value) =>
+        double.IsFinite(value) ? Math.Clamp(value, -PreviewMotion.PositionLimit, PreviewMotion.PositionLimit) : 0;
+
+    // SplitMix64 over (seed, loop, instance, lane): the same places on every machine and every run.
+    private static double Random01(int seed, long loop, int index, int lane)
+    {
+        var x = unchecked((ulong)seed * 0x9E3779B97F4A7C15UL ^ (ulong)loop * 0xBF58476D1CE4E5B9UL ^
+                          (ulong)index * 0x94D049BB133111EBUL ^ (ulong)lane * 0xD6E8FEB86659FD93UL);
+        x = unchecked(x + 0x9E3779B97F4A7C15UL);
+        x = unchecked((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL);
+        x = unchecked((x ^ (x >> 27)) * 0x94D049BB133111EBUL);
+        x ^= x >> 31;
+        return (x >> 11) * (1.0 / (1UL << 53));
+    }
+
     /// <summary>The place on the path after <paramref name="seconds"/> at the path speed. Loop goes round the closed
     /// path; PingPong goes to the last point and back.</summary>
     public static PreviewPoint PathPosition(PreviewMotion motion, double seconds)

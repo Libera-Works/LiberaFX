@@ -15,7 +15,7 @@ public sealed class PreviewMotionMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_preview_motion", Destructive = false, OpenWorld = false)]
-    [Description("Read or set how the editor preview moves the active effect's owner (it reaches the effect through its Owner Matrix, so Spawn per Unit Distance and Inherit Velocity react). kind: 'stationary' (default), 'circle' / 'sphere' (orbit the origin: radius metres, speed radians/second), 'drag' (the user drags the owner by hand on the motion pad in the Preview motion panel; release 'stay' or 'return' to the origin; dragX/dragY/dragZ move it now, like a drag, without saving), 'path' (travel through points [[x,y,z],...] in metres with Catmull-Rom curves at pathSpeed metres/second; pathEnd 'loop' closes the path, 'pingPong' goes back the same way). Circle, sphere and path follow the timeline, so scrubbing shows the same place. The settings are saved in the .lfxproj (never in a package) so everyone who opens the file previews the same motion; changes are undoable. Omitted arguments keep their current value; call with no arguments to read. The result includes the owner's current offset.")]
+    [Description("Read or set how the editor preview moves the active effect's owner (it reaches the effect through its Owner Matrix, so Spawn per Unit Distance and Inherit Velocity react). kind: 'stationary' (default), 'circle' / 'sphere' (orbit the origin: radius metres, speed radians/second), 'drag' (the user drags the owner by hand on the motion pad in the Preview motion panel; release 'stay' or 'return' to the origin; dragX/dragY/dragZ move it now, like a drag, without saving), 'path' (travel through points [[x,y,z],...] in metres with Catmull-Rom curves at pathSpeed metres/second; pathEnd 'loop' closes the path, 'pingPong' goes back the same way; pathOrient turns the owner to face along the path), 'scatter' (scatterCount 1-64 copies of the same effect play at once, each at a random place inside ±scatterSize [x,y,z] metres around the origin, scatterYaw adds a random turn around Y, scatterSeed; the places are drawn again on every timeline loop; the copies are real instances, so they merge into World Fields like game instances). Circle, sphere and path follow the timeline, so scrubbing shows the same place. The settings are saved in the .lfxproj (never in a package) so everyone who opens the file previews the same motion; changes are undoable. Omitted arguments keep their current value; call with no arguments to read. The result includes the current owner matrices of every instance (row-major, column vectors, effect space).")]
     public static async Task<string> PreviewMotion(ActiveGraphProvider graphs, EditorPlayback playback,
         [Description("'stationary', 'circle', 'sphere', 'drag' or 'path'; omit to keep.")] string? kind = null,
         [Description("Circle/sphere radius in metres (0-1000).")] double? radius = null,
@@ -24,6 +24,11 @@ public sealed class PreviewMotionMcpTools
         [Description("Path points in metres, e.g. [[0,0,0],[4,0,0],[4,0,4]] (at most 64).")] double[][]? points = null,
         [Description("Path speed in metres per second (0-1000).")] double? pathSpeed = null,
         [Description("Path end: 'loop' or 'pingPong'.")] string? pathEnd = null,
+        [Description("Path: face along the path.")] bool? pathOrient = null,
+        [Description("Scatter: how many copies play at once (1-64).")] int? scatterCount = null,
+        [Description("Scatter: the box half size [x, y, z] in metres.")] double[]? scatterSize = null,
+        [Description("Scatter: also turn each copy by a random angle around Y.")] bool? scatterYaw = null,
+        [Description("Scatter: the random seed.")] int? scatterSeed = null,
         [Description("Drag: move the owner to this X now (metres; live, not saved).")] double? dragX = null,
         [Description("Drag: Y (metres).")] double? dragY = null,
         [Description("Drag: Z (metres).")] double? dragZ = null) =>
@@ -45,6 +50,15 @@ public sealed class PreviewMotionMcpTools
                 }
                 if (pathSpeed is { } ps) motion = motion with { PathSpeed = ps };
                 if (pathEnd is not null) motion = motion with { PathEnd = ParseEnum<PreviewPathEnd>(pathEnd, "pathEnd") };
+                if (pathOrient is { } orient) motion = motion with { PathOrient = orient };
+                if (scatterCount is { } count) motion = motion with { ScatterCount = count };
+                if (scatterSize is not null)
+                {
+                    if (scatterSize.Length != 3) throw new McpException("scatterSize needs three numbers [x, y, z].");
+                    motion = motion with { ScatterSize = new PreviewPoint(scatterSize[0], scatterSize[1], scatterSize[2]) };
+                }
+                if (scatterYaw is { } yaw) motion = motion with { ScatterRandomYaw = yaw };
+                if (scatterSeed is { } seed) motion = motion with { ScatterSeed = seed };
                 document.SetRootPreviewMotion(motion);
             }
             catch (InvalidDataException ex) { throw new McpException(ex.Message); }
@@ -82,8 +96,14 @@ public sealed class PreviewMotionMcpTools
             pathSpeed = motion.PathSpeed,
             pathEnd = Camel(motion.PathEnd.ToString()),
             pathLength = PreviewMotionEvaluator.PathLength(motion),
+            pathOrient = motion.PathOrient,
+            scatterCount = motion.ScatterCount,
+            scatterSize = new[] { motion.ScatterSize.X, motion.ScatterSize.Y, motion.ScatterSize.Z },
+            scatterYaw = motion.ScatterRandomYaw,
+            scatterSeed = motion.ScatterSeed,
             drag = playback.DragPosition is { } drag ? new[] { drag.X, drag.Y, drag.Z } : null,
-            offset = EditorPlayback.PreviewOffset(playback.Snapshot)
+            offset = EditorPlayback.PreviewOffset(playback.Snapshot),
+            instances = EditorPlayback.PreviewInstances(playback.Snapshot)
         };
     }
 }

@@ -170,9 +170,24 @@ public sealed class PreviewMotionPad : Control
         }
         if (_playback.DragPosition is { } drag && motion.Kind is PreviewMotionKind.Drag or PreviewMotionKind.Path)
             context.DrawEllipse(null, new Pen(handle, 1.5), ToPad(drag.X, drag.Z), 7, 7);
-        // Where the owner is now (what the engines are sent).
-        var offset = EditorPlayback.PreviewOffset(_playback.Snapshot);
-        context.DrawEllipse(selected, new Pen(new ImmutableSolidColorBrush(Colors.Black, .6), 1), ToPad(offset[0], offset[2]), 5, 5);
+        if (motion.Kind == PreviewMotionKind.Scatter)
+        {
+            var box = motion.ScatterSize;
+            var corner = ToPad(-box.X, box.Z);
+            var opposite = ToPad(box.X, -box.Z);
+            context.DrawRectangle(null, new Pen(line, 1, new ImmutableDashStyle([4, 3], 0)), new Rect(corner, opposite));
+        }
+        // Where the owners are now (what the engines are sent), with a tick for each one's forward (+Z).
+        var outline = new Pen(new ImmutableSolidColorBrush(Colors.Black, .6), 1);
+        var facing = new Pen(selected, 1.5);
+        foreach (var matrix in EditorPlayback.PreviewInstances(_playback.Snapshot))
+        {
+            var place = ToPad(matrix[3], matrix[11]);
+            context.DrawEllipse(selected, outline, place, 5, 5);
+            var length = Math.Sqrt(matrix[2] * matrix[2] + matrix[10] * matrix[10]);
+            if (length > 1e-6)
+                context.DrawLine(facing, place, new Point(place.X + matrix[2] / length * 11, place.Y - matrix[10] / length * 11));
+        }
     }
 
     private static double GridStep(double extent)

@@ -160,7 +160,7 @@ internal static class PreviewMotionTests
             double? dragX = null, double? dragZ = null)
         {
             var task = LiberaFx.Services.Mcp.PreviewMotionMcpTools.PreviewMotion(new ActiveGraphProvider(graph), playback,
-                kind, radius, null, null, points, null, pathEnd, dragX, null, dragZ);
+                kind, radius, null, null, points, null, pathEnd, null, null, null, null, null, dragX, null, dragZ);
             Dispatcher.UIThread.RunJobs();
             return task.GetAwaiter().GetResult();
         }
