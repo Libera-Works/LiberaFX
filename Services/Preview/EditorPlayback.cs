@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,9 +19,9 @@ public sealed record PreviewPlaybackState(bool Playing, double Frame, double Fra
     public bool IncludeSignalStart { get; init; }
     public bool DebugDrawStopped { get; init; }
     public double TimeScale { get; init; } = 1;
-    public int Motion { get; init; }
-    public double MotionRadius { get; init; } = 2;
-    public double MotionSpeed { get; init; } = 1;
+    /// <summary>#179 the preview motion (null = Stationary) and the place dragged on the motion pad.</summary>
+    public LiberaFx.Models.Graph.PreviewMotion? MotionSettings { get; init; }
+    public LiberaFx.Models.Graph.PreviewPoint? DragPosition { get; init; }
     /// <summary>#109 tier preview sent to engines: -1 = the engine's own quality, 0 Low … 4 Cinematic.</summary>
     public int QualityTier { get; init; } = -1;
 }
@@ -48,15 +48,6 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     private bool _hasStarted;
     private bool _debugDrawStopped;
     private double _timeScale = 1;
-    private int _motion;
-    private double _motionRadius = 2, _motionSpeed = 1;
-    public IReadOnlyList<string> MotionOptions => new[] { "Static", "Circle", "Sphere" }
-        .Select(name => LocalizationService.Shared.Get("Timeline.Motion" + name)).ToArray();
-    public int Motion
-    {
-        get => _motion;
-        set { if (value is >= 0 and <= 2 && SetProperty(ref _motion, value)) StateChanged?.Invoke(this, EventArgs.Empty); }
-    }
     // #109 tier preview: 0 = the engine's own setting, 1..5 = Low..Cinematic (sent as tier index, -1 for engine).
     private int _quality;
     public IReadOnlyList<string> QualityOptions => new[] { "Engine", "Low", "Medium", "High", "Ultra", "Cinematic" }
@@ -65,34 +56,6 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     {
         get => _quality;
         set { if (value is >= 0 and <= 5 && SetProperty(ref _quality, value)) StateChanged?.Invoke(this, EventArgs.Empty); }
-    }
-    public string MotionRadiusText
-    {
-        get => _motionRadius.ToString("G", CultureInfo.CurrentCulture);
-        set
-        {
-            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var radius) &&
-                double.IsFinite(radius) && radius is >= 0 and <= 1000 && SetProperty(ref _motionRadius, radius))
-                StateChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-    public string MotionSpeedText
-    {
-        get => _motionSpeed.ToString("G", CultureInfo.CurrentCulture);
-        set
-        {
-            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var speed) &&
-                double.IsFinite(speed) && speed is >= 0 and <= 100 && SetProperty(ref _motionSpeed, speed))
-                StateChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-    public static double[] PreviewOffset(PreviewPlaybackState state)
-    {
-        if (state.Motion == 0) return [0, 0, 0];
-        var angle = state.Frame / state.FramesPerSecond * state.MotionSpeed;
-        var elevation = state.Motion == 2 ? Math.Sin(angle * .7) * Math.PI * .5 : 0;
-        var horizontal = Math.Cos(elevation) * state.MotionRadius;
-        return [Math.Cos(angle) * horizontal, Math.Sin(elevation) * state.MotionRadius, Math.Sin(angle) * horizontal];
     }
     public double TimeScale
     {
@@ -213,7 +176,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         SignalEpoch = _signalEpoch, ForwardSeconds = _forwardSeconds,
         SeekTimeSeconds = _seekTime, SignalStartSeconds = _signalStart, LoopCount = _loopCount,
         IncludeSignalStart = _includeSignalStart, DebugDrawStopped = _debugDrawStopped, TimeScale = _timeScale,
-        Motion = _motion, MotionRadius = _motionRadius, MotionSpeed = _motionSpeed, QualityTier = _quality - 1
+        MotionSettings = _motionSettings, DragPosition = _dragPosition, QualityTier = _quality - 1
     };
 
     public double DisplayUnits(double timeSeconds) => _showSeconds ? timeSeconds : timeSeconds * _fps;
@@ -253,7 +216,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         {
             playback.OnPropertyChanged(nameof(Status));
             playback.OnPropertyChanged(nameof(TimeUnitLabel));
-            playback.OnPropertyChanged(nameof(MotionOptions));
+            playback.NotifyMotionLocalization();
             playback.OnPropertyChanged(nameof(AutoRangeText));
             playback.OnPropertyChanged(nameof(AutoRangeTip));
         });

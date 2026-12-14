@@ -124,6 +124,7 @@
     <Compile Include="..\..\Models\Graph\GraphSnapshot.cs" Link="Models\GraphSnapshot.cs" />
     <Compile Include="..\..\Models\Graph\FixedStepSettings.cs" Link="Models\FixedStepSettings.cs" />
     <Compile Include="..\..\Models\Graph\PreviewTimeRange.cs" Link="Models\PreviewTimeRange.cs" />
+    <Compile Include="..\..\Models\Graph\PreviewMotion.cs" Link="Models\PreviewMotion.cs" />
     <Compile Include="..\..\Models\Graph\EngineTargets.cs" Link="Models\EngineTargets.cs" />
     <Compile Include="..\..\Models\Graph\GraphValidator.cs" Link="Models\GraphValidator.cs" />
     <Compile Include="..\..\Models\Graph\NodeParameter.cs" Link="Models\NodeParameter.cs" />

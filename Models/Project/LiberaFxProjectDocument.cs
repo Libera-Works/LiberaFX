@@ -23,6 +23,9 @@ public sealed record LiberaFxProjectDocument
     // #178: the preview time range the user set, in seconds; missing means Auto (play until the effect ends).
     public PreviewTimeRange? PreviewRange { get; init; }
 
+    // #179: how the preview moves the effect's owner; missing means Stationary.
+    public PreviewMotion? PreviewMotion { get; init; }
+
     public List<LiberaFxProjectNode>? Nodes { get; init; } = [];
 
     public List<LiberaFxProjectConnection>? Connections { get; init; } = [];

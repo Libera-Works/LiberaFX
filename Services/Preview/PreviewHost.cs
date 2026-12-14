@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -463,18 +463,22 @@ public sealed class PreviewHost : IDisposable
                 if (withBindings) bindingsPackage.Sent(message);
                 else package.Sent(message);
             }
-            if (publication.Playback is { } playback && (playback.Motion != 0 || lastMotion is not null))
+            if (publication.Playback is { } playback && (Moves(playback) || lastMotion is not null))
             {
                 var offset = EditorPlayback.PreviewOffset(playback);
                 if (message?.Kind == CompiledPreviewKind.Program || lastMotion is null || !offset.SequenceEqual(lastMotion))
                 {
                     var motion = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", offset }));
                     await SendSerializedAsync(socket, client, motion, WebSocketMessageType.Binary, cancellation);
-                    lastMotion = playback.Motion == 0 ? null : offset;
+                    lastMotion = Moves(playback) ? offset : null;
                 }
             }
         }
     }
+
+    // #179 a Stationary motion sends nothing (after once returning the owner to the origin).
+    private static bool Moves(PreviewPlaybackState playback) =>
+        playback.MotionSettings is { Kind: not LiberaFx.Models.Graph.PreviewMotionKind.Stationary };
 
     private static async Task SendSerializedAsync(WebSocket socket, PreviewClient client, byte[] bytes,
         WebSocketMessageType type, CancellationToken cancellation)

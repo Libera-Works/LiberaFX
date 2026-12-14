@@ -2,17 +2,53 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:servicesPreview="using:LiberaFx.Services.Preview"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
+             xmlns:viewsTimeline="using:LiberaFx.Views.Timeline"
              x:Class="LiberaFx.Views.Timeline.PlaybackTransport"
              x:DataType="servicesPreview:EditorPlayback"
              x:Name="Transport">
     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="4" VerticalAlignment="Center">
         <Expander Header="{DynamicResource Text.Timeline.Motion}" ExpandDirection="Down">
-            <StackPanel Spacing="4" Margin="6">
-                <ComboBox ItemsSource="{Binding MotionOptions}" SelectedIndex="{Binding Motion}" MinWidth="100" />
-                <TextBlock Text="{DynamicResource Text.Timeline.MotionRadius}" />
-                <TextBox Text="{Binding MotionRadiusText, UpdateSourceTrigger=LostFocus}" Width="80" />
-                <TextBlock Text="{DynamicResource Text.Timeline.MotionSpeed}" />
-                <TextBox Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" />
+            <StackPanel Spacing="4" Margin="6" MaxWidth="260">
+                <ComboBox x:Name="MotionKind" ItemsSource="{Binding MotionOptions}" SelectedIndex="{Binding Motion}" MinWidth="100"
+                          AutomationProperties.Name="{DynamicResource Text.Timeline.Motion}" />
+                <StackPanel Spacing="4" IsVisible="{Binding IsOrbitMotion}">
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionRadius}" />
+                    <TextBox Text="{Binding MotionRadiusText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionSpeed}" />
+                    <TextBox Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding ShowMotionPad}">
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPadHelp}" TextWrapping="Wrap" Opacity="0.75" />
+                    <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" HorizontalAlignment="Left" />
+                    <Grid ColumnDefinitions="Auto,64" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                        <TextBlock Text="{DynamicResource Text.Timeline.MotionHeight}" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" x:Name="MotionHeight" Text="{Binding DragHeightText, UpdateSourceTrigger=LostFocus}" />
+                        <TextBlock Grid.Row="1" Text="{DynamicResource Text.Timeline.MotionPadExtent}" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MotionPadExtentText, UpdateSourceTrigger=LostFocus}" />
+                    </Grid>
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsDragMotion}">
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionRelease}" />
+                    <ComboBox x:Name="MotionRelease" ItemsSource="{Binding DragReleaseOptions}" SelectedIndex="{Binding DragRelease}" MinWidth="100" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding IsPathMotion}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="AddPathPoint" Content="{DynamicResource Text.Timeline.MotionAddPoint}" Command="{Binding AddPathPointCommand}"
+                                ToolTip.Tip="{DynamicResource Text.Timeline.MotionAddPointHelp}" />
+                        <Button Content="{DynamicResource Text.Timeline.MotionClearPath}" Command="{Binding ClearPathCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathPoints}" />
+                    <TextBox x:Name="PathPoints" Text="{Binding PathPointsText, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
+                             MinHeight="60" MaxHeight="140" />
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{DynamicResource Text.Timeline.MotionPathLength}" Opacity="0.75" />
+                        <TextBlock Text="{Binding PathLengthText}" Opacity="0.75" />
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathSpeed}" />
+                    <TextBox Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathEnd}" />
+                    <ComboBox ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" MinWidth="100" />
+                </StackPanel>
             </StackPanel>
         </Expander>
         <Border Classes="editor-toolbar-group" Padding="4,2">

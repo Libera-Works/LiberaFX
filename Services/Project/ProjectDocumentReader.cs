@@ -56,6 +56,7 @@ public static class ProjectDocumentReader
             FixedStepRate = document.FixedStepRate,
             FixedStepMaxSteps = document.FixedStepMaxSteps,
             PreviewRange = document.PreviewRange,
+            PreviewMotion = PreviewMotion.Normalize(document.PreviewMotion),
             ResourceIdentities = document.ResourceIdentities,
             TargetEngines = EngineTargets.Normalize(document.TargetEngines),
             SortGroups = DrawOrder.Normalize(document.SortGroups),
@@ -65,6 +66,7 @@ public static class ProjectDocumentReader
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         FixedStepSettings.Validate(graph.FixedStepRate, graph.FixedStepMaxSteps);
         PreviewTimeRange.Validate(graph.PreviewRange);
+        PreviewMotion.Validate(graph.PreviewMotion);
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
         graph = ParticleEmission.Migrate(graph);

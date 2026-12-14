@@ -69,7 +69,7 @@ public partial class MainViewModel
     {
         if (_rangeDocument is not { } document) return;
         GraphSnapshot content;
-        try { content = document.CreateSnapshot() with { PreviewRange = null }; }
+        try { content = document.CreateSnapshot() with { PreviewRange = null, PreviewMotion = null }; }
         catch (InvalidOperationException) { return; }
         if (!force && _measuredContent is { } measured && GraphSnapshot.ContentEquals(measured, content)) return;
         _measuredContent = content;

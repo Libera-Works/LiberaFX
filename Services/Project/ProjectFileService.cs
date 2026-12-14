@@ -64,6 +64,7 @@ public sealed class ProjectFileService
             FixedStepRate = snapshot.FixedStepRate,
             FixedStepMaxSteps = snapshot.FixedStepMaxSteps,
             PreviewRange = snapshot.PreviewRange,
+            PreviewMotion = snapshot.PreviewMotion,
             History = history,
             ResourceIdentities = snapshot.ResourceIdentities,
             TargetEngines = snapshot.TargetEngines?.ToList(),

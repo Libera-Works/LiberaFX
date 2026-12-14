@@ -1,0 +1,242 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.Input;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+
+namespace LiberaFx.Services.Preview;
+
+/// <summary>
+/// #179 the preview motion: how the preview moves the effect's owner. The settings are document state
+/// (<see cref="PreviewMotion"/>, saved in the .lfxproj): a change the user makes raises <see cref="UserMotionChanged"/>
+/// for the owner of the document, which calls <see cref="ApplyDocumentMotion"/> on load, undo and redo. The place the
+/// user drags on the motion pad is live state only.
+/// </summary>
+public sealed partial class EditorPlayback
+{
+    private PreviewMotion _motionSettings = new();
+    private PreviewPoint? _dragPosition;
+    private bool _dragging;
+    private IRelayCommand? _addPathPointCommand;
+    private IRelayCommand? _clearPathCommand;
+
+    /// <summary>Raised when the user changes the motion (null = the default Stationary); not raised by
+    /// <see cref="ApplyDocumentMotion"/> or by dragging.</summary>
+    public event EventHandler<PreviewMotion?>? UserMotionChanged;
+
+    public PreviewMotion MotionSettings => _motionSettings;
+
+    public IReadOnlyList<string> MotionOptions => Enum.GetNames<PreviewMotionKind>()
+        .Select(name => LocalizationService.Shared.Get("Timeline.Motion" + name)).ToArray();
+    public IReadOnlyList<string> DragReleaseOptions => Enum.GetNames<PreviewDragRelease>()
+        .Select(name => LocalizationService.Shared.Get("Timeline.MotionRelease" + name)).ToArray();
+    public IReadOnlyList<string> PathEndOptions => Enum.GetNames<PreviewPathEnd>()
+        .Select(name => LocalizationService.Shared.Get("Timeline.MotionPathEnd" + name)).ToArray();
+
+    public int Motion
+    {
+        get => (int)_motionSettings.Kind;
+        set { if (Enum.IsDefined((PreviewMotionKind)value)) SetUserMotion(_motionSettings with { Kind = (PreviewMotionKind)value }); }
+    }
+    public bool IsOrbitMotion => _motionSettings.Kind is PreviewMotionKind.Circle or PreviewMotionKind.Sphere;
+    public bool IsDragMotion => _motionSettings.Kind == PreviewMotionKind.Drag;
+    public bool IsPathMotion => _motionSettings.Kind == PreviewMotionKind.Path;
+    /// <summary>The motion pad shows a place to drag (Drag) or the path and a place to add points (Path).</summary>
+    public bool ShowMotionPad => IsDragMotion || IsPathMotion;
+
+    public string MotionRadiusText
+    {
+        get => Number(_motionSettings.Radius);
+        set => ParseMotion(value, 0, PreviewMotion.PositionLimit, radius => _motionSettings with { Radius = radius }, nameof(MotionRadiusText));
+    }
+    public string MotionSpeedText
+    {
+        get => Number(_motionSettings.Speed);
+        set => ParseMotion(value, 0, 100, speed => _motionSettings with { Speed = speed }, nameof(MotionSpeedText));
+    }
+    public int DragRelease
+    {
+        get => (int)_motionSettings.DragRelease;
+        set { if (Enum.IsDefined((PreviewDragRelease)value)) SetUserMotion(_motionSettings with { DragRelease = (PreviewDragRelease)value }); }
+    }
+    public string PathSpeedText
+    {
+        get => Number(_motionSettings.PathSpeed);
+        set => ParseMotion(value, 0, 1000, speed => _motionSettings with { PathSpeed = speed }, nameof(PathSpeedText));
+    }
+    public int PathEnd
+    {
+        get => (int)_motionSettings.PathEnd;
+        set { if (Enum.IsDefined((PreviewPathEnd)value)) SetUserMotion(_motionSettings with { PathEnd = (PreviewPathEnd)value }); }
+    }
+    /// <summary>One point per line, "x, y, z" in metres (invariant numbers).</summary>
+    public string PathPointsText
+    {
+        get => FormatPoints(_motionSettings.PathPoints);
+        set
+        {
+            if (TryParsePoints(value, out var points)) SetUserMotion(_motionSettings with { PathPoints = points });
+            else OnPropertyChanged(nameof(PathPointsText));
+        }
+    }
+    public string PathLengthText => Number(PreviewMotionEvaluator.PathLength(_motionSettings)) + " m";
+
+    private double _motionPadExtent = 5;
+
+    /// <summary>The motion pad shows ±this many metres (view state, not saved).</summary>
+    public double MotionPadExtent => _motionPadExtent;
+    public string MotionPadExtentText
+    {
+        get => Number(_motionPadExtent);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var extent) &&
+                double.IsFinite(extent) && extent is > 0 and <= PreviewMotion.PositionLimit && SetProperty(ref _motionPadExtent, extent, nameof(MotionPadExtent)))
+                OnPropertyChanged(nameof(MotionPadExtentText));
+            else OnPropertyChanged(nameof(MotionPadExtentText));
+        }
+    }
+
+    /// <summary>The motion pad's height (effect-space Y, metres): moves the dragged place up or down.</summary>
+    public string DragHeightText
+    {
+        get => Number(_dragPosition?.Y ?? 0);
+        set
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var height) && PreviewMotion.InRange(height))
+            {
+                var place = _dragPosition ?? default;
+                DragTo(place with { Y = height });
+                _dragging = false;
+            }
+            else OnPropertyChanged(nameof(DragHeightText));
+        }
+    }
+
+    /// <summary>The place on the motion pad (effect space, metres); null until the user drags.</summary>
+    public PreviewPoint? DragPosition => _dragPosition;
+    public bool IsDragging => _dragging;
+
+    /// <summary>Moves the owner while dragging on the motion pad. Not a document edit.</summary>
+    public void DragTo(PreviewPoint point)
+    {
+        point = new(Clamp(point.X), Clamp(point.Y), Clamp(point.Z));
+        _dragging = true;
+        if (_dragPosition == point) return;
+        _dragPosition = point;
+        OnPropertyChanged(nameof(DragPosition));
+        OnPropertyChanged(nameof(DragHeightText));
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Ends a drag: Stay keeps the owner where it was let go, Return takes it back to the origin.</summary>
+    public void EndDrag()
+    {
+        _dragging = false;
+        if (_motionSettings.Kind == PreviewMotionKind.Drag && _motionSettings.DragRelease == PreviewDragRelease.Return &&
+            _dragPosition is not null)
+        {
+            _dragPosition = null;
+            OnPropertyChanged(nameof(DragPosition));
+            OnPropertyChanged(nameof(DragHeightText));
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Path: adds the motion pad's place (or the origin) as the next point.</summary>
+    public IRelayCommand AddPathPointCommand => _addPathPointCommand ??= new RelayCommand(() =>
+    {
+        if (_motionSettings.PathPoints.Count >= PreviewMotion.MaxPathPoints) return;
+        SetUserMotion(_motionSettings with { PathPoints = [.. _motionSettings.PathPoints, _dragPosition ?? default] });
+    });
+
+    public IRelayCommand ClearPathCommand => _clearPathCommand ??= new RelayCommand(() =>
+    {
+        if (_motionSettings.PathPoints.Count > 0) SetUserMotion(_motionSettings with { PathPoints = [] });
+    });
+
+    /// <summary>The document's motion (null = Stationary), applied without raising <see cref="UserMotionChanged"/>.</summary>
+    public void ApplyDocumentMotion(PreviewMotion? motion)
+    {
+        PreviewMotion.Validate(motion);
+        motion ??= new PreviewMotion();
+        if (motion == _motionSettings) return;
+        _motionSettings = motion;
+        NotifyMotion();
+    }
+
+    /// <summary>The owner offset (effect space, metres) for a playback state.</summary>
+    public static double[] PreviewOffset(PreviewPlaybackState state) =>
+        PreviewMotionEvaluator.Offset(state.MotionSettings, state.Frame / state.FramesPerSecond, state.DragPosition);
+
+    private void SetUserMotion(PreviewMotion motion)
+    {
+        try { PreviewMotion.Validate(motion); }
+        catch (InvalidDataException) { NotifyMotion(); return; }
+        if (motion == _motionSettings) return;
+        _motionSettings = motion;
+        NotifyMotion();
+        UserMotionChanged?.Invoke(this, PreviewMotion.Normalize(motion));
+    }
+
+    private void ParseMotion(string? text, double min, double max, Func<double, PreviewMotion> apply, string property)
+    {
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) && double.IsFinite(value) &&
+            value >= min && value <= max)
+            SetUserMotion(apply(value));
+        else OnPropertyChanged(property);
+    }
+
+    private void NotifyMotion()
+    {
+        OnPropertyChanged(nameof(Motion));
+        OnPropertyChanged(nameof(IsOrbitMotion));
+        OnPropertyChanged(nameof(IsDragMotion));
+        OnPropertyChanged(nameof(IsPathMotion));
+        OnPropertyChanged(nameof(ShowMotionPad));
+        OnPropertyChanged(nameof(MotionRadiusText));
+        OnPropertyChanged(nameof(MotionSpeedText));
+        OnPropertyChanged(nameof(DragRelease));
+        OnPropertyChanged(nameof(PathSpeedText));
+        OnPropertyChanged(nameof(PathEnd));
+        OnPropertyChanged(nameof(PathPointsText));
+        OnPropertyChanged(nameof(PathLengthText));
+        OnPropertyChanged(nameof(MotionSettings));
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void NotifyMotionLocalization()
+    {
+        OnPropertyChanged(nameof(MotionOptions));
+        OnPropertyChanged(nameof(DragReleaseOptions));
+        OnPropertyChanged(nameof(PathEndOptions));
+    }
+
+    private static double Clamp(double value) =>
+        double.IsFinite(value) ? Math.Clamp(value, -PreviewMotion.PositionLimit, PreviewMotion.PositionLimit) : 0;
+
+    public static string FormatPoints(IReadOnlyList<PreviewPoint> points) => string.Join("\n", points.Select(point =>
+        string.Join(", ", new[] { point.X, point.Y, point.Z }.Select(lane => lane.ToString("0.###", CultureInfo.InvariantCulture)))));
+
+    public static bool TryParsePoints(string? text, out IReadOnlyList<PreviewPoint> points)
+    {
+        var result = new List<PreviewPoint>();
+        points = result;
+        foreach (var raw in (text ?? "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0) continue;
+            var lanes = line.Split([',', ' ', '\t', ';'], StringSplitOptions.RemoveEmptyEntries);
+            if (lanes.Length != 3) return false;
+            var values = new double[3];
+            for (var lane = 0; lane < 3; lane++)
+            {
+                if (!double.TryParse(lanes[lane], NumberStyles.Float, CultureInfo.InvariantCulture, out values[lane]) ||
+                    !PreviewMotion.InRange(values[lane]))
+                    return false;
+            }
+            result.Add(new(values[0], values[1], values[2]));
+            if (result.Count > PreviewMotion.MaxPathPoints) return false;
+        }
+        return true;
+    }
+}

@@ -18,6 +18,8 @@ public sealed record GraphSnapshot(
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
     // #178 the preview time range the user set (root only); null = Auto (play until the effect ends).
     public PreviewTimeRange? PreviewRange { get; init; }
+    // #179 the preview motion (root only, saved in the .lfxproj); null = Stationary.
+    public PreviewMotion? PreviewMotion { get; init; }
     // Resource identities are document state, not editor preferences. Keeping them on the
     // root snapshot makes edits participate in the same undo tree as graph/material edits.
     public ResourceIdentityDocument? ResourceIdentities { get; init; }
@@ -43,6 +45,7 @@ public sealed record GraphSnapshot(
         left.FixedStepRate == right.FixedStepRate &&
         left.FixedStepMaxSteps == right.FixedStepMaxSteps &&
         left.PreviewRange == right.PreviewRange &&
+        left.PreviewMotion == right.PreviewMotion &&
         RenderViews.Effective(left.RenderView) == RenderViews.Effective(right.RenderView) &&
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
         EngineTargets.Effective(left).SequenceEqual(EngineTargets.Effective(right)) &&
@@ -80,6 +83,7 @@ public sealed record GraphSnapshot(
             left.FixedStepRate != right.FixedStepRate ||
             left.FixedStepMaxSteps != right.FixedStepMaxSteps ||
             left.PreviewRange != right.PreviewRange ||
+            left.PreviewMotion != right.PreviewMotion ||
             RenderViews.Effective(left.RenderView) != RenderViews.Effective(right.RenderView) ||
             left.Nodes.Count != right.Nodes.Count || left.Connections.Count != right.Connections.Count) return false;
         var ids = new Dictionary<Guid, Guid>();

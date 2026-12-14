@@ -318,6 +318,20 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(PreviewRange));
     }
 
+    /// <summary>#179: how the preview moves the effect's owner; null = Stationary.</summary>
+    public PreviewMotion? PreviewMotion => _rootSnapshot.PreviewMotion;
+
+    public void SetRootPreviewMotion(PreviewMotion? motion)
+    {
+        motion = PreviewMotion.Normalize(motion);
+        PreviewMotion.Validate(motion);
+        var before = CreateSnapshot();
+        if (before.PreviewMotion == motion) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { PreviewMotion = motion },
+            LocalizationService.Shared.Get("Messages.History.PreviewMotion")));
+        OnPropertyChanged(nameof(PreviewMotion));
+    }
+
     /// <summary>#127: the Render View the effect root draws into (null or "Game" = Game).</summary>
     public string RenderView => RenderViews.Effective(_rootSnapshot.RenderView);
 

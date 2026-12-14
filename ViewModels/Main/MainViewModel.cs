@@ -384,6 +384,7 @@ public partial class MainViewModel : ViewModelBase
 
         ActiveDocument = document;
         ObservePreviewRange(previousRangeDocument, document.Workspace.Document);
+        ObservePreviewMotion(previousRangeDocument, document.Workspace.Document);
         ActiveGraphProvider.SetGraph(document.Workspace.ActiveEditingWorkspace);
         document.Workspace.History.StateChanged += OnHistoryStateChanged;
         UndoCommand?.NotifyCanExecuteChanged();
