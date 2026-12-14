@@ -16,6 +16,7 @@ internal static class PreviewMotionTests
     public static void Run()
     {
         Offsets();
+        Instances();
         Playback();
         Persistence();
         Pad();
@@ -69,6 +70,48 @@ internal static class PreviewMotionTests
             "Offsets stay within the ±1000 m the engines accept.");
     }
 
+    private static void Instances()
+    {
+        var single = PreviewMotionEvaluator.Instances(new PreviewMotion { Kind = PreviewMotionKind.Drag }, 0, 0, new PreviewPoint(1, 2, 3));
+        Require(single.Length == 1 && single[0].SequenceEqual(new double[] { 1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1 }),
+            "One instance: a translation matrix (row-major, column vectors).");
+
+        var scatter = new PreviewMotion { Kind = PreviewMotionKind.Scatter, ScatterCount = 8, ScatterSize = new(3, 0.5, 2), ScatterRandomYaw = true, ScatterSeed = 7 };
+        var first = PreviewMotionEvaluator.Instances(scatter, 0.3, 0, null);
+        var again = PreviewMotionEvaluator.Instances(scatter, 1.7, 0, null);
+        var next = PreviewMotionEvaluator.Instances(scatter, 0.3, 1, null);
+        Require(first.Length == 8 && first.All(m => Math.Abs(m[3]) <= 3 && Math.Abs(m[7]) <= 0.5 && Math.Abs(m[11]) <= 2),
+            "Scatter places every copy inside the box.");
+        Require(first.Zip(again).All(pair => pair.First.SequenceEqual(pair.Second)), "Within a loop the places stay put.");
+        Require(first.Zip(next).Any(pair => !pair.First.SequenceEqual(pair.Second)), "The next loop draws new places.");
+        Require(first.Select(m => m[3]).Distinct().Count() == 8, "Every copy has its own place.");
+        Require(first.All(m => Near(m[0] * m[0] + m[8] * m[8], 1, 1e-12) && m[5] == 1 && Near(m[0], m[10], 1e-12) && Near(m[2], -m[8], 1e-12)),
+            "A random yaw is a turn around Y.");
+        Require(PreviewMotionEvaluator.Instances(scatter with { ScatterSeed = 8 }, 0, 0, null)[0][3] != first[0][3], "The seed changes the places.");
+        Require(PreviewMotionEvaluator.Instances(scatter with { ScatterRandomYaw = false }, 0, 0, null).All(m => m[0] == 1 && m[10] == 1),
+            "Without a random yaw every copy faces forward.");
+
+        var path = new PreviewMotion { Kind = PreviewMotionKind.Path, PathPoints = [new(0, 0, 0), new(10, 0, 0)], PathSpeed = 1, PathEnd = PreviewPathEnd.PingPong, PathOrient = true };
+        var going = PreviewMotionEvaluator.Instances(path, 2, 0, null)[0];
+        var coming = PreviewMotionEvaluator.Instances(path, 15, 0, null)[0];
+        Require(Near(going[2], 1, 1e-6) && Near(going[10], 0, 1e-6) && Near(going[3], 2, 1e-3) && Near(coming[2], -1, 1e-6),
+            "Face along the path turns forward (+Z) to the way the owner travels.");
+        Require(PreviewMotionEvaluator.Instances(path with { PathOrient = false }, 2, 0, null)[0][10] == 1, "Without it the owner keeps facing forward.");
+
+        // The control the engines receive: 16 numbers per instance, refused when malformed.
+        var matrices = first.SelectMany(m => m).ToArray();
+        LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", matrices }));
+        Require(Throws(() => LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                    new { type = "preview_motion", matrices = matrices.Take(15).ToArray() }))) &&
+                Throws(() => LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                    new { type = "preview_motion", matrices = new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1 } }))) &&
+                Throws(() => LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                    new { type = "preview_motion", offset = new double[] { 1, 2, 3 } }))),
+            "A short, non-affine or old offset control is refused.");
+        var most = Enumerable.Repeat(single[0], 64).SelectMany(m => m).ToArray();
+        LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", matrices = most }));
+    }
+
     private static void Playback()
     {
         using var playback = new EditorPlayback();
@@ -80,6 +123,19 @@ internal static class PreviewMotionTests
         playback.Motion = (int)PreviewMotionKind.Drag;
         Require(raised.Count == 1 && raised[0]?.Kind == PreviewMotionKind.Drag && playback.ShowMotionPad && playback.IsDragMotion,
             "Choosing Drag is reported for the document and shows the pad.");
+        playback.Motion = (int)PreviewMotionKind.Scatter;
+        playback.ScatterCountText = "12";
+        playback.ScatterSizeText = "4, 0, 1";
+        playback.ScatterRandomYaw = true;
+        Require(playback.IsScatterMotion && playback.MotionSettings.ScatterCount == 12 && playback.MotionSettings.ScatterSize == new PreviewPoint(4, 0, 1) &&
+                EditorPlayback.PreviewInstances(playback.Snapshot).Length == 12, "Scatter settings play that many copies.");
+        playback.ScatterCountText = "65";
+        playback.ScatterSizeText = "-1, 0, 0";
+        Require(playback.MotionSettings.ScatterCount == 12 && playback.MotionSettings.ScatterSize == new PreviewPoint(4, 0, 1),
+            "More than 64 copies or a negative box are refused.");
+        playback.Motion = (int)PreviewMotionKind.Drag;
+        Require(raised.Count == 6, "Every scatter change is reported for the document.");
+        raised.RemoveRange(1, raised.Count - 1);
         var before = states;
         playback.DragTo(new PreviewPoint(1.5, 0, -2));
         Require(states > before && raised.Count == 1 && playback.Snapshot.DragPosition == new PreviewPoint(1.5, 0, -2) &&
@@ -236,7 +292,7 @@ internal static class PreviewMotionTests
     {
         try { action(); return false; }
         catch (Exception ex) when (ex is InvalidDataException or ModelContextProtocol.McpException or InvalidOperationException
-            or AggregateException or System.Text.Json.JsonException) { return true; }
+            or AggregateException or System.Text.Json.JsonException or ArgumentException) { return true; }
     }
 
     private static void Require(bool condition, string message)

@@ -333,10 +333,11 @@ Matrix node does not move.
 | **Stationary** | The owner stays at the origin (the default). |
 | **Circle** / **Sphere** | The owner orbits the origin: set the **Radius** in metres and the **Speed** in radians per second. |
 | **Drag by hand** | Drag on the **motion pad**, a top view of the preview (X to the right, Z up), the way you move an actor with a manipulator in an engine viewport. How fast you drag is how fast the owner moves. **Height Y** sets the height. **When you let go** chooses **Stay there** or **Go back to the origin**. |
-| **Path** | The owner travels through points along a smooth curve at **Speed** metres per second. Type the points one per line (`x, y, z` in metres), or drag on the pad and click **Add point**. **At the last point**: **Loop** goes on to the first point (the path is closed, nothing jumps), **Ping-pong** goes back the same way. |
+| **Path** | The owner travels through points along a smooth curve at **Speed** metres per second. Type the points one per line (`x, y, z` in metres), or drag on the pad and click **Add point**. **At the last point**: **Loop** goes on to the first point (the path is closed, nothing jumps), **Ping-pong** goes back the same way. **Face along the path** turns the owner so its forward (+Z) points the way it travels. |
+| **Random scatter** | Several copies of the effect play at once (**Count**, 1 to 64), each at a random place inside a box around the origin (**Box half size** `x, y, z` in metres), optionally turned by a random angle around Y (**Random turn around Y**). The places are drawn again on every loop; the **Seed** picks which places. The copies are real instances, so they meet in World Fields (wind, Fluid, collisions) the way game instances do. |
 
 Circle, Sphere and Path follow the timeline, so scrubbing shows the owner at the
-same place every time. **Pad size** only changes how much of the scene the pad
+same place every time. The pad shows every owner as a dot with a tick for the way it faces. **Pad size** only changes how much of the scene the pad
 shows.
 
 The motion is saved in the `.lfxproj` (never in a package), so everyone who

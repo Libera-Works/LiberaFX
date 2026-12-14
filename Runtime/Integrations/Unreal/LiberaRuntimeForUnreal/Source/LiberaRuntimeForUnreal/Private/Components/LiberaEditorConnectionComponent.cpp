@@ -19,6 +19,7 @@
 #include "Misc/App.h"
 #include "Misc/EngineVersion.h"
 #include "Containers/Ticker.h"
+#include "Engine/World.h"
 
 struct FLiberaEditorConnectionState final
 {
@@ -36,7 +37,14 @@ struct FLiberaEditorConnectionState final
     int64 lastValueSequence = -1;
     double lastValueTime = 0;
     double nextFeedback = 0;
-    FVector previewMotionOffset = FVector::ZeroVector;
+    // #179 preview motion: one owner transform per instance (host space, in the owner's own frame). Instance 0 moves
+    // the target's owner (its relative transform before the motion is kept to restore it); Random scatter adds
+    // transient copies of the target effect, each on its own actor, playing the same package and the same time.
+    TArray<FTransform> previewInstances;
+    bool previewInstancesDirty = false;
+    bool hasPreviewBase = false;
+    FTransform previewBaseRelative = FTransform::Identity;
+    TArray<TWeakObjectPtr<ULiberaEffectComponent>> previewCopies;
     // #145: this connection set the editor's tier preview; closing it gives the game its Effects Quality back.
     bool qualityOverridden = false;
     FString lastTransportStatus;
@@ -55,42 +63,46 @@ bool ApplyControl(FLiberaEditorConnectionState& state, const liberafx::liveprevi
     }
     if (type == TEXT("preview_motion"))
     {
-        const TArray<TSharedPtr<FJsonValue>>* offsetValues = nullptr;
-        if (object->Values.Num() != 2 || !object->TryGetArrayField(TEXT("offset"), offsetValues) ||
-            !offsetValues || offsetValues->Num() != 3)
+        const TArray<TSharedPtr<FJsonValue>>* values = nullptr;
+        if (object->Values.Num() != 2 || !object->TryGetArrayField(TEXT("matrices"), values) || !values ||
+            values->Num() == 0 || values->Num() % 16 != 0 || values->Num() > 16 * 64)
         {
             return false;
         }
-        double coords[3] = { 0.0, 0.0, 0.0 };
-        for (int32 index = 0; index < 3; ++index)
+        auto instances = TArray<FTransform>{};
+        auto* target = state.target.Get();
+        for (auto start = 0; start < values->Num(); start += 16)
         {
-            if (!(*offsetValues)[index] || !(*offsetValues)[index]->TryGetNumber(coords[index]) ||
-                !FMath::IsFinite(coords[index]) || FMath::Abs(coords[index]) > 1000.0)
+            double lanes[16] = {};
+            for (auto lane = 0; lane < 16; ++lane)
             {
-                return false;
-            }
-        }
-        if (auto target = state.target.Get())
-        {
-            const auto basis = liberafx::CoordinateBasis{
-                { target->EffectAxes.X, target->EffectAxes.Y, target->EffectAxes.Z },
-                target->HostUnitsPerMetre
-            };
-            double hostCoords[3] = { coords[0], coords[1], coords[2] };
-            if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Position, true, coords, 3, hostCoords) != liberafx::Result::Ok)
-            {
-                return false;
-            }
-            const auto nextOffset = FVector(hostCoords[0], hostCoords[1], hostCoords[2]);
-            if (auto* owner = target->GetOwner())
-            {
-                if (auto* root = owner->GetRootComponent())
+                const auto& value = (*values)[start + lane];
+                if (!value || !value->TryGetNumber(lanes[lane]) || !FMath::IsFinite(lanes[lane]) || FMath::Abs(lanes[lane]) > 1000.0)
                 {
-                    root->SetRelativeLocation(root->GetRelativeLocation() - state.previewMotionOffset + nextOffset);
-                    state.previewMotionOffset = nextOffset;
+                    return false;
                 }
             }
+            if (lanes[12] != 0 || lanes[13] != 0 || lanes[14] != 0 || lanes[15] != 1) return false;
+            if (target)
+            {
+                const auto basis = liberafx::CoordinateBasis{
+                    { target->EffectAxes.X, target->EffectAxes.Y, target->EffectAxes.Z },
+                    target->HostUnitsPerMetre
+                };
+                if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Transform, true, lanes, 16, lanes) != liberafx::Result::Ok)
+                {
+                    return false;
+                }
+            }
+            // Effect matrices are row-major column-vector; FMatrix is row-vector.
+            auto matrix = FMatrix{};
+            for (auto row = 0; row < 4; ++row)
+                for (auto column = 0; column < 4; ++column)
+                    matrix.M[column][row] = lanes[row * 4 + column];
+            instances.Add(FTransform(matrix));
         }
+        state.previewInstances = MoveTemp(instances);
+        state.previewInstancesDirty = true;
         return true;
     }
     if (type == TEXT("preview_quality"))
@@ -129,6 +141,90 @@ bool ApplyControl(FLiberaEditorConnectionState& state, const liberafx::liveprevi
     state.watchedIds = MoveTemp(watched);
     state.lastValueSequence = -1;
     state.nextFeedback = 0;
+    return true;
+}
+
+void DestroyPreviewCopies(FLiberaEditorConnectionState& state)
+{
+    for (const auto& weak : state.previewCopies)
+    {
+        if (auto* copy = weak.Get())
+        {
+            copy->Stop();
+            if (auto* actor = copy->GetOwner()) actor->Destroy();
+        }
+    }
+    state.previewCopies.Reset();
+}
+
+// Gives the target's owner back the transform it had before the preview moved it, and removes the copies.
+void RestorePreviewInstances(FLiberaEditorConnectionState& state)
+{
+    DestroyPreviewCopies(state);
+    if (state.hasPreviewBase)
+    {
+        if (auto* target = state.target.Get())
+        {
+            if (auto* owner = target->GetOwner())
+            {
+                if (auto* root = owner->GetRootComponent()) root->SetRelativeTransform(state.previewBaseRelative);
+            }
+        }
+    }
+    state.hasPreviewBase = false;
+    state.previewInstances.Reset();
+    state.previewInstancesDirty = false;
+}
+
+// Places instance 0 on the target's owner and one transient copy of the target per further instance. A copy starts
+// the package from the beginning; the evaluation loop catches it up to the preview time with the target's steps.
+bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableAsset* package, bool restartCopies)
+{
+    state.previewInstancesDirty = false;
+    auto* target = state.target.Get();
+    auto* owner = target ? target->GetOwner() : nullptr;
+    auto* root = owner ? owner->GetRootComponent() : nullptr;
+    if (!root || state.previewInstances.IsEmpty()) return true;
+    if (!state.hasPreviewBase)
+    {
+        state.previewBaseRelative = root->GetRelativeTransform();
+        state.hasPreviewBase = true;
+    }
+    root->SetRelativeTransform(state.previewInstances[0] * state.previewBaseRelative);
+    const auto parentWorld = root->GetAttachParent() ? root->GetAttachParent()->GetComponentTransform() : FTransform::Identity;
+    const auto baseWorld = state.previewBaseRelative * parentWorld;
+    const auto wanted = state.previewInstances.Num() - 1;
+    if (restartCopies || state.previewCopies.Num() != wanted) DestroyPreviewCopies(state);
+    auto* world = target->GetWorld();
+    for (auto index = 0; index < wanted; ++index)
+    {
+        const auto transform = state.previewInstances[index + 1] * baseWorld;
+        if (index < state.previewCopies.Num())
+        {
+            if (auto* copy = state.previewCopies[index].Get())
+            {
+                if (auto* actor = copy->GetOwner()) actor->SetActorTransform(transform);
+            }
+            continue;
+        }
+        if (!world || !package) return true;
+        auto parameters = FActorSpawnParameters{};
+        parameters.ObjectFlags |= RF_Transient;
+        parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* actor = world->SpawnActor<AActor>(AActor::StaticClass(), transform, parameters);
+        if (!actor) return false;
+        auto* actorRoot = NewObject<USceneComponent>(actor, TEXT("LiberaPreviewRoot"), RF_Transient);
+        actor->SetRootComponent(actorRoot);
+        actorRoot->RegisterComponent();
+        actor->SetActorTransform(transform);
+        auto* copy = NewObject<ULiberaEffectComponent>(actor, NAME_None, RF_Transient, target);
+        copy->RegisterComponent();
+        copy->Stop();
+        state.previewCopies.Add(copy);
+        if (copy->SetPackage(package) != ELiberaRuntimeResult::Ok) return false;
+        copy->PlayRate = target->PlayRate;
+        if (copy->Play(true) != ELiberaRuntimeResult::Ok) return false;
+    }
     return true;
 }
 
@@ -294,6 +390,7 @@ void ULiberaEditorConnectionComponent::CloseConnection(bool restoreEffect)
     auto previous = MoveTemp(State);
     if (previous)
     {
+        RestorePreviewInstances(*previous);
         if (auto target = previous->target.Get())
         {
             RemoveTickPrerequisiteComponent(target);
@@ -351,24 +448,17 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             type == TEXT("preview_reset") && object->Values.Num() == 1)
         {
             state->pendingEvaluation = false;
-            if (auto target = state->target.Get())
-            {
-                if (!state->previewMotionOffset.IsZero())
-                {
-                    if (auto* owner = target->GetOwner())
-                    {
-                        if (auto* root = owner->GetRootComponent())
-                        {
-                            root->SetRelativeLocation(root->GetRelativeLocation() - state->previewMotionOffset);
-                        }
-                    }
-                    state->previewMotionOffset = FVector::ZeroVector;
-                }
-                target->Stop();
-            }
+            RestorePreviewInstances(*state);
+            if (auto target = state->target.Get()) target->Stop();
             return true;
         }
-        return ApplyControl(*state, frame);
+        if (!ApplyControl(*state, frame)) return false;
+        if (state->previewInstancesDirty && !SyncPreviewInstances(*state, PreviewPackage, false))
+        {
+            Status = TEXT("Could not place the preview instances.");
+            return false;
+        }
+        return true;
     }
     if (static_cast<uint16>(frame.kind) == 5)
     {
@@ -420,7 +510,9 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             struct FDeltaOnlyAdapter final : public liberafx::host::IPackagePreviewAdapter
             {
                 ULiberaEffectComponent& target;
-                explicit FDeltaOnlyAdapter(ULiberaEffectComponent& value) : target(value) {}
+                const TArray<TWeakObjectPtr<ULiberaEffectComponent>>& copies;
+                FDeltaOnlyAdapter(ULiberaEffectComponent& value, const TArray<TWeakObjectPtr<ULiberaEffectComponent>>& others)
+                    : target(value), copies(others) {}
                 auto loadPackage(const std::uint8_t*, std::size_t, bool, double) -> liberafx::Result override
                 {
                     return liberafx::Result::UnsupportedBinary;
@@ -436,6 +528,14 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
                 auto applyParameterDelta(const liberafx::host::ParameterDeltaUpdate* updates,
                     std::size_t updateCount) -> liberafx::Result override
                 {
+                    for (const auto& weak : copies)
+                    {
+                        if (auto* copy = weak.Get())
+                        {
+                            const auto result = copy->SetNodeParameters(updates, updateCount);
+                            if (result != ELiberaRuntimeResult::Ok) return ToNativeResult(result);
+                        }
+                    }
                     return ToNativeResult(target.SetNodeParameters(updates, updateCount));
                 }
                 void resetPreview() override
@@ -446,7 +546,7 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
                 {
                     return true;
                 }
-            } adapter(*target);
+            } adapter(*target, state->previewCopies);
             auto result = liberafx::host::dispatchPackagePreviewFrame(frame, adapter);
             if (result == liberafx::Result::Ok)
             {
@@ -565,6 +665,11 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
             return true;
         }
         PreviewPackage = candidate;
+        if (!SyncPreviewInstances(*state, candidate, true))
+        {
+            Status = TEXT("Could not place the preview instances.");
+            return false;
+        }
         state->programSequence = static_cast<int64>(FMath::Min(frame.sequence,
             static_cast<uint64>(MAX_int64)));
         state->nextFeedback = 0;
@@ -601,6 +706,14 @@ auto ULiberaEditorConnectionComponent::ApplyMessage(TConstArrayView<uint8> messa
                 RequestSnapshot();
                 OnPreviewUpdated.Broadcast(result, LastAppliedSequence);
                 return true;
+            }
+        }
+        for (const auto& weak : state->previewCopies)
+        {
+            if (auto* copy = weak.Get())
+            {
+                copy->PlayRate = frame.playbackRate;
+                if (requestedPlaying && !copy->bIsPlaying) copy->Play(false);
             }
         }
         if (state->sequence.commit(frame) != wire::SequenceResult::Accept)
@@ -660,6 +773,27 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
         if (needsRestart)
         {
             result = target->Play(true);
+            for (const auto& weak : state->previewCopies)
+            {
+                if (auto* copy = weak.Get(); copy && result == ELiberaRuntimeResult::Ok) result = copy->Play(true);
+            }
+        }
+        // #179 the copies take the same steps toward the preview time (a new copy catches up from 0).
+        for (const auto& weak : state->previewCopies)
+        {
+            auto* copy = weak.Get();
+            for (auto step = 0; copy && result == ELiberaRuntimeResult::Ok && step < FMath::Max(stepCount, 1) * 4 &&
+                copy->TimeSeconds + 1e-5 < state->pendingTime && !copy->bRootFinished; ++step)
+            {
+                if (!copy->bIsPlaying)
+                {
+                    result = copy->Play(false);
+                    if (result != ELiberaRuntimeResult::Ok) break;
+                }
+                const auto stepTime = static_cast<float>(FMath::Min(stepDelta, state->pendingTime - copy->TimeSeconds));
+                copy->TickComponent(stepTime, LEVELTICK_All, &copy->PrimaryComponentTick);
+                result = copy->LastResult;
+            }
         }
         for (auto step = 0; result == ELiberaRuntimeResult::Ok && step < stepCount &&
             target->TimeSeconds + 1e-5 < state->pendingTime && !target->bRootFinished; ++step)
@@ -691,6 +825,10 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
             if (!bEditorPlaying && target->bIsPlaying)
             {
                 target->Pause();
+                for (const auto& weak : state->previewCopies)
+                {
+                    if (auto* copy = weak.Get(); copy && copy->bIsPlaying) copy->Pause();
+                }
             }
         }
     }

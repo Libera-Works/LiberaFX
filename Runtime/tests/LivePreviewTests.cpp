@@ -85,12 +85,12 @@ int main()
     put(control.data() + 8, 0, 8);
     control[kLbHeaderBytes] = 0xff;
     require(decodeFrame(control.data(), control.size(), frame) == DecodeResult::InvalidFrame);
-    auto scene = std::vector<std::uint8_t>(kLbHeaderBytes + kLbMaxErrorBytes + 1, ' ');
+    auto scene = std::vector<std::uint8_t>(kLbHeaderBytes + kLbMaxControlBytes + 1, ' ');
     std::memset(scene.data(), 0, kLbHeaderBytes);
     std::memcpy(scene.data(), "LFXP", 4);
     put(scene.data() + 4, 1, 2);
     put(scene.data() + 6, 5, 2);
-    put(scene.data() + 44, kLbMaxErrorBytes + 1, 4);
+    put(scene.data() + 44, kLbMaxControlBytes + 1, 4);
     require(decodeFrame(scene.data(), scene.size(), frame) == DecodeResult::Ok &&
         frame.kind == Kind::Scene && cursor.commit(frame) == SequenceResult::Resync);
     put(scene.data() + 6, 4, 2);

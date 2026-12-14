@@ -13,7 +13,7 @@ public static class CompiledPreviewProtocol
     public const int HeaderSize = 48;
     public const int MaxProgramBytes = 128 * 1024 * 1024;
     public const int MaxErrorBytes = 4096;
-    public const int MaxControlBytes = 4096;
+    public const int MaxControlBytes = 32 * 1024; // up to 64 preview owner matrices (#179)
     public const int MaxSceneBytes = 1024 * 1024;
     public static byte[] CreateScene(ReadOnlySpan<byte> utf8Json, ulong sequence = 0)
     {

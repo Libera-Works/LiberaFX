@@ -12,6 +12,8 @@ namespace liberafx::livepreview {
 constexpr std::size_t kLbHeaderBytes = 48;
 constexpr std::size_t kLbMaxProgramBytes = 128u * 1024u * 1024u;
 constexpr std::size_t kLbMaxErrorBytes = 4096;
+// Control frames carry up to 64 preview owner matrices (#179 preview_motion).
+constexpr std::size_t kLbMaxControlBytes = 32u * 1024u;
 constexpr std::size_t kLbMaxSceneBytes = 1024u * 1024u;
 
 enum class Kind : std::uint16_t { Program = 1, Playback = 2, CompileError = 3, Control = 4, Scene = 5 };

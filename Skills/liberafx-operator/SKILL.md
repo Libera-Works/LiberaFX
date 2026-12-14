@@ -644,9 +644,14 @@ and refreshes the graph context before the next shared message.
   `sphere` (`radius` m, `speed` rad/s), `drag` (the user drags on the motion
   pad; `release` `stay`/`return`; `dragX`/`dragY`/`dragZ` move the owner now,
   live, not saved), `path` (`points` [[x,y,z],...] m, Catmull-Rom,
-  `pathSpeed` m/s, `pathEnd` `loop` closes the path / `pingPong`). Use it to
-  check Spawn per Unit Distance, Inherit Velocity and trails. Saved in the
-  .lfxproj (undoable), never in a package; the result has the current `offset`.
+  `pathSpeed` m/s, `pathEnd` `loop` closes the path / `pingPong`, `pathOrient`
+  faces along the path), `scatter` (`scatterCount` 1-64 copies of the same
+  effect at random places inside ±`scatterSize` [x,y,z] m, `scatterYaw` random
+  turn around Y, `scatterSeed`; re-drawn every loop; the copies are real
+  instances and meet in World Fields). Use it to check Spawn per Unit Distance,
+  Inherit Velocity, trails and field interaction between copies. Saved in the
+  .lfxproj (undoable), never in a package; the result has `offset` and the
+  `instances` owner matrices (row-major, column vectors, effect space).
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
   reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),
   undoable. On: the CPU simulation (CPU particles, topologies, constraints, World

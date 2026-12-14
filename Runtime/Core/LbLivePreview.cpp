@@ -73,7 +73,7 @@ auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept ->
         (kind == 3 && (base != 0 || length > kLbMaxErrorBytes || !validUtf8(p + kLbHeaderBytes, length))) ||
         ((kind == 4 || kind == 5) && ((kind == 4 && read64(p + 8) != 0) ||
             base != 0 || time != 0 || rate != 0 || flags != 0 || length == 0 ||
-            length > (kind == 4 ? kLbMaxErrorBytes : kLbMaxSceneBytes) ||
+            length > (kind == 4 ? kLbMaxControlBytes : kLbMaxSceneBytes) ||
             !validUtf8(p + kLbHeaderBytes, length))))
         return DecodeResult::InvalidFrame;
     out = {static_cast<Kind>(kind), read64(p + 8), base, time, rate, flags, p + kLbHeaderBytes, length};
