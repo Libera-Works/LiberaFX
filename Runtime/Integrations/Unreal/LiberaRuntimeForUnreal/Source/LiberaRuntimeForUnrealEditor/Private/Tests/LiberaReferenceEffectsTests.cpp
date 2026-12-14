@@ -7,6 +7,8 @@
 #include "LiberaRuntimeTypes.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "Materials/Material.h"
+#include "MaterialShared.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -105,6 +107,16 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
         if (looping) TestFalse(file + TEXT(" (looping) is still playing after 1 s"), effect->bRootFinished);
         effect->Stop();
         actor->Destroy();
+    }
+    // #211: the shipped ribbon material must compile; Unreal otherwise silently draws the default material instead.
+    auto* ribbon = LoadObject<UMaterial>(nullptr, TEXT("/LiberaRuntimeForUnreal/Materials/M_LiberaRibbon.M_LiberaRibbon"));
+    if (TestNotNull(TEXT("The plugin ships M_LiberaRibbon"), ribbon))
+    {
+        const auto* resource = ribbon->GetMaterialResource(GMaxRHIShaderPlatform);
+        if (TestNotNull(TEXT("M_LiberaRibbon has a material resource"), resource))
+        {
+            for (const auto& compileError : resource->GetCompileErrors()) AddError(TEXT("M_LiberaRibbon: ") + compileError);
+        }
     }
     return true;
 }

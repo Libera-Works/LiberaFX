@@ -386,11 +386,15 @@ UMaterialInterface* DefaultRibbon(FString& error)
         texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
         texture->AutoSetSampleType();
         auto* vertex = graph.Add<UMaterialExpressionVertexColor>();
-        auto* texel = graph.Add<UMaterialExpressionMultiply>();
-        texel->A.Connect(0, texture);
-        texel->B.Connect(0, vertex);
-        material->GetEditorOnlyData()->EmissiveColor.Connect(0, graph.Mask(texel, true, true, true, false));
-        material->GetEditorOnlyData()->Opacity.Connect(0, graph.Mask(texel, false, false, false, true));
+        // Output 0 is RGB, output 4 is A, on both the texture sample and the vertex colour.
+        auto* colour = graph.Add<UMaterialExpressionMultiply>();
+        colour->A.Connect(0, texture);
+        colour->B.Connect(0, vertex);
+        auto* alpha = graph.Add<UMaterialExpressionMultiply>();
+        alpha->A.Connect(4, texture);
+        alpha->B.Connect(4, vertex);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, colour);
+        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         material->UpdateCachedExpressionData();
         material->PostEditChange();
         material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
