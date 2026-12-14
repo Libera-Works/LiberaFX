@@ -206,6 +206,16 @@ Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使いま�
 （[エフェクトをワールドに置く](authoring.md#world-placement)を参照）。
 `SetOwnerMatrix`（Unity・Unreal）と `set_owner_matrix`（Godot）で値を上書きできます。
 
+キャラクターのボーンやソケットに追従させるには、そのボーンを所有者にします。Unreal では、
+Libera Effect を持つアクター（Libera Effect Actor など）を、ソケット名かボーン名を指定して
+スケルタルメッシュのコンポーネントに付けます（Attach Actor To Component）。Unity では、
+エフェクトの GameObject をボーンの Transform の子にします。Godot では、プレイヤーを
+`BoneAttachment3D` の下に置きます。親の行列を描画行列につなぐと、エフェクトは毎フレーム、
+ボーンの位置と回転、キャラクターのスケールに追従します。Emitter 行列につなぐと、新しい
+パーティクルはボーンの位置から出て、そのあとは自分の軌跡を保ちます。どのエンジンも、動いて
+回り、スケールの変わるキャラクターでこれを確かめています（`Libera.Runtime.EngineContent.SocketAttach`、
+`LiberaEngineContentAttachVerification`、`engine_content_attach_smoke`）。
+
 最初の親の行列はエフェクトの原点も決めます。エフェクト内の位置はすべて開始時の所有者の
 位置からの相対値で、エンジンは描画するときに倍精度でその原点を足し戻します。ワールド原点
 から遠いエフェクトも原点と同じ結果になります。原点を自分で選ぶには、再生前に

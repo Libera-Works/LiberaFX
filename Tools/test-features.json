@@ -2156,7 +2156,7 @@
       "id": "engine-content",
       "title": "Engine content",
       "group": "geometry",
-      "summary": "#164: real engine content in each engine: an effect on a character's bone (socket) follows the bone, its rotation and the character's scale every frame; particles ride an Engine Spline with Follow Curve.",
+      "summary": "#164: real engine content in each engine: an effect on a character's bone (socket) follows the bone, its rotation and the character's scale every frame; particles ride an Engine Spline with Follow Curve; Unreal game calls (play, signals with values, stop) work through the Blueprint VM.",
       "paths": [
         "Tests/WorldFieldTests.Attach.cs",
         "Tests/PointSetCompilationTests.EngineFollow.cs",
@@ -2176,7 +2176,8 @@
         ],
         "unreal": [
           "Libera.Runtime.EngineContent.SocketAttach",
-          "Libera.Runtime.EngineContent.SplineFollow"
+          "Libera.Runtime.EngineContent.SplineFollow",
+          "Libera.Runtime.EngineContent.BlueprintCalls"
         ],
         "godot": [
           "engine_content_attach_smoke",

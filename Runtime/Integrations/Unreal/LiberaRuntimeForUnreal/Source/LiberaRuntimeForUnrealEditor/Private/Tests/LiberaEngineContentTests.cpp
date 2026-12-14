@@ -6,6 +6,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/AutomationTest.h"
@@ -15,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "UObject/UnrealType.h"
 
 // #164 engine content (fixtures: `CommentImageSmokeTests --engine-content-fixtures <dir>`, -LiberaEngineContentFixtures).
 namespace LiberaEngineContentTests_detail
@@ -271,6 +273,114 @@ bool FLiberaEngineContentSplineFollowTest::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("Particle %d is born on the 45 degree grid"), i), born[i] < 1);
         TestTrue(*FString::Printf(TEXT("Particle %d has ridden %g degrees along the spline"), i, shift), FMath::Abs(rode[i] - shift) < 2);
     }
+    return !HasAnyErrors();
+}
+// Game-side use from Blueprint: the Libera Effect component's game calls go through the Blueprint VM (UFunction +
+// ProcessEvent, as a Blueprint graph calls them), not C++. Every call a game needs to play, stop, pass values and fire
+// signals is BlueprintCallable, and Play, Fire Game Signal At Location (cm converted once) and Stop work through
+// reflection with the #196 fixture (SignalValueGameIo.lfxp, -LiberaSignalValueFixture): one firing spawns one instance
+// whose value is the location in effect metres.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineContentBlueprintCallsTest, "Libera.Runtime.EngineContent.BlueprintCalls",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
+{
+    using namespace LiberaEngineContentTests_detail;
+    const TCHAR* calls[] = {TEXT("Play"), TEXT("Pause"), TEXT("Stop"), TEXT("RequestNaturalEnd"), TEXT("SetPackage"),
+        TEXT("FireGameSignal"), TEXT("FireGameSignalWithFloat"), TEXT("FireGameSignalWithValues"), TEXT("FireGameSignalWithColor"),
+        TEXT("FireGameSignalAtLocation"), TEXT("FireGameSignalWithTransform"), TEXT("SetGameProperty"), TEXT("SetGameLocationProperty"),
+        TEXT("SetGameTransformProperty"), TEXT("GetInstanceTarget"), TEXT("SetInstanceProperty"), TEXT("FireInstanceSignal"),
+        TEXT("FireInstanceSignalWithValues"), TEXT("ReportOwnerJump"), TEXT("ConvertEffectToWorld")};
+    for (const auto* name : calls)
+    {
+        const auto* function = ULiberaEffectComponent::StaticClass()->FindFunctionByName(name);
+        TestTrue(*FString::Printf(TEXT("%s is BlueprintCallable"), name), function && function->HasAnyFunctionFlags(FUNC_BlueprintCallable));
+    }
+    FString fixture;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSignalValueFixture="), fixture) || fixture.IsEmpty())
+    {
+        AddWarning(TEXT("Signal value fixture not supplied; pass -LiberaSignalValueFixture=<SignalValueGameIo.lfxp> to play through Blueprint."));
+        return !HasAnyErrors();
+    }
+    TArray<uint8> packageBytes, containerBytes;
+    FGuid containerId;
+    if (!TestTrue(TEXT("Signal value package and container identity load"), FFileHelper::LoadFileToArray(packageBytes, *fixture) &&
+            FFileHelper::LoadFileToArray(containerBytes, *FPaths::ChangeExtension(fixture, TEXT("container"))) && containerBytes.Num() == 16) ||
+        !TestTrue(TEXT("Container identity parses"), FGuid::ParseExact(BytesToHex(containerBytes.GetData(), 16), EGuidFormats::Digits, containerId)))
+        return false;
+    auto* asset = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept SignalValueGameIo.lfxp"), asset->SetPackageBytes(packageBytes), ELiberaRuntimeResult::Ok)) return false;
+    auto* world = CreateTestWorld();
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* component = NewObject<ULiberaEffectComponent>(actor);
+    component->bAutoPlay = false;
+    component->Package = asset;
+    actor->AddInstanceComponent(component);
+    component->RegisterComponent();
+
+    // A Blueprint call: the function's parameter block, filled by name, run by ProcessEvent; returns the Result.
+    const auto call = [&](const TCHAR* name, TFunctionRef<void(UFunction*, uint8*)> fill) -> int32
+    {
+        auto* function = component->FindFunction(name);
+        if (!function) return -1;
+        TArray<uint8> parameters;
+        parameters.SetNumZeroed(FMath::Max<int32>(function->ParmsSize, 1));
+        for (TFieldIterator<FProperty> it(function); it && it->HasAnyPropertyFlags(CPF_Parm); ++it)
+            it->InitializeValue_InContainer(parameters.GetData());
+        fill(function, parameters.GetData());
+        component->ProcessEvent(function, parameters.GetData());
+        auto result = 0;
+        if (const auto* returned = function->GetReturnProperty())
+            result = *returned->ContainerPtrToValuePtr<uint8>(parameters.GetData());
+        for (TFieldIterator<FProperty> it(function); it && it->HasAnyPropertyFlags(CPF_Parm); ++it)
+            it->DestroyValue_InContainer(parameters.GetData());
+        return result;
+    };
+    const auto ok = static_cast<int32>(ELiberaRuntimeResult::Ok);
+    const auto played = call(TEXT("Play"), [](UFunction* function, uint8* parameters)
+    {
+        *CastField<FBoolProperty>(function->FindPropertyByName(TEXT("bRestart")))->ContainerPtrToValuePtr<bool>(parameters) = true;
+    });
+    if (!TestEqual(TEXT("Play through Blueprint"), played, ok)) return false;
+    const auto fired = call(TEXT("FireGameSignalAtLocation"), [](UFunction* function, uint8* parameters)
+    {
+        *function->FindPropertyByName(TEXT("name"))->ContainerPtrToValuePtr<FString>(parameters) = TEXT("hit");
+        *function->FindPropertyByName(TEXT("location"))->ContainerPtrToValuePtr<FVector>(parameters) = FVector(100, 200, 300);
+    });
+    TestEqual(TEXT("Fire Game Signal At Location through Blueprint"), fired, ok);
+    const auto plain = call(TEXT("FireGameSignal"), [](UFunction* function, uint8* parameters)
+    {
+        *function->FindPropertyByName(TEXT("name"))->ContainerPtrToValuePtr<FString>(parameters) = TEXT("hit");
+    });
+    TestEqual(TEXT("A valued signal fired without its value is refused through Blueprint too"), plain,
+        static_cast<int32>(ELiberaRuntimeResult::InvalidValueType));
+    component->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
+    FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60.0f);
+    FlushRenderingCommands();
+    TArray<int64> generations, instances;
+    for (auto instanceId = int64{1}; instanceId <= 64; ++instanceId)
+    {
+        auto generation = int64{0};
+        if (component->GetInstanceTarget(containerId, instanceId, generation) == ELiberaRuntimeResult::Ok)
+        {
+            generations.Add(generation);
+            instances.Add(instanceId);
+        }
+    }
+    if (TestEqual(TEXT("The Blueprint firing spawned one instance"), instances.Num(), 1))
+    {
+        TArray<double> values;
+        TestEqual(TEXT("Read the spawned instance's value"), component->GetInstanceProperty(generations[0], containerId, instances[0],
+            TEXT("at"), values), ELiberaRuntimeResult::Ok);
+        // Unreal (100, 200, 300) cm is effect (2, 3, 1) m.
+        TestTrue(TEXT("The instance has the firing's location in effect metres"), values.Num() == 3 &&
+            FMath::IsNearlyEqual(values[0], 2.0, 1e-6) && FMath::IsNearlyEqual(values[1], 3.0, 1e-6) && FMath::IsNearlyEqual(values[2], 1.0, 1e-6));
+    }
+    call(TEXT("Stop"), [](UFunction*, uint8*) {});
+    TestNotEqual(TEXT("Stop through Blueprint stops the effect: it takes no more signals"),
+        component->FireGameSignalWithFloat(TEXT("ping"), 1.5), ELiberaRuntimeResult::Ok);
     return !HasAnyErrors();
 }
 #endif

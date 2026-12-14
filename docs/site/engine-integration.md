@@ -216,6 +216,17 @@ origin, so wire Owner Matrix in the graph to follow the owner (see
 [Place the effect in the world](authoring.md#world-placement)). `SetOwnerMatrix`
 (Unity, Unreal) and `set_owner_matrix` (Godot) override the value.
 
+To follow a bone or socket of a character, make the bone the owner: in Unreal,
+attach the actor that holds the Libera Effect (for example a Libera Effect
+Actor) to the skeletal mesh component with the socket or bone name (Attach
+Actor To Component); in Unity, make the effect's GameObject a child of the bone
+Transform; in Godot, put the player under a `BoneAttachment3D`. With Owner
+Matrix wired to the Draw Matrix the effect follows the bone, its rotation and
+the character's scale every frame; wired to the Emitter Matrix, new particles
+start at the bone and keep their own path afterwards. Each engine checks this
+with a moving, turning, scaled character (`Libera.Runtime.EngineContent.SocketAttach`,
+`LiberaEngineContentAttachVerification`, `engine_content_attach_smoke`).
+
 The first Owner Matrix also fixes the effect's origin: inside the effect every
 position is relative to where the owner was when the effect started, and the
 engine adds that origin back in double precision when it draws. An effect far

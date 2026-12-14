@@ -73,6 +73,7 @@ flowchart LR
   end
   subgraph geometry_group ["Points, curves and topology"]
     point_sets["Point Sets and Attributes"]
+    engine_content["Engine content"]
     event_points["Event Points"]
     splines_curves["Splines and Curves"]
     topology["Topology"]
@@ -190,6 +191,9 @@ flowchart LR
   point_sets --> runtime_host
   point_sets --> procedural_resources
   point_sets --> shader_sdk
+  engine_content --> point_sets
+  engine_content --> splines_curves
+  engine_content --> matrix_transforms
   event_points --> point_sets
   event_points --> cpu_particles
   collide_shapes --> cpu_particles
@@ -421,7 +425,7 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and world-space billboards.
 
 - Depends on: `builtin-nodes`, `runtime-host`
-- Used by: `camera-weather`
+- Used by: `camera-weather`, `engine-content`
 - Files: `Runtime/tests/UnitsBasisParityTests.cpp`, `Models/Graph/WorldOriginLowering.cs`, `Models/Graph/GraphMatrixLowering.cs`, `Models/Graph/GraphTypedMatrixLowering.cs`, `Models/Graph/GraphMatrixTypes.cs`, `Assets/Enums/MatrixType.json`, `Assets/Nodes/ToMatrix*.json`, `Models/Graph/OwnerMatrixLowering.cs`, `Models/Graph/SpawnInputMatrixLowering.cs`, `Services/Compilation/CpuEmitterMatrixLowering.cs`, `Services/Samples/SolarSystemSample.cs`, `Services/Samples/MatrixGraphAuthoring.cs`, `Services/Samples/SampleOwnerWiring.cs`, `Services/Assets/BillboardGraphLibrary.cs`, `Runtime/Core/LbBuiltinMatrixNodes.cpp`, `Runtime/Core/LbMatrixMath.cpp`, `Runtime/Core/LbCoordinateBasis.cpp`, `Runtime/Core/LbInteropCoordinates.cpp`, `Runtime/include/liberafx/math/LbMatrixMath.h`, `Runtime/include/liberafx/LbCoordinateBasis.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealBuiltinMatrixNodes.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealMatrixMath.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCoordinateBasis.cpp`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxCoordinates*.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotCoordinates.h`, `Tests/MatrixNodeTests.cs`, `Tests/MatrixDecomposeParityTests.cs`, `Tests/TypedMatrixCompilationTests.cs`, `Tests/TypedOutputChecks.cs`, `Tests/MatrixInterfaceTests.cs`, `Tests/SolarSystemSampleTests.cs`, `Tests/BillboardGroupTests.cs`, `Runtime/tests/CoordinateTimeTests.cpp`, `Runtime/tests/SolarSystemMatrixTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBillboardTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxBillboardVerification.cs`, `Tests/WorldFieldTests.Units.cs`, `Runtime/Integrations/Godot/Tests/units_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaUnitsVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaUnitsTests.cpp`, `docs/design/units.md`, `Assets/Nodes/Matrix*.json`, `Assets/Nodes/Transform*.json`, `Assets/Nodes/DecomposeTransform.json`, `Assets/Nodes/ExtractTRMatrix.json`, `Assets/Nodes/OwnerMatrix.json`, `Assets/Nodes/RotatePoint.json`, `Assets/Nodes/TranslatePoint.json`
 - Translations: `TransformOrder.*`
 
@@ -919,7 +923,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.
 
 - Depends on: `runtime-host`, `procedural-resources`, `shader-sdk`
-- Used by: `bake`, `cpu-particles`, `event-points`, `gpu-particles`, `morph-colors`, `point-set-ribbons`, `samples`, `splines-curves`, `topology`
+- Used by: `bake`, `cpu-particles`, `engine-content`, `event-points`, `gpu-particles`, `morph-colors`, `point-set-ribbons`, `samples`, `splines-curves`, `topology`
 - Files: `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuPointSet*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuPointSet*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuPointSet*`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeGpuPointSets.cs`, `Models/Graph/PointAttributeColumns.cs`, `Models/Graph/PointAttributeReadSchema.cs`, `Services/Compilation/PointSetTable.cs`, `Services/Compilation/PointSetMeshResolution.cs`, `Services/Compilation/PointAttributeCompilation.cs`, `Services/Compilation/CpuParticleCompilation.PointSets.cs`, `Services/PointSets/PointSetCardStats.cs`, `Services/PointSets/PointSetPreviewTable.cs`, `Services/PointSets/EngineMeshPreviews.cs`, `Services/Gpu/GpuPointSetBinding.cs`, `Gpu/LiberaGpu.Core/GpuPointSets.cs`, `Services/Samples/ParticleSamples.PointAttributes.cs`, `Runtime/Core/LbPointSet.cpp`, `Runtime/Core/LbPointSetFreeze.cpp`, `Runtime/Core/LbPointRule.*`, `Runtime/Core/CpuParticles/LbCpuParticleHost.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleHostPointSets.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlePointSets.cpp`, `Runtime/include/liberafx/LbPointSet.h`, `Runtime/Shared/Shaders/PointSet/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHost.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHostPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticlePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSet.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetFreeze.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointRule.cpp`, `Views/PointSets/PointSetSheetView.cs`, `Views/PointSets/PointSetViewer*.cs`, `Views/Graph/GraphNodeView.PointSets.cs`, `Views/Graph/LayerFlowView.Attributes.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSets.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerPointSets.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.PointSets.cs`, `Tests/PointSetCompilationTests.cs`, `Tests/PointSetCompilationTests.Attributes.cs`, `Tests/PointSetGpuTests.cs`, `Tests/PointSetViewerTests.cs`, `Tests/PointSetMeshBasisTests.cs`, `Tests/PointSetEngineMeshTip.cs`, `Runtime/tests/PointSetTests.cpp`, `Runtime/tests/PointSetBasisTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetSkeletalMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineMeshPreviewTests.cpp`, `Runtime/Integrations/Godot/Tests/point_set_gpu_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_engine_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_skeletal_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_mesh_preview_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetGpuVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPointSetSourceVerification.cs`, `Services/Gpu/GpuPointSetSources.cs`, `Services/Samples/ParticleSamples.GpuPointSets.cs`, `Tests/GpuPointSetSourceTests.cs`, `Runtime/Core/LbGpuPointSetSource.cpp`, `Runtime/Core/LbInteropGpuPointSets.cpp`, `Runtime/include/liberafx/LbGpuPointSetSource.h`, `Runtime/tests/GpuPointSetSourceTests.cpp`, `Runtime/Shared/Shaders/GpuPointSetParticles/**`, `Runtime/Shared/Shaders/GpuPointSetTopology/**`, `Runtime/Shared/Shaders/GpuPointSetInstall/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuPointSetSource.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPointSetPublish.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuPointSetSourceTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuPointSets.*`, `Runtime/Integrations/Godot/Tests/gpu_point_set_source_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPointSetPublish.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.PointSets.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.PointSets.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetEngineMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetSkeletalMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineMeshPreviewVerification.cs`, `Assets/Nodes/CpuParticlePointSetRuntimeRead*.json`, `Assets/Nodes/AttributeLayer.json`, `Assets/Nodes/CpuParticlePointSetRuntimeCount.json`, `Assets/Nodes/CpuParticlePointSetRuntimeSample.json`, `Assets/Nodes/PointSetAttributes.json`, `Assets/Nodes/PointSetCount.json`, `Services/Compilation/PointSetCountBinding.cs`, `Services/Samples/ParticleSamples.Morph.cs`, `Tests/PointSetMorphTests.cs`, `Assets/Nodes/PointSetEngineMesh.json`, `Assets/Nodes/PointSetExternalPoints.json`, `Assets/Nodes/PointSetInfo.json`, `Assets/Nodes/PointSetNoise.json`, `Assets/Nodes/PointSetOutput.json`, `Assets/Nodes/PointSetParticles.json`, `Assets/Nodes/PointSetPoint.json`, `Assets/Nodes/PointSetRead.json`, `Assets/Nodes/PointSetReadAttribute.json`, `Assets/Nodes/PointSetSample.json`, `Assets/Nodes/PointSetSkeletalMesh.json`, `Assets/Nodes/PointSetWeight.json`
 - Translations: `PointSets.*`
 
@@ -931,6 +935,21 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 | Engine | Unreal | `Libera.Runtime.PointSetGpu` (smoke), `Libera.Runtime.GpuPointSetSource`, `Libera.Runtime.PointSetEngineMesh`, `Libera.Runtime.PointSetSkeletalMesh`, `Libera.Editor.EngineMeshPreview` |
 | Engine | Godot | `point_set_gpu_smoke` (smoke), `gpu_point_set_source_smoke`, `point_set_engine_mesh_smoke`, `point_set_skeletal_mesh_smoke`, `engine_mesh_preview_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run`, `LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run`, `LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run` |
+
+#### Engine content (`engine-content`)
+
+#164: real engine content in each engine: an effect on a character's bone (socket) follows the bone, its rotation and the character's scale every frame; particles ride an Engine Spline with Follow Curve; Unreal game calls (play, signals with values, stop) work through the Blueprint VM.
+
+- Depends on: `point-sets`, `splines-curves`, `matrix-transforms`
+- Used by: nothing
+- Files: `Tests/WorldFieldTests.Attach.cs`, `Tests/PointSetCompilationTests.EngineFollow.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineContentVerification.cs`, `Runtime/Integrations/Godot/Tests/engine_content_attach_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_content_spline_follow_smoke.gd`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--engine-content` (smoke) |
+| Engine | Unreal | `Libera.Runtime.EngineContent.SocketAttach` (smoke), `Libera.Runtime.EngineContent.SplineFollow`, `Libera.Runtime.EngineContent.BlueprintCalls` |
+| Engine | Godot | `engine_content_attach_smoke` (smoke), `engine_content_spline_follow_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEngineContentSplineFollowVerification.Run` |
 
 #### Event Points (`event-points`)
 
@@ -949,7 +968,7 @@ One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set
 Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-LUT sampling and curve follow.
 
 - Depends on: `point-sets`
-- Used by: `samples`
+- Used by: `engine-content`, `samples`
 - Files: `Services/Compilation/CurveNodeLowering.cs`, `Services/Compilation/ProceduralSplineKnots.cs`, `Services/PointSets/CurvePreviewTable.cs`, `Views/PointSets/CurvePreviewView.cs`, `Services/Samples/ParticleSamples.Curves.cs`, `Runtime/Core/LbPointSetCurve.cpp`, `Runtime/Core/LbInteropPointSetCurve.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetCurve.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSetCurves.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerPointSetCurves.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.PointSetCurves.cs`, `Tests/PointSetCompilationTests.Curves.cs`, `Tests/PointSetCompilationTests.EngineCurves.cs`, `Runtime/tests/PointSetCurveTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineSplineTests.cpp`, `Runtime/Integrations/Godot/Tests/point_set_engine_spline_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetEngineSplineVerification.cs`, `Assets/Nodes/CpuParticlePointSetRuntimeCurveLocation.json`, `Assets/Nodes/PointSetCurveFollow.json`, `Assets/Nodes/PointSetCurveSample.json`, `Assets/Nodes/PointSetEngineSpline.json`, `Assets/Nodes/PointSetProceduralSpline.json`
 
 | Layer | Kind | Tests |
@@ -1639,6 +1658,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--units-fixtures` | fixture writer |
 | dotnet | `--emitter-delta-fixtures` | fixture writer |
 | dotnet | `--moving-home-fixtures` | fixture writer |
+| dotnet | `--engine-content-fixtures` | fixture writer |
 | dotnet | `--regenerate-samples` | fixture writer (sample output) |
 | dotnet | `--past-assets-update` | rewrites Tests/PastAssets expectations (intentional changes only) |
 | dotnet | `--past-assets-freeze` | fixture writer (freezes new past assets) |
