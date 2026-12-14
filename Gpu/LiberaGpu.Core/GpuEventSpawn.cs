@@ -2,8 +2,8 @@ namespace LiberaGpu.Core;
 
 /// <summary>
 /// #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): the C# twin of the GpuParticle PrepareSpawn kernel and of
-/// Core's gpu::event_spawn::prepare. SpawnState is 16 words: head, this step's start and count, births, the frame that
-/// last took events (FrameIndex + 1), dropped children, the set, K, events taken.
+/// Core's gpu::event_spawn::prepare. SpawnState is 16 words: head, this step's start and count, births, the steps that
+/// took events, dropped children, the set, K, events taken.
 /// </summary>
 public static class GpuEventSpawn
 {
@@ -12,7 +12,9 @@ public static class GpuEventSpawn
     public const uint MaxEvents = 65536;
     /// <summary>SpawnCount on Simulate: read the range from SpawnState[1], [2].</summary>
     public const uint FromState = 0xffffffffu;
-    public const int Head = 0, Start = 1, Count = 2, Births = 3, Stamp = 4, Dropped = 5, Set = 6, PerEvent = 7, Events = 8;
+    /// <summary>SpawnCount bit 31 on PrepareSpawn: the first step after the scope installed this frame's Event Points.</summary>
+    public const uint TakeEvents = 0x80000000u;
+    public const int Head = 0, Start = 1, Count = 2, Births = 3, Takes = 4, Dropped = 5, Set = 6, PerEvent = 7, Events = 8;
 
     public static uint[] InitialState(uint set, uint perEvent)
     {
@@ -22,22 +24,21 @@ public static class GpuEventSpawn
         return state;
     }
 
-    public static void Prepare(uint[] state, uint installedEvents, uint hostCount, uint capacity, uint frameIndex)
+    public static void Prepare(uint[] state, uint installedEvents, uint spawnCount, uint capacity)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.Length != StateWords) throw new ArgumentException("SpawnState holds 16 words.", nameof(state));
         if (capacity == 0) return;
         unchecked
         {
-            var stamp = frameIndex + 1u;
             var events = 0u;
-            if (state[Stamp] != stamp)
+            if ((spawnCount & TakeEvents) != 0)
             {
                 events = Math.Min(installedEvents, MaxEvents);
-                state[Stamp] = stamp;
+                state[Takes]++;
             }
             var perEvent = Math.Min(state[PerEvent], MaxPerEvent);
-            var want = events * perEvent + Math.Min(hostCount, capacity);
+            var want = events * perEvent + Math.Min(spawnCount & ~TakeEvents, capacity);
             var count = Math.Min(want, capacity);
             var head = state[Head] % capacity;
             state[Start] = head;

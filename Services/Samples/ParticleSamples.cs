@@ -18,7 +18,7 @@ public static partial class ParticleSamples
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
-            "CpuEventFireworks", "CpuEventRainSplash",
+            "CpuEventFireworks", "CpuEventRainSplash", "GpuFireworks",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome, GpuDecalSplats, GpuStandardModules];
 
@@ -71,6 +71,7 @@ public static partial class ParticleSamples
         if (name == TwoPointBeamName) return TwoPointBeam();
         if (name == SharedChandelierName) return SharedChandelier();
         if (name is "CpuEventFireworks" or "CpuEventRainSplash") return EventPointsSample(name);
+        if (name == "GpuFireworks") return GpuFireworks(); // #212
         if (CollideNames.Contains(name, StringComparer.Ordinal)) return Collide(name);
         if (name == "CpuPointSetFieldTopology") return PointSetFieldTopology();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);

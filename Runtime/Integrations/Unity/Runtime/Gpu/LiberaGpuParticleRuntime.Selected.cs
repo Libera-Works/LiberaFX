@@ -613,6 +613,7 @@ namespace LiberaFx.Unity
             resources = replacement;
             properties = nextProperties;
             cursor = frame = 0; elapsed = spawnFraction = 0;
+            ResetEventSpawn(); // #212
             dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             privateQueuedBurst = 0;

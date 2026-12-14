@@ -153,6 +153,9 @@ namespace LiberaFx.Unity
                 fieldSource = fieldSource,
                 particleFields = particleFields,
                 pointSetPublishes = pointSetPublishes,
+                // #212: K children per event of an Event Points set, decided on the GPU (perEvent 0: none).
+                eventSpawnSet = (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnSet : 0u,
+                eventSpawnPerEvent = (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnPerEvent : 0u,
                 sort = Sort(renderer.targetKind, renderer.slotBlend, renderer.sortGroup, renderer.globalOrder, renderer.order,
                     payload.String(NativeDescriptions.StringRendererTargetSlot, index, 0),
                     (renderer.flags & NativeDescriptions.RendererHasBounds) != 0, renderer.boundsMode, renderer.boundsPadding,

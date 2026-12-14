@@ -127,7 +127,7 @@ namespace LiberaFx.Unity
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
             VolumeFieldsId = Shader.PropertyToID("_VolumeFields"), WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
-            TraceId = Shader.PropertyToID("_Trace"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"),
+            SpawnStateId = Shader.PropertyToID("_SpawnState"), TraceId = Shader.PropertyToID("_Trace"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"),
             OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             RenderSizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
             DrawParticlesId = Shader.PropertyToID("_LiberaParticles"), TextureId = Shader.PropertyToID("_MainTex"),
@@ -628,6 +628,8 @@ namespace LiberaFx.Unity
             simulate.SetInt(SpawnStartId, (int)(spawnStart % (uint)program.capacity));
             simulate.SetInt(SpawnCountId, (int)spawnCount);
             simulate.SetInt(SpawnTotalId, unchecked((int)bornBefore));
+            simulate.SetBuffer(simulateKernel, SpawnStateId, SpawnStateBinding);
+            if (!traced) PrepareEventSpawn(spawnCount); // #212: the GPU decides the range (SpawnCount 0xffffffff)
             if (traced)
             {
                 if (state.executionTrace == null)
@@ -826,6 +828,7 @@ namespace LiberaFx.Unity
             state.particles.SetData(new LiberaGpuParticle[program.capacity]);
             billboardSubmission?.Clear();
             constraintSpawnTotal = 0;
+            ResetEventSpawn(); // #212
             cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             ResetEmitterDelta(); // #182: the next step reads an identity delta
             effectValuesDirty = true;
@@ -910,6 +913,7 @@ namespace LiberaFx.Unity
             volumeStandIn?.Release(); worldFieldStandIn?.Release(); mappingStandIn?.Release(); traceStandIn?.Release(); eventsStandIn?.Release();
             worldFieldData?.Release(); worldFieldData = null; worldFieldWordCount = 0;
             ReleasePointSetPublishes();
+            ReleaseEventSpawn(); // #212
             operationsStandIn?.Release(); operationsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = eventsStandIn = null;

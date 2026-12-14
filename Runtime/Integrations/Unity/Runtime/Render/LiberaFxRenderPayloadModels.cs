@@ -143,6 +143,7 @@ namespace LiberaFx.Unity
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
         public LiberaGpuParticleFieldPayload[] particleFields = Array.Empty<LiberaGpuParticleFieldPayload>(); // #120
         public LiberaGpuPointSetPublishPayload[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublishPayload>(); // #140
+        public uint eventSpawnSet, eventSpawnPerEvent; // #212 (perEvent 0: no event spawn)
     }
 
     internal sealed class LiberaFxPreparedFluidProgram

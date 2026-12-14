@@ -17,7 +17,7 @@ Sample (vertex, index = Floor(Spawn Index ÷ K))**.
 | Who owns the ring | A per-system **SpawnState** buffer (16 uints), only for programs with an event spawn. A one-thread kernel **PrepareSpawn** runs before the Spawn packet and decides the step's range on the GPU. Programs without an event spawn keep the CPU ring (constants), unchanged. | The CPU cannot know the range any more. Keeping the old path for the others leaves every existing system bit-identical. |
 | How Simulate sees it | The engine sets `SpawnCount = 0xffffffff` on Simulate: the range is then `SpawnState[1]`, `SpawnState[2]`. Spawn Index, the Uniform curve pick and the alive check use that range. | No new constant: the 128-byte block is full (Godot push constants). |
 | Order of children | Event children first: spawn index `s < K·n` belongs to event `Floor(s ÷ K)` (snapshot order: Emit Event copies, then deaths, each in slot order, `event-points.md` §6). Then the host's own count `c` (`SpawnCount` given to PrepareSpawn). | Same rule as the CPU (`Spawn Index ÷ K`); with no host rate it is exactly the CPU sample. |
-| When | Readers see the previous frame: the snapshot is taken before any system steps, so events of frame f spawn children in frame f + 1, as on the CPU (`event-points.md` §1). PrepareSpawn consumes a snapshot once: `SpawnState[4]` keeps `FrameIndex + 1` of the last step that took events; a second step in the same frame takes 0 events. | Same delay as the CPU path; no double spawn on sub-steps. |
+| When | Readers see the previous frame: the snapshot is taken before any system steps, so events of frame f spawn children in frame f + 1, as on the CPU (`event-points.md` §1). PrepareSpawn consumes an install once: the engine sets bit 31 of `SpawnCount` (`kLbEventSpawnTakeEvents`) on the first step after the scope installed the frame's Event Points; other steps take 0 events. (FrameIndex counts steps, not frames, so it cannot guard this.) | Same delay as the CPU path; no double spawn on sub-steps. |
 | Cap and overflow | `want = K·n + c`; `count = min(want, capacity)`; `want − count` is added to `SpawnState[5]` (dropped children). n ≤ 65536 (the GPU Point Set cap), K ≤ 1024 (compile error above). A slot still alive in the range is skipped, as with the CPU ring. | Bounded, deterministic, never waits. The counter is read only by tests and diagnostics. |
 | Determinism | n comes from the deterministic Count → Scan → Write snapshot; PrepareSpawn is one thread; the range follows. Same events and same host count give the same children in the same slots. | No atomics in the decision. |
 | Seeds (#213) | The children's seeds use the ordinary GPU seed rule. `SpawnState[3]` keeps the total births of the system, so the birth-order seed of #213 can read it on the GPU in place of the host's spawn total when #213 lands. | Pluggable: the seed input is one word, owned by the GPU in this mode. |
@@ -38,7 +38,7 @@ Sample (vertex, index = Floor(Spawn Index ÷ K))**.
 | 0 | head: next ring slot |
 | 1, 2 | this step's start and count |
 | 3 | total births (wraps) |
-| 4 | FrameIndex + 1 of the step that last took events (0 = none) |
+| 4 | steps that took events |
 | 5 | dropped children (total) |
 | 6, 7 | set, K |
 | 8 | events taken (total) |
@@ -48,12 +48,12 @@ Sample (vertex, index = Floor(Spawn Index ÷ K))**.
 ## 4. Engines
 
 Per step of a system with an event spawn, before the Spawn packet: bind SpawnState, dispatch `PrepareSpawn` (1 thread)
-with `SpawnCount = c` (the host's count) and the frame's FrameIndex, then Simulate (both packets) with
+with `SpawnCount = c` (the host's count; `| 0x80000000` on the first step after the install), then Simulate (both packets) with
 `SpawnCount = 0xffffffff`. The install of the Event Points set into the child happens before (as for every reader).
 
 ## 5. Tests
 
-- Native: `gpu_event_spawn::prepare` (counts, wrap, cap and drops, once per frame).
+- Native: `gpu_event_spawn::prepare` (counts, wrap, cap and drops, the take flag).
 - .NET `--gpu-event-spawn`: the lowering (K, K = 1, the error for other uses, K > 1024, constraints), the package field,
   Core load, the C# reference equals Core's.
 - Engines: sample `GpuFireworks` (GPU rockets die → GPU sparks, 24 per rocket). Each engine reads back SpawnState and

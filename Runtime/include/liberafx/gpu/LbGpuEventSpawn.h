@@ -14,6 +14,8 @@ inline constexpr std::uint32_t kLbEventSpawnMaxPerEvent = 1024u;
 inline constexpr std::uint32_t kLbEventSpawnMaxEvents = 65536u;
 // SpawnCount on Simulate: read the range from SpawnState[1], [2].
 inline constexpr std::uint32_t kLbEventSpawnFromState = 0xffffffffu;
+// SpawnCount bit 31 on PrepareSpawn: the first step after the scope installed this frame's Event Points takes them.
+inline constexpr std::uint32_t kLbEventSpawnTakeEvents = 0x80000000u;
 
 enum : std::uint32_t
 {
@@ -21,7 +23,7 @@ enum : std::uint32_t
     kLbEventSpawnStart = 1u,
     kLbEventSpawnCount = 2u,
     kLbEventSpawnBirths = 3u,
-    kLbEventSpawnStamp = 4u,
+    kLbEventSpawnTakes = 4u,
     kLbEventSpawnDropped = 5u,
     kLbEventSpawnSet = 6u,
     kLbEventSpawnPerEvent = 7u,
@@ -39,21 +41,20 @@ inline auto initialState(std::uint32_t set, std::uint32_t perEvent) -> State
     return state;
 }
 
-// One PrepareSpawn: `installedEvents` = the installed Event Points set's points written, `hostCount` = SpawnCount,
-// `frameIndex` = the FrameIndex constant of the step. Same integer steps as the kernel (unsigned wrap included).
-inline void prepare(State& state, std::uint32_t installedEvents, std::uint32_t hostCount, std::uint32_t capacity,
-    std::uint32_t frameIndex)
+// One PrepareSpawn: `installedEvents` = the installed Event Points set's points written, `spawnCount` = the SpawnCount
+// constant (the host's own count, | kLbEventSpawnTakeEvents on the step that takes the events). Same integer steps as
+// the kernel (unsigned wrap included).
+inline void prepare(State& state, std::uint32_t installedEvents, std::uint32_t spawnCount, std::uint32_t capacity)
 {
     if (capacity == 0u) return;
-    const auto stamp = frameIndex + 1u;
     auto events = 0u;
-    if (state[kLbEventSpawnStamp] != stamp)
+    if ((spawnCount & kLbEventSpawnTakeEvents) != 0u)
     {
         events = std::min(installedEvents, kLbEventSpawnMaxEvents);
-        state[kLbEventSpawnStamp] = stamp;
+        ++state[kLbEventSpawnTakes];
     }
     const auto perEvent = std::min(state[kLbEventSpawnPerEvent], kLbEventSpawnMaxPerEvent);
-    const auto want = events * perEvent + std::min(hostCount, capacity);
+    const auto want = events * perEvent + std::min(spawnCount & ~kLbEventSpawnTakeEvents, capacity);
     const auto count = std::min(want, capacity);
     const auto head = state[kLbEventSpawnHead] % capacity;
     state[kLbEventSpawnStart] = head;

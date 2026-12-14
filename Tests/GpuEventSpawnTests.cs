@@ -77,24 +77,25 @@ internal static class GpuEventSpawnTests
     }
 
     // The PrepareSpawn twin: CPU semantics (K children per event of the previous frame, event children first, host
-    // children after them), the once-per-frame stamp, the capacity cap and the dropped count.
+    // children after them), the take flag (SpawnCount bit 31), the capacity cap and the dropped count.
     private static void RunTwin()
     {
         var state = GpuEventSpawn.InitialState(set: 3, perEvent: 24);
         Require(state[GpuEventSpawn.Set] == 3 && state[GpuEventSpawn.PerEvent] == 24, "Initial state holds the set and K.");
-        GpuEventSpawn.Prepare(state, installedEvents: 2, hostCount: 5, capacity: 512, frameIndex: 0);
+        GpuEventSpawn.Prepare(state, installedEvents: 2, spawnCount: 5 | GpuEventSpawn.TakeEvents, capacity: 512);
         Require(state[GpuEventSpawn.Start] == 0 && state[GpuEventSpawn.Count] == 53 && state[GpuEventSpawn.Head] == 53 &&
             state[GpuEventSpawn.Births] == 53 && state[GpuEventSpawn.Events] == 2, "2 events × 24 + 5 host children.");
-        GpuEventSpawn.Prepare(state, installedEvents: 2, hostCount: 1, capacity: 512, frameIndex: 0);
+        GpuEventSpawn.Prepare(state, installedEvents: 2, spawnCount: 1, capacity: 512);
         Require(state[GpuEventSpawn.Start] == 53 && state[GpuEventSpawn.Count] == 1 && state[GpuEventSpawn.Events] == 2,
-            "A second step in the same frame takes no events.");
-        GpuEventSpawn.Prepare(state, installedEvents: 30, hostCount: 0, capacity: 512, frameIndex: 1);
+            "A step without the take flag takes no events.");
+        Require(state[GpuEventSpawn.Takes] == 1, "One step took events.");
+        GpuEventSpawn.Prepare(state, installedEvents: 30, spawnCount: GpuEventSpawn.TakeEvents, capacity: 512);
         Require(state[GpuEventSpawn.Start] == 54 && state[GpuEventSpawn.Count] == 512 && state[GpuEventSpawn.Head] == 54 &&
             state[GpuEventSpawn.Dropped] == 30 * 24 - 512, "30 × 24 children are capped at the capacity; the rest are dropped.");
         Require(state[GpuEventSpawn.Births] == 53 + 1 + 512, "Births count every child.");
         var replay = GpuEventSpawn.InitialState(3, 24);
-        foreach (var (events, host, frame) in new[] { (2u, 5u, 0u), (2u, 1u, 0u), (30u, 0u, 1u) })
-            GpuEventSpawn.Prepare(replay, events, host, 512, frame);
+        foreach (var (events, count) in new[] { (2u, 5u | GpuEventSpawn.TakeEvents), (2u, 1u), (30u, GpuEventSpawn.TakeEvents) })
+            GpuEventSpawn.Prepare(replay, events, count, 512);
         Require(replay.SequenceEqual(state), "The same events give the same ring.");
     }
 

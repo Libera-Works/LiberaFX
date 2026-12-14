@@ -93,6 +93,7 @@ namespace LiberaFx.Unity
         {
             if (worldFieldWordCount == 0 || worldFieldData == null) return; // no World Field data: no Point Set block
             publish.Install(worldFieldData);
+            eventSpawnInstalled = true; // #212: the next step takes the installed events
         }
 
         void ReleasePointSetPublishes()

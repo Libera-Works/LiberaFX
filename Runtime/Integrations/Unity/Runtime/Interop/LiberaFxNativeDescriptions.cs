@@ -36,6 +36,7 @@ namespace LiberaFx.Unity
         public fixed byte discontinuityRows[96];
         public fixed byte burstCountNode[16], burstValueNode[16];
         public uint pointSetPublishCount, reserved1; // #140
+        public uint eventSpawnSet, eventSpawnPerEvent; // #212
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -269,7 +270,8 @@ namespace LiberaFx.Unity
         internal const uint ProducerFluid2D = 0, ProducerFluid3D = 1;
         internal const uint ProgramHasSpawnRate = 1u << 0, ProgramDynamicSpawnRate = 1u << 1, ProgramHasConstraints = 1u << 2,
             ProgramHasFieldSource = 1u << 3, ProgramHasDrawMatrix = 1u << 4, ProgramHasEmitterMatrix = 1u << 5,
-            ProgramHasDiscontinuity = 1u << 6, ProgramHasBurstTrigger = 1u << 7;
+            ProgramHasDiscontinuity = 1u << 6, ProgramHasBurstTrigger = 1u << 7,
+            ProgramHasEventSpawn = 1u << 8; // #212
         internal const uint ResourceGenerated = 1u << 0, ResourceFieldVolume = 1u << 3;
         internal const uint RendererFrameBlend = 1u << 0, RendererHasSpriteAnimation = 1u << 1,
             RendererHasProceduralMaterial = 1u << 2, RendererHasProceduralTexture = 1u << 3, RendererHasModel = 1u << 4,
@@ -406,7 +408,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (layoutChecked) return;
-            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(80);
+            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(368); Check<NativeGpuConstraints>(80);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(280);
             Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);

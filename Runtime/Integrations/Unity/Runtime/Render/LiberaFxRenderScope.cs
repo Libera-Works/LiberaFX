@@ -215,6 +215,7 @@ namespace LiberaFx.Unity
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies
+                    runtime.ConfigureEventSpawn(gpu.eventSpawnSet, gpu.eventSpawnPerEvent); // #212
                     runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);

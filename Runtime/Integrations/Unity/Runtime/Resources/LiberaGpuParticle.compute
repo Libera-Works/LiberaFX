@@ -2415,21 +2415,22 @@ void SimulateMain(uint3 id)
 }
 
 // #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
-// SpawnCount = the host's own count c; the Event Points count n is taken once a frame (word 4 = FrameIndex + 1).
+// SpawnCount = the host's own count c, with bit 31 set on the first step after the scope installed this frame's
+// Event Points: only that step takes the events n (word 4 counts those steps).
 void PrepareSpawnMain(uint3 id)
 {
     if (id.x != 0u) return;
     uint capacity = _Capacity;
     if (capacity == 0u) return;
-    uint stamp = _FrameIndex + 1u;
+    uint host = _SpawnCount;
     uint events = 0u;
-    if (_SpawnState[4u] != stamp)
+    if ((host & 0x80000000u) != 0u)
     {
         events = min(uint(max(LiberaPointSetCount(_SpawnState[6u], 0u), 0.0)), 65536u);
-        _SpawnState[4u]=stamp;
+        _SpawnState[4u]=_SpawnState[4u] + 1u;
     }
     uint perEvent = min(_SpawnState[7u], 1024u);
-    uint want = events * perEvent + min(_SpawnCount, capacity);
+    uint want = events * perEvent + min(host & 0x7fffffffu, capacity);
     uint count = min(want, capacity);
     uint head = _SpawnState[0u] % capacity;
     _SpawnState[1u]=head;

@@ -17,23 +17,24 @@ int main()
 {
     auto state = spawn::initialState(3, 24);
     require(state[spawn::kLbEventSpawnSet] == 3 && state[spawn::kLbEventSpawnPerEvent] == 24, "initial state holds the set and K");
-    spawn::prepare(state, 2, 5, 512, 0);
+    spawn::prepare(state, 2, 5u | spawn::kLbEventSpawnTakeEvents, 512);
     require(state[spawn::kLbEventSpawnStart] == 0 && state[spawn::kLbEventSpawnCount] == 53 && state[spawn::kLbEventSpawnHead] == 53 &&
         state[spawn::kLbEventSpawnBirths] == 53 && state[spawn::kLbEventSpawnEvents] == 2, "2 events x 24 + 5 host children");
-    spawn::prepare(state, 2, 1, 512, 0);
+    spawn::prepare(state, 2, 1, 512);
     require(state[spawn::kLbEventSpawnStart] == 53 && state[spawn::kLbEventSpawnCount] == 1 && state[spawn::kLbEventSpawnEvents] == 2,
-        "a second step in the same frame takes no events");
-    spawn::prepare(state, 30, 0, 512, 1);
+        "a step without the take flag takes no events");
+    require(state[spawn::kLbEventSpawnTakes] == 1, "one step took events");
+    spawn::prepare(state, 30, spawn::kLbEventSpawnTakeEvents, 512);
     require(state[spawn::kLbEventSpawnStart] == 54 && state[spawn::kLbEventSpawnCount] == 512 && state[spawn::kLbEventSpawnHead] == 54 &&
         state[spawn::kLbEventSpawnDropped] == 30 * 24 - 512, "children are capped at the capacity; the rest are dropped");
     require(state[spawn::kLbEventSpawnBirths] == 53 + 1 + 512, "births count every child");
     auto replay = spawn::initialState(3, 24);
-    spawn::prepare(replay, 2, 5, 512, 0);
-    spawn::prepare(replay, 2, 1, 512, 0);
-    spawn::prepare(replay, 30, 0, 512, 1);
+    spawn::prepare(replay, 2, 5u | spawn::kLbEventSpawnTakeEvents, 512);
+    spawn::prepare(replay, 2, 1, 512);
+    spawn::prepare(replay, 30, spawn::kLbEventSpawnTakeEvents, 512);
     require(replay == state, "the same events give the same ring");
     auto huge = spawn::initialState(0, 1024);
-    spawn::prepare(huge, 1000000, 0, 1u << 20, 7);
+    spawn::prepare(huge, 1000000, spawn::kLbEventSpawnTakeEvents, 1u << 20);
     require(huge[spawn::kLbEventSpawnEvents] == spawn::kLbEventSpawnMaxEvents && huge[spawn::kLbEventSpawnCount] == (1u << 20),
         "events clamp at 65536 and children at the capacity");
     std::puts("GPU event spawn: PrepareSpawn reference passed.");
