@@ -51,8 +51,13 @@ namespace LiberaFx.Unity.Editor
             camera.targetTexture = target;
             var pixels = new Texture2D(256, 128, TextureFormat.RGBA32, false);
             var previous = RenderTexture.active;
-            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
-            asset.SetPackageBytes(bytes);
+            // Imported like a project asset (the importer prepares its procedural resources), as in
+            // LiberaProceduralVerification.
+            const string assetPath = "Assets/LiberaEffectNodeVerification.lfxp";
+            File.WriteAllBytes(assetPath, bytes);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxSpawnableAsset>(assetPath);
+            Require(asset, "effect-node.lfxp did not import.");
             var owner = new GameObject("Effect node owner") { layer = 8 };
             owner.SetActive(false);
             try
@@ -106,14 +111,21 @@ namespace LiberaFx.Unity.Editor
                 target.Release();
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(pixels);
-                Object.DestroyImmediate(asset);
+                AssetDatabase.DeleteAsset(assetPath);
             }
         }
 
         static Task NextFrame()
         {
             var completion = new TaskCompletionSource<bool>();
-            EditorApplication.delayCall += () => completion.SetResult(true);
+            EditorApplication.CallbackFunction tick = null;
+            tick = () =>
+            {
+                EditorApplication.update -= tick;
+                completion.TrySetResult(true);
+            };
+            EditorApplication.update += tick;
+            EditorApplication.QueuePlayerLoopUpdate();
             return completion.Task;
         }
 
