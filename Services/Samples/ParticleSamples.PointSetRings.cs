@@ -57,7 +57,7 @@ public static partial class ParticleSamples
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
         var topology = new Builder();
         var source = topology.Add("TopologySource", PointSetRingsSet, (TopologyLayer.SourceParameter, "string", PointSetRingsSet));
-        var rule = topology.Add(TopologyLayer.PointOrderKind.Value, "In the set's order");
+        var rule = topology.Add(TopologyLayer.PointOrderKind.Value, "In the set's order, closed", ("closed", "bool", true));
         var rim = topology.Add("TopologyOutput", PointSetRingsTopology, (TopologyLayer.OutputParameter, "string", PointSetRingsTopology));
         topology.Wire(source, rule, TopologyLayer.DrawPort);
         topology.Wire(rule, rim, TopologyLayer.DrawPort);

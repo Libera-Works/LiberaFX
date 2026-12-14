@@ -244,7 +244,7 @@ namespace LiberaFx.Unity
         // LiberaRibbonOptions starts with facing and uvMode; the rest of the options and the topology are Core's (the
         // ribbon adapter reads them).
         public uint facing, uvMode;
-        public fixed byte optionsAndTopology[152];
+        public fixed byte optionsAndTopology[160];
     }
 
     internal static unsafe class NativeDescriptions

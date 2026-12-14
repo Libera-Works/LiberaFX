@@ -77,6 +77,7 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
     count("includeSelf", desc.includeSelf, false);
     real("filterLength", desc.filterLength, false);
     real("maxLength", desc.maxLength, false); // #149 Trail
+    count("closed", desc.closed, false);      // #183 Point Order
     if (!ok) return reader.fail(where, "bad topology settings");
     out.program.clear();
     const auto program = value["program"].string();

@@ -33,8 +33,9 @@ internal static class PointSetSortTests
                 .Where(draw => draw.TryGetProperty("ribbon", out _)).Select(draw => draw.GetProperty("ribbon")).ToArray();
             Require(ribbons.Length == 4 && ribbons.All(ribbon => ribbon.GetProperty("sourceKind").GetString() == "pointSet" &&
                     ribbon.GetProperty("pointSet").GetInt32() == table.IndexOf(ParticleSamples.PointSetRingsSet) &&
-                    ribbon.GetProperty("topology").GetProperty("rule").GetString() == "pointOrder"),
-                "Four Direct Ribbons draw the Point Order of Disk.");
+                    ribbon.GetProperty("topology").GetProperty("rule").GetString() == "pointOrder" &&
+                    ribbon.GetProperty("topology").GetProperty("closed").GetInt32() == 1),
+                "Four Direct Ribbons draw the closed Point Order of Disk.");
         }
         Draw(package);
 
@@ -90,7 +91,9 @@ internal static class PointSetSortTests
             {
                 Check(update(adapters[index], host, IntPtr.Zero, time, ref camera), "update");
                 Check(geometry(adapters[index], out var vertices, out _, out var counts), "geometry");
-                Require(counts.Vertices > 0 && counts.Indices > 0, $"Ring {index + 1} draws at frame {frame}.");
+                // Closed: 32 rim points make 32 segments (6 indices each per plane), the last one back to the first.
+                Require(counts.Vertices > 0 && counts.Indices > 0 && counts.Indices % (6 * 32) == 0,
+                    $"Ring {index + 1} draws a closed ring at frame {frame} ({counts.Indices} indices).");
                 // The first vertex turns with the ring (Effect Age × degrees a second) at its radius.
                 var x = Marshal.PtrToStructure<float>(vertices);
                 var z = Marshal.PtrToStructure<float>(vertices + 8);

@@ -42,10 +42,12 @@ auto snapshots(const PointSet& set) -> std::vector<LiberaCpuParticleSnapshot>
     return out;
 }
 
-auto pointOrder(const std::vector<LiberaCpuParticleSnapshot>& points, std::vector<std::uint32_t>& starts) -> std::vector<LiberaRibbonPoint>
+auto pointOrder(const std::vector<LiberaCpuParticleSnapshot>& points, std::vector<std::uint32_t>& starts,
+    std::vector<std::uint32_t>* flags = nullptr, bool closed = false) -> std::vector<LiberaRibbonPoint>
 {
     auto desc = LiberaRibbonTopologyDesc{};
     desc.rule = LIBERA_RIBBON_TOPOLOGY_POINT_ORDER;
+    desc.closed = closed ? 1u : 0u;
     desc.maxParticles = 65536;
     desc.tailWidth = desc.tailAlpha = 1;
     desc.subdivisions = 1;
@@ -58,6 +60,12 @@ auto pointOrder(const std::vector<LiberaCpuParticleSnapshot>& points, std::vecto
     LIBERAFX_CHECK(libera_ribbon_topology_strips(topology, &strips, &pointCount, &first, &stripCount) == LIBERA_OK);
     auto out = std::vector<LiberaRibbonPoint>(strips, strips + pointCount);
     starts.assign(first, first + stripCount);
+    if (flags) {
+        const std::uint32_t* stripFlags = nullptr;
+        auto flagCount = 0u;
+        LIBERAFX_CHECK(libera_ribbon_topology_strip_flags(topology, &stripFlags, &flagCount) == LIBERA_OK && flagCount == stripCount);
+        flags->assign(stripFlags, stripFlags + flagCount);
+    }
     libera_ribbon_topology_destroy(topology);
     return out;
 }
@@ -130,6 +138,11 @@ int main()
     // Point Order: the centre collapses to one point (no strip), the rings close their seam once.
     joined = pointOrder(snapshots(sorted), starts);
     LIBERAFX_CHECK(starts.size() == 2 && starts[0] == 0 && starts[1] == 32 && joined.size() == 64);
+    // Closed (the rings sample): both rims are rings of 32 points.
+    auto flags = std::vector<std::uint32_t>{};
+    joined = pointOrder(snapshots(sorted), starts, &flags, true);
+    LIBERAFX_CHECK(starts.size() == 2 && joined.size() == 64 && flags[0] == LIBERA_RIBBON_STRIP_CLOSED &&
+        flags[1] == LIBERA_RIBBON_STRIP_CLOSED);
     for (auto index = 1u; index < 32; ++index) {
         const double a[3] = {joined[32 + index - 1].x, 0, joined[32 + index - 1].z};
         const double b[3] = {joined[32 + index].x, 0, joined[32 + index].z};
@@ -225,7 +238,25 @@ int main()
     }
     joined = pointOrder(particles, starts);
     LIBERAFX_CHECK(starts.size() == 1 && joined.size() == 3 && joined[0].x == 2 && joined[2].x == 0);
-    // A Point Order desc takes no Chain or Trail settings.
+    // Closed: every strip is a ring (#186's strip flag); a last point at the first one's place is the seam and goes,
+    // and a strip of two points stays open.
+    auto ring = std::vector<LiberaCpuParticleSnapshot>(6);
+    const float ringX[] = {1, 0, -1, 1, 4, 5};
+    const float ringZ[] = {0, 1, 0, 0, 0, 0};
+    for (auto index = 0u; index < 6; ++index) {
+        ring[index].id = (static_cast<std::uint64_t>(index < 4 ? 0 : 1) << 32) | (index + 1);
+        ring[index].position[0] = ringX[index];
+        ring[index].position[2] = ringZ[index];
+        ring[index].size[0] = ring[index].size[1] = 1;
+        ring[index].color[3] = 1;
+    }
+    joined = pointOrder(ring, starts, &flags, true);
+    LIBERAFX_CHECK(starts.size() == 2 && starts[1] == 3 && joined.size() == 5);
+    LIBERAFX_CHECK(flags[0] == LIBERA_RIBBON_STRIP_CLOSED && flags[1] == 0);
+    joined = pointOrder(ring, starts, &flags, false);
+    LIBERAFX_CHECK(starts.size() == 2 && starts[1] == 4 && joined.size() == 6 && flags[0] == 0 && flags[1] == 0);
+
+    // A Point Order desc takes no Chain or Trail settings, and Closed is Point Order's alone.
     auto desc = LiberaRibbonTopologyDesc{};
     desc.rule = LIBERA_RIBBON_TOPOLOGY_POINT_ORDER;
     desc.maxParticles = 4;
@@ -233,6 +264,12 @@ int main()
     desc.subdivisions = 1;
     desc.maxSegment = 1;
     auto topology = LiberaRibbonTopologyHandle{};
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_INVALID_ARGUMENT && !topology);
+    desc.maxSegment = 0;
+    desc.closed = 2;
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_INVALID_ARGUMENT && !topology);
+    desc.closed = 1;
+    desc.rule = LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL;
     LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_INVALID_ARGUMENT && !topology);
     return 0;
 }

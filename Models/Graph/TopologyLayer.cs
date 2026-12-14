@@ -79,6 +79,8 @@ public static class TopologyLayer
         public double BlendWeight { get; init; }
         public bool IncludeSelf { get; init; }
         public double FilterLength { get; init; }
+        // #183 Point Order: every strip is a ring (Core's per-strip closed flag); false for the other rules.
+        public bool Closed { get; init; }
         // Custom rule: the LFTP binary (base64) of the rule graph; on GPU particles, its register packet.
         public string? Program { get; init; }
         public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? GpuProgram { get; init; }
@@ -484,7 +486,8 @@ public static class TopologyLayer
         if (rule.Kind == SequentialKind)
             return new ParticleRoute(Guid.Empty, "sequential", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
         if (rule.Kind == PointOrderKind)
-            return new ParticleRoute(Guid.Empty, "pointOrder", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing);
+            return new ParticleRoute(Guid.Empty, "pointOrder", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, (int)smoothing)
+                { Closed = Flag(rule, "closed", false) };
         if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
         {
             var radius = Number(rule, "radius", 100);

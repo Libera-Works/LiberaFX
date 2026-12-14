@@ -431,6 +431,7 @@ public static partial class CpuParticleCompilation
         writer.Write((float)route.BlendWeight);
         writer.Write(route.IncludeSelf ? 1u : 0u);
         writer.Write((float)route.FilterLength);
+        writer.Write(route.Closed ? 1u : 0u);
         var program = string.IsNullOrEmpty(route.Program) ? [] : Convert.FromBase64String(route.Program);
         writer.Write(program.Length);
         writer.Write(program);

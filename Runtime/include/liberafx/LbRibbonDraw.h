@@ -205,6 +205,7 @@ typedef struct LiberaRibbonTopologyDesc {
     uint32_t includeSelf;   /* propagation: 0 or 1 */
     float filterLength;     /* every rule: finite >= 0, 0 off */
     float maxLength;        /* trail: 0..1e15 world units, 0 off (#149, the tail is cut to it); others: 0 */
+    uint32_t closed;        /* point order (#183): 0 or 1, every strip a ring (LIBERA_RIBBON_STRIP_CLOSED); others: 0 */
 } LiberaRibbonTopologyDesc;
 #pragma pack(pop)
 enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2,

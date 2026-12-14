@@ -382,7 +382,7 @@ public static class RibbonRendererCompiler
                     radius = particles.Radius, maxNeighbors = particles.MaxNeighbors, maxDistance = particles.MaxDistance,
                     metric = particles.Metric, falloff = particles.Falloff, aggregate = particles.Aggregate,
                     passes = particles.Passes, blendWeight = particles.BlendWeight, includeSelf = particles.IncludeSelf ? 1 : 0,
-                    filterLength = particles.FilterLength, maxLength = particles.MaxLength,
+                    filterLength = particles.FilterLength, maxLength = particles.MaxLength, closed = particles.Closed ? 1 : 0,
                     // Custom rule: the rule graph (LFTP, base64); empty for the built-in rules.
                     program = particles.Program ?? ""
                 }

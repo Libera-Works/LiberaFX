@@ -45,7 +45,8 @@ auto readTopology(const std::uint8_t*& cursor, std::size_t& left, LiberaRibbonTo
         readF32(cursor, left, center[2]) && readF32(cursor, left, desc.radius) && readU32(cursor, left, desc.maxNeighbors) &&
         readF32(cursor, left, desc.maxDistance) && readU32(cursor, left, desc.metric) && readU32(cursor, left, desc.falloff) &&
         readU32(cursor, left, desc.aggregate) && readU32(cursor, left, desc.passes) && readF32(cursor, left, desc.blendWeight) &&
-        readU32(cursor, left, desc.includeSelf) && readF32(cursor, left, desc.filterLength);
+        readU32(cursor, left, desc.includeSelf) && readF32(cursor, left, desc.filterLength) &&
+        readU32(cursor, left, desc.closed);
     desc.centerX = center[0];
     desc.centerY = center[1];
     desc.centerZ = center[2];

@@ -15,6 +15,7 @@
     { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
   ],
   "parameters": [
+    { "id": "closed", "name": "Closed", "displayNameKey": "Topology.Closed", "descriptionKey": "Topology.Help.Closed", "type": "bool", "defaultValue": false },
     { "id": "tailWidth", "name": "Width at the tail", "displayNameKey": "Topology.TailWidth", "type": "float", "defaultValue": 1 },
     { "id": "tailAlpha", "name": "Opacity at the tail", "displayNameKey": "Topology.TailAlpha", "type": "float", "defaultValue": 1 },
     { "id": "smoothing", "name": "Smoothing (1 off)", "displayNameKey": "Topology.Smoothing", "type": "int", "defaultValue": 1, "advanced": true }

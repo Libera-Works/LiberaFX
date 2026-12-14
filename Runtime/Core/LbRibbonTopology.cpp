@@ -197,6 +197,19 @@ auto samePlace(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> bool
 // #183 Point Order: the points in id order (a Point Set's own order, Sort Points); a new strip starts where the id's
 // high word (the strip Sort Points gave the point) changes. A point at the same place as the one before it (samePlace,
 // a seam) is joined once. Particles have no strips (ids below 2^32): they make one strip in birth order.
+// Closed: the strip is a ring (#186's strip flag). A last point at the first one's place (a circle's seam point) is
+// that seam, so it is dropped before the strip is added.
+void addPointOrderStrip(LiberaRibbonTopology& topology, std::vector<LiberaRibbonPoint>& strip)
+{
+    if (topology.desc.closed == 0)
+    {
+        addStyledStrip(topology, strip);
+        return;
+    }
+    if (strip.size() > 2 && samePlace(strip.back(), strip.front())) strip.pop_back();
+    addStyledStrip(topology, strip, 0, LIBERA_RIBBON_STRIP_CLOSED);
+}
+
 void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
 {
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
@@ -208,7 +221,7 @@ void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuPart
         const auto key = particle.id >> 32;
         if (!strip.empty() && key != current)
         {
-            addStyledStrip(topology, strip);
+            addPointOrderStrip(topology, strip);
             strip.clear();
         }
         current = key;
@@ -216,7 +229,7 @@ void rebuildPointOrder(LiberaRibbonTopology& topology, std::vector<LiberaCpuPart
         if (!strip.empty() && samePlace(strip.back(), next)) continue;
         strip.push_back(next);
     }
-    addStyledStrip(topology, strip);
+    addPointOrderStrip(topology, strip);
 }
 
 void rebuildRadial(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
@@ -560,6 +573,7 @@ auto validNeighbourSettings(const LiberaRibbonTopologyDesc& desc) -> bool
 auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
 {
     if (desc.maxLength != 0 && desc.rule != LIBERA_RIBBON_TOPOLOGY_TRAIL) return false;
+    if (desc.closed > 1 || (desc.closed != 0 && desc.rule != LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)) return false;
     if (!validNeighbourSettings(desc)) return false;
     if (neighbourRule(desc.rule)) return desc.maxParticles >= 1 && desc.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
         std::isfinite(desc.tailWidth) && desc.tailWidth >= 0 && desc.tailWidth <= 1e6 &&
