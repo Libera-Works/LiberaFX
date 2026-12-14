@@ -21,16 +21,28 @@ internal static partial class PointSetCompilationTests
         var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
         var spline = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.ProceduralSplineKind);
         graph = Source(graph, spline.Id, PointSetTable.EngineSplineKind, ("slot", "string", "Rail"), ("count", "int", 1));
+        // Only the ride is checked: the CPU Ribbon Renderer (which needs a texture binding in each engine) goes.
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node
-                : With(node, ("burst", "int", FollowParticles), ("capacity", "int", 64))).ToArray()
+                : With(node, ("burst", "int", FollowParticles), ("capacity", "int", 64)) with { ChildGraph = WithoutRibbons(node.ChildGraph!) }).ToArray()
         };
         return Update(graph, stage => stage with
         {
             Nodes = stage.Nodes.Select(node => node.Kind.Value != "PointSetCurveFollow" ? node
                 : With(node, ("speed", "float", FollowSpeed), ("radius", "float", 0d), ("angularSpeed", "float", 0d))).ToArray()
         });
+    }
+
+    private static GraphSnapshot WithoutRibbons(GraphSnapshot graph)
+    {
+        var ribbons = graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind)).Select(node => node.Id).ToHashSet();
+        return graph with
+        {
+            Nodes = graph.Nodes.Where(node => !ribbons.Contains(node.Id))
+                .Select(node => node.ChildGraph is { } child && !GraphLayers.IsLayer(node.Kind) ? node with { ChildGraph = WithoutRibbons(child) } : node).ToArray(),
+            Connections = graph.Connections.Where(edge => !ribbons.Contains(edge.SourceNodeId) && !ribbons.Contains(edge.TargetNodeId)).ToArray()
+        };
     }
 
     public static void WriteEngineSplineFollowFixture(string directory)

@@ -2153,6 +2153,56 @@
       }
     },
     {
+      "id": "engine-content",
+      "title": "Engine content",
+      "group": "geometry",
+      "summary": "#164: real engine content in each engine: an effect on a character's bone (socket) follows the bone, its rotation and the character's scale every frame; particles ride an Engine Spline with Follow Curve.",
+      "paths": [
+        "Tests/WorldFieldTests.Attach.cs",
+        "Tests/PointSetCompilationTests.EngineFollow.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaEngineContentVerification.cs",
+        "Runtime/Integrations/Godot/Tests/engine_content_attach_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/engine_content_spline_follow_smoke.gd"
+      ],
+      "dependsOn": [
+        "point-sets",
+        "splines-curves",
+        "matrix-transforms"
+      ],
+      "tests": {
+        "dotnet": [
+          "--engine-content"
+        ],
+        "unreal": [
+          "Libera.Runtime.EngineContent.SocketAttach",
+          "Libera.Runtime.EngineContent.SplineFollow"
+        ],
+        "godot": [
+          "engine_content_attach_smoke",
+          "engine_content_spline_follow_smoke"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaEngineContentSplineFollowVerification.Run"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--engine-content"
+        ],
+        "unreal": [
+          "Libera.Runtime.EngineContent.SocketAttach"
+        ],
+        "godot": [
+          "engine_content_attach_smoke"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run"
+        ]
+      }
+    },
+    {
       "id": "event-points",
       "title": "Event Points",
       "group": "geometry",
@@ -4171,6 +4221,7 @@
     {"kind": "dotnet", "name": "--units-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--emitter-delta-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--moving-home-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--engine-content-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
     {"kind": "dotnet", "name": "--past-assets-freeze", "reason": "fixture writer (freezes new past assets)"},

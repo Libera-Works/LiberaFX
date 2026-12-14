@@ -79,6 +79,22 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_ENGINE_CONTENT_FIXTURES": "{fixtures}/engine-content"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#164: an effect on a bone Transform follows the bone, its rotation and the character's scale every frame."
+    },
+    "LiberaFx.Unity.Editor.LiberaEngineContentSplineFollowVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_ENGINE_CONTENT_FIXTURES": "{fixtures}/engine-content"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#164: particles ride a Spline Container (Engine Spline slot Rail) with Follow Curve. Needs com.unity.splines."
+    },
     "LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_MOVING_HOME_FIXTURES": "{fixtures}/moving-home"

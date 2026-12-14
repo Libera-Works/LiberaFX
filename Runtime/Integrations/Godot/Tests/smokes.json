@@ -250,6 +250,16 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "engine_content_attach_smoke": {
+      "files": [{"from": "engine-content/attach.lfxp", "to": "attach.lfxp"}, {"from": "engine-content/attach.txt", "to": "attach.txt"}],
+      "repoFiles": [], "renderers": ["mobile", "forward_plus"], "window": true, "env": {}, "args": [], "timeoutSeconds": 180,
+      "$comment": "#164: an effect under a BoneAttachment3D follows the bone, its rotation and the character's scale every frame."
+    },
+    "engine_content_spline_follow_smoke": {
+      "files": [{"from": "engine-content/spline-follow.lfxp", "to": "spline-follow.lfxp"}, {"from": "engine-content/spline-follow.txt", "to": "spline-follow.txt"}],
+      "repoFiles": [], "renderers": ["forward_plus"], "window": true, "env": {}, "args": [], "timeoutSeconds": 180, "testHooks": true,
+      "$comment": "#164: particles ride the Path3D (Engine Spline slot Rail) with Follow Curve."
+    },
     "moving_home_smoke": {
       "files": [
         {
