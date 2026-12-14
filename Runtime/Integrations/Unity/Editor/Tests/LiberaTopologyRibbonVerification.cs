@@ -100,6 +100,8 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[10] == uploaded[2], "Placement moves the Chain, not its shape: " + report);
                 Require(uploaded[12] > uploaded[11], "The Point Set topology draws geometry: " + report);
                 Require(uploaded[13] > 0, "The Point Set rings draw without a particle system: " + report);
+                // #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
+                Require(!effects[13].IsRootFinished, "The Point Set rings are still playing (a Direct Draw-only effect stays until stopped): " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon renderer\n");
                 Finish(null);
             }

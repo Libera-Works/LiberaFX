@@ -137,6 +137,8 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("The %s ribbon submits geometry"), names[i]), bytes[i] > bytes[0]);
     TestTrue(TEXT("The Point Set topology submits geometry"), bytes[10] > bytes[9]);
     TestTrue(TEXT("The Point Set rings submit geometry without a particle system"), bytes[11] > 0);
+    // #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
+    TestFalse(TEXT("The Point Set rings are still playing (a Direct Draw-only effect stays until stopped)"), effects[11]->bRootFinished);
     // The Merge draws a Spatial and a Chain: more than the Chain alone.
     TestTrue(TEXT("The merged ribbon submits both branches"), bytes[7] > bytes[2] && bytes[7] > bytes[3]);
     // Placement moves the strips, not their shape: the placed Chain submits as much as the Chain.

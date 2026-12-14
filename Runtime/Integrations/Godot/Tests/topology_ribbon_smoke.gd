@@ -75,6 +75,9 @@ func run() -> void:
 		return
 	if not check(vertices[13] > 0, "The Point Set rings draw without a particle system"):
 		return
+	# #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
+	if not check(players[13].is_playing(), "The Point Set rings are still playing after 2 s (a Direct Draw-only effect stays until stopped)"):
+		return
 	for player in players:
 		player.stop()
 		player.free()
