@@ -326,6 +326,11 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime", meta = (ClampMin = "0.0"))
     double PlayRate = 1;
 
+    /** #213: this placed effect's instance seed (0 to 4294967295): the same seed plays the same random values, CPU and
+        GPU particles alike. The effect's Fixed Seed, when it has one, wins. Change it with SetSeed before Play. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0", ClampMax = "4294967295"))
+    int64 Seed = 0;
+
     UPROPERTY()
     TObjectPtr<UCameraComponent> EffectCameraOverride;
 
@@ -426,6 +431,12 @@ public:
     double RealTimeSeconds = 0;
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult SetTimeScale(double ratio);
+    /** #213: sets Seed (applies to the playing effect too; particles already born keep their Seeds). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    ELiberaRuntimeResult SetSeed(int64 seed);
+    /** #213: the instance seed in use: the effect's Fixed Seed, else Seed. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime")
+    int64 GetInstanceSeed() const;
 
     ELiberaRuntimeResult SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
         uint32 inputSlot, uint32 component, bool isInt32, int32 intValue, double floatValue);

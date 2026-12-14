@@ -195,6 +195,11 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("copy_bindings_from", "source"), &LiberaEffectPlayer::copy_bindings_from);
     godot::ClassDB::bind_method(godot::D_METHOD("set_time_scale", "ratio"), &LiberaEffectPlayer::set_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_time_scale"), &LiberaEffectPlayer::get_time_scale);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_seed", "seed"), &LiberaEffectPlayer::set_seed);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_seed"), &LiberaEffectPlayer::get_seed);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_instance_seed"), &LiberaEffectPlayer::get_instance_seed);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "seed", godot::PROPERTY_HINT_RANGE, "0,4294967295,1"),
+        "set_seed", "get_seed");
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_time"), &LiberaEffectPlayer::get_effect_time);
     godot::ClassDB::bind_method(godot::D_METHOD("set_coordinate_basis", "axis_x", "axis_y", "axis_z", "units_per_metre"), &LiberaEffectPlayer::set_coordinate_basis);
     godot::ClassDB::bind_method(godot::D_METHOD("convert_coordinates", "values", "kind", "to_host"), &LiberaEffectPlayer::convert_coordinates);

@@ -68,6 +68,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixedStepRate { get; init; }
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
+    // #213: the effect's Fixed Seed (header flag 32): every instance uses it as its instance seed; null = each
+    // instance its own (the game's seed for the root, the spawn's for spawned effects).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? FixedSeed { get; init; }
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
         template.SignalInputs is { Count: > 0 } || template.SignalOutputs is { Count: > 0 });
@@ -121,6 +125,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             resourceContext is LiberaFx.Services.Assets.ResourceIdentityRenderContext context ? context.EngineIdentity : null);
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
+        var fixedSeed = graph.FixedSeed; // #213: root-only, as the fixed step
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
         // #180: Effect node templates that end when idle, read from the authored document for the same reason.
@@ -359,6 +364,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             WarmupTime = graph.WarmupTime,
             WarmupFps = graph.WarmupFps,
+            FixedSeed = fixedSeed,
             FixedStepRate = fixedStep.Rate,
             FixedStepMaxSteps = fixedStep.MaxSteps,
             OnStartNodeId = starts.SingleOrDefault()?.Id,

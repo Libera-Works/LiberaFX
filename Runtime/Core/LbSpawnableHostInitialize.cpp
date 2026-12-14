@@ -450,6 +450,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   {
     return result;
   }
+  cpuParticles->setInstanceSeed(rootInstanceSeed()); // #213
   cpuParticles->usePointSetMeshes(&pointSetMeshes);
   if (options.cpuTopologyJournal)
   {

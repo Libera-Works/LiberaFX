@@ -27,6 +27,8 @@ public static partial class SpawnableGroupPackageBinary
     private const ushort OwnBody = 0xFFFF;
     // #203: the effect's dependency table (dependency-graph.md §7) follows the template bodies, before the identity.
     private const uint HeaderDependencies = 16;
+    // #213: the effect's Fixed Seed (u32) follows the dependency table, before the asset identity.
+    private const uint HeaderFixedSeed = 32;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -52,7 +54,7 @@ public static partial class SpawnableGroupPackageBinary
         writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep) |
             (package.Templates.Any(template => template.EndWhenIdle) ? HeaderTemplateEndWhenIdle : 0u) |
             (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u) |
-            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies));
+            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (package.FixedSeed is null ? 0u : HeaderFixedSeed));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -114,6 +116,7 @@ public static partial class SpawnableGroupPackageBinary
             foreach (var index in bodies)
                 writer.Write(index);
         if (package.Dependencies.Count != 0) WriteDependencies(writer, package.Dependencies);
+        if (package.FixedSeed is { } fixedSeed) writer.Write(fixedSeed);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -148,7 +151,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -237,6 +240,7 @@ public static partial class SpawnableGroupPackageBinary
             }
         }
         var dependencies = (headerFlags & HeaderDependencies) != 0 ? ReadDependencies(reader) : [];
+        uint? fixedSeed = (headerFlags & HeaderFixedSeed) != 0 ? reader.ReadUInt32() : null;
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -249,6 +253,7 @@ public static partial class SpawnableGroupPackageBinary
             TargetEngine = targetEngine,
             AssetId = assetId,
             Dependencies = dependencies,
+            FixedSeed = fixedSeed,
             AutoDestroyWhenIdle = autoDestroyWhenIdle,
             HasDeferredSignals = hasDeferredSignals,
             HasChildDeferredSignals = hasChildDeferredSignals,

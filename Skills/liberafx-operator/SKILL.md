@@ -798,6 +798,14 @@ and refreshes the graph context before the next shared message.
   interpolation); GPU particles and fluids still step per frame. Suggest it for
   effects that must match across frame rates (gameplay-visible, cutscenes), with
   a rate at or above the display rate. See time-and-determinism.md#fixed-step.
+- **Fixed Seed** (#213, effect root only, off by default): `libera_fixed_seed`
+  reads it; `seed` (0-4294967295) turns it on with that value, `enabled=false`
+  turns it off (undoable). Off: each instance mixes its own instance seed into
+  every CPU and GPU system Seed (the game's seed for a placed effect, a stable
+  per-spawn seed for spawned ones), so copies vary and the same seed repeats. On:
+  every instance uses the Fixed Seed, for demos and comparisons. A Random node's
+  **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence; there is
+  no per-node "ignore instance seed". See gpu-particles.md#random.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
   model, metaball, ribbon, decal on CPU and GPU; the available cards come from the node definitions). Use
   **Direct Draw** to draw without particles (sprite, model, metaball, ribbon or decal card). A
@@ -970,7 +978,9 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   CPU and GPU share one random rule and the particle Seed (system Seed + birth
   order; GPU system Seed via the `seed` edit of `gpu_apply_plan`, default 1).
   GPU `random(seed, sampleIndex, stream)` equals a CPU Random Float with that
-  Seed and Sample Index. Spawn per Unit Distance and Camera Offset: use the CPU modules
+  Seed and Sample Index (and Node Seed = stream / 65536). Every instance mixes its
+  instance seed into the system Seed on CPU and GPU (instances vary; same seed =
+  same result). Spawn per Unit Distance and Camera Offset: use the CPU modules
   in Emission and in the Render Graph (sample GpuStandardModules).
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the
   workspace for the user.

@@ -613,6 +613,9 @@ struct System final {
     // A Direct Draw item (package emission byte 2): it never holds its scope's end (drainCount, holdsIdle); a scope of
     // Direct Draws only is lifetime-less instead (lifetimeless, #194).
     bool persistent = false;
+    // seed: this instance's system Seed (#213: instanceSystemSeed(authoredSeed, instance seed)); authoredSeed: the
+    // CPU Particle's Seed setting.
+    std::uint32_t authoredSeed = 0;
     std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0, rateComponent = 0;
     double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;

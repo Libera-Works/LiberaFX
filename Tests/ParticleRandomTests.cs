@@ -3,6 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Preview;
+using LiberaGpu.Core;
 
 namespace LiberaFx.Tests;
 
@@ -17,6 +18,7 @@ public static class ParticleRandomTests
         RenderGraphLowering();
         EffectGraphSampleIndex();
         NativePerParticle();
+        NodeSeed();
         Console.WriteLine("Particle Random: unconnected Seed and Sample Index give per-particle, per-node values.");
     }
 
@@ -113,8 +115,53 @@ public static class ParticleRandomTests
         Require(Positions(graph, system.Id).SequenceEqual(first), "The same graph plays the same positions again.");
     }
 
-    private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId)
+    // #213: a Random node's Node Seed picks its own sequence. Two nodes that differ only in Node Seed draw other values,
+    // the same Node Seed draws the same, and the value is the shared rule's random(particle Seed, sample, nodeSeed ×
+    // 65536 + lane): what GPU random() returns for that particle (GpuRandom is the GPU interpreter's C# twin).
+    private static void NodeSeed()
     {
+        GraphSnapshot Graph(double nodeSeed, out Guid systemId)
+        {
+            var system = Node("CpuParticle", Parameter("rate", 0d), new NodeParameterSnapshot("burst", "int", JsonSerializer.SerializeToElement(16)))
+                with { ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind) };
+            var child = system.ChildGraph!;
+            var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
+            var entry = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent");
+            var output = Node("CpuParticleAttributesOutput");
+            var random = Node("RandomVector3", Parameter("sampleIndex", 5), Parameter("nodeSeed", nodeSeed),
+                new NodeParameterSnapshot("min", "vector3", JsonSerializer.SerializeToElement(new[] { -1d, -1, -1 })),
+                new NodeParameterSnapshot("max", "vector3", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1 })));
+            spawn = spawn with { ChildGraph = new([entry, output, random],
+                [new(entry.Id, output.Id, "signal", "then"), new(random.Id, output.Id, "position", "value")]) };
+            system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
+            systemId = system.Id;
+            return new GraphSnapshot([system], []);
+        }
+        var plain = Graph(0, out var plainId);
+        var seven = Graph(7, out var sevenId);
+        var again = Graph(7, out var againId);
+        var a = Positions(plain, plainId, out _);
+        var b = Positions(seven, sevenId, out var ids);
+        var c = Positions(again, againId, out _);
+        Require(a.Count == 16 && b.Count == 16 && c.Count == 16, "Each burst makes 16 particles.");
+        Require(a.Zip(b).All(pair => pair.First.X != pair.Second.X), "Another Node Seed draws other values.");
+        Require(b.SequenceEqual(c), "The same Node Seed draws the same values.");
+        // CPU Particle Seed 1 (the default), root instance seed 0; X and Z do not move in the first step.
+        var system = GpuRandom.InstanceSystemSeed(1, 0);
+        for (var index = 0; index < b.Count; ++index)
+        {
+            var seed = GpuRandom.ParticleSeed(system, ids[index]);
+            double Expected(uint lane) { var u = GpuRandom.Unit(seed, 5, GpuRandom.NodeSeedStream(7) + lane); return -1 * (1 - u) + 1 * u; }
+            Require(Math.Abs(b[index].X - Expected(0)) < 1e-6 && Math.Abs(b[index].Z - Expected(2)) < 1e-6,
+                $"Particle {ids[index]}: ({b[index].X}, {b[index].Z}) is the shared rule's ({Expected(0)}, {Expected(2)}).");
+        }
+    }
+
+    private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId) => Positions(graph, systemId, out _);
+
+    private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId, out List<ulong> ids)
+    {
+        ids = [];
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var create = Export<Create>("libera_spawnable_host_create");
@@ -136,6 +183,7 @@ public static class ParticleRandomTests
                 Check(particle(host, id, index, memory));
                 result.Add((CpuParticleSnapshotLayout.Lane(memory, 0), CpuParticleSnapshotLayout.Lane(memory, 1),
                     CpuParticleSnapshotLayout.Lane(memory, 2)));
+                ids.Add((ulong)Marshal.ReadInt64(memory));
             }
             return result;
         }

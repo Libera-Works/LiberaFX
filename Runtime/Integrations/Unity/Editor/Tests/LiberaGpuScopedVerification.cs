@@ -27,6 +27,7 @@ namespace LiberaFx.Unity.Editor
         {
             GameObject firstObject = null;
             GameObject secondObject = null;
+            GameObject thirdObject = null;
             Material material = null;
             try
             {
@@ -84,14 +85,31 @@ namespace LiberaFx.Unity.Editor
                 first.ReadbackForDiagnostics(firstParticles);
                 Require(secondParticles[0].positionAge.w > firstParticles[0].positionAge.w,
                     "GPU age was not isolated to each owning scope's local time.");
+                // #213 (docs/design/shared-random.md): the instance seed (EmitterSeed) mixes with the program Seed (1 here)
+                // as on the CPU: other instance seeds draw other Seeds, the same instance seed the same, and the value is
+                // the CPU's particleSeed(instanceSystemSeed(1, instance seed), id) for the first-born particle (id 1).
                 Require(firstParticles[0].seed != secondParticles[0].seed,
                     "Separate Spawn events did not seed their GPU scopes independently.");
+                thirdObject = new GameObject("LiberaFX Spawnable GPU scope C");
+                var third = thirdObject.AddComponent<LiberaGpuParticleRuntime>();
+                third.ConfigureForSpawnable(program, material, bindings, 0x12345678, 10);
+                third.StartSimulation();
+                third.StepSpawnable(.05f, Vector3.zero);
+                third.StepSpawnable(.05f, Vector3.zero);
+                var thirdParticles = new LiberaGpuParticle[third.Capacity];
+                third.ReadbackForDiagnostics(thirdParticles);
+                Require(CountAlive(thirdParticles) == 1 && thirdParticles[0].seed == firstParticles[0].seed,
+                    $"The same instance seed did not give the same particle Seed ({thirdParticles[0].seed} vs {firstParticles[0].seed}).");
+                Require(firstParticles[0].seed == CpuParticleSeed(CpuInstanceSystemSeed(1, 0x12345678), 1) &&
+                    secondParticles[0].seed == CpuParticleSeed(CpuInstanceSystemSeed(1, 0x87654321), 1),
+                    $"GPU particle Seeds {firstParticles[0].seed}, {secondParticles[0].seed} are not the CPU's " +
+                    $"{CpuParticleSeed(CpuInstanceSystemSeed(1, 0x12345678), 1)}, {CpuParticleSeed(CpuInstanceSystemSeed(1, 0x87654321), 1)}.");
 
                 File.WriteAllText(OutputPath(),
                     "PASS\nUnity: " + Application.unityVersion +
                     "\nDevice: " + SystemInfo.graphicsDeviceName +
                     "\nAPI: " + SystemInfo.graphicsDeviceType +
-                    "\nFractional spawn cursor, independent buffers, local GPU age and per-scope seed: passed\n");
+                    "\nFractional spawn cursor, independent buffers, local GPU age and per-scope seed (same seed repeats, CPU rule): passed\n");
                 EditorApplication.Exit(0);
             }
             catch (Exception error)
@@ -104,9 +122,23 @@ namespace LiberaFx.Unity.Editor
             {
                 if (firstObject != null) UnityEngine.Object.DestroyImmediate(firstObject);
                 if (secondObject != null) UnityEngine.Object.DestroyImmediate(secondObject);
+                if (thirdObject != null) UnityEngine.Object.DestroyImmediate(thirdObject);
                 if (material != null) UnityEngine.Object.DestroyImmediate(material);
             }
         }
+
+        // The CPU's rule (liberafx/math/LbRandomMath.h), written out so the GPU is checked against it.
+        private static uint Mix(uint x)
+        {
+            unchecked
+            {
+                x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16);
+            }
+        }
+        private static uint Word(uint seed, uint sample, uint stream) =>
+            unchecked(Mix(seed ^ Mix(sample + 0x9e3779b9u) ^ Mix(stream + 0x85ebca6bu)));
+        private static uint CpuInstanceSystemSeed(uint systemSeed, uint instanceSeed) => Word(systemSeed, instanceSeed, 0x494e5354u);
+        private static uint CpuParticleSeed(uint systemSeed, uint id) => Word(systemSeed, id, 0x53454544u) >> 8;
 
         private static int CountAlive(LiberaGpuParticle[] particles)
         {

@@ -118,6 +118,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -226,15 +229,15 @@ float LiberaGpuEase(float t, float type)
     int k = int(round(type));
     float pi = 3.14159265;
     float c1 = 1.70158;
-    float c2 = c1 * 1.525;
+)LFX"
+R"LFX(    float c2 = c1 * 1.525;
     float c3 = c1 + 1.0;
     float c4 = (2.0 * pi) / 3.0;
     float c5 = (2.0 * pi) / 4.5;
     if (k == 1) return 1.0 - cos((x * pi) * 0.5);
     if (k == 2) return sin((x * pi) * 0.5);
     if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
-)LFX"
-R"LFX(    if (k == 4) return x * x;
+    if (k == 4) return x * x;
     if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
     if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
@@ -434,11 +437,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 a0 = c0 / m0;
     vec3 a1 = c1 / m1;
     vec3 a2 = c2 / m2;
-    float shear = 1.0 / 4096.0;
+)LFX"
+R"LFX(    float shear = 1.0 / 4096.0;
     if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
         abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
-)LFX"
-R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -695,11 +698,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
+)LFX"
+R"LFX(// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
 // end is 0 at the segment's first point and 1 at the next; right is 0 left and 1 right.
 // Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
-)LFX"
-R"LFX(void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
+void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
 {
     uint quad = vertexId / 6u;
     uint corner = vertexId % 6u;
@@ -973,14 +976,14 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+)LFX"
+R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {
         uint base = k * pc.OutputStride;
         vec3 position = LiberaRenderPosition(k, true);
-)LFX"
-R"LFX(        float width = _Outputs[base + 3u];
+        float width = _Outputs[base + 3u];
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
@@ -1146,6 +1149,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -1254,15 +1260,15 @@ float LiberaGpuEase(float t, float type)
     int k = int(round(type));
     float pi = 3.14159265;
     float c1 = 1.70158;
-    float c2 = c1 * 1.525;
+)LFX"
+R"LFX(    float c2 = c1 * 1.525;
     float c3 = c1 + 1.0;
     float c4 = (2.0 * pi) / 3.0;
     float c5 = (2.0 * pi) / 4.5;
     if (k == 1) return 1.0 - cos((x * pi) * 0.5);
     if (k == 2) return sin((x * pi) * 0.5);
     if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
-)LFX"
-R"LFX(    if (k == 4) return x * x;
+    if (k == 4) return x * x;
     if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
     if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
@@ -1462,11 +1468,11 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 a0 = c0 / m0;
     vec3 a1 = c1 / m1;
     vec3 a2 = c2 / m2;
-    float shear = 1.0 / 4096.0;
+)LFX"
+R"LFX(    float shear = 1.0 / 4096.0;
     if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
         abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
-)LFX"
-R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -1723,11 +1729,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
+)LFX"
+R"LFX(// Vertex vertexId of the draw: one quad (six vertices) per segment, plane and smoothing step.
 // end is 0 at the segment's first point and 1 at the next; right is 0 left and 1 right.
 // Corners as the CPU ribbon's indices: A-left, A-right, B-left, B-left, A-right, B-right.
-)LFX"
-R"LFX(void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
+void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint segment, out uint plane, out uint smoothing, out uint end, out uint right)
 {
     uint quad = vertexId / 6u;
     uint corner = vertexId % 6u;
@@ -2001,14 +2007,14 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+)LFX"
+R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {
         uint base = k * pc.OutputStride;
         vec3 position = LiberaRenderPosition(k, true);
-)LFX"
-R"LFX(        float width = _Outputs[base + 3u];
+        float width = _Outputs[base + 3u];
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);

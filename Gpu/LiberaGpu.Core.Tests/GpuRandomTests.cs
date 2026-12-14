@@ -15,6 +15,10 @@ internal static partial class Program
             GpuRandom.ParticleSeed(7, 1) == 11057181u && GpuRandom.ParticleSeed(1, (1ul << 32) + 5) == 1552995u,
             "Particle Seeds match the CPU's known answers.");
         Check(GpuRandom.ParticleValue(16331616) == 13180655f / 16777216f, "The particle value matches the CPU's particleRandom.");
+        Check(GpuRandom.InstanceSystemSeed(1, 0) == 0x220d7d31u && GpuRandom.InstanceSystemSeed(1, 1) == 0x6098b74cu &&
+            GpuRandom.InstanceSystemSeed(1, 0x12345678u) == 0x9c54a457u && GpuRandom.InstanceSystemSeed(7, 0) == 0x6fea3e40u &&
+            GpuRandom.ParticleSeed(GpuRandom.InstanceSystemSeed(1, 0), 1) == 10894262u && GpuRandom.InstanceSeedOf(0x0000000100000002ul) == 3u,
+            "Instance system Seeds match the CPU's known answers.");
 
         // random(seed, sample, stream) compiles to one Random instruction with the three operands; one argument means
         // sample 0 and stream 0.

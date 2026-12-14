@@ -1,0 +1,7 @@
+{
+  "FixedSeed.Title": "Fixed Seed",
+  "FixedSeed.Enabled": "Use a fixed seed",
+  "FixedSeed.Value": "Seed",
+  "FixedSeed.Invalid": "The seed must be a whole number from 0 to 4294967295.",
+  "FixedSeed.Help": "Off: each placed or spawned instance gets its own seed, so instances vary (the game can set a placed effect's seed). The same seed always plays the same random values, and CPU and GPU particles draw the same ones. On: every instance uses this seed, for demos and comparisons."
+}

@@ -107,6 +107,9 @@ inline constexpr std::uint16_t kLbTemplateOwnBody = 0xFFFFu;
 // #203: header flag: the effect's dependency table (docs/design/dependency-graph.md §7) follows the template-bodies
 // block, before the asset identity (which always closes the package).
 inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
+// #213: header flag: the effect's Fixed Seed (u32) follows the dependency table, before the asset identity. With it
+// every instance uses that instance seed (docs/design/shared-random.md); without it each instance gets its own.
+inline constexpr std::uint32_t kLbPackageHeaderFixedSeed = 32u;
 inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
 inline constexpr std::uint32_t kLbPackageMaxDependencyNameBytes = 512u;
 
@@ -142,6 +145,8 @@ struct SpawnablePackage final {
     // time, at most fixedStepMaxSteps (1-16) per advance; time beyond that is dropped.
     std::uint16_t fixedStepRate = 0;
     std::uint8_t fixedStepMaxSteps = 0;
+    // #213: the Fixed Seed: every instance's instance seed when set; unset, the game's seed (root) or the spawn's.
+    std::optional<std::uint32_t> fixedSeed;
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;

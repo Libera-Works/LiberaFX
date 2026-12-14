@@ -37,11 +37,11 @@ auto quaternionRandomNodeDescriptors() noexcept -> const QuaternionRandomNodeDes
         makeDescriptor(0x09, {3, 1}, 4, quaternionAxisAngle),
         makeDescriptor(0x0a, {4, 4, 1}, 4, quaternionSlerp),
         makeDescriptor(0x0b, {4, 3}, 3, quaternionRotateVector),
-        makeDescriptor(0x21, {1, 1, 1, 1}, 1, randomFloat),
-        makeDescriptor(0x22, {1, 1, 1, 1}, 1, randomInt),
-        makeDescriptor(0x23, {1, 1, 3, 3}, 3, randomVector3),
-        makeDescriptor(0x24, {1, 1}, 3, randomUnitSphere),
-        makeDescriptor(0x25, {1, 1}, 3, randomInSphere)};
+        makeDescriptor(0x21, {1, 1, 1, 1, 1}, 1, randomFloat),
+        makeDescriptor(0x22, {1, 1, 1, 1, 1}, 1, randomInt),
+        makeDescriptor(0x23, {1, 1, 3, 3, 1}, 3, randomVector3),
+        makeDescriptor(0x24, {1, 1, 1}, 3, randomUnitSphere),
+        makeDescriptor(0x25, {1, 1, 1}, 3, randomInSphere)};
     return descriptors;
 }
 }

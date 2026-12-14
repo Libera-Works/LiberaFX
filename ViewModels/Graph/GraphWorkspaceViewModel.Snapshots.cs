@@ -35,6 +35,7 @@ public sealed partial class GraphWorkspaceViewModel
             SortGroups = _rootSnapshot.SortGroups,
             FixedStepRate = _rootSnapshot.FixedStepRate,
             FixedStepMaxSteps = _rootSnapshot.FixedStepMaxSteps,
+            FixedSeed = _rootSnapshot.FixedSeed,
             PreviewRange = _rootSnapshot.PreviewRange,
             PreviewMotion = _rootSnapshot.PreviewMotion,
             AssetId = AssetId
@@ -348,6 +349,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WarmupFps));
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
+        OnPropertyChanged(nameof(FixedSeed));
         OnPropertyChanged(nameof(PreviewRange));
         OnPropertyChanged(nameof(PreviewMotion));
         _history.Clear();
@@ -385,6 +387,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(WarmupFps));
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
+        OnPropertyChanged(nameof(FixedSeed));
         OnPropertyChanged(nameof(PreviewRange));
         OnPropertyChanged(nameof(PreviewMotion));
         var graph = snapshot;

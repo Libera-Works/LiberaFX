@@ -86,6 +86,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -2286,7 +2289,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
         // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range).
         uint birth = (i + capacity - _SpawnStart) % capacity;
-        p.seedAlive = uint4(LiberaParticleSeed(_Instructions[3u].w, _SpawnTotal + birth + 1u), 1u, 0u, 0u);
+        uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, _EmitterSeed);
+        p.seedAlive = uint4(LiberaParticleSeed(systemSeed, _SpawnTotal + birth + 1u), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
        for (uint c = 0u; c < customCount; ++c) _CustomData[i * customCount + c]=0u;
     }

@@ -1,6 +1,7 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include "ProgramFixture.h"
 #include "CustomInvocationFixture.h"
+#include "CustomNodeProgramFixture.h"
 #include "../Core/QuaternionRandom/LbQuaternionRandomNodes.h"
 #include "liberafx/math/LbQuaternionMath.h"
 #include "liberafx/math/LbRandomMath.h"
@@ -19,7 +20,7 @@
 
 namespace liberafx::quaternion_random_tests
 {
-using Inputs = std::array<double, 16>;
+using Inputs = std::array<double, 20>;
 using Outputs = std::array<double, 4>;
 
 // #144: custom node outputs are binary32, so results match to float precision.
@@ -170,6 +171,27 @@ void runRandomTests()
     LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == first);
     inputs[8] = 11; inputs[12] = -7;
     LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == first);
+    // #213 Node Seed (last input): another Node Seed, another sequence, drawn from stream nodeSeed × 65536 (the GPU's
+    // random(seed, sample, nodeSeed * 65536u)); the same Node Seed repeats; outside 0..65535 or fractional is refused.
+    inputs[16] = 3;
+    LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] != first);
+    auto seeded = outputs[0];
+    LIBERAFX_CHECK(close(seeded, -7 * (1 - math::randomUnit(12345, 17, 3u << 16)) + 11 * math::randomUnit(12345, 17, 3u << 16)));
+    LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == seeded);
+    for (auto bad : {65536.0, 0.5, -1.0})
+    {
+        inputs[16] = bad;
+        LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::InvalidArgument);
+    }
+    inputs[16] = 0;
+    {
+        auto sphere = Inputs{};
+        sphere[0] = 42; sphere[4] = 5; sphere[8] = 9;
+        LIBERAFX_CHECK(evaluate(0x25, sphere, outputs) == Result::Ok);
+        auto point = math::randomSpherePoint(42, 5, 9u << 16);
+        LIBERAFX_CHECK(close(outputs[0], point[0]) && close(outputs[1], point[1]) && close(outputs[2], point[2]));
+        LIBERAFX_CHECK(math::randomSphereDirection(42, 5, 0)[0] == math::randomSphereDirection(42, 5)[0]);
+    }
     for (auto id : {0x21u, 0x22u, 0x23u, 0x24u, 0x25u})
     {
         inputs[0] = 0.5;
@@ -218,6 +240,11 @@ void runRandomTests()
            static_cast<double>(static_cast<float>(math::randomUnit(12345, 17, 2))) == math::randomUnit(12345, 17, 2));
     LIBERAFX_CHECK(math::particleSeed(1, 1) == 16331616u && math::particleSeed(1, 2) == 14371907u &&
            math::particleSeed(7, 1) == 11057181u && math::particleSeed(1, (std::uint64_t{1} << 32) + 5) == 1552995u);
+    // #213 instance seeds: the authored Seed mixed with the instance seed; spawn seeds fold to 32 bits.
+    LIBERAFX_CHECK(math::instanceSystemSeed(1, 0) == 0x220d7d31u && math::instanceSystemSeed(1, 1) == 0x6098b74cu &&
+           math::instanceSystemSeed(1, 0x12345678u) == 0x9c54a457u && math::instanceSystemSeed(7, 0) == 0x6fea3e40u &&
+           math::particleSeed(math::instanceSystemSeed(1, 0), 1) == 10894262u &&
+           math::instanceSeedOf(0x0000000100000002ull) == 3u);
     inputs = {12345, 0, 0, 0, 17, 0, 0, 0, -2, 10, 0.25, 0, 3, -10, 0.25, 0};
     LIBERAFX_CHECK(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
            outputs[1] >= -10 && outputs[1] <= 10 && outputs[2] == 0.25);
@@ -265,29 +292,8 @@ void runRegistryTests()
 {
     for (const auto& entry : quaternion_random_node_detail::quaternionRandomNodeDescriptors())
     {
-        auto bytes = std::array<std::uint8_t, 272>{};
-        std::memcpy(bytes.data(), "LFXB", 4);
-        bytes[4] = 3; bytes[6] = 1; bytes[8] = 1; bytes[13] = 1;
-        bytes[16] = 1;
-        bytes[32] = 40; bytes[33] = entry.outputTypes[0]; bytes[34] = entry.inputCount;
-        std::memcpy(bytes.data() + 40, entry.typeId, 16);
-        bytes[56] = 1;
-        for (auto input = 0u; input < 4; ++input)
-        {
-            for (auto byte = 0u; byte < 4; ++byte)
-            {
-                bytes[64 + input * 8 + byte] = 0xff;
-                bytes[224 + input * 4 + byte] = 0xff;
-            }
-            for (auto lane = 0u; lane < 4; ++lane)
-            {
-                // IEEE-754 binary64 1.0, encoded explicitly little-endian.
-                bytes[96 + input * 32 + lane * 8 + 6] = 0xf0;
-                bytes[96 + input * 32 + lane * 8 + 7] = 0x3f;
-            }
-        }
-        auto current = runtime_test_fixture::promoteSimpleProgram(
-            std::vector<std::uint8_t>(bytes.begin(), bytes.end()), &entry, 1);
+        // Every input a default of 1 (the Random nodes' Node Seed, #213, is their fifth or third input).
+        auto current = runtime_test_fixture::customNodeProgram(entry, [](unsigned, unsigned) { return 1.0; });
         auto binding = CustomNodeBinding{};
         auto program = Program{};
         LIBERAFX_CHECK(Program::load(current.data(), current.size(), nullptr, 0, &binding, 1, program) == Result::Ok);

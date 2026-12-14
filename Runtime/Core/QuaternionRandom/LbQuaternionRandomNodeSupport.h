@@ -76,16 +76,21 @@ auto output(CustomNodeInvocation& call, const std::array<double, count>& value) 
     return Result::Ok;
 }
 
-inline auto randomInputs(CustomNodeInvocation& call, std::uint32_t& seed, std::uint32_t& sampleIndex) noexcept -> bool
+// Seed and Sample Index are inputs 0 and 1; the Node Seed (#213) is the last input (nodeSeedInput) and becomes the
+// stream base of the node's draws (math::nodeSeedStream).
+inline auto randomInputs(CustomNodeInvocation& call, unsigned nodeSeedInput, std::uint32_t& seed, std::uint32_t& sampleIndex,
+    std::uint32_t& streamBase) noexcept -> bool
 {
-    auto a = call.inputs[0], b = call.inputs[4];
+    auto a = call.inputs[0], b = call.inputs[4], c = call.inputs[nodeSeedInput * 4];
     if (a < 0 || a > 4294967295.0 || a != std::floor(a) ||
-        b < 0 || b > 4294967295.0 || b != std::floor(b))
+        b < 0 || b > 4294967295.0 || b != std::floor(b) ||
+        c < 0 || c > static_cast<double>(math::kLbNodeSeedMax) || c != std::floor(c))
     {
         return false;
     }
     seed = static_cast<std::uint32_t>(a);
     sampleIndex = static_cast<std::uint32_t>(b);
+    streamBase = math::nodeSeedStream(static_cast<std::uint32_t>(c));
     return true;
 }
 

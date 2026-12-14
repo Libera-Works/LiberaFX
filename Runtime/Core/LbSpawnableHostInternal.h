@@ -7,6 +7,7 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbTicks.h"
 #include "liberafx/LbVfxRuntime.h"
+#include "liberafx/math/LbRandomMath.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -454,6 +455,14 @@ struct SpawnableHost::Impl final {
   double fixedInputDelta = 0;
   std::uint32_t fixedStepsLast = 0;
   bool fixedStarted = false;
+  // #213 (docs/design/shared-random.md): the root instance's seed as the game set it (0 until then). The effect's
+  // Fixed Seed replaces every instance's seed.
+  std::uint32_t rootSeed = 0;
+  auto rootInstanceSeed() const noexcept -> std::uint32_t { return packageData.fixedSeed.value_or(rootSeed); }
+  auto spawnInstanceSeed(std::uint64_t spawnSeed) const noexcept -> std::uint32_t
+  {
+    return packageData.fixedSeed.value_or(math::instanceSeedOf(spawnSeed));
+  }
   auto realTimeAt(double effectAt) const noexcept -> double {
     if (timeScale == 1) {
       // Taken in ticks, so the real time of an effect grid time is a grid time too.

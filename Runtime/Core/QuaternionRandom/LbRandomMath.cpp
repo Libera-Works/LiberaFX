@@ -25,13 +25,19 @@ auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t str
     return static_cast<double>(randomWord(seed, sampleIndex, stream) >> 8) * (1.0 / 16777216.0);
 }
 
+auto instanceSystemSeed(std::uint32_t systemSeed, std::uint32_t instanceSeed) noexcept -> std::uint32_t
+{
+    return randomWord(systemSeed, instanceSeed, kLbInstanceSeedStream);
+}
+
 auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t
 {
     return randomWord(systemSeed ^ static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id),
         kLbParticleSeedStream) >> 8;
 }
 
-auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high) noexcept -> std::int32_t
+auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high,
+    std::uint32_t streamBase) noexcept -> std::int32_t
 {
     if (low > high)
     {
@@ -39,7 +45,7 @@ auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t l
     }
     auto count = static_cast<std::uint64_t>(static_cast<std::int64_t>(high) - low) + 1;
     auto threshold = (std::uint64_t{1} << 32) % count;
-    auto stream = std::uint32_t{};
+    auto stream = streamBase;
     auto word = randomWord(seed, sampleIndex, stream);
     while (word < threshold)
     {
@@ -49,18 +55,18 @@ auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t l
     return static_cast<std::int32_t>(static_cast<std::int64_t>(low) + static_cast<std::int64_t>(word % count));
 }
 
-auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex) noexcept -> LbVector
+auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase) noexcept -> LbVector
 {
-    auto z = 2 * randomUnit(seed, sampleIndex, 0) - 1;
-    auto angle = 6.283185307179586476925286766559 * randomUnit(seed, sampleIndex, 1);
+    auto z = 2 * randomUnit(seed, sampleIndex, streamBase) - 1;
+    auto angle = 6.283185307179586476925286766559 * randomUnit(seed, sampleIndex, streamBase + 1);
     auto radius = std::sqrt(std::max(0.0, 1 - z * z));
     return {radius * std::cos(angle), radius * std::sin(angle), z};
 }
 
-auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex) noexcept -> LbVector
+auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase) noexcept -> LbVector
 {
-    auto direction = randomSphereDirection(seed, sampleIndex);
-    auto radius = std::cbrt(randomUnit(seed, sampleIndex, 2));
+    auto direction = randomSphereDirection(seed, sampleIndex, streamBase);
+    auto radius = std::cbrt(randomUnit(seed, sampleIndex, streamBase + 2));
     for (auto& component : direction)
     {
         component *= radius;

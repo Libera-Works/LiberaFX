@@ -109,6 +109,21 @@
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.FixedSeed.Title}" />
+                <CheckBox x:Name="RootFixedSeedBox" Content="{DynamicResource Text.FixedSeed.Enabled}"
+                          IsChecked="{Binding RootFixedSeedEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
+                <Grid ColumnDefinitions="*,120" ColumnSpacing="6">
+                    <TextBlock Text="{DynamicResource Text.FixedSeed.Value}" VerticalAlignment="Center" />
+                    <TextBox x:Name="RootFixedSeedValueBox" Grid.Column="1"
+                             Text="{Binding RootFixedSeedValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             IsEnabled="{Binding CanEditRootFixedSeedValue}" />
+                </Grid>
+                <TextBlock Text="{DynamicResource Text.FixedSeed.Help}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
+        </Border>
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
                 <TextBox x:Name="RootRenderViewBox" Text="{Binding RootRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          IsEnabled="{Binding CanEditRootWarmup}" />

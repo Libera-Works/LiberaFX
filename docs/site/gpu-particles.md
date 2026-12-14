@@ -298,7 +298,10 @@ let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 
 GPU and CPU particles draw the same random numbers. A particle's **Seed** comes from the system's **Seed** and the order the particle was born in, so the fifth particle of a GPU Particle with Seed 1 has the same Seed as the fifth particle of a CPU Particle with Seed 1. `random(@Seed, n)` then gives the value a CPU **Random Float** node with that Seed and **Sample Index** n gives. Moving an effect from CPU to GPU keeps its random look.
 
-* Set the system Seed with the MCP edit `seed` (0 to 16777215, default 1, as a CPU Particle). The engine's per-instance seed does not change particle Seeds.
+* Set the system Seed with the MCP edit `seed` (0 to 16777215, default 1, as a CPU Particle).
+* Each instance of the effect mixes its own **instance seed** into the system Seed, on the CPU and the GPU alike, so instances vary. The same instance seed gives the same result, and CPU and GPU particles draw the same numbers for it. A placed effect's instance seed is the game's: **Seed** on the Unity Spawnable component and the Unreal Spawnable component (Blueprint **Set Seed**), `seed` on the Godot `LiberaEffectPlayer` (default 0). Set it before play. A spawned instance gets a stable seed of its own.
+* **Fixed Seed** (Effect inspector, MCP `libera_fixed_seed`): every instance uses this seed, for demos and comparisons. Off by default.
+* A CPU Random node's **Node Seed** (0 to 65535) picks the node's own sequence: two nodes that differ only in Node Seed draw different values. On the GPU, the same draw is `random(seed, sampleIndex, nodeSeed * 65536u)`.
 * `random(seed)`, `random(seed, sampleIndex)` and `random(seed, sampleIndex, stream)` take whole numbers (`uint`); a left-out input is 0. The value is between 0 and 1, never 1.
 * Emitter shapes, Point Set sampling and the particle's random value in a renderer (Render Particle **Seed**, Particle Points UV0.y) follow the same rule.
 * Values after the random number can differ by float rounding (the GPU computes in 32-bit floats, the CPU partly in 64-bit).

@@ -380,6 +380,14 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   impl_->timeScale = ratio;
   return Result::Ok;
 }
+auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired || impl_->operationActive) return Result::Busy;
+  impl_->rootSeed = seed;
+  if (impl_->cpuParticles) impl_->cpuParticles->setInstanceSeed(impl_->rootInstanceSeed());
+  return Result::Ok;
+}
+auto SpawnableHost::instanceSeed() const noexcept -> std::uint32_t { return impl_->rootInstanceSeed(); }
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   // #147: a fixed-step effect reports the engine's time and delta as real time (what the next advance continues
   // from); effect time and delta are the simulation's.

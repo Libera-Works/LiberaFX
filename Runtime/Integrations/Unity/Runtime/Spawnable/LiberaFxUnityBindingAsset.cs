@@ -86,7 +86,6 @@ namespace LiberaFx.Unity
             Array.Empty<LiberaFxUnityMaterialBinding>();
         [SerializeField] private LiberaFxUnityGpuProgramBinding[] gpuPrograms =
             Array.Empty<LiberaFxUnityGpuProgramBinding>();
-        [SerializeField] private uint rootGpuSeed = 1;
         [SerializeField] private LiberaFxUnityPointSetMeshBake[] pointSetMeshBakes =
             Array.Empty<LiberaFxUnityPointSetMeshBake>();
         [SerializeField] private LiberaFxUnityPointSetTextureBake[] pointSetTextureBakes =
@@ -95,7 +94,6 @@ namespace LiberaFx.Unity
         public LiberaFxUnityRenderAssetBinding[] RenderAssets => renderAssets;
         public LiberaFxUnityMaterialBinding[] Materials => materials;
         public LiberaFxUnityGpuProgramBinding[] GpuPrograms => gpuPrograms;
-        public uint RootGpuSeed => rootGpuSeed;
         public LiberaFxUnityPointSetMeshBake[] PointSetMeshBakes => pointSetMeshBakes;
         public LiberaFxUnityPointSetTextureBake[] PointSetTextureBakes => pointSetTextureBakes;
 

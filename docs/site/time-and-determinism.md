@@ -32,7 +32,7 @@ substep limit and drop the rest; warmup runs in 1/60 s chunks. An effect with a
 | **Replay reproduces a frame** (promised) | Starting again from zero and repeating the same steps reproduces any frame exactly. A seek in the editor works this way. |
 | **Worker threads do not change results** (promised) | Running effects on multiple worker threads gives the same results as running them one by one. |
 | **Effect time does not rewind on a loop** (promised) | When the editor timeline loops, only the displayed time goes back; the effect keeps running. See [Timeline and transport](editor-reference.md#timeline-and-transport). |
-| **Instance seeds are stable** (promised) | Each spawned instance gets a stable seed, so a replay spawns the same random values. |
+| **Instance seeds are stable** (promised) | Each instance has a seed: a spawned instance gets a stable one, a placed effect takes the game's (default 0). The same seed gives the same random values, so a replay spawns the same effects, and instances with other seeds vary. An effect's **Fixed Seed** makes every instance use one seed. See [GPU random numbers](gpu-particles.md#random). |
 | **Time does not drift** (promised) | Time is counted in exact ticks. A Delay, a timeline key or a Life Time that is a whole number of frames ends on that frame after any length of play, and ages and phase times stay exact. See [Long play](large-worlds.md#long-play). |
 | **Position does not change the result** (promised) | An effect far from the world origin gives the same CPU results as at the origin. See [Large worlds](large-worlds.md). |
 

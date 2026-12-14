@@ -113,6 +113,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -246,7 +249,8 @@ vec2 LiberaParticleCorner(vec2 corner, vec2 size, float angle, bool sprite, vec2
 // top-left origin. Engines whose textures start at the bottom use 1 - y.
 vec2 LiberaParticleSpriteUv(vec2 corner, vec4 spriteUv)
 {
-    return spriteUv.xy + vec2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5) * spriteUv.zw;
+)LFX"
+R"LFX(    return spriteUv.xy + vec2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5) * spriteUv.zw;
 }
 
 
@@ -255,8 +259,7 @@ vec3 LiberaGpuSpriteOutput3(uint row, uint slot)
     return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
-)LFX"
-R"LFX(void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a, vec4 b, vec4 c, vec4 d)
+void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a, vec4 b, vec4 c, vec4 d)
 {
     _Instances[i * 4u]=r0;
     _Instances[i * 4u + 1u]=r1;

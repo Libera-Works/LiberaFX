@@ -71,6 +71,8 @@ public:
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next advance on.
     void setQualityTier(int tier) noexcept;
+    // #213: the root instance's seed (EmitterSeed of the root's programs): SpawnableHost::instanceSeed().
+    void setRootSeed(std::uint32_t seed) noexcept;
     // #135 (LiberaFxGodotGpuVisibility.cpp): skip the Render Graph and instance writes of emitters whose bounds are
     // outside the camera frustum (false = always build); per-draw state and totals for debuggers and tests.
     void setSkipUnseenDraws(bool skip) noexcept;

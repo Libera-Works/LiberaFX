@@ -151,8 +151,8 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     out.dynamicSpawnRate = program.dynamicSpawnRate;
     out.spawnRateNode = program.spawnRateSource;
     out.spawnRateComponent = program.spawnRateComponent;
-    out.seed = word(program.nodeId.data()) ^ word(program.nodeId.data() + 4) ^ word(program.nodeId.data() + 8) ^
-        word(program.nodeId.data() + 12);
+    // #213: the instance seed (EmitterSeed) arrives with the scope: the root's from the host, a spawn's in its event.
+    out.seed = 0;
     for (auto stage = 0u; stage < 2u; ++stage)
     {
         out.kernels[stage].id = String::utf8(program.kernels[stage].id.c_str());

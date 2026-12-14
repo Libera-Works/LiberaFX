@@ -4,7 +4,7 @@
   "displayNameKey": "QuaternionRandom.Node.RandomFloat", "descriptionKey": "QuaternionRandom.Help.RandomFloat",
   "group": "Random", "groupNameKey": "QuaternionRandom.Group.Random", "portType": "Float", "portCategory": "Parameter",
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
-  "inputPorts": [{ "id": "seed", "name": "Seed (uint32)" }, { "id": "sampleIndex", "name": "Sample Index (uint32)" }, { "id": "min", "name": "Min" }, { "id": "max", "name": "Max" }],
+  "inputPorts": [{ "id": "seed", "name": "Seed (uint32)" }, { "id": "sampleIndex", "name": "Sample Index (uint32)" }, { "id": "min", "name": "Min" }, { "id": "max", "name": "Max" }, { "id": "nodeSeed", "name": "Node Seed (0..65535)" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],
-  "parameters": [{ "id": "seed", "name": "Seed (uint32)", "displayNameKey": "QuaternionRandom.Seed", "type": "float", "defaultValue": 0 }, { "id": "sampleIndex", "name": "Sample Index (uint32)", "displayNameKey": "QuaternionRandom.SampleIndex", "type": "float", "defaultValue": 0 }, { "id": "min", "name": "Min", "displayNameKey": "QuaternionRandom.Min", "type": "float", "defaultValue": 0 }, { "id": "max", "name": "Max", "displayNameKey": "QuaternionRandom.Max", "type": "float", "defaultValue": 1 }]
+  "parameters": [{ "id": "seed", "name": "Seed (uint32)", "displayNameKey": "QuaternionRandom.Seed", "type": "float", "defaultValue": 0 }, { "id": "sampleIndex", "name": "Sample Index (uint32)", "displayNameKey": "QuaternionRandom.SampleIndex", "type": "float", "defaultValue": 0 }, { "id": "min", "name": "Min", "displayNameKey": "QuaternionRandom.Min", "type": "float", "defaultValue": 0 }, { "id": "max", "name": "Max", "displayNameKey": "QuaternionRandom.Max", "type": "float", "defaultValue": 1 }, { "id": "nodeSeed", "name": "Node Seed (0..65535)", "displayNameKey": "QuaternionRandom.NodeSeed", "type": "float", "defaultValue": 0 }]
 }

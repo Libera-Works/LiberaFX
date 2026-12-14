@@ -153,6 +153,12 @@ public:
     // advance receives monotonic unscaled elapsed time and unscaled frame delta.
     // Changing the ratio affects only future intervals, never elapsed history.
     Result setTimeScale(double ratio);
+    // #213 (docs/design/shared-random.md): the root instance's seed, set by the game (default 0). With the effect's
+    // Fixed Seed it changes nothing. Set it before the first advance: particles already born keep their Seeds.
+    Result setSeed(std::uint32_t seed);
+    // The root instance's seed in use: the Fixed Seed, else the game's. Spawned instances publish theirs in their
+    // Spawn event's seed.
+    std::uint32_t instanceSeed() const noexcept;
     EffectTimeSnapshot timeSnapshot() const noexcept;
     FixedStepInfo fixedStepInfo() const noexcept;
     Result dispatchSignal(const std::uint8_t nodeId[16]);

@@ -269,6 +269,9 @@ public:
     bool supportsPoolReuse() const noexcept;
     bool usesDescriptor(const CustomNodeDescriptor &) const noexcept;
     Result resetForPoolReuse() noexcept;
+    // #213: this instance's seed (docs/design/shared-random.md): every system's Seed becomes
+    // instanceSystemSeed(its Seed setting, seed). A new world has instance seed 0. Set it before particles are born.
+    void setInstanceSeed(std::uint32_t seed) noexcept;
 private:
     struct Impl;
     explicit CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept;

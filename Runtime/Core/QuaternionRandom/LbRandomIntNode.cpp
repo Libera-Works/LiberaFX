@@ -4,13 +4,13 @@ namespace liberafx::quaternion_random_node_detail
 {
 auto randomInt(CustomNodeInvocation& call) noexcept -> Result
 {
-    auto status = validate(call, {1, 1, 1, 1}, 1);
+    auto status = validate(call, {1, 1, 1, 1, 1}, 1);
     if (status != Result::Ok)
     {
         return status;
     }
-    auto seed = std::uint32_t{}, sampleIndex = std::uint32_t{};
-    if (!randomInputs(call, seed, sampleIndex))
+    auto seed = std::uint32_t{}, sampleIndex = std::uint32_t{}, streamBase = std::uint32_t{};
+    if (!randomInputs(call, 4, seed, sampleIndex, streamBase))
     {
         return Result::InvalidArgument;
     }
@@ -21,6 +21,6 @@ auto randomInt(CustomNodeInvocation& call) noexcept -> Result
         return Result::InvalidArgument;
     }
     return output(call, std::array<double, 1>{static_cast<double>(math::randomInteger(
-        seed, sampleIndex, static_cast<std::int32_t>(low), static_cast<std::int32_t>(high)))});
+        seed, sampleIndex, static_cast<std::int32_t>(low), static_cast<std::int32_t>(high), streamBase))});
 }
 }

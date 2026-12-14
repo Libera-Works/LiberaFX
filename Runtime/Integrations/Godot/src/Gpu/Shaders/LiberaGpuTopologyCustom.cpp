@@ -126,6 +126,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -235,15 +238,15 @@ float LiberaGpuEase(float t, float type)
     float pi = 3.14159265;
     float c1 = 1.70158;
     float c2 = c1 * 1.525;
-    float c3 = c1 + 1.0;
+)LFX"
+R"LFX(    float c3 = c1 + 1.0;
     float c4 = (2.0 * pi) / 3.0;
     float c5 = (2.0 * pi) / 4.5;
     if (k == 1) return 1.0 - cos((x * pi) * 0.5);
     if (k == 2) return sin((x * pi) * 0.5);
     if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
     if (k == 4) return x * x;
-)LFX"
-R"LFX(    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
+    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
     if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
     if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
@@ -443,10 +446,10 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 a1 = c1 / m1;
     vec3 a2 = c2 / m2;
     float shear = 1.0 / 4096.0;
-    if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
-        abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
 )LFX"
-R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+R"LFX(    if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
+        abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
+    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -704,11 +707,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
 // 4 Tile (World) (#149): like Tile; the caller adds the strip's U origin (the length
 // already trimmed off its first point, wrapped into [0, repeat length)) to d.
-// uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
+)LFX"
+R"LFX(// uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
 // head U, tail U) where head and tail are world lengths (Length) or fractions of
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
-)LFX"
-R"LFX(// and stretches the body between them; a head and tail longer than the strip
+// and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
@@ -1056,6 +1059,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -1165,15 +1171,15 @@ float LiberaGpuEase(float t, float type)
     float pi = 3.14159265;
     float c1 = 1.70158;
     float c2 = c1 * 1.525;
-    float c3 = c1 + 1.0;
+)LFX"
+R"LFX(    float c3 = c1 + 1.0;
     float c4 = (2.0 * pi) / 3.0;
     float c5 = (2.0 * pi) / 4.5;
     if (k == 1) return 1.0 - cos((x * pi) * 0.5);
     if (k == 2) return sin((x * pi) * 0.5);
     if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
     if (k == 4) return x * x;
-)LFX"
-R"LFX(    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
+    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
     if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
     if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
@@ -1373,10 +1379,10 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 a1 = c1 / m1;
     vec3 a2 = c2 / m2;
     float shear = 1.0 / 4096.0;
-    if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
-        abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
 )LFX"
-R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+R"LFX(    if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
+        abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
+    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -1634,11 +1640,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
 // 4 Tile (World) (#149): like Tile; the caller adds the strip's U origin (the length
 // already trimmed off its first point, wrapped into [0, repeat length)) to d.
-// uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
+)LFX"
+R"LFX(// uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
 // head U, tail U) where head and tail are world lengths (Length) or fractions of
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
-)LFX"
-R"LFX(// and stretches the body between them; a head and tail longer than the strip
+// and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
@@ -1986,6 +1992,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -2095,15 +2104,15 @@ float LiberaGpuEase(float t, float type)
     float pi = 3.14159265;
     float c1 = 1.70158;
     float c2 = c1 * 1.525;
-    float c3 = c1 + 1.0;
+)LFX"
+R"LFX(    float c3 = c1 + 1.0;
     float c4 = (2.0 * pi) / 3.0;
     float c5 = (2.0 * pi) / 4.5;
     if (k == 1) return 1.0 - cos((x * pi) * 0.5);
     if (k == 2) return sin((x * pi) * 0.5);
     if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
     if (k == 4) return x * x;
-)LFX"
-R"LFX(    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
+    if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
     if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
     if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
@@ -2303,10 +2312,10 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 a1 = c1 / m1;
     vec3 a2 = c2 / m2;
     float shear = 1.0 / 4096.0;
-    if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
-        abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
 )LFX"
-R"LFX(    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
+R"LFX(    if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
+        abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
+    float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
         a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
@@ -2564,11 +2573,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
 // mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
 // 4 Tile (World) (#149): like Tile; the caller adds the strip's U origin (the length
 // already trimmed off its first point, wrapped into [0, repeat length)) to d.
-// uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
+)LFX"
+R"LFX(// uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
 // head U, tail U) where head and tail are world lengths (Length) or fractions of
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
-)LFX"
-R"LFX(// and stretches the body between them; a head and tail longer than the strip
+// and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {

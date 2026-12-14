@@ -2224,9 +2224,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 <span id="node-randomfloat"></span>
 #### Random Float
 
-`RandomFloat` — Stateless Seed/SampleIndex sampling between Min and Max; reversed bounds swap. Both identifiers must be integers 0..4294967295, carried on Float pins. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
+`RandomFloat` — Stateless Seed/SampleIndex sampling between Min and Max; reversed bounds swap. Both identifiers must be integers 0..4294967295, carried on Float pins. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
-- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
+- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -2234,25 +2234,27 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Min `min` (`float`): `0`
   - Max `max` (`float`): `1`
+  - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
 <span id="node-randominsphere"></span>
 #### Random In Sphere
 
-`RandomInSphere` — Stateless point in the unit ball with volume-weighted cube-root radius. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
+`RandomInSphere` — Stateless point in the unit ball with volume-weighted cube-root radius. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
-- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
+- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Point `value`: `FloatX3`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
+  - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
 <span id="node-randomint"></span>
 #### Random Integer (Float)
 
-`RandomInt` — Integer-valued Float in inclusive Min..Max; reversed bounds swap. Bounds must be signed 32-bit integers. Rejection removes modulo mapping bias. Use Float To Int32 explicitly. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
+`RandomInt` — Integer-valued Float in inclusive Min..Max; reversed bounds swap. Bounds must be signed 32-bit integers. Rejection removes modulo mapping bias. Use Float To Int32 explicitly. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
-- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
+- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Integer (Float) `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -2260,25 +2262,27 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Min (inclusive integer) `min` (`float`): `0`
   - Max (inclusive integer) `max` (`float`): `10`
+  - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
 <span id="node-randomunitsphere"></span>
 #### Random Unit Sphere
 
-`RandomUnitSphere` — Stateless direction on the unit sphere, using equal-area Z/azimuth sampling. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
+`RandomUnitSphere` — Stateless direction on the unit sphere, using equal-area Z/azimuth sampling. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
-- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
+- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Unit Direction `value`: `FloatX3`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
+  - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
 <span id="node-randomvector3"></span>
 #### Random Vector3
 
-`RandomVector3` — Stateless XYZ box sampling with distinct component streams. Reversed Min/Max components swap independently. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
+`RandomVector3` — Stateless XYZ box sampling with distinct component streams. Reversed Min/Max components swap independently. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
-- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
+- **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Vector `value`: `FloatX3`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
@@ -2286,6 +2290,7 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
   - Min XYZ `min` (`vector3`): `[0, 0, 0]`
   - Max XYZ `max` (`vector3`): `[1, 1, 1]`
+  - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
 <span id="family-0"></span>
 ### Curve nodes

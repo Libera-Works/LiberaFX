@@ -428,6 +428,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         impl->rebuildGpuData();
         out.reset(new CpuParticleWorld(std::move(impl)));
+        out->setInstanceSeed(0); // #213: instance seed 0 until the host sets this instance's
         return Result::Ok;
     }
     catch (const std::bad_alloc&)
@@ -1307,6 +1308,11 @@ std::size_t CpuParticleWorld::reservedCapacity() const noexcept
     for (const auto& system : impl_->systems) { total += system->capacity; }
     return total;
 }
+void CpuParticleWorld::setInstanceSeed(std::uint32_t seed) noexcept
+{
+    for (auto& system : impl_->systems) system->seed = math::instanceSystemSeed(system->authoredSeed, seed);
+}
+
 Result CpuParticleWorld::resetForPoolReuse() noexcept
 {
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;

@@ -309,7 +309,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
-            kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies)) != 0)
+            kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -461,6 +461,14 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         {
             if (!readDependencies(reader, package.dependencies))
                 return Result::InvalidBinary;
+        }
+        // #213: the Fixed Seed, present only with its header flag.
+        if (headerFlags & kLbPackageHeaderFixedSeed)
+        {
+            auto seed = std::uint32_t{};
+            if (!reader.readU32(seed))
+                return Result::InvalidBinary;
+            package.fixedSeed = seed;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

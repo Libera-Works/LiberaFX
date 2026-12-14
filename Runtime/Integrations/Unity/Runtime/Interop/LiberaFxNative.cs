@@ -185,6 +185,9 @@ namespace LiberaFx.Unity
                     return result;
                 }
                 public NativeResult SetTimeScale(double ratio) => Native.libera_spawnable_host_set_time_scale(Alive, ratio);
+                // #213: the root instance's seed (set before the first advance) and the seed in use (the Fixed Seed wins).
+                public NativeResult SetSeed(uint seed) => Native.libera_spawnable_host_set_seed(Alive, seed);
+                public NativeResult InstanceSeed(out uint seed) => Native.libera_spawnable_host_instance_seed(Alive, out seed);
 
                 // #103 Engine Mesh Point Sets: the mesh identities the package's Point Sets need.
                 public NativeResult GetPointSetMeshIdentities(out string[] identities) => ReadIdentities(false, out identities);

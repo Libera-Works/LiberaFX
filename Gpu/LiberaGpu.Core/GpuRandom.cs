@@ -21,6 +21,21 @@ public static class GpuRandom
     public static float Unit(uint seed, uint sampleIndex, uint stream = 0) =>
         (Word(seed, sampleIndex, stream) >> 8) * (1f / 16777216f);
 
+    /// <summary>A Random node's Node Seed (0..65535) picks its own sequence: its draws use stream nodeSeed × 65536 + lane,
+    /// so the GPU writes the same draw as random(seed, sample, nodeSeed * 65536u + lane).</summary>
+    public const uint NodeSeedMax = 0xffffu;
+    public static uint NodeSeedStream(uint nodeSeed) => nodeSeed << 16;
+
+    /// <summary>The stream an instance's system Seed is drawn from.</summary>
+    public const uint InstanceSeedStream = 0x494e5354u;
+
+    /// <summary>An instance's system Seed: the authored Seed mixed with the instance seed (Fixed Seed, the game's, or
+    /// the spawn's).</summary>
+    public static uint InstanceSystemSeed(uint systemSeed, uint instanceSeed) => Word(systemSeed, instanceSeed, InstanceSeedStream);
+
+    /// <summary>A spawned instance's seed from the generator pool's 64-bit spawn seed.</summary>
+    public static uint InstanceSeedOf(ulong spawnSeed) => (uint)spawnSeed ^ (uint)(spawnSeed >> 32);
+
     /// <summary>A particle's 24-bit Seed from the system Seed and its id (1-based order of birth).</summary>
     public static uint ParticleSeed(uint systemSeed, ulong id) =>
         Word(systemSeed ^ (uint)(id >> 32), (uint)id, ParticleSeedStream) >> 8;

@@ -55,6 +55,7 @@ public static class ProjectDocumentReader
             WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
             FixedStepRate = document.FixedStepRate,
             FixedStepMaxSteps = document.FixedStepMaxSteps,
+            FixedSeed = document.FixedSeed,
             PreviewRange = document.PreviewRange,
             PreviewMotion = PreviewMotion.Normalize(document.PreviewMotion),
             ResourceIdentities = document.ResourceIdentities,

@@ -92,6 +92,9 @@ A Random node whose **Seed is connected** is used exactly as wired: nothing is f
 
 GPU particles work the same way: their shapes and Render Particle **Seed** come from each particle's own Seed. GPU programs have no Random nodes to wire.
 
+<a id="node-seed"></a>
+**Node Seed** (whole number 0 to 65535, default 0, also an input pin) picks the node's own sequence. Two Random nodes that differ only in Node Seed give different values, and the same Node Seed gives the same values again. It does not replace Seed: an unconnected Seed is still the particle's Seed, so the particle's and the instance's seeds still apply (see [GPU random numbers](gpu-particles.md#random)). On the GPU, the same draw is `random(seed, sampleIndex, nodeSeed * 65536u)`. Use the effect's **Fixed Seed** when every instance should look the same.
+
 | Node | Other inputs/defaults | Output |
 |---|---|---|
 | Random Float | Min = 0, Max = 1 | Float range sample |

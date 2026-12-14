@@ -16,6 +16,8 @@ public sealed record GraphSnapshot(
     // #147 fixed-step simulation (root only): 0 = one step per frame, else 30/60/120 Hz (FixedStepSettings).
     public int FixedStepRate { get; init; }
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
+    // #213 the effect's Fixed Seed (root only): every instance uses this instance seed; null = each instance its own.
+    public uint? FixedSeed { get; init; }
     // #178 the preview time range the user set (root only); null = Auto (play until the effect ends).
     public PreviewTimeRange? PreviewRange { get; init; }
     // #179 the preview motion (root only, saved in the .lfxproj); null = Stationary.
@@ -44,6 +46,7 @@ public sealed record GraphSnapshot(
         left.WarmupFps == right.WarmupFps &&
         left.FixedStepRate == right.FixedStepRate &&
         left.FixedStepMaxSteps == right.FixedStepMaxSteps &&
+        left.FixedSeed == right.FixedSeed &&
         left.PreviewRange == right.PreviewRange &&
         left.PreviewMotion == right.PreviewMotion &&
         RenderViews.Effective(left.RenderView) == RenderViews.Effective(right.RenderView) &&
@@ -82,6 +85,7 @@ public sealed record GraphSnapshot(
             left.WarmupFps != right.WarmupFps ||
             left.FixedStepRate != right.FixedStepRate ||
             left.FixedStepMaxSteps != right.FixedStepMaxSteps ||
+            left.FixedSeed != right.FixedSeed ||
             left.PreviewRange != right.PreviewRange ||
             left.PreviewMotion != right.PreviewMotion ||
             RenderViews.Effective(left.RenderView) != RenderViews.Effective(right.RenderView) ||

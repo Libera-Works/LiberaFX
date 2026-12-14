@@ -4,16 +4,16 @@ namespace liberafx::quaternion_random_node_detail
 {
 auto randomInSphere(CustomNodeInvocation& call) noexcept -> Result
 {
-    auto status = validate(call, {1, 1}, 3);
+    auto status = validate(call, {1, 1, 1}, 3);
     if (status != Result::Ok)
     {
         return status;
     }
-    auto seed = std::uint32_t{}, sampleIndex = std::uint32_t{};
-    if (!randomInputs(call, seed, sampleIndex))
+    auto seed = std::uint32_t{}, sampleIndex = std::uint32_t{}, streamBase = std::uint32_t{};
+    if (!randomInputs(call, 2, seed, sampleIndex, streamBase))
     {
         return Result::InvalidArgument;
     }
-    return output(call, math::randomSpherePoint(seed, sampleIndex));
+    return output(call, math::randomSpherePoint(seed, sampleIndex, streamBase));
 }
 }

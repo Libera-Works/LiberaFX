@@ -301,6 +301,22 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(FixedStepMaxSteps));
     }
 
+    /// <summary>#213: the effect's Fixed Seed (root only); null = each instance its own seed.</summary>
+    public uint? FixedSeed
+    {
+        get => _rootSnapshot.FixedSeed;
+        set => SetRootFixedSeed(value);
+    }
+
+    public void SetRootFixedSeed(uint? seed)
+    {
+        var before = CreateSnapshot();
+        if (before.FixedSeed == seed) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { FixedSeed = seed },
+            LocalizationService.Shared.Get("Messages.History.FixedSeed")));
+        OnPropertyChanged(nameof(FixedSeed));
+    }
+
     /// <summary>#178: the preview time range the user set (seconds); null = Auto, play until the effect ends.</summary>
     public PreviewTimeRange? PreviewRange
     {

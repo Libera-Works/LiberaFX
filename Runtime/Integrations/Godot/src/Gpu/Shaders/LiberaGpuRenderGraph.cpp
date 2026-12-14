@@ -116,6 +116,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -233,13 +236,13 @@ float LiberaGpuEase(float t, float type)
     if (k == 3) return -(cos(pi * x) - 1.0) * 0.5;
     if (k == 4) return x * x;
     if (k == 5) return 1.0 - (1.0 - x) * (1.0 - x);
-    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
+)LFX"
+R"LFX(    if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
     if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
     if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
     if (k == 10) return x * x * x * x;
-)LFX"
-R"LFX(    if (k == 11) return 1.0 - pow(1.0 - x, 4.0);
+    if (k == 11) return 1.0 - pow(1.0 - x, 4.0);
     if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 4.0) * 0.5;
     if (k == 13) return x * x * x * x * x;
     if (k == 14) return 1.0 - pow(1.0 - x, 5.0);
@@ -436,7 +439,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     if (abs((a0.x * a1.x + a0.y * a1.y) + a0.z * a1.z) > shear || abs((a0.x * a2.x + a0.y * a2.y) + a0.z * a2.z) > shear ||
         abs((a1.x * a2.x + a1.y * a2.y) + a1.z * a2.z) > shear) return failure;
     float determinant = (a0.x * (a1.y * a2.z - a2.y * a1.z) - a1.x * (a0.y * a2.z - a2.y * a0.z)) +
-        a2.x * (a0.y * a1.z - a1.y * a0.z);
+)LFX"
+R"LFX(        a2.x * (a0.y * a1.z - a1.y * a0.z);
     if (abs(abs(determinant) - 1.0) > 4.0 * shear) return failure;
     if (determinant < 0.0)
     {
@@ -445,8 +449,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     }
     float sinPitch = clamp(a0.z, -1.0, 1.0);
     float cosPitch = sqrt(a0.x * a0.x + a0.y * a0.y);
-)LFX"
-R"LFX(    vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(atan(-a1.x, a1.y)));
+    vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(atan(-a1.x, a1.y)));
     if (cosPitch > shear)
         rotation = vec3(LiberaGpuWrapDegrees(atan(-a1.z, a2.z)), atan(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(atan(a0.y, a0.x)));
@@ -711,14 +714,14 @@ void RenderMain(uvec3 id)
     if (p.seedAlive.y == 0u)
     {
         // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
-        // sees size 0 there and places nothing. Live rows are unchanged.
+)LFX"
+R"LFX(        // sees size 0 there and places nothing. Live rows are unchanged.
         uint deadBase = i * pc.OutputStride;
         for (uint k = 0u; k < pc.OutputStride; ++k) _Outputs[deadBase + k]=0.0;
         return;
     }
     uint registerBase = i * LiberaGpuRegisterCount();
-)LFX"
-R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 4u];
         uvec4 second = _Instructions[5u + n * 4u];

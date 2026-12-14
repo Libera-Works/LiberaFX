@@ -2224,9 +2224,9 @@ title: 標準ノード図鑑
 <span id="node-randomfloat"></span>
 #### 浮動小数点乱数
 
-`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
+`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
-- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -2234,25 +2234,27 @@ title: 標準ノード図鑑
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - 最小値 `min` (`float`): `0`
   - 最大値 `max` (`float`): `1`
+  - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
 
 <span id="node-randominsphere"></span>
 #### 単位球内の乱数
 
-`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
+`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
-- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Point `value`: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+  - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
 
 <span id="node-randomint"></span>
 #### 整数乱数（Float）
 
-`RandomInt` — 両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
+`RandomInt` — 両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
-- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Integer (Float) `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -2260,25 +2262,27 @@ title: 標準ノード図鑑
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - 最小値（端を含む整数） `min` (`float`): `0`
   - 最大値（端を含む整数） `max` (`float`): `10`
+  - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
 
 <span id="node-randomunitsphere"></span>
 #### 単位球面上の乱数
 
-`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
+`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
-- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
+  - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
 
 <span id="node-randomvector3"></span>
 #### 3D ベクトル乱数
 
-`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
+`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
-- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
+- **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Vector `value`: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
@@ -2286,6 +2290,7 @@ title: 標準ノード図鑑
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - 最小 XYZ `min` (`vector3`): `[0, 0, 0]`
   - 最大 XYZ `max` (`vector3`): `[1, 1, 1]`
+  - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
 
 <span id="family-0"></span>
 ### カーブノード

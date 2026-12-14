@@ -494,6 +494,8 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         state.instances.pop_back();
         return result;
       }
+      // #213: this instance's seed, before its first particle is born.
+      instance->cpuParticles->setInstanceSeed(spawnInstanceSeed(event.seed));
     }
     if (!state.curveOverrides.views.empty()) {
       auto *views = &state.curveOverrides.views;
@@ -603,8 +605,10 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     if (!findScope(instance->ownerTag, ownerState, owner)) {
       return Result::InvalidHandle;
     }
+    // #213: the published seed is the instance seed (32 bits), as this instance's CPU systems use it; the engine
+    // gives it to the instance's GPU programs (EmitterSeed).
     return appendEvent(SpawnableHostEventKind::Spawn, event.containerId,
-                       event.instanceId, event.startTime, event.seed, nullptr,
+                       event.instanceId, event.startTime, spawnInstanceSeed(event.seed), nullptr,
                        owner ? owner->id : 0);
   }
   if (event.kind == GeneratorEventKind::Destroy) {

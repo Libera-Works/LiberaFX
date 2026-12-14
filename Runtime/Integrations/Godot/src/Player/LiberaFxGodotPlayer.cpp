@@ -23,6 +23,23 @@ int LiberaEffectPlayer::set_time_scale(double ratio)
     return code(Result::Ok);
 }
 
+int LiberaEffectPlayer::set_seed(std::int64_t seed)
+{
+    if (!Thread::is_main_thread() || seed < 0 || seed > 0xffffffffll) return code(Result::InvalidArgument);
+    if (playback_ && playback_->packageHost) {
+        const auto result = playback_->packageHost->setSeed(static_cast<std::uint32_t>(seed));
+        if (result != Result::Ok) return code(result);
+        if (playback_->gpu) playback_->gpu->setRootSeed(playback_->packageHost->instanceSeed());
+    }
+    seed_ = static_cast<std::uint32_t>(seed);
+    return code(Result::Ok);
+}
+
+std::int64_t LiberaEffectPlayer::get_instance_seed() const
+{
+    return playback_ && playback_->packageHost ? playback_->packageHost->instanceSeed() : seed_;
+}
+
 Dictionary LiberaEffectPlayer::get_effect_time() const
 {
     auto result = Dictionary{};
@@ -138,6 +155,8 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
+    if (result == Result::Ok) result = candidate->packageHost->setSeed(seed_); // #213: before the first advance
+    if (result == Result::Ok && candidate->gpu) candidate->gpu->setRootSeed(candidate->packageHost->instanceSeed());
     if (result == Result::Ok && hasEffectOrigin_) {
         // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
         const auto placed = candidate->packageHost->setOrigin(effectOrigin_);

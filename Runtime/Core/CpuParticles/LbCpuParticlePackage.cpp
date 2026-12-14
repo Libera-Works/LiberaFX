@@ -346,7 +346,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         auto system = std::make_unique<System>();
         if (!reader.id(system->id) || !nonzero(system->id) ||
             !reader.u32(system->capacity) || !system->capacity || system->capacity > 1000000 ||
-            !reader.u32(system->seed) || !reader.u32(system->queueCapacity) ||
+            !reader.u32(system->authoredSeed) || !reader.u32(system->queueCapacity) ||
             !system->queueCapacity || system->queueCapacity > 1000000 ||
             !reader.number(system->rate) || system->rate < 0 ||
             !reader.u32(system->burst) || system->burst > system->capacity ||

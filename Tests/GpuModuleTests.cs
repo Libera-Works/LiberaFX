@@ -80,14 +80,18 @@ internal static class GpuModuleTests
         // The CPU row on the native runtime: 16 particles that rise, are pulled toward (0, 2, −1) and slowed to 2.5 m/s.
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
-        try
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var key = graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id.ToByteArray(true);
+        // Plays the package for 1 s with the game's seed (null = not set) and returns the instance seed in use and the
+        // CPU row's (id, Life) and positions.
+        (uint Seed, List<(ulong Id, double Life)> Lives, List<Vector3> Positions) Play(SpawnableGroupPackage played, uint? seed)
         {
-            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            var bytes = SpawnableGroupPackageBinary.Serialize(played);
             Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             try
             {
-                var key = graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id.ToByteArray(true);
+                if (seed is { } value) Check(Export<SetSeed>("libera_spawnable_host_set_seed")(host, value));
+                Check(Export<InstanceSeed>("libera_spawnable_host_instance_seed")(host, out var used));
                 var positions = new List<Vector3>();
                 for (var frame = 0; frame <= 60; ++frame)
                     Check(Export<Advance>("libera_spawnable_host_advance")(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
@@ -102,20 +106,47 @@ internal static class GpuModuleTests
                     Check(Export<Timing>("libera_spawnable_host_scoped_cpu_particle_timing")(host, new byte[16], 0, key, index, out _, out var life));
                     lives.Add(((ulong)Marshal.ReadInt64(memory), life));
                 }
-                // #213: the CPU row's random Life is the shared rule's value, the one the GPU row's particle of the same
-                // birth order draws (GpuRandom is the C# twin of the GPU interpreter).
-                foreach (var (id, life) in lives)
-                {
-                    var unit = GpuRandom.Unit(GpuRandom.ParticleSeed(1, id), 1000);
-                    var expected = 2.0 * (1 - unit) + 3.0 * unit;
-                    Require(Math.Abs(life - expected) < 1e-6, $"CPU particle {id}: Life {life} is the shared random value {expected}.");
-                }
-                Require(lives.Select(item => item.Life).Distinct().Count() == lives.Count, "The random Lives differ per particle.");
-                Require(positions.All(position => position.Y > .5f && position.Y < 3f && MathF.Abs(position.Z + 1) < 1e-4f),
-                    "The CPU row rises toward the attracting point and stays at z = −1: " + string.Join(" ", positions.Select(p => $"({p.X:F2},{p.Y:F2})")));
-                Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}");
+                return (used, lives, positions);
             }
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+        }
+        // #213: the CPU row's random Life is the shared rule's value for the instance seed in use, the one the GPU row's
+        // particle of the same birth order draws (GpuRandom is the C# twin of the GPU interpreter).
+        void RequireSharedLives(uint instanceSeed, List<(ulong Id, double Life)> lives)
+        {
+            foreach (var (id, life) in lives)
+            {
+                var unit = GpuRandom.Unit(GpuRandom.ParticleSeed(GpuRandom.InstanceSystemSeed(1, instanceSeed), id), 1000);
+                var expected = 2.0 * (1 - unit) + 3.0 * unit;
+                Require(Math.Abs(life - expected) < 1e-6, $"CPU particle {id} (instance seed {instanceSeed}): Life {life} is the shared random value {expected}.");
+            }
+            Require(lives.Select(item => item.Life).Distinct().Count() == lives.Count, "The random Lives differ per particle.");
+        }
+        try
+        {
+            var unset = Play(package, null);
+            Require(unset.Seed == 0, $"An unset instance seed is 0 ({unset.Seed}).");
+            RequireSharedLives(0, unset.Lives);
+            var positions = unset.Positions;
+            Require(positions.All(position => position.Y > .5f && position.Y < 3f && MathF.Abs(position.Z + 1) < 1e-4f),
+                "The CPU row rises toward the attracting point and stays at z = −1: " + string.Join(" ", positions.Select(p => $"({p.X:F2},{p.Y:F2})")));
+            // The game's seed: another seed, other values; the same seed, the same values.
+            var five = Play(package, 5);
+            var again = Play(package, 5);
+            Require(five.Seed == 5, "The game's seed is the instance seed.");
+            RequireSharedLives(5, five.Lives);
+            Require(!five.Lives.SequenceEqual(unset.Lives), "Another instance seed draws other values.");
+            Require(five.Lives.SequenceEqual(again.Lives) && five.Positions.SequenceEqual(again.Positions), "The same instance seed repeats.");
+            // The effect's Fixed Seed wins over the game's.
+            var fixedSeed = Play(package with { FixedSeed = 9 }, 5);
+            Require(fixedSeed.Seed == 9, $"The Fixed Seed is the instance seed ({fixedSeed.Seed}).");
+            RequireSharedLives(9, fixedSeed.Lives);
+            Require(graph.FixedSeed is null && !GraphSnapshot.ContentEquals(graph, graph with { FixedSeed = 9 }) &&
+                SpawnableGroupPackage.Compile(graph with { FixedSeed = 9 }).FixedSeed == 9, "The Fixed Seed is off by default, document content, and compiled into the package.");
+            Require(SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package with { FixedSeed = 9 })).FixedSeed == 9 &&
+                SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(package)).FixedSeed is null,
+                "The Fixed Seed round-trips through the package.");
+            Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}; instance seeds 0, 5, Fixed 9 checked");
         }
         finally { Marshal.FreeHGlobal(memory); }
         Console.WriteLine("PASS GPU standard modules (snippets, sample, CPU row)");
@@ -147,5 +178,7 @@ internal static class GpuModuleTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSeed(ulong host, uint seed);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int InstanceSeed(ulong host, out uint seed);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Timing(ulong host, byte[] container, ulong instance, byte[] id, uint index, out double age, out double life);
 }

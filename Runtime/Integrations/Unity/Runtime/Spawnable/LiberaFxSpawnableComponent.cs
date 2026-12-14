@@ -19,6 +19,9 @@ namespace LiberaFx.Unity
         [SerializeField] private LiberaFxUnityBindingAsset engineBindings;
         [SerializeField] private bool playOnEnable = true;
         [SerializeField, Min(0)] private float playRate = 1;
+        // #213: this placed effect's instance seed: the same seed plays the same random values (CPU and GPU alike);
+        // the effect's Fixed Seed, when it has one, wins.
+        [SerializeField] private uint seed;
         [SerializeField, Tooltip("#204: where the effect's X, Y and Z point in this scene and how many units a metre is. Unity's default comes from Assets/Engines/unity.json; change it for a game with its own space. Applies from the next Play.")]
         private CoordinateBasis coordinateBasis = CoordinateBasis.Unity;
         /// <summary>#204: this game's coordinate basis (Unity's default: CoordinateBasis.Unity). Applies from the next
@@ -174,6 +177,21 @@ namespace LiberaFx.Unity
                 playRate = (float)value;
             }
         }
+        /// <summary>#213: this placed effect's instance seed (default 0). Set it before Play: particles already born
+        /// keep their Seeds. The effect's Fixed Seed, when it has one, wins (see <see cref="InstanceSeed"/>).</summary>
+        public uint Seed
+        {
+            get => seed;
+            set
+            {
+                UnityInstanceSession.RequireMainThread();
+                if (host != null && host.SetSeed(value) != NativeResult.Ok)
+                    throw new InvalidOperationException("The effect seed could not be changed.");
+                seed = value;
+            }
+        }
+        /// <summary>#213: the instance seed in use: the effect's Fixed Seed, else <see cref="Seed"/>.</summary>
+        public uint InstanceSeed => host != null && host.InstanceSeed(out var used) == NativeResult.Ok ? used : seed;
         public string LastError { get; private set; }
         public int ActiveRenderScopeCount => (rootRenderScope == null ? 0 : 1) + instanceScopes.Count;
 
@@ -628,6 +646,8 @@ namespace LiberaFx.Unity
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
+                NativeInstance.Check(candidate.SetSeed(seed)); // #213: before the first advance
+                NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
                 // #162: the shared world converts Fields with its effects' basis from the start, not after the first tick.
                 if (useSharedSimulation && Application.isPlaying) LiberaFxSharedSimulation.Adopt(coordinateBasis);
                 if (effectOriginOverride is { } origin)
@@ -657,7 +677,7 @@ namespace LiberaFx.Unity
                 templateDefinitions.Clear();
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
-                    true, null, 0, 0, plan.bindings.RootGpuSeed, suppressPreviewDebugDraw,
+                    true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
                     renderStatistics, coordinateBasis);
 
                 var current = host;

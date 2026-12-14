@@ -200,7 +200,7 @@ namespace LiberaFx.Unity
                     gpuObject.transform.SetParent(scope.scopeObject.transform, false);
                     var runtime = gpuObject.AddComponent<LiberaGpuParticleRuntime>();
                     runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(),
-                        SeedForProgram(seed, gpu.nodeId), gpu.spawnRate, gpu.sizeScale);
+                        unchecked((uint)seed), gpu.spawnRate, gpu.sizeScale);
                     if (gpu.model != null) runtime.ConfigureModel(gpu.model);
                     else if (gpu.proceduralModel != null)
                         runtime.ConfigureProceduralModel(gpu.proceduralModel, gpu.proceduralModelMaterial, scope.proceduralResources);
@@ -743,14 +743,6 @@ namespace LiberaFx.Unity
             gpuDrawTransforms.Clear();
             if (scopeObject) DestroyOwned(scopeObject);
             scopeObject = null;
-        }
-
-        private static uint SeedForProgram(ulong seed, string nodeId)
-        {
-            var hash = 2166136261u;
-            for (var index = 0; index < nodeId.Length; ++index)
-                hash = (hash ^ char.ToLowerInvariant(nodeId[index])) * 16777619u;
-            return (uint)seed ^ (uint)(seed >> 32) ^ hash;
         }
 
         private static void DestroyOwned(UnityEngine.Object value)

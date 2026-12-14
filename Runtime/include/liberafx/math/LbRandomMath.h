@@ -12,11 +12,28 @@ namespace liberafx::math
 //   unit(seed, sample, stream) = (word >> 8) * 2^-24, in [0, 1), exact in binary32 and binary64
 auto randomWord(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> std::uint32_t;
 auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> double;
+// A Random node's Node Seed (#213, 0..kLbNodeSeedMax) picks the node's own sequence: its draws use stream
+// nodeSeed × 65536 + lane (lane 0-2 for components, more for rejected integer draws), so Node Seed 0 is the plain rule
+// and the GPU writes the same draw as random(seed, sample, nodeSeed * 65536u + lane).
+inline constexpr std::uint32_t kLbNodeSeedMax = 0xffffu;
+constexpr auto nodeSeedStream(std::uint32_t nodeSeed) noexcept -> std::uint32_t { return nodeSeed << 16; }
 // Inclusive endpoints; reversed endpoints are swapped. Rejection removes modulo mapping bias.
-auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high) noexcept -> std::int32_t;
-// Stream 0 → z = 2u - 1, stream 1 → angle = 2πu; randomSpherePoint adds radius = cbrt(u) from stream 2.
-auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex) noexcept -> LbVector;
-auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex) noexcept -> LbVector;
+auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high,
+    std::uint32_t streamBase = 0) noexcept -> std::int32_t;
+// Stream 0 → z = 2u - 1, stream 1 → angle = 2πu; randomSpherePoint adds radius = cbrt(u) from stream 2 (each + streamBase).
+auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase = 0) noexcept -> LbVector;
+auto randomSpherePoint(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase = 0) noexcept -> LbVector;
+
+// An instance's system Seed (#213): the authored system Seed (CPU Particle Seed, GPU program Seed) mixed with the
+// instance seed (the effect's Fixed Seed, else the game's seed for the root, else the spawn's), so instances vary and
+// the same instance seed repeats. The GPU mixes its EmitterSeed uniform the same way.
+inline constexpr std::uint32_t kLbInstanceSeedStream = 0x494e5354u;
+auto instanceSystemSeed(std::uint32_t systemSeed, std::uint32_t instanceSeed) noexcept -> std::uint32_t;
+// A spawned instance's seed from the generator pool's 64-bit spawn seed.
+constexpr auto instanceSeedOf(std::uint64_t spawnSeed) noexcept -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(spawnSeed) ^ static_cast<std::uint32_t>(spawnSeed >> 32);
+}
 
 // A particle's Seed: 24 bits (exact in a binary32 register), from the system Seed and the particle's id, the 1-based
 // order of its birth in the system. The GPU computes the same number for the same birth order.

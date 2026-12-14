@@ -150,6 +150,11 @@ class LiberaEffectPlayer final : public Node {
 public:
     int set_time_scale(double ratio);
     double get_time_scale() const { return timeScale_; }
+    // #213: this placed effect's instance seed (the same seed plays the same random values, CPU and GPU alike); the
+    // effect's Fixed Seed, when it has one, wins (get_instance_seed). Set it before play: born particles keep theirs.
+    int set_seed(std::int64_t seed);
+    std::int64_t get_seed() const { return seed_; }
+    std::int64_t get_instance_seed() const;
     Dictionary get_effect_time() const;
     int set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre);
     PackedFloat64Array convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const;
@@ -502,6 +507,7 @@ private:
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
     godot::Transform3D previewTransform_{};
     double timeScale_ = 1;
+    std::uint32_t seed_ = 0;
     bool paused_ = false;
     host::PlaybackHost completedCpuEventHost_;
     Dictionary scriptActions_;

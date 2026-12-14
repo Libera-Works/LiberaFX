@@ -18,6 +18,8 @@ One definition, written three times and checked against the same known answers:
 - `word(seed, sample, stream) = mix(seed ^ mix(sample + 0x9e3779b9) ^ mix(stream + 0x85ebca6b))`.
 - `unit(seed, sample, stream) = (word >> 8) × 2^-24`: in [0, 1), 24 bits, so the same number in a binary32 GPU
   register and a binary64 CPU value. The CPU used `word / 2^32` before; the low 8 bits are dropped now.
+- Instance system Seed: `word(authoredSeed, instanceSeed, 0x494e5354)` (stream "INST"), full 32 bits. Every system of
+  an instance mixes its authored Seed with the instance seed (see "Instance seeds").
 - Particle Seed: `word(systemSeed ^ hi32(id), lo32(id), 0x53454544) >> 8`, 24 bits (exact in a float register, so it
   feeds a Random node's Seed input). `id` is the 1-based order of the particle's birth in its system.
 
@@ -26,22 +28,53 @@ appear only in the last step, an exact conversion of a 24-bit integer.
 
 ## Seeds and birth order
 
-- **CPU**: `id` is the system's running particle id (starts at 1, one per spawn). The system Seed is the CPU Particle's
-  Seed setting.
+- **CPU**: `id` is the system's running particle id (starts at 1, one per spawn). The system Seed is the instance system
+  Seed of the CPU Particle's Seed setting.
 - **GPU**: the Spawn kernel computes the same id: `SpawnTotal + place in this frame's spawn range + 1`. `SpawnTotal`
   (the uniform formerly called FrameIndex, at the same offset) is the number of particles born before the frame, kept by
   each engine; Unreal's two-part dispatch over the ring wrap offsets it for the second part. The system Seed is the
   program's `Seed` (null = 1, as a CPU Particle), carried in packet header word 15 (byte 60, reserved zero before), so
-  no engine reads it. The engine's per-instance seed (`EmitterSeed` uniform) no longer feeds particle Seeds: CPU
-  particles never used it, so a GPU effect now looks the same in every instance, as a CPU effect does.
+  no engine reads it. The Spawn kernel mixes it with the instance seed, which the engine passes in the existing
+  `EmitterSeed` uniform: `LiberaInstanceSystemSeed(Seed, EmitterSeed)` (`Random.lsl`), the CPU's `instanceSystemSeed`.
 - The GPU id wraps at 2^32 (the high word is 0); a CPU system past 4 294 967 295 births keeps counting in 64 bits.
   Effects do not reach that.
+
+## Instance seeds
+
+Decided 2026-12-15 (user, option B: "if the seed is the same, the result is the same"). Each instance of an effect has a
+32-bit **instance seed**; every CPU and GPU system of the instance mixes its authored Seed with it (above). So instances
+vary, two instances with the same instance seed are identical, and CPU = GPU for the same seed.
+
+| Instance | Instance seed |
+| --- | --- |
+| Any, when the effect has a **Fixed Seed** | the Fixed Seed (all instances alike: demos, comparisons) |
+| The root (the placed effect) | the game's seed: `SpawnableHost::setSeed` / `libera_spawnable_host_set_seed` (default 0) |
+| A spawned instance | `lo32 ^ hi32` of the generator pool's 64-bit spawn seed (`instanceSeedOf`), from the slot id and container id |
+
+- Core works the seed out (`SpawnableHost::instanceSeed()`, `libera_spawnable_host_instance_seed`) and publishes each
+  spawned instance's seed in the Spawn event's `seed`; engines give that 32-bit value to the instance's GPU programs as
+  `EmitterSeed`, and the root's to the root programs. No engine hashes its own seed any more.
+- Engine API: Unity `LiberaFxSpawnableComponent.Seed` (serialized) and `InstanceSeed`; Unreal
+  `ULiberaSpawnableComponent::Seed` (property), `SetSeed`, `GetInstanceSeed`; Godot `LiberaEffectPlayer.seed`
+  (`set_seed`, `get_seed`, `get_instance_seed`). Set it before play: particles already born keep their Seeds.
+- Fixed Seed: an effect-root setting (editor: Effect inspector **Fixed Seed** card; MCP `libera_fixed_seed`), saved in
+  the project and in the package (header flag 32, a u32 after the dependency table). Default off.
+- Random nodes outside particles (Effect Graph, Emission) keep their typed Seed: they do not read the instance seed.
+
+## Node Seed
+
+Each Random node (Random Float, Int, Vector3, Unit Sphere, In Sphere) has a **Node Seed** (0..65535, default 0, also an
+input pin). It picks the node's own sequence by offsetting the streams of its draws: `stream = nodeSeed × 65536 + lane`
+(lane: component 0–2, the sphere draws 0–2, rejected integer draws counting up). Node Seed 0 is the plain rule, so
+graphs saved before it draw what they drew. It does not replace the Seed, so the particle's and instance's seeds still
+apply. The GPU has no Random node; the same draw there is `random(seed, sample, nodeSeed * 65536u + lane)`. There is no
+per-node "ignore the instance seed": the effect's Fixed Seed covers that.
 
 ## Who draws what
 
 | Draw | Seed | Sample Index | Stream |
 | --- | --- | --- | --- |
-| Random Float / Vector3 / Int / Unit Sphere / In Sphere (CPU nodes) | the node's Seed (unconnected in a particle stage: the particle's Seed) | the node's | 0, lane, rejection count, 0–2 |
+| Random Float / Vector3 / Int / Unit Sphere / In Sphere (CPU nodes) | the node's Seed (unconnected in a particle stage: the particle's Seed) | the node's | Node Seed × 65536 + (0, lane, rejection count, 0–2) |
 | GPU `random(seed, sample, stream)` | operand | operand (0 if left out) | operand (0 if left out) |
 | GPU module snippets (`random(@Seed, n)`) | particle | the CPU module's (1000 up) | 0 |
 | Emitter shapes (Box, Sphere, Circle) | particle | `0xffffff01` | Box: axis; Sphere: 0 z, 1 angle, 2 radius; Circle: 0 angle |
@@ -72,6 +105,14 @@ promised" for whole results (float precision), but the random draws themselves a
 
 - Native: known answers for `randomWord`, `randomUnit`, `particleSeed`; `particleRandom` (`liberafx_gpu_point_set_tests`).
 - C#: the same known answers, `random()` arity and printing, program Seed in header word 15.
-- .NET `--gpu-modules`: the CPU row's random Life is the shared rule's value for each particle id.
+- Native: `instanceSystemSeed`, `instanceSeedOf` known answers; Node Seed draws `randomUnit(seed, sample, nodeSeed << 16)`
+  and rejects values outside 0..65535.
+- C#: the same instance-seed known answers.
+- .NET `--gpu-modules`: the CPU row's random Life is the shared rule's value for each particle id, for instance seed 0,
+  a game seed 5 (repeats; differs from 0) and a Fixed Seed 9 that wins over the game's; the Fixed Seed round-trips.
+- .NET `--quaternion-random` (Particle Random): two Random Vector3 nodes that differ only in Node Seed draw other
+  values, the same Node Seed repeats, and the values are the shared rule's (the GPU `random()` value).
+- Unity `LiberaGpuScopedVerification`: two scopes with other instance seeds differ, a third with the first's seed
+  matches it, and the GPU particle Seeds equal the CPU rule's `particleSeed(instanceSystemSeed(1, seed), 1)`.
 - Engines (`Libera.Runtime.GpuModules`, `gpu_modules_smoke`, `LiberaGpuModulesVerification`): `GpuStandardModules`
   with random Life, size and rotation; every GPU particle matches a CPU particle within the module tolerances.

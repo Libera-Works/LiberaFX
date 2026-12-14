@@ -20,6 +20,10 @@ public sealed record LiberaFxProjectDocument
 
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
 
+    // #213: the effect's Fixed Seed; missing means each instance gets its own seed.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public uint? FixedSeed { get; init; }
+
     // #178: the preview time range the user set, in seconds; missing means Auto (play until the effect ends).
     public PreviewTimeRange? PreviewRange { get; init; }
 

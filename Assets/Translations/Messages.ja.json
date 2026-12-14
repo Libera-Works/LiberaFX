@@ -162,6 +162,7 @@
   "Messages.History.ConfigureGroupParameter": "Group パラメーターを設定",
   "Messages.History.AutoDestroyWhenIdle": "アイドル時の自動終了を変更",
   "Messages.History.FixedStep": "固定ステップを変更",
+  "Messages.History.FixedSeed": "固定シードを変更",
   "Messages.History.PreviewRange": "プレビューのタイムレンジを変更",
   "Messages.History.PreviewMotion": "プレビューの動きを変更",
   "Messages.History.TargetEngines": "対象エンジンを変更",

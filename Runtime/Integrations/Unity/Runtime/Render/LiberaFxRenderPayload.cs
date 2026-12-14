@@ -16,7 +16,6 @@ namespace LiberaFx.Unity
         private readonly Dictionary<string, LiberaFxUnityMaterialBinding> materials;
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
         private readonly Dictionary<string, LiberaFxUnityGpuProgramBinding> gpuPrograms;
-        public uint RootGpuSeed { get; }
 
         public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxSpawnableAsset packageAsset = null)
         {
@@ -24,7 +23,6 @@ namespace LiberaFx.Unity
             materials = new Dictionary<string, LiberaFxUnityMaterialBinding>(StringComparer.Ordinal);
             materialPropertyMappings = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
             gpuPrograms = new Dictionary<string, LiberaFxUnityGpuProgramBinding>(StringComparer.Ordinal);
-            RootGpuSeed = source ? source.RootGpuSeed : 1;
             if (packageAsset != null)
             {
                 AddRenderAssets(packageAsset.AutoResolvedAssets, allowOverride: true, skipEmptyAsset: true);
