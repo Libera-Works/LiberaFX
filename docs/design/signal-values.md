@@ -59,7 +59,7 @@ value the editor preview uses for Preview Signal keys of a valued Input Signal.
 ## Progress
 
 - [x] Contract
-- [ ] Node definitions, lowering, package
-- [ ] Core, C ABI
-- [ ] Engines (Unreal, Godot, Unity)
-- [ ] Editor preview value, MCP, docs, tests
+- [x] Node definitions, lowering, package
+- [x] Core, C ABI
+- [x] Engines (Unreal, Godot, Unity)
+- [x] Editor preview value, MCP, docs, tests
