@@ -268,16 +268,8 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     for (const auto& source : program.topologyDraws)
     {
         auto draw = TopologyDraw(source);
-        if (source.texture != "builtin:white")
-        {
-            const auto path = Utf8Text(source.texture);
-            draw.Texture = resolve(path);
-            if (!draw.Texture)
-            {
-                error = FString::Printf(TEXT("GPU topology texture not found or wrong type: %s"), *path);
-                return false;
-            }
-        }
+        draw.bSurface = source.material == "builtin:engine-material";
+        draw.SurfaceVertices = draw.bSurface ? source.surfaceVertices(program.capacity) : 0u;
         newTopologyDraws.Add(MoveTemp(draw));
     }
     auto newParticleFields = TArray<FLiberaGpuParticleFieldGather>{};

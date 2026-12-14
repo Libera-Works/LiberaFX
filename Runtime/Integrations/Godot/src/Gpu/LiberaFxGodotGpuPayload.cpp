@@ -70,7 +70,7 @@ auto fluidField(const payload::FluidField& in) -> FluidFieldConfig
     return out;
 }
 
-auto topologyDraw(const payload::TopologyDraw& in, const Textures& textures, const String& view, GpuTopologyDraw& out,
+auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const String& view, GpuTopologyDraw& out,
     String& error) -> Result
 {
     out = GpuTopologyDraw{};
@@ -129,12 +129,9 @@ auto topologyDraw(const payload::TopologyDraw& in, const Textures& textures, con
     if (const auto read = target(in.target, true, out.target, error); read != Result::Ok) return read;
     out.sort = draw_order::fromCore(in.target, view);
     out.bounds = box(in.bounds, view);
-    if (in.texture != "builtin:white")
-    {
-        out.texture = lookup(textures, in.texture);
-        if (out.texture.is_null())
-            return fail(error, "Missing GPU topology Texture2D binding for " + String::utf8(in.texture.c_str()), Result::InvalidArgument);
-    }
+    // #181: the Material pin; the player resolves an Engine Material with the other renderers' (PackageGpuRenderer::create).
+    out.materialSource = sprites::materialSource(in);
+    out.surfaceVertices = in.surface() ? in.surfaceVertices(capacity) : 0u;
     return Result::Ok;
 }
 
@@ -258,7 +255,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     for (const auto& draw : program.topologyDraws)
     {
         out.topologyDraws.emplace_back();
-        if (const auto read = topologyDraw(draw, textures, view, out.topologyDraws.back(), error); read != Result::Ok) return read;
+        if (const auto read = topologyDraw(draw, program.capacity, view, out.topologyDraws.back(), error); read != Result::Ok) return read;
     }
     out.fieldSource = fieldSource(program.fieldSource);
     for (const auto& row : program.particleFields)

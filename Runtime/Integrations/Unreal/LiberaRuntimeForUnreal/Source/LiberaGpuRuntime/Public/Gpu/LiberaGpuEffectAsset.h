@@ -319,8 +319,12 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() TArray<uint8> RenderPacket;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     UPROPERTY() bool bPublishOnly = false;
-    // Null draws with the built-in white texture.
-    UPROPERTY() TObjectPtr<UTexture2D> Texture;
+    // #181: an Engine Material on the card's Material pin: the spawnable component draws the strips as a surface with it
+    // (ULiberaGpuEffectRuntime::WriteTopologySurface); the strip pass skips it. Otherwise the strip pass draws it over a
+    // white texture, or the Procedural Material's texture (SetTopologyTexture).
+    UPROPERTY() bool bSurface = false;
+    // #181: the triangles' vertex capacity of a surface (TopologyDraw::surfaceVertices).
+    UPROPERTY() uint32 SurfaceVertices = 0;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
     bool Neighbours() const { return Rule >= 3 && Rule <= 5; }
     bool Custom() const { return Rule == 7; }

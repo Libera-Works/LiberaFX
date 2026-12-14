@@ -488,7 +488,6 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
         texture->RemoveFromRoot();
         return false;
     }
-    component->AssetBindings.Add({TEXT("/Game/FX/T_Ribbon"), texture});
     component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), cubeSource});
     if (!test.TestEqual(TEXT("Fixed-point Ribbon effect starts"),

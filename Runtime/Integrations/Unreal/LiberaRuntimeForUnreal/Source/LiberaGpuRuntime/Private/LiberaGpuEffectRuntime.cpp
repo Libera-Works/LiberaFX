@@ -124,7 +124,8 @@ public:
             // W6-2: Ribbon renderers of these particles, from the points the last step built.
             static const FLiberaGpuFlowStep topologyStep{};
             for (const auto& topology : State->Topologies)
-                if (!topology.Draw.bPublishOnly) // #140: built only for Topology Points, never drawn
+                // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
+                if (!topology.Draw.bPublishOnly && !topology.Draw.bSurface)
                     AddLiberaGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
                         output.Texture, output.ViewRect, *State->ProfileName);
         }
@@ -739,7 +740,6 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         {
             auto& topology = state->Topologies.AddDefaulted_GetRef();
             topology.Draw = draw;
-            if (draw.Texture) topology.Texture = draw.Texture->TextureReference.TextureReferenceRHI;
         }
         if (Effect->GetFieldSource().IsSource())
         {

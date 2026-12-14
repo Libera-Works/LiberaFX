@@ -57,6 +57,18 @@ struct GpuMetaballFrame {
     std::array<float, 12> rows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}; // effect world to host scene
 };
 
+// #181: the surface vertices (64 bytes each, three per triangle) and their count the publish glue copies into the
+// surface image, shared by metaball surfaces and GPU ribbons drawn with an Engine Material (LiberaFxGodotGpuTopologySurface.cpp).
+extern const char* const kLbGpuSurfacePublishSource;
+// Allocates a surface's vertices (maxVertices rounded down to whole triangles), draw arguments and cleared image.
+auto setupSurfaceBuffers(godot::RenderingDevice& device, std::uint32_t maxVertices, GpuMetaballResources& out,
+    godot::String& error) -> Result;
+// The publish glue's uniform set for a surface (shader: a pipeline compiled from kLbGpuSurfacePublishSource).
+auto bindSurfacePublish(godot::RenderingDevice& device, const godot::RID& shader, GpuMetaballResources& out) -> godot::RID;
+// Records the publish glue into an open compute list.
+void recordSurfacePublish(godot::RenderingDevice& device, std::int64_t list, const godot::RID& pipeline,
+    const godot::RID& uniforms, const GpuMetaballResources& resources);
+
 // Allocates the buffers, image and uniform sets against the particle and Render Graph output buffers.
 auto setupMetaball(godot::RenderingDevice& device, const GpuMetaballPipelines& pipelines, const godot::RID& particles,
     const godot::RID& renderOutputs, std::int32_t maxGridResolution, GpuMetaballResources& out, godot::String& error) -> Result;

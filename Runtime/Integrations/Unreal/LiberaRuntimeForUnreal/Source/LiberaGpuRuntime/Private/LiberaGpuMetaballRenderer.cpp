@@ -7,7 +7,7 @@
 //   3. LiberaGpuMetaballVertexWriter.usf copies them into the local vertex factory's buffers and writes
 //      the indexed indirect arguments, which FLiberaGpuMetaballSurface::Draw submits with the material.
 #include "LiberaGpuState.h"
-#include "LiberaGpuMetaballSurface.h"
+#include "LiberaGpuSurfaceState.h"
 #include "LocalVertexFactory.h"
 #include "PrimitiveSceneProxy.h"
 #include "PrimitiveUniformShaderParametersBuilder.h"
@@ -57,105 +57,8 @@ LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballMarchCS, "March");
 LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballFinalizeDrawCS, "FinalizeDraw");
 #undef LIBERA_GPU_METABALL_KERNEL
 
-class FLiberaGpuMetaballVertexWriterCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuMetaballVertexWriterCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuMetaballVertexWriterCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaMetaballVertex>, LiberaMetaballVertices)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaMetaballDrawArgs)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<float>, LiberaMetaballPositions)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<uint>, LiberaMetaballTangents)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<float>, LiberaMetaballTexCoords)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<uint>, LiberaMetaballColors)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<uint>, LiberaMetaballIndirectArgs)
-        SHADER_PARAMETER(uint32, LiberaMetaballMaxVertices)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuMetaballVertexWriterCS, "/LiberaGpu/Private/LiberaGpuMetaballVertexWriter.usf", "WriteVertices", SF_Compute);
 
-namespace
-{
-// A vertex stream whose buffer the metaball compute writes (an RDG pooled buffer with vertex usage).
-class FLiberaGpuMetaballVertexBuffer final : public FVertexBuffer
-{
-public:
-    TRefCountPtr<FRDGPooledBuffer> Pooled;
-    FShaderResourceViewRHIRef View;
-    EPixelFormat ViewFormat = PF_R32_FLOAT;
-    void InitRHI(FRHICommandListBase& commandList) override
-    {
-        VertexBufferRHI = Pooled.IsValid() ? Pooled->GetRHI() : nullptr;
-        if (VertexBufferRHI.IsValid())
-            View = commandList.CreateShaderResourceView(VertexBufferRHI,
-                FRHIViewDesc::CreateBufferSRV().SetType(FRHIViewDesc::EBufferType::Typed).SetFormat(ViewFormat));
-    }
-    void ReleaseRHI() override
-    {
-        View.SafeRelease();
-        FVertexBuffer::ReleaseRHI();
-    }
-};
-}
-
-struct FLiberaGpuMetaballSurface::FState
-{
-    explicit FState(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices)
-        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices) {}
-    FLiberaGpuMetaballVertexBuffer Positions, Tangents, TexCoords, Colors;
-    TRefCountPtr<FRDGPooledBuffer> Args;
-    TRefCountPtr<FRDGPooledBuffer> TriTable;
-    FRawStaticIndexBuffer Indices;
-    FLocalVertexFactory Factory;
-    const uint32 MaxVertices;
-    // Render thread: set once the factory and its buffers are initialized (after the first write).
-    bool bReady = false;
-
-    // Render thread, after the graph that created the pooled buffers executed.
-    void InitFactory(FRHICommandListBase& commandList)
-    {
-        Positions.ViewFormat = PF_R32_FLOAT;
-        Tangents.ViewFormat = PF_R8G8B8A8_SNORM;
-        TexCoords.ViewFormat = PF_G32R32F;
-        Colors.ViewFormat = PF_R8G8B8A8;
-        for (auto* buffer : {&Positions, &Tangents, &TexCoords, &Colors}) buffer->InitResource(commandList);
-        auto data = FLocalVertexFactory::FDataType{};
-        data.PositionComponent = FVertexStreamComponent(&Positions, 0, sizeof(FVector3f), VET_Float3);
-        data.PositionComponentSRV = Positions.View;
-        data.TangentBasisComponents[0] = FVertexStreamComponent(&Tangents, 0, 8, VET_PackedNormal, EVertexStreamUsage::ManualFetch);
-        data.TangentBasisComponents[1] = FVertexStreamComponent(&Tangents, 4, 8, VET_PackedNormal, EVertexStreamUsage::ManualFetch);
-        data.TangentsSRV = Tangents.View;
-        data.TextureCoordinates.Add(FVertexStreamComponent(&TexCoords, 0, sizeof(FVector2f), VET_Float2, EVertexStreamUsage::ManualFetch));
-        data.TextureCoordinatesSRV = TexCoords.View;
-        data.NumTexCoords = 1;
-        data.LightMapCoordinateIndex = 0;
-        data.ColorComponent = FVertexStreamComponent(&Colors, 0, sizeof(FColor), VET_Color, EVertexStreamUsage::ManualFetch);
-        data.ColorComponentsSRV = Colors.View;
-        data.ColorIndexMask = ~0u;
-        Factory.SetData(commandList, data);
-        Factory.InitResource(commandList);
-        // Three vertices a triangle, in order: the identity index list of the indexed indirect draw.
-        auto indices = TArray<uint32>{};
-        indices.SetNumUninitialized(int32(MaxVertices));
-        for (uint32 index = 0; index < MaxVertices; ++index) indices[int32(index)] = index;
-        Indices.SetIndices(indices, EIndexBufferStride::Force32Bit);
-        Indices.InitResource(commandList);
-        bReady = true;
-    }
-
-    void Release()
-    {
-        if (!bReady) return;
-        Factory.ReleaseResource();
-        Indices.ReleaseResource();
-        for (auto* buffer : {&Positions, &Tangents, &TexCoords, &Colors}) buffer->ReleaseResource();
-        bReady = false;
-    }
-};
 
 FLiberaGpuMetaballSurface::FLiberaGpuMetaballSurface(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices)
     : State(MakeShared<FState, ESPMode::ThreadSafe>(featureLevel, FMath::Max(3u, maxVertices - maxVertices % 3u)))
@@ -208,6 +111,55 @@ void FLiberaGpuMetaballSurface::Draw(const FPrimitiveSceneProxy& proxy, const FM
     collector.AddMesh(viewIndex, mesh);
 }
 
+void AddLiberaGpuSurfaceWritePasses(FRDGBuilder& graph, FLiberaGpuMetaballSurface::FState& target, FRDGBufferRef vertices,
+    FRDGBufferRef drawArgs, FGlobalShaderMap* shaderMap, const TCHAR* name)
+{
+    const auto maxVertices = target.MaxVertices;
+    // The surface's retained buffers: created by the first write, registered afterwards.
+    const auto retained = [&graph](TRefCountPtr<FRDGPooledBuffer>& stored, const FRDGBufferDesc& desc,
+        const TCHAR* debugName) -> FRDGBufferRef
+    {
+        if (stored.IsValid()) return graph.RegisterExternalBuffer(stored);
+        const auto buffer = graph.CreateBuffer(desc, debugName);
+        stored = graph.ConvertToExternalBuffer(buffer);
+        return buffer;
+    };
+    const auto vertexDesc = [](uint32 elements)
+    {
+        auto desc = FRDGBufferDesc::CreateBufferDesc(sizeof(uint32), elements);
+        desc.Usage |= EBufferUsageFlags::VertexBuffer | EBufferUsageFlags::ShaderResource | EBufferUsageFlags::UnorderedAccess;
+        return desc;
+    };
+    const auto positions = retained(target.Positions.Pooled, vertexDesc(maxVertices * 3u), TEXT("LiberaGpu.SurfacePositions"));
+    const auto tangents = retained(target.Tangents.Pooled, vertexDesc(maxVertices * 2u), TEXT("LiberaGpu.SurfaceTangents"));
+    const auto texCoords = retained(target.TexCoords.Pooled, vertexDesc(maxVertices * 2u), TEXT("LiberaGpu.SurfaceTexCoords"));
+    const auto colors = retained(target.Colors.Pooled, vertexDesc(maxVertices), TEXT("LiberaGpu.SurfaceColors"));
+    const auto newArgs = !target.Args.IsValid();
+    const auto args = retained(target.Args,
+        FRDGBufferDesc::CreateIndirectDesc<FRHIDrawIndexedIndirectParameters>(1), TEXT("LiberaGpu.SurfaceArgs"));
+    // A new surface draws nothing until its first complete build.
+    if (newArgs) AddClearUAVPass(graph, graph.CreateUAV(args, PF_R32_UINT), 0u);
+    if (vertices && drawArgs)
+    {
+        auto* write = graph.AllocParameters<FLiberaGpuMetaballVertexWriterCS::FParameters>();
+        write->LiberaMetaballVertices = graph.CreateSRV(vertices);
+        write->LiberaMetaballDrawArgs = graph.CreateSRV(drawArgs);
+        write->LiberaMetaballPositions = graph.CreateUAV(positions, PF_R32_FLOAT);
+        write->LiberaMetaballTangents = graph.CreateUAV(tangents, PF_R32_UINT);
+        write->LiberaMetaballTexCoords = graph.CreateUAV(texCoords, PF_R32_FLOAT);
+        write->LiberaMetaballColors = graph.CreateUAV(colors, PF_R32_UINT);
+        write->LiberaMetaballIndirectArgs = graph.CreateUAV(args, PF_R32_UINT);
+        write->LiberaMetaballMaxVertices = maxVertices;
+        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.%s.WriteVertices", name),
+            TShaderMapRef<FLiberaGpuMetaballVertexWriterCS>(shaderMap), write,
+            FIntVector(int32(FMath::DivideAndRoundUp(maxVertices, 64u)), 1, 1));
+    }
+    // The scene draws these outside the graph: leave them readable as vertices and indirect arguments.
+    for (const auto buffer : {positions, tangents, texCoords, colors})
+        graph.SetBufferAccessFinal(buffer, ERHIAccess::VertexOrIndexBuffer | ERHIAccess::SRVMask);
+    graph.SetBufferAccessFinal(args, ERHIAccess::IndirectArgs | ERHIAccess::SRVMask);
+}
+
 TArray<FString> ULiberaGpuEffectRuntime::GetMetaballSteps() const
 {
     auto steps = TArray<FString>{};
@@ -248,30 +200,8 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
         FRDGBuilder graph(commandList);
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.Metaball");
-            // The surface's retained buffers: created by the first write, registered afterwards.
-            const auto retained = [&graph](TRefCountPtr<FRDGPooledBuffer>& stored, const FRDGBufferDesc& desc,
-                const TCHAR* name) -> FRDGBufferRef
-            {
-                if (stored.IsValid()) return graph.RegisterExternalBuffer(stored);
-                const auto buffer = graph.CreateBuffer(desc, name);
-                stored = graph.ConvertToExternalBuffer(buffer);
-                return buffer;
-            };
-            const auto vertexDesc = [](uint32 elements)
-            {
-                auto desc = FRDGBufferDesc::CreateBufferDesc(sizeof(uint32), elements);
-                desc.Usage |= EBufferUsageFlags::VertexBuffer | EBufferUsageFlags::ShaderResource | EBufferUsageFlags::UnorderedAccess;
-                return desc;
-            };
-            const auto positions = retained(target->Positions.Pooled, vertexDesc(maxVertices * 3u), TEXT("LiberaGpu.MetaballPositions"));
-            const auto tangents = retained(target->Tangents.Pooled, vertexDesc(maxVertices * 2u), TEXT("LiberaGpu.MetaballTangents"));
-            const auto texCoords = retained(target->TexCoords.Pooled, vertexDesc(maxVertices * 2u), TEXT("LiberaGpu.MetaballTexCoords"));
-            const auto colors = retained(target->Colors.Pooled, vertexDesc(maxVertices), TEXT("LiberaGpu.MetaballColors"));
-            const auto newArgs = !target->Args.IsValid();
-            const auto args = retained(target->Args,
-                FRDGBufferDesc::CreateIndirectDesc<FRHIDrawIndexedIndirectParameters>(1), TEXT("LiberaGpu.MetaballArgs"));
-            // A new surface draws nothing until its first complete build.
-            if (newArgs) AddClearUAVPass(graph, graph.CreateUAV(args, PF_R32_UINT), 0u);
+            FRDGBufferRef surfaceVertices = nullptr, surfaceArgs = nullptr;
+            auto* shaderMap = GetGlobalShaderMap(featureLevel);
             FRDGBufferRef triTable = nullptr;
             if (target->TriTable.IsValid())
             {
@@ -303,7 +233,6 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                 const auto drawArgsView = graph.CreateUAV(drawArgs);
                 const auto verticesView = graph.CreateUAV(vertices);
                 const auto& host = render.EffectToHost;
-                auto* shaderMap = GetGlobalShaderMap(featureLevel);
                 const auto addKernel = [&](auto shader, FRDGEventName&& name, FIntVector groups)
                 {
                     auto* parameters = graph.AllocParameters<FLiberaGpuMetaballParameters>();
@@ -336,24 +265,10 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                 addKernel(TShaderMapRef<FLiberaGpuMetaballSplatCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.Splat"), particleGroups);
                 addKernel(TShaderMapRef<FLiberaGpuMetaballMarchCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.March"), FIntVector(cells, cells, cells));
                 addKernel(TShaderMapRef<FLiberaGpuMetaballFinalizeDrawCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.FinalizeDraw"), FIntVector(1, 1, 1));
-
-                auto* write = graph.AllocParameters<FLiberaGpuMetaballVertexWriterCS::FParameters>();
-                write->LiberaMetaballVertices = graph.CreateSRV(vertices);
-                write->LiberaMetaballDrawArgs = graph.CreateSRV(drawArgs);
-                write->LiberaMetaballPositions = graph.CreateUAV(positions, PF_R32_FLOAT);
-                write->LiberaMetaballTangents = graph.CreateUAV(tangents, PF_R32_UINT);
-                write->LiberaMetaballTexCoords = graph.CreateUAV(texCoords, PF_R32_FLOAT);
-                write->LiberaMetaballColors = graph.CreateUAV(colors, PF_R32_UINT);
-                write->LiberaMetaballIndirectArgs = graph.CreateUAV(args, PF_R32_UINT);
-                write->LiberaMetaballMaxVertices = maxVertices;
-                FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.Metaball.WriteVertices"),
-                    TShaderMapRef<FLiberaGpuMetaballVertexWriterCS>(shaderMap), write,
-                    FIntVector(int32(FMath::DivideAndRoundUp(maxVertices, 64u)), 1, 1));
+                surfaceVertices = vertices;
+                surfaceArgs = drawArgs;
             }
-            // The scene draws these outside the graph: leave them readable as vertices and indirect arguments.
-            for (const auto buffer : {positions, tangents, texCoords, colors})
-                graph.SetBufferAccessFinal(buffer, ERHIAccess::VertexOrIndexBuffer | ERHIAccess::SRVMask);
-            graph.SetBufferAccessFinal(args, ERHIAccess::IndirectArgs | ERHIAccess::SRVMask);
+            AddLiberaGpuSurfaceWritePasses(graph, *target, surfaceVertices, surfaceArgs, shaderMap, TEXT("Metaball"));
         }
         graph.Execute();
         if (!target->bReady) target->InitFactory(commandList);

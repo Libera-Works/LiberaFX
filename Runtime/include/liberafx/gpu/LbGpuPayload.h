@@ -162,6 +162,9 @@ struct CustomTopology final {
 };
 
 // A Ribbon renderer of the program's particles, built on the GPU.
+// #181: at most 65,536 quads (393,216 vertices) of a GPU ribbon drawn as a surface with a material.
+inline constexpr std::uint32_t kLbRibbonSurfaceMaxVertices = 6u * 65536u;
+
 struct TopologyDraw final {
     Id nodeId{};
     TopologyRule rule = TopologyRule::Chain;
@@ -187,6 +190,14 @@ struct TopologyDraw final {
     std::vector<draw::Texture> textures;
     std::vector<draw::Input> inputs;
     auto surface() const noexcept -> bool { return material != "builtin:default-ribbon"; }
+
+    // #181: the triangles of a ribbon drawn as a surface (GpuTopologySurface): six vertices per quad (segment, plane,
+    // smoothing step) up to kLbRibbonSurfaceMaxVertices; quads past it are not drawn.
+    auto surfaceVertices(std::uint32_t capacity) const noexcept -> std::uint32_t
+    {
+        const auto quads = std::uint64_t{pointCapacity(capacity)} * (crossRibbon ? 2u : 1u) * (subdivisions < 1u ? 1u : subdivisions);
+        return static_cast<std::uint32_t>(quads * 6u < kLbRibbonSurfaceMaxVertices ? quads * 6u : kLbRibbonSurfaceMaxVertices);
+    }
     std::optional<CustomTopology> custom;     // rule Custom
     std::optional<RenderProgram> renderGraph; // the Ribbon renderer's own Render Graph; absent = the default graph
     std::optional<MatrixRows> drawMatrix;     // its own Draw Matrix rows, on top of the system's

@@ -100,8 +100,9 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
         const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
         if (result != Result::Ok) return result;
     }
-    const auto custom = createCustomPipelines(device, *this, error);
-    return custom != Result::Ok ? custom : createTopologyRenderPipelines(device, *this, error);
+    auto result = createCustomPipelines(device, *this, error);
+    if (result == Result::Ok) result = createTopologyRenderPipelines(device, *this, error);
+    return result != Result::Ok ? result : createSurfacePipelines(device, *this, error);
 }
 
 void GpuTopologyPipelines::release(RenderingDevice& device)
@@ -123,6 +124,12 @@ void GpuTopologyPipelines::release(RenderingDevice& device)
         if (renderPipelines[index].is_valid()) device.free_rid(renderPipelines[index]);
         if (renderShaders[index].is_valid()) device.free_rid(renderShaders[index]);
         renderPipelines[index] = renderShaders[index] = RID{};
+    }
+    for (auto index = 0u; index < surfacePipelines.size(); ++index)
+    {
+        if (surfacePipelines[index].is_valid()) device.free_rid(surfacePipelines[index]);
+        if (surfaceShaders[index].is_valid()) device.free_rid(surfaceShaders[index]);
+        surfacePipelines[index] = surfaceShaders[index] = RID{};
     }
 }
 
@@ -202,6 +209,11 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         if (draw.rendered())
         {
             const auto result = setupTopologyRender(device, pipelines, draw, topology, error);
+            if (result != Result::Ok) return result;
+        }
+        if (draw.surface() && !draw.publishOnly)
+        {
+            const auto result = setupTopologySurface(device, pipelines, draw, topology, error);
             if (result != Result::Ok) return result;
         }
         topology.reset = true;
@@ -285,6 +297,11 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         const auto& draw = draws[index];
         auto& topology = resources[index];
         if (draw.publishOnly) continue; // #140: built only to publish GPU Topology Points, never drawn
+        if (draw.surface())
+        {
+            topology.visualId = attachTopologySurface(root, draw, topology);
+            continue;
+        }
         topology.texture.instantiate();
         topology.texture->set_texture_rd_rid(topology.output);
         topology.material.instantiate();
@@ -303,7 +320,6 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         // a sprite of the same particle (Size x SizeScale x 2 across).
         topology.widthScale = 2.0f * draw.sizeScale;
         topology.material->set_shader_parameter("topology_width_to_host", topology.widthScale);
-        if (draw.texture.is_valid()) topology.material->set_shader_parameter("topology_texture", draw.texture);
         auto vertices = PackedVector3Array{};
         vertices.resize(kLbChunkVertices);
         for (auto vertex = 0u; vertex < kLbChunkVertices; ++vertex) vertices.set(vertex, Vector3(static_cast<float>(vertex), 0, 0));
@@ -364,6 +380,7 @@ void detachTopologies(std::vector<GpuTopologyResources>& resources)
         }
         topology.visualId = 0;
         if (topology.texture.is_valid()) topology.texture->set_texture_rd_rid(RID{});
+        detachMetaball(topology.surface);
     }
 }
 
@@ -373,6 +390,7 @@ void releaseTopologies(RenderingDevice& device, std::vector<GpuTopologyResources
     {
         releaseCustom(device, topology);
         releaseTopologyRender(device, topology);
+        releaseTopologySurface(device, topology);
         // Godot frees a uniform set with any resource it references: free only live sets.
         for (auto& uniforms : topology.uniforms)
         {

@@ -67,7 +67,6 @@ internal static class RealRhiFixtures
     private static void WriteRibbon(string path)
     {
         var draw = Node(RibbonRendererCompiler.CpuTypeId,
-            Parameter("assetPath", "string", "/Game/FX/T_Ribbon"),
             Parameter("cameraFacing", "bool", false),
             Parameter("up", "vector3", new[] { 0d, 0, 1 }));
         var list = Node(RibbonRendererCompiler.ListId, Parameter("pointData", "string",

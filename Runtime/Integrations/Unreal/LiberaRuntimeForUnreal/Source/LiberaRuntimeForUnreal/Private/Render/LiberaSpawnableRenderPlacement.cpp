@@ -74,11 +74,11 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
         {
             const auto& model = definition.GpuModels[index];
             const auto id = definition.GpuNodeIds.IsValidIndex(model.GpuIndex) ? definition.GpuNodeIds[model.GpuIndex] : FGuid{};
-            visibilityKind = (model.bMetaball ? 5u : 4u) | (uint32(index) << 8);
+            visibilityKind = (model.bRibbonSurface ? 6u : model.bMetaball ? 5u : 4u) | (uint32(index) << 8);
             if (instance->GpuModels.IsValidIndex(index) && instance->GpuModels[index])
                 add(model.bSprite ? TEXT("gpuSprite") : TEXT("gpuModel"), id, *instance->GpuModels[index]);
             if (instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
-                add(TEXT("gpuMetaball"), id, *instance->GpuMetaballs[index]);
+                add(model.bRibbonSurface ? TEXT("gpuRibbon") : TEXT("gpuMetaball"), id, *instance->GpuMetaballs[index]);
         }
     }
 }

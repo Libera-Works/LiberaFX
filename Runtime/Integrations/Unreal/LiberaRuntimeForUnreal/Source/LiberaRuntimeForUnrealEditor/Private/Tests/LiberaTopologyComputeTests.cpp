@@ -88,7 +88,6 @@ bool FLiberaTopologyComputeTest::RunTest(const FString &)
             effect->AssetBindings.Add({TEXT("builtin:cpu-particle-additive"), material});
             effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), material});
             effect->AssetBindings.Add({TEXT("builtin:ribbon"), material});
-            effect->AssetBindings.Add({TEXT("/Game/T_Ribbon"), white});
             effect->AssetBindings.Add({TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), white});
             actor->AddInstanceComponent(effect);
             effect->RegisterComponent();

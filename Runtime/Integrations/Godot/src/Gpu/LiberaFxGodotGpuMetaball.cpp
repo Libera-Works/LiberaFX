@@ -36,7 +36,7 @@ static_assert(metaball_shaders::kLbChunkVertices % 3u == 0u, "Mesh chunks hold w
 // the surface's vertex shader reads, four texels per vertex (position, normal, colour, uv), wound as
 // Godot front faces seen from outside (clockwise: (b - a) x (c - a) against the outward normals), and
 // writes the clamped vertex count to texel (0, CountRow). Vertices past the count are never read.
-constexpr auto kLbPublishSource = R"(
+constexpr auto kLbPublishText = R"(
 #version 450
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 struct MetaballVertex { vec4 position; vec4 normal; vec4 color; vec4 uv0; };
@@ -104,12 +104,73 @@ auto clampResolution(std::int32_t resolution) -> std::uint32_t
 }
 } // namespace
 
+const char* const kLbGpuSurfacePublishSource = kLbPublishText;
+
+auto setupSurfaceBuffers(RenderingDevice& device, std::uint32_t maxVertices, GpuMetaballResources& out, String& error) -> Result
+{
+    const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT;
+    if (!device.texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage))
+        return fail(error, "GPU surfaces require RGBA32Float storage and sampling", Result::UnsupportedBinary);
+    out.maxVertices = maxVertices - maxVertices % 3u;
+    out.rows = (out.maxVertices + metaball_shaders::kLbVerticesPerRow - 1u) / metaball_shaders::kLbVerticesPerRow;
+    if (out.maxVertices == 0 || out.rows + 1u > static_cast<std::uint64_t>(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)) ||
+        imageWidth > static_cast<std::uint64_t>(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
+        return fail(error, "The GPU surface vertex budget exceeds this device's texture limits", Result::InsufficientWork);
+    out.drawArgs = buffer(device, 4u * 4u);
+    out.vertices = buffer(device, std::uint64_t{out.maxVertices} * 64u);
+    auto format = Ref<RDTextureFormat>{};
+    format.instantiate();
+    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
+    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
+    format->set_width(imageWidth);
+    format->set_height(out.rows + 1u);
+    format->set_depth(1);
+    format->set_array_layers(1);
+    format->set_mipmaps(1);
+    format->set_usage_bits(usage);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    out.output = device.texture_create(format, view);
+    if (!out.drawArgs.is_valid() || !out.vertices.is_valid() || !out.output.is_valid())
+        return fail(error, "Could not allocate GPU surface buffers", Result::InsufficientWork);
+    // Nothing is drawn until the first step publishes: the count texel starts at zero.
+    if (device.texture_clear(out.output, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
+        return fail(error, "Could not clear the GPU surface image", Result::NotReady);
+    return Result::Ok;
+}
+
+auto bindSurfacePublish(RenderingDevice& device, const RID& shader, GpuMetaballResources& out) -> RID
+{
+    auto publish = TypedArray<RDUniform>{};
+    publish.append(gpu_runtime_detail::storageUniform(0, out.vertices));
+    publish.append(gpu_runtime_detail::storageUniform(1, out.drawArgs));
+    publish.append(gpu_runtime_detail::imageUniform(2, out.output));
+    return device.uniform_set_create(publish, shader, 0);
+}
+
+void recordSurfacePublish(RenderingDevice& device, std::int64_t list, const RID& pipeline, const RID& uniforms,
+    const GpuMetaballResources& resources)
+{
+    auto publishPush = PackedByteArray{};
+    if (publishPush.resize(publishPushBytes) != OK) return;
+    publishPush.fill(0);
+    const auto maxTriangles = resources.maxVertices / 3u;
+    putWord(publishPush.ptrw(), maxTriangles);
+    putWord(publishPush.ptrw() + 4, resources.rows);
+    device.compute_list_bind_compute_pipeline(list, pipeline);
+    device.compute_list_bind_uniform_set(list, uniforms, 0);
+    device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
+    device.compute_list_dispatch(list, (maxTriangles + 63u) / 64u, 1, 1);
+}
+
 auto GpuMetaballPipelines::create(RenderingDevice& device, String& error) -> Result
 {
     if (ready()) return Result::Ok;
     using namespace liberafx::gpu::shaders;
     const char* sources[] = {kLbGpuMetaballClear, kLbGpuMetaballReduceBounds, kLbGpuMetaballFinalizeBounds, kLbGpuMetaballClearGrid,
-        kLbGpuMetaballSplat, kLbGpuMetaballMarch, kLbGpuMetaballFinalizeDraw, kLbPublishSource};
+        kLbGpuMetaballSplat, kLbGpuMetaballMarch, kLbGpuMetaballFinalizeDraw, kLbGpuSurfacePublishSource};
     const char* names[] = {"GPU metaball Clear", "GPU metaball ReduceBounds", "GPU metaball FinalizeBounds",
         "GPU metaball ClearGrid", "GPU metaball Splat", "GPU metaball March", "GPU metaball FinalizeDraw",
         "GPU metaball publish"};
@@ -136,18 +197,10 @@ auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipeline
 {
     if (!pipelines.ready() || !particles.is_valid() || !renderOutputs.is_valid())
         return fail(error, "GPU metaball pipelines or Render Graph outputs are not ready", Result::NotReady);
-    const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT;
-    if (!device.texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage))
-        return fail(error, "GPU metaballs require RGBA32Float storage and sampling", Result::UnsupportedBinary);
-    out.maxVertices = liberafx::metaball::GpuVertexBudget(maxGridResolution);
+    const auto surface = setupSurfaceBuffers(device, liberafx::metaball::GpuVertexBudget(maxGridResolution), out, error);
+    if (surface != Result::Ok) return surface;
     out.gridResolution = clampResolution(maxGridResolution);
     out.gridWords = out.gridResolution * out.gridResolution * out.gridResolution * 5u;
-    out.rows = (out.maxVertices + metaball_shaders::kLbVerticesPerRow - 1u) / metaball_shaders::kLbVerticesPerRow;
-    if (out.rows + 1u > static_cast<std::uint64_t>(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)) ||
-        imageWidth > static_cast<std::uint64_t>(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
-        return fail(error, "The GPU metaball vertex budget exceeds this device's texture limits", Result::InsufficientWork);
     auto table = PackedByteArray{};
     if (table.resize(static_cast<std::int64_t>(liberafx::metaball::kLbTriTableSize * 4u)) != OK)
         return fail(error, "Could not stage the Marching Cubes table", Result::InsufficientWork);
@@ -155,27 +208,8 @@ auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipeline
     out.triTable = buffer(device, liberafx::metaball::kLbTriTableSize * 4u, &table);
     out.bounds = buffer(device, 16u * 4u);
     out.grid = buffer(device, std::uint64_t{out.gridWords} * 4u);
-    out.drawArgs = buffer(device, 4u * 4u);
-    out.vertices = buffer(device, std::uint64_t{out.maxVertices} * 64u);
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    format->set_width(imageWidth);
-    format->set_height(out.rows + 1u);
-    format->set_depth(1);
-    format->set_array_layers(1);
-    format->set_mipmaps(1);
-    format->set_usage_bits(usage);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    out.output = device.texture_create(format, view);
-    if (!out.triTable.is_valid() || !out.bounds.is_valid() || !out.grid.is_valid() || !out.drawArgs.is_valid() ||
-        !out.vertices.is_valid() || !out.output.is_valid())
+    if (!out.triTable.is_valid() || !out.bounds.is_valid() || !out.grid.is_valid())
         return fail(error, "Could not allocate GPU metaball buffers", Result::InsufficientWork);
-    // Nothing is drawn until the first step publishes: the count texel starts at zero.
-    if (device.texture_clear(out.output, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
-        return fail(error, "Could not clear the GPU metaball image", Result::NotReady);
     for (auto kernel = 0u; kernel < GpuMetaballPipelines::kernels; ++kernel)
     {
         auto bindings = TypedArray<RDUniform>{};
@@ -184,11 +218,7 @@ auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipeline
             bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
         out.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
     }
-    auto publish = TypedArray<RDUniform>{};
-    publish.append(gpu_runtime_detail::storageUniform(0, out.vertices));
-    publish.append(gpu_runtime_detail::storageUniform(1, out.drawArgs));
-    publish.append(gpu_runtime_detail::imageUniform(2, out.output));
-    out.uniforms[Publish] = device.uniform_set_create(publish, pipelines.shaders[Publish], 0);
+    out.uniforms[Publish] = bindSurfacePublish(device, pipelines.shaders[Publish], out);
     for (const auto& uniforms : out.uniforms)
         if (!uniforms.is_valid()) return fail(error, "Could not bind GPU metaball buffers", Result::NotReady);
     return Result::Ok;
@@ -199,8 +229,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
 {
     if (!pipelines.ready() || !resources.uniforms[Publish].is_valid() || resources.maxVertices == 0) return false;
     auto push = PackedByteArray{};
-    auto publishPush = PackedByteArray{};
-    if (push.resize(metaballPushBytes) != OK || publishPush.resize(publishPushBytes) != OK) return false;
+    if (push.resize(metaballPushBytes) != OK) return false;
     push.fill(0);
     auto* bytes = push.ptrw();
     putWord(bytes, frame.capacity);
@@ -211,10 +240,6 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     putWord(bytes + 40, frame.maxGridResolution);
     putWord(bytes + 44, resources.maxVertices);
     for (auto lane = 0u; lane < 12u; ++lane) putFloat(bytes + 48 + lane * 4, frame.rows[lane]);
-    publishPush.fill(0);
-    const auto maxTriangles = resources.maxVertices / 3u;
-    putWord(publishPush.ptrw(), maxTriangles);
-    putWord(publishPush.ptrw() + 4, resources.rows);
     const auto particleGroups = std::max(1u, (frame.capacity + 63u) / 64u);
     const auto cells = (resources.gridResolution - 1u + 3u) / 4u;
     const auto list = device.compute_list_begin();
@@ -235,10 +260,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     dispatch(Splat, particleGroups, 1, 1);
     dispatch(March, cells, cells, cells);
     dispatch(FinalizeDraw, 1, 1, 1);
-    device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
-    device.compute_list_bind_uniform_set(list, resources.uniforms[Publish], 0);
-    device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
-    device.compute_list_dispatch(list, (maxTriangles + 63u) / 64u, 1, 1);
+    recordSurfacePublish(device, list, pipelines.pipelines[Publish], resources.uniforms[Publish], resources);
     device.compute_list_end();
     return true;
 }

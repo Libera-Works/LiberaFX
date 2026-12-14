@@ -9,6 +9,8 @@
 
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotGpuMetaball.h"
+#include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbRibbonUv.h"
@@ -31,7 +33,7 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
-// One validated topology draw (copyable authored settings; the texture is borrowed, null = white).
+// One validated topology draw (copyable authored settings; the material is borrowed).
 struct GpuTopologyDraw {
     std::uint32_t rule = 0; // 0 chain, 1 trail, 2 radial, 3 spatial, 4 shortest path, 5 propagation, 6 sequential, 7 custom
     std::uint32_t trailPoints = 0;
@@ -51,7 +53,12 @@ struct GpuTopologyDraw {
     bool cameraFacing = true, crossRibbon = false, additive = false;
     // #140: built only to publish GPU Topology Points; never drawn (no node, no image).
     bool publishOnly = false;
-    godot::Ref<godot::Texture2D> texture;
+    // #181: the Ribbon renderer's Material pin as Core describes it and, once the player resolved it, the choice:
+    // none (white strip), a Procedural Material (its texture on the strip, bindProceduralMaterials) or an Engine
+    // Material, which draws the strips as a surface (LiberaFxGodotGpuTopologySurface.cpp) of surfaceVertices.
+    sprites::MaterialSource materialSource;
+    sprites::MaterialChoice materialChoice;
+    std::uint32_t surfaceVertices = 0;
     // Custom Topology (rule 7): the rule graph's Render-stage register packet, its output row
     // (Link To, Width, Color offsets), wrap and per input (kind, pick, parameter, 0).
     godot::PackedByteArray customPacket;
@@ -71,6 +78,7 @@ struct GpuTopologyDraw {
     bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.
 
     auto custom() const -> bool { return rule == 7; }
+    auto surface() const -> bool { return materialSource.material == "builtin:engine-material"; }
     auto rendered() const -> bool { return !renderPacket.is_empty(); }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
@@ -115,6 +123,12 @@ struct GpuTopologyResources {
     // uploaded to the PointRows buffer (binding 6) before each build; topologies live in effect world.
     godot::RID pointRows;
     std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    // #181: a surface draw's triangles (GpuTopologySurface Expand) and the image its material reads, as a metaball's.
+    GpuMetaballResources surface;
+    godot::RID surfaceUniforms, surfacePublish;
+    // Host rows (relative to the sort anchor) and the camera in them, set each frame before the expansion.
+    std::array<float, 12> surfaceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    std::array<float, 4> surfaceCamera{0, 0, 0, 1};
 };
 
 // The shared compute pipelines: Trail, Neighbors, Seed, Relax, Build, Args (GpuTopology) and Publish (GpuTopologyPublish).
@@ -125,6 +139,8 @@ struct GpuTopologyPipelines {
     std::array<godot::RID, 3> customShaders{}, customPipelines{};
     // #128 ribbon Render Graphs: Evaluate and Frame (GpuTopologyRender).
     std::array<godot::RID, 2> renderShaders{}, renderPipelines{};
+    // #181 surfaces: Expand (GpuTopologySurface) and the surface publish glue.
+    std::array<godot::RID, 2> surfaceShaders{}, surfacePipelines{};
 
     auto ready() const -> bool { return pipelines[publish].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
@@ -159,6 +175,20 @@ auto setupTopologyRender(godot::RenderingDevice& device, const GpuTopologyPipeli
 void recordTopologyRender(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
     const GpuTopologyRenderFrame& frame, const GpuTopologyResources& topology);
 void releaseTopologyRender(godot::RenderingDevice& device, GpuTopologyResources& topology);
+
+// #181 GPU ribbons with an Engine Material (LiberaFxGodotGpuTopologySurface.cpp): compiles Expand and the publish glue,
+// allocates one surface draw's triangles and image, records Expand + publish (after the topology build, each presented
+// frame, with the camera in surfaceCamera), attaches the surface node with the material and frees the device objects.
+auto createSurfacePipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
+auto setupTopologySurface(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
+    GpuTopologyResources& topology, godot::String& error) -> Result;
+auto recordTopologySurfaces(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines,
+    const std::vector<GpuTopologyDraw>& draws, const std::vector<GpuTopologyResources>& resources) -> bool;
+auto attachTopologySurface(godot::Node3D& root, const GpuTopologyDraw& draw, GpuTopologyResources& topology) -> std::uint64_t;
+void releaseTopologySurface(godot::RenderingDevice& device, GpuTopologyResources& topology);
+// The surfaces' host rows (effect world -> host, relative to the sort anchor) and the camera's effect-space view rows.
+void setTopologySurfaceView(std::vector<GpuTopologyResources>& resources, const std::array<float, 12>& hostRows,
+    const float* viewRows, bool orthographic);
 
 // Allocates every draw's buffers, image and uniform sets against the emitter's particle buffer.
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,

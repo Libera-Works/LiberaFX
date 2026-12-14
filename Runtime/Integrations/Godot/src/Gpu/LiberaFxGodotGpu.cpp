@@ -77,6 +77,15 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     {
         for (auto& config : configs)
         {
+            // #181: each GPU Ribbon Renderer's Material pin (none, procedural or a bound Engine Material).
+            for (auto& topology : config.topologyDraws)
+            {
+                if (topology.materialSource.material == "builtin:default-ribbon") continue;
+                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(topology.materialSource, topology.materialChoice)
+                    : sprites::readMaterial(topology.materialSource, {}, {}, topology.materialChoice);
+                if (read != Result::Ok)
+                    return fail(error, "The GPU ribbon renderer's material or its textures are unbound", read);
+            }
             if (config.metaball)
             {
                 // A metaball surface: the built-in default (lit vertex colour), a Procedural Material, or an
@@ -723,6 +732,23 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
 {
     for (auto& emitter : impl_->emitters)
     {
+        // #181: a GPU ribbon's Procedural Material: the strip samples its texture in this scope (white until it has one).
+        auto& topologies = emitter.particleResources().topologies;
+        for (auto index = std::size_t{}; index < emitter.topologyDraws.size() && index < topologies.size(); ++index)
+        {
+            const auto& draw = emitter.topologyDraws[index];
+            if (draw.materialChoice.kind != sprites::MaterialKind::Procedural || topologies[index].material.is_null()) continue;
+            auto texture = godot::Ref<godot::Texture2D>{};
+            auto blend = 0;
+            auto doubleSided = true;
+            auto emission = 1.0f;
+            if (procedural.resolveResourceTexture(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                    emitter.instanceId, draw.materialChoice.procedural, texture, blend, doubleSided, emission) && texture.is_valid())
+                topologies[index].material->set_shader_parameter("topology_texture", texture);
+        }
+    }
+    for (auto& emitter : impl_->emitters)
+    {
         if (emitter.proceduralMaterial.empty() || emitter.material.is_null())
         {
             continue;
@@ -884,6 +910,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
+            }
+            // #181: GPU ribbons with an Engine Material expand their built strips for this frame's camera.
+            if (!recordTopologySurfaces(device, impl_->topologyPipelines, emitter.topologyDraws, emitter.particleResources().topologies))
+            {
+                return fail(error, "Could not expand the GPU ribbon surfaces", Result::NotReady);
             }
             if (emitter.metaball)
             {

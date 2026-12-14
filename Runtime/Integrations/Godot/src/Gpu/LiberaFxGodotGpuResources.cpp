@@ -824,6 +824,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         // Relative to the sort anchor, O - anchor in double (#144 stage 5).
         const auto rows = anchoredRows(emitter);
         setTopologyTransform(resourceOwner.topologies, Transform3D(effectBasis.basis, Vector3(rows[3], rows[7], rows[11])));
+        setTopologySurfaceView(resourceOwner.topologies, rows, emitter.renderRows.data(), emitter.renderProjection[0] > 0.5f);
     }
     if (resourceOwner.multiMesh.is_valid())
         resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(emitter.capacity * spriteParts(emitter)));

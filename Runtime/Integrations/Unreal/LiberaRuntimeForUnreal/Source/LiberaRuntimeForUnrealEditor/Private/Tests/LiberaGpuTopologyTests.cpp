@@ -85,7 +85,6 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
         camera->RegisterComponent();
         camera->SetWorldLocation(FVector(0, -10, 1));
         effect->EffectCameraOverride = camera;
-        effect->AssetBindings.Add({TEXT("/Game/T_Ribbon"), white});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
         const auto prepared = effect->PrewarmEffect();

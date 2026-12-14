@@ -220,6 +220,16 @@ public:
         const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
         float time);
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
+    /// #181: the texture a GPU Ribbon Renderer's strips sample (GetTopologyDraws() order): its Procedural Material's
+    /// texture; null returns to white. Call on the game thread.
+    bool SetTopologyTexture(int32 topology, UTexture* texture);
+    /// #181: vertex capacity of a GPU Ribbon Renderer drawn as a surface with an Engine Material; 0 for other ribbons.
+    int32 GetTopologySurfaceMaxVertices(int32 topology) const;
+    /// #181: expands a GPU Ribbon Renderer's built strips (its Render Graph for this camera first) into the surface's
+    /// vertex factory buffers and indirect arguments, facing this camera (host world). Call once per frame on the game
+    /// thread, after the frame's simulation.
+    bool WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface, int32 topology,
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time);
 
     void LoadSoftEffect();
 

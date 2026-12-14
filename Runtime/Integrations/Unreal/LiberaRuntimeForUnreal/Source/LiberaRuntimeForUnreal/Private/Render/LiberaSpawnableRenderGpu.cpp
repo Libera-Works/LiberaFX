@@ -210,6 +210,29 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     return true;
 }
 
+bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw,
+    int32 gpuIndex, int32 topologyIndex, FDefinition& definition)
+{
+    if (draw.publishOnly || !draw.surface()) return true; // never drawn, or the strip pass over white
+    if (draw.material == "builtin:procedural-material")
+    {
+        if (!draw.proceduralMaterial) return Fail(TEXT("A procedural GPU ribbon needs its Procedural Material."));
+        definition.GpuTopologyTextures.Add({gpuIndex, topologyIndex, IdText(*draw.proceduralMaterial)});
+        return true;
+    }
+    // An Engine Material: the strips draw as a surface with it (Core checked: exactly one material, slot 0).
+    auto entry = FDefinition::FGpuModel{};
+    if (!ReadPlacement(draw.target, draw.bounds, definition, entry.Placement)) return false;
+    entry.GpuIndex = gpuIndex;
+    entry.bRibbonSurface = true;
+    entry.TopologyIndex = topologyIndex;
+    if (!ReadEngineMaterial(draw.materials, draw.textures, draw.inputs, false, entry.Sprite.SpriteMaterial)) return false;
+    entry.Sprite.Material.Reset(entry.Sprite.SpriteMaterial.Materials[0].Get());
+    entry.Sprite.bCustomMaterial = true;
+    definition.GpuModels.Add(MoveTemp(entry));
+    return true;
+}
+
 bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& programs,
     const std::vector<std::uint8_t>& renderConfiguration, FDefinition& definition, FGuid container)
 {
@@ -252,6 +275,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         program.topologyDraws = std::move(kept);
         for (auto& publish : program.pointSetPublishes)
             if (publish.topology != lbgpu::kLbNoTopologyDraw) publish.topology = keptIndex[publish.topology];
+        // #181: the ribbons' Material pins (in the asset's GetTopologyDraws() order).
+        for (std::size_t index = 0; index < program.topologyDraws.size(); ++index)
+            if (!ReadGpuTopologyMaterial(program.topologyDraws[index], gpuIndex, int32(index), definition)) return false;
         auto error = FString{};
         auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, program,
             [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error));
@@ -542,18 +568,21 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
     for (const auto& model : instance.Definition->GpuModels)
     {
         auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
-        if (!runtime || !(model.bMetaball ? runtime->GetMetaballSteps() : model.bSprite ? runtime->GetSpriteSteps() :
-                runtime->GetModelSteps()).Contains(model.FlowId))
-            return Fail(TEXT("A GPU model, sprite or metaball renderer lost its GPU program."));
+        if (!runtime || (model.bRibbonSurface ? runtime->GetTopologySurfaceMaxVertices(model.TopologyIndex) <= 0 :
+                !(model.bMetaball ? runtime->GetMetaballSteps() : model.bSprite ? runtime->GetSpriteSteps() :
+                runtime->GetModelSteps()).Contains(model.FlowId)))
+            return Fail(TEXT("A GPU model, sprite, metaball or ribbon renderer lost its GPU program."));
         instance.GpuRenderTargets.Emplace();
-        if (model.bMetaball)
+        if (model.bMetaball || model.bRibbonSurface)
         {
-            // The surface the metaball compute writes, drawn by a dynamic primitive in host space.
+            // The surface the metaball compute (or #181 the ribbon's expansion) writes, drawn by a dynamic primitive in
+            // host space with the renderer's material.
             auto* material = MakeMetaballMaterial(model.Sprite);
             auto* world = Owner.GetWorld();
-            if (!material || !world || !world->Scene) return Fail(TEXT("Could not create a GPU metaball material."));
+            if (!material || !world || !world->Scene) return Fail(TEXT("Could not create a GPU surface material."));
             auto surface = MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(world->Scene->GetFeatureLevel(),
-                uint32(runtime->GetMetaballMaxVertices(model.FlowId)));
+                uint32(model.bRibbonSurface ? runtime->GetTopologySurfaceMaxVertices(model.TopologyIndex)
+                    : runtime->GetMetaballMaxVertices(model.FlowId)));
             auto primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
             primitive->Placement = model.Placement;
             // #144 stage 5: the surface vertices are relative to the instance origin O.
@@ -641,6 +670,11 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     const auto visible = actor && !actor->IsHidden() && (!root || root->IsVisible());
     for (const auto& instance : Instances)
     {
+        // #181: GPU ribbons with a Procedural Material sample its texture (white until the scope has one).
+        for (const auto& texture : instance->Definition->GpuTopologyTextures)
+            if (auto* runtime = GpuModelRuntime(*instance, texture.GpuIndex))
+                runtime->SetTopologyTexture(texture.TopologyIndex, instance->Procedural
+                    ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr);
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
@@ -661,26 +695,34 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             }
             // #133: Fixed bounds follow the owner, Camera bounds (#128) the drawing camera; the CPU never measures GPU geometry.
             if (primitive) primitive->RefreshBounds();
-            if (model.bMetaball && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
+            const auto surface = model.bMetaball || model.bRibbonSurface;
+            if (surface && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
                 instance->GpuMetaballs[index]->RefreshBounds();
             // #135: skip the Render Graph and instance writes of a card the engine has not drawn for 2 frames (the
             // simulation ran in Tick). Without Fixed bounds the primitive covers the world and is never culled.
             {
-                const auto* drawn = model.bMetaball && instance->GpuMetaballs.IsValidIndex(index)
+                const auto* drawn = surface && instance->GpuMetaballs.IsValidIndex(index)
                     ? instance->GpuMetaballs[index].Get() : nullptr;
                 const auto last = drawn ? drawn->GetLastDrawnTime()
                     : primitive ? primitive->GetLastDrawnTime() : -1000.0f;
                 const auto id = instance->Definition->GpuNodeIds.IsValidIndex(model.GpuIndex)
                     ? instance->Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
-                if (!ShouldBuildDraw(*instance, id, (model.bMetaball ? 5u : 4u) | (uint32(index) << 8), last,
+                if (!ShouldBuildDraw(*instance, id, (model.bRibbonSurface ? 6u : model.bMetaball ? 5u : 4u) | (uint32(index) << 8), last,
                         !model.Placement.Slot.IsNone() || (!drawn && !primitive)))
                     continue;
             }
-            if (model.bMetaball)
+            if (surface)
             {
                 auto* runtime = GpuModelRuntime(*instance, model.GpuIndex);
                 if (runtime && instance->GpuMetaballSurfaces.IsValidIndex(index) && instance->GpuMetaballSurfaces[index])
-                    runtime->WriteMetaballSurface(instance->GpuMetaballSurfaces[index], model.FlowId, inverseView, origin, projection, time);
+                {
+                    if (model.bRibbonSurface)
+                        runtime->WriteTopologySurface(instance->GpuMetaballSurfaces[index], model.TopologyIndex, inverseView, origin,
+                            projection, time);
+                    else
+                        runtime->WriteMetaballSurface(instance->GpuMetaballSurfaces[index], model.FlowId, inverseView, origin,
+                            projection, time);
+                }
                 continue;
             }
             if (!model.bSprite && instance->GpuModelMaterials.IsValidIndex(index) &&

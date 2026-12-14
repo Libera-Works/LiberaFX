@@ -397,11 +397,23 @@ struct FDefinition
         bool bSprite = false;
         // A GPU Metaball Renderer: Sprite holds its Material pin (Engine Material, Procedural Material or none).
         bool bMetaball = false;
+        // #181: a GPU Ribbon Renderer with an Engine Material (Sprite holds it): GetTopologyDraws()[TopologyIndex] of
+        // the program drawn as a surface, like a metaball's.
+        bool bRibbonSurface = false;
+        int32 TopologyIndex = INDEX_NONE;
         FCpuParticleDraw Sprite;
         // #130 / #133: the renderer binding's draw order and bounds.
         FLiberaDrawPlacement Placement;
     };
     TArray<FGpuModel> GpuModels;
+    // #181: GPU Ribbon Renderers with a Procedural Material: the strip pass samples the scope's procedural texture.
+    struct FGpuTopologyTexture
+    {
+        int32 GpuIndex = INDEX_NONE;
+        int32 TopologyIndex = INDEX_NONE;
+        FString ProceduralMaterial;
+    };
+    TArray<FGpuTopologyTexture> GpuTopologyTextures;
     uint64 GpuBytes = 0;
 };
 
@@ -584,6 +596,8 @@ struct FLiberaSpawnableRenderState::FImpl
     // projection; identity and the default projection without a camera. False when the conversion fails.
     bool ReadRenderGraphView(double view[16], double projection[4], FName renderView = FName(TEXT("Game"))) const;
     bool SpawnGpuModels(FInstance& instance);
+    bool ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw, int32 gpuIndex, int32 topologyIndex,
+        FDefinition& definition);
     void WriteGpuModels();
     // A model's Material pin inputs wired to graph values: this instance's source values, every frame.
     bool UpdateModelMaterialInputs(const FInstance& instance, const FDraw& draw,
