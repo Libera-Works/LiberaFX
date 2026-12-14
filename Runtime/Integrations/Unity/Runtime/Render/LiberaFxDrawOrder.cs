@@ -242,7 +242,8 @@ namespace LiberaFx.Unity
 
         internal static Material Get(Material source, int globalOrder)
         {
-            var key = (source.GetInstanceID(), globalOrder);
+            // GetHashCode is the object identity on every Unity version; GetInstanceID is an error on Unity 7.0.
+            var key = (source.GetHashCode(), globalOrder);
             if (!copies.TryGetValue(key, out var copy) || !copy.material)
             {
                 if (copies.Count >= 64) Purge();

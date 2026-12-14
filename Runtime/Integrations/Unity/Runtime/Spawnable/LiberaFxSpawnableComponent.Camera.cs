@@ -160,8 +160,8 @@ namespace LiberaFx.Unity
                 camera.aspect, camera.nearClipPlane, engineCut);
         }
 
-        // Owner Matrix (#92): this GameObject's transform; the parent's identity detects re-attaching (#128).
+        // Owner Matrix (#92): this GameObject's transform; the parent's identity detects re-attaching (#128). Identity: GetHashCode (GetInstanceID is an error on Unity 7.0).
         private NativeResult SampleOwner() =>
-            frameInputs.SetOwner(transform.localToWorldMatrix, transform.parent ? (ulong)(uint)transform.parent.GetInstanceID() : 0ul);
+            frameInputs.SetOwner(transform.localToWorldMatrix, transform.parent ? (ulong)(uint)transform.parent.GetHashCode() : 0ul);
     }
 }
