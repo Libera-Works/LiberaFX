@@ -155,6 +155,11 @@ internal static class EffectNodeTests
         var rebased = EffectNodeAssets.RebaseLinks(parent, parentPath, Path.Combine(folder, "sub", "parent.lfxproj"));
         Require(EffectNodeSchema.Read(rebased.Nodes.Single(item => item.Id == node.Id))!.Path == "../linked.lfxproj",
             "Save As to another folder rewrites the relative path.");
+        var clipboard = EffectNodeAssets.RebaseLinks(parent, parentPath, null);
+        Require(Path.IsPathRooted(EffectNodeSchema.Read(clipboard.Nodes.Single(item => item.Id == node.Id))!.Path) &&
+                EffectNodeSchema.Read(EffectNodeAssets.RebaseLinks(clipboard, null, Path.Combine(folder, "sub", "other.lfxproj"))
+                    .Nodes.Single(item => item.Id == node.Id))!.Path == "../linked.lfxproj",
+            "The clipboard carries absolute paths; pasting makes them relative to the target project.");
     }
 
     // #184: a child that plays a grandchild: both expand from their files when the parent is built, and a change two

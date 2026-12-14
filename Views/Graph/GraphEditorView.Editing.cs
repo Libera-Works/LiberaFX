@@ -370,7 +370,7 @@ public partial class GraphEditorView : UserControl
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
             var nodes = graph.SelectedNodes.ToArray();
             var revision = graph.History.CurrentNodeId;
-            var text = ClipboardPrefix + JsonSerializer.Serialize(graph.CreateSelectionSnapshot());
+            var text = ClipboardPrefix + JsonSerializer.Serialize(graph.CreateClipboardSnapshot());
             await clipboard.SetTextAsync(text);
             if (cut)
             {

@@ -180,11 +180,12 @@ public static partial class EffectNodeAssets
     }
 
     /// <summary>The graph with every Effect node path rewritten from <paramref name="fromProject"/>'s folder to
-    /// <paramref name="toProject"/>'s (both project files; null = never saved, where paths are absolute).</summary>
-    public static GraphSnapshot RebaseLinks(GraphSnapshot graph, string? fromProject, string toProject)
+    /// <paramref name="toProject"/>'s (both project files; null = never saved, where paths are absolute). The
+    /// clipboard carries absolute paths, so nodes pasted into a project in another folder still find their files.</summary>
+    public static GraphSnapshot RebaseLinks(GraphSnapshot graph, string? fromProject, string? toProject)
     {
         var from = fromProject is null ? null : Path.GetDirectoryName(Path.GetFullPath(fromProject));
-        var to = Path.GetDirectoryName(Path.GetFullPath(toProject));
+        var to = toProject is null ? null : Path.GetDirectoryName(Path.GetFullPath(toProject));
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) return graph;
         var changed = false;
         var nodes = graph.Nodes.Select(node =>

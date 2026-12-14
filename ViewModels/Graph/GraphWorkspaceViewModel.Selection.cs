@@ -150,7 +150,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         // Node creation migrates particle containers (Emission stage); migrate the source the same way so
         // the copies and the originals have the same children and ports.
-        snapshot = ParticleEmission.Migrate(snapshot);
+        snapshot = PrepareEffectPaste(ParticleEmission.Migrate(snapshot));
         ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count);
         ValidateSpawnPlacement(snapshot.Nodes.Select(node => node.Kind), pasting: true);
 

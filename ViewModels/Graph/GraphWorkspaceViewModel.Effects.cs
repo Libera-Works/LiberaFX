@@ -92,6 +92,22 @@ public sealed partial class GraphWorkspaceViewModel
         if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
     }
 
+    /// <summary>#184: the selection for the clipboard, with Effect node paths made absolute (the paste may land in a
+    /// project in another folder).</summary>
+    public GraphSnapshot CreateClipboardSnapshot() =>
+        EffectNodeAssets.RebaseLinks(CreateSelectionSnapshot(), ProjectFilePath, null);
+
+    // #184: pasted Effect nodes: paths relative to this project again, and their files read now, which refuses an effect
+    // that plays this one (a cycle) before it is placed.
+    private GraphSnapshot PrepareEffectPaste(GraphSnapshot snapshot)
+    {
+        if (!HasEffectNodes(snapshot)) return snapshot;
+        snapshot = EffectNodeAssets.RebaseLinks(snapshot, null, ProjectFilePath);
+        var expanded = EffectNodeAssets.Expand(snapshot, ProjectFilePath, AssetId, _effectFiles, out var notes, force: true);
+        foreach (var note in notes) SetConnectionStatus("Effect.Note", note);
+        return expanded;
+    }
+
     // Undo and redo restore the saved form (interfaces only); this puts the effects' content back from the files read
     // last time. A failure leaves the interface (the node shows as missing) instead of breaking the undo.
     private GraphSnapshot ExpandForHistory(GraphSnapshot snapshot)

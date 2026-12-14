@@ -657,7 +657,7 @@ public sealed partial class LayerFlowView : UserControl
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
-            await clipboard.SetTextAsync(GraphEditorView.ClipboardPrefix + JsonSerializer.Serialize(graph.CreateSelectionSnapshot()));
+            await clipboard.SetTextAsync(GraphEditorView.ClipboardPrefix + JsonSerializer.Serialize(graph.CreateClipboardSnapshot()));
             graph.SetConnectionStatus("Editor.NodesCopied");
         }
         catch (Exception ex)
