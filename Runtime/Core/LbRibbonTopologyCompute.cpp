@@ -344,6 +344,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
     state.pending = false;
     topology->points.clear();
     topology->starts.clear();
+    topology->flags.clear();
     const auto& frame = state.frame;
     const auto rule = topology->desc.rule;
     if (frame.dispatchCount == 0) return LIBERA_OK; // no live particles: no strips
@@ -398,6 +399,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
     {
         topology->points.clear();
         topology->starts.clear();
+        topology->flags.clear();
         return LIBERA_OUT_OF_MEMORY;
     }
 }

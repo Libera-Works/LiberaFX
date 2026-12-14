@@ -55,6 +55,9 @@ struct LiberaRibbonTopology final {
     std::vector<LiberaRibbonPoint> points;  // all strips of the last update
     std::vector<std::uint32_t> starts;     // strip i is points[starts[i] .. starts[i + 1])
     std::vector<double> origins;            // #149: strip i's Tile (World) U origin (addStrip keeps it with starts)
+    // #186: strip i's LIBERA_RIBBON_STRIP_* flags (CLOSED: a ring). addStrip keeps it with starts; a strip added
+    // without it (shorter vector) has no flags.
+    std::vector<std::uint32_t> flags;
     std::vector<LiberaRibbonPoint> scaled;  // generate scratch
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
@@ -64,7 +67,15 @@ namespace liberafx::ribbon_topology {
 
 // Adds one strip as every rule does: the Filter splits it, then Subdivisions and the tail taper apply per run.
 // origin is the length already cut off the strip's first point (#149 Tile (World); 0 for strips that never shorten).
-void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin = 0);
+// flags (#186, LIBERA_RIBBON_STRIP_*): CLOSED makes the strip a ring, input listing each point once (the last joins
+// the first); Subdivisions then also smooth the closing segment. A ring the Filter splits becomes open runs.
+void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin = 0,
+    std::uint32_t flags = 0);
+// #186: strip i's flags (0 when none were recorded).
+inline auto stripFlags(const LiberaRibbonTopology& topology, std::size_t strip) noexcept -> std::uint32_t
+{
+    return strip < topology.flags.size() ? topology.flags[strip] : 0u;
+}
 // The checks libera_ribbon_topology_update makes on its particles (finite values, unique ids, the count).
 auto validateParticles(const LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,
     std::uint32_t count) -> LiberaResult;

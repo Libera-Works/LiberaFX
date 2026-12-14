@@ -46,15 +46,20 @@ auto distance(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> double
 
 // Strips longer than the generator's limit continue in a new strip that repeats the joint (its U origin moves on by
 // the length before the joint).
-void addStrip(LiberaRibbonTopology& topology, const LiberaRibbonPoint* points, std::size_t count, double origin)
+// #186: only a ring that fits one strip stays closed.
+void addStrip(LiberaRibbonTopology& topology, const LiberaRibbonPoint* points, std::size_t count, double origin,
+    std::uint32_t flags = 0)
 {
     if (count < 2) return;
     topology.origins.resize(topology.starts.size());
+    topology.flags.resize(topology.starts.size());
+    if (count > LIBERA_RIBBON_MAX_POINTS) flags &= ~static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED);
     for (auto first = std::size_t{}; first + 1 < count; first += LIBERA_RIBBON_MAX_POINTS - 1)
     {
         const auto length = std::min<std::size_t>(LIBERA_RIBBON_MAX_POINTS, count - first);
         topology.starts.push_back(static_cast<std::uint32_t>(topology.points.size()));
         topology.origins.push_back(origin);
+        topology.flags.push_back(flags);
         topology.points.insert(topology.points.end(), points + first, points + first + length);
         for (auto index = first + 1; index < first + length; ++index) origin += distance(points[index - 1], points[index]);
     }
@@ -62,17 +67,29 @@ void addStrip(LiberaRibbonTopology& topology, const LiberaRibbonPoint* points, s
 
 auto lerp(double a, double b, double t) -> double { return a + (b - a) * t; }
 
-void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin);
+void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin,
+    std::uint32_t flags = 0);
 
 } // namespace ribbon_topology_detail
 using namespace ribbon_topology_detail;
 
 // The filter length splits a strip where a segment is longer; each run is styled on its own.
 void liberafx::ribbon_topology::addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input,
-    double origin)
+    double origin, std::uint32_t flags)
 {
     if (input.size() < 2) return;
-    if (!(topology.desc.filterLength > 0)) { addStyledRun(topology, input, origin); return; }
+    const auto closed = (flags & LIBERA_RIBBON_STRIP_CLOSED) != 0 && input.size() >= 3;
+    if (!closed) flags &= ~static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED);
+    auto longest = 0.0;
+    for (auto index = std::size_t{1}; index <= input.size(); ++index)
+        if (index < input.size() || closed) longest = std::max(longest, distance(input[index - 1], input[index % input.size()]));
+    if (!(topology.desc.filterLength > 0) || longest <= topology.desc.filterLength)
+    {
+        addStyledRun(topology, input, origin, flags);
+        return;
+    }
+    // A ring the Filter cuts is drawn as its open runs (#186).
+    flags &= ~static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED);
     auto run = std::vector<LiberaRibbonPoint>{};
     auto runOrigin = origin; // a run's U origin is the length along the strip to its first point
     for (const auto& next : input)
@@ -98,20 +115,26 @@ namespace ribbon_topology_detail {
 using liberafx::ribbon_topology::addStyledStrip;
 
 // Catmull-Rom points between neighbours, then the taper along the strip (head = last point).
-void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin)
+void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin,
+    std::uint32_t flags)
 {
     if (input.size() < 2) return;
     const auto& desc = topology.desc;
+    const auto closed = (flags & LIBERA_RIBBON_STRIP_CLOSED) != 0;
+    const auto n = input.size();
     auto points = std::vector<LiberaRibbonPoint>{};
     if (desc.subdivisions > 1)
     {
-        points.reserve((input.size() - 1) * desc.subdivisions + 1);
-        for (auto index = std::size_t{}; index + 1 < input.size(); ++index)
+        // A ring (#186) also smooths its closing segment, with the neighbours wrapping around; its last point stays the
+        // last subdivided point before the first (the generator closes it).
+        const auto segments = closed ? n : n - 1;
+        points.reserve(segments * desc.subdivisions + 1);
+        for (auto index = std::size_t{}; index < segments; ++index)
         {
-            const auto& p0 = input[index ? index - 1 : 0];
+            const auto& p0 = input[index ? index - 1 : closed ? n - 1 : 0];
             const auto& p1 = input[index];
-            const auto& p2 = input[index + 1];
-            const auto& p3 = input[index + 2 < input.size() ? index + 2 : index + 1];
+            const auto& p2 = input[(index + 1) % n];
+            const auto& p3 = input[closed ? (index + 2) % n : index + 2 < n ? index + 2 : index + 1];
             for (auto step = 0u; step < desc.subdivisions; ++step)
             {
                 const auto t = static_cast<double>(step) / desc.subdivisions;
@@ -124,7 +147,7 @@ void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbon
                     mix(p1.width, p2.width), mix(p1.r, p2.r), mix(p1.g, p2.g), mix(p1.b, p2.b), mix(p1.a, p2.a)});
             }
         }
-        points.push_back(input.back());
+        if (!closed) points.push_back(input.back());
     }
     else points = input;
     if (desc.tailWidth != 1 || desc.tailAlpha != 1)
@@ -142,7 +165,7 @@ void addStyledRun(LiberaRibbonTopology& topology, const std::vector<LiberaRibbon
             points[index].a = static_cast<float>(points[index].a * lerp(1, desc.tailAlpha, along));
         }
     }
-    addStrip(topology, points.data(), points.size(), origin);
+    addStrip(topology, points.data(), points.size(), origin, flags);
 }
 
 void rebuildChain(LiberaRibbonTopology& topology, std::vector<LiberaCpuParticleSnapshot> ordered)
@@ -588,6 +611,7 @@ void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle
     topology->trails.clear();
     topology->points.clear();
     topology->starts.clear();
+    topology->flags.clear();
     topology->started = false;
     topology->lastTime = 0;
 }
@@ -604,6 +628,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
         topology->compute.pending = false;
         topology->points.clear();
         topology->starts.clear();
+        topology->flags.clear();
         if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN)
             rebuildChain(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_RADIAL)
@@ -658,6 +683,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strips(
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strip_flags(
+    LiberaRibbonTopologyHandle topology, const uint32_t** flags, uint32_t* stripCount)
+{
+    if (!flags || !stripCount) return LIBERA_INVALID_ARGUMENT;
+    *flags = nullptr;
+    *stripCount = 0;
+    if (!topology) return LIBERA_INVALID_HANDLE;
+    try
+    {
+        topology->flags.resize(topology->starts.size());
+    }
+    catch (const std::bad_alloc&)
+    {
+        return LIBERA_OUT_OF_MEMORY;
+    }
+    *flags = topology->flags.data();
+    *stripCount = static_cast<uint32_t>(topology->flags.size());
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonOptions* options, uint32_t ribbonMode,
     float widthScale, const float tint[4], LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
@@ -673,10 +718,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts)
 {
+    return libera_ribbon_topology_generate_strips(topology, points, pointCount, normals, options, ribbonMode, 0,
+        widthScale, tint, vertices, vertexCapacity, indices, indexCapacity, counts);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
+    LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
+    LiberaRibbonCounts* counts)
+{
     if (!counts) return LIBERA_INVALID_ARGUMENT;
     *counts = {};
     if (!topology) return LIBERA_INVALID_HANDLE;
     if (points && pointCount != topology->points.size()) return LIBERA_INVALID_ARGUMENT;
+    if ((stripFlags & ~static_cast<uint32_t>(LIBERA_RIBBON_STRIP_FLAGS)) != 0) return LIBERA_INVALID_ARGUMENT;
     if (!options || !tint || !finiteValue(widthScale) || widthScale < 0 || ribbonMode > 1 ||
         !finiteValue(tint[0]) || !finiteValue(tint[1]) || !finiteValue(tint[2]) || !finiteValue(tint[3]))
         return LIBERA_INVALID_ARGUMENT;
@@ -702,8 +758,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
             const auto end = strip + 1 < strips ? topology->starts[strip + 1] : static_cast<std::uint32_t>(scaled.size());
             auto part = LiberaRibbonCounts{};
             const auto stripOptions = optionsOf(*topology, *options, strip);
-            const auto result = libera_ribbon_generate_ribbon_normals(scaled.data() + first, end - first,
-                normals ? normals + first * 3 : nullptr, &stripOptions, ribbonMode, nullptr, 0, nullptr, 0, &part);
+            const auto result = libera_ribbon_generate_strip(scaled.data() + first, end - first,
+                normals ? normals + first * 3 : nullptr, &stripOptions, ribbonMode,
+                stripFlags | liberafx::ribbon_topology::stripFlags(*topology, strip), nullptr, 0, nullptr, 0, &part);
             if (result != LIBERA_OK && result != LIBERA_INSUFFICIENT_WORK) return result;
             total += part.vertices;
             totalIndices += part.indices;
@@ -720,9 +777,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
             const auto end = strip + 1 < strips ? topology->starts[strip + 1] : static_cast<std::uint32_t>(scaled.size());
             auto part = LiberaRibbonCounts{};
             const auto stripOptions = optionsOf(*topology, *options, strip);
-            const auto result = libera_ribbon_generate_ribbon_normals(scaled.data() + first, end - first,
+            const auto result = libera_ribbon_generate_strip(scaled.data() + first, end - first,
                 normals ? normals + first * 3 : nullptr, &stripOptions, ribbonMode,
-                vertices + vertexOffset, vertexCapacity - vertexOffset, indices + indexOffset, indexCapacity - indexOffset, &part);
+                stripFlags | liberafx::ribbon_topology::stripFlags(*topology, strip), vertices + vertexOffset, vertexCapacity - vertexOffset, indices + indexOffset, indexCapacity - indexOffset, &part);
             if (result != LIBERA_OK) return LIBERA_INTERNAL_ERROR; // pass 1 accepted this strip
             for (auto index = 0u; index < part.indices; ++index) indices[indexOffset + index] += vertexOffset;
             vertexOffset += part.vertices;

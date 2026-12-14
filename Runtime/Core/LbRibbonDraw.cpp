@@ -61,45 +61,91 @@ void dropOldest(LiberaRibbonHistory& history, LiberaRibbonTimedPoint* storage, u
     if (history.count < 2) history.flags = 0;
 }
 
-auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
-                  const LiberaRibbonOptions& options, uint32_t ribbonMode,
-                  double total, uint32_t segmentCount,
+// #186: the strip's distinct points (a point that repeats its predecessor is skipped). A closed strip of at least
+// three distinct points is a ring: its last point is dropped when it repeats the first, and the walk wraps around.
+// Returns the ring flag actually used (fewer than three distinct points never close).
+auto distinctPoints(const LiberaRibbonPoint* points, uint32_t pointCount, bool closed, uint32_t* order,
+    uint32_t& count, uint32_t* seam = nullptr) -> bool
+{
+    count = 0;
+    if (seam) *seam = pointCount;
+    if (pointCount == 0) return false;
+    auto current = 0u;
+    while (current < pointCount)
+    {
+        order[count++] = current;
+        current = nextPoint(points, pointCount, current);
+    }
+    if (!closed) return false;
+    const auto last = order[count - 1];
+    if (count >= 2 && !distinct(points[last], points[order[0]])) --count;
+    if (count >= 3)
+    {
+        if (seam && order[count - 1] != last) *seam = last;
+        return true;
+    }
+    // Too few to close: the open walk again.
+    count = 0;
+    for (current = 0u; current < pointCount; current = nextPoint(points, pointCount, current)) order[count++] = current;
+    return false;
+}
+
+// One plane of the strip: a ring of two vertices per distinct point (plus the seam ring of a closed strip, the first
+// ring again with U at the full length) and one quad per segment.
+auto generatePass(const LiberaRibbonPoint* points, const uint32_t* order, uint32_t count, bool ring,
+                  const LiberaRibbonOptions& options, uint32_t ribbonMode, double total,
                   LiberaSpriteVertex* vertices, uint32_t* indices, const float* normals) -> bool
 {
+    const auto rings = ring ? count + 1u : count;
     auto emitPlane = [&](uint32_t planeIndex, uint32_t vertexOffset, uint32_t indexOffset) -> bool
     {
-        auto previous = 0u;
-        auto current = 0u;
-        auto next = nextPoint(points, pointCount, current);
         auto distance = 0.0;
-        auto vertexIndex = 0u;
         auto previousSide = Vec3{};
-        while (true)
+        for (auto k = 0u; k < rings; ++k)
         {
+            const auto seam = ring && k == count;
+            const auto current = order[seam ? 0u : k];
+            const auto previous = k > 0 && !seam ? order[k - 1] : ring ? order[count - 1] : order[0];
+            const auto next = k + 1 < count ? order[k + 1] : ring ? order[0] : order[k];
             auto p = position(points[current]);
-            auto f = frame(points, previous, current, next < pointCount ? next : current, options, normals, &previousSide);
-            previousSide = f.side;
-            auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
-            auto half = static_cast<double>(points[current].width) * 0.5;
             auto u = ribbonU(options, distance, total);
-            auto left = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
-            auto right = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
-            if (!validFloat(u) || !validFloat(left.x) || !validFloat(left.y) || !validFloat(left.z) ||
-                !validFloat(right.x) || !validFloat(right.y) || !validFloat(right.z))
+            LiberaSpriteVertex left{}, right{};
+            if (seam)
+            {
+                // The seam ring is the first ring again (same corners and color): only U runs on.
+                left = vertices ? vertices[vertexOffset] : left;
+                right = vertices ? vertices[vertexOffset + 1] : right;
+            }
+            else
+            {
+                auto f = frame(points, previous, current, next, options, normals, &previousSide);
+                previousSide = f.side;
+                auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
+                auto half = static_cast<double>(points[current].width) * 0.5;
+                auto l = Vec3{p.x - side.x * half, p.y - side.y * half, p.z - side.z * half};
+                auto r = Vec3{p.x + side.x * half, p.y + side.y * half, p.z + side.z * half};
+                if (!validFloat(l.x) || !validFloat(l.y) || !validFloat(l.z) ||
+                    !validFloat(r.x) || !validFloat(r.y) || !validFloat(r.z))
+                {
+                    return false;
+                }
+                const auto& c = points[current];
+                left = {static_cast<float>(l.x), static_cast<float>(l.y), static_cast<float>(l.z), 0, 0, c.r, c.g, c.b, c.a};
+                right = {static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.z), 0, 1, c.r, c.g, c.b, c.a};
+            }
+            if (!validFloat(u))
             {
                 return false;
             }
             if (vertices)
             {
-                const auto& c = points[current];
-                const auto vBase = vertexOffset + vertexIndex;
-                vertices[vBase] = {static_cast<float>(left.x), static_cast<float>(left.y),
-                    static_cast<float>(left.z), static_cast<float>(u), 0, c.r, c.g, c.b, c.a};
-                vertices[vBase + 1] = {static_cast<float>(right.x), static_cast<float>(right.y),
-                    static_cast<float>(right.z), static_cast<float>(u), 1, c.r, c.g, c.b, c.a};
-                if (vertexIndex)
+                const auto vBase = vertexOffset + k * 2;
+                left.u = right.u = static_cast<float>(u);
+                vertices[vBase] = left;
+                vertices[vBase + 1] = right;
+                if (k)
                 {
-                    auto index = indexOffset + (vertexIndex / 2 - 1) * 6;
+                    auto index = indexOffset + (k - 1) * 6;
                     indices[index] = vBase - 2;
                     indices[index + 1] = vBase - 1;
                     indices[index + 2] = vBase;
@@ -108,15 +154,10 @@ auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
                     indices[index + 5] = vBase + 1;
                 }
             }
-            vertexIndex += 2;
-            if (next == pointCount)
+            if (k + 1 < rings)
             {
-                break;
+                distance += length(subtract(position(points[k + 1 < count ? order[k + 1] : order[0]]), p));
             }
-            distance += length(subtract(position(points[next]), p));
-            previous = current;
-            current = next;
-            next = nextPoint(points, pointCount, current);
         }
         return true;
     };
@@ -124,7 +165,7 @@ auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
     {
         return false;
     }
-    if (ribbonMode == 1 && !emitPlane(1, segmentCount * 2, (segmentCount - 1) * 6))
+    if (ribbonMode == 1 && !emitPlane(1, rings * 2, (rings - 1) * 6))
     {
         return false;
     }
@@ -146,12 +187,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
     const LiberaRibbonPoint* points, uint32_t pointCount, float* tangents)
 {
+    return libera_ribbon_tangents_strip(points, pointCount, 0, tangents);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents_strip(
+    const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, float* tangents)
+{
     using namespace liberafx::ribbon;
     if (pointCount == 0)
     {
         return LIBERA_OK;
     }
-    if (!points || !tangents)
+    if (!points || !tangents || pointCount > LIBERA_RIBBON_MAX_POINTS || (stripFlags & ~LIBERA_RIBBON_STRIP_FLAGS) != 0)
     {
         return LIBERA_INVALID_ARGUMENT;
     }
@@ -162,26 +209,30 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
             return LIBERA_INVALID_ARGUMENT;
         }
     }
-    // The same walk as generatePass: a point that repeats its predecessor takes that point's direction.
-    auto previous = 0u;
-    auto current = 0u;
-    auto next = nextPoint(points, pointCount, current);
-    while (true)
+    // The same walk as generatePass: a point that repeats its predecessor takes that point's direction; on a ring the
+    // first and last points see each other, and a last point that repeats the first takes the first's direction.
+    uint32_t order[LIBERA_RIBBON_MAX_POINTS];
+    auto count = 0u, seam = pointCount;
+    const auto ring = distinctPoints(points, pointCount, (stripFlags & LIBERA_RIBBON_STRIP_CLOSED) != 0, order, count,
+        &seam);
+    for (auto k = 0u; k < count; ++k)
     {
-        const auto tangent = tangentAt(points, previous, current, next < pointCount ? next : current);
-        for (auto index = current; index < next && index < pointCount; ++index)
+        const auto current = order[k];
+        const auto previous = k > 0 ? order[k - 1] : ring ? order[count - 1] : current;
+        const auto next = k + 1 < count ? order[k + 1] : ring ? order[0] : current;
+        const auto tangent = tangentAt(points, previous, current, next);
+        const auto end = k + 1 < count ? order[k + 1] : seam;
+        for (auto index = current; index < end; ++index)
         {
             tangents[index * 3] = static_cast<float>(tangent.x);
             tangents[index * 3 + 1] = static_cast<float>(tangent.y);
             tangents[index * 3 + 2] = static_cast<float>(tangent.z);
         }
-        if (next >= pointCount)
-        {
-            break;
-        }
-        previous = current;
-        current = next;
-        next = nextPoint(points, pointCount, current);
+    }
+    for (auto index = seam; index < pointCount; ++index)
+    {
+        // A last point that repeats the first is the seam: it has the first point's direction.
+        for (auto lane = 0u; lane < 3u; ++lane) tangents[index * 3 + lane] = tangents[lane];
     }
     return LIBERA_OK;
 }
@@ -200,6 +251,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
     uint32_t ribbonMode, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
+    return libera_ribbon_generate_strip(points, pointCount, normals, options, ribbonMode, 0, vertices, vertexCapacity,
+        indices, indexCapacity, counts);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
+    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const LiberaRibbonOptions* options,
+    uint32_t ribbonMode, uint32_t stripFlags, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
+{
     using namespace liberafx::ribbon;
     if (!counts)
     {
@@ -207,6 +267,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
     }
     *counts = {};
     if (!options || ribbonMode > 1 || pointCount > LIBERA_RIBBON_MAX_POINTS || (pointCount && !points) ||
+        (stripFlags & ~LIBERA_RIBBON_STRIP_FLAGS) != 0 ||
         options->facing > 2 || !validUvOptions(*options) || !std::isfinite(options->upX) ||
         !std::isfinite(options->upY) || !std::isfinite(options->upZ) ||
         !std::isfinite(options->cameraX) || !std::isfinite(options->cameraY) ||
@@ -226,37 +287,36 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
     {
         return LIBERA_OK;
     }
-    auto count = 1u;
-    auto total = 0.0;
-    auto current = 0u;
-    while (true)
-    {
-        auto next = nextPoint(points, pointCount, current);
-        if (next == pointCount)
-        {
-            break;
-        }
-        total += length(subtract(position(points[next]), position(points[current])));
-        ++count;
-        current = next;
-    }
+    uint32_t order[LIBERA_RIBBON_MAX_POINTS];
+    auto count = 0u;
+    const auto ring = distinctPoints(points, pointCount, (stripFlags & LIBERA_RIBBON_STRIP_CLOSED) != 0, order, count);
     if (count < 2)
     {
         return LIBERA_OK;
     }
-    if (!generatePass(points, pointCount, *options, ribbonMode, total, count, nullptr, nullptr, normals))
+    auto total = 0.0;
+    for (auto k = 0u; k + 1 < count; ++k)
+    {
+        total += length(subtract(position(points[order[k + 1]]), position(points[order[k]])));
+    }
+    if (ring)
+    {
+        total += length(subtract(position(points[order[0]]), position(points[order[count - 1]])));
+    }
+    if (!generatePass(points, order, count, ring, *options, ribbonMode, total, nullptr, nullptr, normals))
     {
         return LIBERA_ARITHMETIC_OVERFLOW;
     }
     const auto planes = ribbonMode == 1 ? 2u : 1u;
-    counts->vertices = count * 2 * planes;
-    counts->indices = (count - 1) * 6 * planes;
+    const auto rings = ring ? count + 1u : count;
+    counts->vertices = rings * 2 * planes;
+    counts->indices = (rings - 1) * 6 * planes;
     if (vertexCapacity < counts->vertices || indexCapacity < counts->indices ||
         !vertices || !indices)
     {
         return LIBERA_INSUFFICIENT_WORK;
     }
-    generatePass(points, pointCount, *options, ribbonMode, total, count, vertices, indices, normals);
+    generatePass(points, order, count, ring, *options, ribbonMode, total, vertices, indices, normals);
     return LIBERA_OK;
 }
 

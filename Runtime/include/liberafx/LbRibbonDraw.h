@@ -76,6 +76,11 @@ enum { LIBERA_RIBBON_MAX_POINTS = 4096 };
 enum { LIBERA_RIBBON_UV_STRETCH = 0, LIBERA_RIBBON_UV_TILE = 1, LIBERA_RIBBON_UV_THREE_SLICE_LENGTH = 2,
     LIBERA_RIBBON_UV_THREE_SLICE_RATIO = 3, LIBERA_RIBBON_UV_TILE_WORLD = 4 };
 enum { LIBERA_RIBBON_HISTORY_HEAD = 1 };
+/* #186 strip flags. LIBERA_RIBBON_STRIP_CLOSED: the strip is a ring. Its last point joins its first with one more
+   segment (a last point that repeats the first is that seam, not a segment of its own), the direction, side, width
+   and color run on across the seam, and U runs over the full loop length (Stretch 0..1 over the loop; Tile repeats
+   per loop length). A strip of fewer than three distinct points never closes and is drawn open. */
+enum { LIBERA_RIBBON_STRIP_CLOSED = 1, LIBERA_RIBBON_STRIP_FLAGS = 1 };
 
 /* Duplicate consecutive positions are collapsed. Fewer than two distinct
    positions is a successful empty draw. Counts are returned on insufficient
@@ -101,12 +106,25 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
 
+/* #186: libera_ribbon_generate_ribbon_normals with strip flags (LIBERA_RIBBON_STRIP_*). A closed strip of n distinct
+   points makes n segments: n + 1 vertex rings per plane, the last one at the first point's place with U at the loop
+   length, and 6n indices per plane. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
+    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags,
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
+
 /* #128: each point's direction along the strip, as the generator's frame uses it: from the previous to the next
    distinct point (one-sided at the ends), unit length; a point that repeats its predecessor takes that point's
    direction and a strip of one distinct point gets zero. tangents holds 3 floats per point. Ribbon hosts pass it
    to the Render Graph as Render Particle Tangent. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
     const LiberaRibbonPoint* points, uint32_t pointCount, float* tangents);
+
+/* #186: libera_ribbon_tangents with strip flags: on a closed strip the first and last points see each other. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents_strip(
+    const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, float* tangents);
 
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
     LiberaRibbonHistory* history);
@@ -212,6 +230,11 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint** points, uint32_t* pointCount,
     const uint32_t** starts, uint32_t* stripCount);
+/* #186: each strip's LIBERA_RIBBON_STRIP_* flags of the last update, borrowed like libera_ribbon_topology_strips:
+   flags[i] belongs to strip i, stripCount matches that call's. A rule that makes rings (closed strips) sets
+   LIBERA_RIBBON_STRIP_CLOSED there; a strip the Filter or the 4096-point limit splits is open. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strip_flags(
+    LiberaRibbonTopologyHandle topology, const uint32_t** flags, uint32_t* stripCount);
 /* All strips of the last update in one buffer (indices refer to it). Counts are
    returned on insufficient work; storage is never changed on any failure. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
@@ -224,6 +247,13 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_genera
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, float widthScale, const float tint[4],
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
+    LiberaRibbonCounts* counts);
+/* #186: libera_ribbon_topology_generate_points where stripFlags (LIBERA_RIBBON_STRIP_*) apply to every strip on top
+   of its own flags: the Ribbon renderer's Loop passes LIBERA_RIBBON_STRIP_CLOSED. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
+    LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts);
 #ifdef __cplusplus
