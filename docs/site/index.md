@@ -10,7 +10,7 @@ title: LIBERA FX Documentation
 <div class="doc-hero" markdown="1">
 
 **What is LIBERA FX?**  
-LIBERA FX is an engine-agnostic, node-based VFX authoring tool for **Unity, Unreal Engine, and Godot**. Build CPU and GPU particles, 2D and 3D fluids, procedural meshes and materials, Point Sets, World Fields and ribbon topologies in one visual graph editor, preview them live in your engine, and export runtime packages that the engine plays.
+LIBERA FX is a standalone authoring tool (DCC) for real-time VFX, independent of any game engine. You build effects as node graphs, not tied to one engine. To play what you make, the runtime ships with plugins for Unreal Engine, Unity and Godot as official **reference implementations**. Use them as they are, write your own plugin on the same runtime, or [bring it into another engine](custom-engine.md). An effect means the same in every engine and is drawn with that engine's own materials and lighting, and while you work you see it as it looks inside the engine.
 
 [![LIBERA FX editor workspace showing node graph, Inspector, Outliner, and playback controls](images/editor/workspace-en.png)](images/editor/workspace-en.png)
 

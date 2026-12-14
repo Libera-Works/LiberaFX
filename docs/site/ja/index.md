@@ -10,7 +10,7 @@ title: LIBERA FX ドキュメント
 <div class="doc-hero" markdown="1">
 
 **LIBERA FX とは？**  
-LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエンジン非依存のノードベース VFX 制作ツールです。CPU・GPU パーティクル、2D・3D の流体、プロシージャルメッシュ／マテリアル、Point Set、World Field、リボン Topology をひとつのグラフエディターで組み、各エンジンのライブプレビューで確認して、エンジンで再生するパッケージへ書き出せます。
+LIBERA FX は、リアルタイム VFX のための、ゲームエンジンから独立した制作ツール（DCC）です。エフェクトはノードグラフで作り、特定のエンジンに縛られません。作ったエフェクトを再生するランタイムは、Unreal Engine・Unity・Godot 向けのプラグインを公式の **リファレンス実装** として提供しています。そのまま使うことも、同じランタイムの上に自分のプラグインを書くことも、ほかのエンジンに [組み込む](custom-engine.md) こともできます。どのエンジンでも同じ意味で動き、それぞれのエンジンのマテリアルとライティングで描かれます。作りながら、エンジンの中の見た目をそのまま確認できます。
 
 [![グラフ・インスペクター・アウトライナー・再生コントロールを表示した LIBERA FX の制作画面](../images/editor/workspace-ja.png)](../images/editor/workspace-ja.png)
 
