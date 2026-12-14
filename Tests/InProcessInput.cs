@@ -12,14 +12,52 @@ internal static class InProcessInput
 {
     private static ulong _time;
     private static InputElement? _lastFocusable;
+    private static InputElement? _lostToDeactivation;
+    private static bool _holding;
 
     /// <summary>
-    /// The element that takes key and text input. Windows takes keyboard focus away from a window another window
-    /// has just activated (a parallel suite, an engine, the user), which clears Avalonia's focus; the element the
-    /// last click focused is the one the real window would still hold, so it is focused again here.
+    /// Keeps keyboard focus independent of OS window activation for the whole test process. Windows takes the
+    /// activation from a test window whenever another window is activated (a parallel suite, an engine, the user), and
+    /// Avalonia then clears keyboard focus; without this a suite that clicks a text box and checks or types into it
+    /// fails or passes depending on what else runs on the desktop. When an element loses focus to nothing while its
+    /// window is not the active one, the element gets the focus back, as the window itself would on reactivation.
+    /// Focus that moves to another element, or that an active window clears, is left alone. Call once per process.
+    /// </summary>
+    public static void HoldFocusAcrossActivation()
+    {
+        if (_holding) return;
+        _holding = true;
+        InputElement.LostFocusEvent.AddClassHandler<InputElement>((element, e) =>
+        {
+            if (!ReferenceEquals(element, e.Source)) return;
+            _lostToDeactivation = element;
+            // The focus manager is still mid-change here; restore once it has settled.
+            Dispatcher.UIThread.Post(RestoreFocusLostToDeactivation, DispatcherPriority.Send);
+        }, handledEventsToo: true);
+    }
+
+    /// <summary>
+    /// Gives the focus back to the element that lost it because its window lost the activation (see
+    /// <see cref="HoldFocusAcrossActivation"/>). The helpers here call it after every pump, so a check right after a
+    /// click or before typing never sees focus that the OS took away in the last moment of a pump.
+    /// </summary>
+    public static void RestoreFocusLostToDeactivation()
+    {
+        if (_lostToDeactivation is not { } element) return;
+        _lostToDeactivation = null;
+        if (TopLevel.GetTopLevel(element) is not Window { IsVisible: true, IsActive: false } window) return;
+        if (window.FocusManager?.GetFocusedElement() is not null) return;
+        if (!element.Focusable || !element.IsEffectivelyEnabled || !element.IsEffectivelyVisible) return;
+        element.Focus();
+    }
+
+    /// <summary>
+    /// The element that takes key and text input: the one with keyboard focus, or when focus was lost to a window
+    /// activation change, the element the last click focused (the one the real window would still hold).
     /// </summary>
     public static InputElement FocusedTarget(Window window)
     {
+        RestoreFocusLostToDeactivation();
         var focused = window.FocusManager?.GetFocusedElement() as InputElement;
         if (focused is null && _lastFocusable is { } last && TopLevel.GetTopLevel(last) == window)
         {
@@ -80,6 +118,7 @@ internal static class InProcessInput
             if (button.Command?.CanExecute(button.CommandParameter) == true) button.Command.Execute(button.CommandParameter);
         }
         (pump ?? (() => Pump(window)))();
+        RestoreFocusLostToDeactivation();
     }
 
     /// <summary>Presses the left button at one point of the control, moves through <paramref name="steps"/> places to
@@ -121,5 +160,6 @@ internal static class InProcessInput
         timer.Start();
         Dispatcher.UIThread.PushFrame(frame);
         window.UpdateLayout();
+        RestoreFocusLostToDeactivation();
     }
 }

@@ -52,6 +52,9 @@ internal static class Program
         // Preview listeners stay on loopback, so no test build asks for firewall permission; editors and engines
         // this process starts inherit it.
         Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY", "1");
+        // Suites run side by side and their windows take the OS activation from each other; keyboard focus must not
+        // follow it (see InProcessInput.HoldFocusAcrossActivation).
+        InProcessInput.HoldFocusAcrossActivation();
         try { MainCore(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
         finally { CompleteTestApplication(); }
