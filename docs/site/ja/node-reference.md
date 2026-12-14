@@ -2654,7 +2654,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
 
-`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
+`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・ループ（最後の点を最初の点につないで輪にする）・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
 
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
@@ -2665,6 +2665,7 @@ title: 標準ノード図鑑
   - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
+  - ループ `loop` (`bool`): `false`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
   - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
   - 繰り返し長 `repeatLength` (`float`): `1`
@@ -2737,7 +2738,7 @@ title: 標準ノード図鑑
 <span id="node-gpuparticleribbonrenderer"></span>
 #### GPU Ribbon Renderer
 
-`GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
+`GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・ループ（最後の点を最初の点につないで輪にする）・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
 
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
@@ -2748,6 +2749,7 @@ title: 標準ノード図鑑
   - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
+  - ループ `loop` (`bool`): `false`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
   - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
   - 繰り返し長 `repeatLength` (`float`): `1`

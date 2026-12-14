@@ -62,6 +62,21 @@ Select the card and pick a name under **Topology** in the Inspector, or add a Di
 
 Each point's width and color come from the topology (for particles, from their size and color); **Width multiplier** and **Tint** multiply them.
 
+<a id="loop"></a>
+## Close a ring (Loop)
+
+Turn on **Loop** to join each strip's last point back to its first, for a ring, a halo or a closed outline. Without it, a line of points around a circle leaves a gap between the last point and the first.
+
+* The ribbon gets one more segment, from the last point to the first: a closed strip of *n* points has *n* segments.
+* Width, color, facing and twist run on across the join; there is no seam in the geometry.
+* U runs over the whole loop: Stretch goes 0 to 1 once round; Tile repeats per loop length, so pick a **Repeat length** that divides the loop for a seamless texture.
+* A strip with two points or fewer is drawn open. When the last point already sits on the first, it is the join, not an extra segment.
+* Loop applies to every strip the card draws: each strip of a topology closes on its own. A strip that **Filter** or **Break longer than** cuts is drawn as its open pieces.
+
+It works the same on CPU Ribbon, GPU Ribbon and Direct Ribbon Renderers, and on Point Lists, histories and ◆ topologies. On a trail it joins the head to the tail end, which is rarely what you want. A Render Graph that thins the ribbon by Normalized Age makes the join visible, because Age runs from the last point (0) round to the first (1).
+
+The samples `CpuCurveRibbon`, `CpuCurveOrbit` and the `CpuRibbonFace*` samples draw a closed curve with Loop on.
+
 ## Material {#material}
 
 Like every renderer card, a Ribbon card takes its look from its **Material** pin on its container (the CPU Particle, GPU Particle or Direct Draw), shown as *card name: Material*. The pin takes either kind of material:
@@ -82,6 +97,7 @@ A ribbon of GPU particles uses the same pin; see [Ribbons of GPU particles](#rib
 | Tint | `[1,1,1,1]` | Multiplies every point's color (RGBA). On a Direct Ribbon Renderer it can also be wired. |
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
+| Loop | off | Joins each strip's last point to its first, closing a ring. See [Close a ring](#loop). |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
 | UV mode | Stretch | How the texture runs along the ribbon. See [UV modes](#uv-modes). |
 | Repeat length | 1 | Tile and Tile (World): length of one texture repeat, in scene units. |
@@ -131,6 +147,7 @@ Only the settings of the chosen mode can be edited; the Inspector greys out the 
 
 * `CpuGlowTrails` and `GpuGlowTrails`: six glowing heads swirl and leave trails 2.5 m long, with Tile (World) UVs and a Render Graph that thins and dims each trail toward its tail; sparks fly from the heads' paths.
 * `ReferenceTrail`: the same kind of trail built in the Effect Graph only, from a Ribbon Point History and a Direct Ribbon Renderer.
+* `CpuCurveRibbon`: 96 particles on a closed curve, joined by a Chain and drawn with **Loop** on, so the ring has no gap.
 
 ## Lifetime
 

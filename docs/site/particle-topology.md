@@ -60,6 +60,8 @@ For example: `Source → Spatial → Merge (A)`, `Source → Chain → Merge (B)
 
 Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant) and, under advanced settings, **Smoothing** (1 is off, up to 16).
 
+A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. To close them into rings, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Smoothing then also rounds the join. A strip that Filter or Break longer than cuts stays open.
+
 Every rule runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles. Limits:
 
 * A topology of particles supports systems with a capacity of 1 to 65,536.

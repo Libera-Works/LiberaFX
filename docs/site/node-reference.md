@@ -2654,7 +2654,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
 
-`CpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
+`CpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross, loop (join the last point to the first, closing a ring) and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
 
 - **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
@@ -2665,6 +2665,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
+  - Loop `loop` (`bool`): `false`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
   - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
   - Repeat length `repeatLength` (`float`): `1`
@@ -2737,7 +2738,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticleribbonrenderer"></span>
 #### GPU Ribbon Renderer
 
-`GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
+`GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross, loop (join the last point to the first, closing a ring) and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
 
 - **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
@@ -2748,6 +2749,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
+  - Loop `loop` (`bool`): `false`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
   - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
   - Repeat length `repeatLength` (`float`): `1`

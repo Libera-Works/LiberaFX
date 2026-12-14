@@ -196,7 +196,7 @@ The source card says which case applies: **GPU · readers see the previous frame
 
 Two more samples use the same loop:
 
-* `CpuCurveRibbon.lfxproj`: 96 particles spread evenly along the loop (**Curve uniform**), joined in birth order by a Chain topology and drawn by a **CPU Ribbon Renderer**: the curve drawn as a ribbon.
+* `CpuCurveRibbon.lfxproj`: 96 particles spread evenly along the loop (**Curve uniform**), joined in birth order by a Chain topology and drawn by a **CPU Ribbon Renderer** with **Loop** on: the curve drawn as a closed ribbon ([Close a ring](ribbon-renderer.md#loop)).
 * `CpuCurveOrbit.lfxproj`: the same particles keep their Location, and **Follow Curve** in Update moves them along the loop while they circle it. The ribbon becomes a spiral that turns round the loop.
 
 * **Curve:** **Catmull-Rom** passes through every knot. **Bezier** shapes each segment with the knots' handles: `arrive` and `leave`, offsets from the knot.

@@ -449,6 +449,13 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `normalizedAge` runs 0 at the newest point to 1 at the tail: multiply
   Size/Color by 1 - it to taper. Samples `CpuGlowTrails`, `GpuGlowTrails`,
   `ReferenceTrail`.
+- Rings (#186): Ribbon card `loop` (bool, default false; CPU, GPU and Direct
+  Ribbon Renderers) joins each strip's last point to its first: one more
+  segment, width/colour/facing continuous across the join, U over the whole
+  loop (Stretch 0..1 once round, Tile per loop length). Strips of 2 points or
+  fewer stay open; Filter / Break longer than cuts stay open. Use it for a
+  Chain round a circle or a Point List ring; not for trails. Samples
+  `CpuCurveRibbon`, `CpuCurveOrbit`, `CpuRibbonFace*`.
   `libera_graph_particle_capabilities` lists the current node kinds.
 - Trail / Chain *drafts* and the topology "DAG" from early previews cannot
   compile, and the tools that write them are legacy. Use

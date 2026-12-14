@@ -198,7 +198,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 同じループを使うサンプルがあと 2 つあります。
 
-* `CpuCurveRibbon.lfxproj`：96 個のパーティクルをループに等間隔に置き（**曲線に等間隔**）、Chain トポロジーで生まれた順につないで **CPU Ribbon Renderer** で描きます。曲線がリボンとして見えます。
+* `CpuCurveRibbon.lfxproj`：96 個のパーティクルをループに等間隔に置き（**曲線に等間隔**）、Chain トポロジーで生まれた順につないで、**ループ** をオンにした **CPU Ribbon Renderer** で描きます。曲線が閉じたリボンとして見えます（[輪にする](ribbon-renderer.md#loop)）。
 * `CpuCurveOrbit.lfxproj`：同じパーティクルが Location を覚え、Update の **Follow Curve** がループに沿って進めながら、そのまわりを回します。リボンはループのまわりを回るらせんになります。
 
 * **曲線**：**Catmull-Rom** はすべての knot を通ります。**Bezier** は、knot のハンドル（knot からのずれ `arrive` と `leave`）でセグメントの形を決めます。

@@ -2610,6 +2610,7 @@
         "Tests/RibbonRendererCompilerTests.cs",
         "Runtime/tests/RibbonDrawTests.cpp",
         "Runtime/tests/RibbonLoopTests.cpp",
+        "docs/design/ribbon-loop.md",
         "Runtime/tests/RibbonProfileTests.cpp",
         "Runtime/tests/RibbonTopologyTests.cpp",
         "Runtime/tests/RibbonAdapterTests.cpp",
