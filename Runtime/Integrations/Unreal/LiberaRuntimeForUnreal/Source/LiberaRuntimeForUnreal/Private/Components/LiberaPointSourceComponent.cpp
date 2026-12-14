@@ -40,7 +40,7 @@ TArray<FVector> ULiberaPointSourceComponent::GetPublishedPoints() const
     const auto &transform = GetComponentTransform();
     for (const auto &local : LocalPoints) points.Add(transform.TransformPosition(local));
     if (bIncludeChildComponents)
-        for (const auto *child : GetAttachChildren())
+        for (const USceneComponent *child : GetAttachChildren())
             if (child) points.Add(child->GetComponentLocation());
     points.Append(WorldPoints);
     return points;
@@ -101,6 +101,14 @@ bool ULiberaPointSourceComponent::GetSharedPointStats(const UObject *WorldContex
     Stats.MissingAttributes = static_cast<int64>(native.missingAttributes);
     Stats.Readers = static_cast<int64>(native.readers);
     return true;
+}
+
+TArray<FString> ULiberaPointSourceComponent::GetUnpublishedSharedPointNames(const UObject *WorldContextObject)
+{
+    TArray<FString> names;
+    auto *world = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+    LiberaSharedEffects::DanglingSharedReads(world, names);
+    return names;
 }
 
 void ULiberaPointSourceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction *ThisTickFunction)

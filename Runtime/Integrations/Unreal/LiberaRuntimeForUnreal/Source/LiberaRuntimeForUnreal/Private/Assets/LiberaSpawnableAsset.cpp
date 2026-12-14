@@ -1,4 +1,5 @@
 #include "LiberaSpawnableAsset.h"
+#include "LiberaPackageDependencies.h"
 #include "Materials/Material.h"
 
 #include "LiberaNativeState.h"
@@ -55,6 +56,7 @@ auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELi
     ++PackageRevision;
     PackageBytes.Reset(bytes.Num());
     PackageBytes.Append(bytes.GetData(), bytes.Num());
+    (void)LiberaReportPackageDependencies(*this); // #203 stage C
     return ELiberaRuntimeResult::Ok;
 }
 
@@ -449,4 +451,6 @@ void ULiberaSpawnableAsset::PostLoad()
 #if WITH_EDITORONLY_DATA
     if (!AssetImportData) AssetImportData = NewObject<UAssetImportData>(this, TEXT("AssetImportData"));
 #endif
+    // #203 stage C: the dependency table at load (resource overrides load with the asset, so they count).
+    if (!PackageBytes.IsEmpty() && !IsTemplate() && IsInGameThread()) (void)LiberaReportPackageDependencies(*this);
 }

@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     // Runs after ordinary LateUpdate has copied camera/pose inputs. One executor
     // for all components, never Task.Run or a native worker pool per component.
     [DefaultExecutionOrder(32000)]
-    internal sealed unsafe class LiberaFxSharedSimulation : MonoBehaviour
+    internal sealed unsafe partial class LiberaFxSharedSimulation : MonoBehaviour
     {
         private const int MaximumEffects = 1024;
         // #109: the platform profile's maxEffects (at the profile's default tier), capped at the reserved 1024.
@@ -176,7 +176,11 @@ namespace LiberaFx.Unity
                 fixed (SharedEffectFrame* data = frames)
                     status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid);
                 LastPhysicsEventCount = 0;
-                if (status == NativeResult.Ok) ApplyPhysicsEvents();
+                if (status == NativeResult.Ok)
+                {
+                    ApplyPhysicsEvents();
+                    ReportDanglingReads(); // #203 stage C
+                }
                 // Preflight errors execute nothing; fall back per instance on the
                 // owner thread. A failed instance never suppresses other effects.
                 for (var i = 0; i < valid; ++i)

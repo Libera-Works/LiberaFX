@@ -42,6 +42,10 @@ struct FState
     bool bSceneDepthSet = false;
     bool bSceneDepthReading = false;
     bool bSceneDepthTestImage = false; // SetImageForTest: SceneDepthImage is the tests' and stays
+    // #203 stage C: shared names effects read with nothing publishing them, by the advance they were first seen.
+    int64 Advances = 0;
+    TMap<FString, int64> DanglingSince;
+    TSet<FString> DanglingWarned;
     FState()
     {
         Pending.Reserve(1024);
@@ -61,6 +65,7 @@ static bool Enqueue(void *, liberafx::Job job, void *data) noexcept
     return true;
 }
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
+void ReportDanglingReads(UWorld *world, FState &state);
 class FWorlds
 {
     TMap<TWeakObjectPtr<UWorld>, TSharedPtr<FState>> States;
@@ -147,6 +152,7 @@ class FWorlds
         state->LastPhysics.Reset();
         if (status == liberafx::Result::Ok)
         {
+            ReportDanglingReads(world, *state);
             // Published Fields with "Also push engine physics" (world-layers.md §8 part 3).
             const auto events = state->Executor->physicsEvents(nullptr, 0, state->Basis);
             if (events != 0)
@@ -172,6 +178,38 @@ class FWorlds
         state->Ready.Reset();
     }
 };
+// #203 stage C (dependency-graph.md §6): a shared Point Set name an effect reads that nothing has published for a
+// second is a dangling read: warned once (again after it was published and dangles anew). Checked twice a second.
+void ReportDanglingReads(UWorld *world, FState &state)
+{
+    constexpr int64 Patience = 60, Every = 30;
+    if (++state.Advances % Every != 0) return;
+    auto count = std::size_t{};
+    if (state.Executor->danglingSharedReads(count) != liberafx::Result::Ok) return;
+    TSet<FString> now;
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        char text[516]{};
+        auto length = std::size_t{};
+        if (state.Executor->danglingSharedRead(index, text, sizeof(text), length) != liberafx::Result::Ok) continue;
+        const auto name = FString(UTF8_TO_TCHAR(text));
+        now.Add(name);
+        const auto since = state.DanglingSince.FindOrAdd(name, state.Advances);
+        if (state.Advances - since >= Patience && !state.DanglingWarned.Contains(name))
+        {
+            state.DanglingWarned.Add(name);
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: effects in %s read the shared Point Set name '%s', but nothing publishes it. "
+                "Put a Libera Point Source with that Shared Name on the actor that owns the points."),
+                world ? *world->GetName() : TEXT("a world"), *name);
+        }
+    }
+    for (auto item = state.DanglingSince.CreateIterator(); item; ++item)
+        if (!now.Contains(item.Key()))
+        {
+            state.DanglingWarned.Remove(item.Key());
+            item.RemoveCurrent();
+        }
+}
 // #175: hands the newest scene depth to the effect world while one of this frame's effects collides with it.
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count)
 {
@@ -361,6 +399,22 @@ bool SharedPointStats(UWorld *world, const FString &name, liberafx::shared_point
     if (!state || !state->Executor) return false;
     const auto utf8 = FTCHARToUTF8(*name);
     return state->Executor->sharedPointStats(utf8.Get(), out) == liberafx::Result::Ok;
+}
+int32 DanglingSharedReads(UWorld *world, TArray<FString> &out)
+{
+    out.Reset();
+    if (!IsInGameThread() || !world) return 0;
+    auto *state = Worlds().Find(world);
+    auto count = std::size_t{};
+    if (!state || !state->Executor || state->Executor->danglingSharedReads(count) != liberafx::Result::Ok) return 0;
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        char text[516]{};
+        auto length = std::size_t{};
+        if (state->Executor->danglingSharedRead(index, text, sizeof(text), length) == liberafx::Result::Ok)
+            out.Add(FString(UTF8_TO_TCHAR(text)));
+    }
+    return out.Num();
 }
 bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
                  liberafx::FieldQueryResult &out)

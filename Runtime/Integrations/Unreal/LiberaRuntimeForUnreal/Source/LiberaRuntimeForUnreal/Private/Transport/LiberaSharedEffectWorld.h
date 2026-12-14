@@ -40,6 +40,8 @@ bool SetSharedPoints(UWorld *world, uint64 publisher, const FString &name, const
 // Removes a publisher from every name (a Libera Point Source that is destroyed).
 void RemoveSharedPointPublisher(UWorld *world, uint64 publisher);
 bool SharedPointStats(UWorld *world, const FString &name, liberafx::shared_points::NameStats &out);
+// #203 stage C: the shared names effects read at the last Libera frame that nothing publishes (dangling reads).
+int32 DanglingSharedReads(UWorld *world, TArray<FString> &out);
 // W7b: the published Fields of the world's last Libera frame (Libera Field Receiver).
 bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
                  liberafx::FieldQueryResult &out);

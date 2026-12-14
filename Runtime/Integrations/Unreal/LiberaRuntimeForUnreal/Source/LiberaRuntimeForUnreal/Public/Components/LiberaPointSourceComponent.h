@@ -120,6 +120,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera FX|Points", meta = (WorldContext = "WorldContextObject"))
     static bool GetSharedPointStats(const UObject *WorldContextObject, const FString &Name, FLiberaSharedPointStats &Stats);
 
+    // Shared names effects of the world read at its last Libera frame that nothing publishes (dangling reads, #203).
+    UFUNCTION(BlueprintCallable, Category = "Libera FX|Points", meta = (WorldContext = "WorldContextObject"))
+    static TArray<FString> GetUnpublishedSharedPointNames(const UObject *WorldContextObject);
+
     // The id this component publishes under (stable while it exists).
     uint64 PublisherId() const;
 
