@@ -3,6 +3,8 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 
 // #144 deterministic math. Every step below is an IEEE operation with one correctly rounded result (or an exact one),
@@ -61,53 +63,102 @@ auto kernelCos(double r) noexcept -> double
     return (1.0 - 0.5 * z) + (z * z) * polynomial;
 }
 
-// Quadrant 0..3 of n, exact for |n| < 2^53.
-auto quadrant(double n) noexcept -> int
+#if defined(_MSC_VER)
+#define LIBERAFX_DETERMINISTIC_MATH_COLD __declspec(noinline)
+#else
+#define LIBERAFX_DETERMINISTIC_MATH_COLD __attribute__((noinline, cold))
+#endif
+
+constexpr auto exactIntegerBound = 4503599627370496.0;  // 2^52: every double at or beyond it is an integer
+
+#if defined(_MSC_VER)
+#define LIBERAFX_DETERMINISTIC_MATH_INLINE __forceinline
+#else
+#define LIBERAFX_DETERMINISTIC_MATH_INLINE inline __attribute__((always_inline))
+#endif
+
+inline auto doubleBits(double value) noexcept -> std::uint64_t
 {
+    auto result = std::uint64_t{};
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+
+inline auto doubleFromBits(std::uint64_t value) noexcept -> double
+{
+    auto result = 0.0;
+    std::memcpy(&result, &value, sizeof(result));
+    return result;
+}
+
+// condition ? b : a on the bits, and a negation as a sign-bit flip: exact, and no branch to mispredict.
+inline auto selectBits(bool condition, double a, double b) noexcept -> double
+{
+    const auto mask = std::uint64_t{0} - static_cast<std::uint64_t>(condition);
+    return doubleFromBits((doubleBits(a) & ~mask) | (doubleBits(b) & mask));
+}
+
+inline auto negateIf(bool condition, double value) noexcept -> double
+{
+    return doubleFromBits(doubleBits(value) ^ (static_cast<std::uint64_t>(condition) << 63));
+}
+
+// Quadrant 0..3 of an integral n, exact for |n| < 2^53.
+inline auto quadrant(double n) noexcept -> int
+{
+    if (n < exactIntegerBound && n > -exactIntegerBound) return static_cast<int>(static_cast<long long>(n) & 3);
     const auto q = n - 4.0 * std::floor(n * 0.25);
     return static_cast<int>(q);
 }
 
-struct Reduced final
+inline auto withinQuarterPi(double r) noexcept -> bool
 {
-    double r = 0;
-    int quadrant = 0;
-};
+    return r <= quarterPiBound && r >= -quarterPiBound;
+}
 
-// One pass is exact for |x| <= 2^20 * pi/2. Larger inputs repeat the pass on the remainder (a few passes reach
-// |r| <= pi/4), so the result stays a deterministic sine/cosine in [-1, 1], only less accurate.
-auto reduceRadians(double x) noexcept -> Reduced
+// Passes 2 to 8 of the reduction, for remainders one pass left above pi/4 (|x| beyond 2^20 pi/2). Out of line, so
+// the common path keeps r and the quadrant in registers.
+LIBERAFX_DETERMINISTIC_MATH_COLD auto reduceRadiansFurther(double r, int& q) noexcept -> double
 {
-    auto reduced = Reduced{x, 0};
-    for (auto pass = 0; pass < 8 && !(reduced.r <= quarterPiBound && reduced.r >= -quarterPiBound); ++pass)
+    for (auto pass = 1; pass < 8 && !withinQuarterPi(r); ++pass)
     {
-        const auto n = std::floor(reduced.r * twoOverPi + 0.5);
-        reduced.r = ((reduced.r - n * halfPi1) - n * halfPi2) - n * halfPi3;
-        reduced.quadrant = (reduced.quadrant + quadrant(n)) & 3;
+        const auto n = std::floor(r * twoOverPi + 0.5);
+        r = ((r - n * halfPi1) - n * halfPi2) - n * halfPi3;
+        q = (q + quadrant(n)) & 3;
     }
-    return reduced;
+    return r;
+}
+
+// x = r + q pi/2 with |r| <= pi/4 (+ a little). One pass is exact for |x| <= 2^20 * pi/2. Larger inputs repeat the
+// pass on the remainder (a few passes reach |r| <= pi/4), so the result stays a deterministic sine/cosine in
+// [-1, 1], only less accurate. r comes back as the value and q through a reference: no struct through memory.
+LIBERAFX_DETERMINISTIC_MATH_INLINE auto reduceRadians(double x, int& q) noexcept -> double
+{
+    q = 0;
+    if (withinQuarterPi(x)) return x;
+    const auto n = std::floor(x * twoOverPi + 0.5);
+    const auto r = ((x - n * halfPi1) - n * halfPi2) - n * halfPi3;
+    q = quadrant(n);
+    return withinQuarterPi(r) ? r : reduceRadiansFurther(r, q);
 }
 
 // Degrees reduced exactly: fmod and n * 90 are exact for float inputs held in double.
-auto reduceDegrees(double degrees) noexcept -> Reduced
+inline auto reduceDegrees(double degrees, int& q) noexcept -> double
 {
     const auto wrapped = std::fmod(degrees, 360.0);
     const auto n = std::floor(wrapped / 90.0 + 0.5);
-    const auto r = (wrapped - n * 90.0) * radiansPerDegree;
-    return {r, quadrant(n)};
+    q = quadrant(n);
+    return (wrapped - n * 90.0) * radiansPerDegree;
 }
 
-void sinCosReduced(const Reduced& reduced, double& sine, double& cosine) noexcept
+// The quadrant picks and negates on the bits (random angles would mispredict a switch or a branch).
+LIBERAFX_DETERMINISTIC_MATH_INLINE void sinCosReduced(double r, int q, double& sine, double& cosine) noexcept
 {
-    const auto s = kernelSin(reduced.r);
-    const auto c = kernelCos(reduced.r);
-    switch (reduced.quadrant)
-    {
-    case 0: sine = s; cosine = c; break;
-    case 1: sine = c; cosine = -s; break;
-    case 2: sine = -s; cosine = -c; break;
-    default: sine = -c; cosine = s; break;
-    }
+    const auto s = kernelSin(r);
+    const auto c = kernelCos(r);
+    const auto odd = (q & 1) != 0;
+    sine = negateIf((q & 2) != 0, selectBits(odd, s, c));
+    cosine = negateIf(((q + 1) & 2) != 0, selectBits(odd, c, s));
 }
 
 // e^x for |x| <= 745 (callers clamp first). Polynomial on |r| <= ln2/2: the Taylor tail beyond r^13 is below 1e-17.
@@ -128,7 +179,7 @@ struct LogParts final
 };
 
 // Natural log split as exponent * ln2 + fraction, for finite x > 0.
-auto logParts(double x) noexcept -> LogParts
+LIBERAFX_DETERMINISTIC_MATH_INLINE auto logParts(double x) noexcept -> LogParts
 {
     auto exponent = 0;
     auto mantissa = std::frexp(x, &exponent);
@@ -219,7 +270,9 @@ auto sinRadians(double x) noexcept -> double
 {
     if (!std::isfinite(x)) return quietNaN;
     auto sine = 0.0, cosine = 0.0;
-    sinCosReduced(reduceRadians(x), sine, cosine);
+    auto q = 0;
+    const auto r = reduceRadians(x, q);
+    sinCosReduced(r, q, sine, cosine);
     return sine;
 }
 
@@ -243,7 +296,9 @@ auto cos(float x) noexcept -> float
 {
     if (!std::isfinite(x)) return std::numeric_limits<float>::quiet_NaN();
     auto sine = 0.0, cosine = 0.0;
-    sinCosReduced(reduceRadians(x), sine, cosine);
+    auto q = 0;
+    const auto r = reduceRadians(x, q);
+    sinCosReduced(r, q, sine, cosine);
     return toFloat(cosine);
 }
 
@@ -251,7 +306,9 @@ auto tan(float x) noexcept -> float
 {
     if (!std::isfinite(x)) return std::numeric_limits<float>::quiet_NaN();
     auto sine = 0.0, cosine = 0.0;
-    sinCosReduced(reduceRadians(x), sine, cosine);
+    auto q = 0;
+    const auto r = reduceRadians(x, q);
+    sinCosReduced(r, q, sine, cosine);
     return toFloat(sine / cosine);
 }
 
@@ -262,7 +319,9 @@ void sinCosDegrees(double degrees, double& sine, double& cosine) noexcept
         sine = cosine = quietNaN;
         return;
     }
-    sinCosReduced(reduceDegrees(degrees), sine, cosine);
+    auto q = 0;
+    const auto r = reduceDegrees(degrees, q);
+    sinCosReduced(r, q, sine, cosine);
 }
 
 void sinCosDegrees(float degrees, float& sine, float& cosine) noexcept
@@ -406,7 +465,9 @@ auto cos(double x) noexcept -> double
 {
     if (!std::isfinite(x)) return quietNaN;
     auto sine = 0.0, cosine = 0.0;
-    sinCosReduced(reduceRadians(x), sine, cosine);
+    auto q = 0;
+    const auto r = reduceRadians(x, q);
+    sinCosReduced(r, q, sine, cosine);
     return cosine;
 }
 
@@ -414,7 +475,9 @@ auto tan(double x) noexcept -> double
 {
     if (!std::isfinite(x)) return quietNaN;
     auto sine = 0.0, cosine = 0.0;
-    sinCosReduced(reduceRadians(x), sine, cosine);
+    auto q = 0;
+    const auto r = reduceRadians(x, q);
+    sinCosReduced(r, q, sine, cosine);
     return sine / cosine;
 }
 
@@ -513,3 +576,6 @@ auto contractionProbe(double a, double b, double c) noexcept -> double
     return a * b + c;
 }
 } // namespace liberafx::math::deterministic
+
+#undef LIBERAFX_DETERMINISTIC_MATH_COLD
+#undef LIBERAFX_DETERMINISTIC_MATH_INLINE

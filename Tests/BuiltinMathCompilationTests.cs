@@ -11,7 +11,7 @@ public static class BuiltinMathCompilationTests
     {
         var math = GraphNodeDefinition.All.Where(item =>
             item.TypeId.ToString("D").StartsWith("74305ac1-91b2-4c33-8d44-", StringComparison.Ordinal)).ToArray();
-        Require(math.Length == 58, "All 58 native math definitions (Ease included) must load.");
+        Require(math.Length == 65, "All 65 native math definitions (Ease and the seven Fast math nodes included) must load.");
         var typeId = new byte[16];
         foreach (var definition in math)
         {

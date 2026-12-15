@@ -1045,6 +1045,13 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       every call, and the out-of-line large-angle loop spilled five registers. The reduction now returns r and the
       sign factor through registers, the large-angle wrap is out of line, and the quadrant switch became a single
       reduction by π with a sign multiply.
+    - The accurate functions got the same structural fix, with their bits unchanged: both determinism golden digests
+      stayed as they were, so the determinism check proves it. The reduction returns r and the quadrant through
+      registers, passes 2-8 (|x| beyond 2^20 π/2) are out of line, and the quadrant picks and negates on the bits
+      instead of a switch. log's mantissa split is forced inline. ns per call, before → after: sin 20.4 → 9.1,
+      cos 19.8 → 9.0, tan 16.4 → 8.4, log 9.8 → 9.1, pow 26.7 → 25.2. Every existing effect that uses Sin/Cos (and
+      Matrix Euler, Quaternion and Point Set paths through them) gains without a value change. The Fast table above
+      compares against the accurate timings from before this change.
     - No FSqrt or FRsqrt. IEEE sqrt and division are correctly rounded, so the plain Sqrt node already gives the same
       bits on every CPU, and the hardware `sqrtss` is faster than any polynomial. On the GPU, Sqrt is still the
       hardware `sqrt` (`LiberaGpuSqrt`): the graphics APIs allow it a few ulp, inside the probe tolerance. A
