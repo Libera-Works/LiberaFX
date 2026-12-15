@@ -286,6 +286,7 @@ public sealed class DrawStackView : UserControl
             Text = EntryDisplayName(entry),
             FontWeight = FontWeight.SemiBold,
             MinWidth = 180,
+            Margin = new Thickness(0, 0, 12, 0),
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -338,9 +339,14 @@ public sealed class DrawStackView : UserControl
         return card;
     }
 
+    // #229: a renderer still named after its card ("CPU Sprite Renderer") shows only its owner, since the muted card
+    // label beside it already names the card; a renamed renderer keeps "Owner · Renderer".
     internal static string EntryDisplayName(DrawOrderEntry entry) =>
         entry.Owner is null ? entry.Renderer.Name
-        : string.Equals(entry.Owner.Name, entry.Renderer.Name, StringComparison.Ordinal) ? entry.Owner.Name
+        : string.Equals(entry.Owner.Name, entry.Renderer.Name, StringComparison.Ordinal) ||
+          string.Equals(entry.Renderer.Name, CardLabel(entry), StringComparison.Ordinal) ||
+          string.Equals(entry.Renderer.Name, GraphNodeDefinition.Find(entry.Renderer.Kind)?.Card(entry.Context)?.Name, StringComparison.Ordinal)
+            ? entry.Owner.Name
         : $"{entry.Owner.Name} · {entry.Renderer.Name}";
 
     /// <summary>The renderer card's label in its place, e.g. "GPU Sprite Renderer"; a standalone node shows its node name.</summary>
