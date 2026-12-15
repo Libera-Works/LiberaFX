@@ -178,10 +178,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)
@@ -422,10 +424,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)
@@ -666,10 +670,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)
@@ -910,10 +916,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)
@@ -1154,10 +1162,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)
@@ -1398,10 +1408,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)
@@ -1642,10 +1654,12 @@ void StepMain(uvec3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uvec3 id)
 {
     uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
     if (id.x < size) _Counts[id.x]=0u;
+    if (id.x >= pc.Capacity && id.x < pc.Info.w) _Keys[id.x]=uvec2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uvec3 id)

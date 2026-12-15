@@ -23,6 +23,8 @@ namespace LiberaFx.Unity.Editor
             public int mode, capacity, stride, positionSlot;
             public float[] camera, particles, outputs;
             public int[] alive, expected;
+            public int method; // #226 0 exact, 1 cells, 2 buckets
+            public long[] plan; // #226 Core's plan for a Cells / Buckets case (528 words)
         }
 
         [Serializable]
@@ -50,7 +52,8 @@ namespace LiberaFx.Unity.Editor
                 }
                 var camera = new[] { item.camera[0], item.camera[1], item.camera[2], item.camera[4], item.camera[5], item.camera[6] };
                 var order = LiberaGpuParticleRuntime.RunSortForVerification(words, item.outputs, camera, item.capacity, item.stride,
-                    item.positionSlot, (uint)item.mode);
+                    item.positionSlot, (uint)item.mode, item.plan != null && item.plan.Length == 528
+                        ? item.plan.Select(word => (uint)word).ToArray() : null);
                 Debug.Log($"[LiberaGpuParticleSortVerification] {item.name} capacity {item.capacity} first " +
                     string.Join(",", order.Take(8)));
                 if (!order.Select(slot => (int)slot).SequenceEqual(item.expected))

@@ -122,10 +122,12 @@ void StepMain(uint3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uint3 id)
 {
     uint size = (LiberaGpuParticleSortPlan[1u] + 1u) * (LiberaGpuParticleSortPass.x + 2u);
     if (id.x < size) LiberaGpuParticleSortCounts[id.x]=0u;
+    if (id.x >= LiberaGpuParticleSortCapacity && id.x < LiberaGpuParticleSortInfo.w) LiberaGpuParticleSortKeys[id.x]=uint2(0xffffffffu, id.x);
 }
 
 void DigitsMain(uint3 id)

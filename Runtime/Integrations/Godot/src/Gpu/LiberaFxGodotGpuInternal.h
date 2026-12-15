@@ -86,6 +86,8 @@ struct EmitterConfig {
     bool frameBlend = false;
     // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
     std::uint32_t sortMode = 0;
+    // #226 the method (0 exact, 1 cells, 2 buckets over the Fixed bounds box) and its resolution.
+    std::uint32_t sortMethod = 0, sortResolution = 0;
     sprites::MaterialChoice spriteMaterial;
     std::array<godot::Ref<godot::Texture2D>, kLbMaxFlowResources> flowTextures;
     // The sprite's Render Graph (renderer bindings): a stage-2 LGPK packet, its output row

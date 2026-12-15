@@ -2,7 +2,8 @@ extends SceneTree
 
 # #168/#175 GPU per-particle sort (docs/design/particle-sort.md), as Unreal's Libera.Runtime.GpuParticleSort and
 # Unity's GpuParticleSortVerification: every case of gpu-particle-sort.json (View depth, Distance, Oldest and Youngest
-# first; dead slots, ties and a capacity that is not a power of two) goes through the production Keys and Step passes
+# first; dead slots, ties and a capacity that is not a power of two; #226 Cells and Buckets with their Core plan) goes
+# through the production passes (Keys and Step, or Clear, Digits, Offsets, Bases and Scatter)
 # on a local RenderingDevice, and the slots in draw order must equal the fixture's, which the CPU twin
 # (LiberaGpu.Core.GpuParticleSort) computed. Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; copy
 # gpu-particle-sort.json next to this script. Needs a real RenderingDevice and test hooks.
@@ -35,6 +36,10 @@ func run() -> void:
 		var camera := PackedFloat32Array([item["camera"][0], item["camera"][1], item["camera"][2],
 			item["camera"][4], item["camera"][5], item["camera"][6]])
 		var info := PackedInt64Array([capacity, int(item["stride"]), int(item["positionSlot"]), int(item["mode"])])
+		# #226 Cells / Buckets cases: the Core plan after the four numbers (the counting-sort kernels).
+		if item.get("plan") is Array and item["plan"].size() == 528:
+			for word in item["plan"]:
+				info.append(int(word))
 		var result: Dictionary = player.call("_test_gpu_particle_sort", particles, outputs, camera, info)
 		if not check(result["result"] == 0, "Sort %s ran (%s)" % [item["name"], result["error"]]):
 			return

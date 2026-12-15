@@ -61,6 +61,12 @@ namespace LiberaFx.Unity
         public double DecalMaxAngle { get; } = 180;
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint SortMode { get; }
+        // #226 the method (0 exact, 1 cells, 2 buckets), its resolution and the renderer's Fixed box (effect space) the
+        // approximate methods cut; SortBox false = no Fixed box, sorted exactly.
+        public uint SortMethod { get; }
+        public uint SortResolution { get; }
+        public bool SortBox { get; }
+        internal readonly double[] sortBoxCenter = new double[3], sortBoxExtent = new double[3];
         public bool HasRenderGraph => renderWords != null;
         // Texture2D resources: never sampled by the simulation and never bound (a sprite's or model's textures come
         // through its material).
@@ -138,6 +144,14 @@ namespace LiberaFx.Unity
             IsDecal = renderer.kind == NativeDescriptions.RendererDecal;
             if (IsDecal) DecalMaxAngle = renderer.decalMaxAngle;
             SortMode = IsMetaball || IsDecal || renderer.sortMode > 4 ? 0u : renderer.sortMode;
+            SortMethod = SortMode == 0 ? 0u : renderer.sortMethod;
+            SortResolution = renderer.sortResolution;
+            SortBox = renderer.boundsMode == 1;
+            for (var lane = 0; lane < 3; ++lane)
+            {
+                sortBoxCenter[lane] = renderer.boundsCenter[lane];
+                sortBoxExtent[lane] = renderer.boundsExtent[lane];
+            }
             var slots = IsMetaball ? metaballSlots : IsDecal ? decalSlots : IsModel ? modelSlots : renderSlots;
             for (var slot = 0; slot < slots.Length; ++slot) slots[slot] = renderer.renderSlots[slot];
             renderStride = (int)renderer.renderStride;

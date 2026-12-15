@@ -380,8 +380,10 @@ FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& 
 /// #168 the draw order of a Sprite / Model renderer with a Sort Mode (gpu-particle-sort, LiberaGpuParticleSort.cpp): the
 /// sorted (key, slot) table for the Render Graph outputs and view (LiberaGpuRenderViewMatrix), or a one-entry dummy with
 /// sorted false (no Sort Mode, fewer than two slots). The instance kernels read it as their Order input.
+/// #226: a step with Sort method Cells / Buckets and a Fixed box runs the counting-sort kernels with Core's per-frame plan
+/// (planOverride: a 528-word plan to use instead, for the fixture test).
 FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
-    int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted);
+    int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride = nullptr);
 
 /// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();

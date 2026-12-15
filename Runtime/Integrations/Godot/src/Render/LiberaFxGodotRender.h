@@ -199,6 +199,7 @@ private:
         // #168 the per-particle sort: keys, the draw order and the scratch copy the permutation goes through.
         std::vector<float> sortKeys;
         std::vector<std::uint32_t> sortOrder;
+        std::vector<std::uint32_t> sortWork; // #226 Cells / Buckets scratch
         std::vector<std::uint8_t> sortScratch;
         // A model renderer's mesh (materials applied) and the radius of its bounds around its origin.
         godot::Ref<godot::Mesh> modelMesh;

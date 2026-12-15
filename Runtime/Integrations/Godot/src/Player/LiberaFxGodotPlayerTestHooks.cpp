@@ -115,15 +115,21 @@ bool LiberaEffectPlayer::_test_set_cpu_scene_depth(const godot::PackedFloat32Arr
     return width > 0 && height > 0;
 }
 
-// #168/#175: one case of gpu-particle-sort.json through the GPU sort passes. info: capacity, stride, position offset, mode.
+// #168/#175: one case of gpu-particle-sort.json through the GPU sort passes. info: capacity, stride, position offset, mode
+// (#226 then the plan of a Cells / Buckets case).
 Dictionary LiberaEffectPlayer::_test_gpu_particle_sort(const godot::PackedByteArray& particles,
     const godot::PackedFloat32Array& outputs, const godot::PackedFloat32Array& camera, const godot::PackedInt64Array& info)
 {
     auto fields = Dictionary{};
     auto detail = String{};
     auto order = godot::PackedInt64Array{};
-    const auto result = info.size() != 4 ? Result::InvalidArgument : gpu_runtime_detail::testParticleSort(particles, outputs,
-        camera, std::uint32_t(info[0]), std::uint32_t(info[1]), std::uint32_t(info[2]), std::uint32_t(info[3]), order, detail);
+    // #226: a Cells / Buckets case appends its 528-word plan after the four numbers.
+    auto plan = godot::PackedInt64Array{};
+    if (info.size() == 4 + 528)
+        for (auto index = 4; index < info.size(); ++index) plan.push_back(info[index]);
+    const auto result = info.size() != 4 && info.size() != 4 + 528 ? Result::InvalidArgument
+        : gpu_runtime_detail::testParticleSort(particles, outputs, camera, std::uint32_t(info[0]), std::uint32_t(info[1]),
+            std::uint32_t(info[2]), std::uint32_t(info[3]), order, detail, plan.is_empty() ? nullptr : &plan);
     fields["result"] = code(result);
     fields["error"] = detail;
     fields["order"] = order;

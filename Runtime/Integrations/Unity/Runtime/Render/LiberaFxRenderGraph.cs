@@ -95,10 +95,12 @@ namespace LiberaFx.Unity
         }
         readonly double[] view = new double[16];
         float[] sortKeys = Array.Empty<float>();
+        uint[] sortWork = Array.Empty<uint>();
 
         // #168 the draw order of the last Evaluate (effect-space outputs, the view of the last SetView): order[rank] is the
         // particle drawn rank-th. sortMode 0 (none) gives 0..count-1 without a native call.
-        public void Sort(uint sortMode, NativeRenderParticle[] particles, int count, int positionSlot, double[] outputs, ref uint[] order)
+        public void Sort(uint sortMode, uint sortMethod, uint sortResolution, NativeRenderParticle[] particles, int count,
+            int positionSlot, double[] outputs, ref uint[] order)
         {
             if (order == null || order.Length < count) order = new uint[Math.Max(count, 1)];
             if (sortMode == 0 || count < 2)
@@ -107,13 +109,16 @@ namespace LiberaFx.Unity
                 return;
             }
             if (sortKeys.Length < count) sortKeys = new float[count];
+            var words = (int)Native.libera_particle_sort_work_words(sortMode, sortMethod, sortResolution, (ulong)count) + 1;
+            if (sortWork.Length < words) sortWork = new uint[words];
             fixed (double* camera = view)
             fixed (double* values = outputs)
             fixed (NativeRenderParticle* input = particles)
             fixed (float* keys = sortKeys)
             fixed (uint* result = order)
-                Check(Native.libera_particle_sort(sortMode, camera, values, (ulong)Stride, (ulong)positionSlot, input, (ulong)count,
-                    keys, result), "sort");
+            fixed (uint* work = sortWork)
+                Check(Native.libera_particle_sort(sortMode, sortMethod, sortResolution, camera, values, (ulong)Stride,
+                    (ulong)positionSlot, input, (ulong)count, keys, work, result), "sort");
         }
 
         public void Evaluate(NativeRenderParticle[] particles, int count, double[] custom, int customStride, double[] output)

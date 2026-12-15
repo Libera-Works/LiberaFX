@@ -256,7 +256,7 @@ namespace LiberaFx.Unity
             renderGraph.SetView(cam, effectToWorld);
             renderGraph.SetQuality(host.HostQuality);
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
-            renderGraph.Sort(definition.sortMode, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
+            renderGraph.Sort(definition.sortMode, definition.sortMethod, definition.sortResolution, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
             var stride = renderGraph.Stride;
             var instanceCount = checked(total * parts);
             Reserve(instanceCount, procedural);

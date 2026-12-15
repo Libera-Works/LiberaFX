@@ -17,15 +17,16 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
-// The push constants of both kernels: Capacity, Info, Pass, Camera[2] (std430, 80 bytes).
+// The push constants of every kernel: Capacity, Info, Pass, Camera[2] (std430, 80 bytes).
 inline constexpr std::uint32_t kLbParticleSortPushBytes = 80;
 
-// The shared compute pipelines: Keys and Step.
+// The shared compute pipelines: Keys and Step (Exact), and #226 the Cells / Buckets counting sort (Clear, Digits,
+// Offsets, Bases, Scatter; docs/design/particle-sort-methods.md).
 struct GpuParticleSortPipelines {
-    enum Kernel : std::uint32_t { Keys, Step, Count };
+    enum Kernel : std::uint32_t { Keys, Step, Clear, Digits, Offsets, Bases, Scatter, Count };
     std::array<godot::RID, Count> shaders{}, pipelines{};
 
-    auto ready() const -> bool { return pipelines[Step].is_valid(); }
+    auto ready() const -> bool { return pipelines[Scatter].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
     void release(godot::RenderingDevice& device);
 };
@@ -35,6 +36,9 @@ struct GpuParticleSortPipelines {
 // by gpu-sprite-instances) and slotImage, its R32F copy the procedural sprite material reads (1024 instances per row).
 struct GpuParticleSortResources {
     godot::RID order, drawnSlots, slotImage;
+    // #226 the per-frame plan (528 words), each slot's digit and the counts (small stand-ins when sorted exactly).
+    godot::RID plan, digits, counts;
+    std::uint32_t digitCount = 0; // n^3 cells or B buckets; 0 = exact
     std::array<godot::RID, GpuParticleSortPipelines::Count> uniforms{};
     godot::Ref<godot::Texture2DRD> slotTexture;
     std::uint32_t size = 0; // table entries; 0 = unsorted

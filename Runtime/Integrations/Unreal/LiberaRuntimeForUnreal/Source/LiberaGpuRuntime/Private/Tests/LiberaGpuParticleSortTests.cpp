@@ -60,6 +60,11 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         const auto outputValues = numbers(item, TEXT("outputs"));
         const auto camera = numbers(item, TEXT("camera"));
         const auto expected = numbers(item, TEXT("expected"));
+        // #226 Cells / Buckets cases carry their method and the Core plan.
+        auto plan = TArray<uint32>{};
+        if (item.HasTypedField<EJson::Array>(TEXT("plan")))
+            for (const auto word : numbers(item, TEXT("plan"))) plan.Add(uint32(word));
+        step.SortMethod = item.HasField(TEXT("method")) ? int32(item.GetNumberField(TEXT("method"))) : 0;
         // LiberaSortParticle: 16 floats, then seedAlive (seed, alive, 0, 0).
         auto particles = TArray<uint32>{};
         particles.SetNumZeroed(capacity * 20);
@@ -89,7 +94,8 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
             const auto outputBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestOutputs"), 4, outputs.Num(),
                 outputs.GetData(), outputs.Num() * 4);
             auto sorted = false;
-            const auto table = AddLiberaGpuParticleSort(graph, graph.CreateSRV(particleBuffer), outputBuffer, capacity, step, view, sorted);
+            const auto table = AddLiberaGpuParticleSort(graph, graph.CreateSRV(particleBuffer), outputBuffer, capacity, step, view, sorted,
+                plan.Num() == 528 ? plan.GetData() : nullptr);
             size = sorted ? FMath::RoundUpToPowerOfTwo(uint32(capacity)) : 0u;
             if (size == 0) return;
             AddEnqueueCopyPass(graph, &readback, table->GetParent(), size * 8);

@@ -109,10 +109,12 @@ void StepMain(uint3 id)
 
 // #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
 // Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+// Clear also writes the table's padding past Capacity (as the Keys kernel does), so ranks >= Capacity name no slot.
 void ClearMain(uint3 id)
 {
     uint size = (LIBERA_LOAD(Plan, 1u) + 1u) * (LIBERA_CONST(Pass).x + 2u);
     if (id.x < size) LIBERA_STORE(Counts, id.x, 0u);
+    if (id.x >= LIBERA_CONST(Capacity) && id.x < LIBERA_CONST(Info).w) LIBERA_STORE(Keys, id.x, uint2(0xffffffffu, id.x));
 }
 
 void DigitsMain(uint3 id)

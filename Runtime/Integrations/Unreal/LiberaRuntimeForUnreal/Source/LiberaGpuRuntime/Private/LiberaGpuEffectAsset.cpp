@@ -27,6 +27,14 @@ FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
     step.SizeScale = static_cast<float>(renderer.sizeScale);
     step.bFrameBlend = renderer.frameBlend;
     step.SortMode = static_cast<int32>(renderer.sortMode);
+    step.SortMethod = static_cast<int32>(renderer.sortMethod);
+    step.SortResolution = static_cast<int32>(renderer.sortResolution);
+    if (renderer.bounds && renderer.bounds->mode == liberafx::draw::BoundsMode::Fixed)
+    {
+        step.bSortBox = true;
+        step.SortBoxCenter = FVector(renderer.bounds->center[0], renderer.bounds->center[1], renderer.bounds->center[2]);
+        step.SortBoxExtent = FVector(renderer.bounds->extent[0], renderer.bounds->extent[1], renderer.bounds->extent[2]);
+    }
     const auto& graph = renderer.renderGraph;
     step.RenderPacket = TArray<uint8>(graph.packet.data(), static_cast<int32>(graph.packet.size()));
     step.RenderStride = static_cast<int32>(graph.stride);

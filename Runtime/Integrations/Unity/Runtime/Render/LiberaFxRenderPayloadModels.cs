@@ -184,6 +184,8 @@ namespace LiberaFx.Unity
         public float drawScale;
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint sortMode;
+        // #226 the method (0 exact, 1 cells, 2 buckets) and its resolution.
+        public uint sortMethod, sortResolution;
         public byte[] renderGraph;
         public Camera billboardCamera;
         // A Sprite: its material (sprite-materials.md) and whether the flipbook crossfades frames.

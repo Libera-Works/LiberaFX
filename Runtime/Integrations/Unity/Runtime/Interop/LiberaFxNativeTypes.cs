@@ -531,8 +531,15 @@ namespace LiberaFx.Unity
             double* custom, ulong customStride, double* output);
         // #168 the draw order of evaluated particles (liberafx/LbParticleSort.h).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_particle_sort(uint mode, double* cameraToWorld, double* outputs, ulong stride,
-            ulong positionOffset, NativeRenderParticle* particles, ulong count, float* keys, uint* order);
+        internal static extern NativeResult libera_particle_sort(uint mode, uint method, uint resolution, double* cameraToWorld,
+            double* outputs, ulong stride, ulong positionOffset, NativeRenderParticle* particles, ulong count, float* keys,
+            uint* work, uint* order);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ulong libera_particle_sort_work_words(uint mode, uint method, uint resolution, ulong count);
+        // #226 the per-frame plan of a GPU renderer's Cells / Buckets sort (528 words).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_particle_sort_plan(uint mode, uint method, uint resolution, double* cameraToWorld,
+            double* boxCentre, double* boxExtent, uint* plan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_scoped_cpu_particle_read_render(ulong host, byte* containerId, ulong instance,
             byte* systemId, uint first, NativeRenderParticle* particles, uint capacity, out uint written, double* custom, uint customStride);

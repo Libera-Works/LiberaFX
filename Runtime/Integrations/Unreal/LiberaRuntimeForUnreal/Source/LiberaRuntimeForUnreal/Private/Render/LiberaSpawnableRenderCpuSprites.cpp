@@ -59,6 +59,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     draw.RenderGraph = description.renderGraph;
     draw.DrawScale = static_cast<float>(description.drawScale);
     draw.SortMode = description.sortMode;
+    draw.SortMethod = description.sortMethod;
+    draw.SortResolution = description.sortResolution;
     draw.bAdditive = description.blend == liberafx::draw::Blend::Additive;
     draw.bFrameBlend = description.frameBlend;
     for (const auto slot : description.materialCustomSlots)
@@ -256,7 +258,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     // #168 the sort reads effect-space positions, so it runs between the evaluation and the host conversion.
     if (count > 0 && (evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok ||
-        !LiberaParticleDrawOrder(system.SortMode, view.data(), outputs, stride, positionSlot, particles, count, keys, order) ||
+        !LiberaParticleDrawOrder({system.SortMode, system.SortMethod, system.SortResolution}, view.data(), outputs, stride, positionSlot, particles, count, keys, order) ||
         liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), static_cast<std::size_t>(count),
             &effectOrigin.X) != liberafx::Result::Ok))
         return Fail(TEXT("CPU Sprite Render Graph evaluation failed."));

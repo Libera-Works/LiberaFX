@@ -216,7 +216,7 @@ auto recordParticleSort(RenderingDevice& device, const gpu_detail::GpuParticleSo
 // (gpu-particle-sort.json); order gets the slots in draw order. particles: kLbParticleStride bytes per slot.
 auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array& outputs, const PackedFloat32Array& camera,
     std::uint32_t capacity, std::uint32_t stride, std::uint32_t positionOffset, std::uint32_t mode, PackedInt64Array& order,
-    String& error) -> Result;
+    String& error, const PackedInt64Array* plan = nullptr) -> Result;
 #endif
 auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool;
 // GPU sprites: quad instances into the MultiMesh buffer, then channels 4-19 into their data texture.

@@ -104,6 +104,18 @@ struct FLiberaGpuFlowStep
     // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
     UPROPERTY()
     int32 SortMode = 0;
+    // #226 the method (0 exact, 1 cells, 2 buckets) and its resolution; Cells / Buckets cut the renderer's Fixed bounds
+    // box (effect space; bSortBox false = no box, sorted exactly).
+    UPROPERTY()
+    int32 SortMethod = 0;
+    UPROPERTY()
+    int32 SortResolution = 0;
+    UPROPERTY()
+    bool bSortBox = false;
+    UPROPERTY()
+    FVector SortBoxCenter = FVector::ZeroVector;
+    UPROPERTY()
+    FVector SortBoxExtent = FVector::ZeroVector;
 
     UPROPERTY()
     FString Kind;

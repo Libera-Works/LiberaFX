@@ -402,9 +402,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         {
             renderable.sortKeys.resize(sourceCount);
             renderable.sortOrder.resize(sourceCount);
-            result = sortParticles(draw.sortMode, view.data(), renderable.renderOutputs.data(), stride,
+            const auto settings = ParticleSortSettings{draw.sortMode, draw.sortMethod, draw.sortResolution};
+            renderable.sortWork.resize(particleSortWorkWords(settings, sourceCount) + 1);
+            result = sortParticles(settings, view.data(), renderable.renderOutputs.data(), stride,
                 static_cast<std::size_t>(draw.renderSlots[0]), renderable.renderParticles.data(), sourceCount,
-                renderable.sortKeys.data(), renderable.sortOrder.data());
+                renderable.sortKeys.data(), renderable.sortWork.data(), renderable.sortOrder.data());
             if (result != Result::Ok) return result;
             const auto permute = [&](std::uint8_t* base, std::size_t rowBytes) {
                 renderable.sortScratch.assign(base, base + rowBytes * sourceCount);

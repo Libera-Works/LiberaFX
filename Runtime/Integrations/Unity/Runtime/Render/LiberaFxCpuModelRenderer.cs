@@ -154,7 +154,7 @@ namespace LiberaFx.Unity
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
             // #168 the draw order: pooled submissions are filled (and submitted) rank by rank.
-            renderGraph.Sort(definition.sortMode, renderParticles, total, positionSlot, renderOutputs, ref drawOrder);
+            renderGraph.Sort(definition.sortMode, definition.sortMethod, definition.sortResolution, renderParticles, total, positionSlot, renderOutputs, ref drawOrder);
             ReadDrivenInputs(host, containerId, instanceId);
             liveSubmissions.Clear();
             var stride = renderGraph.Stride;

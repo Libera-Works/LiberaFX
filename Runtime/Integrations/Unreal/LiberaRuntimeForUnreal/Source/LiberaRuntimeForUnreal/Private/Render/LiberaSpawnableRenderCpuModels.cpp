@@ -12,6 +12,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     draw.Id = Guid(description.nodeId);
     draw.RenderGraph = description.renderGraph;
     draw.SortMode = description.sortMode;
+    draw.SortMethod = description.sortMethod;
+    draw.SortResolution = description.sortResolution;
     for (auto slot = 0; slot < 6; ++slot) draw.ModelSlots[slot] = description.renderSlots[slot];
     if (description.drawMatrix)
         for (const auto& row : *description.drawMatrix) draw.DrawRows.Add(Guid(row));
@@ -182,7 +184,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return Fail(TEXT("CPU model Render Graph evaluation failed."));
     auto order = TArray<uint32>{};
     auto keys = TArray<float>{};
-    if (!LiberaParticleDrawOrder(system.SortMode, view.data(), outputs, stride, system.ModelSlots[0], particles, count, keys, order))
+    if (!LiberaParticleDrawOrder({system.SortMode, system.SortMethod, system.SortResolution}, view.data(), outputs, stride, system.ModelSlots[0], particles, count, keys, order))
         return Fail(TEXT("Could not sort the CPU model particles."));
     batch.Transforms.Reset(count);
     batch.Colors.Reset(count);

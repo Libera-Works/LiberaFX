@@ -2,6 +2,8 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "Shaders/LiberaGpuParticleSort.h"
 
+#include "liberafx/LbParticleSort.h"
+
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
@@ -20,8 +22,11 @@ using namespace godot;
 auto GpuParticleSortPipelines::create(RenderingDevice& device, String& error) -> Result
 {
     if (ready()) return Result::Ok;
-    const char* sources[] = {liberafx::gpu::shaders::kLbGpuParticleSortKeys, liberafx::gpu::shaders::kLbGpuParticleSortStep};
-    const char* names[] = {"GPU particle sort Keys", "GPU particle sort Step"};
+    using namespace liberafx::gpu::shaders;
+    const char* sources[] = {kLbGpuParticleSortKeys, kLbGpuParticleSortStep, kLbGpuParticleSortClear, kLbGpuParticleSortDigits,
+        kLbGpuParticleSortOffsets, kLbGpuParticleSortBases, kLbGpuParticleSortScatter};
+    const char* names[] = {"GPU particle sort Keys", "GPU particle sort Step", "GPU particle sort Clear",
+        "GPU particle sort Digits", "GPU particle sort Offsets", "GPU particle sort Bases", "GPU particle sort Scatter"};
     for (auto index = 0u; index < Count; ++index)
     {
         auto source = Ref<RDShaderSource>{};
@@ -61,16 +66,36 @@ auto sortTableSize(std::uint32_t capacity) -> std::uint32_t
     return size;
 }
 
+// A zeroed storage buffer of words uint32 (at least one).
+auto zeroBuffer(RenderingDevice& device, std::uint32_t words) -> RID
+{
+    auto zero = PackedByteArray{};
+    zero.resize(static_cast<std::int64_t>(std::max(1u, words)) * 4);
+    zero.fill(0);
+    return device.storage_buffer_create(static_cast<std::uint32_t>(zero.size()), zero);
+}
+
+// #226 the Cells / Buckets buffers: the plan, the digits and the counts for digits n^3 or B (stand-ins when exact).
+auto createMethodBuffers(RenderingDevice& device, GpuParticleSortResources& sort, std::uint32_t capacity) -> bool
+{
+    const auto blocks = (capacity + 255) / 256;
+    sort.plan = zeroBuffer(device, 528);
+    sort.digits = zeroBuffer(device, sort.digitCount ? capacity : 1u);
+    sort.counts = zeroBuffer(device, sort.digitCount ? (sort.digitCount + 1) * (blocks + 2) : 1u);
+    return sort.plan.is_valid() && sort.digits.is_valid() && sort.counts.is_valid();
+}
+
 auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error) -> Result
 {
     auto& sort = emitter.particleResources().particleSort;
     const auto sorted = emitter.sortMode > 0 && emitter.sortMode < 5 && emitter.capacity > 1 && !emitter.metaball;
     sort.size = sorted ? sortTableSize(emitter.capacity) : 0u;
-    auto zero = PackedByteArray{};
-    zero.resize(static_cast<std::int64_t>(std::max(1u, sort.size)) * 8);
-    zero.fill(0);
-    sort.order = device.storage_buffer_create(static_cast<std::uint32_t>(zero.size()), zero);
-    if (!sort.order.is_valid()) return fail(error, "Could not allocate the GPU particle draw order", Result::InsufficientWork);
+    const auto box = emitter.bounds.present && emitter.bounds.fixed && !emitter.bounds.camera;
+    sort.digitCount = sorted && box ? particleSortDigits({static_cast<ParticleSortMode>(emitter.sortMode),
+        static_cast<ParticleSortMethod>(emitter.sortMethod), emitter.sortResolution}) : 0u;
+    sort.order = zeroBuffer(device, std::max(1u, sort.size) * 2);
+    if (!sort.order.is_valid() || !createMethodBuffers(device, sort, emitter.capacity))
+        return fail(error, "Could not allocate the GPU particle draw order", Result::InsufficientWork);
     if (emitter.model || emitter.metaball || emitter.decal) return Result::Ok;
     // A sprite: the slot each quad instance draws and its R32F copy (sprites::kLbInstancesPerRow per row).
     const auto instances = std::max(1u, emitter.capacity * std::max(1u, spriteParts(emitter)));
@@ -107,19 +132,21 @@ void releaseParticleSort(RenderingDevice& device, GpuParticleSortResources& sort
         if (set.is_valid() && device.uniform_set_is_valid(set)) device.free_rid(set);
         set = RID{};
     }
-    for (auto* resource : {&sort.order, &sort.drawnSlots, &sort.slotImage})
+    for (auto* resource : {&sort.order, &sort.drawnSlots, &sort.slotImage, &sort.plan, &sort.digits, &sort.counts})
     {
         if (resource->is_valid()) device.free_rid(*resource);
         *resource = RID{};
     }
     sort.size = 0;
+    sort.digitCount = 0;
 }
 
-// The Keys pass and the bitonic Step passes over a table of size entries, in one compute list. camera: position xyz,
-// then forward xyz (effect space, the Render View).
+// The Keys pass and the bitonic Step passes over a table of size entries, in one compute list; #226 with digits > 0
+// the Cells / Buckets counting sort instead (the plan is already uploaded). camera: position xyz, then forward xyz
+// (effect space, the Render View).
 auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& pipelines,
     const std::array<RID, GpuParticleSortPipelines::Count>& uniforms, std::uint32_t capacity, std::uint32_t stride,
-    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6]) -> bool
+    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits = 0) -> bool
 {
     auto push = PackedByteArray{};
     if (push.resize(kLbParticleSortPushBytes) != OK) return false;
@@ -135,6 +162,27 @@ auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& p
     {
         putFloat(data + 48 + lane * 4, camera[lane]);
         putFloat(data + 64 + lane * 4, camera[3 + lane]);
+    }
+    if (digits > 0)
+    {
+        const auto blocks = (capacity + 255) / 256;
+        putWord(data + 32, blocks);
+        const auto list = device.compute_list_begin();
+        if (list < 0) return false;
+        const auto run = [&](GpuParticleSortPipelines::Kernel kernel, std::uint32_t threads, std::uint32_t perGroup) {
+            device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[kernel]);
+            device.compute_list_bind_uniform_set(list, uniforms[kernel], 0);
+            device.compute_list_set_push_constant(list, push, kLbParticleSortPushBytes);
+            device.compute_list_dispatch(list, std::max(1u, (threads + perGroup - 1) / perGroup), 1, 1);
+            device.compute_list_add_barrier(list);
+        };
+        run(GpuParticleSortPipelines::Clear, std::max((digits + 1) * (blocks + 2), size), 64);
+        run(GpuParticleSortPipelines::Digits, capacity, 64);
+        run(GpuParticleSortPipelines::Offsets, digits + 1, 64);
+        run(GpuParticleSortPipelines::Bases, 1, 1);
+        run(GpuParticleSortPipelines::Scatter, capacity, 64);
+        device.compute_list_end();
+        return true;
     }
     const auto groups = (size + 63) / 64;
     const auto list = device.compute_list_begin();
@@ -161,7 +209,8 @@ auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& p
 }
 
 auto createSortUniforms(RenderingDevice& device, const GpuParticleSortPipelines& pipelines, const RID& particles,
-    const RID& outputs, const RID& order, std::array<RID, GpuParticleSortPipelines::Count>& uniforms) -> bool
+    const RID& outputs, const RID& order, const GpuParticleSortResources& method,
+    std::array<RID, GpuParticleSortPipelines::Count>& uniforms) -> bool
 {
     for (auto kernel = 0u; kernel < GpuParticleSortPipelines::Count; ++kernel)
     {
@@ -170,6 +219,9 @@ auto createSortUniforms(RenderingDevice& device, const GpuParticleSortPipelines&
         bindings.append(storageUniform(0, particles));
         bindings.append(storageUniform(1, outputs));
         bindings.append(storageUniform(2, order));
+        bindings.append(storageUniform(3, method.plan));
+        bindings.append(storageUniform(4, method.digits));
+        bindings.append(storageUniform(5, method.counts));
         uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
         if (!uniforms[kernel].is_valid()) return false;
     }
@@ -182,19 +234,46 @@ auto recordParticleSort(RenderingDevice& device, const GpuParticleSortPipelines&
     auto& sort = resourceOwner.particleSort;
     if (sort.size == 0 || !sort.order.is_valid()) return true;
     if (!pipelines.ready() || !resourceOwner.renderOutputs.is_valid() ||
-        !createSortUniforms(device, pipelines, resourceOwner.particles, resourceOwner.renderOutputs, sort.order, sort.uniforms))
+        !createSortUniforms(device, pipelines, resourceOwner.particles, resourceOwner.renderOutputs, sort.order, sort,
+            sort.uniforms))
         return false;
     // The Render View (row-major, columns Right, Up, Forward, Position).
     const auto& view = emitter.renderRows;
     const float camera[6]{view[3], view[7], view[11], view[2], view[6], view[10]};
+    // #226 Cells / Buckets: Core's plan for this frame over the renderer's Fixed box.
+    auto digits = 0u;
+    if (sort.digitCount > 0)
+    {
+        double cameraToWorld[16];
+        for (auto index = 0; index < 16; ++index) cameraToWorld[index] = view[index];
+        auto plan = GpuParticleSortPlan{};
+        const auto settings = ParticleSortSettings{static_cast<ParticleSortMode>(emitter.sortMode),
+            static_cast<ParticleSortMethod>(emitter.sortMethod), emitter.sortResolution};
+        if (particleSortPlan(settings, cameraToWorld, emitter.bounds.center.data(), emitter.bounds.extent.data(), plan) ==
+                Result::Ok && plan.digits == sort.digitCount)
+        {
+            auto words = PackedByteArray{};
+            words.resize(528 * 4);
+            words.fill(0);
+            auto* bytes = words.ptrw();
+            const std::uint32_t header[4]{plan.method, plan.digits, plan.cellsPerAxis, plan.mode};
+            std::memcpy(bytes, header, 16);
+            std::memcpy(bytes + 16, plan.boxMin, 12);
+            std::memcpy(bytes + 28, plan.invCell, 12);
+            std::memcpy(bytes + 40, &plan.keyMin, 4);
+            std::memcpy(bytes + 44, &plan.keyScale, 4);
+            std::memcpy(bytes + 64, plan.cellRanks, sizeof plan.cellRanks);
+            if (device.buffer_update(sort.plan, 0, static_cast<std::uint32_t>(words.size()), words) == OK) digits = plan.digits;
+        }
+    }
     return recordSortPasses(device, pipelines, sort.uniforms, emitter.capacity, emitter.renderStride,
-        emitter.model ? emitter.modelSlots[0] : emitter.renderSlots[0], emitter.sortMode, sort.size, camera);
+        emitter.model ? emitter.modelSlots[0] : emitter.renderSlots[0], emitter.sortMode, sort.size, camera, digits);
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array& outputs, const PackedFloat32Array& camera,
     std::uint32_t capacity, std::uint32_t stride, std::uint32_t positionOffset, std::uint32_t mode, PackedInt64Array& order,
-    String& error) -> Result
+    String& error, const PackedInt64Array* plan) -> Result
 {
     auto* server = RenderingServer::get_singleton();
     auto* device = server ? server->create_local_rendering_device() : nullptr;
@@ -217,10 +296,22 @@ auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array
     const auto particleBuffer = device->storage_buffer_create(static_cast<std::uint32_t>(particles.size()), particles);
     const auto outputBuffer = device->storage_buffer_create(static_cast<std::uint32_t>(outputBytes.size()), outputBytes);
     const auto orderBuffer = device->storage_buffer_create(static_cast<std::uint32_t>(zero.size()), zero);
+    // #226 a Cells / Buckets case brings its plan (528 words).
+    auto method = GpuParticleSortResources{};
+    const auto approximate = plan && plan->size() == 528 && (*plan)[0] != 0;
+    method.digitCount = approximate ? std::uint32_t((*plan)[1]) : 0u;
+    createMethodBuffers(*device, method, capacity);
+    if (approximate)
+    {
+        auto words = PackedByteArray{};
+        words.resize(528 * 4);
+        for (auto index = 0; index < 528; ++index) putWord(words.ptrw() + index * 4, std::uint32_t((*plan)[index]));
+        device->buffer_update(method.plan, 0, 528 * 4, words);
+    }
     auto uniforms = std::array<RID, GpuParticleSortPipelines::Count>{};
     const float view[6]{camera[0], camera[1], camera[2], camera[3], camera[4], camera[5]};
-    if (result == Result::Ok && (!createSortUniforms(*device, pipelines, particleBuffer, outputBuffer, orderBuffer, uniforms) ||
-            !recordSortPasses(*device, pipelines, uniforms, capacity, stride, positionOffset, mode, size, view)))
+    if (result == Result::Ok && (!createSortUniforms(*device, pipelines, particleBuffer, outputBuffer, orderBuffer, method, uniforms) ||
+            !recordSortPasses(*device, pipelines, uniforms, capacity, stride, positionOffset, mode, size, view, method.digitCount)))
         result = fail(error, "Could not record the particle sort", Result::NotReady);
     if (result == Result::Ok)
     {
@@ -237,7 +328,7 @@ auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array
     }
     for (auto& set : uniforms)
         if (set.is_valid()) device->free_rid(set);
-    for (const auto& buffer : {particleBuffer, outputBuffer, orderBuffer})
+    for (const auto& buffer : {particleBuffer, outputBuffer, orderBuffer, method.plan, method.digits, method.counts})
         if (buffer.is_valid()) device->free_rid(buffer);
     pipelines.release(*device);
     memdelete(device);
