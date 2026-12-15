@@ -64,6 +64,27 @@ internal static class AuthoredQualityTests
             whenTrue = whenTrue.Id, whenFalse = whenFalse.Id, result = result.Id
         }));
         File.WriteAllBytes(Path.Combine(directory, "AuthoredQuality.lfxproj"), stream.ToArray());
+        // #146: the project's default tier is baked into the root render configuration; High (the built-in default)
+        // writes nothing, Low writes "defaultQualityTier": 0 (Core uses it while the game provides no tier).
+        if (RenderConfiguration(package).ContainsKey(DrawLevelsLowering.DefaultTierProperty))
+            throw new Exception("A project that keeps High as its default tier baked a defaultQualityTier.");
+        var previousDefault = QualityLevels.CurrentDefaultTier;
+        QualityLevels.CurrentDefaultTier = 0;
+        try
+        {
+            var low = SpawnableGroupPackage.Compile(snapshot);
+            if (RenderConfiguration(low)[DrawLevelsLowering.DefaultTierProperty]?.GetValue<int>() != 0)
+                throw new Exception("The project's default tier (Low) was not baked into the package.");
+            File.WriteAllBytes(Path.Combine(directory, "AuthoredQualityDefaultLow.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(low));
+        }
+        finally
+        {
+            QualityLevels.CurrentDefaultTier = previousDefault;
+        }
+
+        static System.Text.Json.Nodes.JsonObject RenderConfiguration(SpawnableGroupPackage value) =>
+            System.Text.Json.Nodes.JsonNode.Parse(value.RootRenderConfiguration)!.AsObject();
 
         void Set(GraphNodeViewModel node, string parameter, int value)
         {

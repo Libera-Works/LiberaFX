@@ -29,7 +29,7 @@ Changing the bands keeps each card on the same distances: adding a nearer band s
 
 ## Project presets {#project-presets}
 
-Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. Memberships in a band that no longer exists are dropped, also with a note.
+Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier (used while the game passes no tier and its profile names none; it is saved into each effect when it compiles) and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. Memberships in a band that no longer exists are dropped, also with a note.
 
 There is no fixed number of bands; 64 per tier is only a check against broken files.
 

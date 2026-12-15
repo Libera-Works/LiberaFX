@@ -380,6 +380,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_count(LiberaRen
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_default_tier(LiberaRenderDescriptionHandle description,
+    uint32_t* outTier)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!outTier) return LIBERA_INVALID_ARGUMENT;
+    *outTier = description->description.levels.defaultTier;
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(LiberaRenderDescriptionHandle description,
     uint32_t index, int32_t* outEntry)
 {

@@ -360,8 +360,11 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     return code(result);
                 }
                 if (playback_->gpu) {
-                    // #109: GPU Scalability follows the same tier as the host (not provided reads High).
-                    playback_->gpu->setQualityTier(effectiveQualityTier());
+                    // #109: GPU Scalability follows the tier the host's quality nodes read (#146: the game's, else
+                    // the project's default tier baked into the package, else High).
+                    const auto hostQuality = playback_->packageHost->hostQuality();
+                    playback_->gpu->setQualityTier(hostQuality.availability == liberafx::HostQualityAvailability::Known
+                        ? static_cast<int>(hostQuality.tier) : -1);
                     playback_->gpu->setSkipUnseenDraws(skipUnseenDraws_);
                     result = playback_->gpu->advance(*playback_->packageHost, clock.effectTime, clock.effectDelta,
                         gpuError_, gpuSpawnPerSecond_);

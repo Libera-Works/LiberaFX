@@ -13,11 +13,15 @@ namespace LiberaFx.Unity
         internal const int TierCount = 5;
         internal readonly double hysteresis;
         internal readonly double[][] bands;
+        /// <summary>The project's default tier baked into the package: the tier while the game provides none.</summary>
+        internal readonly int defaultTier;
         readonly bool[,] all;
         readonly ulong[,] masks;
 
-        internal LiberaFxLodLevels(double hysteresis, double[][] bands, bool[,] all, ulong[,] masks)
+        internal LiberaFxLodLevels(double hysteresis, double[][] bands, bool[,] all, ulong[,] masks,
+            int defaultTier = (int)HostQualityTier.High)
         {
+            this.defaultTier = Mathf.Clamp(defaultTier, 0, TierCount - 1);
             this.hysteresis = hysteresis;
             this.bands = bands;
             this.all = all;
@@ -57,11 +61,15 @@ namespace LiberaFx.Unity
         /// <summary>#146/#185 editor preview: a fixed distance in metres every camera uses instead of its own (-1 = Auto).</summary>
         internal static double DistanceOverride { get; set; } = -1;
 
-        /// <summary>The tier LOD uses this frame.</summary>
-        internal static int CurrentTier()
+        /// <summary>
+        /// The tier LOD uses this frame: the game's (or the profile's default), else the project's default tier baked
+        /// into the scope (levels; High without one).
+        /// </summary>
+        internal static int CurrentTier(LiberaFxLodLevels levels = null)
         {
             var snapshot = LiberaFxQuality.Read((ulong)Time.frameCount, -1, LiberaFxRuntimeProfile.DefaultTier());
-            return snapshot.Availability == HostQualityAvailability.Known ? (int)snapshot.Tier : (int)HostQualityTier.High;
+            return snapshot.Availability == HostQualityAvailability.Known ? (int)snapshot.Tier
+                : levels?.defaultTier ?? (int)HostQualityTier.High;
         }
 
         /// <summary>Whether a renderer with this sort draws for camera (owner: the scope owner; null owner draws).</summary>
@@ -69,7 +77,7 @@ namespace LiberaFx.Unity
         {
             var levels = sort?.lod;
             if (levels == null || sort.lodEntry < 0 || !camera || !owner) return true;
-            var tier = CurrentTier();
+            var tier = CurrentTier(levels);
             if (!levels.Limited(sort.lodEntry, tier)) return true;
             return levels.Enabled(sort.lodEntry, tier, Band(camera, levels, owner, tier));
         }
@@ -79,7 +87,7 @@ namespace LiberaFx.Unity
         {
             var levels = sort?.lod;
             if (levels == null || sort.lodEntry < 0 || !owner) return true;
-            var tier = CurrentTier();
+            var tier = CurrentTier(levels);
             if (!levels.Limited(sort.lodEntry, tier)) return true;
             var any = false;
             var seen = false;

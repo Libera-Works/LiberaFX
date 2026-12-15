@@ -173,6 +173,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(
     LiberaRenderDescriptionHandle description, uint32_t tier, double* destination, uint64_t capacity, uint64_t* outCount,
     double* outHysteresis);
+/* #146: the project's default tier (0..4) baked into the drawLevels: the tier to choose bands with while the game
+   provides none (2 = High when the project keeps the built-in default, and without drawLevels). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_default_tier(
+    LiberaRenderDescriptionHandle description, uint32_t* outTier);
 /* The number of quality / LOD entries of the description's drawLevels (0 = everything draws everywhere). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_count(
     LiberaRenderDescriptionHandle description, uint32_t* outCount);

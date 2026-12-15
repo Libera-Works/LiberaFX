@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/detail/LbJson.h"
 #include "liberafx/LbTicks.h"
 #include "LbWorldFieldFluids.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
@@ -827,6 +828,21 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
       return result;
     }
     impl->configureExecutionSafety();
+    // #146: the project's default tier, applied until the game provides one.
+    if (const auto& render = impl->packageData.rootRenderConfiguration; !render.empty())
+    {
+      auto root = json::Value{};
+      if (json::parse(std::string_view(reinterpret_cast<const char*>(render.data()), render.size()), root) &&
+          root.isObject() && root.has("defaultQualityTier"))
+      {
+        const auto tier = root["defaultQualityTier"].integer(-1);
+        if (tier < 0 || tier > static_cast<std::int64_t>(HostQualityTier::Cinematic)) return Result::InvalidBinary;
+        impl->packageDefaultTier = static_cast<HostQualityTier>(tier);
+        // Instances created before the game sets a tier start at it (they take impl->quality).
+        impl->quality = HostQualitySnapshot{HostQualityAvailability::Known, *impl->packageDefaultTier,
+            HostQualitySource::PlatformPolicy, 0};
+      }
+    }
     out.reset(new SpawnableHost(std::move(impl)));
     return Result::Ok;
   } catch (const std::bad_alloc &) {

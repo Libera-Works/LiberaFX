@@ -67,6 +67,14 @@ int main()
     LIBERAFX_CHECK(enabled(levels, a, 0, near) && !enabled(levels, b, 0, near) && !enabled(levels, c, 0, near));
     LIBERAFX_CHECK(!enabled(levels, d, 4, near) && limited(levels, c, 2) && !limited(levels, b, 2) && limited(levels, b, 0));
     LIBERAFX_CHECK(enabled(levels, b, 9, near)); // a tier past 4 reads as 4
+    LIBERAFX_CHECK(levels.defaultTier == kLbDefaultQualityTier); // the project keeps High
+
+    // #146: the project's default tier (engines choose bands with it while the game provides none).
+    auto lowDefault = DrawLevels{};
+    LIBERAFX_CHECK(parseText(R"({"drawLevels":{"defaultTier":0,"entries":[]}})", lowDefault, message) == Result::Ok &&
+        lowDefault.defaultTier == 0);
+    LIBERAFX_CHECK(parseText(R"({"drawLevels":{"defaultTier":5}})", lowDefault, message) == Result::InvalidBinary);
+    LIBERAFX_CHECK(parseText(R"({"drawLevels":{"defaultTier":1.5}})", lowDefault, message) == Result::InvalidBinary);
 
     // Hysteresis around 20 m (h = 0.1: farther at 22, nearer below 18).
     LIBERAFX_CHECK(bandFor(high.data(), high.size(), 21, 0, 0.1) == 0);
@@ -129,6 +137,9 @@ int main()
     LIBERAFX_CHECK(libera_render_description_lod_bands(handle, 2, bands, 1, &count, nullptr) == LIBERA_INSUFFICIENT_WORK);
     auto entries = std::uint32_t{};
     LIBERAFX_CHECK(libera_render_description_level_count(handle, &entries) == LIBERA_OK && entries == 3);
+    auto defaultTier = std::uint32_t{9};
+    LIBERAFX_CHECK(libera_render_description_lod_default_tier(handle, &defaultTier) == LIBERA_OK && defaultTier == 2);
+    LIBERAFX_CHECK(libera_render_description_lod_default_tier(handle, nullptr) == LIBERA_INVALID_ARGUMENT);
     auto entry = std::int32_t{};
     LIBERAFX_CHECK(libera_render_description_draw_levels_entry(handle, 0, &entry) == LIBERA_OK && entry == 1);
     auto enabledFlag = std::uint8_t{}, limitedFlag = std::uint8_t{};

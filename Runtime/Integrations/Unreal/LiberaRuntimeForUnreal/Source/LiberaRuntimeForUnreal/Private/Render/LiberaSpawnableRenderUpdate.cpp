@@ -20,10 +20,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     }
     PendingGpuDispatches.Reset();
     BeginVisibilityFrame();
-    auto qualitySnapshot = liberafx::HostQualitySnapshot{};
-    const auto qualityTier = ReadLiberaQualitySnapshot(GFrameCounter, qualitySnapshot) == liberafx::Result::Ok &&
-            qualitySnapshot.availability == liberafx::HostQualityAvailability::Known
-        ? int32(qualitySnapshot.tier) : -1;
+    // #146: the tier the host's quality nodes read: the game's (or the profile's default), else the project's default
+    // tier baked into the package, else -1 (High).
+    const auto qualityTier = Owner.HostQualityTier();
     auto gpuCount = 0;
     for (const auto& instance : Instances)
     {
@@ -338,7 +337,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     return Fail(TEXT("GPU Draw Matrix cannot map World Fields (singular or not finite)."));
                 gpu->SetWorldFieldData(consumer.GetData(), consumer.Num());
             }
-            // #109: GPU Scalability reads the tier the CPU nodes read (Known tier, otherwise High).
+            // #109: GPU Scalability reads the tier the CPU nodes read (#146: HostQualityTier).
             gpu->SetQualityTier(qualityTier);
             if (const auto* fieldSource = gpu->GetFieldSource())
             {

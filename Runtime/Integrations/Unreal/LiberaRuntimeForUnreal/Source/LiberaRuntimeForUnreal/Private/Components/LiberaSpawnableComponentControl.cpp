@@ -331,6 +331,13 @@ auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid conta
     return Report(ToLiberaResult(result));
 }
 
+int32 ULiberaSpawnableComponent::HostQualityTier() const
+{
+    if (!NativeHost) return -1;
+    const auto quality = NativeHost->hostQuality();
+    return quality.availability == liberafx::HostQualityAvailability::Known ? int32(quality.tier) : -1;
+}
+
 auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,
     int32& componentCount) const -> ELiberaRuntimeResult
 {

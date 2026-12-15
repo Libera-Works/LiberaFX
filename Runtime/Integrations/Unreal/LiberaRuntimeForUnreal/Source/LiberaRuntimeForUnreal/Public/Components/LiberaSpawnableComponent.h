@@ -273,6 +273,9 @@ public:
     FMatrix EffectToWorldMatrix() const;
     // The instance origin O in host coordinates (zero until the host fixes it).
     FVector EffectOriginHost() const;
+    // #146: the tier the host's quality nodes read (the game's, else the project's default tier baked into the
+    // package); -1 when neither (High). GPU Scalability reads the same.
+    int32 HostQualityTier() const;
     // O in effect coordinates (metres, effect axes), for Core conversions that take an effect origin.
     FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;

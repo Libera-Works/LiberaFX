@@ -184,9 +184,19 @@ and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bind
 | Unity | `LiberaFxQuality.Tier` (static, −1 = not provided); the component's quality mapping is removed | every rendering camera (§3.5) |
 | Godot | `LiberaFxQuality` singleton `quality_tier` (−1 = not provided); the per-player `quality_tier` stays as an override | the active viewports' cameras, through layers (§3.5) |
 
-Not provided → the profile's `defaultTier` → High (unchanged rule). Quality Branch follows it too: Core's `compareHostQuality` reads an Unprovided snapshot as
-High (it returned NotReady before, so with the engine settings no longer read an effect with a Quality Branch failed
-to play until the game set a tier).
+Not provided → the runtime profile's `defaultTier` → the project's default tier → High. The project's default tier
+(project.lfxsettings `defaultQualityTier`) is baked at compile: the root render configuration carries
+`"defaultQualityTier"` and every scope's `drawLevels` carries `"defaultTier"`, both only when it is not High.
+- Core: `SpawnableHost` reads the root value; an Unprovided snapshot becomes Known(that tier, PlatformPolicy) before
+  it reaches the instances, so Quality Branch and Scalability read it and `hostQuality()` reports it. Without one,
+  `compareHostQuality` reads Unprovided as High (it returned NotReady before, so with the engine settings no longer
+  read an effect with a Quality Branch failed to play until the game set a tier).
+- GPU Scalability: Unreal `ULiberaSpawnableComponent::HostQualityTier`, Unity `libera_spawnable_host_quality_tier`,
+  Godot `hostQuality()` — the tier the host's nodes read.
+- LOD bands: Unreal `LiberaLodViews::CurrentTier(levels.defaultTier)` and Unity `CurrentTier(levels)` use the scope's
+  `drawLevels.defaultTier` (`libera_render_description_lod_default_tier`); Godot reads `hostQuality()`.
+- Tests: native host_signal_context (AuthoredQualityDefaultLow.lfxp: no tier → Low → whenFalse; Ultra → whenTrue),
+  draw_levels (parse + ABI), .NET `--quality-lod` / `--authored-quality`, Godot `quality_branch_smoke`.
 
 ## 5. Editor (#185)
 

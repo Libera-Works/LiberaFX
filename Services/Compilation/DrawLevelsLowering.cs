@@ -71,6 +71,21 @@ public static class DrawLevelsLowering
         return DrawOrderEdits.Apply(graph, changes);
     }
 
+    /// <summary>The root render configuration's project default tier (#146): Core uses it while the game provides none.</summary>
+    public const string DefaultTierProperty = "defaultQualityTier";
+
+    /// <summary>
+    /// Bakes the project's default tier into the root render configuration (Core: not provided → this tier → High).
+    /// High needs no entry, so packages of projects that keep High are unchanged.
+    /// </summary>
+    public static byte[] AddDefaultTier(byte[] render, int defaultTier)
+    {
+        if (defaultTier == QualityLevels.DefaultTier || defaultTier < 0 || defaultTier >= QualityLevels.TierCount) return render;
+        var root = JsonNode.Parse(render)!.AsObject();
+        root[DefaultTierProperty] = defaultTier;
+        return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
     /// <summary>Adds the scope's "drawLevels" to its render configuration (LbDrawLevels.h); unchanged without one.</summary>
     public static byte[] AddTo(byte[] render, ScopeTable? scope)
     {
@@ -83,6 +98,9 @@ public static class DrawLevelsLowering
                 (JsonNode)new JsonArray(bands.Select(band => (JsonNode)JsonValue.Create(band)).ToArray())).ToArray()),
             ["entries"] = new JsonArray(scope.Entries.Select(entry => (JsonNode)DrawLevels.PackageEntry(entry)).ToArray())
         };
+        // #146: the project's default tier, for engines choosing bands while the game provides none (High: omitted).
+        if (QualityLevels.CurrentDefaultTier != QualityLevels.DefaultTier)
+            root[Property]!["defaultTier"] = QualityLevels.CurrentDefaultTier;
         return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 

@@ -34,6 +34,8 @@ namespace liberafx::json { class Value; }
 namespace liberafx::levels {
 
 inline constexpr std::uint32_t kLbQualityTierCount = 5;
+// #146: the tier used when neither the game nor the project names one (High).
+inline constexpr std::uint32_t kLbDefaultQualityTier = 2;
 // A validation limit against corrupt data, not a design limit (bands are stored in a 64-bit mask per tier).
 inline constexpr std::size_t kLbMaxLodBands = 64;
 inline constexpr std::size_t kLbMaxLevelEntries = 4096;
@@ -60,6 +62,9 @@ struct Membership final {
 struct DrawLevels final {
     bool present = false; // false: everything draws everywhere
     double hysteresis = kLbDefaultLodHysteresis;
+    // The project's default tier (0..4, "defaultTier"): the tier engines use while the game provides none (High = 2
+    // when the project keeps the built-in default).
+    std::uint32_t defaultTier = kLbDefaultQualityTier;
     std::array<std::vector<double>, kLbQualityTierCount> bands;
     std::vector<Membership> entries;
 };

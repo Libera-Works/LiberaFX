@@ -85,12 +85,12 @@ bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry)
     return GFrameCounter - scope->DrawnFrame[entry] <= 2;
 }
 
-uint32 CurrentTier()
+uint32 CurrentTier(uint32 projectDefault)
 {
     auto snapshot = liberafx::HostQualitySnapshot{};
     if (ReadLiberaQualitySnapshot(GFrameCounter, snapshot) != liberafx::Result::Ok ||
         snapshot.availability != liberafx::HostQualityAvailability::Known)
-        return 2;
+        return std::min(projectDefault, liberafx::levels::kLbQualityTierCount - 1);
     return std::min(static_cast<uint32>(snapshot.tier), liberafx::levels::kLbQualityTierCount - 1);
 }
 
@@ -117,7 +117,6 @@ void Apply(const UWorld* world, FSceneView& view)
         tracker.endFrame(GFrameCounter);
         scopes.RemoveAll([](const TWeakPtr<FScope>& item) { return !item.IsValid(); });
     }
-    const auto tier = CurrentTier();
     const auto viewKey = ViewKey(view);
     const auto origin = view.ViewMatrices.GetViewOrigin();
     for (const auto& weak : scopes)
@@ -126,6 +125,7 @@ void Apply(const UWorld* world, FSceneView& view)
         const auto* owner = scope ? scope->Owner.Get() : nullptr;
         if (!owner || owner->GetWorld() != world) continue;
         const auto& levels = *scope->Levels;
+        const auto tier = CurrentTier(levels.defaultTier);
         auto anchor = FVector::ZeroVector;
         auto effectToWorld = FMatrix::Identity;
         if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) continue;

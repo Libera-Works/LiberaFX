@@ -43,6 +43,14 @@ auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> R
             return fail("hysteresis must be 0..0.5");
         result.hysteresis = hysteresis.number();
     }
+    if (value.has("defaultTier"))
+    {
+        const auto& tier = value["defaultTier"];
+        if (!tier.isNumber() || tier.number() != std::floor(tier.number()) || tier.number() < 0 ||
+            tier.number() >= kLbQualityTierCount)
+            return fail("defaultTier must be 0..4");
+        result.defaultTier = static_cast<std::uint32_t>(tier.number());
+    }
     const auto& tiers = value["tiers"];
     if (!tiers.isNull())
     {

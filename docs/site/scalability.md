@@ -103,7 +103,7 @@ The game passes the tier: 0 to 4 (the slot number), -1 = not provided. LIBERA FX
 | Unity | `LiberaFxQuality.Tier = 2;` |
 | Godot | `LiberaFxQuality.set_tier(2)`. An effect player's own **quality_tier** (0 to 4) overrides it for that player. |
 
-When the game passes nothing, the profile's `defaultTier` is used, else **High**.
+When the game passes nothing, the profile's `defaultTier` is used, then the project's default tier (**Settings ▸ Quality and LOD**, saved into each effect when it compiles), else **High**. Quality Branch, Scalability and the LOD bands all use this tier.
 
 Which renderers draw at each tier and camera distance is set per effect on the [Quality and LOD](quality-lod.md) page.
 

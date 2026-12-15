@@ -543,6 +543,14 @@ auto SpawnableHost::setHostQuality(const HostQualitySnapshot &snapshot)
 
 auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
     -> Result {
+  // #146: not provided → the package's project default tier (else Core reads High).
+  if (snapshot.availability == HostQualityAvailability::Unprovided && impl_->packageDefaultTier) {
+    auto fallback = snapshot;
+    fallback.availability = HostQualityAvailability::Known;
+    fallback.tier = *impl_->packageDefaultTier;
+    fallback.source = HostQualitySource::PlatformPolicy;
+    return setHostQualityImpl(fallback);
+  }
   if (impl_->operationActive || impl_->strictTopologyMutationBlocked()) {
     return Result::Busy;
   }

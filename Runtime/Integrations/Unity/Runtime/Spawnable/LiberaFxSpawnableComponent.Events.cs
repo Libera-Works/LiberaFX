@@ -205,7 +205,8 @@ namespace LiberaFx.Unity
         private int GpuQualityTier()
         {
             var snapshot = ReadHostQuality();
-            return snapshot.Availability == HostQualityAvailability.Known ? (int)snapshot.Tier : -1;
+            if (snapshot.Availability == HostQualityAvailability.Known) return (int)snapshot.Tier;
+            return host?.QualityTier() ?? -1; // #146: the project's default tier baked into the package, else High
         }
 
         private NativeResult FailPlayback(NativeResult result, string message,

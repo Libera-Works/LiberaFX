@@ -473,6 +473,9 @@ struct SpawnableHost::Impl final {
     return timeScale > 0 ? std::max(0.0, realElapsed - (effectElapsed - effectAt) / timeScale) : realElapsed;
   }
   HostQualitySnapshot quality{};
+  // #146: the project's default tier baked into the root render configuration ("defaultQualityTier"); used while the
+  // game provides no tier (else High, compareHostQuality / Scalability).
+  std::optional<HostQualityTier> packageDefaultTier;
   std::uint64_t nextToken = 1;
   std::uint64_t nextScopeTag = 1;
   std::uint64_t currentOwnerTag = 0;

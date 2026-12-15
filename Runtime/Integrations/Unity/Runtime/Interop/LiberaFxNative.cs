@@ -105,6 +105,10 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
+                /// <summary>#146: the tier the quality nodes read (the game's, else the project's default; -1 = High).</summary>
+                public int QualityTier() =>
+                    Native.libera_spawnable_host_quality_tier(Alive, out var tier) == NativeResult.Ok ? tier : -1;
+
                 public NativeResult DispatchSignal(string nodeGuid)
                 {
                     var id = new NativeSignal(nodeGuid).Id;

@@ -132,6 +132,33 @@ void authoredQuality()
     auto width = std::uint8_t{};
     LIBERAFX_CHECK(host->rootValue(ids[2].data(), value.data(), width) == Result::Ok && value[0] == 1);
     LIBERAFX_CHECK(host->rootValue(ids[5].data(), value.data(), width) == Result::Ok && value[0] == 2);
+
+    // #146: the project's default tier is baked into the package (here Low). While the game provides no tier the
+    // Quality Branch (High and up) reads Low and takes whenFalse; a tier the game provides wins; withdrawing it
+    // (Unprovided) returns to Low, not to High.
+    auto lowFile = std::ifstream(std::filesystem::path(directory) / "AuthoredQualityDefaultLow.lfxp", std::ios::binary);
+    LIBERAFX_CHECK(lowFile.good());
+    auto lowBytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(lowFile), std::istreambuf_iterator<char>());
+    const auto runLow = [&](const HostQualitySnapshot* snapshot) {
+        auto lowPackage = SpawnablePackage{};
+        LIBERAFX_CHECK(loadSpawnablePackage(lowBytes.data(), lowBytes.size(), lowPackage) == Result::Ok);
+        auto lowHost = std::unique_ptr<SpawnableHost>{};
+        LIBERAFX_CHECK(SpawnableHost::create(std::move(lowPackage), {}, lowHost) == Result::Ok);
+        LIBERAFX_CHECK(lowHost->hostQuality().availability == HostQualityAvailability::Known &&
+            lowHost->hostQuality().tier == HostQualityTier::Low);
+        if (snapshot) LIBERAFX_CHECK(lowHost->setHostQuality(*snapshot) == Result::Ok);
+        LIBERAFX_CHECK(lowHost->advance(0, 0) == Result::Ok);
+        auto selected = std::array<double, 4>{};
+        auto selectedWidth = std::uint8_t{};
+        LIBERAFX_CHECK(lowHost->rootValue(ids[2].data(), selected.data(), selectedWidth) == Result::Ok);
+        return selected[0];
+    };
+    LIBERAFX_CHECK(runLow(nullptr) == 0);
+    const auto unprovided = HostQualitySnapshot{};
+    LIBERAFX_CHECK(runLow(&unprovided) == 0);
+    const auto ultra = HostQualitySnapshot{HostQualityAvailability::Known, HostQualityTier::Ultra,
+        HostQualitySource::HostPolicy, 7};
+    LIBERAFX_CHECK(runLow(&ultra) == 1);
 }
 }
 

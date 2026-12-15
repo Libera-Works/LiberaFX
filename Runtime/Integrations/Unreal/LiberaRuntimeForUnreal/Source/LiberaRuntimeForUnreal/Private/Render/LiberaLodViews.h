@@ -46,8 +46,9 @@ void Apply(const UWorld* world, FSceneView& view);
 /// distance). Game thread.
 void SetDistanceOverride(double metres);
 double DistanceOverride();
-/// The quality tier LOD uses: the game's (or the profile's default) tier, High when none is known.
-uint32 CurrentTier();
+/// The quality tier LOD uses: the game's (or the profile's default) tier, else the project's default tier baked into
+/// the scope's drawLevels (projectDefault; High when the project keeps it).
+uint32 CurrentTier(uint32 projectDefault = liberafx::levels::kLbDefaultQualityTier);
 /// The band a scope has in a view key after the last Apply (tests); kLbNoPreviousBand when unknown.
 int32 LastBand(const FScope& scope, uint64 viewKey);
 /// The view key LOD uses for a view (its view state key, else one from the player and stereo index).

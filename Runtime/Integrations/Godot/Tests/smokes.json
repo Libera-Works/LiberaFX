@@ -497,6 +497,31 @@
       "timeoutSeconds": 180,
       "$comment": "#128 per-view drawing (docs/design/camera-views.md): two SubViewports of one World3D; an untagged camera shows only the Game scope, a camera in group libera_view_Minimap (cull mask 0) gets the Minimap layer and shows only the Minimap scope; set_camera_view maps a camera too."
     },
+    "quality_branch_smoke": {
+      "files": [
+        {
+          "from": "quality/AuthoredQuality.lfxp",
+          "to": "AuthoredQuality.lfxp"
+        },
+        {
+          "from": "quality/AuthoredQualityDefaultLow.lfxp",
+          "to": "AuthoredQualityDefaultLow.lfxp"
+        },
+        {
+          "from": "quality/AuthoredQuality.json",
+          "to": "AuthoredQuality.json"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "$comment": "#146 Quality Branch: the game's tier decides; without one the project's default tier baked into the package (AuthoredQualityDefaultLow: Low), else High."
+    },
     "lod_view_smoke": {
       "files": [
         {

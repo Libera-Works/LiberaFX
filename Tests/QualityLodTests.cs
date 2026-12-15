@@ -137,6 +137,21 @@ public static partial class QualityLodTests
             "The render configuration carries the resolved bands and the distinct entries: " + levels.GetRawText());
         Require(LevelsOf(render, a.Id) is null && LevelsOf(render, b.Id) == 0 && LevelsOf(render, b2.Id) == 0 && LevelsOf(render, c.Id) == 1,
             "Each limited renderer's target names its entry; equal memberships share one; A has none.");
+        Require(!levels.TryGetProperty("defaultTier", out _) && !render.TryGetProperty(DrawLevelsLowering.DefaultTierProperty, out _),
+            "A project that keeps High as its default tier bakes no default tier.");
+        var previousDefault = QualityLevels.CurrentDefaultTier;
+        QualityLevels.CurrentDefaultTier = 0;
+        try
+        {
+            var low = Render(graph);
+            Require(low.GetProperty(DrawLevelsLowering.Property).GetProperty("defaultTier").GetInt32() == 0 &&
+                low.GetProperty(DrawLevelsLowering.DefaultTierProperty).GetInt32() == 0,
+                "The project's default tier (Low) is baked into drawLevels (engines' bands) and the root (Core): " + low.GetRawText());
+        }
+        finally
+        {
+            QualityLevels.CurrentDefaultTier = previousDefault;
+        }
 
         var plain = Render(new GraphSnapshot([Particle("A"), Particle("B", "[true,true,true,true,true]")], []) { AutoDestroyWhenIdle = false });
         Require(!plain.TryGetProperty(DrawLevelsLowering.Property, out _), "Without limited renderers the scope writes no drawLevels.");

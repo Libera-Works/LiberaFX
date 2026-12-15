@@ -387,6 +387,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_quality(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_quality_tier(
+    LiberaSpawnableHostHandle host, int32_t *outTier) {
+  if (!outTier) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto quality = native->hostQuality();
+    *outTier = quality.availability == liberafx::HostQualityAvailability::Known
+                   ? static_cast<int32_t>(quality.tier)
+                   : -1;
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_target(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, uint64_t *outGeneration) {

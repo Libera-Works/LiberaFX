@@ -384,6 +384,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_level_count(IntPtr description, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_lod_default_tier(IntPtr description, out uint tier);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_lod_bands(IntPtr description, uint tier, double* destination,
             ulong capacity, out ulong count, out double hysteresis);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -821,7 +823,9 @@ namespace LiberaFx.Unity
                         if (enabled != 0) masks[entry, tier] |= 1ul << band;
                     }
                 }
-            return new LiberaFxLodLevels(hysteresis, bands, all, masks);
+            NativeDescriptions.Require(NativeDescriptions.libera_render_description_lod_default_tier(Handle, out var defaultTier),
+                "libera_render_description_lod_default_tier");
+            return new LiberaFxLodLevels(hysteresis, bands, all, masks, (int)defaultTier);
         }
 
         internal NativeDrawInfo Draw(uint draw)

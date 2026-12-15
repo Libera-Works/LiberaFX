@@ -1140,6 +1140,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_ga
     LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_quality(
     LiberaSpawnableHostHandle host, uint8_t availability, uint8_t tier, uint8_t source, uint64_t frameSerial);
+/* #146: the tier the host's quality nodes read (0..4): the game's Known tier, else the project's default tier baked
+   into the package; -1 when neither (the nodes read High). Engines pass it to GPU Scalability. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_quality_tier(
+    LiberaSpawnableHostHandle host, int32_t* outTier);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_node_parameter(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t nodeId[16],
     uint32_t inputSlot, uint32_t component, uint8_t isInt32, int32_t intValue, double floatValue);

@@ -285,6 +285,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
             render = DrawLevelsLowering.AddTo(render, drawLevels.For(ownerContainerId));
             render = RenderViews.AddTo(render, renderViews.GetValueOrDefault(ownerContainerId ?? Guid.Empty)); // #127: "renderView", Game unless the scope names another.
+            if (ownerContainerId is null) render = DrawLevelsLowering.AddDefaultTier(render, QualityLevels.CurrentDefaultTier);
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);
             foreach (var node in flat.Nodes.Where(item => item.Kind == GraphNodeKind.SpawnableGroup))
