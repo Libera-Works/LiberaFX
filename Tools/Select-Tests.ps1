@@ -470,7 +470,7 @@ function Resolve-Bash {
 $placeholderParameters = @{
     ueProject = '-UnrealProject'; ueProjectName = '-UnrealProject'; ueEngineRoot = '-UnrealEngineRoot'
     godotExe = '-GodotExe'; godotBuildDir = '-GodotBuildDir'; unityExe = '-UnityExe'; unityProject = '-UnityProject'
-    unity7Exe = '-Unity7Exe'; unity7Project = '-Unity7Project'
+    unitySevenExe = '-Unity7Exe'; unitySevenProject = '-Unity7Project'
 }
 
 function New-Placeholders {
@@ -496,7 +496,7 @@ function New-Placeholders {
         ueEngineRoot = $UnrealEngineRoot; ueProject = $UnrealProject
         ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
         godotExe = $GodotExe; godotBuildDir = $GodotBuildDir; unityExe = $UnityExe; unityProject = $UnityProject
-        unity7Exe = $Unity7Exe; unity7Project = $Unity7Project
+        unitySevenExe = $Unity7Exe; unitySevenProject = $Unity7Project
     }
     $result = @{}
     foreach ($key in $scopeValues.Keys) { $result[$key] = $scopeValues[$key] }
@@ -526,7 +526,7 @@ $display = @{ repo = '.'; work = '<work>'; bin = '<work>/bin'; nativeBuild = '<w
     ueProject = (ConvertTo-ForwardSlash $UnrealProject); ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
     godotExe = (ConvertTo-ForwardSlash $GodotExe); godotBuildDir = (ConvertTo-ForwardSlash $GodotBuildDir)
     unityExe = (ConvertTo-ForwardSlash $UnityExe); unityProject = (ConvertTo-ForwardSlash $UnityProject)
-    unity7Exe = (ConvertTo-ForwardSlash $Unity7Exe); unity7Project = (ConvertTo-ForwardSlash $Unity7Project) }
+    unitySevenExe = (ConvertTo-ForwardSlash $Unity7Exe); unitySevenProject = (ConvertTo-ForwardSlash $Unity7Project) }
 foreach ($key in $scopeValues.Keys) { $display[$key] = $scopeValues[$key] }
 
 function Format-Step($Step, [hashtable] $Values, [string] $Suite) {

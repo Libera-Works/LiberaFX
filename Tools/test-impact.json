@@ -180,8 +180,8 @@
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unity7Project}", "-NativeDll", "{native}", "-UnityExe", "{unity7Exe}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unity7Exe}", "-UnityProject", "{unity7Project}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity-7", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unitySevenProject}", "-NativeDll", "{native}", "-UnityExe", "{unitySevenExe}"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unitySevenExe}", "-UnityProject", "{unitySevenProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity-7", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
       ]
     }
   },
