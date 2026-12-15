@@ -87,8 +87,9 @@ share the same name, so use the connections and types above to identify them.
 ### Fluid2D velocity: carry particles with the solver
 
 1. Open `Assets/Samples/GpuFluidVelocity.lfxproj` and save a separate copy.
-   The main graph contains the `Fluid 2D smoke` node and `Particles following
-   fluid` in the same scope. No graph wire is needed: the particles read the
+   `Particles following fluid` is in the Effect Graph and the `Fluid 2D smoke`
+   node is in the root's [Local Field graph](local-field.md#open-the-local-field-graph),
+   so both are in the same scope. No graph wire is needed: the particles read the
    fluid's fields by name.
 2. Open `Particles following fluid`. The **Local Field** card at the top of its
    Flow shows `velocity` and `density`, which read the `Fluid 2D smoke` node's

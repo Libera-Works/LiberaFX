@@ -80,7 +80,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 ### Fluid2D の速度でパーティクルを運ぶ
 
 1. `Assets/Samples/GpuFluidVelocity.lfxproj` を開き、別名で保存します。
-   親グラフに `Fluid 2D smoke` ノードと `Particles following fluid` があります。
+   `Particles following fluid` は Effect Graph に、`Fluid 2D smoke` ノードはルートの [Local Field グラフ](local-field.md#open-the-local-field-graph) にあります。
    両方は同じスコープにあり、パーティクル側がフルイドの Field を名前で読むため、グラフの線は不要です。
 2. `Particles following fluid` を開きます。Flow の先頭の **Local Field** カードに `velocity` と
    `density` があり、`Fluid 2D smoke` の速度と密度の Field を読みます。流体の範囲外では 0 を読みます。
