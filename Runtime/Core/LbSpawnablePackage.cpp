@@ -1,6 +1,7 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbCpuParticles.h"
+#include "LbPackageLibraries.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -309,7 +310,8 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
-            kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed)) != 0)
+            kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
+            kLbPackageHeaderLibraries)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -460,6 +462,26 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         if (headerFlags & kLbPackageHeaderDependencies)
         {
             if (!readDependencies(reader, package.dependencies))
+                return Result::InvalidBinary;
+        }
+        // #215/#227: the library block, present only with its header flag (never empty); every reference to it in
+        // the JSON blobs is expanded here, so nothing after loading sees a reference.
+        if (headerFlags & kLbPackageHeaderLibraries)
+        {
+            auto count = std::uint32_t{};
+            if (!reader.readU32(count) || count == 0 || count > kLbPackageMaxLibraries)
+                return Result::InvalidBinary;
+            auto entries = std::vector<package_libraries::Entry>(count);
+            for (auto& entry : entries)
+            {
+                auto reserved = std::array<std::uint8_t, 3>{};
+                if (!reader.readU8(entry.kind) || entry.kind != kLbPackageLibrarySpriteAnimation ||
+                    !reader.readU8(reserved[0]) || !reader.readU8(reserved[1]) || !reader.readU8(reserved[2]) ||
+                    reserved != std::array<std::uint8_t, 3>{} || !reader.readGuid(entry.key) ||
+                    !reader.readBlob(entry.payload, kLbPackageMaxLibraryPayloadBytes) || entry.payload.empty())
+                    return Result::InvalidBinary;
+            }
+            if (!package_libraries::validEntries(entries) || !package_libraries::expand(entries, package))
                 return Result::InvalidBinary;
         }
         // #213: the Fixed Seed, present only with its header flag.

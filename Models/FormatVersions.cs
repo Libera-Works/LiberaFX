@@ -11,6 +11,8 @@ public static class FormatVersions
     public const int Project = 1;
     /// <summary>.lfxgroup group asset JSON.</summary>
     public const int GroupAsset = 1;
+    /// <summary>.lfxsprite / .lfxpoints library asset JSON (docs/design/shared-libraries.md, #215/#227).</summary>
+    public const int LibraryAsset = 1;
     /// <summary>Particle topology settings JSON stored on nodes (every feature is allowed in version 1).</summary>
     public const int ParticleTopology = 1;
     /// <summary>Material slot schema JSON stored on render nodes.</summary>

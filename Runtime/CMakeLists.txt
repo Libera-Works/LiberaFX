@@ -73,6 +73,7 @@ add_library(liberafx_runtime STATIC
     Core/LbNamedIoEvents.cpp
     Core/LbEffectLifecycle.cpp
     Core/LbSpawnablePackage.cpp
+    Core/LbPackageLibraries.cpp
     Core/LbSpawnableHost.cpp
     Core/LbSpawnableHostExecution.cpp
     Core/LbSpawnableHostInitialize.cpp
@@ -774,6 +775,14 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_spawnable_package_version_tests tests/SpawnablePackageVersionTests.cpp)
     target_link_libraries(liberafx_spawnable_package_version_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_spawnable_package_version_tests COMMAND liberafx_spawnable_package_version_tests)
+    add_executable(liberafx_package_library_tests tests/PackageLibraryTests.cpp)
+    target_link_libraries(liberafx_package_library_tests PRIVATE liberafx_runtime)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/particle-sprite/cpu-sequence.lfxp")
+    else()
+        add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests)
+    endif()
     add_executable(liberafx_spawnable_package_tests tests/SpawnablePackageTests.cpp)
     target_link_libraries(liberafx_spawnable_package_tests PRIVATE liberafx_runtime)
     add_executable(liberafx_spawnable_host_tests tests/SpawnableHostTests.cpp)

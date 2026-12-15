@@ -28,6 +28,11 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         }
         EffectNodeAssets.RequireExpanded(graph);
         var result = ResolveGraph(graph, new HashSet<Guid>(), 0);
+        // #227: linked Sprite Animations take their latest library revision (shared-libraries.md §1.2); with the
+        // embedded copies the renderers keep what they hold.
+        if (!useEmbedded)
+            result = Sprite.SpriteAnimationLibrary.Resolve(result,
+                Sprite.SpriteAnimationLibrary.Loader(_libraries.Select(library => library.LibraryDirectory)));
         GraphValidator.Validate(result);
         return result;
     }

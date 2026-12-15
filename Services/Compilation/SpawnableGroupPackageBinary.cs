@@ -41,6 +41,7 @@ public static partial class SpawnableGroupPackageBinary
         ArgumentNullException.ThrowIfNull(package);
         ValidateHierarchy(package.Templates);
         RejectUnsupportedTopology(package.RootGpuContainers, package.RootGpuPrograms, package.Templates);
+        package = ExtractLibraries(package, out var libraries);
 
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -54,7 +55,8 @@ public static partial class SpawnableGroupPackageBinary
         writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep) |
             (package.Templates.Any(template => template.EndWhenIdle) ? HeaderTemplateEndWhenIdle : 0u) |
             (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u) |
-            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (package.FixedSeed is null ? 0u : HeaderFixedSeed));
+            (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (package.FixedSeed is null ? 0u : HeaderFixedSeed) |
+            (libraries.Count == 0 ? 0u : HeaderLibraries));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -116,6 +118,7 @@ public static partial class SpawnableGroupPackageBinary
             foreach (var index in bodies)
                 writer.Write(index);
         if (package.Dependencies.Count != 0) WriteDependencies(writer, package.Dependencies);
+        if (libraries.Count != 0) WriteLibraries(writer, libraries);
         if (package.FixedSeed is { } fixedSeed) writer.Write(fixedSeed);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
@@ -151,7 +154,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderFixedSeed | HeaderLibraries)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -240,6 +243,7 @@ public static partial class SpawnableGroupPackageBinary
             }
         }
         var dependencies = (headerFlags & HeaderDependencies) != 0 ? ReadDependencies(reader) : [];
+        var libraries = (headerFlags & HeaderLibraries) != 0 ? ReadLibraries(reader) : null;
         uint? fixedSeed = (headerFlags & HeaderFixedSeed) != 0 ? reader.ReadUInt32() : null;
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
@@ -248,7 +252,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Unexpected trailing data in Spawnable binary package.");
         ValidateHierarchy(templates);
         RejectUnsupportedTopology(rootGpuContainers, rootGpuPrograms, templates);
-        return new(parentBytecode, Array.AsReadOnly(templates))
+        var package = new SpawnableGroupPackage(parentBytecode, Array.AsReadOnly(templates))
         {
             TargetEngine = targetEngine,
             AssetId = assetId,
@@ -270,6 +274,8 @@ public static partial class SpawnableGroupPackageBinary
             FixedStepRate = fixedStepRate,
             FixedStepMaxSteps = fixedStepMaxSteps
         };
+        // #215/#227: references to the library block are expanded, so every reader sees the full JSON.
+        return libraries is null ? package : ExpandLibraries(package, libraries);
     }
 
     private static void RejectUnsupportedTopology(IReadOnlyList<GraphNodeSnapshot> root, byte[] rootPrograms,

@@ -1231,6 +1231,11 @@ internal static class Program
             FormatVersionContractTests.Run();
             return;
         }
+        if (args is ["--shared-libraries"])
+        {
+            SharedLibraryTests.Run();
+            return;
+        }
         if (args is ["--dependency-graph"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

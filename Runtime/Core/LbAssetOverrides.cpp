@@ -44,7 +44,8 @@ auto readHeader(const std::uint8_t* bytes, std::size_t count, std::uint32_t& fla
     flags = static_cast<std::uint32_t>(readLe(bytes + 20, 4));
     // Every known flag; the identity is always the last 16 bytes, so the other blocks need no parsing here.
     return (flags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
-               kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies)) == 0 &&
+               kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
+               kLbPackageHeaderLibraries)) == 0 &&
         (!(flags & kLbPackageHeaderAssetId) || count >= kHeaderBytes + sizeof(AssetId));
 }
 

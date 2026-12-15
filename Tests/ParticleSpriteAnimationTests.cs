@@ -250,6 +250,13 @@ internal static class ParticleSpriteAnimationTests
                 var saved = ParticleSpriteAuthoring.Read(graph.GetNode(id));
                 Require(saved.Path == asset.Path && (layered ? saved.Composition?.Tracks.Count == 3 : saved.Animation?.StartFrame == 1), "Particle Sprite editor reload lost its source settings.");
                 var package = SpawnableGroupPackage.Compile(restored);
+                // #227: the timeline is stored once in the package's library block and expanded again on read.
+                var packed = SpawnableGroupPackageBinary.Serialize(package);
+                var unpacked = SpawnableGroupPackageBinary.Deserialize(packed);
+                Require(unpacked.RootRenderConfiguration.AsSpan().SequenceEqual(package.RootRenderConfiguration) &&
+                    unpacked.RootGpuPrograms.AsSpan().SequenceEqual(package.RootGpuPrograms) &&
+                    System.Text.Encoding.UTF8.GetString(packed).Contains("{\"$library\":\""),
+                    "The sprite timeline goes through the package library block and comes back unchanged.");
                 using var json = JsonDocument.Parse(gpu ? package.RootGpuPrograms : package.RootRenderConfiguration);
                 var root = json.RootElement;
                 var animation = gpu ? root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("spriteAnimation")

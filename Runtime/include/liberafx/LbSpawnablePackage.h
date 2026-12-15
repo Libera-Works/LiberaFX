@@ -110,6 +110,13 @@ inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
 // #213: header flag: the effect's Fixed Seed (u32) follows the dependency table, before the asset identity. With it
 // every instance uses that instance seed (docs/design/shared-random.md); without it each instance gets its own.
 inline constexpr std::uint32_t kLbPackageHeaderFixedSeed = 32u;
+// #215/#227: header flag: the library block (docs/design/shared-libraries.md §3) follows the dependency table, before
+// the Fixed Seed. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; JSON blobs
+// refer to a sprite timeline as {"$library":"<32 hex>"}, and loading expands every reference in place.
+inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
+inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
+inline constexpr std::uint32_t kLbPackageMaxLibraries = 4096u;
+inline constexpr std::uint32_t kLbPackageMaxLibraryPayloadBytes = 64u * 1024u * 1024u;
 inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
 inline constexpr std::uint32_t kLbPackageMaxDependencyNameBytes = 512u;
 

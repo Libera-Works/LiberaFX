@@ -32,6 +32,9 @@ public sealed record GpuRendererSettings(string Material = "builtin:default-spri
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
+    /// <summary>#227: the Sprite Animation library asset this renderer links; SpriteAnimation / SpriteComposition hold its copy.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LiberaFx.Services.Sprite.SpriteLibraryLink? SpriteLibrary { get; init; }
 }
 public sealed record GpuGeneratedTextureConsumer(Guid TargetNodeId, string ParameterId, string OutputId = "ColorOutput");
 public sealed record GpuEditorState

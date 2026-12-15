@@ -200,6 +200,7 @@ try {
         'LbNamedIoEvents.cpp',
         'LbEffectLifecycle.cpp',
         'LbSpawnablePackage.cpp',
+        'LbPackageLibraries.cpp',
         'LbSpawnableHost.cpp',
         'LbSpawnableHostExecution.cpp',
         'LbSpawnableHostInitialize.cpp',

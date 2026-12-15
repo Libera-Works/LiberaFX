@@ -1,0 +1,202 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace LiberaFx.Services.Compilation;
+
+// #215/#227 (shared-libraries.md §3): the library block. Content that several renderers, templates or sets carry is
+// stored once, keyed by the first 16 bytes of SHA-256(kind ‖ payload); a renderer's sprite timeline in a render
+// configuration or a GPU program is written as {"$library":"<32 hex>"} and expanded again when the package is read.
+public static partial class SpawnableGroupPackageBinary
+{
+    // #215/#227: header flag: the library block follows the dependency table, before the Fixed Seed.
+    private const uint HeaderLibraries = 64;
+    internal const byte LibrarySpriteAnimation = 1;
+    internal const int MaximumLibraryEntries = 4096;
+    private const int MaximumLibraryPayloadBytes = 64 * 1024 * 1024;
+    private static readonly byte[] SpriteAnimationKey = "\"spriteAnimation\""u8.ToArray();
+    private static readonly byte[] ReferenceStart = "{\"$library\":\""u8.ToArray();
+
+    internal sealed record LibraryEntry(byte Kind, byte[] Key, byte[] Payload);
+
+    /// <summary>The key of a library entry: the first 16 bytes of SHA-256(kind ‖ payload).</summary>
+    internal static byte[] LibraryKey(byte kind, ReadOnlySpan<byte> payload)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData([kind]);
+        hash.AppendData(payload);
+        return hash.GetHashAndReset()[..16];
+    }
+
+    internal sealed class LibraryCollector
+    {
+        private readonly Dictionary<string, LibraryEntry> _entries = new(StringComparer.Ordinal);
+        public IReadOnlyList<LibraryEntry> Entries => _entries.Values.OrderBy(entry => Convert.ToHexString(entry.Key), StringComparer.Ordinal).ToArray();
+
+        // Every "spriteAnimation": {...} object outside a string becomes a reference to its entry.
+        public byte[] Extract(byte[] json)
+        {
+            if (json.Length == 0 || json.AsSpan().IndexOf(SpriteAnimationKey) < 0) return json;
+            var output = new MemoryStream(json.Length);
+            var copied = 0;
+            var index = 0;
+            while (index < json.Length)
+            {
+                if (json[index] != (byte)'"') { index++; continue; }
+                var end = StringEnd(json, index);
+                var isKey = json.AsSpan(index, end - index).SequenceEqual(SpriteAnimationKey);
+                index = end;
+                if (!isKey) continue;
+                var colon = SkipSpace(json, index);
+                if (colon >= json.Length || json[colon] != (byte)':') continue;
+                var open = SkipSpace(json, colon + 1);
+                if (open >= json.Length || json[open] != (byte)'{') continue;
+                var close = ObjectEnd(json, open);
+                var payload = json.AsSpan(open, close - open).ToArray();
+                if (payload.Length > MaximumLibraryPayloadBytes) throw new InvalidDataException("A sprite timeline is too large.");
+                var key = LibraryKey(LibrarySpriteAnimation, payload);
+                var hex = Convert.ToHexString(key).ToLowerInvariant();
+                _entries.TryAdd(hex, new(LibrarySpriteAnimation, key, payload));
+                if (_entries.Count > MaximumLibraryEntries)
+                    throw new InvalidDataException($"A package holds at most {MaximumLibraryEntries} library entries.");
+                output.Write(json, copied, open - copied);
+                output.Write(ReferenceStart);
+                output.Write(Encoding.ASCII.GetBytes(hex + "\"}"));
+                copied = close;
+                index = close;
+            }
+            if (copied == 0) return json;
+            output.Write(json, copied, json.Length - copied);
+            return output.ToArray();
+        }
+    }
+
+    private static SpawnableGroupPackage ExtractLibraries(SpawnableGroupPackage package, out IReadOnlyList<LibraryEntry> entries)
+    {
+        var collector = new LibraryCollector();
+        var templates = package.Templates.Select(template => template with
+        {
+            RenderConfiguration = collector.Extract(template.RenderConfiguration),
+            GpuPrograms = collector.Extract(template.GpuPrograms)
+        }).ToArray();
+        var result = package with
+        {
+            RootRenderConfiguration = collector.Extract(package.RootRenderConfiguration),
+            RootGpuPrograms = collector.Extract(package.RootGpuPrograms),
+            Templates = Array.AsReadOnly(templates)
+        };
+        entries = collector.Entries;
+        return result;
+    }
+
+    private static void WriteLibraries(BinaryWriter writer, IReadOnlyList<LibraryEntry> entries)
+    {
+        WriteCount(writer, entries.Count);
+        foreach (var entry in entries)
+        {
+            writer.Write(entry.Kind);
+            writer.Write((byte)0);
+            writer.Write((byte)0);
+            writer.Write((byte)0);
+            writer.Write(entry.Key);
+            WriteBlob(writer, entry.Payload);
+        }
+    }
+
+    private static Dictionary<string, LibraryEntry> ReadLibraries(BinaryReader reader)
+    {
+        var count = reader.ReadUInt32();
+        if (count is 0 or > MaximumLibraryEntries) throw new InvalidDataException("Invalid package library block.");
+        var entries = new Dictionary<string, LibraryEntry>(StringComparer.Ordinal);
+        for (var index = 0u; index < count; index++)
+        {
+            var kind = reader.ReadByte();
+            if (kind != LibrarySpriteAnimation || reader.ReadByte() != 0 || reader.ReadByte() != 0 || reader.ReadByte() != 0)
+                throw new InvalidDataException("Invalid package library entry.");
+            var key = reader.ReadBytes(16);
+            var payload = ReadBlob(reader);
+            if (key.Length != 16 || payload.Length == 0 || payload.Length > MaximumLibraryPayloadBytes ||
+                !LibraryKey(kind, payload).AsSpan().SequenceEqual(key) ||
+                !entries.TryAdd(Convert.ToHexString(key).ToLowerInvariant(), new(kind, key, payload)))
+                throw new InvalidDataException("Invalid package library entry.");
+        }
+        return entries;
+    }
+
+    private static SpawnableGroupPackage ExpandLibraries(SpawnableGroupPackage package, Dictionary<string, LibraryEntry> entries)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        byte[] Expand(byte[] json) => ExpandReferences(json, entries, used);
+        var templates = package.Templates.Select(template => template with
+        {
+            RenderConfiguration = Expand(template.RenderConfiguration),
+            GpuPrograms = Expand(template.GpuPrograms)
+        }).ToArray();
+        var result = package with
+        {
+            RootRenderConfiguration = Expand(package.RootRenderConfiguration),
+            RootGpuPrograms = Expand(package.RootGpuPrograms),
+            Templates = Array.AsReadOnly(templates)
+        };
+        if (used.Count != entries.Count) throw new InvalidDataException("A package library entry is not used.");
+        return result;
+    }
+
+    internal static byte[] ExpandReferences(byte[] json, Dictionary<string, LibraryEntry> entries, HashSet<string> used)
+    {
+        if (json.Length == 0 || json.AsSpan().IndexOf(ReferenceStart) < 0) return json;
+        var output = new MemoryStream(json.Length * 2);
+        var copied = 0;
+        var index = 0;
+        while (index < json.Length)
+        {
+            var at = json.AsSpan(index).IndexOf(ReferenceStart);
+            if (at < 0) break;
+            var start = index + at;
+            var hexStart = start + ReferenceStart.Length;
+            if (hexStart + 34 > json.Length || json[hexStart + 32] != (byte)'"' || json[hexStart + 33] != (byte)'}')
+                throw new InvalidDataException("Invalid package library reference.");
+            var hex = Encoding.ASCII.GetString(json, hexStart, 32);
+            if (!entries.TryGetValue(hex, out var entry) || entry.Kind != LibrarySpriteAnimation)
+                throw new InvalidDataException("A package library reference names no entry.");
+            used.Add(hex);
+            output.Write(json, copied, start - copied);
+            output.Write(entry.Payload);
+            copied = index = hexStart + 34;
+        }
+        output.Write(json, copied, json.Length - copied);
+        return output.ToArray();
+    }
+
+    private static int StringEnd(byte[] json, int quote)
+    {
+        for (var index = quote + 1; index < json.Length; index++)
+        {
+            if (json[index] == (byte)'\\') { index++; continue; }
+            if (json[index] == (byte)'"') return index + 1;
+        }
+        throw new InvalidDataException("Unterminated JSON string.");
+    }
+
+    private static int SkipSpace(byte[] json, int index)
+    {
+        while (index < json.Length && json[index] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n') index++;
+        return index;
+    }
+
+    private static int ObjectEnd(byte[] json, int open)
+    {
+        var depth = 0;
+        for (var index = open; index < json.Length; index++)
+        {
+            switch (json[index])
+            {
+                case (byte)'"': index = StringEnd(json, index) - 1; break;
+                case (byte)'{' or (byte)'[': depth++; break;
+                case (byte)'}' or (byte)']':
+                    if (--depth == 0) return index + 1;
+                    break;
+            }
+        }
+        throw new InvalidDataException("Unterminated JSON object.");
+    }
+}

@@ -39,6 +39,9 @@ public sealed class GroupAssetLibrary
         _directory = Path.GetFullPath(directory);
     }
 
+    /// <summary>The library folder (#227: Sprite Animation and Point Set library assets live here too).</summary>
+    public string LibraryDirectory => _directory;
+
     public IReadOnlyList<GroupAsset> LoadAll(out IReadOnlyList<string> warnings)
     {
         var assets = new List<GroupAsset>();

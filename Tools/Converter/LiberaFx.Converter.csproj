@@ -147,6 +147,7 @@
     <Compile Include="..\..\Services\Project\ProjectDocumentReader.cs" Link="Services\ProjectDocumentReader.cs" />
     <Compile Include="..\..\Services\Assets\GroupAssetLibrary.cs" Link="Services\GroupAssetLibrary.cs" />
     <Compile Include="..\..\Services\Assets\StandardGroupAssetLibrary.cs" Link="Services\StandardGroupAssetLibrary.cs" />
+    <Compile Include="..\..\Services\Assets\LibraryAssetStore.cs" Link="Services\LibraryAssetStore.cs" />
     <Compile Include="..\..\Services\Assets\BillboardGraphLibrary.cs" Link="Services\BillboardGraphLibrary.cs" />
     <Compile Include="..\..\Services\Assets\CpuParticleModuleLibrary.cs" Link="Services\CpuParticleModuleLibrary.cs" />
     <Compile Include="..\..\Services\Assets\CpuParticleModuleLibrary.Common.cs" Link="Services\CpuParticleModuleLibrary.Common.cs" />
@@ -158,6 +159,7 @@
     <Compile Include="..\..\Services\Compilation\RenderTargetCompilation.cs" Link="Services\RenderTargetCompilation.cs" />
     <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.cs" Link="Services\SpawnableGroupPackageBinary.cs" />
     <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.Dependencies.cs" Link="Services\SpawnableGroupPackageBinary.Dependencies.cs" />
+    <Compile Include="..\..\Services\Compilation\SpawnableGroupPackageBinary.Libraries.cs" Link="Services\SpawnableGroupPackageBinary.Libraries.cs" />
     <Compile Include="..\..\Services\Compilation\PackageDependency.cs" Link="Services\PackageDependency.cs" />
     <Compile Include="..\..\Services\Dependencies\EffectDependencies.cs" Link="Services\EffectDependencies.cs" />
     <Compile Include="..\..\Models\Dependencies\DependencyGraph.cs" Link="Models\DependencyGraph.cs" />
@@ -177,6 +179,7 @@
     <Compile Include="..\..\Services\Sprite\SpriteMaterial.cs" Link="Services\SpriteMaterial.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteSoftParticles.cs" Link="Services\SpriteSoftParticles.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteCompositionData.cs" Link="Services\SpriteCompositionData.cs" />
+    <Compile Include="..\..\Services\Sprite\SpriteAnimationLibrary.cs" Link="Services\SpriteAnimationLibrary.cs" />
     <Compile Include="..\..\Models\Resources\ResourceIdentity.cs" Link="Models\Resources\ResourceIdentity.cs" />
     <Compile Include="..\..\Models\Graph\GraphValueType.cs" Link="Models\Graph\GraphValueType.cs" />
     <Compile Include="..\..\Services\Assets\ResourceIdentityResolver.cs" Link="Services\ResourceIdentityResolver.cs" />
