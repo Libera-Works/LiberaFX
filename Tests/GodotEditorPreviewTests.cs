@@ -68,6 +68,11 @@ internal static class GodotEditorPreviewTests
             "[rendering]\nrenderer/rendering_method=\"forward_plus\"\n");
         File.WriteAllText(Path.Combine(projectRoot, "main.tscn"),
             "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node3D\"]\n");
+        // The extension is registered up front, as in a project that has opened the addon once: when the first scan
+        // finds it instead and loads it mid-run, Godot 4.8 can crash on exit after the import (a null read in the
+        // engine, with or without this extension's newer code; 2026-12-16).
+        Directory.CreateDirectory(Path.Combine(projectRoot, ".godot"));
+        File.WriteAllText(Path.Combine(projectRoot, ".godot", "extension_list.cfg"), "res://addons/liberafx/liberafx.gdextension\n");
         var resultPath = Path.Combine(projectRoot, "editor-preview-result.json");
         var pipeName = PreviewDiscoveryPipe.Prefix + Environment.ProcessId + ".godot-editor." + Guid.NewGuid().ToString("N");
 
