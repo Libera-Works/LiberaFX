@@ -95,7 +95,8 @@ namespace LiberaFx.Unity.Editor
         static void CheckState(string when)
         {
             var time = effect.ElapsedTime;
-            Require(Math.Abs(time - step / 60.0) < 1e-9, $"{when}: effect time {time} is {step} steps of 1/60 s.");
+            Require(Math.Abs(time - step / 60.0) < 1e-6, // Time.deltaTime is a float
+                $"{when}: effect time {time} is {step} steps of 1/60 s.");
             var expected = new Vector3((float)time, 1, 0);
             var id = new NativeSignal(cpuSystem).Id;
             Require(effect.InspectCpuParticleCount(id, out var cpuCount) == NativeResult.Ok, "Read the CPU particle count.");
