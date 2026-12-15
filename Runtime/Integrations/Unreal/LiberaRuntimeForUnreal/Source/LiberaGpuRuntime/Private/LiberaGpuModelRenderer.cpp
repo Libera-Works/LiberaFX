@@ -62,6 +62,8 @@ class FLiberaGpuSpriteInstancesCS : public FGlobalShader
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuSpriteInstancesCS, "/LiberaGpu/Private/LiberaGpuSpriteInstances.usf", "Instances", SF_Compute);
 
+static const uint32 kLbNoDrawnSlot = 0;
+
 class FLiberaGpuModelSceneWriterCS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLiberaGpuModelSceneWriterCS);
@@ -74,6 +76,9 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaInstances)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaExtra)
         SHADER_PARAMETER(uint32, LiberaExtraVectors)
+        // #151 fix 2b: a CPU sprite's particle index (channel 20, procedural materials) from the instance's drawn slot.
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaDrawnSlots)
+        SHADER_PARAMETER(uint32, LiberaSlotVector)
         // #144 stage 5: the instance origin O as a double-float (high + low); the instance rows are relative to it.
         SHADER_PARAMETER(FVector3f, LiberaOriginHigh)
         SHADER_PARAMETER(FVector3f, LiberaOriginLow)
@@ -97,18 +102,12 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
 };
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuModelSceneWriterCS, "/LiberaGpu/Private/LiberaGpuModelSceneWriter.usf", "WriteInstances", SF_Compute);
 
-namespace
-{
-// A GPU Sprite Renderer's instances (rows and colour) and system channels 4-19 from one Render Graph evaluation:
-// LiberaGpuSpriteInstances.usf over every particle slot and composition part, in the step's draw order (#168: order is
-// the sorted table when sorted). Returns the channels buffer.
-FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FLiberaGpuState& state, const FLiberaGpuFlowStep& step,
+FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef timeline, const FLiberaGpuFlowStep& step,
     FRDGBufferSRVRef particles, FRDGBufferRef outputs, int32 count, int32 parts, const FVector4f rows[6], FRDGBufferRef instances,
-    FRDGBufferSRVRef order, bool sorted)
+    FRDGBufferSRVRef order, bool sorted, bool cpuSprite, FRDGBufferRef* drawnSlots)
 {
     const auto instanceCount = count * parts;
     auto extra = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * 4u), TEXT("LiberaGpu.SpriteChannels"));
-    auto timeline = state.SpriteBuffer(graph, step);
     if (!timeline)
     {
         const auto zero = FVector4f(0, 0, 0, 0);
@@ -122,12 +121,13 @@ FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FLiberaGpuSta
     build->LiberaGpuSpriteCustom = graph.CreateUAV(extra);
     build->LiberaGpuSpriteOrder = order;
     // The slot each instance draws; Unreal's materials read the instance's own data, so only the kernel writes it.
-    build->LiberaGpuSpriteDrawnSlots = graph.CreateUAV(graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(instanceCount)),
-        TEXT("LiberaGpu.SpriteDrawnSlots")));
+    const auto slots = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(instanceCount)), TEXT("LiberaGpu.SpriteDrawnSlots"));
+    build->LiberaGpuSpriteDrawnSlots = graph.CreateUAV(slots);
+    if (drawnSlots) *drawnSlots = slots;
     build->LiberaGpuSpriteCapacity = uint32(count);
     build->LiberaGpuSpriteOutputStride = uint32(step.RenderStride);
     build->LiberaGpuSpriteSlots = FUintVector4(step.RenderPositionSlot, step.RenderRightSlot, step.RenderUpSlot, 0);
-    build->LiberaGpuSpriteMoreSlots = FUintVector4(step.RenderSizeSlot, step.RenderColorSlot, 0, 0);
+    build->LiberaGpuSpriteMoreSlots = FUintVector4(step.RenderSizeSlot, step.RenderColorSlot, cpuSprite ? 1u : 0u, 0);
     build->LiberaGpuSpriteSpriteInfo = FUintVector4(uint32(parts), step.bFrameBlend ? 1u : 0u, step.bSpriteAnimation ? 1u : 0u, sorted ? 1u : 0u);
     for (auto row = 0; row < 6; ++row) build->LiberaGpuSpriteRows[row] = rows[row];
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.SpriteInstances.Build"),
@@ -136,8 +136,6 @@ FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FLiberaGpuSta
     return extra;
 }
 
-// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
-// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).
 void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVector4f rows[6])
 {
     const auto& host = render.EffectToHost;
@@ -148,6 +146,30 @@ void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVec
         rows[row + 3] = FVector4f(inverse.M[row][0], inverse.M[row][1], inverse.M[row][2], 0);
     }
 }
+
+void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
+    FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots)
+{
+    auto write = graph.AllocParameters<FLiberaGpuModelSceneWriterCS::FParameters>();
+    write->LiberaPrimitiveId = params.PersistentPrimitiveId;
+    write->LiberaInstanceCount = uint32(instanceCount);
+    write->LiberaCustomDataCount = params.NumCustomDataFloats;
+    write->LiberaPayloadDataFlags = params.PackedInstanceSceneDataFlags;
+    write->LiberaInstances = graph.CreateSRV(instances);
+    write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
+    write->LiberaExtraVectors = extra ? 4u : 0u;
+    write->LiberaDrawnSlots = graph.CreateSRV(drawnSlots ? drawnSlots : CreateStructuredBuffer(graph,
+        TEXT("LiberaGpu.NoDrawnSlots"), sizeof(uint32), 1, &kLbNoDrawnSlot, sizeof(kLbNoDrawnSlot)));
+    write->LiberaSlotVector = drawnSlots ? 1u : 0u;
+    const auto origin = FDFVector3(hostOrigin);
+    write->LiberaOriginHigh = origin.High;
+    write->LiberaOriginLow = origin.Low;
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    write->GPUSceneWriterParameters = params.GPUWriteParams;
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
+    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Write"),
+        ERDGPassFlags::Compute | ERDGPassFlags::NeverCull, TShaderMapRef<FLiberaGpuModelSceneWriterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)),
+        write, FComputeShaderUtils::GetGroupCountWrapped(FMath::DivideAndRoundUp(instanceCount, 64)));
 }
 
 TArray<FString> ULiberaGpuEffectRuntime::GetModelSteps() const
@@ -221,8 +243,8 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, *step, render.View, sorted);
         if (sprite)
         {
-            extra = AddLiberaGpuSpriteInstancesBuild(graph, *state, *step, particles, outputs, count, parts, rows, instances,
-                order, sorted);
+            extra = AddLiberaGpuSpriteInstancesBuild(graph, state->SpriteBuffer(graph, *step), *step, particles, outputs, count,
+                parts, rows, instances, order, sorted);
         }
         else
         {
@@ -240,23 +262,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
             FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Build"),
                 TShaderMapRef<FLiberaGpuModelInstancesCS>(shaderMap), build, FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));
         }
-        auto write = graph.AllocParameters<FLiberaGpuModelSceneWriterCS::FParameters>();
-        write->LiberaPrimitiveId = params.PersistentPrimitiveId;
-        write->LiberaInstanceCount = uint32(instanceCount);
-        write->LiberaCustomDataCount = params.NumCustomDataFloats;
-        write->LiberaPayloadDataFlags = params.PackedInstanceSceneDataFlags;
-        write->LiberaInstances = graph.CreateSRV(instances);
-        write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
-        write->LiberaExtraVectors = extra ? 4u : 0u;
-        const auto origin = FDFVector3(state->HostOrigin);
-        write->LiberaOriginHigh = origin.High;
-        write->LiberaOriginLow = origin.Low;
-        PRAGMA_DISABLE_DEPRECATION_WARNINGS
-        write->GPUSceneWriterParameters = params.GPUWriteParams;
-        PRAGMA_ENABLE_DEPRECATION_WARNINGS
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Write"),
-            ERDGPassFlags::Compute | ERDGPassFlags::NeverCull, TShaderMapRef<FLiberaGpuModelSceneWriterCS>(shaderMap), write,
-            FComputeShaderUtils::GetGroupCountWrapped(FMath::DivideAndRoundUp(instanceCount, 64)));
+        AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, instanceCount, state->HostOrigin);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;
@@ -291,8 +297,8 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
             TEXT("LiberaGpu.RenderTargetSpriteInstances"));
         auto sorted = false;
         const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, *step, render.View, sorted);
-        output.Custom = AddLiberaGpuSpriteInstancesBuild(graph, *state, *step, particles, outputs, count, parts, rows, instances,
-            order, sorted);
+        output.Custom = AddLiberaGpuSpriteInstancesBuild(graph, state->SpriteBuffer(graph, *step), *step, particles, outputs,
+            count, parts, rows, instances, order, sorted);
         output.Instances = instances;
         output.Count = uint32(count * parts);
         output.CustomStride = 4;

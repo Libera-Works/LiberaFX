@@ -1,5 +1,6 @@
 #include "LbRenderGraphBatch.h"
 #include "../LbVfxProgramAccess.h"
+#include "liberafx/LbCpuSpriteGpu.h"
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -12,16 +13,6 @@ auto enqueueInline(void*, Job job, void* context) noexcept -> bool
 {
     job(context);
     return true;
-}
-
-// Stable per-particle random in [0, 1): SplitMix64 of the particle ID.
-auto seedOf(std::uint64_t id) noexcept -> double
-{
-    auto value = id + 0x9e3779b97f4a7c15ull;
-    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ull;
-    value = (value ^ (value >> 27)) * 0x94d049bb133111ebull;
-    value ^= value >> 31;
-    return static_cast<double>(value >> 11) * 0x1.0p-53;
 }
 
 struct AlignedDoubles final {
@@ -82,7 +73,7 @@ void particleValues(const RenderGraphInput& input, const RenderParticle& particl
             values[0] = particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0;
             break;
         case RenderParticleAttribute::Id: values[0] = static_cast<double>(particle.id); break;
-        case RenderParticleAttribute::Seed: values[0] = seedOf(particle.id); break;
+        case RenderParticleAttribute::Seed: values[0] = renderParticleSeed(particle.id); break;
         case RenderParticleAttribute::Rotation: values[0] = particle.rotation; break;
         case RenderParticleAttribute::Orientation: {
             // #127: unit quaternion; a zero (or non-finite length) one reads identity.

@@ -351,6 +351,8 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                     }
                     frameBatch.Primitive->SetVisible(visible);
                 });
+                // #151 fix 2b: the GPU-written sprite instances follow the owner at the next write.
+                if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
                 if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
                 if (!updated) {
                     Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
@@ -371,6 +373,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 LiberaCpuParticleRendering::ForEach(batch, [&](auto& frameBatch) {
                     if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
+                if (batch.GpuSpritePrimitive.IsValid()) batch.GpuSpritePrimitive->SetVisible(visible);
                 // A metaball surface hides with its owner; its next update shows it again only when visible.
                 if (batch.MetaballPrimitive.IsValid() && !visible) batch.MetaballPrimitive->SetVisible(false);
             }
@@ -437,12 +440,15 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
         for (const auto& batch : instance->CpuDraws)
         {
             LiberaCpuParticleRendering::ForEach(batch, [&](const auto& frameBatch) {
-                if (!frameBatch.Primitive.IsValid()) return;
-                ++cpuParticleBatches;
-                ++nativePrimitives;
-                liveCpuParticles += frameBatch.Primitive->LiveInstanceCount;
-                allocatedInstanceCapacity += frameBatch.Primitive->GetAllocatedInstanceCapacity();
-                submittedBytes += frameBatch.Primitive->SubmittedBytes;
+                for (const auto* primitive : {frameBatch.Primitive.Get(), frameBatch.GpuSpritePrimitive.Get()})
+                {
+                    if (!primitive) continue;
+                    ++cpuParticleBatches;
+                    ++nativePrimitives;
+                    liveCpuParticles += primitive->LiveInstanceCount;
+                    allocatedInstanceCapacity += primitive->GetAllocatedInstanceCapacity();
+                    submittedBytes += primitive->SubmittedBytes;
+                }
             });
         }
         nativePrimitives += instance->Ribbons.Num();

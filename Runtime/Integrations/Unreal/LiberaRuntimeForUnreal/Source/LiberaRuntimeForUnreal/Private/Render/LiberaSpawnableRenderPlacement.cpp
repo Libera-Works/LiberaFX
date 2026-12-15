@@ -60,6 +60,7 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
             LiberaCpuParticleRendering::ForEach(instance->CpuDraws[index], [&](const LiberaCpuParticleRendering::FBatch& batch)
             {
                 if (batch.Primitive) add(kind, system.Id, *batch.Primitive);
+                if (batch.GpuSpritePrimitive) add(kind, system.Id, *batch.GpuSpritePrimitive);
                 if (batch.MetaballPrimitive) add(kind, system.Id, *batch.MetaballPrimitive);
             });
         }

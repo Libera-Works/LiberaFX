@@ -27,6 +27,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "Gpu/LiberaGpuCpuSprites.h"
 #include "LiberaGpuMetaballSurface.h"
 #include "liberafx/gpu/LbFluid2D.h"
 #include "Camera/CameraComponent.h"
@@ -111,6 +112,10 @@ struct FBatch
     TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
     // #171 CPU Decal Renderer: one engine decal per particle (LiberaSpawnableRenderCpuDecals.cpp).
     TUniquePtr<FLiberaDecalPool> Decals;
+    // #151 fix 2b: a CPU sprite drawn through the GPU sprite chain writes this compute primitive (capacity instances;
+    // the CPU path's Primitive is hidden meanwhile, and the other way round).
+    TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
+    int32 GpuSpriteCapacity = 0;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -323,6 +328,10 @@ struct FCpuParticleDraw
     FLiberaDrawPlacement Placement;
     // Compiled Render Graph (mandatory for every CPU renderer).
     std::shared_ptr<const liberafx::RenderGraphProgram> RenderGraph;
+    // #151 fix 2b: a CPU sprite whose Render Graph the compiler lowered to a GPU program (draw.gpuRenderGraph) draws
+    // through the GPU sprite chain (Libera.CpuSprites.Gpu 0 forces the CPU path); null when it did not lower.
+    TOptional<liberafx::draw::CpuSpriteGpuProgram> GpuProgram;
+    TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> GpuSprites;
     // A CPU Model Renderer draws ModelDraw's mesh and materials at each particle; its Render Graph
     // output offsets of position, xAxis, yAxis, zAxis, scale and color.
     bool bModel = false;
@@ -616,6 +625,8 @@ struct FLiberaSpawnableRenderState::FImpl
     bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuSprite(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    bool UpdateCpuSpriteOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
+        int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
     // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
     // The camera that draws this effect: location, rotation and its host projection (#124, Unreal units).
     // #128: the camera of a scope's Render View (LiberaReadRenderCamera).

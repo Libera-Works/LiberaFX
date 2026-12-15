@@ -17,6 +17,10 @@ StructuredBuffer<float4> LiberaInstances;
 // Sprites: four float4 per instance, custom data channels 4-19. Ignored when LiberaExtraVectors is 0.
 StructuredBuffer<float4> LiberaExtra;
 uint LiberaExtraVectors;
+// #151 fix 2b: a CPU sprite's particle index (channel 20: the procedural material's row in its particle values
+// texture) is the slot the instance draws. Ignored when LiberaSlotVector is 0.
+StructuredBuffer<uint> LiberaDrawnSlots;
+uint LiberaSlotVector;
 // #144 stage 5: the instance origin O (double-float); the rows are relative to it.
 float3 LiberaOriginHigh;
 float3 LiberaOriginLow;
@@ -60,6 +64,10 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
         for (uint Vector = 0u; Vector < LiberaExtraVectors && (Vector + 2u) * 4u <= LiberaCustomDataCount; ++Vector)
         {
             WriteInstanceCustomData(PayloadOffsets, Vector + 1u, LiberaExtra[LocalInstanceId * LiberaExtraVectors + Vector]);
+        }
+        if (LiberaSlotVector != 0u && 24u <= LiberaCustomDataCount)
+        {
+            WriteInstanceCustomData(PayloadOffsets, 5u, float4(float(LiberaDrawnSlots[LocalInstanceId]), 0.0f, 0.0f, 0.0f));
         }
     }
 }

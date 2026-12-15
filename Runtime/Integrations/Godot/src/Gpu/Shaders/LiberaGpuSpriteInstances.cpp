@@ -9,7 +9,10 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 // gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
 // a built-in unit quad (corners at +-0.5 in model x/y, normal +z) with the sprite's material, so
 // M = [right * size.x, up * size.y, normalize(cross(right, up)), position]. A composition draws each
-// part as its own instance (Parts instances per particle slot), placed and sized by its timeline.
+// part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
+// a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
+// MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
+// part 1, ...) and channel 19 is the CPU instance random, packed as float bits in seedAlive.z (LbCpuSpriteGpu.h).
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
@@ -285,15 +288,15 @@ float LiberaMathTan(float x)
 {
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
-    vec2 reduced = LiberaMathReduce(x);
+)LFX"
+R"LFX(    vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
-)LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -545,13 +548,13 @@ void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out vec4 curren
     current = vec4(f.yzw, g.x);
     uint following = low + 1u < count ? low + 1u : (loop ? 0u : low);
     vec4 nf = LiberaSpriteRead(uint(h.z) + following * 2u);
-    vec4 ng = LiberaSpriteRead(uint(h.z) + following * 2u + 1u);
+)LFX"
+R"LFX(    vec4 ng = LiberaSpriteRead(uint(h.z) + following * 2u + 1u);
     next = vec4(nf.yzw, ng.x);
     float start = low > 0u ? LiberaSpriteRead(uint(h.z) + (low - 1u) * 2u).x : 0.0;
     float fraction = f.x > start ? saturate((ticks - start) / (f.x - start)) : 0.0;
     blend = frameBlend && following != low ? fraction : 0.0;
-)LFX"
-R"LFX(    framePosition = float(low) + fraction;
+    framePosition = float(low) + fraction;
     frameCount = float(count);
     phase = h.y > 0.0 ? saturate(ticks / h.y) : 0.0;
 }
@@ -604,8 +607,10 @@ void InstancesMain(uvec3 id)
     uint parts = max(info.x, 1u);
     uint i = id.x;
     if (i >= pc.Capacity * parts) return;
-    uint rank = i / parts;
-    uint part = i - rank * parts;
+    uvec4 more = pc.MoreSlots;
+    bool cpuSprite = more.z != 0u;
+    uint rank = cpuSprite ? i % pc.Capacity : i / parts;
+    uint part = cpuSprite ? i / pc.Capacity : i - rank * parts;
     // #168: with a Sort Mode the rank-th entry of the sorted table names the slot drawn (dead slots sort last).
     uint slot = info.w != 0u ? _Order[rank].y : rank;
     _DrawnSlots[i]=slot;
@@ -618,7 +623,6 @@ void InstancesMain(uvec3 id)
     }
     uint row = slot * pc.OutputStride;
     uvec4 slots = pc.Slots;
-    uvec4 more = pc.MoreSlots;
     vec3 position = LiberaGpuSpriteOutput3(row, slots.x);
     vec3 right = LiberaGpuSpriteOutput3(row, slots.y);
     vec3 up = LiberaGpuSpriteOutput3(row, slots.z);
@@ -647,16 +651,18 @@ void InstancesMain(uvec3 id)
     float sn = LiberaMathSin(angle);
     vec3 sx = right * size.x;
     vec3 sy = up * size.y;
-    vec3 c0 = sx * (cs * partScale.x) + sy * (sn * partScale.x);
-    vec3 c1 = sx * (-sn * partScale.y) + sy * (cs * partScale.y);
+    // Turn the unit axes, then size them: a rigid rectangle (scaling first would shear a non-square sprite).
+    vec3 c0 = (right * cs + up * sn) * (size.x * partScale.x);
+    vec3 c1 = (up * cs - right * sn) * (size.y * partScale.y);
     vec3 c2 = normalize(cross(right, up));
     vec3 center = position + sx * offset.x + sy * offset.y;
     vec4 r0 = LiberaInstanceRow(0u, center, c0, c1, c2);
     vec4 r1 = LiberaInstanceRow(1u, center, c0, c1, c2);
     vec4 r2 = LiberaInstanceRow(2u, center, c0, c1, c2);
     vec4 times = vec4(blend, framePosition, frameCount, phase);
-    // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle).
-    vec4 ages = vec4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, LiberaParticleRandom(p.seedAlive.x));
+    // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle); a CPU
+    // sprite's own instance random with the CPU flag.
+    vec4 ages = vec4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? asfloat(p.seedAlive.z) : LiberaParticleRandom(p.seedAlive.x));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

@@ -220,7 +220,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             auto hasPrimitive = false;
             LiberaCpuParticleRendering::ForEach(batch, [&hasPrimitive](const LiberaCpuParticleRendering::FBatch& part)
             {
-                hasPrimitive |= part.Primitive.IsValid() || part.MetaballPrimitive.IsValid();
+                hasPrimitive |= part.Primitive.IsValid() || part.GpuSpritePrimitive.IsValid() || part.MetaballPrimitive.IsValid();
             });
             // #171 decals are engine components, not primitives the renderer stamps: always build them.
             if (!ShouldBuildDraw(*instance, system.Id, system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,

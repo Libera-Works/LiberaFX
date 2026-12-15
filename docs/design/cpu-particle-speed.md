@@ -258,6 +258,61 @@ object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core
   rejects.
 - Shipped samples (2026-12-16): 91 of 91 CPU sprites lower fully; no fallback reason occurs.
 
+#### Shared sprite-instances kernel (all engines)
+
+Two places where the GPU sprite kernel (`GpuSpriteInstances.lsl`) and the CPU path differed, settled 2026-12-16:
+
+- **Rotated parts of non-square sprites.** The kernel scaled the axes by size before turning them, which sheared a
+  part whose width and height differ. It now turns the unit axes, then sizes them (a rigid rectangle), the CPU rule.
+  This changes GPU sprites in every engine, only for turned composition parts of non-square sprites.
+- **CPU flag** (`MoreSlots.z`): with it the kernel lays instances out part-major (every particle's part 0, then part
+  1, ...) like the CPU path, and channel 19 is the CPU instance random (`cpuSpriteRandom01(id)`, the same in every
+  engine), packed as float bits in `seedAlive.z`. GPU sprites leave the flag off and keep `LiberaParticleRandom(seed)`.
+
+Core packs the particles (`liberafx/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticles`, 20 words each, and the
+`cpuInputs` CustomData words), so each engine only uploads and runs its chain.
+
+#### Unreal
+
+`FLiberaGpuCpuSprites` (LiberaGpuRuntime) turns the draw's `gpuRenderGraph` into a sprite flow step and, in the GPU
+Scene update, runs the GPU sprite chain on the uploaded particles: `AddLiberaGpuRenderGraphPass`,
+`AddLiberaGpuParticleSort`, `AddLiberaGpuSpriteInstancesBuild` (CPU flag) and the scene writer, into a compute-written
+instanced primitive (capacity grows by powers of two; the rest are hidden). `UpdateCpuSprite` takes this path when
+the draw has `gpuRenderGraph`; `Libera.CpuSprites.Gpu 0` forces the CPU path. The view, draw context, projection and
+quality tier are the ones the CPU evaluator gets.
+
+Procedural Material sprites (the default look, and the benchmark fountain's) take the path too: the engine still
+reads the material values and uploads the particle values texture as on the CPU path; channel 19 is the material's
+`standard[3]` (packed instead of `cpuSpriteRandom01`), and channel 20, the row in that texture, is the particle index,
+which the scene writer takes from the kernel's drawn slots (the uploaded slot is the CPU index). The primitive has 24
+custom floats (channels 0-20 and three spare).
+
+Still on the CPU path (follow-ups): sprites under a Render Texture target (`SubmitCpuSpriteTarget`). Model, decal,
+metaball and ribbon CPU renderers stay on the CPU path.
+
+Parity (`Libera.GPU.CpuSprites.Parity`, `-LiberaCpuSpriteParityPackage=<engine-fountain-sim-1k.lfxp>`): the
+fountain after 90 frames, through the CPU path (`RenderGraphEvaluator` in double, the draw order, host conversion,
+`LiberaCpuSpriteInstances::Build`) and through `FLiberaGpuCpuSprites` read back. Rows, colour and channels 4-19 agree
+within 5.6e-8 relative (500 instances), also with the procedural random and the particle index; with non-square sprites and a two-part composition that offsets, scales and
+turns its parts, 7.3e-8 (1000 instances, part-major). The normal column is compared by direction: the quad is flat,
+and the GPU writes the unit normal through the basis (length unitsPerMetre) where the CPU writes a unit host normal.
+
+Before/after (2026-12-16, UE 5.9, the Fountain template fixture: ~15.8k live particles, Procedural Material sprite;
+`Libera.CpuSprites.Gpu 0` = before, `1` = after; 3 repeats of 600 frames for DrawTiming, one Insights trace of 300
+frames each):
+
+| Measure (ms per frame) | CPU path | GPU path |
+| --- | --- | --- |
+| DrawTiming, frame with the view | 7.39 / 8.22 / 8.30 | 3.29 / 3.65 / 3.80 |
+| DrawTiming, the view's extra cost | 6.37 / 6.58 / 6.79 | 2.71 / 2.51 / 2.69 |
+| DrawTiming, process CPU with the view | 16.1 / 18.2 / 18.6 | 5.9 / 6.4 / 5.9 |
+| `Libera_SpawnableAdvance` per call (720 calls; frames without a draw included) | 3.06 | 1.34 |
+| CPU sprite draw on the game thread, per draw (459 draws) | 3.53 (read 0.65, evaluate 1.29, convert 0.79, build 0.46, `UpdateMatrices` 0.34) | 1.02 (read 0.71, material values 0.15, pack 0.13) |
+| Render thread: recording the chain (`LiberaGpu.CpuSprites`) | - | 0.04 |
+
+The particle values texture (procedural materials: copy and upload, `Libera_CpuSprite_MaterialValues`) still costs
+0.15 ms per frame on the game thread; its material read is part of `Read`. Not worth a step of its own now.
+
 ### Rerun
 
 ```powershell

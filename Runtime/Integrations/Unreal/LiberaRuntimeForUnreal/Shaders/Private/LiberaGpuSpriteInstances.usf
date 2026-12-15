@@ -4,7 +4,10 @@
 // gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
 // a built-in unit quad (corners at +-0.5 in model x/y, normal +z) with the sprite's material, so
 // M = [right * size.x, up * size.y, normalize(cross(right, up)), position]. A composition draws each
-// part as its own instance (Parts instances per particle slot), placed and sized by its timeline.
+// part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
+// a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
+// MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
+// part 1, ...) and channel 19 is the CPU instance random, packed as float bits in seedAlive.z (LbCpuSpriteGpu.h).
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
@@ -543,8 +546,10 @@ void InstancesMain(uint3 id)
     uint parts = max(info.x, 1u);
     uint i = id.x;
     if (i >= LiberaGpuSpriteCapacity * parts) return;
-    uint rank = i / parts;
-    uint part = i - rank * parts;
+    uint4 more = LiberaGpuSpriteMoreSlots;
+    bool cpuSprite = more.z != 0u;
+    uint rank = cpuSprite ? i % LiberaGpuSpriteCapacity : i / parts;
+    uint part = cpuSprite ? i / LiberaGpuSpriteCapacity : i - rank * parts;
     // #168: with a Sort Mode the rank-th entry of the sorted table names the slot drawn (dead slots sort last).
     uint slot = info.w != 0u ? LiberaGpuSpriteOrder[rank].y : rank;
     LiberaGpuSpriteDrawnSlots[i]=slot;
@@ -557,7 +562,6 @@ void InstancesMain(uint3 id)
     }
     uint row = slot * LiberaGpuSpriteOutputStride;
     uint4 slots = LiberaGpuSpriteSlots;
-    uint4 more = LiberaGpuSpriteMoreSlots;
     float3 position = LiberaGpuSpriteOutput3(row, slots.x);
     float3 right = LiberaGpuSpriteOutput3(row, slots.y);
     float3 up = LiberaGpuSpriteOutput3(row, slots.z);
@@ -586,16 +590,18 @@ void InstancesMain(uint3 id)
     float sn = LiberaMathSin(angle);
     float3 sx = right * size.x;
     float3 sy = up * size.y;
-    float3 c0 = sx * (cs * partScale.x) + sy * (sn * partScale.x);
-    float3 c1 = sx * (-sn * partScale.y) + sy * (cs * partScale.y);
+    // Turn the unit axes, then size them: a rigid rectangle (scaling first would shear a non-square sprite).
+    float3 c0 = (right * cs + up * sn) * (size.x * partScale.x);
+    float3 c1 = (up * cs - right * sn) * (size.y * partScale.y);
     float3 c2 = normalize(cross(right, up));
     float3 center = position + sx * offset.x + sy * offset.y;
     float4 r0 = LiberaInstanceRow(0u, center, c0, c1, c2);
     float4 r1 = LiberaInstanceRow(1u, center, c0, c1, c2);
     float4 r2 = LiberaInstanceRow(2u, center, c0, c1, c2);
     float4 times = float4(blend, framePosition, frameCount, phase);
-    // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle).
-    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, LiberaParticleRandom(p.seedAlive.x));
+    // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle); a CPU
+    // sprite's own instance random with the CPU flag.
+    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? asfloat(p.seedAlive.z) : LiberaParticleRandom(p.seedAlive.x));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

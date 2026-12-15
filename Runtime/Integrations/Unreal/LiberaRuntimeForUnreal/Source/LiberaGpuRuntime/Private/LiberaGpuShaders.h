@@ -385,6 +385,26 @@ FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& 
 FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
     int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride = nullptr);
 
+struct FGPUSceneWriteDelegateParams;
+
+/// A GPU Sprite Renderer's instances (rows and colour) and system channels 4-19 from one Render Graph evaluation:
+/// LiberaGpuSpriteInstances.usf over every particle slot and composition part, in the step's draw order (#168: order
+/// is the sorted table when sorted). timeline: the step's sprite timeline (null: none). cpuSprite (#151 fix 2b): a CPU
+/// sprite's particles (part-major instances, the CPU instance random). Returns the channels buffer.
+FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef timeline, const FLiberaGpuFlowStep& step,
+    FRDGBufferSRVRef particles, FRDGBufferRef outputs, int32 count, int32 parts, const FVector4f rows[6], FRDGBufferRef instances,
+    FRDGBufferSRVRef order, bool sorted, bool cpuSprite = false, FRDGBufferRef* drawnSlots = nullptr);
+
+/// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
+/// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).
+void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVector4f rows[6]);
+
+/// LiberaGpuModelSceneWriter.usf: instanceCount instances (all-zero rows hide one) and, with extra, the sprite
+/// channels 4-19 into the primitive's GPU Scene instances; the rows are relative to hostOrigin. drawnSlots (#151, CPU
+/// sprites): each instance's particle index as channel 20 (custom vector 5), for procedural materials.
+void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
+    FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots = nullptr);
+
 /// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();
 

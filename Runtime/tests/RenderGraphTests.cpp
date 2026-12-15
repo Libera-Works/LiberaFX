@@ -1,3 +1,4 @@
+#include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/gpu/LbGpuPayload.h"
@@ -337,6 +338,48 @@ void verifyCpuSpriteGpuProgram(const std::filesystem::path& folder)
     require(sprites > 0, "CpuSpriteRenderGraph has a CPU sprite.");
 }
 
+// #151 fix 2b: the GPU particle words and CustomData inputs carry the values the CPU evaluator reads.
+void verifyCpuSpriteGpuPacking()
+{
+    using Source = draw::CpuSpriteGpuInput::Source;
+    auto program = draw::CpuSpriteGpuProgram{};
+    program.customStride = 8;
+    program.inputs = {{Source::Seed, 0, 0, 1}, {Source::Id, 0, 1, 1}, {Source::NormalizedAge, 0, 2, 1},
+        {Source::Orientation, 0, 3, 4}, {Source::Custom, 1, 7, 1}};
+    auto particles = std::vector<RenderParticle>(2);
+    particles[0].position[0] = 1.5;
+    particles[0].velocity[2] = -2;
+    particles[0].size[0] = 3;
+    particles[0].size[1] = 4;
+    particles[0].age = 1;
+    particles[0].life = 4;
+    particles[0].id = 77;
+    particles[0].rotation = 0.25;
+    particles[0].orientation[0] = 2; // not unit: normalized
+    particles[0].orientation[3] = 0;
+    particles[1].age = 3; // life 0: normalized age 0; zero orientation reads identity
+    particles[1].orientation[3] = 0;
+    particles[1].id = 5;
+    const double custom[]{10, 11, 20, 21};
+    auto words = std::vector<std::uint32_t>(2 * kLbCpuSpriteGpuParticleWords);
+    auto floats = std::vector<float>(2 * program.customStride, -1.0f);
+    require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::Ok,
+        "CPU sprite GPU packing failed.");
+    const auto word = [&](std::size_t index) { auto value = 0.0f; std::memcpy(&value, &words[index], 4); return value; };
+    require(word(0) == 1.5f && word(6) == -2.0f && word(3) == 1.0f && word(7) == 4.0f && word(12) == 3.0f && word(13) == 4.0f &&
+        word(14) == 0.25f && words[17] == 1 && word(18) == cpuSpriteRandom01(77), "GPU particle words hold the CPU particle.");
+    require(floats[0] == static_cast<float>(renderParticleSeed(77)) && floats[1] == 77.0f && floats[2] == 0.25f &&
+        floats[3] == 1.0f && floats[6] == 0.0f && floats[7] == 11.0f, "CustomData inputs hold the CPU values.");
+    require(floats[8 + 2] == 0.0f && floats[8 + 6] == 1.0f && floats[8 + 7] == 21.0f, "Life 0 and zero orientation read as on the CPU.");
+    const float randoms[]{0.25f, 0.75f};
+    require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data(), randoms) ==
+        Result::Ok && word(18) == 0.25f && word(kLbCpuSpriteGpuParticleWords + 18) == 0.75f,
+        "A procedural sprite's material random replaces the CPU instance random.");
+    program.inputs.push_back({Source::Custom, 2, 4, 1});
+    require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) ==
+        Result::InvalidArgument, "A custom slot past the evaluator's is rejected.");
+}
+
 // #109: size = Scalability(0.5, 1, 2, 4, 8). Without a snapshot (or when the tier is not Known) the graph reads High.
 void verifyScalability(const std::filesystem::path& folder)
 {
@@ -542,6 +585,7 @@ auto main(int argc, char** argv) -> int
         verifyOrientation(folder);
         verifyCpuRenderAttributes(folder);
         verifyCpuSpriteGpuProgram(folder);
+        verifyCpuSpriteGpuPacking();
         verifyRibbonNormal(folder);
         verifyRibbonFacing(folder);
         verifyScalability(folder);

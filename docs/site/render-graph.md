@@ -333,6 +333,21 @@ Differences from the CPU Render Graph:
 Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Camera Wrap, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector2, Compose Vector3, Compose Vector4, Cos, CrossVector3, Decompose Transform, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Facing, FAtan2, FCos, FExp, FLog, Floor, FPow, Fraction, FSin, FTan, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, Orient Axes, PI, Pow, Power of Two, Quality Tier, Quaternion, Quaternion To Matrix, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Ribbon Facing, Roll Axes, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, To Matrix 3x3, To Matrix 3x4, To Matrix 4x4, Transform Between Points, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
 <!-- node-availability:gpuRender:end -->
 
+## CPU sprites on the GPU {#cpu-sprites-on-the-gpu}
+
+A **CPU Sprite Renderer** whose graph uses only nodes that can run on the GPU is drawn
+through the engine's GPU sprite path: the editor also compiles its Render Graph to a GPU
+program, and each frame the engine uploads the live CPU particles and runs that program,
+the draw order and the sprite instances on the GPU. The rules stay the CPU's: **ID**,
+**Seed**, **Normalized Age**, **Orientation** and **Render Particle Custom** read the CPU
+values, **Time** reads 0, curves are evaluated exactly from their keys, and a composition's
+parts are drawn part by part. Only the precision changes: the CPU evaluates in double,
+the GPU in float, so positions and colours can differ in the last float digit.
+
+A sprite stays on the CPU path when its graph uses **Render Particle Tangent** (the
+compile reports why) or when it sits under a Render Texture target. Available in Unreal now; Godot and Unity follow. Model, Decal,
+Metaball and Ribbon renderers of CPU particles are evaluated on the CPU.
+
 ## Camera Matrix in simulation graphs
 
 **Current Camera** outputs **Camera Matrix**, **Valid**, **Projection** and

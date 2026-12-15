@@ -48,6 +48,7 @@ float FLiberaSpawnableRenderState::FImpl::LastRenderTime(const LiberaCpuParticle
     LiberaCpuParticleRendering::ForEach(batch, [&last](const LiberaCpuParticleRendering::FBatch& part)
     {
         if (part.Primitive) last = FMath::Max(last, part.Primitive->GetLastDrawnTime());
+        if (part.GpuSpritePrimitive) last = FMath::Max(last, part.GpuSpritePrimitive->GetLastDrawnTime());
         if (part.MetaballPrimitive) last = FMath::Max(last, part.MetaballPrimitive->GetLastDrawnTime());
     });
     return last;
