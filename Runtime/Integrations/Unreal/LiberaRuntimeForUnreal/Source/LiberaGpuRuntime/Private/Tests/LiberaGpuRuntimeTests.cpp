@@ -847,7 +847,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     };
     readParticle();
     TestTrue(TEXT("Actual starter Spawn+Update dispatched to GPU"), copied);
-    TestEqual(TEXT("Canonical Size stays 0.1; visibility is not a synthetic large particle"), first.SizeRotation.X, 0.1f);
+    TestEqual(TEXT("Canonical Size stays 0.2 (the full width, #240); visibility is not a synthetic large particle"), first.SizeRotation.X, 0.2f);
     TestTrue(TEXT("Canonical gravity/position/age execute on GPU"),
         FMath::IsNearlyEqual(first.VelocityLifetime.Y, 1.038f, 0.0001f) &&
         FMath::IsNearlyEqual(first.PositionAge.Y, 0.2076f, 0.0001f) &&

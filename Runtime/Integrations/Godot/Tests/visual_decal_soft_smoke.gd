@@ -174,13 +174,13 @@ func run() -> void:
 	var background := sort_row.get_pixelv(Vector2i(camera.unproject_position(Vector3(0, 20, 0))))
 	var widths := {"CPU": 0, "GPU": 0}
 	for x in [-7.0, -5.0, -3.0, -1.0, 1.0, 3.0, 5.0, 7.0]:
-		var side: String = "CPU" if x < 0.0 else "GPU"
+		var kind: String = "CPU" if x < 0.0 else "GPU"
 		var width := run_width(sort_row, Vector2i(camera.unproject_position(Vector3(x, 20, 0))), background)
-		print("OBS: sprite size %s %.0f: %d px (1.5 m is %.1f px)" % [side, x, width, expected])
+		print("OBS: sprite size %s %.0f: %d px (1.5 m is %.1f px)" % [kind, x, width, expected])
 		if not check(absf(width - expected) <= maxf(3.0, expected * 0.1),
-				"%s sprite at %.0f: Size 1.5 draws 1.5 m wide (%d px, expected %.1f)" % [side, x, width, expected]):
+				"%s sprite at %.0f: Size 1.5 draws 1.5 m wide (%d px, expected %.1f)" % [kind, x, width, expected]):
 			return
-		widths[side] = maxi(widths[side], width)
+		widths[kind] = maxi(widths[kind], width)
 	if not check(absi(widths["CPU"] - widths["GPU"]) <= 2,
 			"CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)" % [widths["CPU"], widths["GPU"]]):
 		return
