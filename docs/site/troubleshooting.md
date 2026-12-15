@@ -84,6 +84,22 @@ Browsing capabilities differ by engine. An empty engine catalog does not imply
 the document has no local resources. Follow [your engine's steps](production-workflow.md)
 rather than copying another engine's binding names.
 
+## Godot exits with an access violation on the first command-line import {#godot-first-import}
+
+On a project whose `.godot` folder does not exist yet (a fresh checkout, a CI build), the first
+`godot --headless --import` (or `--editor --quit`) can end with exit code `-1073741819` (`0xC0000005`, access
+violation) instead of 0. This is a Godot 4.8 bug, not LIBERA FX: any GDExtension that registers a class, loaded
+for the first time during that run, makes Godot crash while it quits. The import itself has finished, and the
+`.godot` folder is complete. Opening the project in the editor is not affected.
+
+* Run the import again: the second run exits with 0.
+* Or, before the first import, create `.godot/extension_list.cfg` with this one line, so Godot loads the extension
+  at startup:
+
+  ```
+  res://addons/liberafx/liberafx.gdextension
+  ```
+
 ## An effect looks one frame behind when the camera turns back to it
 
 Renderer cards that no camera drew for 2 frames are skipped (the simulation keeps running), and the first frame back
