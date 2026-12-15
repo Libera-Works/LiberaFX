@@ -213,20 +213,20 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
     ctest `liberafx_package_library_tests` (expansion, key and payload corruption on the sprite fixture). Engines run
     the existing sprite tests on fixtures that now carry the library block (`shared-libraries` in test-features.json).
   - Docs: `sprite-animation.md` EN/JA "Share an animation between effects", MCP guide, operator skill.
-- [ ] Stage 2, #215: `.lfxpoints`, External Points From = Library, hard path + resident cache, soft path and
-  `.lfxlib` in three engines, docs, tests. Progress (2026-12-15):
-  - Done (committed 1579d754, 19ab658d, 87822fdd): `PointSetLibrary` store + validation, lowering of a library card
-    into copies of the library's upstream nodes, Point Set table kind 13 (content key) + package library entry kind 2
-    (soft flag 1 = key only), Core registry (`LbPackageLibraries`, public `liberafx/LbLibraries.h`, C ABI
-    `libera_library_read_info/register/unregister`, `LiberaPackageInfo.softLibraryCount/missingLibraryCount`),
-    `.lfxlib` export beside the package, `library:points:<id>` dependency edges, editor Save as library / Use library /
-    Make local, MCP `libera_library_assets kind=points`, .NET tests (`--shared-libraries`, `--dependency-graph`).
-  - Engine glue written, not yet built: Unreal `ULiberaLibraryAsset` + `.lfxlib` factory (fills Soft Libraries by
-    the `LiberaLibraryId` tag) + component async load; Godot `LiberaLibraryResource` + ResourceFormatLoader,
-    `play_package` returns NOT_READY; Unity `LiberaFxLibraryAsset` + importer + `LazyLoadReference` Soft Libraries,
-    Play returns NotReady. Point Set GPU tests in all three engines run the hard and soft library fixtures.
+- [x] Stage 2, #215: `.lfxpoints`, External Points From = Library, hard path + resident cache, soft path and
+  `.lfxlib` in three engines, docs, tests.
+  - `PointSetLibrary` store + validation; a library card is lowered into copies of the library's upstream nodes;
+    Point Set table kind 13 (content key) + package library entry kind 2 (soft flag 1 = key only); Core registry
+    (`LbPackageLibraries`, public `liberafx/LbLibraries.h`, C ABI `libera_library_read_info/register/unregister`,
+    `LiberaPackageInfo.softLibraryCount/missingLibraryCount`); `.lfxlib` export beside the package;
+    `library:points:<id>` dependency edges; editor Save as library / Use library / Make local; MCP
+    `libera_library_assets kind=points`.
+  - Engines: Unreal `ULiberaLibraryAsset` + `.lfxlib` factory (fills Soft Libraries by the `LiberaLibraryId` tag)
+    + async load on Play; Godot `LiberaLibraryResource` + ResourceFormatLoader (`play_package` returns NOT_READY);
+    Unity `LiberaFxLibraryAsset` + importer + `LazyLoadReference` Soft Libraries (Play returns NotReady). The
+    Point Set GPU tests of all three run the soft fixture (NOT_READY, then the library, then the Sphere) and the
+    hard one; results equal the effect's own set.
   - Deviations from the plan above: the editor's "Open library" became **Make local** (copy the library's graph
     into the effect) next to Save as library; soft registration is process-wide (`libera_library_register`), not per
-    world; an effect waits because host creation returns NOT_READY while a soft library is missing.
-  - Left: engine builds + runs, ctest extension, docs EN/JA (Point Sets page, MCP guide, operator skill),
-    Select-Tests check/.NET/engines.
+    world; an effect waits because host creation returns NOT_READY while a soft library is missing. Content is
+    addressed by key, so a playing effect that carries the same library hard also serves soft readers.
