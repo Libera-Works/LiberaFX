@@ -76,6 +76,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -106,6 +108,7 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
 
 bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
@@ -274,6 +277,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -304,6 +309,7 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
 
 bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
@@ -472,6 +478,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -502,6 +510,7 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
 
 bool LiberaPointSetParticleLive(LiberaPointSetParticle p)

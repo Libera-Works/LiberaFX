@@ -30,6 +30,8 @@ struct TopologyVaryings
     float2 uv : TEXCOORD1;
     nointerpolation uint valid : TEXCOORD2;
 };
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
 // across the strip. The functions read nothing: the including shader loads the points (from
@@ -157,6 +159,7 @@ float3 LiberaTopologyStripReference(float3 normalA, float3 normalB, float t, flo
     float3 normal = lerp(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
+#endif
 
 
 float3 LiberaTopologyDrawPosition(uint pointIndex)

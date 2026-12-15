@@ -54,6 +54,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -296,10 +298,10 @@ float LiberaMathAtanUnit(float t)
     return base + (u + (u * z) * (-3.333262388e-01 + z * (1.994038206e-01 + z * -1.284247724e-01)));
 }
 
-// ---- Shared by both ------------------------------------------------------------------------------------------
-
 )LFX"
-R"LFX(float LiberaMathPowWith(float x, float y, bool fast)
+R"LFX(// ---- Shared by both ------------------------------------------------------------------------------------------
+
+float LiberaMathPowWith(float x, float y, bool fast)
 {
     if (y == 0.0 || x == 1.0) return 1.0;
     if (x != x || y != y) return LiberaMathNaN();
@@ -360,6 +362,7 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
 // Fluid 2D surface shading. Inputs are what the Render passes of the Fluid2D module wrote:
 // dye = RenderDye / RenderColor (premultiplied), field = RenderFields (xy velocity, z density

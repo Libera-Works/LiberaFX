@@ -70,6 +70,8 @@ float4 LiberaGpuTopologyNeighbors;
 uint LiberaAtomicAdd_LiberaGpuTopologyCounters(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuTopologyCounters[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuTopologyCounters(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuTopologyCounters[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuTopologyCounters(uint index, uint value) { uint original; InterlockedOr(LiberaGpuTopologyCounters[index], value, original); return original; }
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -102,6 +104,7 @@ float LiberaRibbonU(uint mode, float4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.

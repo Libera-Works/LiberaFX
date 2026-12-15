@@ -126,6 +126,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -158,6 +160,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -284,10 +287,10 @@ float LiberaTopologyEmitted(float emitted, float step)
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
 {
     float maxLength = pc.Center.w;
-    uint points = pc.TrailPoints;
-    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
 )LFX"
-R"LFX(    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+R"LFX(    uint points = pc.TrailPoints;
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
     float total = 0.0;
     vec3 previous = _History[LiberaTopologyHistoryIndex(slot, meta, 0u)].xyz;
     for (uint j = 1u; j < chain; ++j)
@@ -602,11 +605,11 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+)LFX"
+R"LFX(        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
-)LFX"
-R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
+        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot) break;
@@ -963,6 +966,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -995,6 +1000,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -1121,10 +1127,10 @@ float LiberaTopologyEmitted(float emitted, float step)
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
 {
     float maxLength = pc.Center.w;
-    uint points = pc.TrailPoints;
-    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
 )LFX"
-R"LFX(    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+R"LFX(    uint points = pc.TrailPoints;
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
     float total = 0.0;
     vec3 previous = _History[LiberaTopologyHistoryIndex(slot, meta, 0u)].xyz;
     for (uint j = 1u; j < chain; ++j)
@@ -1439,11 +1445,11 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+)LFX"
+R"LFX(        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
-)LFX"
-R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
+        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot) break;
@@ -1800,6 +1806,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -1832,6 +1840,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -1958,10 +1967,10 @@ float LiberaTopologyEmitted(float emitted, float step)
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
 {
     float maxLength = pc.Center.w;
-    uint points = pc.TrailPoints;
-    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
 )LFX"
-R"LFX(    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+R"LFX(    uint points = pc.TrailPoints;
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
     float total = 0.0;
     vec3 previous = _History[LiberaTopologyHistoryIndex(slot, meta, 0u)].xyz;
     for (uint j = 1u; j < chain; ++j)
@@ -2276,11 +2285,11 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+)LFX"
+R"LFX(        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
-)LFX"
-R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
+        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot) break;
@@ -2637,6 +2646,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -2669,6 +2680,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -2795,10 +2807,10 @@ float LiberaTopologyEmitted(float emitted, float step)
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
 {
     float maxLength = pc.Center.w;
-    uint points = pc.TrailPoints;
-    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
 )LFX"
-R"LFX(    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+R"LFX(    uint points = pc.TrailPoints;
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
     float total = 0.0;
     vec3 previous = _History[LiberaTopologyHistoryIndex(slot, meta, 0u)].xyz;
     for (uint j = 1u; j < chain; ++j)
@@ -3113,11 +3125,11 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+)LFX"
+R"LFX(        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
-)LFX"
-R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
+        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot) break;
@@ -3474,6 +3486,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -3506,6 +3520,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -3632,10 +3647,10 @@ float LiberaTopologyEmitted(float emitted, float step)
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
 {
     float maxLength = pc.Center.w;
-    uint points = pc.TrailPoints;
-    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
 )LFX"
-R"LFX(    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+R"LFX(    uint points = pc.TrailPoints;
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
     float total = 0.0;
     vec3 previous = _History[LiberaTopologyHistoryIndex(slot, meta, 0u)].xyz;
     for (uint j = 1u; j < chain; ++j)
@@ -3950,11 +3965,11 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+)LFX"
+R"LFX(        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
-)LFX"
-R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
+        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot) break;
@@ -4311,6 +4326,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPURIBBONUV
+#define LIBERA_IMPORT_GPURIBBONUV
 // The U of a ribbon strip (#89): the GPU twin of liberafx::ribbon::ribbonU in
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -4343,6 +4360,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (!(body > 0.0)) return uv.z;
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
+#endif
 
 
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
@@ -4469,10 +4487,10 @@ float LiberaTopologyEmitted(float emitted, float step)
 uvec4 LiberaTopologyCutToLength(uint slot, uvec4 meta, LiberaTopologyParticle p)
 {
     float maxLength = pc.Center.w;
-    uint points = pc.TrailPoints;
-    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
 )LFX"
-R"LFX(    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+R"LFX(    uint points = pc.TrailPoints;
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
     float total = 0.0;
     vec3 previous = _History[LiberaTopologyHistoryIndex(slot, meta, 0u)].xyz;
     for (uint j = 1u; j < chain; ++j)
@@ -4787,11 +4805,11 @@ void BuildMain(uvec3 id)
     else
     {
         // A chain starts where the previous live slot does not link to this one.
-        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
+)LFX"
+R"LFX(        if (!LiberaTopologyAlive(slot) || LiberaTopologyLinked(LiberaTopologyPreviousAlive(slot), slot)) return;
         uint current = slot;
         count = 1u;
-)LFX"
-R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
+        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         {
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot) break;

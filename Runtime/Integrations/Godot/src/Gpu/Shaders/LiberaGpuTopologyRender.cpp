@@ -5,6 +5,8 @@ const char* const kLbGpuTopologyRenderEvaluate =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
+#define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
@@ -22,6 +24,7 @@ struct LiberaParticle
     vec4 sizeRotation;
     uvec4 seedAlive;
 };
+#endif
 // A GPU ribbon's Render Graph (#128): the GPU twin of LbRibbonAdapter::evaluateRenderGraph and the strip frame of
 // Runtime/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
 // size (width, width) and colour; Tangent is its unit strip direction (the CPU's libera_ribbon_tangents walk: the
@@ -96,6 +99,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -274,13 +279,13 @@ float LiberaMathCos(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
-)LFX"
-R"LFX(    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
@@ -402,7 +407,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -433,7 +441,10 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
+#ifndef LIBERA_IMPORT_GPUSUPPORT
+#define LIBERA_IMPORT_GPUSUPPORT
 // GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
 // compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
 // Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
@@ -509,14 +520,14 @@ float LiberaGpuPow(float a, float b)
 }
 float LiberaGpuLerp(float a, float b, float amount)
 {
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
+)LFX"
+R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }
 float LiberaGpuSmoothstep(float edge0, float edge1, float a)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(edge0) || !LiberaGpuIsFinite(edge1) || !LiberaGpuIsFinite(a) || edge0 == edge1) return 0.0;
+    if (!LiberaGpuIsFinite(edge0) || !LiberaGpuIsFinite(edge1) || !LiberaGpuIsFinite(a) || edge0 == edge1) return 0.0;
     float t = LiberaGpuSaturate(LiberaGpuFiniteOrZero(LiberaGpuDiv(a - edge0, edge1 - edge0)));
     return t * t * (3.0 - 2.0 * t);
 }
@@ -717,13 +728,13 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
         ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
         ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
 }
-vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
+)LFX"
+R"LFX(vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
     vec4 failure = selector == 4u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
     if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
         row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
-)LFX"
-R"LFX(    vec3 c0 = vec3(row0.x, row1.x, row2.x);
+    vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec3 c1 = vec3(row0.y, row1.y, row2.y);
     vec3 c2 = vec3(row0.z, row1.z, row2.z);
     float largest = max(max(max(abs(c0.x), abs(c0.y)), max(abs(c0.z), abs(c1.x))),
@@ -792,7 +803,10 @@ R"LFX(    vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
     return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }
+#endif
 
+#ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
+#define LIBERA_IMPORT_GPUINTERPRETERCORE
 
 bool LiberaGpuFiniteParticle(LiberaParticle p)
 {
@@ -975,7 +989,8 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             result = asuint(vec4(
                 LiberaGpuExtendedScalar(op, x.x, y.x, z.x, sourceRange, targetRange),
                 LiberaGpuExtendedScalar(op, x.y, y.y, z.y, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.z, y.z, z.z, sourceRange, targetRange),
+)LFX"
+R"LFX(                LiberaGpuExtendedScalar(op, x.z, y.z, z.z, sourceRange, targetRange),
                 LiberaGpuExtendedScalar(op, x.w, y.w, z.w, sourceRange, targetRange)));
         }
     }
@@ -987,8 +1002,7 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
         float value = 0.0;
         if (op == 33u)
         {
-)LFX"
-R"LFX(            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
+            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
             else if (sourceType == 5u) value = LiberaGpuDot(x.xyz, y.xyz);
             else value = LiberaGpuDot(x, y);
         }
@@ -1013,7 +1027,10 @@ R"LFX(            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
     else return false;
     return true;
 }
+#endif
 
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
 // across the strip. The functions read nothing: the including shader loads the points (from
@@ -1141,6 +1158,7 @@ vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 faci
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
+#endif
 
 
 uint LiberaRenderPointCount()
@@ -1238,7 +1256,8 @@ void EvaluateMain(uvec3 id)
     vec4 head = _Points[self * 3u];
     vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);
     // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
-    // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
+)LFX"
+R"LFX(    // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
     // ribbon_adapter::Geometry::evaluateRenderGraph.
     float total = 0.0;
     float before = 0.0;
@@ -1249,8 +1268,7 @@ void EvaluateMain(uvec3 id)
         if (k <= self) before += step;
     }
     float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
-)LFX"
-R"LFX(    float life = total > 0.0 ? total : 1.0;
+    float life = total > 0.0 ? total : 1.0;
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p;
     p.positionAge = vec4(head.xyz, age);
@@ -1357,6 +1375,8 @@ const char* const kLbGpuTopologyRenderFrame =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
+#define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
 // Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
 // .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
@@ -1374,6 +1394,7 @@ struct LiberaParticle
     vec4 sizeRotation;
     uvec4 seedAlive;
 };
+#endif
 // A GPU ribbon's Render Graph (#128): the GPU twin of LbRibbonAdapter::evaluateRenderGraph and the strip frame of
 // Runtime/include/liberafx/LbRibbonFrame.h. Each built point is a particle with the point's position (effect world),
 // size (width, width) and colour; Tangent is its unit strip direction (the CPU's libera_ribbon_tangents walk: the
@@ -1448,6 +1469,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -1626,13 +1649,13 @@ float LiberaMathCos(float x)
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
-)LFX"
-R"LFX(    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
@@ -1754,7 +1777,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -1785,7 +1811,10 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
+#ifndef LIBERA_IMPORT_GPUSUPPORT
+#define LIBERA_IMPORT_GPUSUPPORT
 // GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
 // compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
 // Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
@@ -1861,14 +1890,14 @@ float LiberaGpuPow(float a, float b)
 }
 float LiberaGpuLerp(float a, float b, float amount)
 {
-    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
+)LFX"
+R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }
 float LiberaGpuSmoothstep(float edge0, float edge1, float a)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(edge0) || !LiberaGpuIsFinite(edge1) || !LiberaGpuIsFinite(a) || edge0 == edge1) return 0.0;
+    if (!LiberaGpuIsFinite(edge0) || !LiberaGpuIsFinite(edge1) || !LiberaGpuIsFinite(a) || edge0 == edge1) return 0.0;
     float t = LiberaGpuSaturate(LiberaGpuFiniteOrZero(LiberaGpuDiv(a - edge0, edge1 - edge0)));
     return t * t * (3.0 - 2.0 * t);
 }
@@ -2069,13 +2098,13 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
         ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
         ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
 }
-vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
+)LFX"
+R"LFX(vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
     vec4 failure = selector == 4u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
     if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
         row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
-)LFX"
-R"LFX(    vec3 c0 = vec3(row0.x, row1.x, row2.x);
+    vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec3 c1 = vec3(row0.y, row1.y, row2.y);
     vec3 c2 = vec3(row0.z, row1.z, row2.z);
     float largest = max(max(max(abs(c0.x), abs(c0.y)), max(abs(c0.z), abs(c1.x))),
@@ -2144,7 +2173,10 @@ R"LFX(    vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec4 qz = vec4(0.0, 0.0, LiberaMathSin(halfAngles.z), LiberaMathCos(halfAngles.z));
     return LiberaGpuQuaternionMultiply(qz, LiberaGpuQuaternionMultiply(qy, qx));
 }
+#endif
 
+#ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
+#define LIBERA_IMPORT_GPUINTERPRETERCORE
 
 bool LiberaGpuFiniteParticle(LiberaParticle p)
 {
@@ -2327,7 +2359,8 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             result = asuint(vec4(
                 LiberaGpuExtendedScalar(op, x.x, y.x, z.x, sourceRange, targetRange),
                 LiberaGpuExtendedScalar(op, x.y, y.y, z.y, sourceRange, targetRange),
-                LiberaGpuExtendedScalar(op, x.z, y.z, z.z, sourceRange, targetRange),
+)LFX"
+R"LFX(                LiberaGpuExtendedScalar(op, x.z, y.z, z.z, sourceRange, targetRange),
                 LiberaGpuExtendedScalar(op, x.w, y.w, z.w, sourceRange, targetRange)));
         }
     }
@@ -2339,8 +2372,7 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
         float value = 0.0;
         if (op == 33u)
         {
-)LFX"
-R"LFX(            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
+            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
             else if (sourceType == 5u) value = LiberaGpuDot(x.xyz, y.xyz);
             else value = LiberaGpuDot(x, y);
         }
@@ -2365,7 +2397,10 @@ R"LFX(            if (sourceType == 4u) value = LiberaGpuDot(x.xy, y.xy);
     else return false;
     return true;
 }
+#endif
 
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
 // across the strip. The functions read nothing: the including shader loads the points (from
@@ -2493,6 +2528,7 @@ vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 faci
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
+#endif
 
 
 uint LiberaRenderPointCount()
@@ -2590,7 +2626,8 @@ void EvaluateMain(uvec3 id)
     vec4 head = _Points[self * 3u];
     vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);
     // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
-    // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
+)LFX"
+R"LFX(    // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
     // ribbon_adapter::Geometry::evaluateRenderGraph.
     float total = 0.0;
     float before = 0.0;
@@ -2601,8 +2638,7 @@ void EvaluateMain(uvec3 id)
         if (k <= self) before += step;
     }
     float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
-)LFX"
-R"LFX(    float life = total > 0.0 ? total : 1.0;
+    float life = total > 0.0 ? total : 1.0;
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p;
     p.positionAge = vec4(head.xyz, age);

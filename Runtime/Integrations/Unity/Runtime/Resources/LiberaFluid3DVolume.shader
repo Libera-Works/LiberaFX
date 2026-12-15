@@ -32,6 +32,8 @@ struct VolumeVaryings
     float4 position : SV_POSITION;
     float4 domain : TEXCOORD0;
 };
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -337,6 +339,7 @@ float4 LiberaMathPow4(float4 x, float4 y)
 }
 float4 LiberaMathSin4(float4 x) { return float4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 float4 LiberaMathCos4(float4 x) { return float4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
 
 // The texture coordinate of a domain position (metres), clamped to the outer cell centres like the

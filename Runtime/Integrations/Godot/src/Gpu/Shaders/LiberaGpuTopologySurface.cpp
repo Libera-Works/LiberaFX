@@ -88,6 +88,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
 // across the strip. The functions read nothing: the including shader loads the points (from
@@ -215,6 +217,7 @@ vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 faci
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
+#endif
 
 
 vec3 LiberaTopologySurfacePosition(uint pointIndex)

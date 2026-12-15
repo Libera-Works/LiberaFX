@@ -73,6 +73,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -294,10 +296,10 @@ float LiberaMathLogPrecise(float x, float y)
     float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return (y * split.x) * 0.693359375 + y * (split.x * -2.12194440e-4 + fraction);
 }
-float LiberaMathLog(float x)
-{
 )LFX"
-R"LFX(    if (x != x || x < 0.0) return LiberaMathNaN();
+R"LFX(float LiberaMathLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
     if (x == 0.0) return -LiberaMathInfinity();
     if (!LiberaMathFinite(x)) return x;
     return LiberaMathLogPrecise(x, 1.0);
@@ -379,6 +381,7 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
 
 

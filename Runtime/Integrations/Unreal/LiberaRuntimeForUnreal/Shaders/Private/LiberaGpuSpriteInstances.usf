@@ -32,6 +32,8 @@ uint4 LiberaGpuSpriteSlots;
 uint4 LiberaGpuSpriteMoreSlots;
 uint4 LiberaGpuSpriteSpriteInfo;
 float4 LiberaGpuSpriteRows[6];
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -337,7 +339,10 @@ float4 LiberaMathPow4(float4 x, float4 y)
 }
 float4 LiberaMathSin4(float4 x) { return float4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 float4 LiberaMathCos4(float4 x) { return float4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -368,7 +373,10 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
+#ifndef LIBERA_IMPORT_INSTANCEROWS
+#define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
 // model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
 // vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
@@ -392,7 +400,10 @@ bool LiberaInstanceFinite(float4 v)
     return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
         (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
+#endif
 
+#ifndef LIBERA_IMPORT_PARTICLESPRITE
+#define LIBERA_IMPORT_PARTICLESPRITE
 // GPU particle sprites. Timeline records match liberafx/LbParticleSprite.h; the including shader
 // supplies LiberaSpriteRead(index), which returns one four-component record.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -498,6 +509,7 @@ float2 LiberaParticleSpriteUv(float2 corner, float4 spriteUv)
 {
     return spriteUv.xy + float2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5) * spriteUv.zw;
 }
+#endif
 
 
 float3 LiberaGpuSpriteOutput3(uint row, uint slot)

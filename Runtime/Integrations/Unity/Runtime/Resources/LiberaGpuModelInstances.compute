@@ -22,6 +22,8 @@ uint _OutputStride;
 uint4 _Slots;
 uint4 _MoreSlots;
 float4 _Rows[6];
+#ifndef LIBERA_IMPORT_INSTANCEROWS
+#define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
 // model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
 // vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
@@ -45,6 +47,7 @@ bool LiberaInstanceFinite(float4 v)
     return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
         (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
+#endif
 
 
 float3 LiberaGpuModelOutput3(uint row, uint slot)

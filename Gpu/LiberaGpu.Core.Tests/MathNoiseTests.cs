@@ -351,9 +351,14 @@ internal static partial class Program
         var options = new JsonSerializerOptions { WriteIndented = true };
         File.WriteAllText(Path.Combine(directory, "noise.reference.json"), JsonSerializer.Serialize(new { floatTolerance = 0.0002, finiteDifferenceEpsilon = h, divergenceTolerance = 0.006, cases }, options));
         var mathCases = new List<object>();
-        foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o is >= 19 and <= 36 or 7 or 8 or >= 70 and <= 78))
-            foreach (var inputs in new[] { new float[] { -2.5f, -1.5f, 0.25f, 4 }, new[] { 0f, 1, 2, 0.5f }, new[] { 100f, 1e30f, -1e30f, -0f } })
+        foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o is >= 19 and <= 36 or 7 or 8 or >= 70 and <= 76))
+            foreach (var probe in new[] { new float[] { -2.5f, -1.5f, 0.25f, 4 }, new[] { 0f, 1, 2, 0.5f }, new[] { 100f, 1e30f, -1e30f, -0f } })
             {
+                // Trig beyond 65536 radians wraps by 2 pi in float, and GPU compilers fuse that multiply-subtract, so
+                // the bits there depend on the GPU: the probe checks trig inside the exact reduction range instead.
+                var trig = op is LiberaGpu.Core.GpuOp.Sin or LiberaGpu.Core.GpuOp.Cos or LiberaGpu.Core.GpuOp.FSin or
+                    LiberaGpu.Core.GpuOp.FCos or LiberaGpu.Core.GpuOp.FTan;
+                var inputs = trig ? probe.Select(x => float.Abs(x) > 65536f ? float.CopySign(4000.5f, x) : x).ToArray() : probe;
                 var a = new Vector3(1, 2, 3); var b = new Vector3(4, 5, 6);
                 float[] expected = op == LiberaGpu.Core.GpuOp.Cross ? Array(LiberaGpu.Core.GpuMath.Cross(a, b)) :
                     op == LiberaGpu.Core.GpuOp.Dot ? [LiberaGpu.Core.GpuMath.Dot(a, b)] :

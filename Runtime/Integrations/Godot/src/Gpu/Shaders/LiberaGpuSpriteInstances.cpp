@@ -91,6 +91,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -397,7 +399,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
 // (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -428,7 +433,10 @@ uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(syst
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
 
+#ifndef LIBERA_IMPORT_INSTANCEROWS
+#define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
 // model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
 // vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
@@ -452,7 +460,10 @@ bool LiberaInstanceFinite(vec4 v)
     return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
         (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
+#endif
 
+#ifndef LIBERA_IMPORT_PARTICLESPRITE
+#define LIBERA_IMPORT_PARTICLESPRITE
 // GPU particle sprites. Timeline records match liberafx/LbParticleSprite.h; the including shader
 // supplies LiberaSpriteRead(index), which returns one four-component record.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -537,10 +548,10 @@ void LiberaSpriteFlipbook(uint part, float age, bool frameBlend, out vec4 curren
     phase = h.y > 0.0 ? saturate(ticks / h.y) : 0.0;
 }
 
-// Where a quad corner lands along the billboard's right and up axes. corner is in [-1, 1]
-// (x right, y up); size is the particle's full width and height. The sprite part is scaled,
 )LFX"
-R"LFX(// turned and offset (offset in units of size) first, then the whole quad turns by angle.
+R"LFX(// Where a quad corner lands along the billboard's right and up axes. corner is in [-1, 1]
+// (x right, y up); size is the particle's full width and height. The sprite part is scaled,
+// turned and offset (offset in units of size) first, then the whole quad turns by angle.
 vec2 LiberaParticleCorner(vec2 corner, vec2 size, float angle, bool sprite, vec2 spriteOffset, vec2 spriteScale, float spriteAngle)
 {
     vec2 shape = sprite ? corner * spriteScale : corner;
@@ -559,6 +570,7 @@ vec2 LiberaParticleSpriteUv(vec2 corner, vec4 spriteUv)
 {
     return spriteUv.xy + vec2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5) * spriteUv.zw;
 }
+#endif
 
 
 vec3 LiberaGpuSpriteOutput3(uint row, uint slot)

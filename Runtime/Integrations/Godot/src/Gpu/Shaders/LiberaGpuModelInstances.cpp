@@ -81,6 +81,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_INSTANCEROWS
+#define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
 // model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
 // vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
@@ -104,6 +106,7 @@ bool LiberaInstanceFinite(vec4 v)
     return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
         (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
+#endif
 
 
 vec3 LiberaGpuModelOutput3(uint row, uint slot)

@@ -5,6 +5,8 @@ const char* const kLbSource =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
+#define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 // Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 struct PixelOperation
@@ -17,6 +19,7 @@ struct PixelOperation
     vec4 q;
     vec4 r;
 };
+#endif
 layout(set=0,binding=0,std430) readonly buffer OperationsBlock { PixelOperation _Operations[]; };
 layout(set=0,binding=1,rgba16f) uniform writeonly image2D _Output;
 layout(set=0,binding=2) uniform sampler2D _Texture0;
@@ -81,6 +84,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -294,13 +299,13 @@ float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
 // y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
 float LiberaMathLogPrecise(float x, float y)
 {
-    vec2 split = LiberaMathSplit(x);
+)LFX"
+R"LFX(    vec2 split = LiberaMathSplit(x);
     float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
     float twoS = 2.0 * s;
-)LFX"
-R"LFX(    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return (y * split.x) * 0.693359375 + y * (split.x * -2.12194440e-4 + fraction);
 }
 float LiberaMathLog(float x)
@@ -387,7 +392,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_DISTORTION
+#define LIBERA_IMPORT_DISTORTION
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
 // Procedural module) and the screen offset of one fragment of a distortion quad.
 // Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
@@ -445,7 +453,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
 }
+#endif
 
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER
+#define LIBERA_IMPORT_PIXELINTERPRETER
 
 uint phash(ivec2 p, uint seed)
 {
@@ -551,14 +562,14 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
 #ifndef LIBERA_PARTICLE_CUSTOM_READ
 #define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleMaterialBuiltinCustom(particle,channel)
 #endif
-// A sprite cell rect (u, v, width, height, top-left origin) or, without sprite data, the whole texture.
+)LFX"
+R"LFX(// A sprite cell rect (u, v, width, height, top-left origin) or, without sprite data, the whole texture.
 vec4 ParticleSpriteRect(vec4 rect) { return rect.z>0.0 && rect.w>0.0?rect:vec4(0,0,1,1); }
 // The texture coordinate of a quad uv inside a cell (engines whose uv and textures both start at the top).
 vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
 {
     vec4 r=ParticleSpriteRect(rect);
-)LFX"
-R"LFX(    return r.xy+saturate(uv)*r.zw;
+    return r.xy+saturate(uv)*r.zw;
 }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
@@ -745,6 +756,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(pc.OutputRegister,pc.OperationCount),32u)];
 }
+#endif
 
 // The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.
 void GenerateMain(uvec3 id)

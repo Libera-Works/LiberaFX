@@ -87,6 +87,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
 // across the strip. The functions read nothing: the including shader loads the points (from
@@ -214,6 +216,7 @@ vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 faci
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
+#endif
 
 
 vec3 LiberaTopologyDrawPosition(uint pointIndex)
@@ -264,9 +267,9 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, vec3(0.0, 0.0, 0.0));
     if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
-    float halfWidth = 0.5 * width * pc.WidthToHost;
 )LFX"
-R"LFX(    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
+R"LFX(    float halfWidth = 0.5 * width * pc.WidthToHost;
+    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
@@ -381,6 +384,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the Catmull-Rom curve between built points and the direction
 // across the strip. The functions read nothing: the including shader loads the points (from
@@ -508,6 +513,7 @@ vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 faci
     vec3 normal = mix(normalA, normalB, t);
     return length(normal) > 0.000001 ? normal : facing;
 }
+#endif
 
 
 vec3 LiberaTopologyDrawPosition(uint pointIndex)
@@ -558,9 +564,9 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
         LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, vec3(0.0, 0.0, 0.0));
     if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
-    float halfWidth = 0.5 * width * pc.WidthToHost;
 )LFX"
-R"LFX(    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
+R"LFX(    float halfWidth = 0.5 * width * pc.WidthToHost;
+    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;

@@ -170,12 +170,23 @@ public sealed record ShaderModule
             if (text.Contains(PortableSource.Kernels, StringComparison.Ordinal))
                 throw new InvalidDataException($"{declarationPath}: import '{path}' cannot hold kernels.");
             var (head, tail) = SplitAtDeclarations(text);
-            if (head.Trim().Length != 0) heads.Append(head.TrimEnd('\n')).Append('\n');
-            tails.Append(tail.TrimEnd('\n')).Append("\n\n");
+            // Guarded per import: one engine shader can include two generated libraries that import the same module
+            // (an Unreal .usf including LiberaPixelMaterial.ush and LiberaParticleSprite.ush, both with LiberaMath).
+            var guard = ImportGuard(path);
+            if (head.Trim().Length != 0)
+                heads.Append(GuardBlock(guard + "_TYPES", head.TrimEnd('\n')));
+            tails.Append(GuardBlock(guard, tail.TrimEnd('\n'))).Append('\n');
         }
         var (ownHead, ownTail) = SplitAtDeclarations(own);
         return heads.ToString() + ownHead + PortableSource.Declarations + "\n" + tails + ownTail;
     }
+
+    /// <summary>The include guard of an import, from its file name: ../GpuShared/LiberaMath.lsl is LIBERA_IMPORT_LIBERAMATH.</summary>
+    public static string ImportGuard(string path) =>
+        "LIBERA_IMPORT_" + System.Text.RegularExpressions.Regex.Replace(
+            Path.GetFileNameWithoutExtension(path).ToUpperInvariant(), "[^A-Z0-9]", "_");
+
+    private static string GuardBlock(string guard, string text) => $"#ifndef {guard}\n#define {guard}\n{text}\n#endif\n";
 
     /// <summary>Every *.shader.json below a folder, in a stable order.</summary>
     public static IReadOnlyList<ShaderModule> LoadAll(string root) =>

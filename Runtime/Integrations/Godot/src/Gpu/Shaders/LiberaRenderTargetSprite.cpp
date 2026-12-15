@@ -4,6 +4,8 @@ namespace liberafx::gpu::shaders {
 const char* const kLbRenderTargetSpriteSpriteVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
+#define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 // Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 struct PixelOperation
@@ -16,6 +18,7 @@ struct PixelOperation
     vec4 q;
     vec4 r;
 };
+#endif
 // Sprites under a Render Texture target (docs/design/post-process.md §1.2–§1.4, §2.1): one quad (six vertices) per
 // instance, drawn into a render target slot's per-view texture. The quad's uv has a top-left origin (u along
 // Right, v against Up), as the engine sprite quads. The slot's depth test discards fragments behind the scene.
@@ -121,6 +124,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -295,11 +300,11 @@ float LiberaMathSin(float x)
 float LiberaMathCos(float x)
 {
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    vec2 reduced = LiberaMathReduce(x);
+)LFX"
+R"LFX(    vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
@@ -427,7 +432,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_DISTORTION
+#define LIBERA_IMPORT_DISTORTION
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
 // Procedural module) and the screen offset of one fragment of a distortion quad.
 // Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
@@ -485,7 +493,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
 }
+#endif
 
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER
+#define LIBERA_IMPORT_PIXELINTERPRETER
 
 uint phash(ivec2 p, uint seed)
 {
@@ -548,7 +559,8 @@ float psmooth(float lo,float hi,float value)
 float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
-    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
+)LFX"
+R"LFX(    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
     {
         float v=pvalue(uv,op.seed+i*0x9e3779b9u);
         if(ridged) v=1.0-abs(2.0*v-1.0);
@@ -560,8 +572,7 @@ struct ParticleMaterialValues
 {
     vec4 standard;
     vec4 color;
-)LFX"
-R"LFX(    vec4 custom0;
+    vec4 custom0;
     vec4 custom1;
     vec4 custom2;
     vec4 custom3;
@@ -793,6 +804,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(pc.ProgramInfo.y,pc.ProgramInfo.x),32u)];
 }
+#endif
 
 
 SpriteVaryings SpriteVertexMain(uint vertexId)
@@ -816,13 +828,13 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     vec4 r2 = _Instances[quad * 4u + 2u];
     // A dead or invalid slot is all zeros.
     if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
-        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
+)LFX"
+R"LFX(        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
     // Two triangles: (0,0) (1,0) (0,1) (0,1) (1,0) (1,1) in quad uv.
     float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
     float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
     vec4 local = vec4(u - 0.5, 0.5 - v, 0.0, 1.0);
-)LFX"
-R"LFX(    vec3 world = vec3(dot(r0, local), dot(r1, local), dot(r2, local)) + pc.Origin.xyz;
+    vec3 world = vec3(dot(r0, local), dot(r1, local), dot(r2, local)) + pc.Origin.xyz;
     vec4 projected = (pc.ViewProjection*vec4(world, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w))) return o;
     o.position = projected;
@@ -913,6 +925,8 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 const char* const kLbRenderTargetSpriteSpriteFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
+#define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 // Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 struct PixelOperation
@@ -925,6 +939,7 @@ struct PixelOperation
     vec4 q;
     vec4 r;
 };
+#endif
 // Sprites under a Render Texture target (docs/design/post-process.md §1.2–§1.4, §2.1): one quad (six vertices) per
 // instance, drawn into a render target slot's per-view texture. The quad's uv has a top-left origin (u along
 // Right, v against Up), as the engine sprite quads. The slot's depth test discards fragments behind the scene.
@@ -1030,6 +1045,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -1204,11 +1221,11 @@ float LiberaMathSin(float x)
 float LiberaMathCos(float x)
 {
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    vec2 reduced = LiberaMathReduce(x);
+)LFX"
+R"LFX(    vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
@@ -1336,7 +1353,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_DISTORTION
+#define LIBERA_IMPORT_DISTORTION
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
 // Procedural module) and the screen offset of one fragment of a distortion quad.
 // Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
@@ -1394,7 +1414,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
 }
+#endif
 
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER
+#define LIBERA_IMPORT_PIXELINTERPRETER
 
 uint phash(ivec2 p, uint seed)
 {
@@ -1457,7 +1480,8 @@ float psmooth(float lo,float hi,float value)
 float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
-    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
+)LFX"
+R"LFX(    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
     {
         float v=pvalue(uv,op.seed+i*0x9e3779b9u);
         if(ridged) v=1.0-abs(2.0*v-1.0);
@@ -1469,8 +1493,7 @@ struct ParticleMaterialValues
 {
     vec4 standard;
     vec4 color;
-)LFX"
-R"LFX(    vec4 custom0;
+    vec4 custom0;
     vec4 custom1;
     vec4 custom2;
     vec4 custom3;
@@ -1702,6 +1725,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(pc.ProgramInfo.y,pc.ProgramInfo.x),32u)];
 }
+#endif
 
 
 SpriteVaryings SpriteVertexMain(uint vertexId)
@@ -1725,13 +1749,13 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     vec4 r2 = _Instances[quad * 4u + 2u];
     // A dead or invalid slot is all zeros.
     if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
-        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
+)LFX"
+R"LFX(        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
     // Two triangles: (0,0) (1,0) (0,1) (0,1) (1,0) (1,1) in quad uv.
     float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
     float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
     vec4 local = vec4(u - 0.5, 0.5 - v, 0.0, 1.0);
-)LFX"
-R"LFX(    vec3 world = vec3(dot(r0, local), dot(r1, local), dot(r2, local)) + pc.Origin.xyz;
+    vec3 world = vec3(dot(r0, local), dot(r1, local), dot(r2, local)) + pc.Origin.xyz;
     vec4 projected = (pc.ViewProjection*vec4(world, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w))) return o;
     o.position = projected;

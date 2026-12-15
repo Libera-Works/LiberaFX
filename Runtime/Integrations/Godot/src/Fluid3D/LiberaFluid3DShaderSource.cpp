@@ -5,11 +5,14 @@ const char* const kLbFluid3DClear =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -95,6 +98,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -285,10 +290,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -401,7 +406,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -574,15 +582,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -833,15 +841,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -1087,11 +1095,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -1297,6 +1305,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -1352,13 +1361,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -1632,7 +1641,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -1640,8 +1650,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -1879,11 +1888,14 @@ const char* const kLbFluid3DInitializeWater =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -1969,6 +1981,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -2159,10 +2173,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -2275,7 +2289,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -2448,15 +2465,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -2707,15 +2724,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -2961,11 +2978,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -3171,6 +3188,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -3226,13 +3244,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -3506,7 +3524,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -3514,8 +3533,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -3753,11 +3771,14 @@ const char* const kLbFluid3DAdvectVelocity =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -3843,6 +3864,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -4033,10 +4056,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -4149,7 +4172,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -4322,15 +4348,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -4581,15 +4607,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -4835,11 +4861,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -5045,6 +5071,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -5100,13 +5127,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -5380,7 +5407,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -5388,8 +5416,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -5627,11 +5654,14 @@ const char* const kLbFluid3DApplyForces =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -5717,6 +5747,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -5907,10 +5939,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -6023,7 +6055,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -6196,15 +6231,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -6455,15 +6490,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -6709,11 +6744,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -6919,6 +6954,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -6974,13 +7010,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -7254,7 +7290,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -7262,8 +7299,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -7501,11 +7537,14 @@ const char* const kLbFluid3DDivergence =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -7591,6 +7630,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -7781,10 +7822,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -7897,7 +7938,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -8070,15 +8114,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -8329,15 +8373,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -8583,11 +8627,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -8793,6 +8837,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -8848,13 +8893,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -9128,7 +9173,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -9136,8 +9182,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -9375,11 +9420,14 @@ const char* const kLbFluid3DJacobi =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -9465,6 +9513,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -9655,10 +9705,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -9771,7 +9821,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -9944,15 +9997,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -10203,15 +10256,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -10457,11 +10510,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -10667,6 +10720,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -10722,13 +10776,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -11002,7 +11056,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -11010,8 +11065,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -11249,11 +11303,14 @@ const char* const kLbFluid3DProjectVelocity =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -11339,6 +11396,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -11529,10 +11588,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -11645,7 +11704,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -11818,15 +11880,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -12077,15 +12139,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -12331,11 +12393,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -12541,6 +12603,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -12596,13 +12659,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -12876,7 +12939,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -12884,8 +12948,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -13123,11 +13186,14 @@ const char* const kLbFluid3DAdvectState =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -13213,6 +13279,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -13403,10 +13471,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -13519,7 +13587,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -13692,15 +13763,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -13951,15 +14022,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -14205,11 +14276,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -14415,6 +14486,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -14470,13 +14542,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -14750,7 +14822,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -14758,8 +14831,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -14997,11 +15069,14 @@ const char* const kLbFluid3DPublish =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -15087,6 +15162,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -15277,10 +15354,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -15393,7 +15470,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -15566,15 +15646,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -15825,15 +15905,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -16079,11 +16159,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -16289,6 +16369,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -16344,13 +16425,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -16624,7 +16705,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -16632,8 +16714,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -16871,11 +16952,14 @@ const char* const kLbFluid3DOutput =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -16961,6 +17045,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -17151,10 +17237,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -17267,7 +17353,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -17440,15 +17529,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -17699,15 +17788,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -17953,11 +18042,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -18163,6 +18252,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -18218,13 +18308,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -18498,7 +18588,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -18506,8 +18597,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -18745,11 +18835,14 @@ const char* const kLbFluid3DCollect =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -18835,6 +18928,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -19025,10 +19120,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -19141,7 +19236,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -19314,15 +19412,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -19573,15 +19671,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -19827,11 +19925,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -20037,6 +20135,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -20092,13 +20191,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -20372,7 +20471,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -20380,8 +20480,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
@@ -20619,11 +20718,14 @@ const char* const kLbFluid3DFieldGrid =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
 // World Field sampling for GPU particles (#82 W6-1): the GPU twin of
 // world_field::sample (Runtime/Core/LbWorldField.cpp), reading the bindings that
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
 // Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
 // side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
 // semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
@@ -20709,6 +20811,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -20899,10 +21003,10 @@ float LiberaMathTan(float x)
     float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 )LFX"
-R"LFX(vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
 {
@@ -21015,7 +21119,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
 
 uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
 float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
@@ -21188,15 +21295,15 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency * amplitude * frequency;
+)LFX"
+R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
     return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
-)LFX"
-R"LFX(// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
 vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 {
     vec3 sum = vec3(0.0, 0.0, 0.0);
@@ -21447,15 +21554,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-        uint visited = 0u;
+)LFX"
+R"LFX(        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
             for (uint y = lo.y; y <= hi.y; ++y)
             for (uint x = lo.x; x <= hi.x; ++x)
             {
-)LFX"
-R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
+                uint c = (z * dims.y + y) * dims.x + x;
                 uint end = LiberaWorldFieldWord(cellStart + c + 1u);
                 for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
                 {
@@ -21701,11 +21808,11 @@ R"LFX(                uint c = (z * dims.y + y) * dims.x + x;
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
             vec3 low = LiberaWorldFieldFloat3(block);
-            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+)LFX"
+R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
-)LFX"
-R"LFX(            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
         }
@@ -21911,6 +22018,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 27u) return s.channels;
     return zero;
 }
+#endif
 
 
 ivec3 LiberaFluid3DSize()
@@ -21966,13 +22074,13 @@ vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
 // Trilinear samples at a position in cell units (cell centres at integer + 0.5).
 vec4 LiberaFluid3DSample0(vec3 position)
 {
-    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+)LFX"
+R"LFX(    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
     ivec3 lower = ivec3(floor(p));
     vec3 f = p - vec3(lower);
     vec4 c000 = LiberaFluid3DLoad0(lower);
     vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
-)LFX"
-R"LFX(    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
     vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
     vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
     vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
@@ -22246,7 +22354,8 @@ void ApplyForcesMain(uvec3 id)
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
             (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
-            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+)LFX"
+R"LFX(            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
         float magnitude = length(gradient);
         if (magnitude > 0.00001)
         {
@@ -22254,8 +22363,7 @@ void ApplyForcesMain(uvec3 id)
             acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
         }
     }
-)LFX"
-R"LFX(    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
     acceleration += LiberaFluid3DWorldForce(cell);
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);

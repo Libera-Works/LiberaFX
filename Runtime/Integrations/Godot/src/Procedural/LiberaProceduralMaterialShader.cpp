@@ -3,6 +3,8 @@
 namespace liberafx::godot_adapter::procedural_shader {
 const char* const kLbMaterial =
 R"LFX(
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
+#define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
 // Trusted, bounded pixel interpreter. This file contains no graph-supplied shader code.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 struct PixelOperation
@@ -15,6 +17,7 @@ struct PixelOperation
     vec4 q;
     vec4 r;
 };
+#endif
 uniform sampler2D pixel_program : filter_nearest, repeat_disable;
 uniform int pixel_count=0;
 uniform int pixel_output=0;
@@ -99,6 +102,8 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
@@ -286,12 +291,12 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
 vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
-)LFX"
-R"LFX(vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
 float LiberaMathExpKernel(float x)
@@ -405,7 +410,10 @@ vec4 LiberaMathPow4(vec4 x, vec4 y)
 }
 vec4 LiberaMathSin4(vec4 x) { return vec4(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z), LiberaMathSin(x.w)); }
 vec4 LiberaMathCos4(vec4 x) { return vec4(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z), LiberaMathCos(x.w)); }
+#endif
 
+#ifndef LIBERA_IMPORT_DISTORTION
+#define LIBERA_IMPORT_DISTORTION
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
 // Procedural module) and the screen offset of one fragment of a distortion quad.
 // Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
@@ -463,7 +471,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
     }
     return (right * local.x + up * local.y) * (strength * saturate(alpha));
 }
+#endif
 
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER
+#define LIBERA_IMPORT_PIXELINTERPRETER
 
 uint phash(ivec2 p, uint seed)
 {
@@ -544,13 +555,13 @@ struct ParticleMaterialValues
     vec4 custom3;
     float index;
     // The sprite renderer's flipbook (sprite-materials.md channels 4-15): the current and next cell rects and
-    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
+)LFX"
+R"LFX(    // (blend, frame position, frame count, phase). Zero without sprite data: a cell is then the whole texture.
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
-)LFX"
-R"LFX(    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
     vec4 view;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
@@ -773,6 +784,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     }
     return regs[min(min(uint(pixel_output),uint(pixel_count)),32u)];
 }
+#endif
 )LFX"
 ;
 }
