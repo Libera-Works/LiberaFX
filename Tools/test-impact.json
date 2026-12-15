@@ -167,7 +167,7 @@
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}", "-UnityExe", "{unityExe}"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unityExe}", "-UnityProject", "{unityProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
       ]
     }
@@ -372,7 +372,7 @@
     },
     {
       "name": "Unity staging runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", ".agents/skills/liberafx-local-test-suites/scripts/UnityLibraryTemplate.psm1", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
       "suites": ["unity"]
     },
     {

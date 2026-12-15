@@ -1,7 +1,37 @@
 # Copy the repo's Unity package into an isolated Unity project. Run from PowerShell, not Git Bash
 # (Git Bash mangles robocopy's /E and /XF).
 # Usage: stage-unity.ps1 -Repo <repository> -UnityProject <isolated project> [-NativeDll <liberafx_native.dll>]
-param([Parameter(Mandatory)] [string]$Repo, [Parameter(Mandatory)] [string]$UnityProject, [string]$NativeDll = "")
+#        [-UnityExe <Unity.exe>] [-Template auto|none|rebuild] [-TemplateMaxAgeDays 7]
+# With -UnityExe, a project that has no Library yet (a new copy, or a folder that does not exist) is first seeded from
+# the warmed template of that editor version (UnityLibraryTemplate.psm1, #238), which is built first when it is missing,
+# stale or marked broken (about 45 minutes, once per editor version). A project whose Packages/manifest.json would differ
+# from the template's after staging is not seeded. -Template none never seeds; rebuild builds a new template first.
+param([Parameter(Mandatory)] [string]$Repo, [Parameter(Mandatory)] [string]$UnityProject, [string]$NativeDll = "",
+    [string]$UnityExe = "", [ValidateSet('auto', 'none', 'rebuild')] [string]$Template = 'auto', [int]$TemplateMaxAgeDays = 7)
+Import-Module (Join-Path $PSScriptRoot 'UnityLibraryTemplate.psm1') -Force
+if ($Template -ne 'none' -and $UnityExe -and -not (Test-Path -LiteralPath (Join-Path $UnityProject 'Library'))) {
+    $editor = Get-UnityEditorVersion $UnityExe
+    $manifestFile = Join-Path $UnityProject 'Packages\manifest.json'
+    $reason = ''
+    $useTemplate = $null
+    if (-not $editor) { "No template: cannot tell the editor version of $UnityExe" }
+    else {
+        $useTemplate = if ($Template -eq 'auto') { Get-UnityTemplate $editor $TemplateMaxAgeDays ([ref]$reason) }
+        if (-not $useTemplate) {
+            "Unity $editor template: $(if ($reason) { $reason } else { 'rebuild requested' }); building it"
+            $useTemplate = New-UnityTemplate -UnityExe $UnityExe -Repo $Repo -NativeDll $NativeDll
+        }
+        if ((Test-Path -LiteralPath $manifestFile) -and (Get-UnityManifestHashAfterStaging $manifestFile $editor) -ne $useTemplate.manifestHash) {
+            "Not seeded from the template: this project's Packages/manifest.json differs from the template's"
+            $useTemplate = $null
+        }
+    }
+    if ($useTemplate) {
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        Copy-UnityTemplate $useTemplate $UnityProject
+        "Seeded $UnityProject from the Unity $editor template $($useTemplate.path) in $([Math]::Round($watch.Elapsed.TotalSeconds))s"
+    }
+}
 $src = Join-Path $Repo "Runtime\Integrations\Unity"
 $dst = Join-Path $UnityProject "Assets\LiberaFx"
 # Tracked .meta files carry fixed GUIDs and must come along; build outputs must not.
@@ -47,13 +77,11 @@ $manifestPath = Join-Path $UnityProject "Packages\manifest.json"
 if (Test-Path -LiteralPath $manifestPath) {
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     $added = @()
-    $packages = @(@{ Name = 'com.unity.splines'; Version = '2.9.2' })
     $versionFile = Join-Path $UnityProject 'ProjectSettings\ProjectVersion.txt'
     $editorVersion = if (Test-Path -LiteralPath $versionFile) { (Select-String -LiteralPath $versionFile -Pattern '^m_EditorVersion:\s*(\S+)').Matches.Groups[1].Value } else { '' }
-    $urpPackage = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$editorVersion\Editor\Data\Resources\PackageManager\BuiltInPackages\com.unity.render-pipelines.universal\package.json"
-    if ($editorVersion -and (Test-Path -LiteralPath $urpPackage)) {
-        $packages += @{ Name = 'com.unity.render-pipelines.universal'; Version = (Get-Content -LiteralPath $urpPackage -Raw | ConvertFrom-Json).version }
-    } else {
+    # The list lives in UnityLibraryTemplate.psm1, which keys the templates on it.
+    $packages = @((Get-LiberaUnityPackages $editorVersion).GetEnumerator() | ForEach-Object { @{ Name = $_.Key; Version = $_.Value } })
+    if (-not ($packages | Where-Object Name -eq 'com.unity.render-pipelines.universal')) {
         "URP not added: no built-in com.unity.render-pipelines.universal for editor '$editorVersion' (the decal visual check will fail)"
     }
     foreach ($package in $packages) {

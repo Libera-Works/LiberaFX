@@ -33,6 +33,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
+Import-Module (Join-Path $PSScriptRoot 'UnityLibraryTemplate.psm1')
 Enter-EngineLock -Engine unity -Purpose 'Unity verification run'  # one Unity job at a time; freed when this process ends
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Unity/Editor/Tests/verifications.json') -Raw | ConvertFrom-Json
 $all = @($manifest.verifications.PSObject.Properties.Name)
@@ -249,6 +250,16 @@ if (-not $NoWarmup -and @($wanted | Where-Object { -not $manifest.verifications.
     $warmupLog = Join-Path $logs '_shader-warmup.log'
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $exit = Invoke-UnityBatch $UnityProject $warmupLog 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run' $true $false $WarmupTimeoutSeconds
+    # A project seeded from a warmed template (stage-unity.ps1, #238) whose import logged a broken-Library error: mark the
+    # template broken (the next staging rebuilds it), drop this Library and warm up from scratch.
+    $importErrors = @(Test-UnityImportErrors $warmupLog)
+    if ($importErrors.Count -and (Test-Path -LiteralPath (Join-Path $UnityProject '.libera-template.json'))) {
+        $brokenTemplate = Set-UnityTemplateBroken $UnityProject $importErrors
+        Write-Host "Template $brokenTemplate gave import errors ($($importErrors[0])); marked broken, warming up with a new Library"
+        Copy-Item -LiteralPath $warmupLog -Destination (Join-Path $logs '_shader-warmup-template-broken.log') -Force
+        Remove-Item -LiteralPath (Join-Path $UnityProject 'Library') -Recurse -Force
+        $exit = Invoke-UnityBatch $UnityProject $warmupLog 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run' $true $false $WarmupTimeoutSeconds
+    }
     $passed = $exit -is [int] -and $exit -eq 0
     $detail = if ($passed) {
         $done = Select-String -LiteralPath $warmupLog -Pattern 'LIBERA-WARMUP done: (.*)' -ErrorAction SilentlyContinue | Select-Object -Last 1
