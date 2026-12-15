@@ -18,12 +18,24 @@ public static class GpuShaderMath
         return (value * FromBits((uint)(first + 127) << 23)) * FromBits((uint)(rest + 127) << 23);
     }
 
+    // LiberaMathWrapTwoPi: m cut to 8 significant bits and 2 pi in two 16-bit parts make every product exact (FMA-proof).
+    private static float WrapTwoPi(float y)
+    {
+        for (var pass = 0; pass < 24; pass++)
+        {
+            if (y > 65536f || y < -65536f)
+            {
+                var m = FromBits(Bits(MathF.Floor(y * 0.159154943f)) & 0xffff0000u);
+                y = (y - m * 6.283203125f) - m * -1.7817598e-05f;
+            }
+        }
+        return y;
+    }
     // One reduction by pi: x = n pi + r, |r| <= pi/2; the sign (-1)^n as a factor (the multiply is exact).
     private static (float R, float Sign) FReduce(float x)
     {
         var y = x;
-        for (var pass = 0; pass < 6; pass++)
-            if (y > 65536f || y < -65536f) y = y - 6.28318531f * MathF.Floor(y * 0.159154943f);
+        y = WrapTwoPi(y);
         var n = MathF.Floor(y * 0.318309886f + 0.5f);
         var r = (y - n * 3.140625f) - n * 9.67653589793e-4f;
         var sign = 1f - 2f * (n - 2f * MathF.Floor(n * 0.5f));
@@ -116,8 +128,7 @@ public static class GpuShaderMath
     private static (float R, uint Q) Reduce(float x)
     {
         var y = x;
-        for (var pass = 0; pass < 6; pass++)
-            if (y > 65536f || y < -65536f) y = y - 6.28318531f * MathF.Floor(y * 0.159154943f);
+        y = WrapTwoPi(y);
         var n = MathF.Floor(y * 0.636619772f + 0.5f);
         var r = ((y - n * 1.5703125f) - n * 4.83751296997e-4f) - n * 7.54978995489e-8f;
         var q = n - 4f * MathF.Floor(n * 0.25f);

@@ -123,18 +123,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -239,12 +251,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -287,11 +294,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -578,12 +585,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -838,11 +845,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -1094,9 +1101,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -2006,18 +2013,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -2122,12 +2141,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -2170,11 +2184,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -2461,12 +2475,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -2721,11 +2735,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -2977,9 +2991,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -3889,18 +3903,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -4005,12 +4031,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -4053,11 +4074,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -4344,12 +4365,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -4604,11 +4625,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -4860,9 +4881,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -5772,18 +5793,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -5888,12 +5921,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -5936,11 +5964,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -6227,12 +6255,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -6487,11 +6515,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -6743,9 +6771,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -7655,18 +7683,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -7771,12 +7811,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -7819,11 +7854,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -8110,12 +8145,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -8370,11 +8405,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -8626,9 +8661,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -9538,18 +9573,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -9654,12 +9701,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -9702,11 +9744,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -9993,12 +10035,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -10253,11 +10295,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -10509,9 +10551,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -11421,18 +11463,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -11537,12 +11591,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -11585,11 +11634,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -11876,12 +11925,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -12136,11 +12185,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -12392,9 +12441,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -13304,18 +13353,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -13420,12 +13481,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -13468,11 +13524,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -13759,12 +13815,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -14019,11 +14075,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -14275,9 +14331,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -15187,18 +15243,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -15303,12 +15371,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -15351,11 +15414,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -15642,12 +15705,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -15902,11 +15965,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -16158,9 +16221,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -17070,18 +17133,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -17186,12 +17261,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -17234,11 +17304,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -17525,12 +17595,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -17785,11 +17855,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -18041,9 +18111,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -18953,18 +19023,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -19069,12 +19151,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -19117,11 +19194,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -19408,12 +19485,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -19668,11 +19745,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -19924,9 +20001,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
@@ -20836,18 +20913,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -20952,12 +21041,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -21000,11 +21084,11 @@ float LiberaMathTan(float x)
     if (x == 0.0) return x;
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
-    float c = LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    float c = LiberaMathKernelCos(reduced.x);
     return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-)LFX"
-R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -21291,12 +21375,12 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
-    float frequency = 1.0;
+)LFX"
+R"LFX(    float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-)LFX"
-R"LFX(        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -21551,11 +21635,11 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
             float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
-            lo[axis] = uint(max(lowCell, 0.0));
+)LFX"
+R"LFX(            lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
         }
-)LFX"
-R"LFX(        uint visited = 0u;
+        uint visited = 0u;
         if (overlaps)
         {
             for (uint z = lo.z; z <= hi.z; ++z)
@@ -21807,9 +21891,9 @@ R"LFX(        uint visited = 0u;
         if (block != 0u)
         {
             worldVelocity = LiberaWorldFieldGrid(block, p);
-            vec3 low = LiberaWorldFieldFloat3(block);
 )LFX"
-R"LFX(            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+R"LFX(            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
                 float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
             vec3 high = low + size;
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;

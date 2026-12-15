@@ -7,9 +7,9 @@ internal static partial class Program
 {
     private static readonly (string Name, Func<float, float, float> Function, ulong Digest)[] FastDigests =
     [
-        ("FSin", (x, _) => GpuShaderMath.FSin(x), 0x1876305e7f682098ul),
-        ("FCos", (x, _) => GpuShaderMath.FCos(x), 0x7d05cc7cacae9076ul),
-        ("FTan", (x, _) => GpuShaderMath.FTan(x), 0x9750afbb8c187093ul),
+        ("FSin", (x, _) => GpuShaderMath.FSin(x), 0xe4edf0aa5366b239ul),
+        ("FCos", (x, _) => GpuShaderMath.FCos(x), 0xa387f94aac286da8ul),
+        ("FTan", (x, _) => GpuShaderMath.FTan(x), 0x530c517785740ae1ul),
         ("FExp", (x, _) => GpuShaderMath.FExp(x), 0x04d3a9fed8a98765ul),
         ("FLog", (x, _) => GpuShaderMath.FLog(x), 0xb200e5ffef9a6467ul),
         ("FPow", (x, y) => GpuShaderMath.FPow(x, y), 0xea855a335a2a91b8ul),

@@ -21,7 +21,8 @@ constexpr auto pi1 = 3.140625f;
 constexpr auto pi2 = 9.67653589793e-4f;
 // Beyond this the reduction loses its exactness: the angle is first wrapped by 2 pi in float.
 constexpr auto reductionLimit = 65536.0f;
-constexpr auto twoPi = 6.28318531f;
+constexpr auto twoPiHigh = 6.283203125f;    // 2 pi to 16 significant bits
+constexpr auto twoPiLow = -1.7817598e-05f;  // the next 16 bits
 constexpr auto inverseTwoPi = 0.159154943f;
 constexpr auto log2e = 1.44269504f;
 constexpr auto ln2High = 0.693359375f;
@@ -67,14 +68,20 @@ auto floorToInt(float v) noexcept -> int
 #define LIBERAFX_FAST_MATH_COLD __attribute__((noinline, cold))
 #endif
 
-// Angles beyond the reduction range are wrapped by 2 pi in float first. Each pass shrinks |x| by 2^-23 or more, so
-// six reach the range from any finite float: deterministic and bounded, only coarser. Kept out of line, so the common
-// path of sin/cos stays a few register instructions without spills.
+// Angles beyond the reduction range are wrapped by 2 pi in float first: x -= m 2 pi, with m = floor(x / 2 pi) cut to
+// its top 8 significant bits (toward zero) and 2 pi in two 16-bit parts. Every product m * part is then exact, so a
+// GPU compiler that fuses the multiply-subtract (FMA) gets the same bits as separate operations. Each pass shrinks |x|
+// by 2^7 or more, so 24 reach the range from any finite float: deterministic and bounded, only coarser. Kept out of
+// line, so the common path of sin/cos stays a few register instructions without spills.
 LIBERAFX_FAST_MATH_COLD auto wrap(float x) noexcept -> float
 {
-    for (auto pass = 0; pass < 6; ++pass)
+    for (auto pass = 0; pass < 24; ++pass)
     {
-        if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
+        if (x > reductionLimit || x < -reductionLimit)
+        {
+            const auto m = fromBits(bits(std::floor(x * inverseTwoPi)) & 0xffff0000u);
+            x = (x - m * twoPiHigh) - m * twoPiLow;
+        }
     }
     return x;
 }

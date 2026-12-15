@@ -132,18 +132,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -248,12 +260,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -285,10 +292,10 @@ float LiberaMathCos(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -525,11 +532,11 @@ float LiberaGpuPow(float a, float b)
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
+)LFX"
+R"LFX(}
 float LiberaGpuLerp(float a, float b, float amount)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }
@@ -1404,18 +1411,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -1520,12 +1539,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -1557,10 +1571,10 @@ float LiberaMathCos(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -1797,11 +1811,11 @@ float LiberaGpuPow(float a, float b)
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
+)LFX"
+R"LFX(}
 float LiberaGpuLerp(float a, float b, float amount)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }
@@ -2676,18 +2690,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -2792,12 +2818,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -2829,10 +2850,10 @@ float LiberaMathCos(float x)
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -3069,11 +3090,11 @@ float LiberaGpuPow(float a, float b)
     if (a < 0.0 && b != floor(b)) return 0.0;
     float v = LiberaGpuFiniteOrZero(LiberaMathPow(abs(a), b));
     return a < 0.0 && fmod(abs(b), 2.0) == 1.0 ? -v : v;
-}
+)LFX"
+R"LFX(}
 float LiberaGpuLerp(float a, float b, float amount)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
+    if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(b) || !LiberaGpuIsFinite(amount)) return 0.0;
     return LiberaGpuFiniteOrZero(a + (b - a) * amount);
 }
 float LiberaGpuSaturate(float a) { return LiberaGpuIsFinite(a) ? clamp(a, 0.0, 1.0) : 0.0; }

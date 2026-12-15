@@ -184,11 +184,45 @@ void checkAccurateTolerance()
     require(lfx_lsl::LiberaMathSin(0.0f) == 0.0f && std::isnan(lfx_lsl::LiberaMathLog(-1.0f)), "accurate special values");
     require(lfx_lsl::LiberaMathPow(-2.0f, 3.0f) == -8.0f && lfx_lsl::LiberaMathPow(0.0f, 0.0f) == 1.0f, "accurate pow signs");
 }
+// The 2 pi wrap of huge angles must not depend on whether a GPU compiler fuses its multiply-subtract: the same wrap
+// with every multiply-subtract as one fmaf must give the same bits for any finite float beyond 65536.
+void checkWrapFusionProof()
+{
+    auto state = std::uint64_t{0x5eed0144};
+    auto mismatches = 0;
+    for (auto index = 0; index < 200000; ++index)
+    {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        auto word = static_cast<std::uint32_t>(state >> 32);
+        word = (word & 0x807fffffu) | ((0x8fu + (word >> 23) % 0x6fu) << 23);  // exponents 2^16 .. 2^126
+        auto x = 0.0f;
+        std::memcpy(&x, &word, sizeof(x));
+        auto fused = x;
+        for (auto pass = 0; pass < 24; ++pass)
+        {
+            if (fused > 65536.0f || fused < -65536.0f)
+            {
+                auto bitsValue = std::uint32_t{};
+                const auto n = std::floor(fused * 0.159154943f);
+                std::memcpy(&bitsValue, &n, sizeof(n));
+                bitsValue &= 0xffff0000u;
+                auto m = 0.0f;
+                std::memcpy(&m, &bitsValue, sizeof(m));
+                fused = std::fmaf(-m, -1.7817598e-05f, std::fmaf(-m, 6.283203125f, fused));
+            }
+        }
+        const auto plain = lfx_lsl::LiberaMathWrapTwoPi(x);
+        if (std::memcmp(&plain, &fused, sizeof(plain)) != 0 || !(plain <= 65536.0f && plain >= -65536.0f)) ++mismatches;
+    }
+    std::printf("wrap fusion proof   %d mismatches of 200000\n", mismatches);
+    require(mismatches == 0, "the 2 pi wrap gives the same bits with fused multiply-subtracts");
+}
 } // namespace
 
 int main()
 {
     checkFastBits();
+    checkWrapFusionProof();
     checkAccurateTolerance();
     if (failures) return EXIT_FAILURE;
     std::puts("gpu math parity tests passed");

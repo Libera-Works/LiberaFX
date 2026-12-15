@@ -149,18 +149,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -265,12 +277,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -295,13 +302,13 @@ float LiberaMathSin(float x)
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
     if (q == 2u) return -LiberaMathKernelSin(reduced.x);
-    return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
-)LFX"
-R"LFX(    vec2 reduced = LiberaMathReduce(x);
+    vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
@@ -556,11 +563,11 @@ float psmooth(float lo,float hi,float value)
 {
     float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
 }
-float pfractal(vec2 uv,PixelOperation op,bool ridged)
+)LFX"
+R"LFX(float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
-)LFX"
-R"LFX(    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
+    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
     {
         float v=pvalue(uv,op.seed+i*0x9e3779b9u);
         if(ridged) v=1.0-abs(2.0*v-1.0);
@@ -827,9 +834,9 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     vec4 r1 = _Instances[quad * 4u + 1u];
     vec4 r2 = _Instances[quad * 4u + 2u];
     // A dead or invalid slot is all zeros.
-    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
 )LFX"
-R"LFX(        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
+R"LFX(    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
+        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
     // Two triangles: (0,0) (1,0) (0,1) (0,1) (1,0) (1,1) in quad uv.
     float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
     float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;
@@ -1070,18 +1077,30 @@ float LiberaMathScale(float value, int n)
     return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
 }
 
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits: the wrapped angle is the same on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+   for (int round = 0; round < 24; round++)
+    {
+        if (y > 65536.0 || y < -65536.0)
+        {
+            float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+            y = (y - m * 6.283203125) - m * -1.7817598e-05;
+        }
+    }
+    return y;
+}
+
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
 // One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.318309886 + 0.5);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
@@ -1186,12 +1205,7 @@ float LiberaMathFAtanUnit(float t)
 vec2 LiberaMathReduce(float x)
 {
     float y = x;
-    // Large angles: wrap by 2 pi in float, a few times (each pass shrinks |y| by 2^-23 or more), so the result stays a
-    // bounded, deterministic sine; only less accurate.
-   for (int round = 0; round < 6; round++)
-    {
-        if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
-    }
+    y = LiberaMathWrapTwoPi(y);
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
@@ -1216,13 +1230,13 @@ float LiberaMathSin(float x)
     if (q == 0u) return LiberaMathKernelSin(reduced.x);
     if (q == 1u) return LiberaMathKernelCos(reduced.x);
     if (q == 2u) return -LiberaMathKernelSin(reduced.x);
-    return -LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    return -LiberaMathKernelCos(reduced.x);
 }
 float LiberaMathCos(float x)
 {
     if (!LiberaMathFinite(x)) return LiberaMathNaN();
-)LFX"
-R"LFX(    vec2 reduced = LiberaMathReduce(x);
+    vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
@@ -1477,11 +1491,11 @@ float psmooth(float lo,float hi,float value)
 {
     float t=hi==lo?(value>=hi?1.0:0.0):saturate((value-lo)/(hi-lo)); return t*t*(3.0-2.0*t);
 }
-float pfractal(vec2 uv,PixelOperation op,bool ridged)
+)LFX"
+R"LFX(float pfractal(vec2 uv,PixelOperation op,bool ridged)
 {
     float result=0.0; float weight=1.0; float total=0.0;
-)LFX"
-R"LFX(    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
+    for(uint i=0u;i<min(uint(op.q.x),8u);++i)
     {
         float v=pvalue(uv,op.seed+i*0x9e3779b9u);
         if(ridged) v=1.0-abs(2.0*v-1.0);
@@ -1748,9 +1762,9 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     vec4 r1 = _Instances[quad * 4u + 1u];
     vec4 r2 = _Instances[quad * 4u + 2u];
     // A dead or invalid slot is all zeros.
-    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
 )LFX"
-R"LFX(        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
+R"LFX(    if (dot(abs(r0), vec4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), vec4(1.0, 1.0, 1.0, 1.0)) +
+        dot(abs(r2), vec4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
     // Two triangles: (0,0) (1,0) (0,1) (0,1) (1,0) (1,1) in quad uv.
     float u = (corner == 1u || corner == 4u || corner == 5u) ? 1.0 : 0.0;
     float v = (corner == 2u || corner == 3u || corner == 5u) ? 1.0 : 0.0;

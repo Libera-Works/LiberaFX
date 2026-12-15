@@ -990,6 +990,15 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 
     pow's error grows with |y log x|: the float exponent itself rounds.
 
+    Angles beyond 65,536 radians are wrapped by 2π in float first. A plain `y - 2π·floor(y/2π)` depends on whether
+    the GPU compiler fuses the multiply-subtract (at 1e30 one GPU gave 0.309 where the CPU gave 0). The wrap
+    (`LiberaMathWrapTwoPi`, Core `wrap`, C# `WrapTwoPi`) therefore cuts `m = floor(y/2π)` to its top 8 significant
+    bits and splits 2π into two 16-bit parts (6.283203125 and -1.7817598e-05): every product is exact, so a fused and
+    an unfused multiply-subtract round alike. Each pass shrinks |y| by 2^7 or more; 24 passes cover every float.
+    `liberafx_gpu_math_parity_tests` checks it with explicit `fmaf` over 200,000 huge angles (0 mismatches), and the
+    engine math probe keeps its ±1e30 inputs for Sin, Cos, FSin, FCos and FTan. A `precise` qualifier was the other
+    option; it has no equivalent in Godot's material shading language, so the exact products were chosen.
+
     Real GPUs add their own division and subnormal behaviour. The engine math probe covers that part: Sin, Cos and
     the seven Fast ops joined `CreateMathProbe` and `math.reference.json`, at 2e-4 absolute and 1e-4 relative.
   - **Fast math: the FSin family. "F" means Fast: less accurate, still deterministic, faster.**
@@ -1026,7 +1035,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
       | FAtan2 | 5e-7 |
       | FPow | 4.5e-6 to 6e-6 (grows with |y log x|) |
 
-      Angles beyond 65,536 radians are wrapped by 2π in float. This is deterministic and bounded, but coarser.
+      Angles beyond 65,536 radians are wrapped by 2π in float with exact products (see "GPU math"). This is deterministic and bounded, but coarser.
     - Speed, in ns per call on the 16-core Windows x64 machine. Core's accurate functions against the Fast ones,
       from `liberafx_fast_math_benchmarks`, best of 5 over 1M inputs:
 
