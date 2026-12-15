@@ -94,6 +94,23 @@ func run() -> void:
 			var name := "high" if tier == 2 else "low"
 			near_image.save_png(artifact_dir.path_join("lod-view.%s.near.png" % name))
 			far_image.save_png(artifact_dir.path_join("lod-view.%s.far.png" % name))
+	# #146/#185 the editor's LOD distance preview: at 30 m the 5 m camera draws like the far one; cleared, blue is back.
+	set_tier(2)
+	for distance in [30.0, -1.0]:
+		ClassDB.class_call_static("LiberaFxQuality", "set_lod_distance", distance)
+		for i in range(4):
+			player.advance(1.0 / 60.0)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image := near_view.get_texture().get_image()
+		var seen := count(image)
+		if distance > 0.0:
+			if seen.red <= MIN_PIXELS or seen.green <= MIN_PIXELS or seen.blue != 0:
+				fail("High, 5 m camera, LOD distance 30 m: red and green draw, blue does not: %s" % str(seen))
+		elif seen.blue <= MIN_PIXELS:
+			fail("High, 5 m camera, LOD distance cleared: blue draws again: %s" % str(seen))
+		if not artifact_dir.is_empty():
+			image.save_png(artifact_dir.path_join("lod-view.override%s.png" % ("30" if distance > 0.0 else "-auto")))
 	set_tier(-1)
 	player.stop()
 	if failures == 0:

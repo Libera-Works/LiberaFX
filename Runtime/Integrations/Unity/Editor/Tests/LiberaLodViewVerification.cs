@@ -98,6 +98,28 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(nearImage);
                 Object.DestroyImmediate(farImage);
             }
+            // #146/#185 the editor's LOD distance preview: at 30 m the 5 m camera draws like the far one; cleared, blue is back.
+            LiberaFxQuality.Tier = 2;
+            try
+            {
+                var step = 0;
+                foreach (var distance in new[] { 30.0, -1.0 })
+                {
+                    LiberaFxLodViews.DistanceOverride = distance;
+                    Require(copy.AdvancePreview(5 / 60d + 3 + ++step) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                    var image = Capture(near);
+                    var (red, green, blue) = Count(image);
+                    if (distance > 0)
+                        Check(red > MinimumPixels && green > MinimumPixels && blue == 0,
+                            $"High, 5 m camera, LOD distance 30 m: red and green draw, blue does not (red {red} green {green} blue {blue}).");
+                    else
+                        Check(blue > MinimumPixels, $"High, 5 m camera, LOD distance cleared: blue draws again (blue {blue}).");
+                    if (!string.IsNullOrEmpty(artifacts))
+                        File.WriteAllBytes(Path.Combine(artifacts, (distance > 0 ? "override30" : "override-auto") + ".near.png"), image.EncodeToPNG());
+                    Object.DestroyImmediate(image);
+                }
+            }
+            finally { LiberaFxLodViews.DistanceOverride = -1; }
             copy.Stop();
         }
 

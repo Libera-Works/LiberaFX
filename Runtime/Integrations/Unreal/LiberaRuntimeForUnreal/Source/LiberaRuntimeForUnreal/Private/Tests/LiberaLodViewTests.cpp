@@ -98,6 +98,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     ON_SCOPE_EXIT
     {
         SetLiberaQualityTier(previousTier);
+        LiberaLodViews::SetDistanceOverride(-1);
         if (effect) effect->Stop();
         FlushRenderingCommands();
         world->DestroyWorld(false);
@@ -218,6 +219,17 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     TestTrue(TEXT("Low, 5 m: red"), nearLow.FindRef(TEXT("red")) > 20);
     TestEqual(TEXT("Low, 5 m: no green or blue"), nearLow.FindRef(TEXT("green")) + nearLow.FindRef(TEXT("blue")), 0);
     TestEqual(TEXT("Low, 30 m: no green or blue"), farLow.FindRef(TEXT("green")) + farLow.FindRef(TEXT("blue")), 0);
+    // #146/#185 the editor's LOD distance preview: at 30 m the 5 m view draws like the far one; cleared, blue is back.
+    SetLiberaQualityTier(2);
+    LiberaLodViews::SetDistanceOverride(30);
+    TestEqual(TEXT("The LOD distance override is kept"), LiberaLodViews::DistanceOverride(), 30.0);
+    const auto nearOverride = read(nearView, TEXT("near-override30"));
+    TestTrue(TEXT("High, 5 m view, LOD distance 30 m: red and green"),
+        nearOverride.FindRef(TEXT("red")) > 20 && nearOverride.FindRef(TEXT("green")) > 20);
+    TestEqual(TEXT("High, 5 m view, LOD distance 30 m: no blue"), nearOverride.FindRef(TEXT("blue")), 0);
+    LiberaLodViews::SetDistanceOverride(-1);
+    const auto nearAuto = read(nearView, TEXT("near-override-auto"));
+    TestTrue(TEXT("High, 5 m view, LOD distance cleared: blue again"), nearAuto.FindRef(TEXT("blue")) > 20);
     return !HasAnyErrors();
 }
 #endif
