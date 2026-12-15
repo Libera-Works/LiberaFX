@@ -458,8 +458,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   a Point Set Output: its upstream becomes the library, the output reads it via
   an External Points card with `source=library`), `link` (nodeId = External
   Points card, id, output, load `hard` = in the package, stored once / `soft` =
-  export writes `<Library>.<engine>.lfxlib`, the engine loads it and the effect
-  starts once it is registered), `unlink` (make local: the library's nodes
+  one slot per library output; export writes `<Library>.<Output>.<engine>.lfxpts`
+  or one `<Effect>.<engine>.lfxbundle` with the effect and its `.lfxpts` files,
+  which the engine imports into its library folder and binds; the effect starts
+  once its slots' libraries are loaded; any library with the same output name
+  and point kind can be bound instead), `unlink` (make local: the library's nodes
   replace the card), `list`, `lock` / `unlock`. Builds use the newest revision.
 - Shared Point Sets (#201): External Points with `source` = `shared` reads the
   points every publisher gives under a registered shared name (asset-rooted,

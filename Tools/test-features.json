@@ -2945,7 +2945,7 @@
       "id": "shared-libraries",
       "title": "Shared Libraries (Sprite Animation, Point Set)",
       "group": "render",
-      "summary": "#215/#227: library assets many effects reference (one form with Graph Group libraries), resolved to the latest revision at compile, stored once in the package's content-addressed library block and expanded by Core; library dependency edges.",
+      "summary": "#215/#227: library assets many effects reference (one form with Graph Group libraries), resolved to the latest revision at compile, stored once in the package's content-addressed library block and expanded by Core; library dependency edges. #244: soft libraries are .lfxpts slots (bound by output name and point kind, swappable in the engine); .lfxbundle carries an effect with its libraries.",
       "paths": [
         "Runtime/tests/cmake/shared-libraries.cmake",
         "Services/Assets/LibraryAssetStore.cs",
@@ -2969,16 +2969,26 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPackageLibraries.cpp",
         "Runtime/tests/PackageLibraryTests.cpp",
         "Tests/SharedLibraryTests.cs",
-        "docs/design/shared-libraries.md"
+        "docs/design/shared-libraries.md",
+        "Services/Assets/EffectBundle.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/*/Assets/LiberaLibraryBinding.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaBundleFactory.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaLibraryBundleTests.cpp",
+        "Runtime/Integrations/Godot/liberafx_library_import.gd",
+        "Runtime/Integrations/Godot/liberafx_bundle_import_plugin.gd",
+        "Runtime/Integrations/Godot/Tests/library_bundle_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxLibraryInterop.cs",
+        "Runtime/Integrations/Unity/Editor/Importers/LiberaFxBundlePostprocessor.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaLibraryBundleVerification.cs"
       ],
       "dependsOn": ["sprite-material", "spawnable-package", "dependency-graph", "graph-groups", "point-sets"],
       "ui": ["--sprite-editor"],
       "tests": {
         "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"],
         "ctest": ["liberafx_package_library_tests"],
-        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu"],
-        "godot": ["sprite_smoke", "point_set_gpu_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run"]
+        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle"],
+        "godot": ["sprite_smoke", "point_set_gpu_smoke", "library_bundle_smoke"],
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--shared-libraries"],

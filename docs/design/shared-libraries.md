@@ -135,22 +135,52 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   curves fed by the game) are not cached and are built per instance as today.
 - Engines: unchanged; Engine Mesh points still come from the host's mesh callback by asset identity.
 
-### 5.3 Point Set: soft — a library package the engine loads
+### 5.3 Point Set: soft — a library file the engine binds (#244)
 
-- An export can also write each soft Point Set library as its own small container (`<Name>.lfxlib`, signature `LFXL`,
-  format version 1: id, name, kind 2, revision, the Point Set source payload). The effect package does not contain it;
-  its dependency table lists the library id as a soft entry.
-- Engines import `.lfxlib` as their own asset type and hold it from the effect asset by a soft reference:
-  Unreal `ULiberaLibraryAsset` (a `TSoftObjectPtr` on the spawnable asset, loaded with the streamable manager), Unity
-  `LiberaFxLibraryAsset` (a ScriptableObject; Unity has no built-in async soft reference, so the effect component
-  holds a `LazyLoadReference` and the game may load the asset its own way — Addressables, an AssetBundle,
-  `Resources.LoadAsync` — and register it), Godot
-  `LiberaLibraryResource` (a `Resource` loaded with `ResourceLoader.load_threaded_request`).
-- When the engine has the bytes, it registers them with the world (`libera_world_register_library` / unregister on
-  unload); Core refcounts them in the same resident cache.
+- **One file per library output.** Export writes each soft library Point Set Output as its own small file
+  (`.lfxpts`, signature `LFPT`, format version 1: library id, library name, output name, kind 2, revision, the
+  Point Set source payload). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not
+  contain the source; its dependency table lists the library id as a soft entry.
+- **Slots.** Each soft entry of the package's library block is a *slot*: point kind (1 points: a model, mesh or frozen
+  set; 2 a curve), the library id and name it was built with, and the output name it reads. Slot i is the i-th soft
+  entry. Core `bindLibrary` / C ABI `libera_package_bind_library` rewrites the package so slot i names the content key
+  of a given file (same length; the result is verified by loading it).
+- **Binding checks shape, not identity.** A file fits a slot when its output name and point kind match
+  (`libraryFits`, `LIBERA_LIBRARY_FITS / OTHER_OUTPUT / OTHER_POINT_KIND / NOT_A_LIBRARY`). Another library with the
+  same output — another rock, another ring — can be swapped in inside the engine; one that does not fit is refused
+  when it is bound, with the reason. Attribute columns are not compared yet.
+- **No search, no "beside the effect".** An engine never looks for libraries by id or folder. Each engine keeps the
+  binding on the effect asset: Unreal `ULiberaSpawnableAsset::SoftLibraries[i]` (`SetSoftLibrary` checks the fit),
+  Unity the `.lfxp` importer's Soft Libraries (each bound path is a `DependsOnSourceAsset`; `LiberaFxSpawnableAsset`
+  holds `LazyLoadReference`s), Godot `LiberaFxPackage.soft_libraries` (the `.lfxp` import options
+  `soft_libraries/slot_i`; the library resources are the package's dependencies, so `ResourceLoader.get_dependencies`
+  lists them and they load with it).
+- **Play.** The engine loads the bound library assets (Unreal streamable manager, Unity lazy references, Godot with the
+  package), which register their content (`libera_library_register`, counted), and plays the bound package bytes.
+- **Missing libraries are named.** An unbound slot is reported at import and at Play with the library's name, id and
+  output (`'Rocks' (8c1e…) output 'Surface'`); the effect returns NOT_READY until it is bound and loaded.
 - **No half-drawn frames:** an instance whose soft libraries are not all registered does not start (no spawn, no
-  draw, time does not advance) and starts on the first advance after they are. The game can ask whether an effect is
-  ready.
+  draw, time does not advance).
+
+### 5.4 Effect bundle (.lfxbundle)
+
+- One file carrying an effect and the `.lfxpts` files it uses: `LFXB`, u32 version 1, u32 count, then per file u8 kind
+  (1 the effect, first and only once; 2 a library), u8[3] 0, u32 slot (0xFFFFFFFF for the effect), u32 + UTF-8 file
+  name (no folders), u32 + bytes. The editor writes it when the export file type is `.lfxbundle`
+  (`<Effect>.<engine>.lfxbundle`); the converter writes it for a `.lfxbundle` output. Core `readBundle` / C ABI
+  `libera_bundle_read_info/entry` read it.
+- Library files inside are named `<Library>.<Output>.<id>.lfxpts`, so the same library from any bundle is one file.
+- **Import.** The effect lands where the bundle is dropped. Each library goes to the project's library folder
+  (Unreal: Project Settings > Plugins > LIBERA FX Libraries; Unity: Project Settings > LIBERA FX Libraries, stored in
+  `ProjectSettings/LiberaFxLibraries.json`; Godot: `libera_fx/import/library_folder`), or the drop folder when none is
+  set. Only that one file is checked: the same library at the same or a newer revision is reused, an older revision is
+  updated in place, a different library under the name is an error. Each library is then bound to its slot.
+  Unreal imports the bundle as the effect asset; Unity writes `<bundle>.lfxp` beside it and binds the importer's
+  slots; Godot imports the bundle as the `LiberaFxPackage`.
+- Tests: native `liberafx_package_library_tests` (slots, fit, bind, bundle), .NET `--point-set-gpu` /
+  `--shared-libraries`, Unreal `Libera.Runtime.LibraryBundle` and `Libera.Runtime.PointSetGpu` (swap), Godot
+  `library_bundle_smoke` and `point_set_gpu_smoke` (swap), Unity `LiberaLibraryBundleVerification` and
+  `LiberaPointSetGpuVerification` (swap). The bundle tests also bind 256 effects to one library.
 
 ## 6. Editor flows
 
@@ -214,7 +244,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
     the existing sprite tests on fixtures that now carry the library block (`shared-libraries` in test-features.json).
   - Docs: `sprite-animation.md` EN/JA "Share an animation between effects", MCP guide, operator skill.
 - [x] Stage 2, #215: `.lfxpoints`, External Points From = Library, hard path + resident cache, soft path and
-  `.lfxlib` in three engines, docs, tests.
+  `.lfxlib` (renamed `.lfxpts` with per-output slots in #244, §5.3) in three engines, docs, tests.
   - `PointSetLibrary` store + validation; a library card is lowered into copies of the library's upstream nodes;
     Point Set table kind 13 (content key) + package library entry kind 2 (soft flag 1 = key only); Core registry
     (`LbPackageLibraries`, public `liberafx/LbLibraries.h`, C ABI `libera_library_read_info/register/unregister`,
