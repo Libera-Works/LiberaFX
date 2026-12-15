@@ -143,7 +143,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
-**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU パーティクル](gpu-particles.md)・[Fluid 2D](fluid-2d.md#push-the-fluid-with-world-fields-wind)・[Fluid 3D](fluid-3d.md) を参照してください。
+**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU パーティクル](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
 <span id="collide-with-the-scene-scene-depth"></span>
 
@@ -197,7 +197,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 
 ## フィールドから線を作る
 
-**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、リボンレンダラーで描けます。[Topology・リボン](particle-topology.md)を参照してください。
+**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、リボンレンダラーで描けます。[Topology](particle-topology.md)を参照してください。
 
 ## サンプル
 

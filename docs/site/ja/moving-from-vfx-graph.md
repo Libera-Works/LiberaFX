@@ -93,7 +93,7 @@ title: Unity VFX Graph から移る
 | Sort | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Shader Graph outputs | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
-| Distortion output | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
+| Distortion output | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 | Bounds (manual or recorded) | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
 
 ### イベントと制御
@@ -147,7 +147,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * [World Field](fields.md)：エフェクトをまたいで力・風・密度を共有します。Scene Depth の Field で、GPU パーティクルがカメラに映る物と衝突します。
 * [Topology](particle-topology.md)：パーティクルどうしのつながり（リボン・最短経路・伝わる波）。
 * [Point Attributes](point-sets.md)：形の上の点に、名前つきの値を持たせて放出に使います。
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md)：煙・炎・水のグリッドのシミュレーション。
+* [Fluid](fluid.md)：煙・炎・水のグリッドのシミュレーション。
 * 1 つのエフェクトを Unreal・Unity・Godot で同じように再生します（違いは [エンジンごとの違い](engine-differences.md) にまとめています）。
 
 ## 次に読む

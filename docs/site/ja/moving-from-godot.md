@@ -84,7 +84,7 @@ title: Godot のパーティクルから移る
 | Decal node | ✓ あり | Direct Draw の **Direct Decal Renderer**。パーティクルごとに 1 枚なら **CPU Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |
 | Lights in particles | ✗ なし | ライトのレンダラーはまだない（#150）。 |
 | Materials | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
-| Screen-reading (distortion) shaders | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
+| Screen-reading (distortion) shaders | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 
 ## まだないもの
 
@@ -125,7 +125,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * [World Field](fields.md)：エフェクトをまたいで力・風・密度を共有します。Scene Depth の Field で、GPU パーティクルがカメラに映る物と衝突します。
 * [Topology](particle-topology.md)：パーティクルどうしのつながり（リボン・最短経路・伝わる波）。
 * [Point Attributes](point-sets.md)：形の上の点に、名前つきの値を持たせて放出に使います。
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md)：煙・炎・水のグリッドのシミュレーション。
+* [Fluid](fluid.md)：煙・炎・水のグリッドのシミュレーション。
 * 1 つのエフェクトを Unreal・Unity・Godot で同じように再生します（違いは [エンジンごとの違い](engine-differences.md) にまとめています）。
 
 ## 次に読む

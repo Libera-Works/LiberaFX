@@ -135,7 +135,7 @@ For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 * [World Fields](fields.md): forces, wind and density shared across effects; a Scene Depth Field lets GPU particles collide with what the camera sees.
 * [Topology](particle-topology.md): links between particles (ribbons, shortest paths, travelling waves).
 * [Point Attributes](point-sets.md): named values on points of a shape, used for emission.
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md): grid simulations for smoke, fire and water.
+* [Fluid](fluid.md): grid simulations for smoke, fire and water.
 * One effect plays the same in Unreal, Unity and Godot (the real differences are listed in [Engine differences](engine-differences.md)).
 
 ## Next steps

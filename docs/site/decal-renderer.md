@@ -1,10 +1,10 @@
 ---
-title: Decal renderer
+title: Decal
 ---
 
 [Home](index.md) · [Editor reference](editor-reference.md)
 
-# Decal renderer
+# Decal
 
 > **Audience:** Effect Artists & Designers — put scorch marks, footprints, magic circles and splats on the ground and walls.
 

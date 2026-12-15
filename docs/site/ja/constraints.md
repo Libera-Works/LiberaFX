@@ -1,10 +1,10 @@
 ---
-title: ロープ・布（Constraint）
+title: Constraint
 ---
 
 [ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology](particle-topology.md)
 
-# Constraint：ロープ・鎖・布・ゴムひもを作る
+# Constraint
 
 **Constraint** は点どうしをつなぎとめます。どの点がつながっているかを **トポロジー**（◆ 名前）から読み、毎ステップ、つながった点どうしをつながりが最初に現れたときの距離へ引き戻します。一列のパーティクルはロープや鎖に、面は布に、円盤の縁はゴムひもになります。点を固定したり、伸びすぎたつながりを切ったり、平面の上に乗せたりもできます。
 
@@ -93,5 +93,5 @@ GPU パーティクルでは、GPU パーティクルのプログラムにある
 
 - 点をつなぐルールは [Topology](particle-topology.md)。
 - Spawn と Update の基本は [CPU パーティクル](cpu-particles.md)。
-- 目標へバネで戻すには [目標へ向かわせる（Goal）](particle-goals.md)。
+- 目標へバネで戻すには [Goal](particle-goals.md)。
 - [ノードを調べる](node-reference.md)。

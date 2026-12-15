@@ -21,7 +21,9 @@ You can also invoke individual capture flags on `CommentImageSmokeTests` from th
 repository root with a fresh, empty `LIBERAFX_DATA_ROOT` and a new absolute
 output directory:
 
-- `--editor-documentation <newdir>`
+- `--editor-documentation <newdir>` (also the overview screens drawn from samples: `root-cards` and
+  `draw-stack` from ReferenceExplosion, `local-field` from FieldParentExplosion, `render-targets-flow`
+  from DistortionShockwave)
 - `--cpu-particle-documentation <newdir>`
 - `--gpu-documentation <newdir>`
 - `--ribbon-documentation <newdir>`

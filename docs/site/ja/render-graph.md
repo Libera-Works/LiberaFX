@@ -2,7 +2,7 @@
 title: Render Graph
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology・リボン](particle-topology.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Topology](particle-topology.md)
 
 # Render Graph
 
@@ -41,7 +41,7 @@ Render Graph は通常のノードエディタで開き、階層バーやコピ�
 **Ribbon レンダラー**（**Direct Draw** の Ribbon カードと、CPU パーティクルの中の
 Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)
 を参照してください。帯の設定はこれまでどおりインスペクターで行います
-（[Topology・リボン](particle-topology.md)）。
+（[Topology](particle-topology.md)）。
 
 ## コンテキストノード
 
@@ -342,4 +342,4 @@ z がアスペクト、w がニアです。カットはカメラが飛んだフ�
 
 エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 
-フリップブックの再生については[パーティクルのアニメーション](sprite-animation.md)、マテリアルのシェーダー仕様については[エンジンのマテリアル](engine-integration.md#engine-materials)を参照してください。
+フリップブックの再生については[Sprite Animation](sprite-animation.md)、マテリアルのシェーダー仕様については[エンジンのマテリアル](engine-integration.md#engine-materials)を参照してください。

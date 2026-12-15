@@ -67,7 +67,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Force (constant) | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Vector Field Force | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
-| Conform to Sphere / Attractor | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
+| Conform to Sphere / Attractor | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Goals](particle-goals.md)). |
 | Set Color over Life (gradient) | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Set Size over Life | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
 | Set Size / Color by Speed | ✓ Same idea | **Size by Speed** / **Color by Speed** standard modules in Update. |
@@ -93,7 +93,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Sort | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Soft Particle / Camera Fade | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
 | Shader Graph outputs | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
-| Distortion output | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render targets](render-targets.md)). |
+| Distortion output | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
 | Bounds (manual or recorded) | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |
 
 ### Events and control
@@ -147,7 +147,7 @@ For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 * [World Fields](fields.md): forces, wind and density shared across effects; a Scene Depth Field lets GPU particles collide with what the camera sees.
 * [Topology](particle-topology.md): links between particles (ribbons, shortest paths, travelling waves).
 * [Point Attributes](point-sets.md): named values on points of a shape, used for emission.
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md): grid simulations for smoke, fire and water.
+* [Fluid](fluid.md): grid simulations for smoke, fire and water.
 * One effect plays the same in Unreal, Unity and Godot (the real differences are listed in [Engine differences](engine-differences.md)).
 
 ## Next steps

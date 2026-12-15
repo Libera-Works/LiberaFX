@@ -63,7 +63,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Drag | ✓ Same idea | **Drag** standard module. |
 | Vortex Velocity / Force | ✓ Same idea | **Vortex Force** standard module. |
 | Acceleration Force / Linear Force | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
-| Point Attraction Force | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
+| Point Attraction Force | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Goals](particle-goals.md)). |
 | Curl Noise Force | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Scale Color / Color from curve | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Scale Sprite Size / Scale Mesh Size | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
@@ -73,7 +73,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Collision | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Sub UV Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Dynamic Material Parameters / custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
-| Simulation stages, Grid 2D / 3D | ✗ Missing | Not in the Effect Graph alone; [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) and World Fields cover grid simulations (see Beyond). |
+| Simulation stages, Grid 2D / 3D | ✗ Missing | Not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond). |
 | Neighbor Grid 3D | ✗ Missing | Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond). |
 | GPU simulation, custom HLSL | ✓ Same idea | **GPU Particle** node; edit its kernels or write [.lsl shaders](shader-language.md). |
 
@@ -92,7 +92,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Camera Offset | ✓ Same idea | **Camera Offset** standard module in the Render Graph. |
 | Materials, dynamic parameters | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
-| Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render targets](render-targets.md)). |
+| Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
 | Soft particles / depth fade (material) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
 | Fixed bounds | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |
 
@@ -114,7 +114,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No per-particle scene objects; call game code with Game I/O script actions.
 * Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).
-* Not in the Effect Graph alone; [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) and World Fields cover grid simulations (see Beyond).
+* Not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond).
 * No light renderer yet (#150).
 * Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
 * GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
@@ -148,7 +148,7 @@ For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 * [World Fields](fields.md): forces, wind and density shared across effects; a Scene Depth Field lets GPU particles collide with what the camera sees.
 * [Topology](particle-topology.md): links between particles (ribbons, shortest paths, travelling waves).
 * [Point Attributes](point-sets.md): named values on points of a shape, used for emission.
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md): grid simulations for smoke, fire and water.
+* [Fluid](fluid.md): grid simulations for smoke, fire and water.
 * One effect plays the same in Unreal, Unity and Godot (the real differences are listed in [Engine differences](engine-differences.md)).
 
 ## Next steps

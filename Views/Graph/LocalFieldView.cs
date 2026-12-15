@@ -25,7 +25,8 @@ public sealed class LocalFieldView : UserControl
     private const double Margin0 = 40;
     private const double LineStep = 14;
 
-    private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
+    // Top-left like the other overview screens: in a large window the columns do not float in the middle.
+    private readonly Canvas _canvas = new() { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(16, 10, 16, 4) };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
     private GraphWorkspaceViewModel? _graph;

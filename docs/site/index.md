@@ -141,34 +141,16 @@ Simulate high-count particles on the GPU with shapes, noise, easing, and metabal
 </div>
 <div class="doc-card" markdown="1">
 
-[Direct Draw](direct-draw.md)
-{: .doc-card-title}
-
-Place a single sprite, 3D model, metaball, or ribbon without spawning particles.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Sprite Animation](sprite-animation.md)
-{: .doc-card-title}
-
-Cut an atlas into frames, layer parts and play them on each particle.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
 [Point Sets](point-sets.md)
 {: .doc-card-title}
 
-Spawn particles or drive Fields from meshes, splines, curves, or other particle systems.
+Points from meshes, splines, curves or particles, to emit from and to feed Fields and Topologies.
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[Particle Goals](particle-goals.md)
+[Goals](particle-goals.md)
 {: .doc-card-title}
 
 Give each particle a target and a home, spring it back or make it arrive on time.
@@ -177,91 +159,19 @@ Give each particle a target and a home, spring it back or make it arrive on time
 </div>
 <div class="doc-card" markdown="1">
 
-[Ropes and cloth](constraints.md)
+[Constraints](constraints.md)
 {: .doc-card-title}
 
-Link particles into ropes, chains and cloth with the Constraint Solver; pin them and let links snap.
+Keep linked points together with the Constraint Solver; pin them and let links snap.
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[Ribbons & Trails](ribbon-renderer.md)
+[Topology](particle-topology.md)
 {: .doc-card-title}
 
-Draw ropes, beams, sword arcs and trails with Ribbon renderers.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Particle Topology & Ribbons](particle-topology.md)
-{: .doc-card-title}
-
-Join particles into trails, chains, webs and paths, and draw them as ribbons.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Render Graph](render-graph.md)
-{: .doc-card-title}
-
-Control per-particle position, facing, size, radius, and color for each camera view.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Render Targets](render-targets.md)
-{: .doc-card-title}
-
-Draw particles into a screen buffer that a post-process reads, such as shock-wave distortion.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Draw Order](draw-order.md)
-{: .doc-card-title}
-
-Decide which renderer draws first inside an effect, and sort whole groups against other effects.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Fluid2D](fluid-2d.md)
-{: .doc-card-title}
-
-2D grid-based smoke, fire, free-surface water, and shallow-water simulations.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Fluid3D](fluid-3d.md)
-{: .doc-card-title}
-
-Volumetric smoke, fire and grid water connected to Fields.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Local Field](local-field.md)
-{: .doc-card-title}
-
-Fluids and flow-map textures that an effect makes and its own GPU particles read, scope by scope.
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[World Fields](fields.md)
-{: .doc-card-title}
-
-Make effects react to each other with tagged velocity, density, noise, or curve fields.
+Join particles and points into trails, chains, webs and paths, and name the lines for ribbons, constraints and Fields.
 {: .doc-card-desc}
 
 </div>
@@ -276,10 +186,119 @@ Generate procedural meshes, textures, and materials directly inside the node gra
 </div>
 <div class="doc-card" markdown="1">
 
-[Create & Tune with AI](mcp-guide.md)
+[MCP Client Guide](mcp-guide.md)
 {: .doc-card-title}
 
-Ask an AI assistant in plain language to build a fountain, adjust colors and timing, or lighten heavy effects—all as editable nodes you can tweak yourself.
+Let an AI client read these guides, edit graphs and check previews over MCP.
+{: .doc-card-desc}
+
+</div>
+</div>
+
+## Draw
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Draw](draw.md)
+{: .doc-card-title}
+
+Choose how an effect appears: sprites, models, metaballs, ribbons and decals, with their materials, targets and order.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Direct Draw](direct-draw.md)
+{: .doc-card-title}
+
+Place a single sprite, model, metaball, ribbon or decal without spawning particles.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Sprite Animation](sprite-animation.md)
+{: .doc-card-title}
+
+Cut an atlas into frames, layer parts and play them on each particle.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Ribbon](ribbon-renderer.md)
+{: .doc-card-title}
+
+Draw a strip along a line of points: trails, ropes, beams and sword arcs.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Decal](decal-renderer.md)
+{: .doc-card-title}
+
+Project decals onto the ground and walls, one per particle or one alone.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Render Graph](render-graph.md)
+{: .doc-card-title}
+
+Control per-particle position, facing, size, radius, and color for each camera view.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Render Target](render-targets.md)
+{: .doc-card-title}
+
+Draw into a screen buffer that a post-process reads, such as distortion.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Draw Order](draw-order.md)
+{: .doc-card-title}
+
+Decide which renderer draws first inside an effect, and sort whole groups against other effects.
+{: .doc-card-desc}
+
+</div>
+</div>
+
+## Fields and Fluids
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[World Fields](fields.md)
+{: .doc-card-title}
+
+Make effects react to each other with tagged velocity, density, noise, or curve fields.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Local Field](local-field.md)
+{: .doc-card-title}
+
+Fluids, flow maps and Fields that one effect makes and reads itself, scope by scope.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Fluid](fluid.md)
+{: .doc-card-title}
+
+Smoke, ink, fire and water simulated on a 2D or 3D grid, carrying particles and other effects.
 {: .doc-card-desc}
 
 </div>

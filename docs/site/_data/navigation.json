@@ -88,44 +88,60 @@
           "ja": "GPU パーティクル"
         },
         {
-          "path": "direct-draw.html",
-          "en": "Draw one item (Direct Draw)",
-          "ja": "1 つだけ描く（Direct Draw）"
-        },
-        {
-          "path": "sprite-animation.html",
-          "en": "Animate particle textures",
-          "ja": "パーティクルのアニメーション"
-        },
-        {
           "path": "point-sets.html",
-          "en": "Emit from shapes (Point Sets)",
-          "ja": "形から出す（Point Set）"
+          "en": "Point Sets",
+          "ja": "Point Set"
         },
         {
           "path": "particle-goals.html",
-          "en": "Send particles to a goal",
-          "ja": "目標へ向かわせる（Goal）"
+          "en": "Goals",
+          "ja": "Goal"
         },
         {
           "path": "constraints.html",
-          "en": "Ropes and cloth (Constraints)",
-          "ja": "ロープ・布（Constraint）"
-        },
-        {
-          "path": "ribbon-renderer.html",
-          "en": "Ribbons and trails",
-          "ja": "帯・軌跡を作る"
-        },
-        {
-          "path": "decal-renderer.html",
-          "en": "Decals on the ground and walls",
-          "ja": "地面や壁にデカールを貼る"
+          "en": "Constraints",
+          "ja": "Constraint"
         },
         {
           "path": "particle-topology.html",
-          "en": "Particle topology & ribbons",
-          "ja": "Topology・リボン"
+          "en": "Topology",
+          "ja": "Topology"
+        },
+        {
+          "path": "procedural-resources.html",
+          "en": "Procedural resources",
+          "ja": "プロシージャル素材"
+        }
+      ]
+    },
+    {
+      "en": "Draw",
+      "ja": "描画",
+      "items": [
+        {
+          "path": "draw.html",
+          "en": "Draw overview",
+          "ja": "描画の概要"
+        },
+        {
+          "path": "direct-draw.html",
+          "en": "Direct Draw",
+          "ja": "Direct Draw"
+        },
+        {
+          "path": "sprite-animation.html",
+          "en": "Sprite Animation",
+          "ja": "Sprite Animation"
+        },
+        {
+          "path": "ribbon-renderer.html",
+          "en": "Ribbon",
+          "ja": "Ribbon"
+        },
+        {
+          "path": "decal-renderer.html",
+          "en": "Decal",
+          "ja": "Decal"
         },
         {
           "path": "render-graph.html",
@@ -134,23 +150,24 @@
         },
         {
           "path": "render-targets.html",
-          "en": "Render targets (distortion)",
-          "ja": "レンダーターゲット（歪み）"
+          "en": "Render Target",
+          "ja": "Render Target"
         },
         {
           "path": "draw-order.html",
-          "en": "Draw order",
+          "en": "Draw Order",
           "ja": "描画順"
-        },
+        }
+      ]
+    },
+    {
+      "en": "Fields and fluids",
+      "ja": "Field とフルイド",
+      "items": [
         {
-          "path": "fluid-2d.html",
-          "en": "Fluid 2D: smoke, fire, water",
-          "ja": "Fluid 2D：煙・炎・水"
-        },
-        {
-          "path": "fluid-3d.html",
-          "en": "Fluid 3D: smoke, fire, water",
-          "ja": "Fluid 3D：煙・炎・水"
+          "path": "fields.html",
+          "en": "World Fields",
+          "ja": "World Field"
         },
         {
           "path": "local-field.html",
@@ -158,14 +175,9 @@
           "ja": "Local Field"
         },
         {
-          "path": "fields.html",
-          "en": "World Fields",
-          "ja": "World Field"
-        },
-        {
-          "path": "procedural-resources.html",
-          "en": "Procedural resources",
-          "ja": "プロシージャル素材"
+          "path": "fluid.html",
+          "en": "Fluid",
+          "ja": "Fluid"
         }
       ]
     },
@@ -180,8 +192,8 @@
         },
         {
           "path": "game-io.html",
-          "en": "Control from the game (Game I/O)",
-          "ja": "ゲームから操作する（ゲーム I/O）"
+          "en": "Game I/O",
+          "ja": "ゲーム I/O"
         },
         {
           "path": "engine-integration.html",

@@ -2,64 +2,74 @@
 title: Local Field
 ---
 
+[Home](index.md) · [World Fields](fields.md) · [Fluid](fluid.md) · [GPU particles](gpu-particles.md)
+
 # Local Field
 
-> **Audience:** Effect Artists & Designers — pass fluid velocity, flow maps and force fields between graphs inside the same effect.
+> **Audience:** Effect Artists & Designers — make fluids, flow maps and force fields that only this effect uses, and read them from its particles.
 
 A **Local Field** is spatial data that one effect makes and reads itself, such as the velocity of a fluid that moves the effect's own GPU particles, or a vortex that swirls its own particles. Unlike a [World Field](fields.md), it is not shared with other effects and has no tags.
+
+Everything a scope makes for itself lives in that scope's **Local Field graph**: its fluids, its Flow Map Fields and its Field nodes (Primitive, Procedural, Composite, SDF, Derived, Particle).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
-- [Open the Local Field screen](#open-the-local-field-screen)
-- [Scopes: who can read what](#scopes-who-can-read-what)
-- [Add a field](#add-a-field)
-- [Local Field graph: force fields](#local-field-graph-force-fields)
-- [Read a field from GPU particles](#read-a-field-from-gpu-particles)
-- [Flow Map Field](#flow-map-field)
-- [Limits](#limits)
+* TOC
+{:toc}
 
 </details>
 
-## Open the Local Field screen
+<a id="open-the-local-field-screen"></a>
 
-1. Open the file. It starts on the overview cards.
-2. In the **Effect Graph** card, find the **Local Field** card and click **Edit Graph**.
-3. The breadcrumb reads *file › Local Field*. Click the file name to come back.
+## The Local Field screen
 
-The screen shows one column per **scope**, side by side, with lines from each parent to its children. Each column lists the fields of that scope as cards.
+1. Open the file. It starts on the root cards.
+2. The **Local Field** card sits at the bottom of the **Effect Graph** card and counts the effect's Local Fields (fluids, flow maps and Field nodes). Click its **Edit Graph** (or double-click the card).
+3. If the effect has no Spawnable Group, this opens the root's [Local Field graph](#open-the-local-field-graph) directly. Otherwise it opens the **Local Field screen**, with one column per scope.
+4. The breadcrumb reads *file › Local Field*. Click the file name to come back to the root cards.
+
+[![The Local Field screen: a column for the Root and one for a Spawnable Group, joined by a line, each with its Local Field graph card](images/editor/local-field-en.png)](images/editor/local-field-en.png)
+
+Each column shows, from the top:
+
+* the scope's name and kind (Root or Spawnable Group); a nested scope also lists the scopes it sees ("Also sees: …");
+* the **Local Field graph** card: the scope's Field nodes as ◇ *name · kind*, and **Edit Graph**;
+* one card per fluid and Flow Map Field of the scope, with the outputs it publishes. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it in its Local Field graph and set it in the Inspector.
 
 ## Scopes: who can read what
 
 ![Local Field scope hierarchy: Root, Spawnable Group A, nested B, and isolated sibling C](images/diagrams/local-field-scopes.png)
 
-The scopes are the root of the effect and every **Spawnable Group** inside it.
+The scopes are the root of the effect and every **Spawnable Group** inside it. On the Local Field screen, lines join each parent to its children.
 
 - A scope can read its **own** fields and the fields of **every scope above it** (its parent, the parent's parent, up to the root).
 - It cannot read a **sibling's** fields or a **child's** fields.
 
-For example, with *Root › A › B* and *Root › C*: particles in B can read fields of B, A and Root; particles in C can read fields of C and Root, but never A's or B's. The column header of a nested scope lists what it also sees ("Also sees: A, Root").
+For example, with *Root › A › B* and *Root › C*: particles in B can read fields of B, A and Root; particles in C can read fields of C and Root, but never A's or B's. Reading a sibling's or a child's field stops the build with the reader's and the field's names.
 
 At run time each spawned instance remembers the instance that spawned it, so a child always reads the field of **its own** parent instance, even when the parent template has several live instances.
 
-## Add a field
+<a id="add-a-field"></a>
 
-Everything a scope makes for itself is stored in that scope's **Local Field graph**: its fluids, its Flow Map Fields and the Field kinds of the [next section](#local-field-graph-force-fields). Open it with the column's **Edit Graph** (it is created the first time), right-click empty space and choose **Add Node**:
+## Open the Local Field graph
+
+Press **Edit Graph** on a column's **Local Field graph** card (with no Spawnable Group, on the Local Field card of the root cards). The graph is created the first time. It flows from top to bottom like the [World Field](fields.md) graph. Right-click empty space and choose **Add Node**:
 
 | Node | Adds |
 | --- | --- |
-| **Fluid 2D** | A [2D fluid](fluid-2d.md). Publishes Velocity, Density and Temperature. |
-| **Fluid 3D** | A [3D fluid](fluid-3d.md). Publishes Volume Velocity, Volume Density and Volume Temperature. |
+| **Fluid 2D**, **Fluid 3D** | A [fluid](fluid.md). Fluid 2D publishes Velocity, Density and Temperature; Fluid 3D publishes Volume velocity, Volume density and Volume temperature. Double-click it to open its Fluid Flow. |
 | **Flow Map Field** | A [Flow Map Field](#flow-map-field) from a texture. Publishes Flow velocity (m/s). |
+| Field nodes | The [Field kinds](#local-field-graph-force-fields) below. |
 | **Owner Matrix**, **Transform**, **Matrix Compose**, **Matrix Multiply** | Place a fluid: wire one into the fluid's **Draw Matrix**. Without one, the fluid sits at the world origin; Owner Matrix moves it with the object that plays the effect. |
 
-Fluids and Flow Map Fields can be placed only in a Local Field graph, not in the Effect Graph or a Spawnable Group's graph. A document that still has one there does not build, and the error names the node. When the effect is built, they run as GPU work of their scope, as before.
+Fluids and Flow Map Fields can be placed only in a Local Field graph, not in the Effect Graph or a Spawnable Group's graph. A document that still has one there does not build, and the error names the node. When the effect is built, they run as GPU work of their scope.
 
-The columns of the Local Field screen list each scope's fluids and Flow Map Fields as cards: click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it in its Local Field graph and set it in the Inspector. In the Local Field graph, double-click a fluid (or press **Edit Graph** on its card) to open its Fluid Flow.
+<a id="local-field-graph-force-fields"></a>
 
-## Local Field graph: force fields
+## Field kinds
 
-Each column also has a **Local Field graph** card. Click its **Edit Graph** to open the scope's Local Field graph (it is created the first time). It looks and works like the [World Field](fields.md) graph, top to bottom, and holds the same Field nodes, next to the scope's fluids and Flow Map Fields:
+A Local Field graph holds the same Field nodes as the World Field graph:
 
 | Kind | What it makes |
 | --- | --- |
@@ -76,31 +86,33 @@ Differences from the World Field graph:
 - **Field names are unique in the effect**, World and Local together.
 - Collect nodes, Scene Depth and Simulation Fields stay in the World Field graph.
 
-**Read a Local Field** by its name, like a World Field:
-
-- **CPU particles:** the **World Field** node in a Spawn or Update stage (Add Node ▸ Field ▸ ◇ name lists the Local Fields this scope can read, then the World Fields).
-- **GPU particles:** `worldField("Vortex:force", @Position)` or the World Field operation. The particle's Local Field card lists the Local Field graph Fields it can read.
-
-The same scope rule applies: own scope and the scopes above. Reading a sibling's or a child's Local Field stops the build with the reader's and the Field's names.
-
 **Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Particle Field of a CPU system is one frame late the same way; of a GPU system it is gathered on the GPU and read back, 2–3 frames late (the node and the reader show it with the bytes a frame). A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
 
-## Read a field from GPU particles
+<a id="read-a-field-from-gpu-particles"></a>
 
-1. Open the GPU particle. The **Local Field** card is at the top of its Flow.
-2. The card lists every field visible from the particle's scope (its own scope first, then the scopes above). Check the outputs you want.
-3. Each checked output becomes a field with a name (for example `velocity`), shown after the arrow.
+## Read a Local Field
+
+A reader sees the Local Fields of its own scope and the scopes above it.
+
+**Field nodes, by name.** They are read like a World Field:
+
+- **CPU particles:** the **World Field** node in a Spawn or Update stage. **Add Node ▸ Field ▸ ◇ name** lists the Local Fields this scope can read, then the World Fields.
+- **GPU particles:** `worldField("Vortex:force", @Position)` or the World Field operation. The particle's **Local Field** card lists the Field nodes it can read.
+
+**Fluids and Flow Map Fields, through slots.** GPU particles read them:
+
+1. Open the GPU particle. The **Local Field** card is at the top of its Flow and shows the slots in use (for example *1 / 4*).
+2. Click the card. The Inspector shows four **Slots**. In a slot, pick an output (*node · output (scope)*) of a fluid or Flow Map Field this scope can see.
+3. The slot becomes a field with a name such as `velocity`; change it under **Name**. Set **Sampling**, **Outside the area** and **Time** if needed.
 4. In a kernel, read it with `sampleField("velocity", @Position)` or the **Sample Field** node. **Field Inside** tells whether a point is inside a fluid's grid.
 
-A field name must not be the same as one of the GPU particle's own resources.
-
-Uncheck an output to remove the field.
+A field name must not be the same as one of the GPU particle's own resources. Set a slot back to **(None)** to remove its field. See [Drive another GPU particle system](fluid.md#drive-another-gpu-particle-system) for an example.
 
 ## Flow Map Field
 
 A Flow Map Field gives particles a fixed velocity field painted in a texture. The texture's RG channels are signed-normalized velocity (0.5 = zero).
 
-Select the node and set, in the Inspector:
+Select the node (or click its card on the Local Field screen) and set, in the Inspector:
 
 | Setting | Meaning |
 | --- | --- |
@@ -116,6 +128,6 @@ No extra engine setup is needed to play a Flow Map Field.
 
 ## Limits
 
-- Fluids and Flow Map Fields are read by **GPU particles** only (a CPU read would need a GPU → CPU readback). The Local Field graph's Fields are read by CPU and GPU particles.
-- A GPU particle reads the fields of at most **one Fluid 3D**.
+- Fluids and Flow Map Fields are read by **GPU particles** only (a CPU read would need a GPU → CPU readback). Field nodes are read by CPU and GPU particles.
+- A GPU particle has at most **four** slots, and reads the fields of at most **one Fluid 3D**.
 - **Field Inside** cannot read a Flow Map Field; a flow map covers its whole rectangle.

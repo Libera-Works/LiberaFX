@@ -1,10 +1,10 @@
 ---
-title: レンダーターゲット
+title: Render Target
 ---
 
 [ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md) · [プロシージャル素材](procedural-resources.md)
 
-# レンダーターゲット
+# Render Target
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 陽炎や衝撃波の歪みのように、ポストプロセスが読む画面バッファへパーティクルを描きます。
 
@@ -22,13 +22,11 @@ Material ピンはそのままで、描く先とブレンドだけがターゲ�
 ## Flow の Target カード
 
 CPU Particle・GPU Particle・Direct Draw の Flow では、レンダラーが Target カードの下に並びます。
+新しいパーティクルは **ターゲット: フレームバッファー** で始まります。サンプル `DistortionShockwave` の
+*Shock wave* パーティクルには **ターゲット: レンダーテクスチャー「Distortion」** だけがあるので、
+スプライトは画面ではなくスロットに描かれます。
 
-```
-ターゲット: フレームバッファー                   （新しいパーティクルはこれで始まります）
-  1. CPU Sprite Renderer
-ターゲット: レンダーテクスチャー「Distortion」
-  2. CPU Sprite Renderer
-```
+[![Shock wave の CPU パーティクルの Flow：Spawn・Update・Topology の後に、ターゲット: レンダーテクスチャー「Distortion」と CPU Sprite Renderer、+ 描画 (Renderer) を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
 
 - Target カードごとに **+ 描画 (Renderer) を追加** があります。そのターゲットに置けるレンダラーだけが
   出てきます。Sprite・Model・Metaball・Ribbon のカードは、どのターゲットにも置けます。

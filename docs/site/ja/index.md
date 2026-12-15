@@ -141,34 +141,16 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
-[1 つだけ描く（Direct Draw）](direct-draw.md)
+[Point Set](point-sets.md)
 {: .doc-card-title}
 
-パーティクルを使わず、スプライト・モデル・メタボール・リボンを 1 つ配置します。
+メッシュ・スプライン・曲線・別パーティクルの点群。放出に使い、Field や Topology にも渡します。
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[パーティクルのアニメーション](sprite-animation.md)
-{: .doc-card-title}
-
-アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[形から出す（Point Set）](point-sets.md)
-{: .doc-card-title}
-
-メッシュ・スプライン・曲線・別パーティクルの点群から放出し、Field や Topology にも流用します。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[目標へ向かわせる（Goal）](particle-goals.md)
+[Goal](particle-goals.md)
 {: .doc-card-title}
 
 パーティクルごとに目標と帰る場所を持たせ、バネで戻したり、決めた時間ぴったりに到着させたりします。
@@ -177,91 +159,19 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
-[ロープ・布（Constraint）](constraints.md)
+[Constraint](constraints.md)
 {: .doc-card-title}
 
-Constraint Solver で粒をつなぎ、ロープ・鎖・布にします。固定したり、伸びすぎたら切ったりできます。
+Constraint Solver でつながった点を保ちます。固定したり、伸びすぎたら切ったりできます。
 {: .doc-card-desc}
 
 </div>
 <div class="doc-card" markdown="1">
 
-[帯・軌跡を作る](ribbon-renderer.md)
+[Topology](particle-topology.md)
 {: .doc-card-title}
 
-リボンレンダラーでロープ・ビーム・剣の軌跡・トレイルを描きます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Topology・リボン](particle-topology.md)
-{: .doc-card-title}
-
-パーティクルをトレイル・チェーン・網・経路でつなぎ、リボンで描きます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Render Graph](render-graph.md)
-{: .doc-card-title}
-
-描画ごとに、各パーティクルの位置・向き・サイズ・半径・色をカメラ視点で決めます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[レンダーターゲット（歪み）](render-targets.md)
-{: .doc-card-title}
-
-衝撃波の歪みのように、ポストプロセスが読む画面バッファーへパーティクルを描きます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[描画順](draw-order.md)
-{: .doc-card-title}
-
-エフェクトの中でどのレンダラーから描くかを決め、グループごとにほかのエフェクトと前後させます。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Fluid 2D（煙・炎・水）](fluid-2d.md)
-{: .doc-card-title}
-
-2D 格子ベースの煙・燃焼・自由表面水・浅水シミュレーション。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Fluid 3D（煙・炎・水）](fluid-3d.md)
-{: .doc-card-title}
-
-Field とつながる立体の煙・炎・格子の水。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[Local Field](local-field.md)
-{: .doc-card-title}
-
-エフェクトが作り、自分の GPU パーティクルが読むフルイドと Flow Map テクスチャ。スコープごとに見える範囲が決まります。
-{: .doc-card-desc}
-
-</div>
-<div class="doc-card" markdown="1">
-
-[World Field](fields.md)
-{: .doc-card-title}
-
-タグ付きの速度場・密度場・ノイズ・カーブ場を作り、エフェクト同士を連動させます。
+パーティクルや点をトレイル・チェーン・網・経路でつなぎ、リボン・Constraint・Field が使う線に名前を付けます。
 {: .doc-card-desc}
 
 </div>
@@ -276,10 +186,119 @@ Field とつながる立体の煙・炎・格子の水。
 </div>
 <div class="doc-card" markdown="1">
 
-[AI に言葉でエフェクトを作ってもらう](mcp-guide.md)
+[MCP クライアントを接続](mcp-guide.md)
 {: .doc-card-title}
 
-「青い魔法の爆発を作って」「もう少し軽くして」「色とタイミングを調整して」と話しかけるだけで、AI がノードを組んで調整してくれます（あとから手動でも編集できます）。
+AI クライアントが MCP 経由でこのガイドを読み、グラフを編集し、プレビューを確かめる方法。
+{: .doc-card-desc}
+
+</div>
+</div>
+
+## 描画
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[描画](draw.md)
+{: .doc-card-title}
+
+スプライト・モデル・メタボール・リボン・デカールで、エフェクトをどう見せるかを選びます。マテリアル・描き先・順番もここから。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Direct Draw](direct-draw.md)
+{: .doc-card-title}
+
+パーティクルを使わず、スプライト・モデル・メタボール・リボン・デカールを 1 つ配置します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Sprite Animation](sprite-animation.md)
+{: .doc-card-title}
+
+アトラスをコマに切り分け、パーツを重ね、パーティクルごとに再生します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Ribbon](ribbon-renderer.md)
+{: .doc-card-title}
+
+点の並びに沿って帯を描きます。軌跡・ロープ・ビーム・剣の軌跡など。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Decal](decal-renderer.md)
+{: .doc-card-title}
+
+地面や壁にデカールを投影します。パーティクルごとにも、1 つだけでも。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Render Graph](render-graph.md)
+{: .doc-card-title}
+
+描画ごとに、各パーティクルの位置・向き・サイズ・半径・色をカメラ視点で決めます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Render Target](render-targets.md)
+{: .doc-card-title}
+
+歪みのように、ポストプロセスが読む画面バッファーへ描きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[描画順](draw-order.md)
+{: .doc-card-title}
+
+エフェクトの中でどのレンダラーから描くかを決め、グループごとにほかのエフェクトと前後させます。
+{: .doc-card-desc}
+
+</div>
+</div>
+
+## Field とフルイド
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[World Field](fields.md)
+{: .doc-card-title}
+
+タグ付きの速度場・密度場・ノイズ・カーブ場を作り、エフェクト同士を連動させます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Local Field](local-field.md)
+{: .doc-card-title}
+
+1 つのエフェクトが自分で作って読むフルイド・フローマップ・Field。スコープごとに見える範囲が決まります。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Fluid](fluid.md)
+{: .doc-card-title}
+
+2D / 3D の格子で計算する煙・インク・炎・水。パーティクルやほかのエフェクトを運びます。
 {: .doc-card-desc}
 
 </div>

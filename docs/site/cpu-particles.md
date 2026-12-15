@@ -66,7 +66,7 @@ Every card takes its material (and a Model card its model) through pins on the C
 
 **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md), which places each particle for the camera or surface: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. The Render Graph color reaches the material as per-instance custom data (or blended vertex colors for Metaball), so a material that reads it can tint each particle.
 
-Renderer cards sit under **Target** cards. **Target: Framebuffer** comes first and draws to the screen; a new particle starts with it, and you can remove it like any target (with no targets the particle draws nothing). **+ Add Target** puts renderers under a Render Texture slot such as **Distortion**, where they write their material's RGBA for a post-process (heat haze, shock waves). Each Target card has its own **+ Add Renderer** that offers only the renderers it can take. See [Render targets](render-targets.md).
+Renderer cards sit under **Target** cards. **Target: Framebuffer** comes first and draws to the screen; a new particle starts with it, and you can remove it like any target (with no targets the particle draws nothing). **+ Add Target** puts renderers under a Render Texture slot such as **Distortion**, where they write their material's RGBA for a post-process (heat haze, shock waves). Each Target card has its own **+ Add Renderer** that offers only the renderers it can take. See [Render Target](render-targets.md).
 
 [![Sprite renderer selected in the CPU Flow](images/editor/cpu-particles-draw-en.png)](images/editor/cpu-particles-draw-en.png)
 
@@ -227,22 +227,22 @@ Collision is tested once per step at the moved position. A shape thinner than th
 
 ## Send particles to a goal
 
-Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Particle Goals](particle-goals.md).
+Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Goals](particle-goals.md).
 
-## Hold particles together (ropes and cloth)
+## Constraints
 
 A **Constraint Solver** at the end of the Update chain links particles by the order they are born (Chain or Grid) and keeps the distances between them, so a line becomes a rope and a sheet becomes cloth. **InvMass** (an advanced pin of Particle Stage Output and Input) pins particles: 0 holds a particle in place. See [Constraints](constraints.md).
 
 ## Draw particles as a ribbon
 
-1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Particle topology](particle-topology.md).
+1. Open the particle's **Topology** card and choose **Edit Graph**. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Topology](particle-topology.md).
 2. Back in the Flow, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**). The new card says no topology is selected yet.
 3. Select the Ribbon card and pick **◆ Wake** under **Topology** in the Inspector. Set its width and tint there.
 4. For a textured ribbon, wire a material to the CPU Particle's *CPU Ribbon Renderer: Material* pin: a Procedural Material with a Procedural Texture inside, or an Engine Material. With none, the ribbon is white, coloured by the particles ([Ribbon renderer](ribbon-renderer.md#material)).
 
 [![Ribbon renderer drawing ◆ Wake, with the topology picked in the Inspector](images/editor/ribbon-renderer-en.png)](images/editor/ribbon-renderer-en.png)
 
-You can add the renderer before you build the topology. It draws nothing until you pick one. GPU Particle has the same Ribbon renderer. To draw a line that is not made of particles, such as a rope with fixed ends, see [Ribbons and trails](ribbon-renderer.md).
+You can add the renderer before you build the topology. It draws nothing until you pick one. GPU Particle has the same Ribbon renderer. To draw a line that is not made of particles, such as a rope with fixed ends, see [Ribbon](ribbon-renderer.md).
 
 <a id="spawnable-ownership"></a>
 
@@ -260,7 +260,7 @@ Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It su
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
-See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it uses the **Sprite Flipbook** operation in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
+See [Sprite Animation](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it uses the **Sprite Flipbook** operation in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
 <a id="sort-particles"></a>
 

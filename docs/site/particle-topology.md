@@ -1,14 +1,19 @@
 ---
-title: Particle Topology & Ribbons
+title: Topology
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Ribbons and trails](ribbon-renderer.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [Point Sets](point-sets.md) · [Ribbon](ribbon-renderer.md)
 
-# Particle Topology & Ribbons
+# Topology
 
-> **Audience:** Effect Artists & Designers — connect particles into trails, chains, webs, and paths to render as ribbons.
+> **Audience:** Effect Artists & Designers — join particles and points into lines (trails, chains, webs, paths) and name them for the parts that use lines.
 
-A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain or Radial and names the result. The particle's **Ribbon** renderer draws it by that name.
+A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain, Radial or another rule and names the result, a ◆ name. Whatever uses lines reads it by that name:
+
+* a [Ribbon](ribbon-renderer.md) renderer draws it;
+* a [Constraint](constraints.md) holds the particles together along its links;
+* a [Derived Field](fields.md) reads its lines as a Field;
+* **Topology Points** turn it back into a [Point Set](point-sets.md).
 
 To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It places five CPU particle systems side by side (Chain, Trail, Spatial, Shortest Path and Propagation), each drawn by its own Ribbon renderer through the World Topology graph.
 
@@ -27,9 +32,9 @@ To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It p
 3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here). A particle Source needs a rule (Trail, Chain, Custom Topology and so on) between it and the Topology Output.
 4. Select **Source**, right-click and choose **Add Node ▸ Trail** (or another rule below). A new node is connected below the selected one, so with Trail selected, **Add Node ▸ Topology Output** gives `Source → Trail → Topology Output`. To connect by hand, drag from a node's bottom dot to another node, or from its top dot to the node it should come from. The same menu has **Delete** (or press Delete), **Copy** and **Paste** for the selection. Drag on empty space to box-select nodes and wires (hold Ctrl to add to the selection).
 5. Name the Topology Output (**Topology name**), for example `Wake`. Select a node to edit its settings in the Inspector.
-6. Back in the particle's Flow, the Topology card lists ◆ Wake. Choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**), select the new card and pick **◆ Wake** under **Topology** in the Inspector. See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
+6. Back in the particle's Flow, the Topology card lists ◆ Wake.
 
-You can also draw a ◆ name with a Direct Draw with a [Direct Ribbon Renderer](ribbon-renderer.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake** adds one).
+To draw it, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**), select the new card and pick **◆ Wake** under **Topology** in the Inspector; or draw it with a Direct Draw's [Direct Ribbon Renderer](ribbon-renderer.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake** adds one). See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
 
 A particle can have several Topology Outputs; each is one ◆ name. ◆ names are shared by the whole file (every particle's Topology Graph and the World Topology graph), so each name must be unique.
 

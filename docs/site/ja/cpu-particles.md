@@ -67,7 +67,7 @@ translation_url: /cpu-particles/
 
 Sprite・Model・Metaball のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラや表面に対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータ（Metaball では頂点カラー）としてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 
-描画のカードは **Target** カードの下に並びます。**ターゲット: フレームバッファー** は先頭に並び、画面に描きます。新しいパーティクルはこのターゲットで始まりますが、ほかのターゲットと同じく削除できます（ターゲットがなければ何も描きません）。**+ ターゲットを追加** で、**Distortion** などの Render Texture スロットの下にレンダラーを置くと、ポストプロセス（陽炎・衝撃波）のためにマテリアルの RGBA をスロットへ書きます。Target カードごとの **+ 描画 (Renderer) を追加** には、そのターゲットに置けるレンダラーだけが出てきます。[レンダーターゲット](render-targets.md)を参照してください。
+描画のカードは **Target** カードの下に並びます。**ターゲット: フレームバッファー** は先頭に並び、画面に描きます。新しいパーティクルはこのターゲットで始まりますが、ほかのターゲットと同じく削除できます（ターゲットがなければ何も描きません）。**+ ターゲットを追加** で、**Distortion** などの Render Texture スロットの下にレンダラーを置くと、ポストプロセス（陽炎・衝撃波）のためにマテリアルの RGBA をスロットへ書きます。Target カードごとの **+ 描画 (Renderer) を追加** には、そのターゲットに置けるレンダラーだけが出てきます。[Render Target](render-targets.md)を参照してください。
 
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
 
@@ -232,22 +232,22 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置く�
 
 ## 目標へ向かわせる
 
-各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[目標へ向かわせる（Goal）](particle-goals.md) を参照してください。
+各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[Goal](particle-goals.md) を参照してください。
 
-## 粒をつなぎとめる（ロープ・布）
+## Constraint
 
-Update チェーンの最後に置く **Constraint Solver** は、粒を生まれた順番（Chain か Grid）でつなぎ、粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。[ロープ・布（Constraint）](constraints.md) を参照してください。
+Update チェーンの最後に置く **Constraint Solver** は、粒を生まれた順番（Chain か Grid）でつなぎ、粒どうしの距離を保ちます。一列の粒はロープに、面の粒は布になります。**InvMass**（Particle Stage Output / Input の詳細ピン）で粒を固定できます。0 にした粒はその場にとどまります。[Constraint](constraints.md) を参照してください。
 
 ## パーティクルをリボンで描く
 
-1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology・リボン](particle-topology.md)を参照してください。
+1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology Output** で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
 2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
 4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。
 
 [![◆ Wake を描く Ribbon 描画。トポロジーはインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)
 
-トポロジーを作る前に描画を追加しても構いません。トポロジーを選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[帯・軌跡を作る](ribbon-renderer.md)を参照してください。
+トポロジーを作る前に描画を追加しても構いません。トポロジーを選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[Ribbon](ribbon-renderer.md)を参照してください。
 
 <a id="spawnable-ownership"></a>
 
@@ -265,7 +265,7 @@ CPU Particle は Spawnable Group の中にも置けます（入れ子も可）�
 4. エフェクトを再生します。新しいパーティクルはそれぞれ自分のアニメーションを始め、エフェクトを一時停止・スローにするとアニメーションも止まる・遅くなります。ループしないクリップは最後のフレームで止まります。
 5. もう一度編集するには、描画を選んで **選択ノードの設定を読み込む** を選びます。
 
-詳しい手順は[パーティクルのアニメーション](sprite-animation.md)を参照してください。組み込みの Sprite マテリアルはそのままアニメーションを再生します。自作のマテリアルは、Procedural Material の **スプライトのフリップブック** 処理を使う（またはエンジン側のシェーダーでフリップブックの値を読む。[エンジンのマテリアル](engine-integration.md#engine-materials)参照）と再生し、読まなければテクスチャ全体を表示します。**フレームブレンド** をオンにすると、スローモーション時にコマ間をなめらかにつなぎます。
+詳しい手順は[Sprite Animation](sprite-animation.md)を参照してください。組み込みの Sprite マテリアルはそのままアニメーションを再生します。自作のマテリアルは、Procedural Material の **スプライトのフリップブック** 処理を使う（またはエンジン側のシェーダーでフリップブックの値を読む。[エンジンのマテリアル](engine-integration.md#engine-materials)参照）と再生し、読まなければテクスチャ全体を表示します。**フレームブレンド** をオンにすると、スローモーション時にコマ間をなめらかにつなぎます。
 
 <a id="sort-particles"></a>
 

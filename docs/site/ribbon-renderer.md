@@ -1,10 +1,10 @@
 ---
-title: Ribbon renderer
+title: Ribbon
 ---
 
 [Home](index.md) · [Editor reference](editor-reference.md)
 
-# Ribbon renderer
+# Ribbon
 
 > **Audience:** Effect Artists & Designers — draw ropes, beams, sword arcs, and trails from point lists, histories, or topologies.
 
@@ -50,7 +50,7 @@ The trail appears once the point has been in at least two different places. It i
 
 ### Keep a trail at a fixed length
 
-Maximum age, Capacity and Maximum length all limit a trail; whichever is reached first wins. Maximum length cuts the tail between two points, so the end slides smoothly instead of jumping a whole segment. A particle's Trail has the same setting, **Length (distance, 0 off)**; see [Particle topology](particle-topology.md#rules).
+Maximum age, Capacity and Maximum length all limit a trail; whichever is reached first wins. Maximum length cuts the tail between two points, so the end slides smoothly instead of jumping a whole segment. A particle's Trail has the same setting, **Length (distance, 0 off)**; see [Topology](particle-topology.md#rules).
 
 ### Thin and fade a trail along its length
 

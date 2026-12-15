@@ -2,7 +2,7 @@
 title: Render Graph
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Particle topology & ribbons](particle-topology.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Topology](particle-topology.md)
 
 # Render Graph
 
@@ -42,7 +42,7 @@ The graph is saved with the project and compiled into the package.
 **Ribbon renderers** (the Ribbon card of a **Direct Draw** and the Ribbon renderer
 inside a CPU Particle) have a Render Graph too; see
 [Ribbon contract](#ribbon-contract-direct-draw). Their strip settings stay in the
-Inspector (see [Particle topology & ribbons](particle-topology.md)).
+Inspector (see [Topology](particle-topology.md)).
 
 ## Context nodes
 
@@ -373,4 +373,4 @@ draws that view instead, in every engine.
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
-See [Animate particle textures](sprite-animation.md) for flipbook playback and [Engine materials](engine-integration.md#engine-materials) for the material shader contract.
+See [Sprite Animation](sprite-animation.md) for flipbook playback and [Engine materials](engine-integration.md#engine-materials) for the material shader contract.

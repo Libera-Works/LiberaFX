@@ -95,6 +95,49 @@ internal static class EditorDocumentationCapture
                          ("Curves", "f-curve") })
                 SaveTool(factory, id, name);
             main.ShowDockPanel("Properties");
+
+            // #229: the root cards and the Draw Stack of ReferenceExplosion (several renderers) and the Local Field screen of
+            // FieldParentExplosion (Root and a Spawnable Group), in a taller window so the lists are not cut.
+            var (width, height) = (window.Width, window.Height);
+            window.Width = 1440;
+            window.Height = 1600;
+            CaptureScreen("ReferenceExplosion", _ => { }, typeof(EffectOverviewView), "root-cards");
+            CaptureScreen("ReferenceExplosion", graph => graph.ShowDrawOrderOverview(), typeof(DrawStackView), "draw-stack");
+            CaptureScreen("FieldParentExplosion", graph => graph.ShowLocalFieldOverview(), typeof(LocalFieldView), "local-field");
+            // The Shock wave CPU particle of DistortionShockwave: its Target cards (Framebuffer and the Distortion slot).
+            CaptureScreen("DistortionShockwave", graph =>
+            {
+                graph.EnterLayer(GraphLayer.Effect);
+                graph.EnterGraph(graph.Nodes.Single(node => node.Name == "Shock wave"));
+            }, typeof(GraphEditorView), "render-targets-flow", trim: false);
+            window.Width = width;
+            window.Height = height;
+            main.ActivateDocument(fireworks);
+        }
+
+        void CaptureScreen(string sampleName, Action<GraphWorkspaceViewModel> open, Type viewType, string name, bool trim = true)
+        {
+            var path = Path.Combine(FindRepository(), "Assets", "Samples", sampleName + ".lfxproj");
+            var document = main.Documents.FirstOrDefault(item => string.Equals(item.Workspace.ProjectFilePath, path, StringComparison.OrdinalIgnoreCase));
+            if (document is null)
+            {
+                Wait(main.OpenLocalProjectAsync(path));
+                document = main.ActiveDocument!;
+            }
+            else main.ActivateDocument(document);
+            var graph = main.RequireGraph();
+            graph.ShowRootOverview();
+            Settle(window);
+            graph.RunAuthoringAction(() => open(graph));
+            Settle(window);
+            var view = window.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control.GetType() == viewType && control.IsEffectivelyVisible)
+                ?? throw new InvalidOperationException($"{sampleName}: the {viewType.Name} is not visible.");
+            if (view is GraphEditorView flow)
+                foreach (var scroll in flow.GetVisualDescendants().OfType<ScrollViewer>().Where(item => item.Name == "FlowContent"))
+                    scroll.ScrollToEnd();
+            Save(view, name, trim);
+            graph.ShowRootOverview();
         }
 
         void CapturePanes()
@@ -155,7 +198,7 @@ internal static class EditorDocumentationCapture
         }
 
         // Renders the whole window, then crops to the control, so text keeps its window background.
-        void Save(Control control, string name)
+        void Save(Control control, string name, bool trim = false)
         {
             var top = control as Window ?? TopLevel.GetTopLevel(control) as Window ?? window;
             Settle(top);
@@ -166,6 +209,7 @@ internal static class EditorDocumentationCapture
             var rect = new PixelRect((int)Math.Floor(origin.X), (int)Math.Floor(origin.Y),
                 (int)Math.Ceiling(control.Bounds.Width), (int)Math.Ceiling(control.Bounds.Height)).Intersect(new PixelRect(full));
             if (rect.Width <= 0 || rect.Height <= 0) throw new InvalidOperationException($"{name} has no visible area.");
+            if (trim) rect = Trimmed(bitmap, rect);
             var path = Path.Combine(directory, $"{name}-{language}.png");
             if (rect.Size == full)
             {
@@ -177,6 +221,31 @@ internal static class EditorDocumentationCapture
                 bitmap.CopyPixels(rect, target.Address, target.RowBytes * rect.Height, target.RowBytes);
             cropped.Save(path, PngBitmapEncoderOptions.Default);
         }
+    }
+
+    // A screen in a tall window: cut the empty background below and to the right of its content, keeping a margin.
+    private static PixelRect Trimmed(RenderTargetBitmap bitmap, PixelRect rect)
+    {
+        var stride = rect.Width * 4;
+        var pixels = new byte[stride * rect.Height];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try { bitmap.CopyPixels(rect, handle.AddrOfPinnedObject(), pixels.Length, stride); }
+        finally { handle.Free(); }
+        // The background is the colour at the bottom-right corner, just inside the scroll bars.
+        var corner = ((rect.Height - 24) * rect.Width + rect.Width - 24) * 4;
+        int right = 0, bottom = 0;
+        for (var y = 0; y < rect.Height - 24; y++)
+            for (var x = 8; x < rect.Width - 24; x++) // past the pane's left border
+            {
+                var at = (y * rect.Width + x) * 4;
+                var differs = false;
+                for (var c = 0; c < 3; c++) differs |= Math.Abs(pixels[at + c] - pixels[corner + c]) > 12;
+                if (!differs) continue;
+                right = Math.Max(right, x);
+                bottom = Math.Max(bottom, y);
+            }
+        const int margin = 24;
+        return new PixelRect(rect.X, rect.Y, Math.Min(rect.Width, right + margin), Math.Min(rect.Height, bottom + margin));
     }
 
     // Lets transitions (root cards fade in) finish before a shot. Save calls it once per shot; the steps before a

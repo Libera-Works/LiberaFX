@@ -4,7 +4,7 @@ title: Direct Draw
 
 [トップ](index.md) · [Render Graph](render-graph.md) · [プロシージャル素材](procedural-resources.md)
 
-# Direct Draw：スプライト・モデル・メタボール・リボン・デカールを 1 つ描く
+# Direct Draw
 
 > **対象：** エフェクトアーティスト・デザイナー向け — パーティクル放出なしで、**Draw Matrix** の位置に 1 つだけ描きます。
 
@@ -64,7 +64,7 @@ LIBERA FX は計算（スコープ）と描画を完全に分離しているた�
 
 * **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → Orient Axes → X/Y/Z Axis**。Orientation は単位クォータニオン）。
 * **スプライト** はカメラの方を向き、既定で 1 × 1 m（**Draw scale** 倍）です。大きさや向きを変えるには、Render Graph の **サイズ**・**右方向**・**上方向** を変えます。Draw Matrix と持ち主のスケールはスプライトを動かし回しますが、大きさは変えません（[単位](engine-differences.md#units)）。
-* **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[帯・軌跡を作る](ribbon-renderer.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix もかかります。
+* **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[Ribbon](ribbon-renderer.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix もかかります。
 
 ## 3. Render Graph でアニメーションさせる
 
@@ -78,9 +78,9 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 
 ## 設定と接続
 
-* **ターゲット**：Direct Draw のカードも、パーティクルと同じく Target カードの下に並びます。**+ ターゲットを追加** で **Direct Sprite Renderer** を Render Texture スロットの下に置くと、マテリアルの RGBA をそこへ書きます。たとえば **ディストーションリング (組み込み)** のマテリアルで、衝撃波を 1 つ作れます。[レンダーターゲット](render-targets.md)を参照してください。
+* **ターゲット**：Direct Draw のカードも、パーティクルと同じく Target カードの下に並びます。**+ ターゲットを追加** で **Direct Sprite Renderer** を Render Texture スロットの下に置くと、マテリアルの RGBA をそこへ書きます。たとえば **ディストーションリング (組み込み)** のマテリアルで、衝撃波を 1 つ作れます。[Render Target](render-targets.md)を参照してください。
 * **World Field に書き込む**：エフェクトにタグがあるとき、描かれるものを World Field へ公開します（既定はオフ）。[World Field](fields.md) を参照してください。
-* **スプライトアニメーション**：**スプライトアニメーション** エディターで作ったセルアニメーションを Direct Draw に適用できます。何も選んでいなければ、エディターが新しい Direct Draw を追加します。[パーティクルのアニメーション](sprite-animation.md) を参照してください。
+* **スプライトアニメーション**：**スプライトアニメーション** エディターで作ったセルアニメーションを Direct Draw に適用できます。何も選んでいなければ、エディターが新しい Direct Draw を追加します。[Sprite Animation](sprite-animation.md) を参照してください。
 * **Point Set のリボン**：**Direct Ribbon Renderer** は、[Point Set](point-sets.md#rings-without-particles) から作った World Topology を、隣にパーティクルシステムを置かずに描けます。セットが変わらない間トポロジーは一度だけ作られ、Draw Matrix が配置するので、複数の Direct Draw で同じ ◆ 名前を別の大きさ・速さで描けます（`DirectPointSetRings.lfxproj`）。
 * **モデルの色**：Render Graph の Color は、インスタンスごとのカスタムデータとしてモデルのマテリアルに届きます。読まないマテリアルでは無視されます（[Model の契約](render-graph.md#model-contract)）。
 * **ゲームでのエンジンアセット**：エフェクトが使う名前で、モデル・マテリアル・テクスチャをエンジン側に割り当てておく必要があります。マテリアルがない・合わないときは、代わりのものを出さずにエラーで描画を止めます。[エンジンのマテリアル](engine-integration.md#engine-materials) と [接続からゲームでの再生まで](production-workflow.md) を参照してください。

@@ -4,7 +4,7 @@ title: Direct Draw
 
 [Home](index.md) · [Render Graph](render-graph.md) · [Procedural resources](procedural-resources.md)
 
-# Direct Draw: draw one sprite, model, metaball, ribbon or decal
+# Direct Draw
 
 > **Audience:** Effect Artists & Designers — place a single item at a **Draw Matrix** without a particle emitter.
 
@@ -64,7 +64,7 @@ Because LIBERA FX separates calculation/scope from rendering, parent-child motio
 
 * A **model** turns and scales with the Draw Matrix: its default Render Graph takes the model axes from the Draw Matrix (**Render Context → Orient Axes → X/Y/Z Axis**, with the identity Orientation).
 * A **sprite** faces the camera and is 1 × 1 m by default (times **Draw scale**). Change **Size**, **Right** and **Up** in its Render Graph for another size or a fixed orientation. The Draw Matrix and the owner's scale move and turn sprites but do not resize them ([Units](engine-differences.md#units)).
-* A **ribbon** runs through the points wired to **Points** (a **Ribbon Point List** or **Ribbon Point History**); see [Ribbons and trails](ribbon-renderer.md). Its Render Graph places each point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)), and the Direct Draw's Draw Matrix applies to it.
+* A **ribbon** runs through the points wired to **Points** (a **Ribbon Point List** or **Ribbon Point History**); see [Ribbon](ribbon-renderer.md). Its Render Graph places each point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)), and the Direct Draw's Draw Matrix applies to it.
 
 ## 3. Animate it in the Render Graph
 
@@ -78,9 +78,9 @@ A Render Graph has no inputs from the Effect Graph. To drive the item from graph
 
 ## Settings and connections
 
-* **Target**: the Direct Draw's cards sit under Target cards like a particle's. Put a **Direct Sprite Renderer** under a Render Texture slot with **+ Add Target** to write its material's RGBA there, for example the **Distortion Ring (built-in)** material for one shock wave. See [Render targets](render-targets.md).
+* **Target**: the Direct Draw's cards sit under Target cards like a particle's. Put a **Direct Sprite Renderer** under a Render Texture slot with **+ Add Target** to write its material's RGBA there, for example the **Distortion Ring (built-in)** material for one shock wave. See [Render Target](render-targets.md).
 * **Write to World Field**: publish the item to the World Field when the effect is tagged (off by default). See [World Fields](fields.md).
-* **Sprite animation**: apply a cell animation from the **Sprite Animation** editor to the Direct Draw; with nothing selected, the editor adds a new Direct Draw. See [Animate particle textures](sprite-animation.md).
+* **Sprite animation**: apply a cell animation from the **Sprite Animation** editor to the Direct Draw; with nothing selected, the editor adds a new Direct Draw. See [Sprite Animation](sprite-animation.md).
 * **Ribbon of a Point Set**: a **Direct Ribbon Renderer** can draw a World Topology built from a [Point Set](point-sets.md#rings-without-particles) with no particle system beside it. The topology is built once while the set does not change; the Draw Matrix places it, so several Direct Draws can draw the same ◆ name at different sizes and speeds (`DirectPointSetRings.lfxproj`).
 * **Model colour**: the Render Graph's Color reaches the model's material as per-instance custom data; a material that does not read it ignores it ([Model contract](render-graph.md#model-contract)).
 * **Engine assets in a game**: the engine must have the model, material and texture bound under the names the effect uses; a missing or incompatible material stops the draw with an error instead of showing a placeholder. See [Engine materials](engine-integration.md#engine-materials) and [Connect and deliver](production-workflow.md).

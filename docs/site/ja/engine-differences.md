@@ -15,15 +15,15 @@ title: エンジンごとの違い
 | [インスタンス別ゲーム I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | [カメラごとの向き](render-graph.md#engine-support)（GPU レンダラー、複数カメラの同時描画） | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
-| [Fluid 2D](fluid-2d.md) の面と [Fluid 3D](fluid-3d.md) のボリューム：トーンマッピングと並べ替え | △ | ✓ | ✓ |
+| [Fluid](fluid.md) の 2D の面と 3D のボリューム：トーンマッピングと並べ替え | △ | ✓ | ✓ |
 | Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth・ComputeOnly のトポロジーバックエンド | — | — | ✗ |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
 | Engine Material を付けた [GPU パーティクルのリボン](ribbon-renderer.md#ribbons-of-gpu-particles) | ✓ | ✓ | △ |
-| [GPU パーティクルのコンストレイント](gpu-particles.md#gpu-constraints)（ロープと布） | ✓ | △ | △ |
+| [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [ポストプロセス（画面）](engine-integration.md#post-process) | ? | △ | △ |
-| [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✓ | ✓ |
-| [レンダーターゲット](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | △ | ✓ | ✓ |
+| [Render Target](render-targets.md)：Render Texture ターゲットの下の、Procedural Material か既定のマテリアルを使うスプライトと、ディストーション合成 | ✓ | ✓ | ✓ |
+| [Render Target](render-targets.md)：Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと、Engine Material を使うスプライト | △ | ✓ | ✓ |
 | [描画順](draw-order.md)：Draw Stack の順番と Sort Group の Global Order | ✓ | ✓ | ✓ |
 | [バウンズ](draw-order.md#bounds)：各レンダラーが自動か固定ボックスの箱でカリング | ✓ | ✓ | ✓ |
 | GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ? | ? |

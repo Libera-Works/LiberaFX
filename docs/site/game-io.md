@@ -4,7 +4,7 @@ title: Game I/O
 
 [Home](index.md) · [Graph fundamentals](authoring.md) · [SDK and runtime reference](engine-integration.md)
 
-# Game I/O: control an effect from the game
+# Game I/O
 
 > **Audience:** Effect Artists (authoring named ports) & Game Programmers (driving ports from C# / C++ / GDScript).
 

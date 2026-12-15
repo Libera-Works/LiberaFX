@@ -2,7 +2,7 @@
 title: 描画順
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md) · [レンダーターゲット](render-targets.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
 
 # 描画順
 
@@ -25,9 +25,10 @@ title: 描画順
 カードにはスコープごとの概要が出ます。Sort Group ごとのレンダラー数と、
 Render Texture スロットごとの数です。
 
-```
-Effect: Front (4) · Water (1) | Distortion (2) | Debris: Default (1)
-```
+たとえば `Effect: Default (6)` は、エフェクト自身のスコープに Sort Group が 1 つあり、
+レンダラーが 6 つあることを表します。スロットや Spawnable Group は `|` で区切って続きます。
+
+[![ReferenceExplosion サンプルのルートのカード：Effect Graph カードの下に横長の Draw Order カード](../images/editor/root-cards-ja.png)](../images/editor/root-cards-ja.png)
 
 カードの **グラフを編集**（またはダブルクリック）で **Draw Stack** が開きます。
 パンくずは `… › Draw Order` になり、ドキュメントのパンくずでカード画面に戻ります。
@@ -36,23 +37,7 @@ Effect: Front (4) · Water (1) | Distortion (2) | Debris: Default (1)
 
 Draw Stack はドキュメント全体で 1 本のリストです。
 
-```
-Effect
-  Framebuffer
-    Sort Group [Front]   Global Order [0]
-      ≡ Smoke    CPU Sprite Renderer
-      ≡ Sparks   GPU Sprite Renderer
-      ≡ Flash    Direct Sprite Renderer
-    Sort Group [Water]   Global Order [10]
-      ≡ Surface  CPU Sprite Renderer
-    + Sort Group を追加
-  スロット: Distortion
-      ≡ Fade quad   Direct Sprite Renderer
-Debris
-  Framebuffer
-    Sort Group [Default] Global Order [0]
-      ≡ Chunks   CPU Model Renderer
-```
+[![ReferenceExplosion サンプルの Draw Stack：Effect スコープの Framebuffer に Default の Sort Group と 6 つのレンダラー](../images/editor/draw-stack-ja.png)](../images/editor/draw-stack-ja.png)
 
 - **スコープ。** エフェクト本体と各 Spawnable Group は別のスコープです。
   Spawnable のインスタンスはそれぞれ別の位置に置かれ、別々に並べ替えられる
@@ -66,7 +51,7 @@ Debris
   ドロップするとそのグループへ移り、対応する別の Target セクションへドラッグして
   Target を切り替えることもできます。レンダラーの **Inspector** からも
   **Target**・**Sort Group**・**Sort Order** を直接確認・変更できます
-  （[レンダーターゲット](render-targets.md) も参照）。
+  （[Render Target](render-targets.md) も参照）。
   ドラッグや Inspector での変更 1 回が元に戻す 1 回分です。
 - 項目を**クリック**するとノードを開きます。GPU パーティクルは Flow を開き、
   ほかはそのグラフでノードを選択します。
@@ -169,5 +154,5 @@ Draw Matrix でオーナーから遠くへ動くレンダラーには、大き�
 
 ## 次のステップ
 
-- [レンダーターゲット](render-targets.md)：Target、スロット、ブレンド。
+- [Render Target](render-targets.md)：Target、スロット、ブレンド。
 - [Graph Group と Spawnable Group](groups.md)：スコープとインスタンス。

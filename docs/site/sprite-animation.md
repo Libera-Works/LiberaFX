@@ -1,8 +1,8 @@
 ---
-title: Animate particle textures
+title: Sprite Animation
 ---
 
-# Animate particle textures
+# Sprite Animation
 
 Use **Sprite Animation** to cut an image into cells, arrange frames and apply the animation to the Sprite renderer of a **CPU Particle**, a **GPU Particle** or a **Direct Draw**. Each particle plays the animation using its own age; you do not need to build the frame calculation from nodes.
 

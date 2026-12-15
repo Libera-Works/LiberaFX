@@ -67,7 +67,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Collision + GPUParticlesCollision nodes | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
-| GPUParticlesAttractor (sphere, box) | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
+| GPUParticlesAttractor (sphere, box) | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module as [kernel text](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Goals](particle-goals.md)). |
 | GPUParticlesAttractor (vector field) | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Custom process shader / custom data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 
@@ -84,7 +84,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Decal node | ✓ Same idea | **Direct Decal Renderer** in a Direct Draw, or **CPU Decal Renderer** for one decal per particle; see [Decal renderer](decal-renderer.md). |
 | Lights in particles | ✗ Missing | No light renderer yet (#150). |
 | Materials | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
-| Screen-reading (distortion) shaders | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render targets](render-targets.md)). |
+| Screen-reading (distortion) shaders | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
 
 ## Not there yet
 
@@ -125,7 +125,7 @@ For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 * [World Fields](fields.md): forces, wind and density shared across effects; a Scene Depth Field lets GPU particles collide with what the camera sees.
 * [Topology](particle-topology.md): links between particles (ribbons, shortest paths, travelling waves).
 * [Point Attributes](point-sets.md): named values on points of a shape, used for emission.
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md): grid simulations for smoke, fire and water.
+* [Fluid](fluid.md): grid simulations for smoke, fire and water.
 * One effect plays the same in Unreal, Unity and Godot (the real differences are listed in [Engine differences](engine-differences.md)).
 
 ## Next steps

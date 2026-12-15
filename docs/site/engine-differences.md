@@ -16,15 +16,15 @@ checked in all three engines.
 | [Instance Game I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | [A different orientation for each camera](render-graph.md#engine-support) (GPU renderers, several cameras drawing at once) | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
-| [Fluid 2D](fluid-2d.md) surface and [Fluid 3D](fluid-3d.md) volume: tone mapping and sorting | △ | ✓ | ✓ |
+| [Fluid](fluid.md) 2D surface and 3D volume: tone mapping and sorting | △ | ✓ | ✓ |
 | GPU particles, fluids, Scene Depth and the ComputeOnly topology backend on Godot's Compatibility renderer | — | — | ✗ |
 | Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
 | GPU Metaball Renderer with an Engine Material | ? | ? | △ |
 | [GPU particle ribbon](ribbon-renderer.md#ribbons-of-gpu-particles) with an Engine Material | ✓ | ✓ | △ |
-| [GPU particle Constraints](gpu-particles.md#gpu-constraints) (ropes and cloth) | ✓ | △ | △ |
+| [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [Post Process Screen](engine-integration.md#post-process) | ? | △ | △ |
-| [Render targets](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
-| [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
+| [Render Target](render-targets.md): sprites with a Procedural or default material under a Render Texture target, distortion composite | ✓ | ✓ | ✓ |
+| [Render Target](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |

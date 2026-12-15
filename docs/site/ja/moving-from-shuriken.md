@@ -135,7 +135,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * [World Field](fields.md)：エフェクトをまたいで力・風・密度を共有します。Scene Depth の Field で、GPU パーティクルがカメラに映る物と衝突します。
 * [Topology](particle-topology.md)：パーティクルどうしのつながり（リボン・最短経路・伝わる波）。
 * [Point Attributes](point-sets.md)：形の上の点に、名前つきの値を持たせて放出に使います。
-* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md)：煙・炎・水のグリッドのシミュレーション。
+* [Fluid](fluid.md)：煙・炎・水のグリッドのシミュレーション。
 * 1 つのエフェクトを Unreal・Unity・Godot で同じように再生します（違いは [エンジンごとの違い](engine-differences.md) にまとめています）。
 
 ## 次に読む

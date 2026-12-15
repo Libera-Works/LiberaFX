@@ -1,10 +1,10 @@
 ---
-title: 目標へ向かわせる（Goal）
+title: Goal
 ---
 
 [ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [GPU パーティクル](gpu-particles.md)
 
-# 目標へ向かわせる（Goal）
+# Goal
 
 パーティクルは、向かう先（**Target** と **Target Color**）と生まれた場所（**Home**）を 1 つずつ覚えられます。これを使う動きは 2 つです。**Spring** はゴムのように目標へ引き戻し、**Arrive** は決めた時間ぴったりに目標へ到着させます。散って戻る群れ、形に集まる火花、時間どおりに 1 点へ飛ぶパーティクルなどに使います。
 

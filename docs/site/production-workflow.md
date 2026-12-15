@@ -131,7 +131,7 @@ scene; it does not edit your gameplay level. Watch **Preview connections** and
 and pixels in Unreal, not just a connection indicator.
 
 For GPU authoring, follow [GPU particles](gpu-particles.md) or
-[2D smoke and ink](fluid-2d.md). Unreal GPU forward seeking is not supported;
+[2D smoke and ink](fluid.md). Unreal GPU forward seeking is not supported;
 backward seeking resets simulation rather than reconstructing an arbitrary
 requested time. A compilation failure is not a successful preview update.
 

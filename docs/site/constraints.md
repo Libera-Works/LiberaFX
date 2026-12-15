@@ -4,7 +4,7 @@ title: Constraints
 
 [Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Topology](particle-topology.md)
 
-# Constraints: ropes, chains, cloth and rubber bands
+# Constraints
 
 A **Constraint** keeps points together. It reads which points are linked from a **topology** (◆ name), and every step pulls linked points back to the distance they had when the link first appeared. A line of particles becomes a rope or a chain, a sheet becomes cloth, and the rim of a disk becomes a rubber band. Points can be pinned in place, links can snap when they stretch too far, and the points can rest on a plane.
 
@@ -93,5 +93,5 @@ GPU particles use a **Constraints** section on the GPU particle program, because
 
 - [Topology](particle-topology.md) for the rules that link points.
 - [CPU particles](cpu-particles.md) for the Spawn and Update stages.
-- [Particle Goals](particle-goals.md) to spring particles back to a target.
+- [Goals](particle-goals.md) to spring particles back to a target.
 - [Look up a node](node-reference.md).

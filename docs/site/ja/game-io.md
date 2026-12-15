@@ -4,7 +4,7 @@ title: ゲーム I/O
 
 [トップ](index.md) · [グラフ制作の基本](authoring.md) · [SDK・ランタイムの詳細](engine-integration.md)
 
-# ゲーム I/O：ゲームからエフェクトを操作する
+# ゲーム I/O
 
 > **対象：** エフェクトアーティスト（入出力ポートの配置）＆ ゲームプログラマー（C# / C++ / GDScript からの操作）向け。
 

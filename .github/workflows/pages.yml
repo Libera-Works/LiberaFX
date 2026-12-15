@@ -88,8 +88,8 @@ jobs:
             for view in root stages spawn update draw; do
               grep -Fq "images/editor/cpu-particles-$view-$lang.png" "$rendered"
             done
-            rendered="pages-output/fluid-2d.html"
-            if [ "$lang" = ja ]; then rendered="pages-output/ja/fluid-2d.html"; fi
+            rendered="pages-output/fluid.html"
+            if [ "$lang" = ja ]; then rendered="pages-output/ja/fluid.html"; fi
             for view in flow output; do
               grep -Fq "images/editor/fluid-2d-$view-$lang.png" "$rendered"
             done

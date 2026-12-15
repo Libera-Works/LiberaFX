@@ -138,7 +138,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
-**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and Fluid 2D and Fluid 3D can use World forces; see [GPU particles](gpu-particles.md), [Fluid 2D](fluid-2d.md#push-the-fluid-with-world-fields-wind) and [Fluid 3D](fluid-3d.md).
+**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and Fluid 2D and Fluid 3D can use World forces; see [GPU particles](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
 
 ## Surfaces: SDF Field
 
@@ -188,7 +188,7 @@ CPU and GPU particles read the same values. A Local Field does not collect exter
 
 ## Build lines from a field
 
-The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. See [Particle topology](particle-topology.md).
+The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. See [Topology](particle-topology.md).
 
 ## Samples
 

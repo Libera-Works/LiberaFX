@@ -1,10 +1,10 @@
 ---
-title: Particle Goals
+title: Goals
 ---
 
 [Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md)
 
-# Particle Goals: send particles to a target
+# Goals
 
 Each particle can remember where it should go (its **Target**, and a **Target Color**) and where it was born (its **Home**). Two motions use them: **Spring** pulls a particle toward its goal like a rubber band, and **Arrive** moves it so it lands on the goal exactly at a set time. Use them for swarms that scatter and come back, sparks that gather into a shape, or particles that fly to a point on time.
 

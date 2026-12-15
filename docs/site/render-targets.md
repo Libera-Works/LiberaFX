@@ -1,10 +1,10 @@
 ---
-title: Render targets
+title: Render Target
 ---
 
 [Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Procedural resources](procedural-resources.md)
 
-# Render targets
+# Render Target
 
 > **Audience:** Effect Artists & Designers — draw particles into a screen buffer that a post-process reads, such as heat haze and shock-wave distortion.
 
@@ -23,14 +23,12 @@ blends come from the Target's slot.
 ## Target cards in the Flow
 
 The Flow of a CPU Particle, a GPU Particle and a Direct Draw shows the
-renderers under their Target cards:
+renderers under their Target cards. A new particle starts with
+**Target: Framebuffer**. The `DistortionShockwave` sample's *Shock wave*
+particle has only **Target: Render Texture “Distortion”**, so its sprite draws
+into the slot and not on screen:
 
-```
-Target: Framebuffer              (a new particle starts with this one)
-  1. CPU Sprite Renderer
-Target: Render Texture “Distortion”
-  2. CPU Sprite Renderer
-```
+[![The Flow of the Shock wave CPU particle: Spawn, Update and Topology, then Target: Render Texture “Distortion” with a CPU Sprite Renderer, + Add Renderer and + Add Target](images/editor/render-targets-flow-en.png)](images/editor/render-targets-flow-en.png)
 
 - Each Target card has its own **+ Add Renderer**. It offers only the
   renderers that Target can take. Sprite, Model, Metaball and Ribbon cards go

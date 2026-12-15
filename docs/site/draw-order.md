@@ -2,7 +2,7 @@
 title: Draw order
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render targets](render-targets.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
 
 # Draw order
 
@@ -24,11 +24,12 @@ The root overview (the document's cards) has a wide **Draw Order** card along
 the bottom, below the Effect Graph card. Drawing is the last step of the flow,
 so an arrow leads from the Effect Graph down to it. The card shows a summary
 per scope: each Sort Group with its number of renderers, then each Render
-Texture slot, for example:
+Texture slot.
 
-```
-Effect: Front (4) · Water (1) | Distortion (2) | Debris: Default (1)
-```
+For example, `Effect: Default (6)` is one Sort Group with six renderers in the
+effect's own scope; slots and Spawnable Groups follow, separated by `|`.
+
+[![The root cards of the ReferenceExplosion sample: the Draw Order card along the bottom, below the Effect Graph card](images/editor/root-cards-en.png)](images/editor/root-cards-en.png)
 
 **Edit Graph** on the card (or a double click) opens the **Draw Stack**. The
 breadcrumb then reads `… › Draw Order`; the document crumb returns to the
@@ -38,23 +39,7 @@ cards.
 
 The Draw Stack is one list for the whole document:
 
-```
-Effect
-  Framebuffer
-    Sort Group [Front]   Global Order [0]
-      ≡ Smoke    CPU Sprite Renderer
-      ≡ Sparks   GPU Sprite Renderer
-      ≡ Flash    Direct Sprite Renderer
-    Sort Group [Water]   Global Order [10]
-      ≡ Surface  CPU Sprite Renderer
-    + Add Sort Group
-  Slot: Distortion
-      ≡ Fade quad   Direct Sprite Renderer
-Debris
-  Framebuffer
-    Sort Group [Default] Global Order [0]
-      ≡ Chunks   CPU Model Renderer
-```
+[![The Draw Stack of the ReferenceExplosion sample: the Effect scope, its Framebuffer with the Default Sort Group and six renderers](images/editor/draw-stack-en.png)](images/editor/draw-stack-en.png)
 
 - **Scopes.** The effect itself and each Spawnable Group are separate scopes,
   because every Spawnable instance is placed and sorted on its own. A
@@ -173,5 +158,5 @@ fails to compile and names the renderer. The package gives each renderer its
 
 ## Next steps
 
-- [Render targets](render-targets.md): Targets, slots and their blends.
+- [Render Target](render-targets.md): Targets, slots and their blends.
 - [Graph and Spawnable Groups](groups.md): scopes and instances.

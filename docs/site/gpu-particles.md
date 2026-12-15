@@ -14,7 +14,7 @@ Use **GPU Particle** for large particle fields. Double-click it to open its Flow
 - **Spawn / Update**: kernels that calculate each particle's values. Inside a kernel, **Particle Stage Input** gives each particle's values and **Emitter State Input** gives `DeltaTime`, `Time`, the emitter position and matrix. Add math, **Ease** (31 curves) and **Emitter Box / Sphere / Circle** with node search (`Space`, or right-click **Add GPU node…**). Unconnected inputs use their default values.
 - **Topology**: lists the particle's ◆ topologies. **Edit Graph** opens its [Topology Graph](particle-topology.md), where Trail, Chain or Radial join the particles.
 - **Renderers**: **+ Add Renderer** adds a **GPU Sprite Renderer**, a **GPU Model Renderer**, a **GPU Metaball Renderer**, a **GPU Ribbon Renderer** or a **GPU Decal Renderer** ([Decal renderer](decal-renderer.md#gpu-particles)), the same choices as CPU Particle. **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md). Each renderer card has its own pins on the GPU Particle, named *renderer: Material* (and *renderer: Model* for a Model card), as on a CPU Particle. Every Material pin takes an Engine Material or a Procedural Material, and the Model pin an Engine Model or a Procedural Model; cards hold no material, model or texture settings of their own, and textures reach them only through the material. What each card does with each kind is in [GPU renderers and materials](#gpu-renderers-and-materials). An Engine Material's inputs wired to graph values update every frame. A Model or Metaball card's **Model and materials** button selects the renderer so you can pick its settings in the Inspector; for Model, the Render Graph color reaches the material as per-instance custom data, while Metaball blends particle colors into vertex colors on the generated surface. Select a Ribbon card's **Inspector** button and pick its ◆ topology; it starts with none. A ribbon of GPU particles needs a Particle capacity of 1 to 65,536; for a Trail, capacity × trail points must be at most 2,097,152, and Spatial, Shortest Path, Neighbor Propagation and Custom Topology allow a capacity of up to 8,192.
-- **Targets**: renderer cards sit under Target cards, as in CPU Particle: **Target: Framebuffer** first (removable; with no targets nothing is drawn), then each Render Texture slot in use. **+ Add Target** adds renderers under the Framebuffer or a slot such as **Distortion**; each Target card's **+ Add Renderer** offers Sprite, Model and Ribbon under a Render Texture, plus Metaball under the Framebuffer. See [Render targets](render-targets.md).
+- **Targets**: renderer cards sit under Target cards, as in CPU Particle: **Target: Framebuffer** first (removable; with no targets nothing is drawn), then each Render Texture slot in use. **+ Add Target** adds renderers under the Framebuffer or a slot such as **Distortion**; each Target card's **+ Add Renderer** offers Sprite, Model, Metaball and Ribbon under any Target, and Decal only under the Framebuffer. See [Render Target](render-targets.md).
 
 The Flow also starts with a **Local Field** card that lists the fields this particle can read; see [Local Field](local-field.md).
 
@@ -22,7 +22,7 @@ On the main graph, **GPU Particle** has these pins: **Emitter Position (default)
 
 [![GPU Particle Flow ending with a GPU Sprite Renderer and a Ribbon drawing ◆ Trail](images/editor/gpu-flow-en.png)](images/editor/gpu-flow-en.png)
 
-The outer graph controls effect timing and Signals; GPU kernels calculate particle values. For grid-based smoke, water or fire, use [Fluid2D](fluid-2d.md). See [GPU terms](glossary.md#gpu) for definitions.
+The outer graph controls effect timing and Signals; GPU kernels calculate particle values. For grid-based smoke, water or fire, use a [Fluid](fluid.md). See [GPU terms](glossary.md#gpu) for definitions.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -117,7 +117,7 @@ Drag from an output pin to an input pin, or from an input pin to an output pin, 
 
 Outside the fluid area these fields read zero. See
 [Local Field](local-field.md#read-a-field-from-gpu-particles) and
-[Fluid2D: Drive another GPU particle system](fluid-2d.md#drive-another-gpu-particle-system).
+[Fluid: Drive another GPU particle system](fluid.md#drive-another-gpu-particle-system).
 
 <a id="bounce-off-planes-spheres-and-boxes"></a>
 ### Bounce off planes, spheres and boxes
@@ -150,7 +150,7 @@ see [CPU Particles](cpu-particles.md#emit-from-a-procedural-mesh-point-sets)). I
 
 A Point Set name that is not in the Attribute Graph stops the compile with a message that names it.
 
-### Ropes and cloth (Constraints) {#gpu-constraints}
+### Constraints {#gpu-constraints}
 
 The **Constraints** card in a GPU particle's Flow (after Update) keeps the distance between particles
 that a ◆ topology of this particle links, as the CPU [Constraint Solver](constraints.md) does. It runs after
@@ -269,7 +269,7 @@ wire to an input replaces its previous connection. Adding a node alone does not
 change the particles: check that its result reaches another calculation or the
 **Stage Output**.
 
-To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Particle Goals](particle-goals.md#gpu-particles).
+To send particles to a target or spring them home, declare `Target`, `TargetColor` and `Home` custom attributes and use the **Spring**, **Arrive** and **Arrive Progress** operations; see [Goals](particle-goals.md#gpu-particles).
 
 ### Standard modules in kernels {#gpu-standard-modules}
 
@@ -324,7 +324,7 @@ package, the same as a CPU effect. A successful compile does not run the GPU:
 play the package in the engine to check the motion and look. Use an engine SDK
 from the same release. See [Connect and deliver](production-workflow.md).
 
-Follow [Animate particle textures](sprite-animation.md) for the steps to cut cells, arrange frames and apply them.
+Follow [Sprite Animation](sprite-animation.md) for the steps to cut cells, arrange frames and apply them.
 
 ## Next steps
 

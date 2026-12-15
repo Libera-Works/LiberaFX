@@ -1,0 +1,184 @@
+---
+title: Fluid
+---
+
+[Home](index.md) · [Local Field](local-field.md) · [World Fields](fields.md) · [GPU particles](gpu-particles.md)
+
+# Fluid
+
+> **Audience:** Effect Artists & Designers — simulate smoke, ink, fire and water on a grid, and connect the flow to particles and Fields.
+
+A fluid simulates a grid of cells on the GPU: smoke and ink swirling in a flow, fuel that burns, water with a surface. Pick a preset, adjust the source and forces, then preview it through a connected engine. The flow can carry GPU particles, be pushed by World Fields, and carry the particles of other effects.
+
+There are two fluid nodes. They share the workflow below; the sections after it say what each one adds.
+
+| Node | Simulates | Drawn as |
+| --- | --- | --- |
+| **Fluid 2D** | A plane of cells: smoke / ink, side-view water, top-down shallow water, fire | A plane, or the texture of another renderer |
+| **Fluid 3D** | A box of cells: smoke / ink, fire, grid water | A volume, ray marched in the box |
+
+Start with a small grid so you can tune the motion before increasing detail.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Add a fluid
+
+1. Open the scope's [Local Field graph](local-field.md#open-the-local-field-graph). A fluid belongs to the scope that plays it: the effect root or a Spawnable Group. It cannot be placed in the Effect Graph.
+2. Right-click empty space and choose **Add Node ▸ Fluid 2D** or **Add Node ▸ Fluid 3D**.
+3. To place the fluid, add an **Owner Matrix** or a **Transform** in the same Local Field graph and wire it into the fluid's **Draw Matrix**. **Owner Matrix → Draw Matrix** moves the fluid with the object that plays the effect. Without one, the fluid sits at the world origin.
+4. Double-click the fluid (or click its card on the [Local Field screen](local-field.md#the-local-field-screen)) to open its **Fluid Flow**. The Inspector shows the fluid's settings for as long as its Flow is open, wherever you click.
+5. Pick the **Simulation model / preset**, then adjust the grid, domain, source and model settings.
+6. Export the whole effect as `.lfxp` and play it in the engine. Compiling alone does not run the simulation.
+
+A fluid never goes idle. When it is in the root's Local Field graph and the effect should keep playing, turn **End automatically when idle** off and end the effect yourself, with Natural End or Stop. A Spawnable template needs a Spawn Signal and an appropriate **Life Time**.
+
+## Fluid 2D
+
+The Fluid Flow of a Fluid 2D shows five cards from top to bottom: **Grid and domain**, **Source**, **Forces**, **Outputs (Local Field)** and **Display**. Click a card (or **Show settings**) to jump to its settings in the Inspector.
+
+[![Fluid Flow with Grid and domain, Source, Forces, Outputs and Display cards](images/editor/fluid-2d-flow-en.png)](images/editor/fluid-2d-flow-en.png)
+
+[![Inspector with the output and renderer settings](images/editor/fluid-2d-output-en.png)](images/editor/fluid-2d-output-en.png)
+
+| Model | What it simulates | How it is drawn |
+| --- | --- | --- |
+| Smoke / ink | Smoke or dye carried by a swirling flow | A density plane |
+| Side-view water | Water with a free surface in a closed box, seen from the side | Water tint, reflections, foam on the surface edge |
+| Top-down shallow water | Water depth and flow on a flat bed, seen from above | A displaced water surface with reflections and foam |
+| Fire (fuel / temperature) | Fuel that ignites, heats, cools and leaves smoke | Glow by temperature, plus smoke |
+
+Changing model loads that preset's settings and clears its previous force nodes. Source coordinates are normalized; radius and depth use simulation-domain distance units. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer.
+
+Free-surface water is a grid simulation: splashes are transported water fractions. It does not create detached droplet geometry or a particle liquid solver. Shallow water represents one depth per horizontal cell; it cannot represent overturning waves. Fire emission is visualization, distinct from fuel consumption and temperature evolution.
+
+### In the engine
+
+These small test grids (24 × 40 cells) show each model playing in Unity. They are not production scenes.
+
+![Unity side-view water with an active source](images/editor/fluid-2d-unity-free-surface.png)
+![Unity top-down shallow water with an active source](images/editor/fluid-2d-unity-shallow-water.png)
+![Unity fuel and temperature combustion](images/editor/fluid-2d-unity-combustion.png)
+![Unity smoke before simulation](images/editor/fluid-2d-unity-initial.png)
+![Unity smoke after simulation](images/editor/fluid-2d-unity-risen.png)
+
+### Draw the fluid with another renderer
+
+A Fluid 2D publishes three outputs that other renderers can use:
+
+| Output | Contains |
+| --- | --- |
+| `ColorOutput` | Display color and opacity, for ordinary Sprite and Ribbon textures. |
+| `DyeOutput` | The same color with premultiplied alpha. |
+| `FieldOutput` | Raw data: velocity, density (or water depth) and temperature. |
+
+In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. Ordinary **Ribbon renderer** textures use `ColorOutput`. A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
+
+When a draw uses the fluid's color, the fluid's own plane is hidden automatically (set **Output plane** to On to keep it). Hiding the plane does not stop the simulation.
+
+## Fluid 3D
+
+A Fluid 3D simulates a box of cells and draws it as a volume.
+
+| Model | Simulation | Volume renderer |
+| --- | --- | --- |
+| Smoke / ink volume | Velocity projection with buoyancy and transported density | Absorbing smoke, lit from above |
+| Fuel / temperature fire | Fuel injection, ignition-gated burning, heat release, cooling and smoke | Temperature emission over grey smoke |
+| Grid water (fraction, free surface) | Water fraction on the grid with gravity; air cells hold zero pressure | Surface at fraction 0.5 with Fresnel, highlight and foam |
+
+Changing model loads its preset at the current grid; force nodes and World forces are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
+
+Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, a Fluid 2D is cheaper.
+
+The volume is drawn by ray marching the box. **Ray march steps** (8 to 512) trades quality for cost. The simulation runs in buffers; at the end of each frame its result is copied into two half-precision 3D textures (velocity and density; temperature, smoke and water fraction), and the ray march reads them with hardware trilinear filtering. GPU particles that read the fluid still read the simulation's buffer, so they match CPU particles.
+
+![Fluid 3D architecture: 3D domain grid, forces, ray march volume, and Local/World Field outputs](images/diagrams/fluid-3d-architecture.png)
+
+These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](mcp-guide.md) to add one to the open document.
+
+| Sample | Shows |
+| --- | --- |
+| Fluid3DSmoke | Rising smoke |
+| Fluid3DFire | Burning fuel with temperature emission |
+| Fluid3DWater | Grid water filling the box |
+| Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
+| Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libera.Smoke` and seeker particles follow it |
+
+## Forces
+
+### Cell forces
+
+The cell-force editor supports up to eight ordered nodes, evaluated per cell: **Cell position**, **Simulation time**, **Noise** or **Curl Noise**, a **Density / water depth** or **Temperature** field, and math/mask nodes (Add, Multiply, Sine, Smoothstep). A Fluid 3D also has **Acceleration (X, Y, Z)**. Select **Input A** and **Input B** from earlier nodes. For noise they mean position and time; disconnected noise inputs use the cell position and simulation time.
+
+Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Noise has frequency, seed, octaves, roughness and animation speed; Smoothstep uses X and Y as its lower and upper thresholds. Value nodes that nothing reads are added together as the force.
+
+<a id="push-the-fluid-with-world-fields-wind"></a>
+
+### World Field forces (wind)
+
+Under **World Field forces** in the Inspector (**Add World force**), add up to four Fields from this effect's World Field graph by name. Each one pushes every cell: **Force** reads the Field's force, **Pull** reads direction × influence, and **Strength** scales it. A **Collect Libera Fields** Field includes the wind that other effects leave in the air (**Linger** on a Primitive Field), so an explosion nearby keeps blowing the smoke after it ends. The fluid samples the Fields at each cell's centre, in effect space, every step.
+
+Export the whole effect, not the fluid alone, when it uses World forces. The `FluidWind` sample shows a breeze bending rising smoke.
+
+## Drive another GPU particle system
+
+Try the ready-to-edit [Fluid2D velocity and GPU particle sample](gpu-particles.md#gpu-fluid-velocity).
+
+A fluid provides **fields**, spatial data with a meaning and a unit, that a GPU Particle reads directly. No graph wire, Flow Map or texture binding is involved.
+
+| Fluid | Fields |
+| --- | --- |
+| Fluid 2D | **Velocity (m/s, along the fluid plane)** (Vector3), **Density / water depth**, **Temperature** |
+| Fluid 3D | **Volume velocity (m/s, effect axes)** (Vector3), **Volume density**, **Volume temperature** |
+
+1. Put the fluid in a scope's Local Field graph and the GPU Particle in that scope or a scope below it.
+2. Open the GPU Particle and click the **Local Field** card at the top of its Flow.
+3. In the Inspector, pick the fluid's output for a **Slot** (up to four). The field gets a name such as `velocity`, which you can change.
+4. Choose **Outside the area**: **Use the nearest edge value**, **Zero** or **Default value**. This decides what particles outside the fluid domain read. **Sampling** (Linear or Nearest) and **Time** can also be set per slot.
+5. In a kernel, add **Sample Field** and select the field, or write `sampleField("name", @Position)`. **Field Inside** returns whether the position lies inside the fluid's area.
+
+```text
+@Velocity = sampleField("velocity", @Position);
+@Alive = greaterthan(sampleField("density", @Position), .01);
+```
+
+Renaming a field renames its Sample Field nodes, and a field that a kernel still reads cannot be removed. A GPU particle reads the fields of at most one Fluid 3D.
+
+To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. Neither may have a flattened (non-invertible) transform. For a fixed flow texture, use a [Flow Map Field](local-field.md#flow-map-field).
+
+## Carry other effects (World Field)
+
+Turn on the fluid node's **Write to World Field** and give it tags with **Tags**.
+
+* A **Collect Libera Fluids** Field that takes those tags reads the fluid's velocity and density, so particles of any effect that add its **Force** to their Velocity ride the flow. The fluid is read back 2 to 3 frames late while a Field collects it. See [Fluids as Fields](fields.md#fluids-as-fields) and the sample `FieldFluidCarry`.
+* A Fluid 3D can also be seen by a **Collect Libera Particles** Field: one point per dense coarse cell. The coarse cell size is the node's **Field readback cell** (0.5 m by default), and the density cut-off is **World Field publish threshold (density)**. To collect the fluid in the same effect, turn off the collector's **Exclude this effect** (on by default). Points arrive a few frames late, without slowing the game down.
+
+While Write to World Field is off, or no Field collects the fluid, this costs nothing.
+
+## Memory and the first play
+
+Each playing fluid owns its grids, about 144 bytes per cell: 9 MiB for a 256 × 256 Fluid 2D, 36 MiB for a 64³ Fluid 3D. To avoid a hitch the first time a large fluid plays, the game can create the grids while loading and reuse them; see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids). The platform profile's `fluidMemoryMiB` caps fluid grid memory; a fluid that does not fit does not start, and the rest of the effect keeps playing.
+
+**Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. **Pressure iterations** affect smoke, water and fire. **Vorticity** adds swirl; 0 turns it off.
+
+## Solver steps (advanced)
+
+**Solver steps (advanced)** at the bottom of a Fluid 2D's Flow is for advanced tuning; the model, source, force and grid settings cover normal smoke, fire and water effects. If you modify it, choose **Use built-in plan** to restore the default simulation.
+
+## Limits
+
+* The domain has closed walls. There are no authored solid obstacles or terrain bathymetry yet.
+* A Fluid 3D volume does not read scene depth yet: it is drawn over the scene after opaque objects and is not hidden behind them.
+* Lighting and refraction for production water are not available yet.
+* Up to 16 GPU programs per scope, fluids included.
+
+## Next steps
+
+- [Connect to an engine and play the effect](production-workflow.md).
+- [Check a missing preview or unexpected result](troubleshooting.md).
+- [Look up a node](node-reference.md).

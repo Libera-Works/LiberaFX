@@ -60,7 +60,7 @@ Select the particle (CPU or GPU) or Direct Draw and choose **Apply to selected n
 **Sprite Animation** pane. The animation is stored on its Sprite renderer, and the material plays it:
 the built-in Sprite material does so by itself; your own material must read the flipbook values.
 FPS, range and loop come from that editor. The texture bound in the engine must have
-the same pixel size. See [Animate particle textures](sprite-animation.md).
+the same pixel size. See [Sprite Animation](sprite-animation.md).
 
 ## The effect ends or loops too soon
 

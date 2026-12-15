@@ -203,7 +203,7 @@ version rather than silently omitting it (see
 [format versions](design/format-versions.md)). Install the matching
 generated solver shaders, native header and adapter resources together; the
 fluid shader uniform block is 512 bytes.
-See the bilingual [2D smoke guide](site/fluid-2d.md) for the actual verification
+See the bilingual [2D smoke guide](site/fluid.md) for the actual verification
 matrix and exclusions. Free-surface water is grid-based rather than a detached-
 droplet particle liquid solver; 3D fluids remain future work.
 The `.lfxrm` diagnostic resource-mapping manifest is not a second playable binary.

@@ -14,7 +14,7 @@ title: GPU パーティクル制作
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
 - **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer**・**GPU Decal Renderer**（[デカールのレンダラー](decal-renderer.md#gpu-パーティクル)）を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。CPU Particle と同じく、描画のカードごとに GPU Particle のピン（*レンダラー名: Material*、Model のカードには *レンダラー名: Model* も）があります。どの Material ピンにも Engine Material と Procedural Material のどちらもつなげ、Model ピンには Engine Model か Procedural Model をつなぎます。カード自身はマテリアル・モデル・テクスチャの設定を持たず、テクスチャはマテリアルを通してだけ届きます。カードごとの描き方は [GPU のレンダラーとマテリアル](#gpu-renderers-and-materials) を参照してください。Engine Material の入力をグラフの値につなぐと、毎フレーム更新されます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
-- **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ 描画 (Renderer) を追加** は、Render Texture の下では Sprite・Model・Ribbon、フレームバッファーの下ではさらに Metaball を出します。[レンダーターゲット](render-targets.md)を参照してください。
+- **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ 描画 (Renderer) を追加** は、どのターゲットの下でも Sprite・Model・Metaball・Ribbon を出し、Decal はフレームバッファーの下だけに出します。[Render Target](render-targets.md)を参照してください。
 
 Flow の先頭には、このパーティクルが読める Field を一覧する **Local Field** カードもあります。[Local Field](local-field.md) を参照してください。
 
@@ -22,7 +22,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 [![GPU Sprite Renderer と ◆ Trail を描く Ribbon で終わる GPU パーティクルの Flow](../images/editor/gpu-flow-ja.png)](../images/editor/gpu-flow-ja.png)
 
-外側のグラフはエフェクトのタイミングと Signal、GPU カーネルはパーティクルの値を扱います。格子状の煙・炎・水には [Fluid2D](fluid-2d.md) を使います。言葉の意味は [GPU の用語集](glossary.md#gpu)で確認できます。
+外側のグラフはエフェクトのタイミングと Signal、GPU カーネルはパーティクルの値を扱います。格子状の煙・炎・水には [Fluid](fluid.md) を使います。言葉の意味は [GPU の用語集](glossary.md#gpu)で確認できます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -110,7 +110,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
    黄色いパーティクルが、変更前よりゆっくり流れに沿って進みます。
 
 流体の範囲外ではこの Field は 0 を読みます。[Local Field](local-field.md#read-a-field-from-gpu-particles) と
-[Fluid2D の説明](fluid-2d.md#drive-another-gpu-particle-system)も参照してください。
+[Fluid の説明](fluid.md#drive-another-gpu-particle-system)も参照してください。
 
 <a id="bounce-off-planes-spheres-and-boxes"></a>
 ### 平面・球・箱で跳ね返す
@@ -142,7 +142,7 @@ GPU システムを [イベントの点](point-sets.md#gpu-event-points) の元�
 
 Attribute Graph にない Point Set 名を使うと、その名前を示すメッセージでコンパイルが止まります。
 
-### ロープと布（コンストレイント） {#gpu-constraints}
+### Constraint {#gpu-constraints}
 
 GPU パーティクルの Flow（Update の後）にある **コンストレイント** カードは、このパーティクルの ◆ トポロジーで
 つながったパーティクル同士の距離を、CPU の [Constraint Solver](constraints.md) と同じように保ちます。
@@ -246,7 +246,7 @@ GPU Model Renderer では、モデルとマテリアルの種類をそろえま�
 元の接続は置き換わります。ノードを置くだけではパーティクルの値は変わらないため、
 計算結果を使うノードや **ステージ出力** までつながっているか確認してください。
 
-目標へ向かわせたり Home へバネで戻したりするには、カスタム属性 `Target`・`TargetColor`・`Home` を宣言し、**Spring**・**Arrive**・**Arrive Progress** の演算を使います。[目標へ向かわせる（Goal）](particle-goals.md#gpu-particles) を参照してください。
+目標へ向かわせたり Home へバネで戻したりするには、カスタム属性 `Target`・`TargetColor`・`Home` を宣言し、**Spring**・**Arrive**・**Arrive Progress** の演算を使います。[Goal](particle-goals.md#gpu-particles) を参照してください。
 
 ### カーネルで標準モジュールを使う {#gpu-standard-modules}
 
@@ -298,7 +298,7 @@ GPU と CPU のパーティクルは、同じ乱数を引きます。パーテ�
 
 **コンパイル** を実行して診断を解消し、CPU のエフェクトと同じ `.lfxp` パッケージとして出力します。コンパイルが成功しても GPU で動いたことにはなりません。エンジンでパッケージを再生し、動きと見た目を確認してください。エンジン SDK は同じリリースのものを使います。[接続からゲームでの再生まで](production-workflow.md)を参照してください。
 
-セルの切り出し・コマの配置・適用の手順は [パーティクルのアニメーション](sprite-animation.md)を参照してください。
+セルの切り出し・コマの配置・適用の手順は [Sprite Animation](sprite-animation.md)を参照してください。
 
 ## 次に進む
 

@@ -1,14 +1,19 @@
 ---
-title: パーティクル Topology・リボン
+title: Topology
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](ribbon-renderer.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [Point Set](point-sets.md) · [Ribbon](ribbon-renderer.md)
 
-# パーティクル Topology・リボン
+# Topology
 
-> **対象：** エフェクトアーティスト・デザイナー向け — パーティクル同士をトレイル・チェーン・網・経路でつなぎ、リボンとして描画します。
+> **対象：** エフェクトアーティスト・デザイナー向け — パーティクルや点をトレイル・チェーン・網・経路の線でつなぎ、線を使う部品のために名前を付けます。
 
-**Topology** は点をつないで線にする決まりです。CPU / GPU パーティクルにはそれぞれ **Topology Graph** があり、そのパーティクルの点をトレイル・チェーン・放射でつないで、結果に名前を付けます。パーティクルの **Ribbon** 描画が、その名前で描きます。
+**Topology** は点をつないで線にする決まりです。CPU / GPU パーティクルにはそれぞれ **Topology Graph** があり、そのパーティクルの点をトレイル・チェーン・放射などでつないで、結果に ◆ 名前を付けます。線を使うものは、その名前で読みます。
+
+* [Ribbon](ribbon-renderer.md) のレンダラーが描きます。
+* [Constraint](constraints.md) がそのつながりに沿ってパーティクルを保ちます。
+* [Derived Field](fields.md) がその線を Field として読みます。
+* **Topology Points** が [Point Set](point-sets.md) に戻します。
 
 つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分の リボンレンダラー で描かれます。
 
@@ -27,9 +32,9 @@ title: パーティクル Topology・リボン
 3. グラフは上から下へ流れます。最初に **ソース** があり、これがこのパーティクルです（ここではソース名は使いません）。パーティクルのソースと Topology の出力の間には、つなぎ方（トレイル・チェーン・カスタムトポロジーなど）が必要です。
 4. **ソース** を選んで右クリックし、**ノードを追加 ▸ トレイル**（または下のほかのつなぎ方）を選びます。新しいノードは選んでいたノードの下につながるので、続けてトレイルを選んだまま **ノードを追加 ▸ Topology の出力** を選ぶと `ソース → トレイル → Topology の出力` になります。手でつなぐときは、ノードの下の点からほかのノードへドラッグします（上の点から、つなぎ元にしたいノードへドラッグしてもつながります）。同じメニューに、選択中のものの **削除**（Delete キーでも可）・**コピー**・**貼り付け** もあります。何もないところをドラッグすると、ノードと線を範囲選択できます（Ctrl で追加選択）。
 5. Topology の出力に名前（**Topology 名**）を付けます（例：`Wake`）。ノードを選ぶと Inspector で設定を編集できます。
-6. パーティクルの Flow に戻ると、Topology カードに ◆ Wake が出ます。**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選び、新しいカードを選んでインスペクターの **トポロジー** で **◆ Wake** を選びます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
+6. パーティクルの Flow に戻ると、Topology カードに ◆ Wake が出ます。
 
-Effect Graph に[Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）、◆ 名前を描くこともできます。
+描くには、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選び、新しいカードを選んでインスペクターの **トポロジー** で **◆ Wake** を選びます。Effect Graph に [Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）描くこともできます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 
 1 つのパーティクルに Topology の出力をいくつも置けます。1 つが 1 つの ◆ 名前です。◆ 名前はファイル全体（すべてのパーティクルの Topology Graph と World Topology グラフ）で共通なので、重複しない名前にします。
 
