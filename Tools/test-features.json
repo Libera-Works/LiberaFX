@@ -162,6 +162,7 @@
     "RenderGraph": "render-graph",
     "RenderNodes": "render-graph",
     "RenderTarget": "render-targets",
+    "QualityLod": "scalability",
     "Resources": "engine-resources",
     "RevisionScopes": "project-files",
     "Ribbon": "ribbon",

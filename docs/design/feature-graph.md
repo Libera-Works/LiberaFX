@@ -820,16 +820,17 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 
 - Depends on: `runtime-host`, `cpu-particles`, `gpu-particles`
 - Used by: `fluid-grid-pool`
-- Files: `Gpu/LiberaGpu.Core/GpuScalabilityLowering.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxAuthoredRuntimeVerification.cs`, `Assets/Nodes/QualityBranch.json`, `Assets/Nodes/QualityTier.json`, `Assets/Nodes/Scalability.json`, `Models/Graph/QualityLevels.cs`, `Models/Graph/DrawLevels.cs`, `Services/Compilation/DrawLevelsLowering.cs`, `Tests/QualityLodTests.cs`, `Runtime/include/liberafx/LbDrawLevels.h`, `Runtime/Core/LbDrawLevels.cpp`, `Runtime/tests/DrawLevelsTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawLevels.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotQuality.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h`
-- Translations: `Scalability.*`
+- Files: `Gpu/LiberaGpu.Core/GpuScalabilityLowering.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxAuthoredRuntimeVerification.cs`, `Assets/Nodes/QualityBranch.json`, `Assets/Nodes/QualityTier.json`, `Assets/Nodes/Scalability.json`, `Models/Graph/QualityLevels.cs`, `Models/Graph/DrawLevels.cs`, `Services/Compilation/DrawLevelsLowering.cs`, `Tests/QualityLodTests.cs`, `Runtime/include/liberafx/LbDrawLevels.h`, `Runtime/Core/LbDrawLevels.cpp`, `Runtime/tests/DrawLevelsTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawLevels.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotQuality.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h`, `Tests/DrawOrderTests.QualityLod.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaLodViews.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLodViewTests.cpp`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxLodViews.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaLodViewVerification.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotLodViews.*`, `Runtime/Integrations/Godot/Tests/lod_view_smoke.gd`, `Models/Graph/DrawLevelsEdits.cs`, `Services/Mcp/QualityLodMcpTools.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.QualityLod.cs`, `Views/Graph/QualityLodView.cs`, `Assets/Translations/QualityLod.*.json`, `Views/Windows/SettingsWindow.QualityLevels.cs`, `Tests/DrawOrderTests.QualityLodViews.cs`, `Runtime/Integrations/Godot/Tests/lod_renderers_smoke.gd`
+- Translations: `QualityLod.*`, `Scalability.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--scalability` (smoke), `--authored-quality`, `--project-settings`, `--quality-lod`, `--draw-order` |
+| UI | .NET | `--quality-lod` |
+| Logic | .NET | `--scalability` (smoke), `--authored-quality`, `--project-settings`, `--draw-order`, `--preview-protocol` |
 | Native | ctest | `liberafx_draw_levels_tests`, `liberafx_draw_description_tests` |
-| Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke) |
-| Engine | Godot | `package_preview_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
+| Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke), `Libera.Runtime.LodViews` |
+| Engine | Godot | `package_preview_smoke`, `lod_view_smoke`, `lod_renderers_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke), `LiberaFx.Unity.Editor.LiberaLodViewVerification.Run` |
 
 #### Indirect GPU spawn (`gpu-event-spawn`)
 
@@ -1711,6 +1712,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Views/Gpu/GpuWorkspaceView.LocalField*.cs`, `Views/Graph/LocalFieldView.cs` | `--local-field` |  |
 | `Views/Gpu/GpuCurveCanvas.cs`, `Views/Gpu/GpuGraphViewport.cs` | `--gpu-editor` | *no UI test* |
 | `Views/Graph/DrawStackView.cs` | `--draw-order` |  |
+| `Views/Graph/QualityLodView.cs`, `Assets/Translations/QualityLod.*.json` | `--quality-lod` |  |
 | `Views/Graph/EffectOverviewView*` | `--draw-order`, `--graph-layers` |  |
 | `Views/Graph/GraphComparisonView.cs` | `--graph-revision-diff` |  |
 | `Views/Graph/GraphNodeView*` | `--graph-ux`, `--spawnable-group` |  |
@@ -1797,6 +1799,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `PreviewAcknowledgement` | `live-preview` |
 | `Procedural` | `procedural-resources` |
 | `Profiler` | `runtime-profiling` |
+| `QualityLod` | `scalability` |
 | `QuaternionRandom` | `builtin-nodes` |
 | `References` | `engine-resources` |
 | `RenderGraph` | `render-graph` |
