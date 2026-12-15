@@ -204,9 +204,10 @@ Progress (worktree feat/193-constraint-pillar, WIP commits c33c04ea, 6b53d7fd, f
   draws; C ABI `LiberaGpuConstraints` and `LIBERA_GPU_TOPOLOGY_LINKS(_BEND)`; Core payload checks; editor card, MCP
   text, translations EN/JA; `--gpu-constraints` passes with topology fixtures.
 - [x] Engines: Unreal, Godot (builds) and Unity code paths (Links buffer, link passes after the topology builds).
-- [x] Engine cloth checks: Godot and the twin take the pinned row's vertical rests after two steps of fall (0.108);
-  Unreal spawns the burst in the Play frame, so its first tick already links (rest 0.103). Links below the pinned row
-  agree in all engines (worst 6.911 %), so the engine checks measure those, within 10 %.
+- [x] Engine cloth checks: Godot and the twin took the pinned row's vertical rests after two steps of fall (0.108)
+  while Unreal spawned the burst in the Play frame (rest 0.103), so the checks first left those links out. #224 made
+  every engine run Core's start step at Play (time-determinism.md, "Start step"); the checks count the pinned row's
+  vertical links again at their original 12 % limit, and all three engines measure the same worst link, 6.911 %.
 - [x] Engine runs (2026-12-15, Select-Tests -Base main -Run -IncludeEngines): Unreal 130/130, Godot all smokes, Unity
   all verifications but the URP decal check (the scratch project has no URP package); the three engines agree on rope
   2.67 %, cloth 6.91 %, rules 0.048 %. Docs EN/JA, operator skill, feature graph, Select-Tests -Check done.
