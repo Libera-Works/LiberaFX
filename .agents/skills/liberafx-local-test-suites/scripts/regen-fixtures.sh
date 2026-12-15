@@ -48,6 +48,8 @@ run --moving-home-fixtures "$S/moving-home"
 run --shared-chandelier-fixtures "$S/shared-chandelier"
 run --engine-content-fixtures "$S/engine-content"
 run --two-point-transform "$S/two-point"
+# #151 Libera.GPU.CpuSprites.Parity reads the 1k fountain (also the LiberaComparison.* benchmark fixtures).
+run --engine-comparison-fixtures "$S/comparison"
 run --solar-system "$S/solar"
 run --post-process-fixtures "$S/pp"
 run --render-target-fixtures "$S/rt"
