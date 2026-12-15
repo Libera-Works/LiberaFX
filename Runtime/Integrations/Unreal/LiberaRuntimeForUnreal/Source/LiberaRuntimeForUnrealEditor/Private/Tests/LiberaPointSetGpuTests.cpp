@@ -42,7 +42,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         return true;
     }
     enum class Mode { Sphere, Weighted, Curve, Attributes };
-    auto run = [&](const TCHAR *file, Mode mode, bool soft = false) -> bool
+    // #244: soft = the .lfxpts bound to the soft package's slot; scale = the radius of the sphere it holds.
+    auto run = [&](const TCHAR *file, Mode mode, const TCHAR *soft = nullptr, float scale = 1) -> bool
     {
         TArray<uint8> bytes;
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
@@ -88,7 +89,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         effect->EffectCameraOverride = camera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        // #215 soft Point Set library: the effect does not start until the library asset is loaded (registered).
+        // #215/#244 soft Point Set library: the effect does not start until its slot is bound to a loaded library asset.
         ULiberaLibraryAsset *library = nullptr;
         ON_SCOPE_EXIT
         {
@@ -100,16 +101,20 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
             {
                 return false;
             }
+            // The message names the library and its id.
+            TestTrue(FString::Printf(TEXT("Unbound slot named (%s)"), *effect->LastError),
+                     effect->LastError.Contains(TEXT("'Shapes' (")) && effect->LastError.Contains(TEXT("output 'Sphere'")));
             TArray<uint8> libraryBytes;
             library = NewObject<ULiberaLibraryAsset>();
             library->AddToRoot();
-            if (!TestTrue(TEXT("Read library"), FFileHelper::LoadFileToArray(libraryBytes, *FPaths::Combine(directory, TEXT("gpu-point-set-library.lfxlib")))) ||
+            FString error;
+            if (!TestTrue(TEXT("Read library"), FFileHelper::LoadFileToArray(libraryBytes, *FPaths::Combine(directory, soft))) ||
                 !TestEqual(TEXT("Accept library"), library->SetLibraryBytes(libraryBytes), ELiberaRuntimeResult::Ok) ||
-                !TestTrue(TEXT("Library registered"), library->IsRegistered()))
+                !TestTrue(TEXT("Library registered"), library->IsRegistered()) ||
+                !TestTrue(FString::Printf(TEXT("Bind library (%s)"), *error), package->SetSoftLibrary(0, library, error)))
             {
                 return false;
             }
-            package->SoftLibraries.Add(library);
         }
         const auto prepared = effect->PrewarmEffect();
         const auto played = effect->Play();
@@ -211,9 +216,9 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
                 }
                 continue;
             }
-            const auto radius = position.Size();
+            const auto radius = position.Size() / scale;
             onSphere += radius > 0.95f && radius < 1.001f ? 1 : 0;
-            outward += FMath::Abs(normal.Size() - 1) < 1e-3f && FVector3f::DotProduct(position, normal) > 0.9f * radius ? 1 : 0;
+            outward += FMath::Abs(normal.Size() - 1) < 1e-3f && FVector3f::DotProduct(position, normal) > 0.9f * radius * scale ? 1 : 0;
             triangles += particle[11] > 100 ? 1 : 0;
             lowestY = FMath::Min(lowestY, position.Y);
             highestY = FMath::Max(highestY, position.Y);
@@ -262,7 +267,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         }
         else
         {
-            TestTrue(TEXT("Particles spread over the Sphere"), lowestY < -0.3f && highestY > 0.3f);
+            TestTrue(TEXT("Particles spread over the Sphere"), lowestY < -0.3f * scale && highestY > 0.3f * scale);
         }
         effect->Stop();
         return true;
@@ -272,8 +277,10 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
     const auto curve = run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve);
     // #215: the same Sphere from a Point Set library, hard (in the package) and soft (a registered library asset).
     // Soft first: a playing hard effect's package holds the same content (content-addressed), which a soft reader finds.
-    const auto softLibrary = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, true);
+    const auto softLibrary = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, TEXT("gpu-point-set-library.lfxpts"));
+    // #244 swap: another library of the same output (a sphere of radius 0.5) bound to the same slot.
+    const auto swapped = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, TEXT("gpu-point-set-library-small.lfxpts"), 0.5f);
     const auto library = run(TEXT("gpu-point-set-library.lfxp"), Mode::Sphere);
-    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve && library && softLibrary;
+    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve && library && softLibrary && swapped;
 }
 #endif

@@ -88,7 +88,7 @@ auto ULiberaSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inPare
         return nullptr;
     }
     UpdateImportData(*asset, filename);
-    ULiberaLibraryFactory::BindSoftLibraries(*asset); // #215
+    ULiberaLibraryFactory::ReportSoftLibraries(*asset); // #244
     return asset;
 }
 
@@ -150,7 +150,7 @@ auto ULiberaSpawnableFactory::Reimport(UObject* object) -> EReimportResult::Type
     }
     asset->AssetImportData->Modify();
     UpdateImportData(*asset, filename);
-    ULiberaLibraryFactory::BindSoftLibraries(*asset); // #215
+    ULiberaLibraryFactory::ReportSoftLibraries(*asset); // #244
     asset->MarkPackageDirty();
     return EReimportResult::Succeeded;
 }

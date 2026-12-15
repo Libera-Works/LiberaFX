@@ -63,6 +63,7 @@ public:
 #if WITH_EDITOR
     virtual void PreEditChange(FProperty* propertyAboutToChange) override;
     virtual void PreEditUndo() override;
+    virtual void PostEditChangeProperty(FPropertyChangedEvent& event) override;
     bool GetPackageResourceKeys(TArray<FLiberaPackageResourceOverride>& keys, FString& error) const;
     TConstArrayView<FLiberaPackageResourceOverride> GetResourceOverrides() const { return ResourceOverrides; }
     static UClass* GetResourceClass(ELiberaPackageResourceKind kind);
@@ -72,10 +73,19 @@ public:
     virtual void GetAssetRegistryTags(FAssetRegistryTagsContext context) const override;
 #endif
 
-    /** #215: the soft Point Set libraries the package reads (imported .lfxlib files). The component loads them with the
-        streamable manager before it plays; the importer fills this from the package's dependency table. */
+    /** #215/#244: the library bound to each soft Point Set library slot of the package (entry i = slot i; imported .lfxpts
+        assets). Any library with the slot's output name and point kind fits, so another shape can be swapped in; one
+        that does not fit is refused with the reason. Importing the effect's .lfxbundle fills this. The component loads
+        the bound assets with the streamable manager before it plays. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime")
     TArray<TSoftObjectPtr<ULiberaLibraryAsset>> SoftLibraries;
+
+    /** #244: the package's soft library slots (what each reads: library name and id, output name). */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    int32 GetSoftLibrarySlots(TArray<FString>& Slots) const;
+    /** #244: binds Library to soft library slot Slot (null unbinds). False, with Error saying why, when it does not fit. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
+    bool SetSoftLibrary(int32 Slot, ULiberaLibraryAsset* Library, FString& Error);
 
 #if WITH_EDITORONLY_DATA
     UPROPERTY(VisibleAnywhere, Instanced, Category = "Import Settings")

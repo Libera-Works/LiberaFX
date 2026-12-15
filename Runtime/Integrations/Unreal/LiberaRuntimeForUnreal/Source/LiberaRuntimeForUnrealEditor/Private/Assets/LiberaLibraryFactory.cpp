@@ -1,9 +1,9 @@
 #include "LiberaLibraryFactory.h"
 
-#include "AssetRegistry/AssetRegistryModule.h"
 #include "EditorFramework/AssetImportData.h"
 #include "HAL/FileManager.h"
 #include "LiberaLibraryAsset.h"
+#include "LiberaLibraryBinding.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -16,12 +16,12 @@ ULiberaLibraryFactory::ULiberaLibraryFactory()
     SupportedClass = ULiberaLibraryAsset::StaticClass();
     bEditorImport = true;
     bCreateNew = false;
-    Formats.Add(TEXT("lfxlib;LIBERA FX Point Set library"));
+    Formats.Add(TEXT("lfxpts;LIBERA FX Point Set library"));
 }
 
 bool ULiberaLibraryFactory::ReadLibrary(const FString& filename, TArray<uint8>& bytes)
 {
-    if (!FPaths::GetExtension(filename).Equals(TEXT("lfxlib"), ESearchCase::IgnoreCase)) return false;
+    if (!FPaths::GetExtension(filename).Equals(TEXT("lfxpts"), ESearchCase::IgnoreCase)) return false;
     const auto size = IFileManager::Get().FileSize(*filename);
     return size > 0 && size <= ULiberaLibraryAsset::MaximumLibraryBytes && FFileHelper::LoadFileToArray(bytes, *filename);
 }
@@ -85,38 +85,28 @@ EReimportResult::Type ULiberaLibraryFactory::Reimport(UObject* object)
     return EReimportResult::Succeeded;
 }
 
-void ULiberaLibraryFactory::BindSoftLibraries(ULiberaSpawnableAsset& asset)
+int32 ULiberaLibraryFactory::ReportSoftLibraries(const ULiberaSpawnableAsset& asset)
 {
     const auto bytes = asset.GetPackageBytes();
     auto package = liberafx::SpawnablePackage{};
-    if (liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) != liberafx::Result::Ok) return;
-    auto& registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-    for (const auto& dependency : package.dependencies)
+    if (liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) != liberafx::Result::Ok) return 0;
+    auto problems = 0;
+    for (auto slot = 0; slot < static_cast<int32>(package.softLibraries.size()); ++slot)
     {
-        // Kind 5 library, soft, category 5 (Point Set).
-        if (dependency.kind != 5 || dependency.strength != 1 || dependency.category != 5) continue;
-        const auto& b = dependency.id;
-        auto word = [&](int32 at)
+        const auto* library = asset.SoftLibraries.IsValidIndex(slot) ? asset.SoftLibraries[slot].LoadSynchronous() : nullptr;
+        const auto error = library ? LiberaLibraryFitError(package.softLibraries[slot], *library) : FString();
+        if (library && error.IsEmpty()) continue;
+        ++problems;
+        if (library)
         {
-            return (static_cast<uint32>(b[at]) << 24) | (static_cast<uint32>(b[at + 1]) << 16) | (static_cast<uint32>(b[at + 2]) << 8) |
-                   static_cast<uint32>(b[at + 3]);
-        };
-        const auto id = FGuid(word(0), word(4), word(8), word(12)).ToString(EGuidFormats::DigitsWithHyphens);
-        TMultiMap<FName, FString> tags;
-        tags.Add(TEXT("LiberaLibraryId"), id);
-        TArray<FAssetData> found;
-        registry.GetAssetsByTagValues(tags, found);
-        if (found.IsEmpty())
-        {
-            UE_LOG(LogLiberaLibraryImport, Warning, TEXT("%s reads the soft Point Set library '%s' (%s); import its .lfxlib file."),
-                   *asset.GetName(), UTF8_TO_TCHAR(dependency.name.c_str()), *id);
-            continue;
+            UE_LOG(LogLiberaLibraryImport, Error, TEXT("%s"), *error);
         }
-        const auto path = TSoftObjectPtr<ULiberaLibraryAsset>(found[0].GetSoftObjectPath());
-        if (!asset.SoftLibraries.Contains(path))
+        else
         {
-            asset.Modify();
-            asset.SoftLibraries.Add(path);
+            UE_LOG(LogLiberaLibraryImport, Warning, TEXT("%s reads the soft Point Set library %s: import the effect's .lfxbundle, or "
+                "import the library's .lfxpts file and set Soft Libraries[%d]. It waits (NotReady) until then."),
+                *asset.GetName(), *LiberaLibrarySlotLabel(package.softLibraries[slot]), slot);
         }
     }
+    return problems;
 }

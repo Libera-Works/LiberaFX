@@ -1,5 +1,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaPackageDependencies.h"
+#include "LiberaLibraryAsset.h"
+#include "LiberaLibraryBinding.h"
 #include "Materials/Material.h"
 
 #include "LiberaNativeState.h"
@@ -72,6 +74,57 @@ void ULiberaSpawnableAsset::PreEditUndo()
     ++PackageRevision;
     Super::PreEditUndo();
 }
+
+void ULiberaSpawnableAsset::PostEditChangeProperty(FPropertyChangedEvent& event)
+{
+    Super::PostEditChangeProperty(event);
+    if (event.GetMemberPropertyName() != GET_MEMBER_NAME_CHECKED(ULiberaSpawnableAsset, SoftLibraries)) return;
+    // #244: a library that does not fit its slot is refused, with the reason.
+    auto package = liberafx::SpawnablePackage{};
+    if (liberafx::loadSpawnablePackage(PackageBytes.GetData(), PackageBytes.Num(), package) != liberafx::Result::Ok) return;
+    for (auto slot = 0; slot < SoftLibraries.Num(); ++slot)
+    {
+        auto* library = SoftLibraries[slot].LoadSynchronous();
+        if (!library) continue;
+        const auto error = slot < static_cast<int32>(package.softLibraries.size())
+            ? LiberaLibraryFitError(package.softLibraries[slot], *library)
+            : FString::Printf(TEXT("%s has %d soft library slots; Soft Libraries[%d] is past them."), *GetName(),
+                  static_cast<int32>(package.softLibraries.size()), slot);
+        if (error.IsEmpty()) continue;
+        UE_LOG(LogTemp, Error, TEXT("LIBERA FX: %s"), *error);
+        SoftLibraries[slot].Reset();
+    }
+}
+#endif
+
+int32 ULiberaSpawnableAsset::GetSoftLibrarySlots(TArray<FString>& slots) const
+{
+    slots.Reset();
+    auto package = liberafx::SpawnablePackage{};
+    if (liberafx::loadSpawnablePackage(PackageBytes.GetData(), PackageBytes.Num(), package) != liberafx::Result::Ok) return 0;
+    for (const auto& slot : package.softLibraries) slots.Add(LiberaLibrarySlotLabel(slot));
+    return slots.Num();
+}
+
+bool ULiberaSpawnableAsset::SetSoftLibrary(int32 slot, ULiberaLibraryAsset* library, FString& error)
+{
+    error.Reset();
+    auto package = liberafx::SpawnablePackage{};
+    if (liberafx::loadSpawnablePackage(PackageBytes.GetData(), PackageBytes.Num(), package) != liberafx::Result::Ok ||
+        slot < 0 || slot >= static_cast<int32>(package.softLibraries.size()))
+    {
+        error = FString::Printf(TEXT("%s has no soft library slot %d."), *GetName(), slot);
+        return false;
+    }
+    if (library) error = LiberaLibraryFitError(package.softLibraries[slot], *library);
+    if (!error.IsEmpty()) return false;
+    Modify();
+    if (SoftLibraries.Num() <= slot) SoftLibraries.SetNum(slot + 1);
+    SoftLibraries[slot] = library;
+    ++PackageRevision;
+    return true;
+}
+#if WITH_EDITOR
 
 #endif
 

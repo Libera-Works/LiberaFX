@@ -38,6 +38,8 @@ ELiberaRuntimeResult ULiberaLibraryAsset::SetLibraryBytes(TConstArrayView<uint8>
     LibraryId = LiberaGuidFromBigEndian(info.id);
     LibraryName = UTF8_TO_TCHAR(info.name.c_str());
     LibraryRevision = static_cast<int64>(info.revision);
+    LibraryOutput = UTF8_TO_TCHAR(info.output.c_str());
+    PointKind = info.pointKind;
     Register();
     return ELiberaRuntimeResult::Ok;
 }
@@ -71,7 +73,7 @@ void ULiberaLibraryAsset::BeginDestroy()
 void ULiberaLibraryAsset::GetAssetRegistryTags(FAssetRegistryTagsContext context) const
 {
     Super::GetAssetRegistryTags(context);
-    // The spawnable importer finds a package's soft libraries by this id.
+    // For the content browser: which library this file came from (#244: binding is by slot, not by a search).
     context.AddTag(FAssetRegistryTag(TEXT("LiberaLibraryId"), LibraryId.ToString(EGuidFormats::DigitsWithHyphens),
                                      FAssetRegistryTag::TT_Hidden));
 }

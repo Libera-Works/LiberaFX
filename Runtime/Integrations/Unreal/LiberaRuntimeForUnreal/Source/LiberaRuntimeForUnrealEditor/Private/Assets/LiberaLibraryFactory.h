@@ -7,7 +7,8 @@
 
 class ULiberaSpawnableAsset;
 
-/** #215: imports a soft Point Set library file (.lfxlib, written beside an exported effect) as a ULiberaLibraryAsset. */
+/** #215/#244: imports a soft Point Set library file (.lfxpts) as a ULiberaLibraryAsset. An effect's .lfxbundle imports
+    its libraries itself (ULiberaBundleFactory); a single .lfxpts is bound by hand in the effect's Soft Libraries. */
 UCLASS()
 class ULiberaLibraryFactory : public UFactory, public FReimportHandler
 {
@@ -23,8 +24,9 @@ public:
     virtual void SetReimportPaths(UObject* object, const TArray<FString>& newPaths) override;
     virtual EReimportResult::Type Reimport(UObject* object) override;
 
-    /** Fills the spawnable asset's Soft Libraries with the imported library assets its dependency table names (by id). */
-    static void BindSoftLibraries(ULiberaSpawnableAsset& asset);
+    /** #244: logs each soft library slot of the asset that has no library bound (name, id and output), or whose bound
+        library does not fit. No search: a slot is bound by the .lfxbundle import or by hand. Returns the problem count. */
+    static int32 ReportSoftLibraries(const ULiberaSpawnableAsset& asset);
 
 private:
     static bool ReadLibrary(const FString& filename, TArray<uint8>& bytes);

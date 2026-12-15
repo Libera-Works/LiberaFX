@@ -12,7 +12,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct SpawnablePackage; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
 class ULiberaSpawnableAsset;
 class ULiberaLibraryAsset;
 struct FStreamableHandle;
@@ -755,8 +755,10 @@ private:
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
-    // #215: starts loading the package's soft libraries; Play runs again once they are loaded.
-    ELiberaRuntimeResult RequestSoftLibraries(bool bRestart);
+    // #215/#244: the package bytes with every soft library slot bound to the asset's Soft Libraries. Starts loading the
+    // bound library assets when they are not loaded (Play runs again once they are) and returns NotReady meanwhile.
+    ELiberaRuntimeResult BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package, TArray<uint8>& bound,
+        bool bRestart);
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "LiberaRuntimeTypes.h"
+#include "UObject/SoftObjectPath.h"
+#include <array>
+#include <cstdint>
+
+class ULiberaLibraryAsset;
+class ULiberaSpawnableAsset;
+namespace liberafx { struct SpawnablePackage; struct SpawnablePackageLibrarySlot; }
+
+// #244 (docs/design/shared-libraries.md §5.3): soft Point Set library slots of a spawnable asset.
+
+// A library id (big-endian GUID bytes, as files and packages store it) as an FGuid.
+LIBERARUNTIMEFORUNREAL_API FGuid LiberaLibraryGuid(const std::array<std::uint8_t, 16>& id);
+
+// "'Rocks' (8c1e…) output 'Surface'": how messages name a slot.
+LIBERARUNTIMEFORUNREAL_API FString LiberaLibrarySlotLabel(const liberafx::SpawnablePackageLibrarySlot& slot);
+
+// Empty when the library fits the slot (same output name and point kind), else why it does not.
+LIBERARUNTIMEFORUNREAL_API FString LiberaLibraryFitError(const liberafx::SpawnablePackageLibrarySlot& slot, const ULiberaLibraryAsset& library);
+
+// The package bytes with every soft slot bound to the asset's SoftLibraries entry. Ok: bound holds the bytes to play.
+// NotReady: a slot has no library (error names it), or the bound assets are not loaded yet (load lists them).
+// InvalidArgument: a bound library does not fit its slot (error says why).
+LIBERARUNTIMEFORUNREAL_API ELiberaRuntimeResult LiberaBindSoftLibraries(const ULiberaSpawnableAsset& asset, TConstArrayView<uint8> bytes,
+    const liberafx::SpawnablePackage& package, TArray<uint8>& bound, TArray<FSoftObjectPath>& load, FString& error);
