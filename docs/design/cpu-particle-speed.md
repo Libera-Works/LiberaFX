@@ -172,6 +172,27 @@ Fix 1b: the finite checks of the call path and of the column path use bit tests 
 What remains of Compose is the fixed per-call cost in `callBatchStep` (descriptor slots, invocation record, finite
 checks), the next target together with the sprite draw data.
 
+### Draw cost: simulation and draw submission, both engines
+
+`LiberaComparison.Fountain.DrawTiming` measures each engine in a world with a scene capture rendering every frame
+(render thread flushed), above the same world empty, once without and once with the view; simulation alone is
+TemplateTiming. Template fountain, ~15.8k live, ms per frame, after fix 1:
+
+| Engine | Simulation | Whole system, no view | Whole system, with view |
+| --- | --- | --- | --- |
+| Niagara (game thread) | 0.018 | ~0 (noise ±0.4) | 0.03–0.45 (noise) |
+| LIBERA FX, Unreal component | ~0.75 | 2.6–3.6 | 16.0–16.3 (+12.6–13.4 for the view) |
+| LIBERA FX, Godot 4.8 Forward+ (batch/1 build) | ~1 | 9.1 | 9.2 |
+
+Unreal Insights (`Libera_*` scopes), game thread per frame with the view: Render Graph evaluation 7.55, conversion to
+host 0.88, particle reads 0.80, instance building 0.61, instanced-mesh update 0.42, sort ~0, Core advance 0.77; on
+top, the engine's per-instance CPU work (GPU Scene instance upload tasks, instance attribute updates) ~2–3. Without a
+view Unreal skips the draw build (#135); Godot builds it every frame, so its 9.1 ms is mostly the same evaluation.
+
+The main cost is engine-independent: `RenderGraphEvaluator::evaluate` runs the whole graph VM once per particle
+(~480 ns per particle), and Godot and Unity call the same evaluator. Plan: batched Render Graph evaluation in Core
+(fix 2a), then Unreal CPU sprites fed through the GPU sprite path (fix 2b).
+
 ### Rerun
 
 ```powershell

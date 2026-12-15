@@ -461,9 +461,11 @@ bool FLiberaFountainDrawTimingTest::RunTest(const FString&)
     async->Set(0, ECVF_SetByCode); // game thread, like the LIBERA FX component here
     auto rows = TArray<FString>{};
     rows.Add(TEXT("engine,repeat,particles,frames,no_view_wall_ms,no_view_process_ms,view_wall_ms,view_process_ms,view_minus_no_view_wall_ms"));
+    const auto liberaOnly = FParse::Param(FCommandLine::Get(), TEXT("LiberaComparisonLiberaOnly"));
     for (auto repeat = 1; repeat <= repeats; ++repeat)
         for (const auto niagara : {true, false})
         {
+            if (niagara && liberaOnly) continue;
             auto* world = CreateWorld(TEXT("LiberaComparisonDrawTiming"));
             if (!TestNotNull(TEXT("Draw timing world"), world)) return false;
             ON_SCOPE_EXIT { DestroyWorld(world); };

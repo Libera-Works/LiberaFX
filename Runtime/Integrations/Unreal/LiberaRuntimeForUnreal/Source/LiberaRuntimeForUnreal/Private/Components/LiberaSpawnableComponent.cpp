@@ -653,7 +653,11 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     if (result == liberafx::Result::Ok) result = current->setTimeScale(PlayRate);
     if (result == liberafx::Result::Ok && bUseSharedSimulation &&
         LiberaSharedEffects::Queue(*this,*current,generation,nextTime,deltaTime)) { return; }
-    if (result == liberafx::Result::Ok) result = current->advance(nextTime, deltaTime);
+    if (result == liberafx::Result::Ok)
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CoreAdvance);
+        result = current->advance(nextTime, deltaTime);
+    }
     CompleteSharedFrame(current,generation,deltaTime,static_cast<uint8>(result));
 
 }

@@ -235,33 +235,54 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         materials.SetNumUninitialized(count);
         extras.SetNumZeroed(count * extraCount);
     }
-    for (auto offset = 0; offset < count; offset += 256)
     {
-        const auto chunk = FMath::Min(256, count - offset);
-        SIZE_T written = 0;
-        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
-                chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
-                ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
-            return Fail(TEXT("CPU Sprite Render Graph input read failed."));
-        if (!procedural) continue;
-        if (Owner.ReadCpuParticleMaterialBatch(instance.Container, instance.Id, system.Id, offset,
-                materials.GetData() + offset, chunk, written, system.MaterialCustomSlots.GetData()) != ELiberaRuntimeResult::Ok ||
-            written != static_cast<SIZE_T>(chunk))
-            return Fail(TEXT("CPU Sprite material attribute read failed."));
-        if (extraCount && (Owner.ReadCpuParticleMaterialCustom(instance.Container, instance.Id, system.Id, offset,
-                system.MaterialCustomSlots.GetData() + 16, extraCount, extras.GetData() + offset * extraCount, chunk, written) !=
-                ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk)))
-            return Fail(TEXT("CPU Sprite custom data read failed."));
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Read);
+        for (auto offset = 0; offset < count; offset += 256)
+        {
+            const auto chunk = FMath::Min(256, count - offset);
+            SIZE_T written = 0;
+            if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
+                    chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
+                    ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
+                return Fail(TEXT("CPU Sprite Render Graph input read failed."));
+            if (!procedural) continue;
+            if (Owner.ReadCpuParticleMaterialBatch(instance.Container, instance.Id, system.Id, offset,
+                    materials.GetData() + offset, chunk, written, system.MaterialCustomSlots.GetData()) != ELiberaRuntimeResult::Ok ||
+                written != static_cast<SIZE_T>(chunk))
+                return Fail(TEXT("CPU Sprite material attribute read failed."));
+            if (extraCount && (Owner.ReadCpuParticleMaterialCustom(instance.Container, instance.Id, system.Id, offset,
+                    system.MaterialCustomSlots.GetData() + 16, extraCount, extras.GetData() + offset * extraCount, chunk, written) !=
+                    ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk)))
+                return Fail(TEXT("CPU Sprite custom data read failed."));
+        }
     }
     auto order = TArray<uint32>{};
     auto keys = TArray<float>{};
     // #168 the sort reads effect-space positions, so it runs between the evaluation and the host conversion.
-    if (count > 0 && (evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
-            customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok ||
-        !LiberaParticleDrawOrder({system.SortMode, system.SortMethod, system.SortResolution}, view.data(), outputs, stride, positionSlot, particles, count, keys, order) ||
-        liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), static_cast<std::size_t>(count),
-            &effectOrigin.X) != liberafx::Result::Ok))
-        return Fail(TEXT("CPU Sprite Render Graph evaluation failed."));
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_EvaluateSortConvert);
+        auto evaluated = true;
+        if (count > 0)
+        {
+            {
+                TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Evaluate);
+                evaluated = evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
+                    customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) == liberafx::Result::Ok;
+            }
+            if (evaluated)
+            {
+                TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Sort);
+                evaluated = LiberaParticleDrawOrder({system.SortMode, system.SortMethod, system.SortResolution}, view.data(), outputs, stride, positionSlot, particles, count, keys, order);
+            }
+            if (evaluated)
+            {
+                TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Convert);
+                evaluated = liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), static_cast<std::size_t>(count),
+                    &effectOrigin.X) == liberafx::Result::Ok;
+            }
+        }
+        if (!evaluated) return Fail(TEXT("CPU Sprite Render Graph evaluation failed."));
+    }
     const auto parts = system.HasSpriteAnimation ? static_cast<int32>(system.SpriteAnimation.partCount()) : 1;
     batch.Matrices.Reset(count * parts);
     batch.Colors.Reset(count * parts);
@@ -270,47 +291,50 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     auto& channels = batch.SpriteChannels;
     channels.Reset(count * parts * SpriteExtraStride);
     // Part-major (every particle's part 0, then part 1, ...), the particles of each part in the draw order (#168).
-    for (auto part = 0; part < parts; ++part)
     {
-        for (auto rank = 0; rank < count; ++rank)
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BuildInstances);
+        for (auto part = 0; part < parts; ++part)
         {
-            const auto index = static_cast<int32>(order[rank]);
-            const auto& particle = particles[index];
-            const auto* row = outputs.GetData() + index * stride;
-            auto center = FVector(row[positionSlot], row[positionSlot + 1], row[positionSlot + 2]);
-            auto axisX = FVector(row[rightSlot], row[rightSlot + 1], row[rightSlot + 2]);
-            auto axisY = FVector(row[upSlot], row[upSlot + 1], row[upSlot + 2]);
-            auto width = sizeSlot >= 0 ? row[sizeSlot] : 1.0, height = sizeSlot >= 0 ? row[sizeSlot + 1] : 1.0;
-            auto sprite = liberafx::ParticleSpriteSample{};
-            sprite.uv[2] = sprite.uv[3] = sprite.nextUv[2] = sprite.nextUv[3] = 1;
-            sprite.scaleX = sprite.scaleY = 1;
-            sprite.frameCount = 1;
-            if (system.HasSpriteAnimation &&
-                system.SpriteAnimation.sample(static_cast<std::size_t>(part), particle.age, sprite, system.bFrameBlend) != liberafx::Result::Ok)
-                return Fail(TEXT("Invalid CPU sprite animation time."));
-            // The part's placement on the quad: offset in units of size, then scale and turn.
-            center += axisX * (width * sprite.x) + axisY * (height * sprite.y);
-            width *= sprite.scaleX;
-            height *= sprite.scaleY;
-            const auto cosine = FMath::Cos(sprite.rotation), sine = FMath::Sin(sprite.rotation);
-            const auto turnedX = axisX * cosine + axisY * sine;
-            axisY = axisY * cosine - axisX * sine;
-            axisX = turnedX;
-            auto normal = FVector::CrossProduct(axisX, axisY).GetSafeNormal();
-            if (normal.IsNearlyZero()) normal = FVector::UpVector;
-            const auto matrix = FMatrix(axisX * width, axisY * height, normal, center);
-            if (matrix.ContainsNaN()) return Fail(TEXT("CPU Sprite transform is not finite."));
-            batch.Matrices.Add(matrix);
-            batch.Colors.Add(colorSlot >= 0 ? FLinearColor(row[colorSlot], row[colorSlot + 1], row[colorSlot + 2], row[colorSlot + 3])
-                : FLinearColor::White);
-            const auto random = procedural ? materials[index].standard[3] : Random01(particle.id);
-            const float values[SpriteExtraStride]{
-                static_cast<float>(sprite.uv[0]), static_cast<float>(sprite.uv[1]), static_cast<float>(sprite.uv[2]), static_cast<float>(sprite.uv[3]),
-                static_cast<float>(sprite.nextUv[0]), static_cast<float>(sprite.nextUv[1]), static_cast<float>(sprite.nextUv[2]), static_cast<float>(sprite.nextUv[3]),
-                static_cast<float>(sprite.blend), static_cast<float>(sprite.framePosition), static_cast<float>(sprite.frameCount), static_cast<float>(sprite.phase),
-                static_cast<float>(particle.age), particle.life > 0 ? static_cast<float>(FMath::Clamp(particle.age / particle.life, 0.0, 1.0)) : 0.0f,
-                static_cast<float>(particle.life), static_cast<float>(random), static_cast<float>(index)};
-            channels.Append(values, SpriteExtraStride);
+            for (auto rank = 0; rank < count; ++rank)
+            {
+                const auto index = static_cast<int32>(order[rank]);
+                const auto& particle = particles[index];
+                const auto* row = outputs.GetData() + index * stride;
+                auto center = FVector(row[positionSlot], row[positionSlot + 1], row[positionSlot + 2]);
+                auto axisX = FVector(row[rightSlot], row[rightSlot + 1], row[rightSlot + 2]);
+                auto axisY = FVector(row[upSlot], row[upSlot + 1], row[upSlot + 2]);
+                auto width = sizeSlot >= 0 ? row[sizeSlot] : 1.0, height = sizeSlot >= 0 ? row[sizeSlot + 1] : 1.0;
+                auto sprite = liberafx::ParticleSpriteSample{};
+                sprite.uv[2] = sprite.uv[3] = sprite.nextUv[2] = sprite.nextUv[3] = 1;
+                sprite.scaleX = sprite.scaleY = 1;
+                sprite.frameCount = 1;
+                if (system.HasSpriteAnimation &&
+                    system.SpriteAnimation.sample(static_cast<std::size_t>(part), particle.age, sprite, system.bFrameBlend) != liberafx::Result::Ok)
+                    return Fail(TEXT("Invalid CPU sprite animation time."));
+                // The part's placement on the quad: offset in units of size, then scale and turn.
+                center += axisX * (width * sprite.x) + axisY * (height * sprite.y);
+                width *= sprite.scaleX;
+                height *= sprite.scaleY;
+                const auto cosine = FMath::Cos(sprite.rotation), sine = FMath::Sin(sprite.rotation);
+                const auto turnedX = axisX * cosine + axisY * sine;
+                axisY = axisY * cosine - axisX * sine;
+                axisX = turnedX;
+                auto normal = FVector::CrossProduct(axisX, axisY).GetSafeNormal();
+                if (normal.IsNearlyZero()) normal = FVector::UpVector;
+                const auto matrix = FMatrix(axisX * width, axisY * height, normal, center);
+                if (matrix.ContainsNaN()) return Fail(TEXT("CPU Sprite transform is not finite."));
+                batch.Matrices.Add(matrix);
+                batch.Colors.Add(colorSlot >= 0 ? FLinearColor(row[colorSlot], row[colorSlot + 1], row[colorSlot + 2], row[colorSlot + 3])
+                    : FLinearColor::White);
+                const auto random = procedural ? materials[index].standard[3] : Random01(particle.id);
+                const float values[SpriteExtraStride]{
+                    static_cast<float>(sprite.uv[0]), static_cast<float>(sprite.uv[1]), static_cast<float>(sprite.uv[2]), static_cast<float>(sprite.uv[3]),
+                    static_cast<float>(sprite.nextUv[0]), static_cast<float>(sprite.nextUv[1]), static_cast<float>(sprite.nextUv[2]), static_cast<float>(sprite.nextUv[3]),
+                    static_cast<float>(sprite.blend), static_cast<float>(sprite.framePosition), static_cast<float>(sprite.frameCount), static_cast<float>(sprite.phase),
+                    static_cast<float>(particle.age), particle.life > 0 ? static_cast<float>(FMath::Clamp(particle.age / particle.life, 0.0, 1.0)) : 0.0f,
+                    static_cast<float>(particle.life), static_cast<float>(random), static_cast<float>(index)};
+                channels.Append(values, SpriteExtraStride);
+            }
         }
     }
     if (procedural)

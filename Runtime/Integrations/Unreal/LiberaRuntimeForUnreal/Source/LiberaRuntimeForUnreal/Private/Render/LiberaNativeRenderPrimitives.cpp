@@ -541,6 +541,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
     TConstArrayView<LiberaParticleMaterialValues> particleValues, TConstArrayView<float> extraCustom)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_InstancedMesh_UpdateMatrices);
     check(IsInGameThread());
     if (!Impl || worldTransforms.Num() != customData.Num() ||
         (!particleValues.IsEmpty() && particleValues.Num() != worldTransforms.Num()) ||
@@ -554,6 +555,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     auto& upload = Impl->UploadBuffers[Impl->NextUploadBuffer];
     if (!upload.Fence.IsFenceComplete())
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_InstancedMesh_WaitUpload);
         upload.Fence.Wait();
     }
     upload.Transforms.Reset();
