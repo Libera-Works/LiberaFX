@@ -83,6 +83,7 @@
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestSelection.ps1"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-EngineLockCancel.ps1"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-CrashDialogs.ps1"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UnityLibraryTemplate.ps1"] }
       ]
     },
@@ -390,7 +391,7 @@
     },
     {
       "name": "Test selection data, the feature graph and its page",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.ps1", "Tools/Test-EngineLockCancel.ps1", "Tools/Test-UnityLibraryTemplate.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.ps1", "Tools/Test-EngineLockCancel.ps1", "Tools/Test-CrashDialogs.ps1", "Tools/CrashDialogs.psm1", "Tools/Test-UnityLibraryTemplate.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

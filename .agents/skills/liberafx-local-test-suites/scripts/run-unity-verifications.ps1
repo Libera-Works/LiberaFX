@@ -33,6 +33,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
+Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
+Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 Import-Module (Join-Path $PSScriptRoot 'UnityLibraryTemplate.psm1')
 Enter-EngineLock -Engine unity -Purpose 'Unity verification run'  # one Unity job at a time; freed when this process ends
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Unity/Editor/Tests/verifications.json') -Raw | ConvertFrom-Json

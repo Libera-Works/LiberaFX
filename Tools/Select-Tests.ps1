@@ -67,6 +67,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'CrashDialogs.psm1')
+Disable-CrashDialogs   # every child (dotnet, engines) inherits it: a crash fails its test at once, no Windows crash dialog
 $scriptParameters = @{} + $PSBoundParameters
 $scriptPath = $PSCommandPath
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))

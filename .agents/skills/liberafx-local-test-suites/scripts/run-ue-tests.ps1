@@ -17,6 +17,8 @@ param(
     [ValidateSet("engine", "text")] [string]$DebugPreview = "engine",
     [string]$Extra = "")
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
+Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
+Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 Enter-EngineLock -Engine unreal -Purpose 'Unreal automation run'  # one Unreal job at a time; freed when this process ends
 $S = $Fixtures; $O = $Output
 if (-not $Log) { $Log = Join-Path $O "ue.log" }

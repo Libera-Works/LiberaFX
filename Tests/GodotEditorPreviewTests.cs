@@ -152,6 +152,11 @@ internal static class GodotEditorPreviewTests
             process.Kill(true);
             throw new TimeoutException("Godot import timed out.\n" + log);
         }
+        process.WaitForExit();
+        // A Windows exception code as exit code (0xC0000005 ...): Godot crashed. The test runners turn off the
+        // crash dialog (Tools/CrashDialogs.psm1), so the crash ends the process here instead of a timeout.
+        if ((process.ExitCode & 0xF0000000) == 0xC0000000)
+            throw new InvalidOperationException($"Godot crashed (exception 0x{process.ExitCode:X8}).\n" + log);
     }
 
     private static void Require(bool condition, string message)
