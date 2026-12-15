@@ -26,6 +26,8 @@
 #define LIBERA_RUNTIME_CORE_API
 #endif
 
+namespace liberafx::gpu_payload { struct RenderProgram; }
+
 namespace liberafx::draw {
 
 using Id = std::array<std::uint8_t, 16>; // compiler big-endian GUID bytes, as everywhere in packages
@@ -149,6 +151,23 @@ struct Model final {
     bool billboard = false;
 };
 
+// #151 2b: one CustomData word range of a CPU sprite's GPU program. Per particle the engine writes, as float, the value
+// the CPU Render Graph evaluator passes for that input: Seed = SplitMix64 of the ID, ID, Normalized Age (Age / Life
+// clamped to 0..1, 0 when Life is 0), the normalized Orientation (identity when zero), or Particle Custom slot index.
+struct CpuSpriteGpuInput final {
+    enum class Source : std::uint8_t { Seed, Id, NormalizedAge, Orientation, Custom };
+    Source source = Source::Seed;
+    std::uint32_t index = 0;   // Particle Custom slot (Custom only)
+    std::uint32_t offset = 0;  // first word within the particle's customStride words
+    std::uint32_t width = 1;   // 4 for Orientation, else 1
+};
+
+struct CpuSpriteGpuProgram final {
+    std::shared_ptr<const gpu_payload::RenderProgram> program; // the packet, output stride and sprite slots
+    std::uint32_t customStride = 0;                            // CustomData words per particle
+    std::vector<CpuSpriteGpuInput> inputs;
+};
+
 struct Draw final {
     Kind kind = Kind::Sprite;
     Id nodeId{};
@@ -177,6 +196,11 @@ struct Draw final {
     //             metres is width X, projection depth Y, length Z)
     // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
     std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
+    // #151 2b, Sprite: the same Render Graph as a GPU Render-stage packet for the GPU sprite path, with CPU semantics
+    // (docs/design/cpu-particle-speed.md, "Fix 2b"); null when the compiler could not lower it that way, and
+    // gpuRenderFallback says why (the draw stays on the CPU path).
+    std::optional<CpuSpriteGpuProgram> gpuRenderGraph;
+    std::string gpuRenderFallback;
     std::optional<std::array<Id, 4>> drawMatrix;
     std::optional<SpriteAnimation> spriteAnimation;
     std::optional<Id> proceduralTexture, proceduralMaterial, proceduralModel;

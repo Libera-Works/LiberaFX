@@ -228,6 +228,36 @@ Engines, template fountain (~15.8k live), ms per frame:
 | Unreal, whole system with view (DrawTiming) | 15.9–16.3 (view adds 12.6–13.4) | 6.9–8.3 (view adds 5.9–6.9) |
 | Godot 4.8 Forward+, effect over empty, with view | 8.5–11.0 (batch/1 build) | 3.3–3.4 |
 
+### Fix 2b: CPU sprites through the GPU sprite path
+
+Decision (2026-12-16, the user): CPU sprites are drawn through each engine's GPU sprite path, in all three engines.
+Their output becomes float (the GPU path's precision) instead of double. **CPU semantics are kept exactly; only the
+arithmetic precision changes.** Model, decal, metaball and ribbon CPU renderers stay on the CPU path for now
+(follow-ups).
+
+The CPU draw's Render Graph (LFRG, the Core VM) is not the GPU interpreter's bytecode (an LGPK Render-stage packet),
+so the compiler emits both. `GpuRenderGraph.CompileCpuSprite` lowers the CPU sprite's graph with a CPU-particle
+attribute map, and the package carries it as `gpuRenderGraph` on the sprite draw: the GPU renderer's `renderGraph`
+object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core reads it into
+`draw::Draw::gpuRenderGraph` (`CpuSpriteGpuProgram`).
+
+- Standard particle words (`LiberaParticle`): position, velocity, colour, size, rotation, age and lifetime. Position
+  and Velocity are turned by the draw rows on the GPU; Size is times the `sizeScale` uniform (the draw scale), with the
+  full width convention of #240.
+- CPU-only inputs are custom attributes (`CpuSeed`, `CpuId`, `CpuNormalizedAge`, `CpuOrientation`, `CpuCustomNNN`,
+  packed by name after the built-ins). Per particle the engine writes, as float, what the CPU evaluator passes:
+  Seed = SplitMix64 of the ID, the ID, Age / Life clamped to 0..1 (0 when Life is 0), the normalized Orientation
+  (identity when zero), and the Particle Custom slots. No GPU Random, no plain division.
+- Time reads 0, as in the CPU evaluator, which updates at time 0.
+- F-Curves evaluate their keys exactly as the CPU VM (`evaluateCurve`: Constant, Linear or cubic Hermite per
+  segment, the same boundary rules), unrolled into arithmetic and selects, in float; not the GPU particle F-Curve's
+  sampled table. `CpuSpriteGpuCurveTests` compares the lowered kernel (evaluated in float) with the CPU formula over
+  1200 samples and the key times: worst relative error 1.8e-7, tolerance 1e-5 (the CPU-on-GPU parity tolerance).
+- A graph that cannot keep the CPU meaning has no `gpuRenderGraph`; `gpuRenderFallback` says why, and the draw stays
+  on the CPU path: Render Particle Tangent, nodes not usable in a GPU Render Graph, and anything the GPU lowering
+  rejects.
+- Shipped samples (2026-12-16): 91 of 91 CPU sprites lower fully; no fallback reason occurs.
+
 ### Rerun
 
 ```powershell

@@ -1,4 +1,6 @@
+#include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbRenderGraph.h"
+#include "liberafx/gpu/LbGpuPayload.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/host/LbRibbonAdapter.h"
@@ -306,6 +308,35 @@ void verifyCpuRenderAttributes(const std::filesystem::path& folder)
     }
 }
 
+// #151 2b: a compiled CPU sprite carries its Render Graph as a GPU Render-stage packet too (the GPU sprite path).
+void verifyCpuSpriteGpuProgram(const std::filesystem::path& folder)
+{
+    const auto bytes = read(folder / "CpuSpriteRenderGraph.lfxp");
+    auto package = SpawnablePackage{};
+    require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok, "CpuSpriteRenderGraph package load failed.");
+    auto configurations = std::vector<const std::vector<std::uint8_t>*>{&package.rootRenderConfiguration};
+    for (const auto& item : package.templates) configurations.push_back(&item.renderConfiguration);
+    auto sprites = 0;
+    for (const auto* configuration : configurations) {
+        if (configuration->empty()) continue;
+        auto description = draw::RenderDescription{};
+        require(draw::describeRender(configuration->data(), configuration->size(), description) == Result::Ok,
+            "CpuSpriteRenderGraph render configuration is valid.");
+        for (const auto& item : description.draws) {
+            if (item.kind != draw::Kind::Sprite) continue;
+            ++sprites;
+            require(item.gpuRenderGraph && item.gpuRenderGraph->program && item.gpuRenderFallback.empty(),
+                "A CPU sprite carries its GPU Render Graph: " + item.gpuRenderFallback);
+            const auto& program = *item.gpuRenderGraph->program;
+            require(!program.packet.empty() && program.stride == 15 && program.instructions > 0,
+                "The CPU sprite's GPU packet has the sprite output row.");
+            for (auto slot = 0u; slot < 5; ++slot)
+                require(program.slots[slot] == item.renderSlots[slot], "GPU and CPU sprite slots match.");
+        }
+    }
+    require(sprites > 0, "CpuSpriteRenderGraph has a CPU sprite.");
+}
+
 // #109: size = Scalability(0.5, 1, 2, 4, 8). Without a snapshot (or when the tier is not Known) the graph reads High.
 void verifyScalability(const std::filesystem::path& folder)
 {
@@ -510,6 +541,7 @@ auto main(int argc, char** argv) -> int
         verifyRotated(folder);
         verifyOrientation(folder);
         verifyCpuRenderAttributes(folder);
+        verifyCpuSpriteGpuProgram(folder);
         verifyRibbonNormal(folder);
         verifyRibbonFacing(folder);
         verifyScalability(folder);

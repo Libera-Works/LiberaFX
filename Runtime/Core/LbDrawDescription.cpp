@@ -3,6 +3,7 @@
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbParticleSort.h"
 #include "LbDrawDescriptionDetail.h"
+#include "LbGpuPayloadDetail.h"
 #include "liberafx/LbFormatVersions.h"
 
 #include <cmath>
@@ -297,6 +298,54 @@ auto common(Reader& reader, const json::Value& item, const std::string& path, Dr
         sortMode(reader, item, path, draw);
 }
 
+// #151 2b: a CPU sprite's gpuRenderGraph (the GPU renderer's renderGraph object plus customStride and cpuInputs).
+auto cpuSpriteGpu(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+{
+    const auto& fallback = item["gpuRenderFallback"];
+    if (!fallback.isNull())
+    {
+        if (!fallback.isString()) return reader.fail(path + ".gpuRenderFallback", "must be a string");
+        draw.gpuRenderFallback = std::string(fallback.string());
+    }
+    const auto& graph = item["gpuRenderGraph"];
+    if (graph.isNull()) return true;
+    const auto where = path + ".gpuRenderGraph";
+    auto program = std::make_shared<gpu_payload::RenderProgram>();
+    if (!gpu_payload::detail::renderProgram(reader, graph, where, gpu_payload::RendererKind::Sprite, false, *program))
+        return false;
+    auto out = CpuSpriteGpuProgram{};
+    auto stride = std::int64_t{};
+    if (!reader.whole(graph["customStride"], 0, 64, stride)) return reader.fail(where + ".customStride", "must be 0..64");
+    out.customStride = static_cast<std::uint32_t>(stride);
+    const auto& inputs = graph["cpuInputs"];
+    if (!inputs.isArray()) return reader.fail(where + ".cpuInputs", "must be an array");
+    for (auto index = std::size_t{}; index < inputs.size(); ++index)
+    {
+        const auto& value = inputs.at(index);
+        const auto at = where + ".cpuInputs[" + std::to_string(index) + "]";
+        auto input = CpuSpriteGpuInput{};
+        const auto source = value["source"].string();
+        if (source == "seed") input.source = CpuSpriteGpuInput::Source::Seed;
+        else if (source == "id") input.source = CpuSpriteGpuInput::Source::Id;
+        else if (source == "normalizedAge") input.source = CpuSpriteGpuInput::Source::NormalizedAge;
+        else if (source == "orientation") input.source = CpuSpriteGpuInput::Source::Orientation;
+        else if (source == "custom") input.source = CpuSpriteGpuInput::Source::Custom;
+        else return reader.fail(at, "source must be seed, id, normalizedAge, orientation or custom");
+        auto slot = std::int64_t{}, offset = std::int64_t{}, width = std::int64_t{};
+        const auto expected = input.source == CpuSpriteGpuInput::Source::Orientation ? 4 : 1;
+        if (!reader.whole(value["index"], 0, 255, slot) || !reader.whole(value["offset"], 0, 63, offset) ||
+            !reader.whole(value["width"], expected, expected, width) || offset + width > stride)
+            return reader.fail(at, "needs an index, and an offset and width inside customStride");
+        input.index = static_cast<std::uint32_t>(slot);
+        input.offset = static_cast<std::uint32_t>(offset);
+        input.width = static_cast<std::uint32_t>(width);
+        out.inputs.push_back(input);
+    }
+    out.program = std::move(program);
+    draw.gpuRenderGraph = std::move(out);
+    return true;
+}
+
 auto sprite(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Sprite;
@@ -315,7 +364,7 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
         if (draw.material != "builtin:default-sprite-alpha" && draw.material != "builtin:default-sprite-additive")
             return reader.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
     }
-    if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) ||
+    if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) || !cpuSpriteGpu(reader, item, path, draw) ||
         !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
         return false;
     const auto blend = item["blendMode"].string();

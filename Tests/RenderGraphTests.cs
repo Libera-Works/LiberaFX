@@ -18,11 +18,54 @@ internal static class RenderGraphTests
         VerifyPackageEmbedding();
         VerifyPersistence();
         RenderGraphOrientationTests.Run();
+        VerifyCpuSpriteGpuProgram();
+        CpuSpriteGpuCurveTests.Run();
         if (!string.IsNullOrEmpty(fixtureDirectory))
         {
             WriteFixtures(fixtureDirectory);
         }
         Console.WriteLine("Render Graph contract, default graph, compilation, validation and persistence checks passed.");
+    }
+
+    /// <summary>
+    /// #151 2b: a CPU sprite's Render Graph also compiles for the GPU sprite path with CPU semantics: CPU-only inputs
+    /// become custom attributes the runtime fills (Seed, ID, Normalized Age, Orientation), and a graph that cannot keep
+    /// the CPU meaning (Tangent) returns a reason instead.
+    /// </summary>
+    private static void VerifyCpuSpriteGpuProgram()
+    {
+        var (billboard, none) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(FacingRenderer(0));
+        Require(billboard is not null && none is null && billboard.Inputs.Count == 0 && billboard.Program.Stride == 15,
+            $"The default sprite graph runs on the GPU sprite path ({none}).");
+        GraphNodeSnapshot ColorFrom(string attribute, params string[] conversions)
+        {
+            var renderer = Definition("CpuParticleSpriteDraw");
+            var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+            var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+            var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            var nodes = conversions.Select(name => Node(name)).ToArray();
+            var edges = new List<GraphConnectionSnapshot> { new(particle.Id, nodes[0].Id, "a", attribute) };
+            for (var index = 1; index < nodes.Length; ++index) edges.Add(new(nodes[index - 1].Id, nodes[index].Id, "a", null));
+            edges.Add(new(nodes[^1].Id, output.Id, "color", null));
+            return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Sprite", 0, 0, renderer.PortType, renderer.PortCategory,
+                ChildGraph: graph with
+                {
+                    Nodes = [.. graph.Nodes, .. nodes],
+                    Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"), .. edges]
+                });
+        }
+        foreach (var (attribute, source, width) in new[] { ("seed", "seed", 1), ("id", "id", 1), ("normalizedAge", "normalizedAge", 1) })
+        {
+            var (program, reason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(ColorFrom(attribute, "ScalarToVector4", "Vector4ToColor"));
+            Require(program is not null && program.Inputs.Count == 1 && program.Inputs[0].Source == source &&
+                program.Inputs[0].Width == width && program.CustomStride == width,
+                $"Render Particle {attribute} is uploaded from the CPU particle ({reason}).");
+        }
+        var (oriented, orientationReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(ColorFrom("orientation", "Vector4ToColor"));
+        Require(oriented is not null && oriented.Inputs.Single().Source == "orientation" && oriented.Inputs[0].Width == 4,
+            $"Render Particle Orientation is uploaded normalized from the CPU particle ({orientationReason}).");
+        var (tangent, tangentReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuSprite(ColorFrom("tangent", "Vector3ToVector4", "Vector4ToColor"));
+        Require(tangent is null && tangentReason is { Length: > 0 }, "Render Particle Tangent keeps a CPU sprite on the CPU path.");
     }
 
     private static GraphNodeDefinition Definition(string typeName) =>

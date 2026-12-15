@@ -34,6 +34,7 @@
     <Compile Include="..\..\Services\Gpu\GpuParticleFieldBinding.cs" Link="Services\GpuParticleFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuRenderGraph.CpuSprite.cs" Link="Services\GpuRenderGraph.CpuSprite.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\WorldOriginLowering.cs" Link="Models\WorldOriginLowering.cs" />

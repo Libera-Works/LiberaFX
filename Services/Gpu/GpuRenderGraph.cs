@@ -19,7 +19,7 @@ public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<G
 /// Graph shares the CPU front end (<see cref="RenderGraphCompilation.Lower"/>) and is then
 /// translated to a Render-stage register kernel that the engine evaluates per view on the GPU.
 /// </summary>
-public static class GpuRenderGraph
+public static partial class GpuRenderGraph
 {
     public const string SpriteRendererName = "GpuParticleSpriteRenderer";
     public const string ModelRendererName = "GpuParticleModelRenderer";
@@ -290,8 +290,10 @@ public static class GpuRenderGraph
     }
 
     private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
-        IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false)
+        IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false)
     {
+        /// <summary>#151 2b: the CPU-only values a CPU-particle program reads (attribute name, source, index, type).</summary>
+        public SortedDictionary<string, (string Source, int Index, GpuType Type)> CpuInputs { get; } = new(StringComparer.Ordinal);
         private readonly List<GpuNode> _nodes = [];
         private readonly Dictionary<string, GpuType> _types = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _shared = new(StringComparer.Ordinal);
@@ -347,9 +349,31 @@ public static class GpuRenderGraph
                 .Select(row => Emit(GpuOp.Dot, GpuType.Float, [Uniform($"drawRow{row}"), point])).ToArray());
         }
 
+        /// <summary>A value the runtime computes per CPU particle exactly as the CPU Render Graph evaluator does.</summary>
+        private string CpuInput(string name, string source, int index, GpuType type)
+        {
+            CpuInputs[name] = (source, index, type);
+            return Attribute(name, type);
+        }
+
         private string ParticleInput(int index)
         {
             var attribute = RenderGraphContract.ParticleAttributes[index].Id;
+            // #151 2b: CPU particles drawn by the GPU sprite path keep the CPU evaluator's inputs: the runtime uploads
+            // the values it would pass (Seed = SplitMix64 of the ID, Normalized Age clamped with life 0 reading 0,
+            // the normalized Orientation), so only the arithmetic precision changes.
+            if (cpuParticles)
+            {
+                switch (attribute)
+                {
+                    case "seed": return CpuInput(CpuSpriteAttribute.Seed, "seed", 0, GpuType.Float);
+                    case "id": return CpuInput(CpuSpriteAttribute.Id, "id", 0, GpuType.Float);
+                    case "normalizedAge": return CpuInput(CpuSpriteAttribute.NormalizedAge, "normalizedAge", 0, GpuType.Float);
+                    case "orientation": return CpuInput(CpuSpriteAttribute.Orientation, "orientation", 0, GpuType.Float4);
+                    case "tangent":
+                        throw new CpuSpriteFallbackException("Render Particle Tangent is computed with the draw matrix on the CPU path only.");
+                }
+            }
             // #128: a GPU ribbon point (GpuTopologyRender) in effect world; the rest are the CPU ribbon's defaults.
             if (ribbon)
                 return attribute switch
@@ -399,6 +423,54 @@ public static class GpuRenderGraph
                     $"Render Particle ID is not available on GPU particles ('{renderer.Name}'). Use Seed for a stable per-particle value."),
                 _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on GPU particles.")
             };
+        }
+
+        /// <summary>
+        /// #151 2b: the CPU VM's F-Curve (evaluateCurve) unrolled per segment: Constant, Linear or cubic Hermite in
+        /// t = (x - left) / span, the same expression order; x at or before the first key reads its value, x at or after the
+        /// last key the last value, else the segment with left &lt; x &lt;= right.
+        /// </summary>
+        private string CurveFromKeys(IReadOnlyList<FCurveKey> keys, string x)
+        {
+            if (keys.Count == 0) return Scalar(0);
+            var result = Scalar(keys[^1].Value);
+            for (var index = keys.Count - 2; index >= 0; --index)
+            {
+                var left = keys[index];
+                var right = keys[index + 1];
+                var span = right.TimeSeconds - left.TimeSeconds;
+                var t = Emit(GpuOp.Div, GpuType.Float, [Emit(GpuOp.Sub, GpuType.Float, [x, Scalar(left.TimeSeconds)]), Scalar(span)]);
+                string Mul(params string[] items) => items.Skip(1).Aggregate(items[0], (a, b) => Emit(GpuOp.Mul, GpuType.Float, [a, b]));
+                string Add(string a, string b) => Emit(GpuOp.Add, GpuType.Float, [a, b]);
+                string Sub(string a, string b) => Emit(GpuOp.Sub, GpuType.Float, [a, b]);
+                string segment;
+                switch (left.Interpolation)
+                {
+                    case CurveInterpolation.Constant:
+                        segment = Scalar(left.Value);
+                        break;
+                    case CurveInterpolation.Linear:
+                        segment = Add(Scalar(left.Value), Mul(Scalar(right.Value - left.Value), t));
+                        break;
+                    default:
+                    {
+                        var t2 = Mul(t, t);
+                        var t3 = Mul(t2, t);
+                        var h00 = Add(Sub(Mul(Scalar(2), t3), Mul(Scalar(3), t2)), Scalar(1));
+                        var h10 = Add(Sub(t3, Mul(Scalar(2), t2)), t);
+                        var h01 = Add(Mul(Scalar(-2), t3), Mul(Scalar(3), t2));
+                        var h11 = Sub(t3, t2);
+                        segment = Add(Add(Add(Mul(h00, Scalar(left.Value)), Mul(h10, Scalar(span), Scalar(left.OutSlope))),
+                            Mul(h01, Scalar(right.Value))), Mul(h11, Scalar(span), Scalar(right.InSlope)));
+                        break;
+                    }
+                }
+                result = index == keys.Count - 2
+                    ? Emit(GpuOp.Select, GpuType.Float, [Emit(GpuOp.LessThan, GpuType.Bool, [x, Scalar(right.TimeSeconds)]), segment, result])
+                    : Emit(GpuOp.Select, GpuType.Float, [Emit(GpuOp.GreaterThan, GpuType.Bool, [x, Scalar(right.TimeSeconds)]), result, segment]);
+            }
+            return Emit(GpuOp.Select, GpuType.Float, [Emit(GpuOp.GreaterThan, GpuType.Bool, [x, Scalar(keys[0].TimeSeconds)]), result,
+                Scalar(keys[0].Value)]);
         }
 
         /// <summary>The particle's unit quaternion: the declared Orientation attribute, normalized, or the identity.</summary>
@@ -487,6 +559,8 @@ public static class GpuRenderGraph
                         RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
                             ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
                             : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),
+                        RenderGraphInputSource.ParticleCustom when cpuParticles =>
+                            CpuInput(CpuSpriteAttribute.Custom(binding.Index), "custom", binding.Index, GpuType.Float),
                         RenderGraphInputSource.ParticleCustom => binding.Index is >= 0 and <= 2
                             ? Attribute($"Custom{binding.Index}", GpuType.Float)
                             : throw new InvalidDataException("GPU particles expose Render Particle Custom slots 0 to 2 (Custom0-2)."),
@@ -567,6 +641,15 @@ public static class GpuRenderGraph
                     case "RadToDeg": Output(Emit(GpuOp.Mul, type, [Input("a", type), Scalar(180 / Math.PI)])); break;
                     case "PI": Output(Scalar(Math.PI)); break;
                     case "TwoPI": Output(Scalar(2 * Math.PI)); break;
+                    // #151 2b: a CPU sprite's F-Curve evaluates its keys as the CPU VM does (LbVfxRuntimeValueInternal.h
+                    // evaluateCurve), in float: no sampled table.
+                    case "FloatFCurve" when cpuParticles:
+                        if (node.Curve is null) throw new InvalidDataException($"Node '{node.Name}' has no F-Curve data.");
+                        Output(CurveFromKeys(FCurve.ExpandWeightedCurves(node.Curve.Keys),
+                            Source("time") is { } time ? Coerce(time, GpuType.Float) : Scalar(0)));
+                        break;
+                    // #151 2b: the CPU Render Graph evaluator updates at time 0; CPU particles on the GPU path read the same.
+                    case "Time" when cpuParticles: Output(Scalar(0)); break;
                     case "Time": Output(Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "time")); break;
                     // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
                     case "Scalability" or "QualityTier" when topology:

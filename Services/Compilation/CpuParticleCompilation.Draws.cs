@@ -187,6 +187,7 @@ public static partial class CpuParticleCompilation
             var rows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
             var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
+            var (gpuRenderGraph, gpuRenderFallback) = CpuSpriteGpuPayload(draw);
             return (object)new CpuParticleDrawDescriptor(
                 system.Id, path, blend, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,
@@ -204,7 +205,9 @@ public static partial class CpuParticleCompilation
                 SortMode = ParticleSort.Resolve(draw),
                 SortMethod = ParticleSort.Method(draw),
                 SortResolution = ParticleSort.Resolution(draw),
-                AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
+                AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters),
+                GpuRenderGraph = gpuRenderGraph,
+                GpuRenderFallback = gpuRenderFallback
             };
         })).ToArray();
     }
@@ -394,6 +397,28 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("sortResolution"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public uint? SortResolution { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
+        /// <summary>
+        /// #151 2b: the same Render Graph for the GPU sprite path (docs/design/cpu-particle-speed.md, "Fix 2b"): the
+        /// Render-stage packet, its output row, and the CPU values it reads from CustomData; null when it cannot keep
+        /// the CPU semantics (gpuRenderFallback says why), and the draw stays on the CPU path.
+        /// </summary>
+        [JsonPropertyName("gpuRenderGraph"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object? GpuRenderGraph { get; init; }
+        [JsonPropertyName("gpuRenderFallback"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? GpuRenderFallback { get; init; }
+    }
+
+    /// <summary>#151 2b: the gpuRenderGraph payload of a CPU sprite (the GPU renderer's renderGraph object plus cpuInputs).</summary>
+    private static (object? Graph, string? Fallback) CpuSpriteGpuPayload(GraphNodeSnapshot draw)
+    {
+        var (compiled, fallback) = GpuRenderGraph.CompileCpuSprite(draw);
+        if (compiled is null) return (null, fallback);
+        return (new
+        {
+            base64 = compiled.Program.Base64,
+            stride = compiled.Program.Stride,
+            outputs = compiled.Program.Outputs.Select(output => new { id = output.Id, offset = output.Offset, width = output.Width, space = output.Space }),
+            customStride = compiled.CustomStride,
+            cpuInputs = compiled.Inputs.Select(input => new { source = input.Source, index = input.Index, offset = input.Offset, width = input.Width })
+        }, null);
     }
 
     public static byte[] AddDraws(byte[] scene, GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
