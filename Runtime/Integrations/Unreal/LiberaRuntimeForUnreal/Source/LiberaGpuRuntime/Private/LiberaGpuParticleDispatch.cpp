@@ -377,7 +377,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         };
         if (step.Kind == TEXT("Spawn") && eventSpawn)
         {
-            dispatch(frame.SpawnStart, frame.SpawnCount); // one pass: the shader wraps the GPU-decided range
+            dispatch(frame.SpawnStart, frame.SpawnCount, frame.SpawnTotal); // one pass: the shader wraps the GPU-decided range (ids from SpawnState)
         }
         else if (step.Kind == TEXT("Spawn"))
         {
