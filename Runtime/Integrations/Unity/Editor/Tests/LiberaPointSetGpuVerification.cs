@@ -76,8 +76,10 @@ namespace LiberaFx.Unity.Editor
                 weightedEffect = Spawn("gpu-point-set-weighted.lfxp");
                 curveEffect = Spawn("gpu-point-set-curve.lfxp");
                 attributesEffect = Spawn("gpu-point-set-attributes.lfxp");
-                libraryEffect = Spawn("gpu-point-set-library.lfxp");
+                // Soft first: while the hard effect plays, its package holds the same content (content-addressed), so a
+                // soft reader would find it without the library asset.
                 softLibraryEffect = Spawn("gpu-point-set-library-soft.lfxp", true);
+                libraryEffect = Spawn("gpu-point-set-library.lfxp");
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }

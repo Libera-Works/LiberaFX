@@ -271,8 +271,9 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
     const auto weighted = run(TEXT("gpu-point-set-weighted.lfxp"), Mode::Weighted);
     const auto curve = run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve);
     // #215: the same Sphere from a Point Set library, hard (in the package) and soft (a registered library asset).
-    const auto library = run(TEXT("gpu-point-set-library.lfxp"), Mode::Sphere);
+    // Soft first: a playing hard effect's package holds the same content (content-addressed), which a soft reader finds.
     const auto softLibrary = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, true);
+    const auto library = run(TEXT("gpu-point-set-library.lfxp"), Mode::Sphere);
     return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve && library && softLibrary;
 }
 #endif

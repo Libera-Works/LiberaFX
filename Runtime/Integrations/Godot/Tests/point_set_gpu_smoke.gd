@@ -31,9 +31,10 @@ func run() -> void:
 		return
 	# #215: the same Sphere from a Point Set library, hard (in the package) and soft (gpu-point-set-library.lfxlib
 	# loaded as a LiberaLibraryResource with ResourceLoader.load_threaded_request before the effect can start).
-	if not await run_fixture("gpu-point-set-library.lfxp", Mode.SPHERE):
-		return
+	# Soft first: a playing hard effect's package holds the same content (content-addressed), which a soft reader finds.
 	if not await run_fixture("gpu-point-set-library-soft.lfxp", Mode.SPHERE, true):
+		return
+	if not await run_fixture("gpu-point-set-library.lfxp", Mode.SPHERE):
 		return
 	print("PASS: Godot GPU Point Sets match Unreal")
 	quit(0)
