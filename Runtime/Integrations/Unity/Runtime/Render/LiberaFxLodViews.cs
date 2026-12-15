@@ -104,7 +104,7 @@ namespace LiberaFx.Unity
             var any = false;
             var seen = false;
             foreach (var pair in states)
-                if (pair.Key.owner == owner.GetInstanceID() && ReferenceEquals(pair.Key.levels, levels) &&
+                if (pair.Key.owner == owner.GetHashCode() && ReferenceEquals(pair.Key.levels, levels) &&
                     Time.frameCount - pair.Value.frame <= 2)
                 {
                     seen = true;
@@ -128,7 +128,7 @@ namespace LiberaFx.Unity
         {
             var frame = Time.frameCount;
             Prune(frame);
-            var key = (owner.GetInstanceID(), levels, camera.GetInstanceID());
+            var key = (owner.GetHashCode(), levels, camera.GetHashCode()); // GetHashCode = the instance id; GetInstanceID is an error on Unity 7.0
             var bands = levels.bands[Mathf.Clamp(tier, 0, LiberaFxLodLevels.TierCount - 1)];
             states.TryGetValue(key, out var state);
             var known = states.ContainsKey(key) && state.bandCount == bands.Length;
