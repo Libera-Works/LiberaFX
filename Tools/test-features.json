@@ -192,6 +192,7 @@
     {"paths": ["Views/Gpu/GpuWorkspaceView.LocalField*.cs", "Views/Graph/LocalFieldView.cs"], "tests": ["--local-field"]},
     {"paths": ["Views/Gpu/GpuCurveCanvas.cs", "Views/Gpu/GpuGraphViewport.cs"], "tests": ["--gpu-editor"], "driven": false},
     {"paths": ["Views/Graph/DrawStackView.cs"], "tests": ["--draw-order"]},
+    {"paths": ["Views/Graph/QualityLodView.cs", "Assets/Translations/QualityLod.*.json"], "tests": ["--quality-lod"]},
     {"paths": ["Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers"]},
     {"paths": ["Views/Graph/GraphComparisonView.cs"], "tests": ["--graph-revision-diff"]},
     {"paths": ["Views/Graph/GraphNodeView*"], "tests": ["--graph-ux", "--spawnable-group"]},
@@ -1673,11 +1674,17 @@
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxLodViews.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaLodViewVerification.cs",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotLodViews.*",
-        "Runtime/Integrations/Godot/Tests/lod_view_smoke.gd"
+        "Runtime/Integrations/Godot/Tests/lod_view_smoke.gd",
+        "Models/Graph/DrawLevelsEdits.cs",
+        "Services/Mcp/QualityLodMcpTools.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.QualityLod.cs",
+        "Views/Graph/QualityLodView.cs",
+        "Assets/Translations/QualityLod.*.json"
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--draw-order"],
+        "ui": ["--quality-lod"],
         "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests"],
         "godot": ["package_preview_smoke", "lod_view_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews"],
