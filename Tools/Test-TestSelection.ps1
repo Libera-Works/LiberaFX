@@ -9,7 +9,7 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - a registration file is not named after a feature of Tools/test-features.json, or that feature does not list it;
 - a test registered in a feature's file is missing from that feature's tests.ctest (shared.cmake is exempt);
 - a test a feature lists under tests.ctest is registered nowhere;
-- changing one feature's registration file selects more than native ctest, or misses that feature's tests;
+- changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's tests;
 - changing Runtime/CMakeLists.txt itself stops selecting every suite.
 #>
 [CmdletBinding()]
@@ -70,9 +70,10 @@ foreach ($id in 'bake', 'live-game', 'cpu-particles') {
     $path = "Runtime/tests/cmake/$id.cmake"
     if (-not (Test-Path -LiteralPath (Join-Path $repository $path))) { $failures.Add("Missing $path."); continue }
     $selection = Get-Selection $path
-    $extra = @($selection.Suites | Where-Object { $_ -ne 'native-ctest' })
+    # docs-links runs this check itself; nothing else (no engine, .NET or packaging suite) may come along.
+    $extra = @($selection.Suites | Where-Object { $_ -notin 'native-ctest', 'docs-links' })
     if ($extra.Count -or 'native-ctest' -notin $selection.Suites) {
-        $failures.Add("$path selects [$($selection.Suites -join ', ')]; expected only native-ctest.")
+        $failures.Add("$path selects [$($selection.Suites -join ', ')]; expected only native-ctest (and docs-links).")
     }
     $feature = $features | Where-Object id -eq $id
     foreach ($name in @($feature.tests.ctest)) {
@@ -89,4 +90,4 @@ if ($failures.Count) {
     $failures | ForEach-Object { Write-Host "FAIL: $_" }
     exit 1
 }
-Write-Host "OK: $($registered.Count) native tests registered per feature; one feature's registration selects only native ctest."
+Write-Host "OK: $($registered.Count) native tests registered per feature; one feature's registration selects only native ctest (and docs-links)."
