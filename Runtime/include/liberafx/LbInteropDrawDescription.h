@@ -167,6 +167,24 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
     LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawRibbon* ribbon);
 
+/* #146/#185 quality and LOD of draws (docs/design/quality-lod.md, liberafx/LbDrawLevels.h). The scope's LOD bands at a
+   tier (increasing metres; band i covers [bands[i-1], bands[i]), band 0 from 0) and the hysteresis fraction. Query with
+   destination NULL / capacity 0 for the count. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(
+    LiberaRenderDescriptionHandle description, uint32_t tier, double* destination, uint64_t capacity, uint64_t* outCount,
+    double* outHysteresis);
+/* Whether the draw with this node id draws at tier 0..4 and band (LIBERA_LOD_BEYOND_BANDS past the last band), and
+   whether it is limited at that tier at all (0 = draws at every distance, so no per-view work is needed). A draw the
+   description does not list draws everywhere. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_level(
+    LiberaRenderDescriptionHandle description, const uint8_t nodeId[16], uint32_t tier, int32_t band, uint8_t* outEnabled,
+    uint8_t* outLimited);
+enum { LIBERA_LOD_BEYOND_BANDS = -1, LIBERA_LOD_NO_PREVIOUS_BAND = -2 };
+/* The band of a distance with hysteresis: previous = the view's band last frame (LIBERA_LOD_NO_PREVIOUS_BAND for a new
+   view). Engines keep previous per (instance, view). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_band_for(const double* bands, uint32_t count,
+    double distance, int32_t previous, double hysteresis, int32_t* outBand);
+
 #ifdef __cplusplus
 }
 #endif

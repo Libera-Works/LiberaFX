@@ -19,6 +19,7 @@ add_library(liberafx_runtime STATIC
     Core/LbLivePreview.cpp
     Core/LbJson.cpp
     Core/LbDrawDescription.cpp
+    Core/LbDrawLevels.cpp
     Core/LbParticleSort.cpp
     Core/LbDrawDescriptionRibbon.cpp
     Core/LbDrawDescriptionProcedural.cpp
@@ -560,6 +561,10 @@ if(LIBERAFX_BUILD_TESTS)
         target_compile_features(liberafx_interop_scoped_termination_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_scoped_termination_tests COMMAND liberafx_interop_scoped_termination_tests)
         set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(liberafx_draw_levels_tests tests/DrawLevelsTests.cpp)
+        target_link_libraries(liberafx_draw_levels_tests PRIVATE liberafx_runtime liberafx_native)
+        target_compile_features(liberafx_draw_levels_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_draw_levels_tests COMMAND liberafx_draw_levels_tests)
         add_executable(liberafx_interop_draw_description_tests tests/InteropDrawDescriptionTests.cpp)
         target_link_libraries(liberafx_interop_draw_description_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_draw_description_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

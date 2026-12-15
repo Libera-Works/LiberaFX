@@ -7,6 +7,7 @@
 //
 // The C ABI view of the same data is liberafx/LbInteropDrawDescription.h.
 
+#include "liberafx/LbDrawLevels.h"
 #include "liberafx/LbParticleSort.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRuntimeResult.h"
@@ -226,6 +227,8 @@ struct RenderDescription final {
     std::vector<RowBinding> gpuDrawTransforms, gpuEmitterTransforms, gpuDiscontinuity;
     std::vector<ProceduralResource> procedural; // in package order
     std::uint64_t proceduralBytes = 0;          // the sum of retainedBytes
+    // #146/#185: which draws draw at which quality tier and LOD band (docs/design/quality-lod.md). Not present = all.
+    levels::DrawLevels levels;
 };
 
 // The procedural resource with this node id, or null.

@@ -593,6 +593,8 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
             result.sortGroups.push_back(static_cast<std::int32_t>(order));
         }
         reader.sortGroups = result.sortGroups;
+        if (auto message = std::string{}; levels::parse(root["drawLevels"], result.levels, message) != Result::Ok)
+            return finish(reader.fail("drawLevels", message));
         const auto& nodes = root["nodes"];
         if (!nodes.isNull() && (!nodes.isArray() || nodes.size() > 128)) return finish(reader.fail("nodes", "at most 128 nodes"));
         for (auto index = 0u; index < nodes.size(); ++index)

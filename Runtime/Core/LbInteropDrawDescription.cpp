@@ -343,3 +343,40 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
     return copyOut(full, ribbon);
 }
 #endif
+
+// #146/#185 quality and LOD of draws (liberafx/LbDrawLevels.h).
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(LiberaRenderDescriptionHandle description,
+    uint32_t tier, double* destination, uint64_t capacity, uint64_t* outCount, double* outHysteresis)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (tier >= liberafx::levels::kLbQualityTierCount || (!destination && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    const auto& levels = description->description.levels;
+    const auto& bands = levels.bands[tier];
+    if (outCount) *outCount = bands.size();
+    if (outHysteresis) *outHysteresis = levels.hysteresis;
+    if (capacity == 0 && !destination) return LIBERA_OK;
+    if (capacity < bands.size()) return LIBERA_INSUFFICIENT_WORK;
+    std::copy(bands.begin(), bands.end(), destination);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_level(LiberaRenderDescriptionHandle description,
+    const uint8_t nodeId[16], uint32_t tier, int32_t band, uint8_t* outEnabled, uint8_t* outLimited)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!nodeId || tier >= liberafx::levels::kLbQualityTierCount) return LIBERA_INVALID_ARGUMENT;
+    auto id = liberafx::levels::Id{};
+    std::copy(nodeId, nodeId + 16, id.begin());
+    const auto& levels = description->description.levels;
+    if (outEnabled) *outEnabled = liberafx::levels::enabled(levels, id, tier, band) ? 1 : 0;
+    if (outLimited) *outLimited = liberafx::levels::limited(levels, id, tier) ? 1 : 0;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_lod_band_for(const double* bands, uint32_t count, double distance,
+    int32_t previous, double hysteresis, int32_t* outBand)
+{
+    if (!outBand || (!bands && count != 0) || count > liberafx::levels::kLbMaxLodBands) return LIBERA_INVALID_ARGUMENT;
+    *outBand = liberafx::levels::bandFor(bands, count, distance, previous, hysteresis);
+    return LIBERA_OK;
+}

@@ -1657,6 +1657,10 @@
         "Assets/Nodes/QualityTier.json",
         "Assets/Nodes/Scalability.json",
         "Models/Graph/QualityLevels.cs",
+        "Runtime/include/liberafx/LbDrawLevels.h",
+        "Runtime/Core/LbDrawLevels.cpp",
+        "Runtime/tests/DrawLevelsTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawLevels.cpp",
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotQuality.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h"
@@ -1664,6 +1668,7 @@
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--scalability", "--authored-quality", "--project-settings"],
+        "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests"],
         "godot": ["package_preview_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
