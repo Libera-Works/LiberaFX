@@ -92,8 +92,8 @@ internal static partial class ShaderSdkTests
         var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText();
         Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
             !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
-            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 5 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
-            "The GPU particle kernel binds 4 flow-map textures, 4 read-only and 5 read-write buffers (#175 Events).");
+            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 6 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
+            "The GPU particle kernel binds 4 flow-map textures, 4 read-only and 6 read-write buffers (#175 Events, #212 SpawnState).");
         Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
             "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
