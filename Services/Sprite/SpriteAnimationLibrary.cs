@@ -92,9 +92,10 @@ public static class SpriteAnimationLibrary
 
     /// <summary>
     /// Compile-time resolution (shared-libraries.md §1.2): every linked renderer at any depth gets the latest content of
-    /// its asset as its copy and the asset's revision. <paramref name="load"/> throws when the asset is missing.
+    /// its asset as its copy and the asset's revision. <paramref name="load"/> throws when a build needs the asset; when
+    /// it returns null the renderer keeps its copy (the editor's refresh).
     /// </summary>
-    public static GraphSnapshot Resolve(GraphSnapshot graph, Func<Guid, SpriteAnimationAsset> load)
+    public static GraphSnapshot Resolve(GraphSnapshot graph, Func<Guid, SpriteAnimationAsset?> load)
     {
         var changed = false;
         var nodes = new List<GraphNodeSnapshot>(graph.Nodes.Count);
@@ -106,11 +107,8 @@ public static class SpriteAnimationLibrary
                 var resolved = Resolve(child, load);
                 if (!ReferenceEquals(resolved, child)) result = result with { ChildGraph = resolved };
             }
-            if (IsCpuSprite(result.Kind) && ReadLink(result.Parameters) is { } link)
-            {
-                var asset = load(link.Id);
+            if (IsCpuSprite(result.Kind) && ReadLink(result.Parameters) is { } link && load(link.Id) is { } asset)
                 result = WithLink(result, link with { Revision = asset.Revision }, asset.Animation, asset.Composition);
-            }
             else if (GpuParticleEditorService.IsGpu(result.Kind) && HasGpuState(result))
             {
                 var state = GpuParticleEditorService.ReadState(result);
@@ -118,8 +116,7 @@ public static class SpriteAnimationLibrary
                 {
                     var renderers = state.RendererSettings.ToDictionary(pair => pair.Key, pair =>
                     {
-                        if (pair.Value.SpriteLibrary is not { } gpuLink) return pair.Value;
-                        var asset = load(gpuLink.Id);
+                        if (pair.Value.SpriteLibrary is not { } gpuLink || load(gpuLink.Id) is not { } asset) return pair.Value;
                         return pair.Value with
                         {
                             SpriteLibrary = gpuLink with { Revision = asset.Revision },
@@ -139,7 +136,7 @@ public static class SpriteAnimationLibrary
     }
 
     /// <summary>A loader over library folders (the first that has the asset); null when none has it.</summary>
-    public static Func<Guid, SpriteAnimationAsset> Loader(IEnumerable<string> directories)
+    public static Func<Guid, SpriteAnimationAsset?> Loader(IEnumerable<string> directories)
     {
         var stores = directories.Where(directory => !string.IsNullOrWhiteSpace(directory))
             .Select(directory => Store(Path.GetFullPath(directory))).ToArray();

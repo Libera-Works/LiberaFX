@@ -106,5 +106,18 @@
   "Sprite.InvalidSettings": "Enter valid columns, rows, FPS and an in-range frame.",
   "Sprite.Applied": "Sprite settings applied as one undoable edit.",
   "Sprite.ToggleAssets": "Engine assets",
-  "Sprite.OpenLocalShort": "Open image…"
+  "Sprite.OpenLocalShort": "Open image…",
+  "Sprite.Library.Local": "Local animation (this renderer only)",
+  "Sprite.Library.Linked": "Library: {0} (revision {1})",
+  "Sprite.Library.NameHint": "Library name",
+  "Sprite.Library.SaveAs": "Save as library",
+  "Sprite.Library.Use": "Use library animation",
+  "Sprite.Library.MakeLocal": "Make local",
+  "Sprite.Library.Refresh": "Reload the library list",
+  "Sprite.Library.Saved": "Saved as library animation \"{0}\"; the renderer now uses it.",
+  "Sprite.Library.Used": "The renderer now uses library animation \"{0}\".",
+  "Sprite.Library.MadeLocal": "The renderer keeps its animation as a local copy.",
+  "Sprite.Library.Choose": "Choose a library animation first.",
+  "Sprite.Library.NoFolder": "Choose the Group library directory in Settings / Projects first; Sprite Animation library assets are kept there too.",
+  "Sprite.Library.Revision": "Saved library animation \"{0}\" as revision {1}; open effects that use it were updated."
 }

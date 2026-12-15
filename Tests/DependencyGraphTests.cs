@@ -177,6 +177,33 @@ internal static class DependencyGraphTests
                 item.GetProperty("edge").GetString() == "read" && item.GetProperty("other").GetProperty("tag").GetString() == "Nobody.Publishes"),
             "libera_dependencies answers what the active effect depends on.");
         SharedNames(main, graph);
+        SpriteLibrary(main);
+    }
+
+    // #227: libera_library_assets saves a Direct Draw sprite's animation as a library asset, lists it with its referencer
+    // (the dependency graph's library edge), unlinks and links it again, and locks it.
+    private static void SpriteLibrary(MainViewModel main)
+    {
+        var profiles = main.TeamProfiles;
+        var directory = Path.Combine(Path.GetFullPath(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!), "library-" + Guid.NewGuid().ToString("N"));
+        Require(profiles.Save(profiles.Active.Id, profiles.Active.Name, directory), "The team profile takes a library directory.");
+        var graph = main.RequireGraph();
+        Require(graph.EnterLayer(GraphLayer.Effect), "The Effect Graph opens.");
+        graph = main.ActiveGraphProvider.Graph;
+        var sprite = LiberaFx.Services.Samples.RenderNodeAuthoring.CreateSprite(graph,
+            new LiberaFx.Services.Assets.EngineAsset("/Game/Tests/Flap.Flap", "Flap", "texture", "Unreal", 64, 16), 4, 1, 12);
+        var saved = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main, action: "save", nodeId: sprite.Id.ToString("D"), name: "Flap"))).RootElement;
+        var id = saved.GetProperty("saved").GetProperty("id").GetGuid();
+        Require(LiberaFx.Services.Sprite.ParticleSpriteAuthoring.ReadLink(graph.GetNode(sprite.Id))?.Id == id, "save links the renderer.");
+        var listed = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main))).RootElement.GetProperty("assets").EnumerateArray().Single();
+        Require(listed.GetProperty("id").GetGuid() == id && listed.GetProperty("revision").GetInt64() == 1 &&
+            listed.GetProperty("referencers").GetArrayLength() == 1, "list names the asset and the renderer that links it.");
+        Pump(LibraryMcpTools.Assets(main, action: "unlink", nodeId: sprite.Id.ToString("D")));
+        Require(LiberaFx.Services.Sprite.ParticleSpriteAuthoring.ReadLink(graph.GetNode(sprite.Id)) is null, "unlink makes the animation local.");
+        Pump(LibraryMcpTools.Assets(main, action: "link", nodeId: sprite.Id.ToString("D"), id: id.ToString("D")));
+        Require(LiberaFx.Services.Sprite.ParticleSpriteAuthoring.ReadLink(graph.GetNode(sprite.Id))?.Id == id, "link uses the asset again.");
+        var locked = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main, action: "lock", id: id.ToString("D")))).RootElement;
+        Require(locked.GetProperty("asset").GetProperty("locked").GetBoolean(), "lock locks the asset.");
     }
 
     // #201: libera_shared_point_names adds a registered name, lists its reader (External Points From = Shared name),

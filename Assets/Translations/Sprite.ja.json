@@ -106,5 +106,18 @@
   "Sprite.InvalidSettings": "有効な列数、行数、FPS、範囲内のフレームを入力してください。",
   "Sprite.Applied": "スプライト設定を 1 回の編集として適用しました。",
   "Sprite.ToggleAssets": "エンジンアセット",
-  "Sprite.OpenLocalShort": "画像を開く…"
+  "Sprite.OpenLocalShort": "画像を開く…",
+  "Sprite.Library.Local": "ローカルのアニメーション（このレンダラーだけ）",
+  "Sprite.Library.Linked": "ライブラリ：{0}（リビジョン {1}）",
+  "Sprite.Library.NameHint": "ライブラリ名",
+  "Sprite.Library.SaveAs": "ライブラリとして保存",
+  "Sprite.Library.Use": "ライブラリのアニメーションを使う",
+  "Sprite.Library.MakeLocal": "ローカルにする",
+  "Sprite.Library.Refresh": "ライブラリの一覧を読み直す",
+  "Sprite.Library.Saved": "ライブラリのアニメーション「{0}」として保存し、レンダラーがそれを使うようにしました。",
+  "Sprite.Library.Used": "レンダラーがライブラリのアニメーション「{0}」を使うようにしました。",
+  "Sprite.Library.MadeLocal": "レンダラーはアニメーションをローカルのコピーとして持ちます。",
+  "Sprite.Library.Choose": "先にライブラリのアニメーションを選んでください。",
+  "Sprite.Library.NoFolder": "先に設定の「プロジェクト」で Group ライブラリのディレクトリを指定してください。Sprite Animation のライブラリもそこに置かれます。",
+  "Sprite.Library.Revision": "ライブラリのアニメーション「{0}」をリビジョン {1} として保存し、それを使う開いているエフェクトを更新しました。"
 }

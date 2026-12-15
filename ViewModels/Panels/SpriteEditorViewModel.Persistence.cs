@@ -180,6 +180,7 @@ public sealed partial class SpriteEditorViewModel
                 SpriteCompositionAuthoring.Apply(_graph, selected ? _target : null, asset, composition);
                 CaptureContext();
                 Status = LocalizationService.Shared.Get("Sprite.Applied");
+                if (selected) SaveLinkedEdit();
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or InvalidDataException)
             {
@@ -213,6 +214,7 @@ public sealed partial class SpriteEditorViewModel
             SpriteEditorAuthoring.Apply(_graph, target, asset, settings, spriteData);
             CaptureContext();
             Status = LocalizationService.Shared.Get("Sprite.Applied");
+            if (selected) SaveLinkedEdit();
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or InvalidDataException)
         {

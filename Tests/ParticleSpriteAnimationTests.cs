@@ -98,6 +98,47 @@ internal static class ParticleSpriteAnimationTests
         catch (InvalidOperationException) { }
     }
 
+    // #227 (shared-libraries.md §6): Save as library links the renderer; an edit saves the next revision; other documents'
+    // copies follow; Make local keeps the copy; Use links an existing asset; every step is one undoable edit.
+    private static void LibraryFlow(GraphWorkspaceViewModel graph, GraphNodeViewModel node, bool layered)
+    {
+        if (Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is not { Length: > 0 } data) return;
+        var store = SpriteAnimationLibrary.Store(Path.Combine(Path.GetFullPath(data), "sprite-library-" + Guid.NewGuid().ToString("N")));
+        Require(ParticleSpriteAuthoring.ReadLink(node) is null, "A renderer starts with a local animation.");
+        var local = graph.CreateSnapshot();
+        var asset = ParticleSpriteAuthoring.SaveAsLibrary(graph, node, store, "Shared flap");
+        node = graph.GetNode(node.Id);
+        Require(ParticleSpriteAuthoring.ReadLink(node) == new SpriteLibraryLink(asset.Id, 1) &&
+            (layered ? asset.Composition is not null : asset.Animation is not null), "Save as library links the renderer to the new asset.");
+        Require(graph.History.Undo() && GraphSnapshot.ContentEquals(local, graph.CreateSnapshot()) && graph.History.Redo(),
+            "Save as library is one undoable edit.");
+        node = graph.GetNode(node.Id);
+        // A second document holding revision 1 follows the asset once it changes.
+        var other = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
+        other.History.Execute(new ReplaceGraphSnapshotCommand(other, other.CreateSnapshot(), graph.CreateSnapshot()));
+        var edited = layered ? asset with { Composition = asset.Composition! with { Fps = 9 } } : asset with { Animation = asset.Animation! with { Fps = 9 } };
+        var revision = store.Save(edited, 1);
+        var missing = ParticleSpriteAuthoring.RefreshCopies(other, id => store.Exists(id) ? store.Load(id) : null);
+        var followed = ParticleSpriteAuthoring.Read(other.GetNode(node.Id));
+        Require(missing.Count == 0 && (layered ? followed.Composition!.Fps : followed.Animation!.Fps) == 9 &&
+            ParticleSpriteAuthoring.ReadLink(other.GetNode(node.Id))!.Revision == revision.Revision,
+            "An open document's copy follows the library asset.");
+        ParticleSpriteAuthoring.RefreshCopies(graph, id => store.Exists(id) ? store.Load(id) : null);
+        node = graph.GetNode(node.Id);
+        var next = ParticleSpriteAuthoring.SaveLinkedRevision(graph, graph.GetNode(node.Id), store)!;
+        Require(next.Revision == 3 && ParticleSpriteAuthoring.ReadLink(graph.GetNode(node.Id))!.Revision == 3,
+            "An edit of a linked renderer is saved as the next revision.");
+        ParticleSpriteAuthoring.MakeLocal(graph, graph.GetNode(node.Id));
+        var kept = ParticleSpriteAuthoring.Read(graph.GetNode(node.Id));
+        Require(ParticleSpriteAuthoring.ReadLink(graph.GetNode(node.Id)) is null &&
+            (layered ? kept.Composition!.Fps : kept.Animation!.Fps) == 9, "Make local keeps the copy.");
+        ParticleSpriteAuthoring.UseLibrary(graph, graph.GetNode(node.Id), store.Load(asset.Id));
+        Require(ParticleSpriteAuthoring.ReadLink(graph.GetNode(node.Id))!.Revision == 3, "Use library links an existing asset.");
+        var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+        Require(package.Dependencies.Any(item => item.Kind == PackageDependencyKind.Library && item.Id == asset.Id),
+            "A linked renderer's package lists its library asset.");
+    }
+
     public static void Run(string? directory)
     {
         VerifyManagedParity();
@@ -297,6 +338,7 @@ internal static class ParticleSpriteAnimationTests
                     }
                     Require(graph.History.Undo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "GPU animation toggle did not undo.");
                 }
+                LibraryFlow(graph, graph.GetNode(id), layered);
             }
         }
         var hidden = ParticleSpriteAnimation.Compile(null, composition with { Tracks = composition.Tracks.Select(t => t with { Visible = false }).ToList() })!;

@@ -70,7 +70,15 @@ public partial class SpriteEditorView : UserControl
     }
 
     private void Tick(object? sender, EventArgs e) => _model?.Tick(_clock.Elapsed.TotalSeconds);
-    private void OnLoadSelected(object? sender, RoutedEventArgs e) => _model?.LoadSelected();
+    private void OnLoadSelected(object? sender, RoutedEventArgs e)
+    {
+        _model?.LoadSelected();
+        _model?.RefreshLibrary();
+    }
+    private void OnSaveAsLibrary(object? sender, RoutedEventArgs e) => _model?.SaveAsLibrary();
+    private void OnUseLibrary(object? sender, RoutedEventArgs e) => _model?.UseLibrary();
+    private void OnMakeLocal(object? sender, RoutedEventArgs e) => _model?.MakeLocal();
+    private void OnRefreshLibrary(object? sender, RoutedEventArgs e) => _model?.RefreshLibrary();
     private void OnUseEnginePreview(object? sender, RoutedEventArgs e) => _model?.ClearSourceImage();
     private void OnAddCell(object? sender, RoutedEventArgs e) => _model?.AddCell();
     private void OnDeleteCell(object? sender, RoutedEventArgs e) => _model?.RemoveCell();

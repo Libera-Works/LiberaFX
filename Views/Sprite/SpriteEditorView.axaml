@@ -218,6 +218,20 @@
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="1" Spacing="6">
+                <!-- #227: the renderer's Sprite Animation library link (docs/design/shared-libraries.md §6). -->
+                <WrapPanel x:Name="LibraryBar" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
+                    <TextBlock Classes="editor-label" Text="{Binding LibraryStatus}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="LibraryNameBox" Width="140" Text="{Binding LibraryName}"
+                             Watermark="{DynamicResource Text.Sprite.Library.NameHint}"/>
+                    <Button Classes="editor-action" Content="{DynamicResource Text.Sprite.Library.SaveAs}" Click="OnSaveAsLibrary"/>
+                    <ComboBox x:Name="LibraryAssetBox" MinWidth="140" ItemsSource="{Binding LibraryAssets}"
+                              SelectedItem="{Binding SelectedLibraryAsset}" DisplayMemberBinding="{Binding Name}"/>
+                    <Button Classes="editor-action" Content="{DynamicResource Text.Sprite.Library.Use}" Click="OnUseLibrary"/>
+                    <Button Classes="editor-action" Content="{DynamicResource Text.Sprite.Library.MakeLocal}" Click="OnMakeLocal"/>
+                    <viewsControls:IconButton Classes="editor-tool" Icon="Refresh" Click="OnRefreshLibrary"
+                                      ToolTip.Tip="{DynamicResource Text.Sprite.Library.Refresh}"
+                                      AutomationProperties.Name="{DynamicResource Text.Sprite.Library.Refresh}"/>
+                </WrapPanel>
                 <TextBlock Classes="editor-label" Text="{Binding Status}" TextWrapping="Wrap"/>
                 <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                     <Button Classes="editor-action" Content="{DynamicResource Text.Sprite.LoadSelected}" Click="OnLoadSelected"

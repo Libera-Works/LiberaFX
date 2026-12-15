@@ -14,7 +14,7 @@ namespace LiberaFx.Services.Sprite;
 /// first texture parameter of a wired Engine Material, or a new built-in sprite material
 /// (builtin:default-sprite-alpha / additive, texture "Texture") when nothing is wired.
 /// </summary>
-public static class ParticleSpriteAuthoring
+public static partial class ParticleSpriteAuthoring
 {
     public const string BuiltinTextureParameter = "Texture";
 
