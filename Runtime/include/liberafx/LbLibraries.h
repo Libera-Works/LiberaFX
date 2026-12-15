@@ -19,11 +19,11 @@ struct LibraryFileInfo final {
 };
 
 // Reads a .lfxlib file's header. False when it is not a valid library file.
-auto readLibraryFile(const std::uint8_t* bytes, std::size_t size, LibraryFileInfo& info) -> bool;
+LIBERA_RUNTIME_CORE_API auto readLibraryFile(const std::uint8_t* bytes, std::size_t size, LibraryFileInfo& info) -> bool;
 // Registers the file's content with the process (counted: unregister once per register).
-auto registerLibraryFile(const std::uint8_t* bytes, std::size_t size, std::array<std::uint8_t, 16>& key) -> bool;
-auto unregisterLibrary(const std::array<std::uint8_t, 16>& key) -> bool;
+LIBERA_RUNTIME_CORE_API auto registerLibraryFile(const std::uint8_t* bytes, std::size_t size, std::array<std::uint8_t, 16>& key) -> bool;
+LIBERA_RUNTIME_CORE_API auto unregisterLibrary(const std::array<std::uint8_t, 16>& key) -> bool;
 // The package's soft libraries not registered right now (an instance starts only when this is 0).
-auto missingLibraries(const SpawnablePackage& package) -> std::uint32_t;
+LIBERA_RUNTIME_CORE_API auto missingLibraries(const SpawnablePackage& package) -> std::uint32_t;
 
 } // namespace liberafx
