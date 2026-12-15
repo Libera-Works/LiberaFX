@@ -1,6 +1,6 @@
 # Effect LOD and optimisation patterns (draft, #109)
 
-Status: draft for discussion, 2026-12-10. Part of #109 Scalability. Nothing here is implemented.
+Status: draft for discussion, 2026-12-10. Part of #109 Scalability. Nothing here is implemented. The quality and draw LOD that ship are in `quality-lod.md` (#146, #185); this file keeps the wider ideas.
 
 ## Why one "LOD level" is not enough
 
