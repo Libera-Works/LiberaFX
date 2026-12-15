@@ -4,6 +4,7 @@ extends EditorImportPlugin
 
 const PackageScript := preload("liberafx_package.gd")
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
+const Libraries := preload("liberafx_library_import.gd")
 
 
 func _get_importer_name() -> String:
@@ -34,15 +35,18 @@ func _get_preset_name(_preset_index: int) -> String:
 	return "Default"
 
 
-func _get_import_options(_path: String, _preset_index: int) -> Array[Dictionary]:
-	return []
+func _get_import_options(path: String, _preset_index: int) -> Array[Dictionary]:
+	# #244: one option per soft Point Set library slot (the .lfxpts bound to it).
+	if not FileAccess.file_exists(path):
+		return []
+	return Libraries.slot_options(FileAccess.get_file_as_bytes(path))
 
 
 func _get_option_visibility(_path: String, _option_name: StringName, _options: Dictionary) -> bool:
 	return true
 
 
-func _import(source_file: String, save_path: String, _options: Dictionary,
+func _import(source_file: String, save_path: String, options: Dictionary,
 		_platform_variants: Array[String], _gen_files: Array[String]) -> Error:
 	var bytes := FileAccess.get_file_as_bytes(source_file)
 	if bytes.size() < 24:
@@ -63,4 +67,5 @@ func _import(source_file: String, save_path: String, _options: Dictionary,
 	pkg.set("package_bytes", bytes)
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
+	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, {}))
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])

@@ -267,13 +267,47 @@
       "testHooks": true
     },
     "engine_content_attach_smoke": {
-      "files": [{"from": "engine-content/attach.lfxp", "to": "attach.lfxp"}, {"from": "engine-content/attach.txt", "to": "attach.txt"}],
-      "repoFiles": [], "renderers": ["mobile", "forward_plus"], "window": true, "env": {}, "args": [], "timeoutSeconds": 180,
+      "files": [
+        {
+          "from": "engine-content/attach.lfxp",
+          "to": "attach.lfxp"
+        },
+        {
+          "from": "engine-content/attach.txt",
+          "to": "attach.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
       "$comment": "#164: an effect under a BoneAttachment3D follows the bone, its rotation and the character's scale every frame."
     },
     "engine_content_spline_follow_smoke": {
-      "files": [{"from": "engine-content/spline-follow.lfxp", "to": "spline-follow.lfxp"}, {"from": "engine-content/spline-follow.txt", "to": "spline-follow.txt"}],
-      "repoFiles": [], "renderers": ["forward_plus"], "window": true, "env": {}, "args": [], "timeoutSeconds": 180, "testHooks": true,
+      "files": [
+        {
+          "from": "engine-content/spline-follow.lfxp",
+          "to": "spline-follow.lfxp"
+        },
+        {
+          "from": "engine-content/spline-follow.txt",
+          "to": "spline-follow.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
       "$comment": "#164: particles ride the Path3D (Engine Spline slot Rail) with Follow Curve."
     },
     "reference_effects_smoke": {
@@ -545,10 +579,22 @@
     },
     "lod_renderers_smoke": {
       "files": [
-        {"from": "draw-order/quality-lod-views.lfxp", "to": "quality-lod-views.lfxp"},
-        {"from": "draw-order/quality-lod-slot-direct-ribbon.lfxp", "to": "quality-lod-slot-direct-ribbon.lfxp"},
-        {"from": "draw-order/quality-lod-slot-direct-model.lfxp", "to": "quality-lod-slot-direct-model.lfxp"},
-        {"from": "draw-order/quality-lod-slot-gpu-model.lfxp", "to": "quality-lod-slot-gpu-model.lfxp"}
+        {
+          "from": "draw-order/quality-lod-views.lfxp",
+          "to": "quality-lod-views.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-slot-direct-ribbon.lfxp",
+          "to": "quality-lod-slot-direct-ribbon.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-slot-direct-model.lfxp",
+          "to": "quality-lod-slot-direct-model.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-slot-gpu-model.lfxp",
+          "to": "quality-lod-slot-gpu-model.lfxp"
+        }
       ],
       "repoFiles": [],
       "renderers": [
@@ -1788,8 +1834,12 @@
           "to": "gpu-point-set-library-soft.lfxp"
         },
         {
-          "from": "point-set/gpu-point-set-library.lfxlib",
-          "to": "gpu-point-set-library.lfxlib"
+          "from": "point-set/gpu-point-set-library.lfxpts",
+          "to": "gpu-point-set-library.lfxpts"
+        },
+        {
+          "from": "point-set/gpu-point-set-library-small.lfxpts",
+          "to": "gpu-point-set-library-small.lfxpts"
         }
       ],
       "repoFiles": [],
@@ -2368,6 +2418,41 @@
       "args": [],
       "timeoutSeconds": 120,
       "$comment": "#144 cross-platform determinism: Core's math and VM operation bits in the GDExtension build match the golden values (LiberaEffectPlayer.math_determinism_check)."
+    },
+    "library_bundle_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-point-set-library-soft.lfxbundle",
+          "to": "gpu-point-set-library-soft.lfxbundle"
+        },
+        {
+          "from": "point-set/gpu-point-set-library-small.lfxpts",
+          "to": "gpu-point-set-library-small.lfxpts"
+        },
+        {
+          "from": "point-set/gpu-point-set-library-curve.lfxpts",
+          "to": "gpu-point-set-library-curve.lfxpts"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Runtime/Integrations/Godot/liberafx_library_import.gd",
+          "to": "liberafx_library_import.gd"
+        },
+        {
+          "from": "Runtime/Integrations/Godot/liberafx_package.gd",
+          "to": "liberafx_package.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": false,
+      "$comment": "#244 soft Point Set library slots: .lfxbundle extraction to the library folder (reuse, newer revision updates), the saved package lists the .lfxpts as its dependency and loads it, swap to another library, a curve refused with the reason, 256 packages on one library."
     }
   }
 }

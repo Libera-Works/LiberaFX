@@ -7,6 +7,8 @@ extends EditorPlugin
 ## internal, ownerless child of the editor viewport. Advanced ▸ Paste Connection is the manual path.
 
 const ImportPluginScript := preload("liberafx_import_plugin.gd")
+const BundleImportPluginScript := preload("liberafx_bundle_import_plugin.gd")
+const Libraries := preload("liberafx_library_import.gd")
 const LivePreviewScript := preload("liberafx_live_preview.gd")
 const SETTINGS_SECTION := "liberafx_preview"
 const PLACE_ORIGIN := 0
@@ -15,6 +17,7 @@ const PLACE_SELECTED := 1
 const TEST_ENV := "LIBERAFX_GODOT_TEST_EDITOR_PREVIEW"
 
 var _import_plugin: EditorImportPlugin
+var _bundle_import_plugin: EditorImportPlugin
 var _dock: Control
 var _status_label: Label
 var _connect_btn: Button
@@ -38,6 +41,13 @@ var _test: RefCounted
 func _enter_tree() -> void:
 	_import_plugin = ImportPluginScript.new()
 	add_import_plugin(_import_plugin)
+	# #244: .lfxbundle import and the project's library folder for its libraries.
+	if not ProjectSettings.has_setting(Libraries.LIBRARY_FOLDER_SETTING):
+		ProjectSettings.set_setting(Libraries.LIBRARY_FOLDER_SETTING, "")
+	ProjectSettings.set_initial_value(Libraries.LIBRARY_FOLDER_SETTING, "")
+	ProjectSettings.add_property_info({"name": Libraries.LIBRARY_FOLDER_SETTING, "type": TYPE_STRING, "hint": PROPERTY_HINT_DIR})
+	_bundle_import_plugin = BundleImportPluginScript.new()
+	add_import_plugin(_bundle_import_plugin)
 	_build_dock()
 	add_control_to_bottom_panel(_dock, "LIBERA FX")
 	set_process(true)
@@ -60,6 +70,9 @@ func _exit_tree() -> void:
 	if _import_plugin != null:
 		remove_import_plugin(_import_plugin)
 		_import_plugin = null
+	if _bundle_import_plugin != null:
+		remove_import_plugin(_bundle_import_plugin)
+		_bundle_import_plugin = null
 
 
 func _setting(key: String, fallback: Variant) -> Variant:

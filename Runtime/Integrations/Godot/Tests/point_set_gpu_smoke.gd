@@ -6,7 +6,8 @@ extends SceneTree
 # copy gpu-point-set.lfxp, gpu-point-set-weighted.lfxp (Point Set Weight: upper half only) and gpu-point-set-curve.lfxp
 # (#105: a closed Procedural Spline of radius 2 in the XZ plane, Color = (Tangent.x, Tangent.z, global u, length)) and
 # gpu-point-set-attributes.lfxp (#106: Point Attributes colour the Sphere (noise, noise, 1, 1); Color = the point's colour)
-# next to this script. Needs a real RenderingDevice (not headless).
+# next to this script. #244: gpu-point-set-library-soft.lfxp is bound to gpu-point-set-library.lfxpts and then to
+# gpu-point-set-library-small.lfxpts (a sphere of radius 0.5 from another library: the swap). Needs a real RenderingDevice.
 
 enum Mode { SPHERE, WEIGHTED, CURVE, ATTRIBUTES }
 
@@ -29,10 +30,13 @@ func run() -> void:
 		return
 	if not await run_fixture("gpu-point-set-attributes.lfxp", Mode.ATTRIBUTES):
 		return
-	# #215: the same Sphere from a Point Set library, hard (in the package) and soft (gpu-point-set-library.lfxlib
-	# loaded as a LiberaLibraryResource with ResourceLoader.load_threaded_request before the effect can start).
+	# #215/#244: the same Sphere from a Point Set library, hard (in the package) and soft (gpu-point-set-library.lfxpts
+	# loaded as a LiberaLibraryResource with ResourceLoader.load_threaded_request and bound to the package's slot).
 	# Soft first: a playing hard effect's package holds the same content (content-addressed), which a soft reader finds.
-	if not await run_fixture("gpu-point-set-library-soft.lfxp", Mode.SPHERE, true):
+	if not await run_fixture("gpu-point-set-library-soft.lfxp", Mode.SPHERE, "gpu-point-set-library.lfxpts"):
+		return
+	# #244 swap: another library of the same output (a sphere of radius 0.5) bound to the same slot.
+	if not await run_fixture("gpu-point-set-library-soft.lfxp", Mode.SPHERE, "gpu-point-set-library-small.lfxpts", 0.5):
 		return
 	if not await run_fixture("gpu-point-set-library.lfxp", Mode.SPHERE):
 		return
@@ -40,27 +44,36 @@ func run() -> void:
 	quit(0)
 
 
-func run_fixture(file: String, mode: Mode, soft := false) -> bool:
+func run_fixture(file: String, mode: Mode, soft := "", scale := 1.0) -> bool:
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return false
 	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
 	var library: Resource = null
-	if soft:
+	if not soft.is_empty():
 		var waiting: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(waiting)
 		var refused: int = waiting.play_package(bytes)
+		var why: String = waiting.get_gpu_error()
 		waiting.queue_free()
-		if not check(refused == 7, "Waits for its soft library (NOT_READY): " + str(refused)):
+		# (The swap run comes after the first soft run, whose library stays registered in the resource cache.)
+		if scale == 1.0 and not check(refused == 7, "Waits for its soft library (NOT_READY): " + str(refused)):
 			return false
-		const LIBRARY = "res://gpu-point-set-library.lfxlib"
-		if not check(ResourceLoader.load_threaded_request(LIBRARY) == OK, "Library load requested"):
+		if scale == 1.0 and not check(why.contains("'Shapes' (") and why.contains("output 'Sphere'"), "The wait names the library: " + why):
 			return false
-		while ResourceLoader.load_threaded_get_status(LIBRARY) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var path := "res://" + soft
+		if not check(ResourceLoader.load_threaded_request(path) == OK, "Library load requested"):
+			return false
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await process_frame
-		library = ResourceLoader.load_threaded_get(LIBRARY)
+		library = ResourceLoader.load_threaded_get(path)
 		if not check(library != null and library.get_class() == "LiberaLibraryResource" and library.is_registered(),
 				"Library loaded and registered"):
+			return false
+		if not check(library.fit_error(bytes, 0).is_empty(), "The library fits the slot: " + library.fit_error(bytes, 0)):
+			return false
+		bytes = library.bind_to(bytes, 0)
+		if not check(not bytes.is_empty(), "Bound to the slot"):
 			return false
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -136,10 +149,10 @@ func run_fixture(file: String, mode: Mode, soft := false) -> bool:
 			if alive == 1:
 				print("OBS: particle ", position, ", color ", Vector4(state[base + 8], state[base + 9], state[base + 10], state[base + 11]))
 			continue
-		var radius := position.length()
+		var radius := position.length() / scale
 		if radius > 0.95 and radius < 1.001:
 			on_sphere += 1
-		if absf(normal.length() - 1.0) < 1e-3 and position.dot(normal) > 0.9 * radius:
+		if absf(normal.length() - 1.0) < 1e-3 and position.dot(normal) > 0.9 * radius * scale:
 			outward += 1
 		if state[base + 11] > 100:
 			triangles += 1
@@ -173,7 +186,7 @@ func run_fixture(file: String, mode: Mode, soft := false) -> bool:
 			return false
 	else:
 		print("OBS: alive ", alive, ", on sphere ", on_sphere, ", outward ", outward, ", y ", lowest, " .. ", highest)
-		if not check_sphere(on_sphere, outward, triangles, lowest, highest, mode):
+		if not check_sphere(on_sphere, outward, triangles, lowest / scale, highest / scale, mode):
 			return false
 	player.stop()
 	holder.queue_free()

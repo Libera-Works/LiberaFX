@@ -7,3 +7,30 @@ extends Resource
 @export var source_file: String = ""
 @export var auto_resolved_resources: Dictionary = {}
 @export var resource_overrides: Dictionary = {}
+## #244: the library bound to each soft Point Set library slot (entry i = slot i; LiberaLibraryResource, .lfxpts).
+## They are the package's dependencies, so Godot loads them with it. Set by the import (the .lfxbundle's libraries or the
+## soft_libraries/slot_i import options).
+@export var soft_libraries: Array[Resource] = []
+## Why bound_package_bytes() returned nothing (the slot's library name, id and output).
+var bind_error := ""
+
+
+## #244: the package bytes with each soft library slot reading its soft_libraries entry, or empty (bind_error says why)
+## when a slot is unbound or its library does not fit. A package without soft libraries is returned as it is.
+func bound_package_bytes() -> PackedByteArray:
+	bind_error = ""
+	if not ClassDB.class_exists("LiberaLibraryResource"):
+		return package_bytes
+	var slots: Array = ClassDB.class_call_static("LiberaLibraryResource", "package_slots", package_bytes)
+	var bytes := package_bytes
+	for index in slots.size():
+		var library: Resource = soft_libraries[index] if index < soft_libraries.size() else null
+		if library == null:
+			bind_error = "The effect reads the soft Point Set library %s, which is not bound (soft_libraries[%d])." % [slots[index]["label"], index]
+			return PackedByteArray()
+		var next: PackedByteArray = library.bind_to(bytes, index)
+		if next.is_empty():
+			bind_error = library.fit_error(bytes, index)
+			return PackedByteArray()
+		bytes = next
+	return bytes

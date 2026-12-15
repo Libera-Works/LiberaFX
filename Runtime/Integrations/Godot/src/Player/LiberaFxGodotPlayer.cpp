@@ -8,6 +8,7 @@
 #include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/math/LbMathDeterminism.h"
 #include "liberafx/LbLibraries.h"
+#include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -99,9 +100,14 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     if (result != Result::Ok) {
         return code(result);
     }
-    // #215: an effect with soft Point Set libraries starts once their LiberaLibraryResource files are loaded.
+    // #215/#244: an effect with soft Point Set libraries starts once the libraries its slots name are loaded
+    // (LiberaFxEffect binds the package's soft_libraries; play_package bytes are played as given).
     if (liberafx::missingLibraries(package) != 0) {
-        gpuError_ = "The effect reads soft Point Set libraries that are not loaded; load their .lfxlib resources first.";
+        gpuError_ = "The effect reads soft Point Set libraries that are not loaded:";
+        for (const auto& slot : package.softLibraries)
+            if (!liberafx::libraryRegistered(slot))
+                gpuError_ += String(" ") + librarySlotLabel(slot) + ";";
+        gpuError_ += " bind their .lfxpts in the effect's soft_libraries (or import its .lfxbundle).";
         return code(Result::NotReady);
     }
     reportPackageDependencies(package, played.bytes, played.count);

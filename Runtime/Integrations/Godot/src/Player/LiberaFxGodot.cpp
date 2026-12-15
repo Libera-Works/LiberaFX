@@ -172,7 +172,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerGodotDebugPlayback();
         registerLiveGameClasses();
         godot::ClassDB::register_class<LiberaPreviewDiscovery>(); // #237 one-button connect
-        registerLibraryClasses(); // #215 soft Point Set libraries (.lfxlib)
+        registerLibraryClasses(); // #215/#244 soft Point Set libraries (.lfxpts)
         // #88: Project Settings > Libera Fx > Runtime > Topology Backend (read when an effect starts playing).
         if (auto* settings = godot::ProjectSettings::get_singleton())
         {

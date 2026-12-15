@@ -28,6 +28,12 @@ func play() -> int:
 	var bytes: PackedByteArray = package.get("package_bytes")
 	if bytes.is_empty():
 		return ERR_INVALID_DATA
+	# #244: soft Point Set library slots read the package's soft_libraries.
+	if package.has_method("bound_package_bytes"):
+		bytes = package.call("bound_package_bytes")
+		if bytes.is_empty():
+			push_error("LIBERA FX: " + str(package.get("bind_error")))
+			return 7 # NOT_READY
 	var auto_resolved: Variant = package.get("auto_resolved_resources")
 	if auto_resolved is Dictionary:
 		_apply_resource_map(auto_resolved)
