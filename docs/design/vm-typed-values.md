@@ -103,6 +103,56 @@ Math backend (`liberafx_math_backend_benchmarks`, defaults, median ns/op), from 
 
 Not measured in this run (the session was stopped before it). The last recorded numbers are in `Runtime/MATH-BACKEND-MEASUREMENTS.md`: VM about 6.5-7.5 ns per instruction against 2.65-4.4 ns direct, `invertMatrix` about 41-45 ns, `decomposeTransform` about 58-79 ns, and no consistent SIMD win. The script runs it with its defaults on the next run.
 
+### After #144 (rerun 2026-12-15)
+
+`Measure-VmBaseline.ps1` on `feat/144-151-vm-speed` (main `a6fc3eb0` plus #144), same machine, flags and fixture
+writer; `CpuFountain-binary` is gone with the binary optimiser (stage 4) and `CpuFountain-move` is measured too.
+Other agents used the machine during the sweep (12-17 % CPU), so the interpreter cells are noisy (p95 up to 5x the
+mean); the quiet repeats below the table are the numbers to compare.
+
+| Fixture | Particles | Hosts | Automatic mean (p95) ms | Interpreter mean (p95) ms | Interpreter / automatic |
+|---|---:|---:|---:|---:|---:|
+| CpuFountain | 1,000 | 1 | 0.030 (0.052) | 1.409 (1.592) | 46.5x |
+| CpuFountain | 1,000 | 8 | 0.223 (0.275) | 8.999 (13.182) | 40.4x |
+| CpuFountain | 1,000 | 32 | 0.608 (0.654) | 37.622 (73.608) | 61.8x |
+| CpuFountain | 10,000 | 1 | 0.289 (0.395) | 23.024 (51.735) | 79.7x |
+| CpuFountain | 10,000 | 8 | 3.548 (8.651) | 115.726 (182.521) | 32.6x |
+| CpuFountain | 10,000 | 32 | 9.484 (11.900) | 379.651 (724.682) | 40.0x |
+| CpuFountain-aot | 1,000 | 1 | 0.019 (0.029) | 0.797 (1.171) | 41.4x |
+| CpuFountain-aot | 1,000 | 8 | 0.153 (0.172) | 6.542 (11.585) | 42.7x |
+| CpuFountain-aot | 1,000 | 32 | 0.611 (0.752) | 48.765 (164.618) | 79.9x |
+| CpuFountain-aot | 10,000 | 1 | 0.224 (0.407) | 7.736 (10.411) | 34.5x |
+| CpuFountain-aot | 10,000 | 8 | 1.971 (4.221) | 94.172 (195.418) | 47.8x |
+| CpuFountain-aot | 10,000 | 32 | 9.580 (15.662) | 360.253 (621.820) | 37.6x |
+| CpuFountain-move | 1,000 | 1 | 0.013 (0.014) | 0.647 (0.908) | 48.4x |
+| CpuFountain-move | 1,000 | 8 | 0.114 (0.187) | 5.312 (9.284) | 46.7x |
+| CpuFountain-move | 1,000 | 32 | 0.459 (0.578) | 22.671 (34.898) | 49.4x |
+| CpuFountain-move | 10,000 | 1 | 0.173 (0.217) | 16.916 (64.008) | 97.8x |
+| CpuFountain-move | 10,000 | 8 | 1.792 (2.588) | 76.075 (135.368) | 42.5x |
+| CpuFountain-move | 10,000 | 32 | 6.677 (9.520) | 297.820 (487.927) | 44.6x |
+| CpuMatrix | 1,000 | 1 | 0.349 (0.507) | 1.738 (2.310) | 5.0x |
+| CpuMatrix | 1,000 | 8 | 2.712 (3.433) | 21.421 (26.425) | 7.9x |
+| CpuMatrix | 1,000 | 32 | 11.580 (16.697) | 74.892 (92.556) | 6.5x |
+| CpuMatrix | 10,000 | 1 | 4.470 (10.904) | 34.124 (75.041) | 7.6x |
+| CpuMatrix | 10,000 | 8 | 30.089 (40.947) | 210.892 (378.528) | 7.0x |
+| CpuMatrix | 10,000 | 32 | 140.424 (164.308) | 719.845 (1229.399) | 5.1x |
+
+Quiet repeats, 1 host, 120 frames, mean of the runs (5 for the Fountain, 3 for Matrix), before (2026-12-12 quiet run or sweep) → after:
+
+| Fixture | Automatic ms | Interpreter ms |
+|---|---:|---:|
+| CpuFountain-10000 | 0.278 → 0.177 | 10.46 → 9.5 (first run 14.0, then 9.3-9.7) |
+| CpuMatrix-10000 | 41.5 (quiet) / 54.0 (sweep) → 3.31 | 54.1 → 17.7 |
+
+- **CpuMatrix now takes the batch path**: 41.5 → 3.3 ms, about 12x faster (5.4 µs → 0.33 µs per particle per frame),
+  and the interpreter is about 3x faster with one instruction per matrix operation. This was the stage 0 goal.
+- **CpuFountain automatic is about 1.6x faster** (float SoA columns), and the interpreter about 10 % faster. The
+  interpreter is still 50x slower than the batch path: that is #151 (interpreter block execution, multithreading,
+  a wider batched path).
+- `liberafx_math_backend_benchmarks` fails before measuring ("production VM fixture load failed"). It builds an old
+  LFXB v2 program by hand (double values, old opcodes). That predates this branch: the file is unchanged here. It
+  was not measured on 2026-12-12 either. Rewriting it on the typed format belongs to #151.
+
 ### What the baseline says
 
 - **The batch plan is the fast path; the interpreter is 20-30x slower.**
@@ -966,8 +1016,10 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     differences of tick-grid times, may be a tick above the authored step: fluid substep counts ignore a relative
     excess below 1e-6 (`kLbFluid2DStepTolerance` / `kLbFluid3DStepTolerance`, C# `StepTolerance`), which keeps Unity's
     1/60 f frames at one Fluid 3D substep like before.
-  - Open: no GPU far-origin placement test (GPU bounds are world-wide). A world-anchored system in an effect whose O is
-    far computes its draw placement as `p - O` in float, so it is as coarse as world coordinates there.
+  - GPU far-origin placement: `Libera.Runtime.LargeWorld.GpuFarOriginPlacement` (2026-12-15) reads back the
+    GpuDecalSplats decals at the origin and 1000 km away and compares their offsets from the actor.
+  - Open: a world-anchored system in an effect whose O is far computes its draw placement as `p - O` in float, so it
+    is as coarse as world coordinates there.
 - 2026-12-15: stage 6 (scoped, with the user via the coordinator) and the Fast math request. The rest of the original
   stage 6 (word-major typed registers, the 32-byte GPU instruction, the declared particle layout and layout-driven
   readers) moved to its own issue, #225.
@@ -1070,5 +1122,6 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     cbrt) or `fast`; `std::sin/cos/exp/log/pow/atan2/hypot/cbrt` were replaced in particles, Matrix Euler, Point
     Sets, Ribbon profile, World Field decay, Procedural Model/Pixel and Quaternion/Random. `ShaderSdkTests`
     (`--shader-sdk`) scans Runtime/Core and every `.lsl` and fails on a new library or hardware call.
-  - Open in #144: the GPU far-origin placement test, the three-engine runs of the extended math probe,
-    `Measure-VmBaseline.ps1` rerun, sample/fixture re-freeze where values moved.
+  - Closed in #144 (2026-12-15): the GPU far-origin placement test (`Libera.Runtime.LargeWorld.GpuFarOriginPlacement`),
+    the three-engine runs of the extended math probe (±1e30 included), the `Measure-VmBaseline.ps1` rerun ("After
+    #144" above); no fixture or past-asset value moved, so nothing was re-frozen.
