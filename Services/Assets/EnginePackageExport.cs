@@ -28,7 +28,7 @@ public static class EnginePackageExport
         package.PointSetLibraries.Where(item => item.Soft).Select(item => new LibraryFile(
             PointSets.PointSetLibrary.SafeFileName(item.Name, "PointSetLibrary") + "." +
                 PointSets.PointSetLibrary.SafeFileName(item.Output, "Points") + "." + engine.FileSuffix + PointSets.PointSetLibrary.ContainerExtension,
-            PointSets.PointSetLibrary.WriteContainer(item.Id, item.Name, item.Output, item.Revision, item.Payload),
+            PointSets.PointSetLibrary.WriteContainer(item),
             PointSets.PointSetLibrary.EngineFileName(item.Id, item.Name, item.Output))).ToArray();
 
     public static string FileName(string baseName, EngineDefinition engine) =>

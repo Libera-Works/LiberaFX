@@ -42,14 +42,16 @@ auto find(const std::array<std::uint8_t, 16>& key) -> Payload;
 // Interns a hard entry's payload: the one already held for the key, or this one.
 auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> payload) -> Payload;
 
-// #244: a soft entry's slot (kLbLibraryPointKind..., library id, library name, output name); key not set.
+// #244: a soft entry's slot (kLbLibraryPointKind..., library id, library name, output name, the attribute columns the
+// effect reads); key not set.
 auto readSlot(const std::uint8_t* bytes, std::size_t size, SpawnablePackageLibrarySlot& out) -> bool;
 // The point kind of a Point Set table source (a curve for a Procedural Spline, else points).
 auto pointKind(const std::vector<std::uint8_t>& payload) -> std::uint8_t;
 
 // A soft library file (.lfxpts, #244): "LFPT", u32 version 1, 16-byte library id, u32 + UTF-8 library name,
-// u32 + UTF-8 output name (each 1..1024), u8 kind 2, u8[3] 0, u64 revision, u32 + payload (1 byte .. 64 MiB, the rest
-// of the file: one Point Set Output's table source).
+// u32 + UTF-8 output name (each 1..1024), u8 kind 2, u8[3] 0, u64 revision, the attribute columns the output gives,
+// u32 + payload (1 byte .. 64 MiB, the rest of the file: one Point Set Output's table source).
+// Columns: u8 count (0..32), per column u8 width (1..4 floats), u8 name length (1..64), ASCII name.
 struct Container final {
     std::array<std::uint8_t, 16> id{};
     std::string name;
@@ -57,20 +59,23 @@ struct Container final {
     std::uint8_t kind = 0;
     std::uint8_t pointKind = 0;
     std::uint64_t revision = 0;
+    std::vector<LibraryColumn> columns;
     std::array<std::uint8_t, 16> key{};
     std::vector<std::uint8_t> payload;
 };
 auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) -> bool;
 
-// #244: whether a library file fits a slot: the same output name and point kind (the content and the library may
-// differ: that is how an engine swaps in another shape). Values match liberafx::LibraryFit.
-enum class Fit : std::uint8_t { Ok = 0, Output = 1, PointKind = 2, NotALibrary = 3 };
-auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library) -> Fit;
+// #244: whether a library file fits a slot: the same output name and point kind, and every attribute column the slot
+// lists with the same width (extra columns are fine; the content and the library may differ: that is how an engine
+// swaps in another shape). Values match liberafx::LibraryFit. For Fit::Attribute, column (when given) names the first
+// column the file lacks or types otherwise.
+enum class Fit : std::uint8_t { Ok = 0, Output = 1, PointKind = 2, NotALibrary = 3, Attribute = 4 };
+auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library, LibraryColumn* column = nullptr) -> Fit;
 // The package with the slot bound to the library file: every copy of the slot's key becomes the file's content key
 // (same length). InvalidArgument (fit says why) for a slot index past the package's slots, a file that is not a
 // library or one that does not fit.
 auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, const std::uint8_t* library, std::size_t librarySize,
-    std::vector<std::uint8_t>& out, Fit& fit) -> Result;
+    std::vector<std::uint8_t>& out, Fit& fit, LibraryColumn* column = nullptr) -> Result;
 
 // #244 (shared-libraries.md §5.4): one file of a .lfxbundle. "LFXB", u32 version 1, u32 count (1..4097), per entry u8 kind
 // (1 the effect, first and once; 2 a library), u8[3] 0, u32 slot (0xFFFFFFFF for the effect), u32 + UTF-8 file name

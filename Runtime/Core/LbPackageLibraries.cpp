@@ -71,6 +71,29 @@ auto readName(const std::uint8_t* bytes, std::size_t size, std::size_t& at, std:
     return true;
 }
 
+// The attribute column list (shared-libraries.md §5.4); names unique.
+auto readColumns(const std::uint8_t* bytes, std::size_t size, std::size_t& at, std::vector<LibraryColumn>& out) -> bool
+{
+    if (size - at < 1 || bytes[at] > kLbLibraryMaxColumns) return false;
+    const auto count = bytes[at++];
+    out.clear();
+    out.reserve(count);
+    for (auto index = 0u; index < count; ++index)
+    {
+        if (size - at < 2) return false;
+        const auto width = bytes[at];
+        const auto length = bytes[at + 1];
+        at += 2;
+        if (width < 1 || width > 4 || length == 0 || length > kLbLibraryMaxColumnNameBytes || size - at < length) return false;
+        auto column = LibraryColumn{std::string(reinterpret_cast<const char*>(bytes + at), length), width};
+        at += length;
+        for (const auto& known : out)
+            if (known.name == column.name) return false;
+        out.push_back(std::move(column));
+    }
+    return true;
+}
+
 } // namespace detail
 
 auto key(std::uint8_t kind, const std::uint8_t* payload, std::size_t size) -> std::array<std::uint8_t, 16>
@@ -192,7 +215,8 @@ auto readSlot(const std::uint8_t* bytes, std::size_t size, SpawnablePackageLibra
     out.pointKind = bytes[0];
     std::copy_n(bytes + 4, 16, out.id.begin());
     auto at = std::size_t{20};
-    return detail::readName(bytes, size, at, out.name) && detail::readName(bytes, size, at, out.output) && at == size;
+    return detail::readName(bytes, size, at, out.name) && detail::readName(bytes, size, at, out.output) &&
+        detail::readColumns(bytes, size, at, out.columns) && at == size;
 }
 
 auto pointKind(const std::vector<std::uint8_t>& payload) -> std::uint8_t
@@ -217,6 +241,7 @@ auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) 
     out.revision = 0;
     for (auto index = 0u; index < 8u; ++index) out.revision |= static_cast<std::uint64_t>(bytes[at + index]) << (8u * index);
     at += 8;
+    if (!detail::readColumns(bytes, size, at, out.columns)) return false;
     auto length = std::uint32_t{};
     if (!detail::readU32(bytes, size, at, length) || length == 0 || length > kLbPackageMaxLibraryPayloadBytes || size - at != length)
         return false;
@@ -226,15 +251,24 @@ auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) 
     return true;
 }
 
-auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library) -> Fit
+auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library, LibraryColumn* column) -> Fit
 {
     if (library.output != slot.output) return Fit::Output;
     if (library.pointKind != slot.pointKind) return Fit::PointKind;
+    for (const auto& wanted : slot.columns)
+    {
+        const auto found = std::find_if(library.columns.begin(), library.columns.end(),
+            [&](const LibraryColumn& given) { return given.name == wanted.name; });
+        if (found != library.columns.end() && found->width == wanted.width) continue;
+        // The slot's column (its name and the width the effect reads); the file lacks it or gives another width.
+        if (column) *column = wanted;
+        return Fit::Attribute;
+    }
     return Fit::Ok;
 }
 
 auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, const std::uint8_t* library, std::size_t librarySize,
-    std::vector<std::uint8_t>& out, Fit& fit) -> Result
+    std::vector<std::uint8_t>& out, Fit& fit, LibraryColumn* column) -> Result
 {
     fit = Fit::NotALibrary;
     auto loaded = SpawnablePackage{};
@@ -242,7 +276,7 @@ auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, con
     if (slot >= loaded.softLibraries.size()) return Result::InvalidArgument;
     auto container = Container{};
     if (!readContainer(library, librarySize, container)) return Result::InvalidArgument;
-    fit = compatibility(loaded.softLibraries[slot], container);
+    fit = compatibility(loaded.softLibraries[slot], container, column);
     if (fit != Fit::Ok) return Result::InvalidArgument;
     const auto from = loaded.softLibraries[slot].key;
     out.assign(package, package + size);
@@ -353,6 +387,7 @@ auto readLibraryFile(const std::uint8_t* bytes, std::size_t size, LibraryFileInf
     info.output = std::move(container.output);
     info.pointKind = container.pointKind;
     info.revision = container.revision;
+    info.columns = std::move(container.columns);
     return true;
 }
 
@@ -385,18 +420,19 @@ auto readBundle(const std::uint8_t* bytes, std::size_t size, std::vector<BundleF
     return true;
 }
 
-auto libraryFits(const SpawnablePackageLibrarySlot& slot, const std::uint8_t* bytes, std::size_t size) -> LibraryFit
+auto libraryFits(const SpawnablePackageLibrarySlot& slot, const std::uint8_t* bytes, std::size_t size, LibraryColumn* column)
+    -> LibraryFit
 {
     auto container = package_libraries::Container{};
     if (!package_libraries::readContainer(bytes, size, container)) return LibraryFit::NotALibrary;
-    return static_cast<LibraryFit>(package_libraries::compatibility(slot, container));
+    return static_cast<LibraryFit>(package_libraries::compatibility(slot, container, column));
 }
 
 auto bindLibrary(const std::uint8_t* package, std::size_t size, std::uint32_t slot, const std::uint8_t* library,
-    std::size_t librarySize, std::vector<std::uint8_t>& out, LibraryFit& fit) -> Result
+    std::size_t librarySize, std::vector<std::uint8_t>& out, LibraryFit& fit, LibraryColumn* column) -> Result
 {
     auto inner = package_libraries::Fit::NotALibrary;
-    const auto status = package_libraries::bind(package, size, slot, library, librarySize, out, inner);
+    const auto status = package_libraries::bind(package, size, slot, library, librarySize, out, inner, column);
     fit = static_cast<LibraryFit>(inner);
     return status;
 }

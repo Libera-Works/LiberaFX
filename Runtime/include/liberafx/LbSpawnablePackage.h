@@ -126,6 +126,14 @@ inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;
 inline constexpr std::uint8_t kLbLibraryPointKindPoints = 1u;
 inline constexpr std::uint8_t kLbLibraryPointKindCurve = 2u;
 inline constexpr std::uint32_t kLbLibraryMaxNameBytes = 1024u;
+inline constexpr std::uint32_t kLbLibraryMaxColumns = 32u;
+inline constexpr std::uint32_t kLbLibraryMaxColumnNameBytes = 64u;
+
+// #244: one attribute column of a soft Point Set library (shared-libraries.md §5.4): a name and 1..4 float lanes.
+struct LibraryColumn final {
+    std::string name;
+    std::uint8_t width = 0;
+};
 inline constexpr std::uint32_t kLbPackageMaxLibraries = 4096u;
 inline constexpr std::uint32_t kLbPackageMaxLibraryPayloadBytes = 64u * 1024u * 1024u;
 inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
@@ -156,6 +164,7 @@ struct SpawnablePackageLibrarySlot final {
     std::string name;                   // the library's name (for messages)
     std::string output;                 // the Point Set Output the effect reads
     std::uint8_t pointKind = 0;         // kLbLibraryPointKindPoints or kLbLibraryPointKindCurve
+    std::vector<LibraryColumn> columns; // the library's attribute columns the effect reads (a bound file gives each)
 };
 
 struct SpawnablePackage final {

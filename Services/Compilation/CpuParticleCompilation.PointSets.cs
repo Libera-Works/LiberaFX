@@ -243,6 +243,7 @@ public static partial class CpuParticleCompilation
             writer.Write(0);
             return;
         }
+        HashSet<string>? reads = null;
         using var stream = new MemoryStream();
         using (var table_ = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -382,9 +383,13 @@ public static partial class CpuParticleCompilation
                     if (payload[0] is not (0 or 3 or 5 or 8))
                         throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library holds Procedural Models, Procedural Splines and Engine Meshes.");
                     var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryPointSet, payload);
+                    var pointKind = PointSetLibraryPayload.PointKindOf(payload);
+                    var columns = PointSets.PointSetLibraryColumns.Of(payload, null);
+                    reads ??= PointSets.PointSetLibraryColumns.Reads(scope);
                     table.LibraryPayloads.Add(new PointSetLibraryPayload(library.Id, library.Name, library.Revision, library.Soft, key, payload)
                     {
-                        Output = library.Output, PointKind = PointSetLibraryPayload.PointKindOf(payload)
+                        Output = library.Output, PointKind = pointKind, Columns = columns,
+                        Reads = PointSets.PointSetLibraryColumns.Required(columns, reads)
                     });
                     table_.Write((byte)13);
                     table_.Write(key);

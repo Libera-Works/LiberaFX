@@ -871,7 +871,16 @@
       "draws": false,
       "timeoutSeconds": 600,
       "quit": true,
-      "$comment": "#244 soft library slots: .lfxbundle import (library folder setting, reuse, newer revision), swap, refusal, unbound message, 256 effects on one library."
+      "$comment": "#244 soft library slots: .lfxbundle import (library folder setting, reuse, newer revision, reimport after a move without a second copy), swap, refusal, unbound message, 256 effects on one library."
+    },
+    "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": false,
+      "timeoutSeconds": 900,
+      "quit": true,
+      "$comment": "#244 scale: 1000 unrelated .lfxpts in the library folder; one bundle and one .lfxp import within 2x the baseline + 2 s."
     },
     "LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run": {
       "env": {

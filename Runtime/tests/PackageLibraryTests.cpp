@@ -112,12 +112,18 @@ int main(int argc, char** argv)
     text("Surface");
     file.insert(file.end(), {2, 0, 0, 0});
     for (auto i = 0; i < 8; ++i) file.push_back(i == 0 ? 3 : 0);
+    // Columns: Position (Float3), Size (Float).
+    file.insert(file.end(), {2, 3, 8});
+    for (const auto c : std::string("Position")) file.push_back(static_cast<std::uint8_t>(c));
+    file.insert(file.end(), {1, 4});
+    for (const auto c : std::string("Size")) file.push_back(static_cast<std::uint8_t>(c));
     u32(static_cast<std::uint32_t>(points.size()));
     file.insert(file.end(), points.begin(), points.end());
     auto container = libs::Container{};
     require(libs::readContainer(file.data(), file.size(), container));
     require(container.name == "Rocks" && container.output == "Surface" && container.kind == 2 && container.revision == 3 &&
-            container.payload == points && container.pointKind == liberafx::kLbLibraryPointKindPoints);
+            container.payload == points && container.pointKind == liberafx::kLbLibraryPointKindPoints &&
+            container.columns.size() == 2 && container.columns[1].name == "Size" && container.columns[1].width == 1);
     require(container.key == libs::key(2, points.data(), points.size()));
     auto truncated = file;
     truncated.pop_back();
@@ -155,6 +161,15 @@ int main(int argc, char** argv)
     auto curve = slot;
     curve.pointKind = liberafx::kLbLibraryPointKindCurve;
     require(libs::compatibility(curve, container) == libs::Fit::PointKind);
+    // The attribute columns the slot reads: the file must give each with the same width; extra columns are fine.
+    auto reads = slot;
+    reads.columns = {{"Size", 1}};
+    auto lacking = liberafx::LibraryColumn{};
+    require(libs::compatibility(reads, container, &lacking) == libs::Fit::Ok);
+    reads.columns = {{"Position", 3}, {"Size", 3}};
+    require(libs::compatibility(reads, container, &lacking) == libs::Fit::Attribute && lacking.name == "Size" && lacking.width == 3);
+    reads.columns = {{"Heat", 1}};
+    require(libs::compatibility(reads, container, &lacking) == libs::Fit::Attribute && lacking.name == "Heat");
     require(libs::pointKind({5, 0}) == liberafx::kLbLibraryPointKindCurve && libs::pointKind({0, 0}) == liberafx::kLbLibraryPointKindPoints);
     // A soft entry's payload is its slot; a malformed slot is refused.
     auto slotBytes = std::vector<std::uint8_t>{1, 0, 0, 0};
@@ -165,9 +180,11 @@ int main(int argc, char** argv)
     };
     slotText("Rocks");
     slotText("Surface");
+    slotBytes.insert(slotBytes.end(), {1, 1, 4});
+    for (const auto c : std::string("Size")) slotBytes.push_back(static_cast<std::uint8_t>(c));
     auto readBack = liberafx::SpawnablePackageLibrarySlot{};
     require(libs::readSlot(slotBytes.data(), slotBytes.size(), readBack) && readBack.name == "Rocks" && readBack.output == "Surface" &&
-            readBack.pointKind == 1 && readBack.id[15] == 15);
+            readBack.pointKind == 1 && readBack.id[15] == 15 && readBack.columns.size() == 1 && readBack.columns[0].name == "Size");
     auto badSlot = slotBytes;
     badSlot[0] = 3;
     require(!libs::readSlot(badSlot.data(), badSlot.size(), readBack));
@@ -241,6 +258,17 @@ int main(int argc, char** argv)
         require(liberafx::libraryFits(softLoaded.softLibraries[0], small.data(), small.size()) == liberafx::LibraryFit::Ok &&
                 liberafx::libraryFits(softLoaded.softLibraries[0], ring.data(), ring.size()) == liberafx::LibraryFit::PointKind &&
                 liberafx::libraryFits(softLoaded.softLibraries[0], softFixture.data(), softFixture.size()) == liberafx::LibraryFit::NotALibrary);
+        // The attribute layout: the tangent effect reads Tangent, which frozen points do not store; the soft effect reads
+        // Position and Normal only, so the frozen file fits it.
+        const auto tangentEffect = read((directory + "/gpu-point-set-library-tangent.lfxp").c_str());
+        const auto frozen = read((directory + "/gpu-point-set-library-frozen.lfxpts").c_str());
+        require(!tangentEffect.empty() && !frozen.empty());
+        auto lacking = liberafx::LibraryColumn{};
+        require(libs::bind(tangentEffect.data(), tangentEffect.size(), 0, small.data(), small.size(), bound, fit, &lacking) ==
+                    liberafx::Result::Ok && fit == libs::Fit::Ok);
+        require(libs::bind(tangentEffect.data(), tangentEffect.size(), 0, frozen.data(), frozen.size(), bound, fit, &lacking) ==
+                    liberafx::Result::InvalidArgument && fit == libs::Fit::Attribute && lacking.name == "Tangent" && lacking.width == 4);
+        require(libs::bind(softFixture.data(), softFixture.size(), 0, frozen.data(), frozen.size(), bound, fit) == liberafx::Result::Ok);
         // The fixture bundle: the soft effect and the sphere for slot 0.
         const auto bundleFixture = read((directory + "/gpu-point-set-library-soft.lfxbundle").c_str());
         auto bundleFiles = std::vector<liberafx::BundleFile>{};

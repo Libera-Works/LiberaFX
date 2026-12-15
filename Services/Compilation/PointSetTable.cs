@@ -53,6 +53,10 @@ public sealed record PointSetLibraryPayload(Guid Id, string Name, long Revision,
 {
     public string Output { get; init; } = "";
     public byte PointKind { get; init; } = 1;
+    // #244: the attribute columns the library output gives (built-in + its Point Attributes), and the ones of them the
+    // effect reads (a soft slot lists these; a bound .lfxpts file must give each with the same type).
+    public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
+    public IReadOnlyList<PointAttributeColumns.Column> Reads { get; init; } = [];
     public static byte PointKindOf(byte[] payload) => payload.Length > 0 && payload[0] == 5 ? (byte)2 : (byte)1;
 }
 

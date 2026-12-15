@@ -115,19 +115,30 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibrarySlot {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_library_slot(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaLibrarySlot* slot);
 
-/* Why a library file does not fit a slot. */
+/* Why a library file does not fit a slot. OTHER_ATTRIBUTES: the file lacks an attribute column the effect reads, or
+   gives it another type (extra columns are fine). */
 enum {
     LIBERA_LIBRARY_FITS = 0, LIBERA_LIBRARY_OTHER_OUTPUT = 1, LIBERA_LIBRARY_OTHER_POINT_KIND = 2,
-    LIBERA_LIBRARY_NOT_A_LIBRARY = 3
+    LIBERA_LIBRARY_NOT_A_LIBRARY = 3, LIBERA_LIBRARY_OTHER_ATTRIBUTES = 4
 };
+
+/* #244: an attribute column of a slot (shared-libraries.md §5.4): the one a file lacks or types otherwise. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryColumn {
+    uint32_t structSize;
+    uint8_t width;     /* 1..4 float lanes (Float .. Float4) the effect reads */
+    uint8_t reserved[3];
+    uint32_t nameLength;
+    char name[68];     /* ASCII, NUL-terminated (at most 64 bytes) */
+} LiberaLibraryColumn;
 
 /* #244: writes the package with slot `index` bound to the library file into out (exactly byteCount bytes; out may not
    overlap bytes): the package then names the file's content key, so it plays once that file is registered. fit (may be
-   null) receives LIBERA_LIBRARY_*; LIBERA_INVALID_ARGUMENT when the file does not fit, an index past the slots or a
+   null) receives LIBERA_LIBRARY_*, and column (may be null; structSize first) the slot's column for
+   LIBERA_LIBRARY_OTHER_ATTRIBUTES; LIBERA_INVALID_ARGUMENT when the file does not fit, an index past the slots or a
    capacity below byteCount. Binding is not searching: the engine passes the file the user (or a .lfxbundle) chose. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, const uint8_t* library, uint64_t libraryByteCount,
-    uint8_t* out, uint64_t outCapacity, uint32_t* fit);
+    uint8_t* out, uint64_t outCapacity, uint32_t* fit, LiberaLibraryColumn* column);
 
 /* #244 (docs/design/shared-libraries.md §5.4): one file of a .lfxbundle: the effect (kind 1, entry 0) or a soft library
    (kind 2) for the effect's slot. offset/byteCount locate the file's bytes inside the bundle. */

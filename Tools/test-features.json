@@ -2974,6 +2974,8 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/*/Assets/LiberaLibraryBinding.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaBundleFactory.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaLibraryBundleTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaLibraryScaleTests.cpp",
+        "Services/PointSets/PointSetLibraryColumns.cs",
         "Runtime/Integrations/Godot/liberafx_library_import.gd",
         "Runtime/Integrations/Godot/liberafx_bundle_import_plugin.gd",
         "Runtime/Integrations/Godot/Tests/library_bundle_smoke.gd",
@@ -2986,9 +2988,9 @@
       "tests": {
         "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"],
         "ctest": ["liberafx_package_library_tests"],
-        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle"],
+        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle", "Libera.Runtime.LibraryScale"],
         "godot": ["sprite_smoke", "point_set_gpu_smoke", "library_bundle_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run"]
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale"]
       },
       "smoke": {
         "dotnet": ["--shared-libraries"],

@@ -24,7 +24,8 @@ FString LiberaLibrarySlotLabel(const liberafx::SpawnablePackageLibrarySlot& slot
 FString LiberaLibraryFitError(const liberafx::SpawnablePackageLibrarySlot& slot, const ULiberaLibraryAsset& library)
 {
     const auto bytes = library.GetLibraryBytes();
-    switch (liberafx::libraryFits(slot, bytes.GetData(), static_cast<std::size_t>(bytes.Num())))
+    auto column = liberafx::LibraryColumn{};
+    switch (liberafx::libraryFits(slot, bytes.GetData(), static_cast<std::size_t>(bytes.Num()), &column))
     {
     case liberafx::LibraryFit::Ok:
         return FString();
@@ -35,6 +36,12 @@ FString LiberaLibraryFitError(const liberafx::SpawnablePackageLibrarySlot& slot,
         return FString::Printf(TEXT("%s holds %s; the slot for %s reads %s."), *library.GetName(),
             library.PointKind == liberafx::kLbLibraryPointKindCurve ? TEXT("a curve") : TEXT("points"), *LiberaLibrarySlotLabel(slot),
             slot.pointKind == liberafx::kLbLibraryPointKindCurve ? TEXT("a curve") : TEXT("points"));
+    case liberafx::LibraryFit::Attribute:
+    {
+        static const TCHAR* const Types[] = {TEXT("Float"), TEXT("Float2"), TEXT("Float3"), TEXT("Float4")};
+        return FString::Printf(TEXT("%s has no attribute '%s' of type %s; the effect reads it from the slot for %s."), *library.GetName(),
+            UTF8_TO_TCHAR(column.name.c_str()), Types[FMath::Clamp<int32>(column.width, 1, 4) - 1], *LiberaLibrarySlotLabel(slot));
+    }
     default:
         return FString::Printf(TEXT("%s is not a valid .lfxpts library."), *library.GetName());
     }

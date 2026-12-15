@@ -81,7 +81,8 @@ godot::String LiberaLibraryResource::fit_error(const godot::PackedByteArray& pac
     const S self = get_path().is_empty() ? S("'") + name_ + S("'") : get_path();
     const S kind = pointKind_ == kLbLibraryPointKindCurve ? S("a curve") : S("points");
     const S wanted = target.pointKind == kLbLibraryPointKindCurve ? S("a curve") : S("points");
-    switch (libraryFits(target, data_.ptr(), static_cast<std::size_t>(data_.size()))) {
+    auto column = LibraryColumn{};
+    switch (libraryFits(target, data_.ptr(), static_cast<std::size_t>(data_.size()), &column)) {
     case LibraryFit::Ok:
         return {};
     case LibraryFit::Output:
@@ -89,6 +90,12 @@ godot::String LiberaLibraryResource::fit_error(const godot::PackedByteArray& pac
                S(" needs output '") + S::utf8(target.output.c_str()) + S("'.");
     case LibraryFit::PointKind:
         return self + S(" holds ") + kind + S("; the slot for ") + librarySlotLabel(target) + S(" reads ") + wanted + S(".");
+    case LibraryFit::Attribute: {
+        static const char* const types[] = {"Float", "Float2", "Float3", "Float4"};
+        return self + S(" has no attribute '") + S::utf8(column.name.c_str()) + S("' of type ") +
+               S(types[std::clamp<int>(column.width, 1, 4) - 1]) + S("; the effect reads it from the slot for ") +
+               librarySlotLabel(target) + S(".");
+    }
     default:
         return self + S(" is not a valid .lfxpts library.");
     }

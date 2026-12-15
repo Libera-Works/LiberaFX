@@ -462,7 +462,9 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   or one `<Effect>.<engine>.lfxbundle` with the effect and its `.lfxpts` files,
   which the engine imports into its library folder and binds; the effect starts
   once its slots' libraries are loaded; any library with the same output name
-  and point kind can be bound instead), `unlink` (make local: the library's nodes
+  and point kind that stores every built-in column the effect reads can be
+  bound instead; libraries hold no Point Attributes, so a swap changes only the
+  points and their built-in columns), `unlink` (make local: the library's nodes
   replace the card), `list`, `lock` / `unlock`. Builds use the newest revision.
 - Shared Point Sets (#201): External Points with `source` = `shared` reads the
   points every publisher gives under a registered shared name (asset-rooted,

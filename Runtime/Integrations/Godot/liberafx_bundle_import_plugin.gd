@@ -1,7 +1,8 @@
 @tool
 extends EditorImportPlugin
 ## #244: imports a .lfxbundle (one effect and the .lfxpts files it uses) as a LiberaFxPackage resource; the libraries go
-## to the project's library folder and are bound to their slots (liberafx_library_import.gd).
+## to the project's library folder and are bound to their slots (liberafx_library_import.gd). The effect is this
+## resource itself (no .lfxp is written), and a reimport updates the library files it wrote wherever they are now.
 
 const PackageScript := preload("liberafx_package.gd")
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
@@ -57,7 +58,10 @@ func _get_option_visibility(_path: String, _option_name: StringName, _options: D
 
 func _import(source_file: String, save_path: String, options: Dictionary,
 		_platform_variants: Array[String], _gen_files: Array[String]) -> Error:
-	var extracted := Libraries.extract_bundle(source_file, FileAccess.get_file_as_bytes(source_file))
+	# The library files the previous import wrote (by uid, so after a move too): updated in place, never copied.
+	var previous := "%s.%s" % [save_path, _get_save_extension()]
+	var extracted := Libraries.extract_bundle(source_file, FileAccess.get_file_as_bytes(source_file), "",
+		Libraries.recorded_libraries(previous))
 	if extracted.is_empty():
 		return ERR_INVALID_DATA
 	var bytes: PackedByteArray = extracted["package"]
@@ -66,4 +70,5 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, extracted["libraries"]))
+	pkg.set("bundle_libraries", extracted["uids"])
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])

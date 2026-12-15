@@ -312,6 +312,12 @@ internal static class PointSetGpuTests
             out var curveLibrary, "Rings")).PointSetLibraries.Single();
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-curve.lfxpts"), LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(
             curveLibrary.Id, curveLibrary.Name, curve.Output, curveLibrary.Revision, curve.Payload));
+        // #244 attribute layout: an effect whose particles read Tangent from its soft library; the frozen Sphere (no
+        // Tangent) does not fit it but fits gpu-point-set-library-soft.lfxp (Position and Normal), and the refusal names
+        // the column.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-tangent.lfxp"), SpawnableGroupPackageBinary.Serialize(
+            SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(TangentEffect(), null, soft: true, out _))));
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-frozen.lfxpts"), FrozenLibraryFile(PreviewNativeLibrary.ResolveLibraryPath()));
         // #244 .lfxbundle: the soft effect and its library; importing it gives both assets, bound.
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-soft.lfxbundle"), LiberaFx.Services.Assets.EffectBundle.Write(
             [new(LiberaFx.Services.Assets.EffectBundle.EffectKind, LiberaFx.Services.Assets.EffectBundle.NoSlot, "gpu-point-set-library-soft.lfxp", softBytes),
@@ -448,6 +454,38 @@ internal static class PointSetGpuTests
                 new GraphConnectionSnapshot(rule.Id, output.Id, "model", "points")]
         };
         return root with { Nodes = root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
+
+    // #244: GPU particles that read the Sphere's Tangent (frozen points do not store it).
+    public const string TangentSpawn = """
+        let where = pointSetSample("Sphere:surface", -1);
+        let tangent = pointSetRead("Tangent", where);
+        @Position = pointSetRead("Position", where);
+        @Velocity = float3(0, 0, 0);
+        @Lifetime = 100;
+        @Size = float2(1, 1);
+        @Color = tangent;
+        """;
+
+    /// <summary>#244: the Sphere effect whose GPU particles read Tangent.</summary>
+    public static GraphSnapshot TangentEffect() => Graph(TangentSpawn);
+
+    /// <summary>
+    /// #244: a .lfxpts of the Sphere output whose payload is the Sphere frozen (table source 8: Position, Normal, UV0 and
+    /// Color only). The editor never exports one (a library holds live sources), but the file format and Core accept it.
+    /// </summary>
+    public static byte[] FrozenLibraryFile(string nativeLibrary)
+    {
+        var graph = Graph();
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var output = layer.ChildGraph!.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
+        var frozen = LiberaFx.Services.Bake.PointSetBaker.Freeze(graph, output, nativeLibrary);
+        var payload = new byte[5 + frozen.Length];
+        payload[0] = 8;
+        BitConverter.TryWriteBytes(payload.AsSpan(1, 4), (uint)frozen.Length);
+        frozen.CopyTo(payload, 5);
+        return LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(Guid.Parse("5f0f2d7e-6a51-4c1e-9b0e-24f0c3a1d9b4"), "Frozen shapes",
+            PointSetTable.OutputName(output), 1, payload);
     }
 
     // The CpuMeshSurface Attribute Graph (Sphere) and one GPU particle that spawns on it.

@@ -324,11 +324,14 @@ public static class PointSetLibrary
 
     /// <summary>
     /// A soft Point Set library output as its own file (shared-libraries.md §5.3): "LFPT", u32 format version 1, 16-byte
-    /// library id, u32 + UTF-8 library name, u32 + UTF-8 output name, u8 kind 2, u8[3] 0, u64 revision, u32 + payload (the
-    /// Point Set table source of that output).
+    /// library id, u32 + UTF-8 library name, u32 + UTF-8 output name, u8 kind 2, u8[3] 0, u64 revision, the attribute
+    /// columns the output gives (<see cref="PointSetLibraryColumns"/>: the built-in columns its source stores, then
+    /// <paramref name="userColumns"/>), u32 + payload (the Point Set table source of that output).
     /// </summary>
-    public static byte[] WriteContainer(Guid id, string name, string output, long revision, byte[] payload)
+    public static byte[] WriteContainer(Guid id, string name, string output, long revision, byte[] payload,
+        IReadOnlyList<PointAttributeColumns.Column>? userColumns = null)
     {
+        var columns = PointSetLibraryColumns.Of(payload, userColumns);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -342,11 +345,17 @@ public static class PointSetLibrary
             writer.Write((byte)0);
             writer.Write((byte)0);
             writer.Write((ulong)revision);
+            PointSetLibraryColumns.Write(writer, columns);
             writer.Write((uint)payload.Length);
             writer.Write(payload);
         }
         return stream.ToArray();
     }
+
+    /// <summary>#244: the .lfxpts file of a compiled soft library output (its id, name, revision and user columns).</summary>
+    public static byte[] WriteContainer(PointSetLibraryPayload item) =>
+        WriteContainer(item.Id, item.Name, item.Output, item.Revision, item.Payload,
+            item.Columns.Where(column => !PointAttributeColumns.IsBuiltIn(column.Name)).ToArray());
 
     private static void WriteContainerName(BinaryWriter writer, string text)
     {
@@ -358,6 +367,8 @@ public static class PointSetLibrary
 
     public sealed record Container(Guid Id, string Name, string Output, long Revision, byte[] Payload)
     {
+        /// <summary>The attribute columns the output gives (built-in, then user).</summary>
+        public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
         /// <summary>1: points (a mesh, lines or frozen points), 2: a curve (a Procedural Spline).</summary>
         public byte PointKind => Payload.Length > 0 && Payload[0] == 5 ? (byte)2 : (byte)1;
     }
@@ -375,10 +386,11 @@ public static class PointSetLibrary
             if (reader.ReadByte() != ContainerKindPointSet || reader.ReadByte() != 0 || reader.ReadByte() != 0 || reader.ReadByte() != 0)
                 throw new InvalidDataException("Unknown library file kind.");
             var revision = reader.ReadUInt64();
+            var columns = PointSetLibraryColumns.Read(reader);
             var length = reader.ReadUInt32();
             if (length is 0 or > 64 * 1024 * 1024 || reader.BaseStream.Length - reader.BaseStream.Position != length)
                 throw new InvalidDataException("Invalid library file payload.");
-            return new(id, name, output, (long)revision, reader.ReadBytes((int)length));
+            return new(id, name, output, (long)revision, reader.ReadBytes((int)length)) { Columns = columns };
         }
         catch (EndOfStreamException)
         {

@@ -38,18 +38,53 @@ namespace LiberaFx.Unity.Editor
     }
 
     /// <summary>
-    /// #244: imports a .lfxbundle (one effect and the .lfxpts files it uses). The effect is written beside the bundle as
-    /// &lt;bundle&gt;.lfxp (the drop folder); each library is written once to the project's library folder as
+    /// #244: imports a .lfxbundle (one effect and the .lfxpts files it uses). The bundle stays an asset; its importer's
+    /// userData records the GUIDs of the files it wrote (<see cref="Extracted"/>). The first import writes the effect beside
+    /// the bundle as &lt;bundle&gt;.lfxp (the drop folder) and each library to the project's library folder as
     /// &lt;Library&gt;.&lt;Output&gt;.&lt;id&gt;.lfxpts, reused when that one file already holds the same library at the same or a newer
-    /// revision, updated when the bundle's is newer. The effect's import settings then bind each slot to its library.
-    /// Nothing is searched: the bundle says which file is which slot.
+    /// revision, updated when the bundle's is newer. A reimport writes to the recorded assets wherever the user has moved
+    /// them, so it never makes a second copy. The effect's import settings then bind each slot to its library.
+    /// Nothing is searched: the bundle says which file is which slot, and the importer data which asset is which file.
     /// </summary>
     public sealed class LiberaFxBundlePostprocessor : AssetPostprocessor
     {
+        /// <summary>What a bundle wrote: the effect's GUID and one library GUID per slot (stored as the bundle's userData).</summary>
+        [Serializable]
+        public sealed class Extracted
+        {
+            public string effect = "";
+            public List<Library> libraries = new List<Library>();
+
+            [Serializable]
+            public sealed class Library
+            {
+                public int slot;
+                public string guid = "";
+            }
+
+            public static Extracted Of(string bundlePath)
+            {
+                var data = AssetImporter.GetAtPath(bundlePath)?.userData;
+                if (string.IsNullOrEmpty(data)) return new Extracted();
+                try { return JsonUtility.FromJson<Extracted>(data) ?? new Extracted(); }
+                catch (ArgumentException) { return new Extracted(); }
+            }
+
+            public string LibraryGuid(int slot) => libraries.Find(item => item.slot == slot)?.guid ?? "";
+        }
+
         private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
             foreach (var path in imported)
                 if (path.EndsWith(".lfxbundle", StringComparison.OrdinalIgnoreCase)) Import(path);
+        }
+
+        // The asset a recorded GUID names now (after any move), or null when it is gone.
+        private static string Recorded(string guid)
+        {
+            if (string.IsNullOrEmpty(guid)) return null;
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            return !string.IsNullOrEmpty(path) && File.Exists(path) ? path : null;
         }
 
         /// <summary>Extracts and binds one bundle; returns the effect's .lfxp path, or null when the bundle is not valid.</summary>
@@ -61,11 +96,12 @@ namespace LiberaFx.Unity.Editor
                 Debug.LogError($"LIBERA FX: {bundlePath} is not a valid .lfxbundle.");
                 return null;
             }
+            var before = Extracted.Of(bundlePath);
             var folder = string.IsNullOrEmpty(libraryFolder) ? LiberaFxLibrarySettings.instance.LibraryFolder : libraryFolder;
             if (string.IsNullOrEmpty(folder) || !folder.StartsWith("Assets", StringComparison.Ordinal))
                 folder = Path.GetDirectoryName(bundlePath)!.Replace('\\', '/');
             Directory.CreateDirectory(folder);
-            var effectPath = Path.ChangeExtension(bundlePath, ".lfxp").Replace('\\', '/');
+            var effectPath = Recorded(before.effect) ?? Path.ChangeExtension(bundlePath, ".lfxp").Replace('\\', '/');
             var libraries = new Dictionary<int, string>();
             AssetDatabase.StartAssetEditing();
             try
@@ -79,8 +115,11 @@ namespace LiberaFx.Unity.Editor
                         Debug.LogError($"LIBERA FX: {bundlePath}: {file.Name} is not a valid .lfxpts library.");
                         continue;
                     }
-                    var path = folder + "/" + file.Name;
-                    // Only this one file is checked.
+                    // The file this bundle wrote for the slot (wherever it is now) when it still holds that library; else
+                    // the one name in the library folder. Only this one file is checked.
+                    var path = Recorded(before.LibraryGuid(file.Slot));
+                    if (path == null || !LiberaFxPackage.ReadLibrary(File.ReadAllBytes(path), out var recordedId, out _, out _) || recordedId != id)
+                        path = folder + "/" + file.Name;
                     if (File.Exists(path) && LiberaFxPackage.ReadLibrary(File.ReadAllBytes(path), out var existingId, out _, out var existingRevision))
                     {
                         if (existingId != id)
@@ -116,7 +155,23 @@ namespace LiberaFx.Unity.Editor
                 if (library == null || importer.SoftLibraries.Length > slot.Key && importer.SoftLibraries[slot.Key] == library) continue;
                 if (!importer.SetSoftLibrary(slot.Key, library, out var error)) Debug.LogError($"LIBERA FX: {bundlePath}: {error}");
             }
+            Record(bundlePath, effectPath, libraries);
             return effectPath;
+        }
+
+        // Stores what the bundle wrote in its importer's userData (only when it changed, so the reimport this causes
+        // finds nothing to do).
+        private static void Record(string bundlePath, string effectPath, Dictionary<int, string> libraries)
+        {
+            var after = new Extracted { effect = AssetDatabase.AssetPathToGUID(effectPath) };
+            foreach (var slot in libraries)
+                after.libraries.Add(new Extracted.Library { slot = slot.Key, guid = AssetDatabase.AssetPathToGUID(slot.Value) });
+            after.libraries.Sort((x, y) => x.slot.CompareTo(y.slot));
+            var data = JsonUtility.ToJson(after);
+            var importer = AssetImporter.GetAtPath(bundlePath);
+            if (importer == null || importer.userData == data) return;
+            importer.userData = data;
+            importer.SaveAndReimport();
         }
 
         private static void WriteIfChanged(string path, byte[] bytes)

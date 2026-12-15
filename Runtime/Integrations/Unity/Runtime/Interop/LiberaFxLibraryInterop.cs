@@ -19,6 +19,16 @@ namespace LiberaFx.Unity
         public fixed byte output[1028];
     }
 
+    // #244: the attribute column a library file lacks or types otherwise (LIBERA_LIBRARY_OTHER_ATTRIBUTES).
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeLibraryColumn
+    {
+        public uint structSize;
+        public byte width, reserved0, reserved1, reserved2;
+        public uint nameLength;
+        public fixed byte name[68];
+    }
+
     // #244: one file of a .lfxbundle.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeBundleEntry
@@ -71,7 +81,7 @@ namespace LiberaFx.Unity
         private static extern unsafe NativeResult ReadLibrarySlot(byte* bytes, ulong count, uint index, NativeLibrarySlot* slot);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_bind_library")]
         private static extern unsafe NativeResult BindLibrary(byte* bytes, ulong count, uint index, byte* library, ulong libraryCount,
-            byte* output, ulong capacity, uint* fit);
+            byte* output, ulong capacity, uint* fit, NativeLibraryColumn* column);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_bundle_read_info")]
         private static extern unsafe NativeResult ReadBundleInfo(byte* bytes, ulong count, uint* entries);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_bundle_read_entry")]
@@ -113,9 +123,11 @@ namespace LiberaFx.Unity
             }
             var output = new byte[bytes.Length];
             uint fit = 0;
+            var column = new NativeLibraryColumn { structSize = (uint)sizeof(NativeLibraryColumn) };
             NativeResult result;
             fixed (byte* data = bytes) fixed (byte* file = library) fixed (byte* written = output)
-                result = BindLibrary(data, (ulong)bytes.LongLength, (uint)slot, file, (ulong)library.LongLength, written, (ulong)output.LongLength, &fit);
+                result = BindLibrary(data, (ulong)bytes.LongLength, (uint)slot, file, (ulong)library.LongLength, written, (ulong)output.LongLength,
+                    &fit, &column);
             if (result == NativeResult.Ok) return output;
             var slots = ReadLibrarySlots(bytes);
             if (slot >= slots.Length)
@@ -129,10 +141,14 @@ namespace LiberaFx.Unity
                 1 => $"'{name}' holds the Point Set output '{holds}'; the slot for {slots[slot]} needs output '{slots[slot].Output}'.",
                 2 => $"'{name}' holds {(kind == 2 ? "a curve" : "points")}; the slot for {slots[slot]} reads {(slots[slot].PointKind == 2 ? "a curve" : "points")}.",
                 3 => "Not a valid .lfxpts library.",
+                4 => $"'{name}' has no attribute '{Encoding.ASCII.GetString(column.name, (int)Math.Min(column.nameLength, 64u))}' of type " +
+                     $"{ColumnType(column.width)}; the effect reads it from the slot for {slots[slot]}.",
                 _ => $"Binding the slot for {slots[slot]} failed: {result}."
             };
             return null;
         }
+
+        private static string ColumnType(byte width) => width switch { 1 => "Float", 2 => "Float2", 3 => "Float3", _ => "Float4" };
 
         /// <summary>#244: the files of a .lfxbundle (the effect first); null when the bytes are not a valid bundle.</summary>
         public static unsafe LiberaFxBundleFile[] ReadBundle(byte[] bytes)

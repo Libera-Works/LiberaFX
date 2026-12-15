@@ -187,6 +187,7 @@
     <Compile Include="..\..\Services\Sprite\SpriteCompositionData.cs" Link="Services\SpriteCompositionData.cs" />
     <Compile Include="..\..\Services\Sprite\SpriteAnimationLibrary.cs" Link="Services\SpriteAnimationLibrary.cs" />
     <Compile Include="..\..\Services\PointSets\PointSetLibrary.cs" Link="Services\PointSetLibrary.cs" />
+    <Compile Include="..\..\Services\PointSets\PointSetLibraryColumns.cs" Link="Services\PointSetLibraryColumns.cs" />
     <Compile Include="..\..\Models\Resources\ResourceIdentity.cs" Link="Models\Resources\ResourceIdentity.cs" />
     <Compile Include="..\..\Models\Graph\GraphValueType.cs" Link="Models\Graph\GraphValueType.cs" />
     <Compile Include="..\..\Services\Assets\ResourceIdentityResolver.cs" Link="Services\ResourceIdentityResolver.cs" />

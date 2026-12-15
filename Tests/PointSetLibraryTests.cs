@@ -288,7 +288,7 @@ internal static class PointSetLibraryTests
             var small = SpawnableGroupPackage.Compile(Library(smallGraph, null, soft: true, out var smallAsset, "Small shapes")).PointSetLibraries.Single();
             var smallFile = PointSetLibrary.WriteContainer(smallAsset.Id, smallAsset.Name, small.Output, smallAsset.Revision, small.Payload);
             var bound = new byte[softBytes.Length];
-            Require(bind(softBytes, (ulong)softBytes.Length, 0, smallFile, (ulong)smallFile.Length, bound, (ulong)bound.Length, out var fit) == 0 &&
+            Require(bind(softBytes, (ulong)softBytes.Length, 0, smallFile, (ulong)smallFile.Length, bound, (ulong)bound.Length, out var fit, IntPtr.Zero) == 0 &&
                 fit == 0 && !bound.SequenceEqual(softBytes), "A library of the same output fits the slot.");
             Require(create(bound, (ulong)bound.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) == 7, "Bound, it waits for that library.");
             Require(register(smallFile, (ulong)smallFile.Length, key) == 0, "The swapped library registers.");
@@ -301,18 +301,52 @@ internal static class PointSetLibraryTests
             var curve = SpawnableGroupPackage.Compile(Library(PointSetGpuTests.Spline(graph, PointSetGpuTests.CircleKnots, closed: true), null,
                 soft: true, out var curveAsset, "Rings")).PointSetLibraries.Single();
             var curveFile = PointSetLibrary.WriteContainer(curveAsset.Id, curveAsset.Name, curve.Output, curveAsset.Revision, curve.Payload);
-            Require(bind(softBytes, (ulong)softBytes.Length, 0, curveFile, (ulong)curveFile.Length, bound, (ulong)bound.Length, out fit) == 1 &&
+            Require(bind(softBytes, (ulong)softBytes.Length, 0, curveFile, (ulong)curveFile.Length, bound, (ulong)bound.Length, out fit, IntPtr.Zero) == 1 &&
                 fit == 2, "A curve does not fit a points slot.");
             var otherOutput = PointSetLibrary.WriteContainer(asset.Id, asset.Name, "Other", asset.Revision, soft.PointSetLibraries[0].Payload);
-            Require(bind(softBytes, (ulong)softBytes.Length, 0, otherOutput, (ulong)otherOutput.Length, bound, (ulong)bound.Length, out fit) == 1 &&
+            Require(bind(softBytes, (ulong)softBytes.Length, 0, otherOutput, (ulong)otherOutput.Length, bound, (ulong)bound.Length, out fit, IntPtr.Zero) == 1 &&
                 fit == 1, "Another output does not fit.");
-            Require(bind(softBytes, (ulong)softBytes.Length, 1, file, (ulong)file.Length, bound, (ulong)bound.Length, out _) == 1,
+            Require(bind(softBytes, (ulong)softBytes.Length, 1, file, (ulong)file.Length, bound, (ulong)bound.Length, out _, IntPtr.Zero) == 1,
                 "A slot past the package's slots is refused.");
+            AttributeSwap(bind, softBytes, smallFile);
             var corrupt = (byte[])file.Clone();
             corrupt[0] = (byte)'X';
             Require(register(corrupt, (ulong)corrupt.Length, key) == 2, "A damaged library file is refused.");
         }
         finally { NativeLibrary.Free(library); }
+    }
+
+    // #244: the slot lists the library's attribute columns the effect reads; a library file fits when it gives each with
+    // the same type (extra columns are fine), and the refusal names the column. Frozen points store no Tangent.
+    private static void AttributeSwap(Bind bind, byte[] softBytes, byte[] smallFile)
+    {
+        var tangent = SpawnableGroupPackage.Compile(Library(PointSetGpuTests.TangentEffect(), null, soft: true, out _));
+        var slot = tangent.PointSetLibraries.Single();
+        Require(slot.Reads.Select(column => column.Name).Order().SequenceEqual(["Position", "Tangent"]) &&
+            slot.Columns.Select(column => column.Name).SequenceEqual(["Position", "Normal", "Tangent", "UV0", "UV1", "Color"]),
+            "The slot reads Position and Tangent of the six columns a Procedural Model gives.");
+        var tangentBytes = SpawnableGroupPackageBinary.Serialize(tangent);
+        var slotBack = SpawnableGroupPackageBinary.Deserialize(tangentBytes).PointSetLibraries.Single();
+        Require(slotBack.Reads.Select(column => (column.Name, column.Width)).SequenceEqual(slot.Reads.Select(column => (column.Name, column.Width))),
+            "The slot's columns survive the package.");
+        var frozen = PointSetGpuTests.FrozenLibraryFile(PreviewNativeLibrary.ResolveLibraryPath());
+        Require(PointSetLibrary.ReadContainer(frozen).Columns.Select(column => column.Name).SequenceEqual(["Position", "Normal", "UV0", "Color"]),
+            "A frozen library file lists the four columns it stores.");
+        var bound = new byte[tangentBytes.Length];
+        Require(bind(tangentBytes, (ulong)tangentBytes.Length, 0, smallFile, (ulong)smallFile.Length, bound, (ulong)bound.Length, out var fit,
+            IntPtr.Zero) == 0 && fit == 0, "A Procedural Model library fits the Tangent reader.");
+        var softBound = new byte[softBytes.Length];
+        Require(bind(softBytes, (ulong)softBytes.Length, 0, frozen, (ulong)frozen.Length, softBound, (ulong)softBound.Length, out fit,
+            IntPtr.Zero) == 0 && fit == 0, "Frozen points fit an effect that reads Position and Normal.");
+        var column = Marshal.AllocHGlobal(88);
+        try
+        {
+            Marshal.WriteInt32(column, 88);
+            Require(bind(tangentBytes, (ulong)tangentBytes.Length, 0, frozen, (ulong)frozen.Length, bound, (ulong)bound.Length, out fit, column) == 1 &&
+                fit == 4 && Marshal.ReadByte(column, 4) == 4 && Marshal.ReadInt32(column, 8) == 7 && Marshal.PtrToStringAnsi(column + 12) == "Tangent",
+                "Frozen points do not fit the Tangent reader, and the column is named.");
+        }
+        finally { Marshal.FreeHGlobal(column); }
     }
 
     // Save as Point Set library, Use library, Make local in an Attribute graph: one undoable edit each, same compiled set.
@@ -353,5 +387,5 @@ internal static class PointSetLibraryTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Register(byte[] data, ulong bytes, byte[] key);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Unregister(byte[] key);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Bind(byte[] data, ulong bytes, uint slot, byte[] library,
-        ulong libraryBytes, byte[] output, ulong capacity, out uint fit);
+        ulong libraryBytes, byte[] output, ulong capacity, out uint fit, IntPtr column);
 }

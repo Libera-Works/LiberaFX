@@ -17,7 +17,8 @@
 // - Bundle: importing gpu-point-set-library-soft.lfxbundle gives the effect and its library in the library folder, bound;
 //   a second effect importing the same bundle reuses that library asset (one asset, one registration), and a bundle with a
 //   newer revision updates it in place.
-// - Swap: a library of the same output from another library binds; a curve of the same output name is refused with why.
+// - Swap: a library of the same output from another library binds; a curve of the same output name is refused with why,
+//   and frozen points (no Tangent) are refused for an effect that reads Tangent, naming the column.
 // - Scale: 256 effects bound to one library asset all bind, and the library's content is registered once.
 // Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLibraryBundleTest, "Libera.Runtime.LibraryBundle",
@@ -32,9 +33,10 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
         return true;
     }
     auto load = [&](const TCHAR* file, TArray<uint8>& bytes) { return TestTrue(file, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))); };
-    TArray<uint8> bundle, small, curve, sphere;
+    TArray<uint8> bundle, small, curve, sphere, tangentEffect, frozen;
     if (!load(TEXT("gpu-point-set-library-soft.lfxbundle"), bundle) || !load(TEXT("gpu-point-set-library-small.lfxpts"), small) ||
-        !load(TEXT("gpu-point-set-library-curve.lfxpts"), curve) || !load(TEXT("gpu-point-set-library.lfxpts"), sphere))
+        !load(TEXT("gpu-point-set-library-curve.lfxpts"), curve) || !load(TEXT("gpu-point-set-library.lfxpts"), sphere) ||
+        !load(TEXT("gpu-point-set-library-tangent.lfxp"), tangentEffect) || !load(TEXT("gpu-point-set-library-frozen.lfxpts"), frozen))
         return false;
     const auto root = FString::Printf(TEXT("/Temp/LiberaBundleTest%s"), *FGuid::NewGuid().ToString(EGuidFormats::Digits));
     const auto effects = root / TEXT("Effects"), libraries = root / TEXT("Core");
@@ -104,6 +106,17 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     TestTrue(FString::Printf(TEXT("The refusal says why (%s)"), *error), error.Contains(TEXT("a curve")) && error.Contains(TEXT("'Shapes' (")));
     TestTrue(TEXT("The refused library is not bound"), second->SoftLibraries[0].Get() == smallLibrary);
     TestFalse(TEXT("No slot 1"), second->SetSoftLibrary(1, smallLibrary, error));
+    // Attribute layout: frozen points store no Tangent, so they fit an effect that reads Position and Normal but not one
+    // that reads Tangent; the refusal names the column.
+    auto* frozenLibrary = NewObject<ULiberaLibraryAsset>();
+    TestEqual(TEXT("Frozen library"), frozenLibrary->SetLibraryBytes(frozen), ELiberaRuntimeResult::Ok);
+    TestTrue(FString::Printf(TEXT("Frozen points fit a Position and Normal reader (%s)"), *error), second->SetSoftLibrary(0, frozenLibrary, error));
+    auto* tangent = makeEffect(TEXT("Tangent"));
+    TestEqual(TEXT("Tangent effect"), tangent->SetPackageBytes(tangentEffect), ELiberaRuntimeResult::Ok);
+    TestTrue(FString::Printf(TEXT("A Procedural Model library fits the Tangent reader (%s)"), *error), tangent->SetSoftLibrary(0, smallLibrary, error));
+    TestFalse(TEXT("Frozen points do not fit the Tangent reader"), tangent->SetSoftLibrary(0, frozenLibrary, error));
+    TestTrue(FString::Printf(TEXT("The refusal names the column (%s)"), *error), error.Contains(TEXT("'Tangent' of type Float4")));
+    TestTrue(TEXT("Rebind the small library"), second->SetSoftLibrary(0, smallLibrary, error));
     // Unbound: NotReady, the message names the library and its id.
     TestTrue(TEXT("Unbind"), second->SetSoftLibrary(0, nullptr, error));
     TestEqual(TEXT("Unbound, it waits"), LiberaBindSoftLibraries(*second, second->GetPackageBytes(), package, bound, pending, error),
@@ -125,7 +138,7 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     TestTrue(TEXT("Register once more"), liberafx::registerLibraryFile(library->GetLibraryBytes().GetData(), library->GetLibraryBytes().Num(), key));
     TestTrue(TEXT("Unregister that"), liberafx::unregisterLibrary(key));
     TestEqual(TEXT("Still registered by the asset alone"), liberafx::missingLibraries(rebound), 0u);
-    for (auto* asset : {first, second, third})
+    for (auto* asset : {first, second, third, tangent})
     {
         asset->ClearFlags(RF_Public | RF_Standalone);
         asset->MarkAsGarbage();

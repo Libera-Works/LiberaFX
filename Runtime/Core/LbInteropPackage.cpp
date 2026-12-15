@@ -109,16 +109,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_library_slot(
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(const uint8_t* bytes, uint64_t byteCount, uint32_t index,
-    const uint8_t* library, uint64_t libraryByteCount, uint8_t* out, uint64_t outCapacity, uint32_t* fit)
+    const uint8_t* library, uint64_t libraryByteCount, uint8_t* out, uint64_t outCapacity, uint32_t* fit,
+    LiberaLibraryColumn* column)
 {
     if (fit) *fit = LIBERA_LIBRARY_NOT_A_LIBRARY;
+    if (column && column->structSize < sizeof(uint32_t)) return LIBERA_INVALID_ARGUMENT;
     if (!bytes || !library || !out || byteCount > SIZE_MAX || libraryByteCount > SIZE_MAX || outCapacity < byteCount)
         return LIBERA_INVALID_ARGUMENT;
     auto bound = std::vector<std::uint8_t>{};
     auto why = liberafx::package_libraries::Fit::NotALibrary;
+    auto wanted = liberafx::LibraryColumn{};
     const auto result = liberafx::package_libraries::bind(bytes, static_cast<std::size_t>(byteCount), index, library,
-        static_cast<std::size_t>(libraryByteCount), bound, why);
+        static_cast<std::size_t>(libraryByteCount), bound, why, &wanted);
     if (fit) *fit = static_cast<uint32_t>(why);
+    if (column && why == liberafx::package_libraries::Fit::Attribute) {
+        LiberaLibraryColumn full{};
+        full.structSize = std::min<std::uint32_t>(column->structSize, sizeof(LiberaLibraryColumn));
+        full.width = wanted.width;
+        full.nameLength = static_cast<std::uint32_t>(wanted.name.size());
+        std::memcpy(full.name, wanted.name.data(), wanted.name.size());
+        std::memcpy(column, &full, full.structSize);
+    }
     if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
     std::memcpy(out, bound.data(), bound.size());
     return LIBERA_OK;

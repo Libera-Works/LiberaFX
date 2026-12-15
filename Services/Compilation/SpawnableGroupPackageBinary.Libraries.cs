@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Compilation;
 
@@ -165,7 +166,9 @@ public static partial class SpawnableGroupPackageBinary
         };
     }
 
-    // #244: a soft library slot: what the effect reads (output, point kind) and the library it was built with.
+    // #244: a soft library slot: what the effect reads (output, point kind, the library's attribute columns it reads) and
+    // the library it was built with: u8 point kind, u8[3] 0, 16-byte id, u32 + name, u32 + output, the columns
+    // (PointSetLibraryColumns encoding).
     private static byte[] WriteSlot(PointSetLibraryPayload points)
     {
         using var stream = new MemoryStream();
@@ -184,6 +187,7 @@ public static partial class SpawnableGroupPackageBinary
                 writer.Write((uint)bytes.Length);
                 writer.Write(bytes);
             }
+            PointSets.PointSetLibraryColumns.Write(writer, points.Reads);
         }
         return stream.ToArray();
     }
@@ -206,8 +210,13 @@ public static partial class SpawnableGroupPackageBinary
         }
         var name = Text();
         var output = Text();
-        if (name is null || output is null || at != slot.Length) return null;
-        return new PointSetLibraryPayload(id, name, 0, true, key, []) { Output = output, PointKind = slot[0] };
+        if (name is null || output is null || at >= slot.Length) return null;
+        using var reader = new BinaryReader(new MemoryStream(slot, at, slot.Length - at));
+        IReadOnlyList<PointAttributeColumns.Column> reads;
+        try { reads = PointSets.PointSetLibraryColumns.Read(reader); }
+        catch (Exception error) when (error is InvalidDataException or EndOfStreamException) { return null; }
+        if (reader.BaseStream.Position != reader.BaseStream.Length) return null;
+        return new PointSetLibraryPayload(id, name, 0, true, key, []) { Output = output, PointKind = slot[0], Reads = reads };
     }
 
     internal static byte[] ExpandReferences(byte[] json, Dictionary<string, LibraryEntry> entries, HashSet<string> used)

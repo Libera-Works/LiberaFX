@@ -126,9 +126,12 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 ### 5.2 Point Set: hard (default) — in the package, built once per world
 
-- The library's Point Set definition is compiled into the reader's package like any Point Set (Procedural Model,
-  Engine Mesh by engine asset identity, Use Frozen data, Point Attributes, Sort), and the table source goes into the
-  library block, so it is stored once in the package.
+- The library's Point Set definition is compiled into the reader's package like any Point Set, and the table source
+  goes into the library block, so it is stored once in the package. A library holds a source (Procedural Model,
+  Procedural Spline, Engine Mesh by engine asset identity) and the Sort Points and Point Set Weight cards between it and
+  the output. Point Attributes (a card with its own graph), Use Frozen and Constrain Points are refused
+  (`PointSetLibrary.ValidateGraph`; Save as library drops Use Frozen). The Sort and Weight cards compile into the
+  reading effect's table entry, like the effect's own Point Attributes, so only the source is the library's content.
 - **Resident cache (Core `LbLibraryCache`).** The shared effect world keeps built library Point Sets by
   (block key, host mesh identity) with a reference count. The first instance that needs one builds it; others share
   it; it is released with the last instance. Sets that depend on the instance (particles, game slots, skinned meshes,
@@ -139,16 +142,24 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 - **One file per library output.** Export writes each soft library Point Set Output as its own small file
   (`.lfxpts`, signature `LFPT`, format version 1: library id, library name, output name, kind 2, revision, the
-  Point Set source payload). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not
+  attribute columns the output gives, the Point Set source payload). Columns: u8 count, per column u8 width (1..4
+  floats), u8 name length, ASCII name; the built-in columns its source stores (Procedural Model / Engine Mesh:
+  Position, Normal, Tangent, UV0, UV1, Color; Procedural Spline: those and Binormal, Scale; frozen points: Position,
+  Normal, UV0, Color), then user columns (none today: user columns come from the effect's own Point Attributes). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not
   contain the source; its dependency table lists the library id as a soft entry.
 - **Slots.** Each soft entry of the package's library block is a *slot*: point kind (1 points: a model, mesh or frozen
-  set; 2 a curve), the library id and name it was built with, and the output name it reads. Slot i is the i-th soft
+  set; 2 a curve), the library id and name it was built with, the output name it reads, and the library's attribute
+  columns the effect reads (CPU Point Set Read outputs and Read Point Attribute names, GPU `pointSetRead`, in the same
+  column encoding). Slot i is the i-th soft
   entry. Core `bindLibrary` / C ABI `libera_package_bind_library` rewrites the package so slot i names the content key
   of a given file (same length; the result is verified by loading it).
-- **Binding checks shape, not identity.** A file fits a slot when its output name and point kind match
-  (`libraryFits`, `LIBERA_LIBRARY_FITS / OTHER_OUTPUT / OTHER_POINT_KIND / NOT_A_LIBRARY`). Another library with the
-  same output — another rock, another ring — can be swapped in inside the engine; one that does not fit is refused
-  when it is bound, with the reason. Attribute columns are not compared yet.
+- **Binding checks shape, not identity.** A file fits a slot when its output name and point kind match and it gives
+  every column the slot lists with the same width; extra columns are fine (`libraryFits`, `LIBERA_LIBRARY_FITS /
+  OTHER_OUTPUT / OTHER_POINT_KIND / NOT_A_LIBRARY / OTHER_ATTRIBUTES`; for OTHER_ATTRIBUTES the bind call returns the
+  slot's column, `LiberaLibraryColumn`). Another library with the same output — another rock, another ring — can be
+  swapped in inside the engine; one that does not fit is refused when it is bound, with the reason ("frozen.lfxpts has
+  no attribute 'Tangent' of type Float4; the effect reads it from the slot for …"). A swap changes the source points
+  and their built-in columns only: user columns, Sort and Weight stay the effect's.
 - **No search, no "beside the effect".** An engine never looks for libraries by id or folder. Each engine keeps the
   binding on the effect asset: Unreal `ULiberaSpawnableAsset::SoftLibraries[i]` (`SetSoftLibrary` checks the fit),
   Unity the `.lfxp` importer's Soft Libraries (each bound path is a `DependsOnSourceAsset`; `LiberaFxSpawnableAsset`
@@ -175,12 +186,23 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   `ProjectSettings/LiberaFxLibraries.json`; Godot: `libera_fx/import/library_folder`), or the drop folder when none is
   set. Only that one file is checked: the same library at the same or a newer revision is reused, an older revision is
   updated in place, a different library under the name is an error. Each library is then bound to its slot.
-  Unreal imports the bundle as the effect asset; Unity writes `<bundle>.lfxp` beside it and binds the importer's
-  slots; Godot imports the bundle as the `LiberaFxPackage`.
+  Unreal imports the bundle as the effect asset (the factory consumes the file); Unity keeps the `.lfxbundle` asset,
+  writes `<bundle>.lfxp` beside it and binds the importer's slots; Godot imports the bundle as the `LiberaFxPackage`
+  (no `.lfxp` is written).
+- **Reimport never duplicates.** Unity records the GUIDs of the `.lfxp` and the libraries it wrote in the bundle
+  importer's userData; Godot records the uid of each library file in the package's `bundle_libraries` (giving the file
+  a `.uid` when it has none). A reimport writes to those assets wherever the user has moved them (when the recorded
+  file still holds the same library), and only otherwise to the library folder.
+- **Scale.** Nothing searches, so 1000 unrelated `.lfxpts` in the project do not change the cost of importing one
+  bundle or one `.lfxp` (tests: Unreal `Libera.Runtime.LibraryScale`, Unity `LiberaLibraryBundleVerification.RunScale`,
+  Godot `library_bundle_smoke`; bound: at most 2× the time without them plus 2 s).
 - Tests: native `liberafx_package_library_tests` (slots, fit, bind, bundle), .NET `--point-set-gpu` /
   `--shared-libraries`, Unreal `Libera.Runtime.LibraryBundle` and `Libera.Runtime.PointSetGpu` (swap), Godot
   `library_bundle_smoke` and `point_set_gpu_smoke` (swap), Unity `LiberaLibraryBundleVerification` and
-  `LiberaPointSetGpuVerification` (swap). The bundle tests also bind 256 effects to one library.
+  `LiberaPointSetGpuVerification` (swap). The bundle tests also bind 256 effects to one library. The attribute check: native and .NET bind
+  `gpu-point-set-library-frozen.lfxpts` (frozen points, no Tangent) to `gpu-point-set-library-tangent.lfxp` (refused,
+  naming Tangent) and to the soft effect (fits); Unreal `Libera.Runtime.LibraryBundle` does the same through
+  `SetSoftLibrary`.
 
 ## 6. Editor flows
 

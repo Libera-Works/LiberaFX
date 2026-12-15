@@ -19,6 +19,7 @@ struct LibraryFileInfo final {
     std::string output;                 // the library's Point Set Output this file holds
     std::uint8_t pointKind = 0;         // kLbLibraryPointKindPoints or kLbLibraryPointKindCurve
     std::uint64_t revision = 0;
+    std::vector<LibraryColumn> columns; // the attribute columns the output gives (built-in, then user)
 };
 
 // Whether a library file fits a package's slot (SpawnablePackage::softLibraries).
@@ -26,7 +27,8 @@ enum class LibraryFit : std::uint8_t {
     Ok = 0,
     Output = 1,      // the file holds another Point Set Output than the slot reads
     PointKind = 2,   // points against a curve, or the other way round
-    NotALibrary = 3  // not a valid .lfxpts file
+    NotALibrary = 3, // not a valid .lfxpts file
+    Attribute = 4    // the file lacks an attribute column the slot reads, or gives it another type
 };
 
 // Reads a .lfxpts file's header. False when it is not a valid library file.
@@ -49,12 +51,14 @@ struct BundleFile final {
 // False when the bytes are not a valid .lfxbundle.
 LIBERA_RUNTIME_CORE_API auto readBundle(const std::uint8_t* bytes, std::size_t size, std::vector<BundleFile>& out) -> bool;
 
-// #244: whether the file fits the slot (same output name and point kind; any library, any content).
-LIBERA_RUNTIME_CORE_API auto libraryFits(const SpawnablePackageLibrarySlot& slot, const std::uint8_t* bytes, std::size_t size)
-    -> LibraryFit;
+// #244: whether the file fits the slot (same output name and point kind, and every attribute column the slot reads with
+// the same type; any library, any content). For LibraryFit::Attribute, column (when given) is the slot's column.
+LIBERA_RUNTIME_CORE_API auto libraryFits(const SpawnablePackageLibrarySlot& slot, const std::uint8_t* bytes, std::size_t size,
+    LibraryColumn* column = nullptr) -> LibraryFit;
 // #244: the package bytes with soft slot `slot` bound to the library file (the package then names the file's content
 // key; same length as the package). InvalidArgument, with fit saying why, when the file does not fit.
 LIBERA_RUNTIME_CORE_API auto bindLibrary(const std::uint8_t* package, std::size_t size, std::uint32_t slot,
-    const std::uint8_t* library, std::size_t librarySize, std::vector<std::uint8_t>& out, LibraryFit& fit) -> Result;
+    const std::uint8_t* library, std::size_t librarySize, std::vector<std::uint8_t>& out, LibraryFit& fit,
+    LibraryColumn* column = nullptr) -> Result;
 
 } // namespace liberafx

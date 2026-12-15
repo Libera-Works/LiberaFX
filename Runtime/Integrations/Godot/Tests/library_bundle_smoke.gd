@@ -5,7 +5,10 @@ extends SceneTree
 #   and binds it; the saved LiberaFxPackage lists the .lfxpts as its dependency and loads it with the effect. A second
 #   import reuses that file; a newer revision updates it.
 # - Swap: a library of the same output from another library binds; a curve of the same output name is refused with why.
-# - Scale: 256 packages bound to one library resource; one registration serves them all.
+# - Reimport after a move: the package records the uid of the library file the bundle wrote (bundle_libraries); after the
+#   file is moved, a reimport of a newer bundle updates it where it is and writes no second copy.
+# - Scale: 256 packages bound to one library resource; one registration serves them all. With 1000 unrelated .lfxpts in
+#   the library folder, importing one bundle or one .lfxp takes at most 2x as long as with none, plus 2 s.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir> (gpu-point-set-library-soft.lfxbundle, -small/-curve.lfxpts).
 
 const Libraries := preload("res://liberafx_library_import.gd")
@@ -38,7 +41,10 @@ func run() -> void:
 	var pkg: Resource = PackageScript.new()
 	pkg.set("package_bytes", bytes)
 	pkg.set("soft_libraries", Libraries.bind("fire.lfxbundle", bytes, {}, extracted["libraries"]))
+	pkg.set("bundle_libraries", extracted["uids"])
 	if not check(pkg.get("soft_libraries")[0] != null, "The bundled library is bound"):
+		return
+	if not check(extracted["uids"].size() == 1 and str(extracted["uids"][0]).begins_with("uid://"), "The library has a uid: " + str(extracted["uids"])):
 		return
 	var saved := folder.path_join("fire.res")
 	if not check(ResourceSaver.save(pkg, saved) == OK, "Package saved"):
@@ -73,6 +79,25 @@ func run() -> void:
 	var updated: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
 	if not check(updated.get_library_revision() == revision + 1, "A newer revision updates the file: %d -> %d, file %d" % [revision, updated.get_library_revision(), FileAccess.get_file_as_bytes(path).decode_s64(at)]):
 		return
+	# Reimport after a move: the recorded file is updated where it is now; no second copy.
+	var moved := folder.path_join("moved").path_join("MyShapes.lfxpts")
+	DirAccess.make_dir_recursive_absolute(moved.get_base_dir())
+	var id := ResourceUID.text_to_id(extracted["uids"][0])
+	if not check(DirAccess.rename_absolute(path, moved) == OK and DirAccess.rename_absolute(path + ".uid", moved + ".uid") == OK,
+			"Move the library"):
+		return
+	ResourceUID.set_id(id, moved)
+	var recorded := Libraries.recorded_libraries(saved)
+	if not check(recorded.get(0, "") == moved, "The package's record follows the move: " + str(recorded)):
+		return
+	newer.encode_s64(at, revision + 2)
+	for i in newer.size():
+		newer_bundle[offset + i] = newer[i]
+	var again := Libraries.extract_bundle("res://effects/fire.lfxbundle", newer_bundle, folder, recorded)
+	var moved_library: Resource = ResourceLoader.load(moved, "", ResourceLoader.CACHE_MODE_REPLACE)
+	if not check(again["libraries"][0] == moved and not FileAccess.file_exists(path) and moved_library.get_library_revision() == revision + 2
+			and again["uids"][0] == extracted["uids"][0], "The reimport updates the moved file and writes no copy"):
+		return
 	# Swap and refusal.
 	var small: Resource = load("res://gpu-point-set-library-small.lfxpts")
 	var curve: Resource = load("res://gpu-point-set-library-curve.lfxpts")
@@ -100,11 +125,60 @@ func run() -> void:
 			ready += 1
 	if not check(ready == 256, "Every package binds the shared library: " + str(ready)):
 		return
+	if not check(scale(bundle, bytes), "Scale"):
+		return
+	remove_tree(folder)
+	print("PASS: Godot soft library slots (bundle, swap, scale)")
+	quit(0)
+
+
+# The importers' work for one bundle (extract, bind, save) and one .lfxp (bind its slots, save), 5 times each; the median.
+func import_time(bundle: PackedByteArray, effect: PackedByteArray, folder: String, out_folder: String) -> float:
+	var seconds: Array[float] = []
+	for run in 5:
+		var start := Time.get_ticks_usec()
+		var extracted := Libraries.extract_bundle("res://effects/scale.lfxbundle", bundle, folder)
+		var pkg: Resource = PackageScript.new()
+		pkg.set("package_bytes", extracted["package"])
+		pkg.set("soft_libraries", Libraries.bind("scale.lfxbundle", extracted["package"], {}, extracted["libraries"]))
+		pkg.set("bundle_libraries", extracted["uids"])
+		ResourceSaver.save(pkg, out_folder.path_join("bundle_%d.res" % run))
+		var plain: Resource = PackageScript.new()
+		plain.set("package_bytes", effect)
+		plain.set("soft_libraries", Libraries.bind("scale.lfxp", effect, {Libraries.SLOT_OPTION % 0: extracted["libraries"][0]}, {}))
+		ResourceSaver.save(plain, out_folder.path_join("plain_%d.res" % run))
+		seconds.append((Time.get_ticks_usec() - start) / 1000000.0)
+	seconds.sort()
+	return seconds[2]
+
+
+func scale(bundle: PackedByteArray, effect: PackedByteArray) -> bool:
+	var root := "res://libera_scale_" + str(Time.get_ticks_usec())
+	var folder := root.path_join("core")
+	var out_folder := root.path_join("effects")
+	DirAccess.make_dir_recursive_absolute(folder)
+	DirAccess.make_dir_recursive_absolute(out_folder)
+	var baseline := import_time(bundle, effect, folder, out_folder)
+	var library := FileAccess.get_file_as_bytes("res://gpu-point-set-library-small.lfxpts")
+	for index in 1000:
+		var dummy := library.duplicate()
+		dummy.encode_u32(8, index)
+		dummy[23] = 0xd5
+		var out := FileAccess.open(folder.path_join("Dummy.Sphere.%04d.lfxpts" % index), FileAccess.WRITE)
+		out.store_buffer(dummy)
+		out.close()
+	var crowded := import_time(bundle, effect, folder, out_folder)
+	print("LIBERA FX library scale: one bundle and one .lfxp import in %.4f s without, %.4f s with 1000 unrelated libraries." % [baseline, crowded])
+	remove_tree(root)
+	return crowded <= baseline * 2.0 + 2.0
+
+
+func remove_tree(folder: String) -> void:
+	for sub in DirAccess.get_directories_at(folder):
+		remove_tree(folder.path_join(sub))
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
-	print("PASS: Godot soft library slots (bundle, swap, scale)")
-	quit(0)
 
 
 func check(condition: bool, label: String) -> bool:
