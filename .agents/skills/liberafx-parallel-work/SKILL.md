@@ -5,6 +5,8 @@ description: Run LIBERA FX work in parallel with a second AI (or person) that wo
 
 # LIBERA FX parallel work: worker branch, reviewer lands it
 
+For the coordinator mode (main session only reviews and lands; fork agents do all the work, Core included), see `liberafx-coordinator`.
+
 Two roles:
 
 - **Worker**: another AI (or a person) that implements one task on its own branch.
