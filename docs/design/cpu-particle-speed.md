@@ -165,6 +165,10 @@ error, reruns the block per particle so the first error and its code stay those 
 | before | 0.93 | 1.68 | 3.31 | 1,194 / 2,882 |
 | after | 0.69 | 1.05 | 2.54 | 584 / 1,177 |
 
+Fix 1b: the finite checks of the call path and of the column path use bit tests instead of `std::isfinite`
+(already the rule in `finiteWords`): Compose 584 → 307, Clamp 182 → 144 thousand cycles per frame in CMake;
+`advance` about 0.64 ms (MSVC 19.52) and 0.65–0.78 ms (MSVC 14.43), measured while other builds loaded the machine.
+
 What remains of Compose is the fixed per-call cost in `callBatchStep` (descriptor slots, invocation record, finite
 checks), the next target together with the sprite draw data.
 

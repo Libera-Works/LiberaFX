@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace liberafx::builtin_math_detail
 {
@@ -295,11 +296,21 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
         for (auto input = 0u; input < 4; ++input)
             for (auto lane = 0u; lane < 4; ++lane)
                 words[input][lane] = input < call.inputCount && lane < call.inputSlots[input].words ? inputColumns[column++] : zeros;
+        // Bit tests rather than std::isfinite: some MSVC toolsets call out per element.
+        const auto finiteColumn = [count](const float* column) noexcept {
+            auto bad = 0u;
+            for (auto particle = std::size_t{}; particle < count; ++particle)
+            {
+                auto bits = std::uint32_t{};
+                std::memcpy(&bits, column + particle, sizeof(bits));
+                bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
+            }
+            return bad == 0;
+        };
         auto valid = true;
         for (auto input = 0u; input < call.inputCount; ++input)
             for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
-                for (auto particle = std::size_t{}; particle < count; ++particle)
-                    valid &= std::isfinite(words[input][lane][particle]);
+                valid &= finiteColumn(words[input][lane]);
         if (!valid) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
         const auto outputWords = call.outputSlots[0].words;
         if constexpr (op == Op::Compose)
@@ -327,9 +338,7 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
                 if (status != Result::Ok) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
             }
         }
-        for (auto lane = 0u; lane < outputWords; ++lane)
-            for (auto particle = std::size_t{}; particle < count; ++particle)
-                valid &= std::isfinite(outputColumns[lane][particle]);
+        for (auto lane = 0u; lane < outputWords; ++lane) valid &= finiteColumn(outputColumns[lane]);
         return valid ? Result::Ok : evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
     }
 }

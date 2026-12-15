@@ -249,15 +249,22 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
     invocation.realEffectTime = realTime;
     invocation.realFrameDelta = realDelta;
     invocation.quality = &quality;
+    // Bit tests rather than std::isfinite: some MSVC toolsets call out per element (#151).
     const auto finiteOutputs = [&](std::size_t count, auto&& word) noexcept {
+        auto bad = 0u;
         for (auto output = 0u; output < descriptor->outputCount; ++output)
         {
             if (outputSlots[output].type == kLbTypeInt32) continue;
             for (auto w = 0u; w < outputSlots[output].words; ++w)
                 for (auto p = std::size_t{}; p < count; ++p)
-                    if (!std::isfinite(word(outputSlots[output].offset + w, p))) return false;
+                {
+                    auto bits = std::uint32_t{};
+                    const auto value = word(outputSlots[output].offset + w, p);
+                    std::memcpy(&bits, &value, sizeof(bits));
+                    bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
+                }
         }
-        return true;
+        return bad == 0;
     };
     if (step.kind == BatchStepKind::CallBatch)
     {
@@ -275,8 +282,12 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
         invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[particles[0]]);
         const auto status = descriptor->functionBatch(invocation, size, inputColumns, outputColumns);
         if (status != Result::Ok) return status;
-        return finiteOutputs(size, [&](std::uint32_t word, std::size_t p) { return plan.column(step.output + word)[p]; })
-            ? Result::Ok : Result::NonFinite;
+        // The columns were just collected: check them directly.
+        auto finite = true;
+        for (auto output = 0u, column = 0u; output < descriptor->outputCount; ++output)
+            for (auto word = 0u; word < outputSlots[output].words; ++word, ++column)
+                if (outputSlots[output].type != kLbTypeInt32) finite &= finiteWords(outputColumns[column], 1, size);
+        return finite ? Result::Ok : Result::NonFinite;
     }
     invocation.inputs = inputs;
     invocation.outputs = outputs;
