@@ -453,7 +453,7 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 | --- | --- | --- |
 | Logic | .NET | `--game-io`, `--world-fields`, `--signal-timeline`, `--editor-checks` |
 | Native | ctest | `liberafx_large_world_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.LargeWorld.FarOriginPlacement`, `Libera.Runtime.MathDeterminism` |
+| Engine | Unreal | `Libera.Runtime.LargeWorld.FarOriginPlacement`, `Libera.Runtime.LargeWorld.GpuFarOriginPlacement`, `Libera.Runtime.MathDeterminism` |
 | Engine | Godot | `far_origin_smoke`, `math_determinism_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism` |
 

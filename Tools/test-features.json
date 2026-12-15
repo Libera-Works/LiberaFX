@@ -597,7 +597,7 @@
         "ctest": ["liberafx_large_world_tests"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run", "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism"],
         "godot": ["far_origin_smoke", "math_determinism_smoke"],
-        "unreal": ["Libera.Runtime.LargeWorld.FarOriginPlacement", "Libera.Runtime.MathDeterminism"]
+        "unreal": ["Libera.Runtime.LargeWorld.FarOriginPlacement", "Libera.Runtime.LargeWorld.GpuFarOriginPlacement", "Libera.Runtime.MathDeterminism"]
       },
       "smoke": {
         "ctest": ["liberafx_large_world_tests"]

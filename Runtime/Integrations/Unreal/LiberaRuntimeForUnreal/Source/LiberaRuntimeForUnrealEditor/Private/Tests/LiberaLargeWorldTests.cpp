@@ -1,9 +1,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaEffectActor.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -15,6 +17,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "UObject/UObjectHash.h"
 
 // #144 stage 5 (docs/site/large-worlds.md): draw placement at a far origin. An effect computes relative to its
 // instance origin O, fixed by the first Owner Matrix before the start (the world origin when nothing reads it); the
@@ -162,6 +165,105 @@ bool FLiberaFarOriginPlacementTest::RunTest(const FString& parameters)
         TestTrue(*FString::Printf(TEXT("Owner-placed sprite %d keeps its offset from the actor 1000 km away (%s vs %s)"),
             index, *farSprites[index].ToString(), *nearSprites[index].ToString()),
             farSprites[index].Equals(nearSprites[index], 0.05));
+    return !HasAnyErrors();
+}
+
+// #144: GPU draw placement at a far origin. GPU particles simulate relative to O and their rows come back through a
+// readback; the engine adds O in double when it places them. The GpuDecalSplats sample (gpu-decal.lfxp, read with
+// -LiberaPointSetFixtures=) reads the Owner Matrix, so O is the actor position: its 16 decals, read back and placed
+// as UDecalComponents, keep the same offsets from the actor 1000 km away as at the world origin. X and Y match to
+// 1 mm; Z drifts at 0.1 m/s and the readback lag varies by a few frames, so Z gets that drift as slack.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuFarOriginPlacementTest, "Libera.Runtime.LargeWorld.GpuFarOriginPlacement",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuFarOriginPlacementTest::RunTest(const FString& parameters)
+{
+    using namespace LiberaLargeWorldTest;
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), directory))
+    {
+        AddError(TEXT("Supply -LiberaPointSetFixtures=<dir> (gpu-decal.lfxp)."));
+        return false;
+    }
+    if (GUsingNullRHI)
+    {
+        AddError(TEXT("GPU particles need a real RHI."));
+        return false;
+    }
+    auto bytes = TArray<uint8>{};
+    if (!TestTrue(TEXT("gpu-decal.lfxp loads"),
+            FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-decal.lfxp")))))
+        return false;
+    bytes[28] = 0;  // Root GPU particles need a manually ended root, as in Libera.Runtime.GpuDecal.
+
+    // Decal positions relative to the effect origin after 120 frames, sorted along the row.
+    const auto play = [&](const FVector& location, TArray<FVector>& offsets) -> bool
+    {
+        offsets.Reset();
+        auto* world = CreateTestWorld();
+        if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+        ON_SCOPE_EXIT { DestroyTestWorld(world); };
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorLocation(location);
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("gpu-decal.lfxp validates"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+            return false;
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectAxes = FIntVector(1, 2, 3);  // effect space = world space
+        effect->HostUnitsPerMetre = 1;
+        auto* camera = NewObject<UCameraComponent>(actor);
+        camera->RegisterComponent();
+        camera->SetWorldLocation(location + FVector(0, 5, -10));
+        effect->EffectCameraOverride = camera;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!TestEqual(*FString::Printf(TEXT("Prepare at %s: %s"), *location.ToString(), *effect->LastError),
+                effect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
+            !TestEqual(*FString::Printf(TEXT("Play at %s: %s"), *location.ToString(), *effect->LastError), effect->Play(),
+                ELiberaRuntimeResult::Ok))
+            return false;
+        ON_SCOPE_EXIT { effect->Stop(); };
+        auto shown = TArray<UDecalComponent*>{};
+        for (auto frame = 1; frame <= 120; ++frame)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+            ENQUEUE_RENDER_COMMAND(LiberaGpuFarOriginFrameEnd)([](FRHICommandListImmediate& commands) {
+                commands.SubmitAndBlockUntilGPUIdle();
+            });
+            FlushRenderingCommands();
+        }
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        for (auto* object : objects)
+            if (auto* decal = Cast<UDecalComponent>(object); decal && decal->IsVisible()) shown.Add(decal);
+        const auto origin = effect->EffectOriginHost();
+        TestTrue(*FString::Printf(TEXT("Owner Matrix read: O is the actor position %s (got %s)"), *location.ToString(),
+            *origin.ToString()), origin.Equals(location, 1.0e-6));
+        shown.Sort([](const UDecalComponent& a, const UDecalComponent& b) {
+            return a.GetComponentLocation().X < b.GetComponentLocation().X;
+        });
+        for (const auto* decal : shown) offsets.Add(decal->GetComponentLocation() - origin);
+        return TestEqual(*FString::Printf(TEXT("16 decals placed at %s: %s"), *location.ToString(), *effect->LastError),
+            offsets.Num(), 16);
+    };
+    auto nearOffsets = TArray<FVector>{}, farOffsets = TArray<FVector>{};
+    if (!play(FVector(2, 1, 0.5), nearOffsets) || !play(FVector(2, 1, 0.5) + kLbFarOffset, farOffsets)) return false;
+    const auto zSlack = 0.1 * 10 / 60.0 + 1.0e-3;
+    for (auto index = 0; index < nearOffsets.Num(); ++index)
+    {
+        const auto& a = nearOffsets[index];
+        const auto& b = farOffsets[index];
+        TestTrue(*FString::Printf(TEXT("GPU decal %d keeps its offset from the effect origin 1000 km away (%s vs %s)"),
+                     index, *b.ToString(), *a.ToString()),
+            FMath::Abs(a.X - b.X) < 1.0e-3 && FMath::Abs(a.Y - b.Y) < 1.0e-3 && FMath::Abs(a.Z - b.Z) <= zSlack);
+    }
     return !HasAnyErrors();
 }
 #endif
