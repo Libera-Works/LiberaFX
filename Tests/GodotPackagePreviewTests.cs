@@ -370,7 +370,7 @@ internal static class GodotPackagePreviewTests
         }
     }
 
-    private static string FindRepositoryRoot()
+    internal static string FindRepositoryRoot()
     {
         foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
         {
@@ -384,7 +384,7 @@ internal static class GodotPackagePreviewTests
         throw new DirectoryNotFoundException("Could not locate the LIBERA FX repository for the isolated Godot project.");
     }
 
-    private static void RunWithDispatcher(Task task, TimeSpan? timeout = null)
+    internal static void RunWithDispatcher(Task task, TimeSpan? timeout = null)
     {
         if (!task.IsCompleted)
         {

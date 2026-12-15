@@ -3687,7 +3687,11 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectPlacementTests.cpp",
         "Runtime/Integrations/Godot/Tests/package_preview_smoke.gd",
         "Runtime/Integrations/Godot/Tests/godot_wss_editor_send_smoke.gd",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp"
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPreviewDiscovery.*",
+        "Runtime/Integrations/Godot/Tests/liberafx_editor_preview_test.gd",
+        "Tests/GodotEditorPreviewTests.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxPreviewDiscoveryVerification.cs"
       ],
       "dependsOn": ["runtime-host", "spawnable-package", "world-field"],
       "ui": ["--runtime-integration"],
@@ -3707,8 +3711,8 @@
           "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],
-        "godot": ["package_preview_smoke", "godot_wss_editor_send_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run"]
+        "godot": ["package_preview_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--preview-protocol"],

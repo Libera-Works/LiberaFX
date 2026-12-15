@@ -1372,6 +1372,12 @@ internal static class Program
                 "The Godot breakpoint check did not finish within 60 s.");
             return;
         }
+        if (args is ["--godot-editor-preview", var editorExecutable, var editorExtensionDll])
+        {
+            InitializeIsolatedUi();
+            GodotEditorPreviewTests.Run(editorExecutable, editorExtensionDll);
+            return;
+        }
         if (args is ["--godot-package-preview", var previewExecutable, var extensionDll])
         {
             InitializeIsolatedUi();

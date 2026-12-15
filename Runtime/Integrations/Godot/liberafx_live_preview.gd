@@ -1,3 +1,4 @@
+@tool
 extends Node
 ## Connects a local editor to a dedicated LiberaEffectPlayer.
 

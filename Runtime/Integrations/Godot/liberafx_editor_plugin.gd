@@ -1,20 +1,38 @@
 @tool
 extends EditorPlugin
-## Godot EditorPlugin providing .lfxp import and an isolated LIBERA FX Live Preview dock.
+## LIBERA FX for the Godot editor: .lfxp import and Live Preview (#237).
+## Live Preview: "Connect to LIBERA FX" finds the LIBERA FX editor running on this PC (Windows named-pipe discovery,
+## as Unreal's "Connect to Libera") and plays its effect in the Godot editor's 3D viewport, among the edited scene,
+## seen by the editor camera, without running the game. Nothing is added to the scene: the preview root is an
+## internal, ownerless child of the editor viewport. Advanced ▸ Paste Connection is the manual path.
 
 const ImportPluginScript := preload("liberafx_import_plugin.gd")
 const LivePreviewScript := preload("liberafx_live_preview.gd")
+const SETTINGS_SECTION := "liberafx_preview"
+const PLACE_ORIGIN := 0
+const PLACE_SELECTED := 1
+## Test hook: a result path; the plugin connects through LIBERAFX_PREVIEW_DISCOVERY_PIPE, checks the preview and quits.
+const TEST_ENV := "LIBERAFX_GODOT_TEST_EDITOR_PREVIEW"
 
 var _import_plugin: EditorImportPlugin
 var _dock: Control
-var _invitation_edit: TextEdit
-var _pem_edit: TextEdit
 var _status_label: Label
 var _connect_btn: Button
 var _disconnect_btn: Button
-var _preview_viewport: SubViewport
+var _auto_connect: CheckBox
+var _picker: OptionButton
+var _placement: OptionButton
+var _advanced: VBoxContainer
+var _invitation_edit: TextEdit
+var _pem_edit: TextEdit
+
+var _discovery_thread: Thread
+var _candidates: Array = []
+var _preview_root: Node3D
 var _preview_player: Node
 var _preview_client: Node
+var _follow: Node3D
+var _test: RefCounted
 
 
 func _enter_tree() -> void:
@@ -22,9 +40,18 @@ func _enter_tree() -> void:
 	add_import_plugin(_import_plugin)
 	_build_dock()
 	add_control_to_bottom_panel(_dock, "LIBERA FX")
+	set_process(true)
+	var test_result := OS.get_environment(TEST_ENV)
+	if not test_result.is_empty():
+		var test_script: Script = load(get_script().resource_path.get_base_dir().path_join("liberafx_editor_preview_test.gd"))
+		_test = test_script.new(self, test_result)
+	elif _auto_connect.button_pressed:
+		_discover.call_deferred()
 
 
 func _exit_tree() -> void:
+	set_process(false)
+	_join_discovery()
 	_disconnect_preview()
 	if _dock != null:
 		remove_control_from_bottom_panel(_dock)
@@ -35,121 +62,216 @@ func _exit_tree() -> void:
 		_import_plugin = null
 
 
+func _setting(key: String, fallback: Variant) -> Variant:
+	return EditorInterface.get_editor_settings().get_project_metadata(SETTINGS_SECTION, key, fallback)
+
+
+func _set_setting(key: String, value: Variant) -> void:
+	EditorInterface.get_editor_settings().set_project_metadata(SETTINGS_SECTION, key, value)
+
+
 func _build_dock() -> void:
-	_dock = HBoxContainer.new()
-	_dock.custom_minimum_size = Vector2(0, 220)
+	_dock = VBoxContainer.new()
+	_dock.custom_minimum_size = Vector2(0, 120)
 
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.0
-	_dock.add_child(left)
-
-	_status_label = Label.new()
-	_status_label.text = "Disconnected. Paste Invitation JSON and Godot TLS Certificate from LIBERA FX."
-	left.add_child(_status_label)
-
-	var inv_label := Label.new()
-	inv_label.text = "Manual Connection Invitation JSON:"
-	left.add_child(inv_label)
-
-	_invitation_edit = TextEdit.new()
-	_invitation_edit.custom_minimum_size = Vector2(0, 56)
-	_invitation_edit.placeholder_text = '{"type":"liberafx_preview_connection","version":1,...}'
-	left.add_child(_invitation_edit)
-
-	var pem_label := Label.new()
-	pem_label.text = "Public TLS Certificate PEM:"
-	left.add_child(pem_label)
-
-	_pem_edit = TextEdit.new()
-	_pem_edit.custom_minimum_size = Vector2(0, 56)
-	_pem_edit.placeholder_text = "-----BEGIN CERTIFICATE-----"
-	left.add_child(_pem_edit)
-
-	var buttons := HBoxContainer.new()
-	left.add_child(buttons)
-
-	var paste_inv_btn := Button.new()
-	paste_inv_btn.text = "Paste Invitation"
-	paste_inv_btn.pressed.connect(func() -> void: _invitation_edit.text = DisplayServer.clipboard_get().strip_edges())
-	buttons.add_child(paste_inv_btn)
-
-	var paste_pem_btn := Button.new()
-	paste_pem_btn.text = "Paste Certificate"
-	paste_pem_btn.pressed.connect(func() -> void: _pem_edit.text = DisplayServer.clipboard_get().strip_edges())
-	buttons.add_child(paste_pem_btn)
-
+	var row := HBoxContainer.new()
+	_dock.add_child(row)
 	_connect_btn = Button.new()
 	_connect_btn.text = "Connect to LIBERA FX"
-	_connect_btn.pressed.connect(_on_connect_pressed)
-	buttons.add_child(_connect_btn)
-
+	_connect_btn.tooltip_text = "Find LIBERA FX running on this PC and connect securely. The effect plays in the 3D viewport."
+	_connect_btn.pressed.connect(_discover)
+	row.add_child(_connect_btn)
+	_picker = OptionButton.new()
+	_picker.visible = false
+	_picker.tooltip_text = "Several LIBERA FX editors run on this PC: pick one."
+	_picker.item_selected.connect(_connect_candidate)
+	row.add_child(_picker)
 	_disconnect_btn = Button.new()
 	_disconnect_btn.text = "Disconnect"
 	_disconnect_btn.disabled = true
 	_disconnect_btn.pressed.connect(_disconnect_preview)
-	buttons.add_child(_disconnect_btn)
+	row.add_child(_disconnect_btn)
+	_auto_connect = CheckBox.new()
+	_auto_connect.text = "Connect on startup"
+	_auto_connect.button_pressed = bool(_setting("auto_connect", false))
+	_auto_connect.toggled.connect(func(on: bool) -> void: _set_setting("auto_connect", on))
+	row.add_child(_auto_connect)
+	var place_label := Label.new()
+	place_label.text = "  Place at:"
+	row.add_child(place_label)
+	_placement = OptionButton.new()
+	_placement.add_item("World origin", PLACE_ORIGIN)
+	_placement.add_item("Selected node", PLACE_SELECTED)
+	_placement.tooltip_text = "Selected node: the effect follows the Node3D selected when you choose this."
+	_placement.item_selected.connect(_on_placement_selected)
+	row.add_child(_placement)
+	var advanced_toggle := Button.new()
+	advanced_toggle.text = "Advanced"
+	advanced_toggle.toggle_mode = true
+	advanced_toggle.toggled.connect(func(on: bool) -> void: _advanced.visible = on)
+	row.add_child(advanced_toggle)
 
-	var vp_container := SubViewportContainer.new()
-	vp_container.stretch = true
-	vp_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vp_container.size_flags_stretch_ratio = 1.0
-	vp_container.custom_minimum_size = Vector2(280, 200)
-	_dock.add_child(vp_container)
+	_status_label = Label.new()
+	_status_label.text = "Disconnected."
+	_dock.add_child(_status_label)
 
-	_preview_viewport = SubViewport.new()
-	_preview_viewport.own_world_3d = true
-	_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp_container.add_child(_preview_viewport)
+	_advanced = VBoxContainer.new()
+	_advanced.visible = false
+	_dock.add_child(_advanced)
+	var hint := Label.new()
+	hint.text = "Paste Connection: copy the invitation and the certificate in LIBERA FX > Preview Connections."
+	_advanced.add_child(hint)
+	_invitation_edit = TextEdit.new()
+	_invitation_edit.custom_minimum_size = Vector2(0, 48)
+	_invitation_edit.placeholder_text = '{"type":"liberafx_preview_connection","version":1,...}'
+	_advanced.add_child(_invitation_edit)
+	_pem_edit = TextEdit.new()
+	_pem_edit.custom_minimum_size = Vector2(0, 48)
+	_pem_edit.placeholder_text = "-----BEGIN CERTIFICATE-----"
+	_advanced.add_child(_pem_edit)
+	var paste_row := HBoxContainer.new()
+	_advanced.add_child(paste_row)
+	var paste_inv := Button.new()
+	paste_inv.text = "Paste Invitation"
+	paste_inv.pressed.connect(func() -> void: _invitation_edit.text = DisplayServer.clipboard_get().strip_edges())
+	paste_row.add_child(paste_inv)
+	var paste_pem := Button.new()
+	paste_pem.text = "Paste Certificate"
+	paste_pem.pressed.connect(func() -> void: _pem_edit.text = DisplayServer.clipboard_get().strip_edges())
+	paste_row.add_child(paste_pem)
+	var manual := Button.new()
+	manual.text = "Connect"
+	manual.pressed.connect(func() -> void:
+		_connect(_invitation_edit.text.strip_edges(), _pem_edit.text.strip_edges()))
+	paste_row.add_child(manual)
 
-	var cam := Camera3D.new()
-	_preview_viewport.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.5, 4.5), Vector3.ZERO, Vector3.UP)
 
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-45, 35, 0)
-	_preview_viewport.add_child(light)
+## The override pipe (tests, or an editor started with a fixed pipe name).
+func discovery_override() -> String:
+	var name := OS.get_environment("LIBERAFX_PREVIEW_DISCOVERY_PIPE")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--libera-preview-discovery-pipe="):
+			name = arg.get_slice("=", 1)
+	return name
 
 
-func _on_connect_pressed() -> void:
+func _discover() -> void:
+	if _discovery_thread != null:
+		return
+	if not ClassDB.class_exists(&"LiberaPreviewDiscovery"):
+		_status_label.text = "The LIBERA FX extension is not loaded."
+		return
+	_picker.visible = false
+	_candidates = []
+	_status_label.text = "Finding LIBERA FX on this PC..."
+	_connect_btn.disabled = true
+	var override := discovery_override()
+	_discovery_thread = Thread.new()
+	_discovery_thread.start(func() -> Dictionary:
+		var discovery: RefCounted = ClassDB.instantiate(&"LiberaPreviewDiscovery")
+		var found: Array = discovery.call("discover", override)
+		return {"candidates": found, "error": str(discovery.call("get_last_error"))})
+
+
+func _join_discovery() -> void:
+	if _discovery_thread != null and _discovery_thread.is_started():
+		_discovery_thread.wait_to_finish()
+	_discovery_thread = null
+
+
+func _process(_delta: float) -> void:
+	if _discovery_thread != null and not _discovery_thread.is_alive():
+		var outcome: Dictionary = _discovery_thread.wait_to_finish()
+		_discovery_thread = null
+		_connect_btn.disabled = false
+		_candidates = outcome["candidates"]
+		if _candidates.size() == 1:
+			_connect_candidate(0)
+		elif _candidates.is_empty():
+			_status_label.text = str(outcome["error"])
+		else:
+			_picker.clear()
+			for candidate in _candidates:
+				_picker.add_item("LIBERA FX process " + str(candidate["pipe"]).trim_prefix("LiberaFX.Preview."))
+			_picker.select(-1)
+			_picker.visible = true
+			_status_label.text = "Several LIBERA FX editors found. Pick one."
+	if _preview_root != null and is_instance_valid(_preview_root):
+		if _follow != null and is_instance_valid(_follow) and _follow.is_inside_tree():
+			_preview_root.global_transform = _follow.global_transform
+	if _test != null:
+		_test.call("tick")
+
+
+func _connect_candidate(index: int) -> void:
+	if index < 0 or index >= _candidates.size():
+		return
+	var candidate: Dictionary = _candidates[index]
+	_picker.visible = false
+	_connect(str(candidate["invitation"]), str(candidate["certificate"]))
+
+
+## Builds the preview in the editor viewport and connects.
+func _connect(invitation: String, certificate: String) -> Error:
 	_disconnect_preview()
 	if not ClassDB.class_exists(&"LiberaEffectPlayer"):
-		_status_label.text = "LiberaEffectPlayer GDExtension class is not loaded."
-		return
+		_status_label.text = "The LIBERA FX extension is not loaded."
+		return ERR_UNAVAILABLE
+	var viewport := EditorInterface.get_editor_viewport_3d(0)
+	if viewport == null:
+		_status_label.text = "Open a 3D scene to see the preview."
+		return ERR_UNAVAILABLE
+	_preview_root = Node3D.new()
+	_preview_root.name = "LiberaFxEditorPreview"
+	# Internal and ownerless: never saved, never in the Scene dock, kept across scene tabs.
+	viewport.add_child(_preview_root, false, Node.INTERNAL_MODE_BACK)
+	_apply_placement()
 	_preview_player = ClassDB.instantiate(&"LiberaEffectPlayer")
-	_preview_viewport.add_child(_preview_player)
-
+	_preview_root.add_child(_preview_player)
 	_preview_client = LivePreviewScript.new()
-	_preview_viewport.add_child(_preview_client)
+	_preview_root.add_child(_preview_client)
 	_preview_client.connect("connection_closed", _on_connection_closed)
 	_preview_client.connect("preview_error", _on_preview_error)
 	_preview_client.connect("package_preview_ready", _on_package_ready)
-
-	var err: Error = _preview_client.call("connect_package_local", _preview_player,
-			_invitation_edit.text.strip_edges(), _pem_edit.text.strip_edges())
+	var err: Error = _preview_client.call("connect_package_local", _preview_player, invitation, certificate)
 	if err != OK:
-		_status_label.text = "Connection failed (Error %d)." % err
 		_disconnect_preview()
-		return
+		_status_label.text = "Connection failed (%s)." % error_string(err)
+		return err
 	_status_label.text = "Connecting to LIBERA FX..."
-	_connect_btn.disabled = true
 	_disconnect_btn.disabled = false
+	return OK
+
+
+func _on_placement_selected(_index: int) -> void:
+	_apply_placement()
+
+
+func _apply_placement() -> void:
+	_follow = null
+	if _placement.get_selected_id() == PLACE_SELECTED:
+		for node in EditorInterface.get_selection().get_selected_nodes():
+			if node is Node3D:
+				_follow = node
+				break
+	if _preview_root != null and is_instance_valid(_preview_root):
+		_preview_root.global_transform = _follow.global_transform if _follow != null else Transform3D.IDENTITY
 
 
 func _disconnect_preview() -> void:
 	if _preview_client != null and is_instance_valid(_preview_client):
 		_preview_client.call("disconnect_preview")
-		_preview_client.queue_free()
-	_preview_client = null
 	if _preview_player != null and is_instance_valid(_preview_player):
 		_preview_player.call("stop")
-		_preview_player.queue_free()
+	if _preview_root != null and is_instance_valid(_preview_root):
+		_preview_root.get_parent().remove_child(_preview_root)
+		_preview_root.queue_free()
+	_preview_root = null
 	_preview_player = null
-	if _connect_btn != null:
-		_connect_btn.disabled = false
+	_preview_client = null
 	if _disconnect_btn != null:
 		_disconnect_btn.disabled = true
-	if _status_label != null and not _status_label.text.begins_with("Connection failed"):
+	if _status_label != null:
 		_status_label.text = "Disconnected."
 
 
@@ -163,4 +285,23 @@ func _on_preview_error(message: String) -> void:
 
 
 func _on_package_ready(sequence: int) -> void:
-	_status_label.text = "Connected · Previewing package #%d" % sequence
+	_status_label.text = "Connected: previewing in the 3D viewport (package #%d)." % sequence
+	if _test != null:
+		_test.call("package_ready", sequence)
+
+
+# Read by the test hook (liberafx_editor_preview_test.gd).
+func preview_root() -> Node3D:
+	return _preview_root
+
+
+func preview_player() -> Node:
+	return _preview_player
+
+
+func status_text() -> String:
+	return _status_label.text
+
+
+func discover_now() -> void:
+	_discover()

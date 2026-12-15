@@ -165,7 +165,7 @@ public partial class App : Application
         {
             await Task.Run(() => _previewHost.StartAsync(viewModel));
             _previewDiscovery = new PreviewDiscoveryPipe(_previewHost.ActualEndpoint,
-                _previewHost.AccessToken, _previewHost.Fingerprint);
+                _previewHost.AccessToken, _previewHost.Fingerprint, certificatePem: _previewHost.PublicCertificatePem);
             await Dispatcher.UIThread.InvokeAsync(() => viewModel.SetPreviewStatus("Editor.PreviewRunning"));
         }
         catch (Exception ex)

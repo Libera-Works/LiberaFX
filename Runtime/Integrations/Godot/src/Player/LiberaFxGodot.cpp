@@ -2,6 +2,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotLiveGame.h"
+#include "LiberaFxGodotPreviewDiscovery.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
@@ -167,6 +168,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerPostProcessClasses();
         registerGodotDebugPlayback();
         registerLiveGameClasses();
+        godot::ClassDB::register_class<LiberaPreviewDiscovery>(); // #237 one-button connect
         // #88: Project Settings > Libera Fx > Runtime > Topology Backend (read when an effect starts playing).
         if (auto* settings = godot::ProjectSettings::get_singleton())
         {

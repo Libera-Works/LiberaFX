@@ -44,6 +44,16 @@ namespace LiberaFx.Unity
         internal GameObject PreviewObject => preview?.PreviewObject;
         internal string Status => status;
 
+        // #237 one-button connect, as Unreal's "Connect to Libera": discovery finds LIBERA FX on this PC.
+        private const string AutoConnectKey = "LiberaFx.Preview.AutoConnect";
+        private Task<System.Collections.Generic.List<LiberaFxPreviewDiscovery.Candidate>> discovery;
+        private string discoveryError;
+        private System.Collections.Generic.List<LiberaFxPreviewDiscovery.Candidate> candidates =
+            new System.Collections.Generic.List<LiberaFxPreviewDiscovery.Candidate>();
+        private bool showAdvanced;
+        internal bool IsDiscovering => discovery != null;
+        internal int CandidateCount => candidates.Count;
+
         [MenuItem("Tools/LiberaFx/Preview/Connect to LIBERA FX")]
         [MenuItem("Tools/LiberaFx/Resources/Connect to LIBERA FX")]
         private static void Open()
@@ -54,32 +64,105 @@ namespace LiberaFx.Unity
             window.Show();
         }
 
+        [InitializeOnLoadMethod]
+        private static void ConnectOnStartup()
+        {
+            if (Application.isBatchMode || !EditorPrefs.GetBool(AutoConnectKey, false) || SessionState.GetBool(AutoConnectKey, false)) return;
+            SessionState.SetBool(AutoConnectKey, true); // once per editor session, not on every script reload
+            EditorApplication.delayCall += () =>
+            {
+                var window = GetWindow<LiberaFxUnityResourceIdentityConnection>();
+                window.titleContent = new GUIContent("LIBERA FX Preview");
+                window.Show();
+                window.Discover();
+            };
+        }
+
+        /// <summary>Finds LIBERA FX on this PC (off the main thread); one editor connects at once, several show a picker.</summary>
+        internal void Discover()
+        {
+            if (discovery != null || socket != null || connecting) return;
+            var overridePipe = LiberaFxPreviewDiscovery.OverridePipe();
+            candidates.Clear();
+            status = "Finding LIBERA FX on this PC…";
+            discovery = Task.Run(() =>
+            {
+                var found = LiberaFxPreviewDiscovery.Discover(overridePipe, out var error);
+                discoveryError = error;
+                return found;
+            });
+            EditorApplication.update += PollDiscovery;
+            Repaint();
+        }
+
+        private void PollDiscovery()
+        {
+            if (discovery == null || !discovery.IsCompleted) return;
+            EditorApplication.update -= PollDiscovery;
+            candidates = discovery.Status == TaskStatus.RanToCompletion ? discovery.Result :
+                new System.Collections.Generic.List<LiberaFxPreviewDiscovery.Candidate>();
+            discovery = null;
+            if (candidates.Count == 1) ConnectCandidate(0);
+            else status = candidates.Count == 0 ? discoveryError ?? "No LIBERA FX found." : "Several LIBERA FX editors found. Pick one.";
+            Repaint();
+        }
+
+        internal void ConnectCandidate(int index)
+        {
+            if (index < 0 || index >= candidates.Count) return;
+            var invitation = candidates[index].invitation;
+            candidates.Clear();
+            if (ApplyInvitation(invitation)) _ = ConnectAsync();
+        }
+
         private void OnGUI()
         {
-            EditorGUILayout.LabelField("Connect this Unity Editor to the LIBERA FX PreviewHost.", EditorStyles.wordWrappedLabel);
-            endpoint = EditorGUILayout.TextField("WSS endpoint", endpoint);
-            accessToken = EditorGUILayout.PasswordField("Preview token", accessToken);
-            certificateFingerprint = EditorGUILayout.TextField("TLS SHA-256 fingerprint", certificateFingerprint);
+            EditorGUILayout.LabelField("Connect this Unity Editor to LIBERA FX.", EditorStyles.wordWrappedLabel);
             using (new EditorGUI.DisabledScope(socket != null || connecting))
             {
                 showLivePreview = EditorGUILayout.ToggleLeft("Render desktop preview in Unity", showLivePreview);
             }
-            EditorGUILayout.Space();
             using (new EditorGUILayout.HorizontalScope())
             {
+                using (new EditorGUI.DisabledScope(socket != null || connecting || discovery != null))
+                {
+                    if (GUILayout.Button(new GUIContent("Connect to LIBERA FX",
+                        "Find LIBERA FX running on this PC and connect securely."))) Discover();
+                }
+                if (candidates.Count > 1 && GUILayout.Button("Select LIBERA FX"))
+                {
+                    var menu = new GenericMenu();
+                    for (var index = 0; index < candidates.Count; index++)
+                    {
+                        var chosen = index;
+                        menu.AddItem(new GUIContent("LIBERA FX process " + candidates[index].pipe.Substring(LiberaFxPreviewDiscovery.Prefix.Length)),
+                            false, () => ConnectCandidate(chosen));
+                    }
+                    menu.ShowAsContext();
+                }
+                using (new EditorGUI.DisabledScope(socket == null))
+                    if (GUILayout.Button("Disconnect")) Disconnect("Disconnected");
+                EditorGUI.BeginChangeCheck();
+                var auto = GUILayout.Toggle(EditorPrefs.GetBool(AutoConnectKey, false), "Connect on startup");
+                if (EditorGUI.EndChangeCheck()) EditorPrefs.SetBool(AutoConnectKey, auto);
+            }
+            EditorGUILayout.HelpBox(status, MessageType.Info);
+            showAdvanced = EditorGUILayout.Foldout(showAdvanced, "Advanced: Paste Connection", true);
+            if (showAdvanced)
+            {
+                endpoint = EditorGUILayout.TextField("WSS endpoint", endpoint);
+                accessToken = EditorGUILayout.PasswordField("Preview token", accessToken);
+                certificateFingerprint = EditorGUILayout.TextField("TLS SHA-256 fingerprint", certificateFingerprint);
+                using (new EditorGUILayout.HorizontalScope())
                 using (new EditorGUI.DisabledScope(socket != null || connecting))
                 {
                     if (GUILayout.Button("Paste Connection")) PasteInvitation(EditorGUIUtility.systemCopyBuffer);
                     if (GUILayout.Button("Connect")) _ = ConnectAsync();
                 }
-                using (new EditorGUI.DisabledScope(socket == null))
-                    if (GUILayout.Button("Disconnect")) Disconnect("Disconnected");
+                EditorGUILayout.HelpBox(
+                    "Copy the connection information in LIBERA FX > Preview Connections. The certificate is accepted only " +
+                    "when its exact fingerprint matches. The token is not persisted.", MessageType.None);
             }
-            EditorGUILayout.HelpBox(status, MessageType.Info);
-            EditorGUILayout.HelpBox(
-                "Copy the Preview WSS endpoint, preview-only token, and SHA-256 certificate fingerprint from LIBERA FX. " +
-                "The certificate is accepted only when its exact fingerprint matches. The token is not persisted.",
-                MessageType.None);
             if (preview != null)
             {
                 preview.Draw(GUILayoutUtility.GetRect(200, 240, GUILayout.ExpandWidth(true)));
@@ -94,21 +177,27 @@ namespace LiberaFx.Unity
                 Repaint();
                 return;
             }
-            // Core reads the invitation (libera_preview_parse_invitation).
-            var invitation = NativePreview.ParseInvitation(json.Trim(), out var reason);
+            if (ApplyInvitation(json.Trim())) status = "Pasted connection invitation. Click Connect.";
+            Repaint();
+        }
+
+        /// <summary>Fills endpoint, token and fingerprint from an invitation (Core reads it).</summary>
+        internal bool ApplyInvitation(string json)
+        {
+            var invitation = NativePreview.ParseInvitation(json, out var reason);
             if (invitation == null)
             {
-                status = "Clipboard does not contain a valid LIBERA FX manual connection invitation" +
-                    (string.IsNullOrEmpty(reason) ? "." : ": " + reason);
-                Repaint();
-                return;
+                status = "Not a valid LIBERA FX connection invitation" + (string.IsNullOrEmpty(reason) ? "." : ": " + reason);
+                return false;
             }
             endpoint = "wss://" + invitation.host + ":" + invitation.port.ToString(CultureInfo.InvariantCulture) + "/preview?protocol=3";
             accessToken = invitation.accessToken;
             certificateFingerprint = invitation.certificateFingerprint;
-            status = "Pasted connection invitation. Click Connect.";
-            Repaint();
+            return true;
         }
+
+        internal string Endpoint => endpoint;
+        internal string Fingerprint => certificateFingerprint;
 
         private async Task ConnectAsync()
         {
@@ -434,6 +523,8 @@ namespace LiberaFx.Unity
 
         private void OnDisable()
         {
+            EditorApplication.update -= PollDiscovery;
+            discovery = null;
             disposed = true;
             Disconnect("Disconnected");
         }

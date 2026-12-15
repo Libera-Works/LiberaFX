@@ -46,6 +46,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotFieldNodes.cpp
     src/Player/LiberaFxGodotPointSource.cpp
     src/Player/LiberaFxGodotPackageDependencies.cpp
+    src/Player/LiberaFxGodotPreviewDiscovery.cpp
     src/Render/LiberaFxGodotRender.cpp
     src/Render/LiberaFxGodotRenderables.cpp
     src/Render/LiberaFxGodotCpuParticles.cpp

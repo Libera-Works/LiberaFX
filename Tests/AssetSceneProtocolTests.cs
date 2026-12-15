@@ -181,8 +181,9 @@ internal static class AssetSceneProtocolTests
         if (!OperatingSystem.IsWindows()) return;
         var name = PreviewDiscoveryPipe.Prefix + Environment.ProcessId + ".test." + Guid.NewGuid().ToString("N");
         var token = new string('c', 64);
+        const string pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
         using var server = new PreviewDiscoveryPipe("wss://127.0.0.1:19427/preview",
-            token, new string('d', 64), name);
+            token, new string('d', 64), name, pem);
         async Task<string> Exchange(string request)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -202,6 +203,12 @@ internal static class AssetSceneProtocolTests
                 root.GetProperty("port").GetInt32() == 19427 && root.GetProperty("accessToken").GetString() == token &&
                 !root.TryGetProperty("mcpToken", out _), "Local discovery must return preview-only invitations and remain reusable.");
         }
+        // #237: the certificate request returns the public PEM only (Godot pins it against the fingerprint).
+        var certificate = await Exchange(PreviewDiscoveryPipe.CertificateRequest).ConfigureAwait(false);
+        Require(certificate == pem + "\n" && !certificate.Contains(token, StringComparison.Ordinal),
+            "The certificate request must return the public certificate and nothing secret.");
+        Require(await Exchange("liberafx_preview_other\n").ConfigureAwait(false) == "",
+            "Unknown discovery requests must get no answer.");
         server.Dispose();
         server.Dispose();
     }

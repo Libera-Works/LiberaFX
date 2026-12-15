@@ -913,6 +913,23 @@
       ],
       "$comment": "Driven by the editor test binary: it starts a PreviewHost, stages its own project with this GDExtension and the addon scripts, starts Godot headless with the WSS invitation and presses the editor's Send button."
     },
+    "godot_editor_preview": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 420,
+      "driver": [
+        "--godot-editor-preview",
+        "{godot}",
+        "{dll}"
+      ],
+      "$comment": "#237 Driven by the editor test binary: PreviewHost + a discovery pipe with a test name (CpuFountain open); it stages a project with the LIBERA FX plugin enabled and starts the Godot editor (a window: the check reads the 3D viewport's pixels). The plugin's test hook presses Connect, then checks the internal preview root under the editor viewport, the editor camera and the drawn pixels."
+    },
     "gpu_canonical": {
       "extension": false,
       "files": [

@@ -274,6 +274,11 @@
       "timeoutSeconds": 600,
       "quit": true
     },
+    "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run": {
+      "env": {},
+      "timeoutSeconds": 300,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run": {
       "env": {
         "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality",

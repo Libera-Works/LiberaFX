@@ -1,0 +1,159 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+using LiberaFx.Services.Preview;
+using LiberaFx.ViewModels.Main;
+
+/// <summary>
+/// #237: the Godot editor live preview, end to end. A PreviewHost and a discovery pipe with a test name stand in for
+/// the LIBERA FX editor (with the CpuFountain sample open); a staged Godot project enables the LIBERA FX plugin; the
+/// Godot editor (a window, not headless: the check reads the 3D viewport's pixels) presses "Connect to LIBERA FX",
+/// which finds the pipe, pins the certificate and plays the package in the editor viewport.
+/// The plugin's test hook (Tests/liberafx_editor_preview_test.gd) checks placement, camera and pixels.
+/// </summary>
+internal static class GodotEditorPreviewTests
+{
+    public static void Run(string godotExecutable, string extensionDll)
+    {
+        var dataRoot = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT");
+        Require(!string.IsNullOrWhiteSpace(dataRoot) && Path.IsPathFullyQualified(dataRoot),
+            "Set an absolute isolated LIBERAFX_DATA_ROOT for the Godot editor preview check.");
+        Require(Path.IsPathFullyQualified(godotExecutable) && File.Exists(godotExecutable),
+            "Pass an absolute path to the Godot executable.");
+        Require(Path.IsPathFullyQualified(extensionDll) && File.Exists(extensionDll),
+            "Pass an absolute path to the Godot extension DLL.");
+        GodotPackagePreviewTests.RunWithDispatcher(VerifyAsync(godotExecutable, extensionDll, dataRoot!),
+            TimeSpan.FromMinutes(6));
+    }
+
+    private static async Task VerifyAsync(string godotExecutable, string extensionDll, string dataRoot)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.WriteLine("Godot editor preview SKIP: local discovery is Windows-only.");
+            return;
+        }
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+
+        var repository = GodotPackagePreviewTests.FindRepositoryRoot();
+        using var host = new PreviewHost(port);
+        var model = new MainViewModel();
+        await model.OpenProjectPathAsync(Path.Combine(repository, "Assets", "Samples", "CpuFountain.lfxproj"));
+        model.Playback.Play();
+
+        var projectRoot = Path.Combine(dataRoot, "godot-editor-preview-" + Guid.NewGuid().ToString("N"));
+        var addon = Path.Combine(projectRoot, "addons", "liberafx");
+        Directory.CreateDirectory(Path.Combine(addon, "bin"));
+        Directory.CreateDirectory(Path.Combine(addon, "shaders"));
+        var godotSource = Path.Combine(repository, "Runtime", "Integrations", "Godot");
+        foreach (var name in new[] { "liberafx.gdextension", "plugin.cfg", "icon.png" })
+            File.Copy(Path.Combine(godotSource, name), Path.Combine(addon, name));
+        foreach (var script in Directory.GetFiles(godotSource, "liberafx_*.gd"))
+            File.Copy(script, Path.Combine(addon, Path.GetFileName(script)));
+        foreach (var shader in Directory.GetFiles(Path.Combine(godotSource, "shaders")))
+            File.Copy(shader, Path.Combine(addon, "shaders", Path.GetFileName(shader)));
+        File.Copy(Path.Combine(godotSource, "Tests", "liberafx_editor_preview_test.gd"),
+            Path.Combine(addon, "liberafx_editor_preview_test.gd"));
+        File.Copy(extensionDll, Path.Combine(addon, "bin", "liberafx_godot.dll"));
+        File.WriteAllText(Path.Combine(projectRoot, "project.godot"),
+            "config_version=5\n\n[application]\nconfig/name=\"LIBERA FX editor preview test\"\n" +
+            "run/main_scene=\"res://main.tscn\"\n\n" +
+            "[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n\n" +
+            "[rendering]\nrenderer/rendering_method=\"forward_plus\"\n");
+        File.WriteAllText(Path.Combine(projectRoot, "main.tscn"),
+            "[gd_scene format=3]\n\n[node name=\"Main\" type=\"Node3D\"]\n");
+        var resultPath = Path.Combine(projectRoot, "editor-preview-result.json");
+        var pipeName = PreviewDiscoveryPipe.Prefix + Environment.ProcessId + ".godot-editor." + Guid.NewGuid().ToString("N");
+
+        Process? godot = null;
+        var log = new System.Text.StringBuilder();
+        try
+        {
+            await host.StartAsync(model);
+            using var discovery = new PreviewDiscoveryPipe(host.ActualEndpoint, host.AccessToken, host.Fingerprint,
+                pipeName, host.PublicCertificatePem);
+            var appData = Directory.CreateDirectory(Path.Combine(projectRoot, "appdata")).FullName;
+            // One import pass registers the extension, as a freshly copied addon needs.
+            RunGodot(godotExecutable, projectRoot, appData, TimeSpan.FromMinutes(3),
+                "--headless", "--path", projectRoot, "--import");
+            godot = StartGodot(godotExecutable, projectRoot, appData, log, new Dictionary<string, string>
+            {
+                ["LIBERAFX_GODOT_TEST_EDITOR_PREVIEW"] = resultPath,
+                ["LIBERAFX_PREVIEW_DISCOVERY_PIPE"] = pipeName
+            }, "--editor", "--path", projectRoot, "--resolution", "1280x800");
+            var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(4);
+            while (!godot.HasExited && DateTime.UtcNow < deadline) await Task.Delay(200);
+            Require(godot.HasExited, "The Godot editor did not finish the preview check within 4 minutes.");
+            Require(File.Exists(resultPath),
+                $"The Godot editor exited ({godot.ExitCode}) without a result.\n{log}");
+            using var result = JsonDocument.Parse(File.ReadAllText(resultPath));
+            var root = result.RootElement;
+            Require(root.GetProperty("ok").GetBoolean(),
+                "Godot editor preview failed: " + root.GetProperty("error").GetString() +
+                " (status: " + root.GetProperty("status").GetString() + ")\n" + log);
+            Console.WriteLine("Godot editor preview PASS: one-button discovery, pinned certificate, internal preview " +
+                "root in the editor viewport, editor camera, " +
+                root.GetProperty("checks").GetProperty("changed_pixels").GetInt32() + " changed pixels.");
+        }
+        finally
+        {
+            if (godot is { HasExited: false })
+            {
+                try { godot.Kill(true); await godot.WaitForExitAsync(); }
+                catch (InvalidOperationException) { }
+            }
+            godot?.Dispose();
+            await host.StopAsync();
+            model.DisposeStorageFiles();
+        }
+    }
+
+    private static Process StartGodot(string executable, string workingDirectory, string appData,
+        System.Text.StringBuilder log, IReadOnlyDictionary<string, string>? environment, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = workingDirectory
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        start.Environment["APPDATA"] = appData;
+        start.Environment["LOCALAPPDATA"] = appData;
+        if (environment is not null)
+            foreach (var (key, value) in environment) start.Environment[key] = value;
+        var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Godot.");
+        void Append(object _, DataReceivedEventArgs line)
+        {
+            if (line.Data is null) return;
+            lock (log) log.AppendLine(line.Data);
+        }
+        process.OutputDataReceived += Append;
+        process.ErrorDataReceived += Append;
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        return process;
+    }
+
+    private static void RunGodot(string executable, string workingDirectory, string appData, TimeSpan timeout,
+        params string[] arguments)
+    {
+        var log = new System.Text.StringBuilder();
+        using var process = StartGodot(executable, workingDirectory, appData, log, null, arguments);
+        if (!process.WaitForExit(timeout))
+        {
+            process.Kill(true);
+            throw new TimeoutException("Godot import timed out.\n" + log);
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}
