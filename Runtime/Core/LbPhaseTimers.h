@@ -1,0 +1,130 @@
+#pragma once
+
+// #151: per-phase wall time of a CPU particle step, for benchmarks only. Compiled in only with
+// LIBERAFX_PHASE_TIMERS (CMake option of the same name; never in shipped builds), so it costs nothing otherwise.
+// Phases nest: a host advance contains the world advance, which contains each system's tick and its parts.
+// Single-threaded accumulation: enable it only in single-threaded benchmark runs.
+
+#include <cstddef>
+#include <cstdint>
+
+#if defined(LIBERAFX_PHASE_TIMERS)
+#include <chrono>
+#if defined(_M_X64) || defined(__x86_64__)
+#define LIBERAFX_PHASE_TIMERS_TSC 1
+#if defined(_MSC_VER)
+#include <intrin.h>
+#else
+#include <x86intrin.h>
+#endif
+#endif
+#endif
+
+namespace liberafx::phase_timers
+{
+enum class Phase : std::uint8_t
+{
+    HostAdvance,   // SpawnableHost::advance, everything
+    WorldAdvance,  // CpuParticleWorld::advance
+    SystemTick,    // System::tick
+    Inputs,        // tick: rate, matrices, bound inputs, start-of-step snapshots
+    Update,        // tick: the Update stage of every live particle (batch or interpreter), deaths included
+    Emission,      // tick: how many to spawn, slot reservation
+    Spawn,         // tick: Spawn (and the newborns' Update) of this step's births
+    Finish,        // tick: constraints, the active index list
+    BatchValues,   // batch path: the value kernels of a block (inside Update or Spawn)
+    BatchCommands, // batch path: the per-particle commands (stage output writes, Signal commands)
+    Count
+};
+
+inline constexpr auto kLbPhaseCount = static_cast<std::size_t>(Phase::Count);
+
+struct Totals
+{
+    std::uint64_t nanoseconds[kLbPhaseCount]{};
+    std::uint64_t calls[kLbPhaseCount]{};
+};
+
+// Batch value steps by (step kind, VM op or custom node): time-stamp counter cycles (steady-clock nanoseconds off
+// x86-64) and blocks.
+inline constexpr std::size_t kLbStepKinds = 8, kLbStepOps = 1024;
+struct StepTotals
+{
+    std::uint64_t cycles[kLbStepKinds][kLbStepOps]{};
+    std::uint64_t blocks[kLbStepKinds][kLbStepOps]{};
+};
+
+inline auto cycleCounter() noexcept -> std::uint64_t
+{
+#if defined(LIBERAFX_PHASE_TIMERS_TSC)
+    return __rdtsc();
+#elif defined(LIBERAFX_PHASE_TIMERS)
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+#else
+    return 0;
+#endif
+}
+
+#if !defined(LIBERA_RUNTIME_CORE_API)
+#define LIBERA_RUNTIME_CORE_API
+#endif
+#if defined(LIBERAFX_PHASE_TIMERS)
+// Out of line (LbSpawnableHostAdvance.cpp), so a host module that links Core as a library reads Core's counters.
+LIBERA_RUNTIME_CORE_API auto totals() noexcept -> Totals&;
+LIBERA_RUNTIME_CORE_API auto stepTotals() noexcept -> StepTotals&;
+#else
+inline auto totals() noexcept -> Totals&
+{
+    static auto value = Totals{};
+    return value;
+}
+inline auto stepTotals() noexcept -> StepTotals&
+{
+    static auto value = StepTotals{};
+    return value;
+}
+#endif
+
+inline auto phaseName(std::size_t phase) noexcept -> const char*
+{
+    constexpr const char* names[kLbPhaseCount] = {
+        "host_advance", "world_advance", "system_tick", "inputs", "update", "emission", "spawn", "finish",
+        "batch_values", "batch_commands"};
+    return phase < kLbPhaseCount ? names[phase] : "?";
+}
+
+#if defined(LIBERAFX_PHASE_TIMERS)
+class Scope final
+{
+public:
+    explicit Scope(Phase phase) noexcept : phase_(phase), start_(std::chrono::steady_clock::now()) {}
+    ~Scope() { stop(); }
+    Scope(const Scope&) = delete;
+    Scope& operator=(const Scope&) = delete;
+    // Ends the phase early (a phase that ends before the enclosing block does).
+    void stop() noexcept
+    {
+        if (stopped_) return;
+        stopped_ = true;
+        const auto elapsed = std::chrono::steady_clock::now() - start_;
+        auto& all = totals();
+        all.nanoseconds[static_cast<std::size_t>(phase_)] +=
+            static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
+        ++all.calls[static_cast<std::size_t>(phase_)];
+    }
+
+private:
+    Phase phase_;
+    std::chrono::steady_clock::time_point start_;
+    bool stopped_ = false;
+};
+#else
+class Scope final
+{
+public:
+    explicit Scope(Phase) noexcept {}
+    void stop() noexcept {}
+};
+#endif
+} // namespace liberafx::phase_timers

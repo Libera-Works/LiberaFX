@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../LbPhaseTimers.h"
 #include "liberafx/LbTicks.h"
 #include "liberafx/math/LbMatrixMath.h"
 
@@ -113,6 +114,8 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
 }
 auto System::tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept -> Result
 {
+    phase_timers::Scope tickPhase{phase_timers::Phase::SystemTick};
+    phase_timers::Scope inputsPhase{phase_timers::Phase::Inputs};
     if (failure != Result::Ok)
     {
         return failure;
@@ -262,6 +265,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     {
         constraints.begin(particleData, slots);
     }
+    inputsPhase.stop();
+    phase_timers::Scope updatePhase{phase_timers::Phase::Update};
     // Plans contain only isolated numeric work and a linear local mutation chain. A time context or quality the
     // interpreter would reject sends the step through it, so the failure is reported in the same particle order.
     const auto batchable = [&](Instance* shared) noexcept {
@@ -308,6 +313,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             --live;
         }
     }
+    updatePhase.stop();
+    phase_timers::Scope emissionPhase{phase_timers::Phase::Emission};
     auto requested = double{};
     if (emitting)
     {
@@ -357,6 +364,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         const auto reserved = reserveSlots(live + remaining);
         if (reserved != Result::Ok) return reserved;
     }
+    emissionPhase.stop();
+    phase_timers::Scope spawnPhase{phase_timers::Phase::Spawn};
     if (spawnBatch.enabled && updateBatch.enabled && incomingCount==0 && remaining!=0 && batchable(sharedSpawn.get()))
     {
         const auto savedDelta=stepDelta;
@@ -413,6 +422,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         live += particleData.active[slot] ? 1 : 0;
         --remaining;
     }
+    spawnPhase.stop();
+    phase_timers::Scope finishPhase{phase_timers::Phase::Finish};
     current = UINT32_MAX;
     // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
     if (constraints.used && constraints.requested)

@@ -195,6 +195,61 @@ FNiagaraRun MeasureNiagara(UNiagaraSystem& system, int32 warmup, int32 frames)
     return run;
 }
 
+// A playing LIBERA FX component at the origin: unshared simulation (the step runs on the game thread).
+ULiberaEffectComponent* SpawnLiberaComponent(UWorld& world, const TArray<uint8>& bytes, bool& actorBegunPlay)
+{
+    auto* actor = world.SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    auto* package = NewObject<ULiberaSpawnableAsset>(actor);
+    if (package->SetPackageBytes(bytes) != ELiberaRuntimeResult::Ok) return nullptr;
+    effect->Package = package;
+    effect->bUseSharedSimulation = false;
+    effect->MemoryBudgetBytesPerTemplate = int64(256) * 1024 * 1024;
+    effect->RegisterComponent();
+    // This bare world never begins play for a spawned actor, so registering does not register component tick
+    // functions (Niagara is unaffected: its world manager ticks it). Register them as BeginPlay would.
+    actorBegunPlay = actor->HasActorBegunPlay();
+    if (!effect->PrimaryComponentTick.IsTickFunctionRegistered()) effect->RegisterAllComponentTickFunctions(true);
+    return effect->Play() == ELiberaRuntimeResult::Ok ? effect : nullptr;
+}
+
+// #151: the whole LIBERA FX component in an isolated world, measured like Niagara (above the empty world): its tick,
+// the step, the draw data and the render proxy update. Unshared simulation, so the step runs on the game thread.
+struct FLiberaComponentRun
+{
+    bool Ok = false;
+    int32 Particles = 0, Primitives = 0;
+    uint64 SubmittedBytes = 0;
+    double WorldWallMs = 0, ProcessMs = 0;
+    FString State; // playback state after the measurement, for a run that does not simulate
+};
+
+FLiberaComponentRun MeasureLiberaComponent(const TArray<uint8>& bytes, int32 warmup, int32 frames)
+{
+    auto run = FLiberaComponentRun{};
+    auto* world = CreateWorld(TEXT("LiberaComparisonComponentTiming"));
+    if (!world) return run;
+    ON_SCOPE_EXIT { DestroyWorld(world); };
+    for (auto frame = 0; frame < 60; ++frame) TickWorld(*world);
+    const auto empty = MeasureWorld(*world, frames);
+    auto begun = false;
+    auto* effect = SpawnLiberaComponent(*world, bytes, begun);
+    if (!effect) return run;
+    for (auto frame = 0; frame < warmup; ++frame) TickWorld(*world);
+    const auto cost = MeasureWorld(*world, frames);
+    auto logical = 0, opaque = 0, batches = 0, allocated = 0;
+    effect->GetNativeRenderSubmissionStats(logical, run.Primitives, opaque, batches, run.Particles, allocated, run.SubmittedBytes);
+    run.State = FString::Printf(TEXT("actor_begun_play=%d time=%.3f result=%d error=%s"), begun ? 1 : 0,
+        effect->LastEvaluatedTimeSeconds, int32(effect->LastResult), *effect->LastError);
+    run.WorldWallMs = cost.WallMs - empty.WallMs;
+    run.ProcessMs = cost.ProcessMs - empty.ProcessMs;
+    run.Ok = true;
+    return run;
+}
+
 struct FLiberaRun
 {
     double MeanMs = 0, P95Ms = 0;
@@ -334,7 +389,9 @@ bool FLiberaFountainTemplateTimingTest::RunTest(const FString&)
     ON_SCOPE_EXIT { FParticlePerfStats::SetStatsEnabled(false); };
     auto rows = TArray<FString>{};
     rows.Add(TEXT("engine,threading,mode,repeat,particles,frames,sim_cpu_ms,sim_gt_ms,sim_concurrent_ms,world_wall_over_empty_ms,process_cpu_over_empty_ms,p95_ms"));
-    for (auto repeat = 1; repeat <= repeats; ++repeat)
+    // -LiberaComparisonLiberaOnly skips Niagara (its perf stats need a render thread, so not with -onethread).
+    const auto niagaraRepeats = FParse::Param(FCommandLine::Get(), TEXT("LiberaComparisonLiberaOnly")) ? 0 : repeats;
+    for (auto repeat = 1; repeat <= niagaraRepeats; ++repeat)
         for (const auto allowAsync : {0, 1})
         {
             async->Set(allowAsync, ECVF_SetByCode);
@@ -357,7 +414,112 @@ bool FLiberaFountainTemplateTimingTest::RunTest(const FString&)
                 batching ? TEXT("automatic") : TEXT("interpreter"), repeat, run.Particles, frames, run.MeanMs, run.MeanMs, run.P95Ms));
             AddInfo(rows.Last());
         }
+    for (auto repeat = 1; repeat <= repeats; ++repeat)
+    {
+        const auto run = MeasureLiberaComponent(bytes, warmup, frames);
+        if (!TestTrue(TEXT("LIBERA FX component runs"), run.Ok)) return false;
+        rows.Add(FString::Printf(TEXT("libera,component-game-thread,automatic,%d,%d,%d,,,,%.4f,%.4f,"),
+            repeat, run.Particles, frames, run.WorldWallMs, run.ProcessMs));
+        AddInfo(rows.Last() + FString::Printf(TEXT(" primitives=%d submitted_bytes=%llu %s"), run.Primitives, run.SubmittedBytes, *run.State));
+    }
     const auto file = FPaths::Combine(OutputDirectory(), TEXT("unreal-fountain-template-timing.csv"));
+    FFileHelper::SaveStringArrayToFile(rows, *file);
+    AddInfo(TEXT("Wrote ") + file);
+    return true;
+}
+
+// #151: simulation and draw submission, separately for both engines. The same system is measured above the same
+// world empty, once without a view and once with a scene capture rendering it every frame (the render thread is
+// flushed each frame, so its work is inside the wall time). Draw-related cost = with view - without view; Niagara
+// builds its draw data (GetDynamicMeshElements, vertex upload) only for a view. Simulation alone: TemplateTiming.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainDrawTimingTest, "LiberaComparison.Fountain.DrawTiming",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaFountainDrawTimingTest::RunTest(const FString&)
+{
+    using namespace LiberaFountainComparison;
+    auto fixtures = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaComparisonFixtures="), fixtures))
+    {
+        AddError(TEXT("Pass -LiberaComparisonFixtures=<dir> (Tests --engine-comparison-fixtures)."));
+        return false;
+    }
+    const auto warmup = IntArgument(TEXT("LiberaComparisonWarmup="), 600);
+    const auto frames = IntArgument(TEXT("LiberaComparisonFrames="), 600);
+    const auto repeats = IntArgument(TEXT("LiberaComparisonRepeats="), 3);
+    auto* system = LoadObject<UNiagaraSystem>(nullptr,
+        TEXT("/Game/LiberaComparison/NS_LiberaFountain_Template.NS_LiberaFountain_Template"));
+    if (!TestNotNull(TEXT("Niagara template system (run LiberaComparison.Niagara.CreateAssets)"), system)) return false;
+    system->WaitForCompilationComplete();
+    auto bytes = TArray<uint8>{};
+    const auto fixture = FPaths::Combine(fixtures, TEXT("engine-fountain-template.lfxp"));
+    if (!TestTrue(*(TEXT("LIBERA FX fixture loads: ") + fixture), FFileHelper::LoadFileToArray(bytes, *fixture))) return false;
+    auto* async = IConsoleManager::Get().FindConsoleVariable(TEXT("fx.Niagara.SystemSimulation.AllowASync"));
+    if (!TestNotNull(TEXT("fx.Niagara.SystemSimulation.AllowASync"), async)) return false;
+    const auto asyncWas = async->GetInt();
+    ON_SCOPE_EXIT { async->Set(asyncWas, ECVF_SetByCode); };
+    async->Set(0, ECVF_SetByCode); // game thread, like the LIBERA FX component here
+    auto rows = TArray<FString>{};
+    rows.Add(TEXT("engine,repeat,particles,frames,no_view_wall_ms,no_view_process_ms,view_wall_ms,view_process_ms,view_minus_no_view_wall_ms"));
+    for (auto repeat = 1; repeat <= repeats; ++repeat)
+        for (const auto niagara : {true, false})
+        {
+            auto* world = CreateWorld(TEXT("LiberaComparisonDrawTiming"));
+            if (!TestNotNull(TEXT("Draw timing world"), world)) return false;
+            ON_SCOPE_EXIT { DestroyWorld(world); };
+            auto* captureActor = world->SpawnActor<ASceneCapture2D>();
+            auto* target = NewObject<UTextureRenderTarget2D>(captureActor);
+            target->ClearColor = FLinearColor::Black;
+            target->InitCustomFormat(960, 540, PF_B8G8R8A8, false);
+            target->UpdateResourceImmediate(true);
+            auto* capture = captureActor->GetCaptureComponent2D();
+            capture->TextureTarget = target;
+            capture->bCaptureEveryFrame = false;
+            capture->bCaptureOnMovement = false;
+            capture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+            capture->FOVAngle = 60.0f;
+            capture->ShowFlags.SetLighting(false);
+            capture->ShowFlags.SetFog(false);
+            capture->ShowFlags.SetAtmosphere(false);
+            capture->ShowFlags.SetPostProcessing(false);
+            captureActor->SetActorLocationAndRotation(FVector(-700, 0, 150), FRotator(0, 0, 0));
+            const auto measure = [&](bool view) {
+                FlushRenderingCommands();
+                const auto cpu = ProcessCpuMs();
+                const auto start = FPlatformTime::Seconds();
+                for (auto frame = 0; frame < frames; ++frame)
+                {
+                    TickWorld(*world);
+                    if (view) capture->CaptureScene();
+                    FlushRenderingCommands();
+                }
+                return FFrameCost{(FPlatformTime::Seconds() - start) * 1000.0 / frames, (ProcessCpuMs() - cpu) / frames};
+            };
+            for (auto frame = 0; frame < 60; ++frame) { TickWorld(*world); capture->CaptureScene(); FlushRenderingCommands(); }
+            const auto emptyNoView = measure(false), emptyView = measure(true);
+            auto particles = 0;
+            UNiagaraComponent* niagaraComponent = nullptr;
+            ULiberaEffectComponent* effect = nullptr;
+            auto begun = false;
+            if (niagara) niagaraComponent = SpawnNiagara(*world, *system, FVector::ZeroVector);
+            else effect = SpawnLiberaComponent(*world, bytes, begun);
+            if (!TestTrue(TEXT("System plays"), niagaraComponent != nullptr || effect != nullptr)) return false;
+            for (auto frame = 0; frame < warmup; ++frame) { TickWorld(*world); capture->CaptureScene(); FlushRenderingCommands(); }
+            const auto noView = measure(false), withView = measure(true);
+            if (niagaraComponent) particles = NiagaraParticles(*niagaraComponent);
+            else
+            {
+                auto logical = 0, primitives = 0, opaque = 0, batches = 0, allocated = 0;
+                auto submitted = uint64{};
+                effect->GetNativeRenderSubmissionStats(logical, primitives, opaque, batches, particles, allocated, submitted);
+            }
+            const auto noViewWall = noView.WallMs - emptyNoView.WallMs, viewWall = withView.WallMs - emptyView.WallMs;
+            rows.Add(FString::Printf(TEXT("%s,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f"), niagara ? TEXT("niagara") : TEXT("libera"),
+                repeat, particles, frames, noViewWall, noView.ProcessMs - emptyNoView.ProcessMs, viewWall,
+                withView.ProcessMs - emptyView.ProcessMs, viewWall - noViewWall));
+            AddInfo(rows.Last());
+        }
+    const auto file = FPaths::Combine(OutputDirectory(), TEXT("unreal-fountain-draw-timing.csv"));
     FFileHelper::SaveStringArrayToFile(rows, *file);
     AddInfo(TEXT("Wrote ") + file);
     return true;

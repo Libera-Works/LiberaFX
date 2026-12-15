@@ -61,8 +61,9 @@ scales as a small fixed cost plus a linear part: 0.0063 ms at ~525 live particle
   path. Which stages fall back, and why, is not reported by the runtime yet; part 1 adds that, and this table gains
   the reason column then.
 - **Build note:** inside Unreal the old 10k fountain (`engine-fountain-sim-10k`) takes 0.62 ms automatic, against
-  0.18 ms for CpuFountain-10000 in `Tools/Measure-VmBaseline.ps1` (CMake Release). Part 2 checks the Unreal build's
-  compiler flags and the host-level overhead before comparing kernels.
+  0.18 ms for CpuFountain-10000 in `Tools/Measure-VmBaseline.ps1` (CMake Release). That is a different workload, not
+  the build: the CMake fixture is a burst of 10,000 with rate 0 (Update only, no births or deaths), the engine
+  fixtures emit continuously. The profiling step below compares like with like.
 
 ### Harness fixes made for stage 0
 
@@ -91,3 +92,75 @@ UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests LiberaComparison.Fount
 ```
 
 Output: `<output>/unreal-fountain-template-timing.csv`.
+
+## Profiling step: where the frame goes
+
+Before part 1, the batch path's ~90 ns per particle was broken down per phase, in the CMake Release build and
+inside Unreal, on the same fixture (`engine-fountain-template.lfxp`, ~15,835 live, 600 warm-up + 600 measured frames,
+1/60 s).
+
+### Tools
+
+- `LIBERAFX_PHASE_TIMERS` (CMake option, off by default; never in shipped builds) compiles scoped timers into Core
+  (`Runtime/Core/LbPhaseTimers.h`): host advance → world advance → system tick → inputs / Update / emission /
+  Spawn / finish, and inside the batch path the value kernels and the per-particle commands. Value steps are also
+  counted per step kind and VM op (custom-node calls per node type) in TSC cycles. With the option on, the counters
+  are exported from Core so the Unreal test module reads the same ones.
+- `liberafx_particle_phase_benchmarks <.lfxp> <warm-up> <frames> [--interpreter]` steps one host and prints the
+  mean wall time of `advance`, the phase table (timer builds), the step table and the allocations per measured frame.
+  Unlike `liberafx_particle_host_benchmarks` it accepts a changing particle count (continuous emission).
+- `LiberaComparison.Fountain.TemplateTiming` now also measures the whole `ULiberaEffectComponent` (unshared
+  simulation, game thread) as world time above an empty world, like Niagara: tick, step, draw data, render proxy.
+  `-LiberaComparisonLiberaOnly` skips the Niagara rows (Niagara's perf stats need a render thread, so not with
+  `-onethread`).
+
+### Breakdown before any fix (ms per frame)
+
+| Phase | CMake Release (MSVC 19.52) | Unreal 5.9 Development (MSVC 14.44), timers on |
+| --- | --- | --- |
+| `advance` wall, timers off | 0.93 | 1.42 |
+| `advance` with timers | 0.94 | 1.68 |
+| inputs (rate, matrices, bound inputs, snapshots) | 0.0003 | 0.0007 |
+| Update stage (batch, age and deaths included) | 0.85 | 1.55 |
+| – value kernels | 0.71 | 1.40 |
+| – per-particle commands (stage output writes) | 0.18 | 0.21 |
+| emission (count, slot reservation) | 0.0001 | 0.0002 |
+| Spawn stage (newborns' Spawn and Update, ~167 per frame) | 0.09 | 0.12 |
+| finish (constraints, active list) | 0.005 | 0.006 |
+| allocations per frame | 0 | not measured |
+| whole component (world time above empty) | — | 2.89 |
+| – of which outside `advance`: draw data and submission | — | ~1.47 (2.09 MB per frame, ~132 B per particle) |
+
+The most expensive value steps (thousand TSC cycles per frame, CMake / Unreal):
+
+| Step | CMake | Unreal |
+| --- | --- | --- |
+| Compose Vector4 (custom node call, 2 per block) | 1,194 | 2,882 |
+| F-Curve | 473 | 545 |
+| Clamp (custom node call) | 383 | 707 |
+| Max (custom node call) | 297 | 556 |
+
+Findings:
+
+- Host, world and emission overhead is negligible (≤ 0.02 ms). The frame is the two stage simulations, and on the
+  batch path most of that was not math: the built-in arithmetic nodes' batch entry looped the scalar function per
+  particle, copying every input and output through an invocation record. Unreal's build is about 2× slower on
+  exactly those calls; the F-Curve and table steps differ by only ~10–15%.
+- Compiler flags match (`/Ox` against `/O2`, `/fp:precise`, `NDEBUG`, no `/arch`). The toolset accounts for ~10%
+  (the same code built with MSVC 14.43 instead of 19.52: 1.02 against 0.93 ms). Hyperthreading is not the cause
+  either: a busy sibling hardware thread costs the CMake benchmark 1.69×, but Unreal with `-onethread` is unchanged.
+- Steady state allocates nothing.
+- Outside the simulation, the Unreal sprite draw data (Render Graph evaluation, a transform matrix, colour and 17
+  extra floats per particle, then the copy to the proxy) costs about as much as the simulation itself. It is
+  compared below against what Niagara spends on its draw data, not against Niagara's simulation counter.
+
+### Rerun
+
+```powershell
+cmake -S Runtime -B <dir> -DLIBERAFX_BUILD_BENCHMARKS=ON -DLIBERAFX_PHASE_TIMERS=ON
+cmake --build <dir> --config Release --target liberafx_particle_phase_benchmarks
+<dir>/Release/liberafx_particle_phase_benchmarks <fixtures>/engine-fountain-template.lfxp 600 600
+```
+
+In Unreal, add `PublicDefinitions.Add("LIBERAFX_PHASE_TIMERS=1")` to `LiberaRuntimeCore.Build.cs` locally and read
+`liberafx::phase_timers::totals()` / `stepTotals()` after `RunLiberaHost`; never commit that definition.

@@ -1,5 +1,6 @@
 // SpawnableHost frame advance (boundaries, frames, strict driver) and host quality.
 #include "LbSpawnableHostInternal.h"
+#include "LbPhaseTimers.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/LbTicks.h"
 #include <algorithm>
@@ -13,6 +14,19 @@
 #include <optional>
 #include <utility>
 #include <vector>
+
+#if defined(LIBERAFX_PHASE_TIMERS)
+namespace liberafx::phase_timers {
+auto totals() noexcept -> Totals& {
+  static auto value = Totals{};
+  return value;
+}
+auto stepTotals() noexcept -> StepTotals& {
+  static auto value = StepTotals{};
+  return value;
+}
+} // namespace liberafx::phase_timers
+#endif
 
 namespace liberafx {
 using namespace spawnable_host_detail;
@@ -292,6 +306,7 @@ auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
 }
 
 auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
+  phase_timers::Scope advancePhase{phase_timers::Phase::HostAdvance};
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
   return impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
                                                 : advanceStepImpl(at, delta, effectWorld);

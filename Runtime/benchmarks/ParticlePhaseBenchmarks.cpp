@@ -1,0 +1,104 @@
+// #151: where one CPU particle effect's frame goes. Steps one host at 1/60 s, warms up to the steady state, then
+// reports the mean wall time per frame of SpawnableHost::advance and, when built with LIBERAFX_PHASE_TIMERS, of each
+// phase of the step (LbPhaseTimers.h). Unlike particle_host_benchmarks the particle count may change (continuous
+// emission). Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter]
+#include "liberafx/LbSpawnableHost.h"
+#include "LbPhaseTimers.h"
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+// Allocations while measuring (operator new of the whole process, counted only between warm-up and the report).
+static std::uint64_t allocationCount = 0, allocationBytes = 0;
+static bool countAllocations = false;
+void* operator new(std::size_t size)
+{
+    if (countAllocations) { ++allocationCount; allocationBytes += size; }
+    if (auto* memory = std::malloc(size == 0 ? 1 : size)) return memory;
+    throw std::bad_alloc{};
+}
+void operator delete(void* memory) noexcept { std::free(memory); }
+void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+
+int main(int argc, char** argv)
+{
+    using namespace liberafx;
+    try
+    {
+        if (argc < 4 || argc > 5) throw std::runtime_error("Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter]");
+        const auto warmup = std::stoi(argv[2]), frames = std::stoi(argv[3]);
+        if (warmup < 0 || frames < 1) throw std::runtime_error("Invalid frame counts.");
+        auto options = SpawnableHostOptions{};
+        if (argc == 5)
+        {
+            if (std::string(argv[4]) != "--interpreter") throw std::runtime_error("Unknown option.");
+            options.cpuParticleBatching = false;
+        }
+        auto stream = std::ifstream(argv[1], std::ios::binary);
+        const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
+        auto package = SpawnablePackage{};
+        if (loadSpawnablePackage(bytes.data(), bytes.size(), package) != Result::Ok || package.cpuPrograms.size() < 24)
+            throw std::runtime_error("The package does not load or has no CPU system.");
+        std::uint8_t system[16]{};
+        std::memcpy(system, package.cpuPrograms.data() + 8, 16);
+        auto host = std::unique_ptr<SpawnableHost>{};
+        if (SpawnableHost::create(package, options, host) != Result::Ok || host->advance(0, 0) != Result::Ok)
+            throw std::runtime_error("The host does not start.");
+        for (auto frame = 1; frame <= warmup; ++frame)
+            if (host->advance(frame / 60.0, 1.0 / 60) != Result::Ok) throw std::runtime_error("advance failed");
+        phase_timers::totals() = {};
+        phase_timers::stepTotals() = {};
+        auto total = 0.0;
+        countAllocations = true;
+        for (auto frame = warmup + 1; frame <= warmup + frames; ++frame)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            if (host->advance(frame / 60.0, 1.0 / 60) != Result::Ok) throw std::runtime_error("advance failed");
+            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        }
+        countAllocations = false;
+        auto live = std::size_t{};
+        host->cpuParticleCount(system, live);
+        std::cout << std::fixed << std::setprecision(4) << "# batching=" << (options.cpuParticleBatching ? "auto" : "disabled")
+                  << ",warmup_frames=" << warmup << ",frames=" << frames << ",live_particles=" << live
+#if defined(LIBERAFX_PHASE_TIMERS)
+                  << ",phase_timers=on"
+#else
+                  << ",phase_timers=off"
+#endif
+                  << ",allocations_per_frame=" << static_cast<double>(allocationCount) / frames
+                  << ",allocated_bytes_per_frame=" << static_cast<double>(allocationBytes) / frames
+                  << "\nphase,mean_ms_per_frame,calls_per_frame\nadvance_wall," << total / frames << ",1\n";
+        const auto& all = phase_timers::totals();
+        for (auto phase = std::size_t{}; phase < phase_timers::kLbPhaseCount; ++phase)
+            if (all.calls[phase] != 0)
+                std::cout << phase_timers::phaseName(phase) << ',' << all.nanoseconds[phase] / 1e6 / frames << ','
+                          << static_cast<double>(all.calls[phase]) / frames << '\n';
+        // Batch value steps (timer builds only), most expensive first: kind (BatchStepKind), op, cycles per frame.
+        struct Row { std::size_t kind, op; double cycles, blocks; };
+        auto rows = std::vector<Row>{};
+        const auto& steps = phase_timers::stepTotals();
+        for (auto kind = std::size_t{}; kind < phase_timers::kLbStepKinds; ++kind)
+            for (auto op = std::size_t{}; op < phase_timers::kLbStepOps; ++op)
+                if (steps.blocks[kind][op] != 0)
+                    rows.push_back({kind, op, static_cast<double>(steps.cycles[kind][op]) / frames, static_cast<double>(steps.blocks[kind][op]) / frames});
+        std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.cycles > b.cycles; });
+        if (!rows.empty()) std::cout << "step_kind,op,kcycles_per_frame,blocks_per_frame\n";
+        for (const auto& row : rows) std::cout << row.kind << ',' << row.op << ',' << row.cycles / 1000 << ',' << row.blocks << '\n';
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

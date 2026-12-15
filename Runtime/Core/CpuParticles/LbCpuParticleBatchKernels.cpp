@@ -4,6 +4,7 @@
 // across particles only, so batch and interpreter results are bit-identical. Table operations without a column
 // kernel gather each particle's words and call the same reference function as the interpreter.
 #include "liberafx/math/LbFloatPolicy.h"
+#include "../LbPhaseTimers.h"
 #include "LbCpuParticlesInternal.h"
 #include "../LbVfxRuntimeValueInternal.h"
 #include "liberafx/LbVmReference.h"
@@ -308,6 +309,9 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
     {
         auto* out = plan.column(step.output);
         auto status = Result::Ok;
+#if defined(LIBERAFX_PHASE_TIMERS)
+        const auto stepStart = phase_timers::cycleCounter();
+#endif
         switch (step.kind)
         {
         case BatchStepKind::Table: status = table(plan, step, size); break;
@@ -378,6 +382,19 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
         case BatchStepKind::Call:
         case BatchStepKind::CallBatch: status = callBatchStep(plan, step, particles, size, time, quality); break;
         }
+#if defined(LIBERAFX_PHASE_TIMERS)
+        {
+            auto& steps = phase_timers::stepTotals();
+            const auto kind = static_cast<std::size_t>(step.kind) % phase_timers::kLbStepKinds;
+            // Calls are keyed by the custom node's type id (its last 10 bits), the rest by the op.
+            const auto* called = (step.kind == BatchStepKind::Call || step.kind == BatchStepKind::CallBatch)
+                ? plan.bindings[step.node].descriptor : nullptr;
+            const auto op = called ? (called->typeId[15] | (called->typeId[14] & 3u) << 8)
+                                   : static_cast<std::size_t>(step.op) % phase_timers::kLbStepOps;
+            steps.cycles[kind][op] += phase_timers::cycleCounter() - stepStart;
+            ++steps.blocks[kind][op];
+        }
+#endif
         if (status != Result::Ok) return status;
     }
     return Result::Ok;
@@ -445,8 +462,11 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
     const HostQualitySnapshot& quality, bool* commandsStarted) noexcept -> Result
 {
     if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
+    auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};
     const auto status = runBatchValues(plan, particles, size, time, quality);
+    valuesPhase.stop();
     if (status != Result::Ok) return status;
+    phase_timers::Scope commandsPhase{phase_timers::Phase::BatchCommands};
     // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as
     // well as the marker that distinguishes pure failures from already committed commands.
     if (commandsStarted) *commandsStarted = true;

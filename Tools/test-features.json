@@ -1089,6 +1089,7 @@
         "Runtime/Core/CpuParticles/LbCpuParticleBatch.cpp",
         "Runtime/Core/CpuParticles/LbCpuParticleBatchKernels.cpp",
         "Runtime/Core/CpuParticles/LbCpuParticleBatchPlan.h",
+        "Runtime/Core/LbPhaseTimers.h",
         "Runtime/Core/CpuParticles/LbCpuParticleSlots.cpp",
         "Runtime/Core/CpuParticles/LbCpuParticleNodes.cpp",
         "Runtime/Core/CpuParticles/LbCpuParticlePackage.cpp",

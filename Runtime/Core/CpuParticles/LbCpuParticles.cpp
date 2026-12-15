@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../LbPhaseTimers.h"
 #include "liberafx/math/LbRandomMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
 
@@ -554,6 +555,7 @@ auto CpuParticleWorld::deliverSignals(Instance& root, double time, std::size_t b
 auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality,
     double frameDelta) noexcept -> Result
 {
+    phase_timers::Scope advancePhase{phase_timers::Phase::WorldAdvance};
     if (!std::isfinite(frameDelta) || frameDelta < 0)
     {
         return Result::InvalidArgument;
