@@ -113,6 +113,10 @@ auto Reader::target(const json::Value& value, std::string_view where, Target& ou
     auto order = std::int64_t{};
     if (value.has("order") && !whole(value["order"], 0, kLbMaxOrder, order)) return fail(path, "order must be 0..2^20");
     out.order = static_cast<std::uint32_t>(order);
+    auto levelEntry = std::int64_t{levels::kLbNoLevels};
+    if (value.has("levels") && !whole(value["levels"], 0, static_cast<std::int64_t>(levelEntries) - 1, levelEntry))
+        return fail(path, "levels names a missing drawLevels entry");
+    out.levels = static_cast<std::int32_t>(levelEntry);
     return true;
 }
 
@@ -595,6 +599,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
         reader.sortGroups = result.sortGroups;
         if (auto message = std::string{}; levels::parse(root["drawLevels"], result.levels, message) != Result::Ok)
             return finish(reader.fail("drawLevels", message));
+        reader.levelEntries = result.levels.entries.size();
         const auto& nodes = root["nodes"];
         if (!nodes.isNull() && (!nodes.isArray() || nodes.size() > 128)) return finish(reader.fail("nodes", "at most 128 nodes"));
         for (auto index = 0u; index < nodes.size(); ++index)

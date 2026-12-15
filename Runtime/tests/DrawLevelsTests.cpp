@@ -20,11 +20,25 @@ static auto parseText(const std::string& text, DrawLevels& out, std::string& mes
     return parse(value["drawLevels"], out, message);
 }
 
-static Id makeId(std::uint8_t last)
+// A list ribbon (no Render Graph needed) with this target, in a render configuration with these drawLevels.
+static auto config(const std::string& target, const std::string& drawLevels) -> std::string
 {
-    auto id = Id{};
-    id[15] = last;
-    return id;
+    const auto input = [](const char* name, int width, const char* defaults) {
+        return std::string("{\"id\":\"") + name + "\",\"width\":" + std::to_string(width) +
+            ",\"sourceNodeId\":null,\"sourceComponent\":0,\"defaults\":[" + defaults + "],\"materialParameter\":null}";
+    };
+    const auto id = std::string{"11111111-1111-1111-1111-111111111111"};
+    auto ribbon = "{\"kind\":\"ribbon\",\"nodeId\":\"" + id + "\",\"assetPath\":\"/Game/Ribbon\"," +
+        "\"materials\":[],\"textures\":[],\"billboard\":false,\"inputs\":[" + input("width", 1, "1") + "," +
+        input("tint", 4, "1,1,1,1") + "," + input("position0", 3, "0,0,0") + "," + input("position1", 3, "1,0,0") + "]," +
+        "\"ribbon\":{\"version\":1,\"sourceKind\":\"list\",\"sourceNodeId\":\"" + id + "\",\"capacity\":0,\"maxAge\":0," +
+        "\"facing\":\"camera\",\"uvMode\":\"stretch\",\"up\":[0,1,0],\"repeatLength\":1,\"headLength\":0,\"tailLength\":0," +
+        "\"headRatio\":0,\"tailRatio\":0,\"headU\":0,\"tailU\":0," +
+        "\"points\":[{\"position\":[0,0,0],\"width\":1,\"color\":[1,1,1,1]},{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]}," +
+        "\"target\":" + target + "}";
+    auto root = std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[") + ribbon + "]";
+    if (!drawLevels.empty()) root += ",\"drawLevels\":" + drawLevels;
+    return root + "}";
 }
 
 int main()
@@ -34,15 +48,15 @@ int main()
     auto levels = DrawLevels{};
     auto message = std::string{};
     LIBERAFX_CHECK(parseText("{}", levels, message) == Result::Ok && !levels.present);
-    LIBERAFX_CHECK(enabled(levels, makeId(1), 0, kLbBeyondBands) && !limited(levels, makeId(1), 0));
+    LIBERAFX_CHECK(enabled(levels, 0, 0, kLbBeyondBands) && !limited(levels, 0, 0));
 
-    // A: not listed (all). B: High only. C: High, band ~20 m only. D: never.
-    const auto text = std::string{R"({"drawLevels":{"hysteresis":0.1,"tiers":[[],[],[20,60],[],[]],"draws":[
-        {"nodeId":"00000000-0000-0000-0000-000000000002","tiers":[false,false,true,true,true]},
-        {"nodeId":"00000000-0000-0000-0000-000000000003","tiers":[false,false,[0],true,true]},
-        {"nodeId":"00000000-0000-0000-0000-000000000004","tiers":[null,null,null,null,null]}]}})"};
-    LIBERAFX_CHECK(parseText(text, levels, message) == Result::Ok && levels.present && levels.draws.size() == 3);
-    const auto a = makeId(1), b = makeId(2), c = makeId(3), d = makeId(4);
+    // A: no entry (all). B: High and up. C: High within band 0 (~20 m), Ultra and Cinematic always. D: never.
+    const auto text = std::string{R"({"drawLevels":{"hysteresis":0.1,"tiers":[[],[],[20,60],[],[]],"entries":[
+        [false,false,true,true,true],
+        [false,false,[0],true,true],
+        [false,false,false,false,false]]}})"};
+    LIBERAFX_CHECK(parseText(text, levels, message) == Result::Ok && levels.present && levels.entries.size() == 3);
+    const auto a = kLbNoLevels, b = 0, c = 1, d = 2;
     const auto& high = levels.bands[2];
     const auto near = bandFor(high.data(), high.size(), 5, kLbNoPreviousBand, 0.1);
     const auto middle = bandFor(high.data(), high.size(), 30, kLbNoPreviousBand, 0.1);
@@ -87,16 +101,24 @@ int main()
     for (const auto& bad : {tooMany, std::string{R"({"drawLevels":{"tiers":[[30,10],[],[],[],[]]}})"},
              std::string{R"({"drawLevels":{"tiers":[[],[],[],[]]}})"},
              std::string{R"({"drawLevels":{"hysteresis":0.9}})"},
-             std::string{R"({"drawLevels":{"tiers":[[10],[],[],[],[]],"draws":[{"nodeId":"00000000-0000-0000-0000-000000000002","tiers":[[1],true,true,true,true]}]}})"},
-             std::string{R"({"drawLevels":{"draws":[{"nodeId":"00000000-0000-0000-0000-000000000002","tiers":[true,true,true,true,true]},{"nodeId":"00000000-0000-0000-0000-000000000002","tiers":[true,true,true,true,true]}]}})"}})
+             std::string{R"({"drawLevels":{"tiers":[[10],[],[],[],[]],"entries":[[[1],true,true,true,true]]}})"},
+             std::string{R"({"drawLevels":{"entries":[[true,true,true,true]]}})"},
+             std::string{R"({"drawLevels":{"entries":[[true,null,true,true,true]]}})"}})
         LIBERAFX_CHECK(parseText(bad, levels, message) == Result::InvalidBinary && !message.empty());
 
-    // Through the render description and the C ABI.
-    const auto config = std::string{R"({"type":"render_config",)"} + text.substr(1);
+    // Through the render description and the C ABI: the ribbon's target names entry 1.
+    const auto levelsJson = text.substr(text.find(':') + 1, text.size() - text.find(':') - 2);
+    const auto described = config(R"({"kind":"framebuffer","order":0,"levels":1})", levelsJson);
+    auto description = liberafx::draw::RenderDescription{};
+    LIBERAFX_CHECK(liberafx::draw::describeRender(reinterpret_cast<const std::uint8_t*>(described.data()), described.size(),
+                       description) == Result::Ok && description.draws.size() == 1 && description.draws[0].target.levels == 1);
+    const auto plain = config(R"({"kind":"framebuffer","order":0})", levelsJson);
+    LIBERAFX_CHECK(liberafx::draw::describeRender(reinterpret_cast<const std::uint8_t*>(plain.data()), plain.size(),
+                       description) == Result::Ok && description.draws[0].target.levels == kLbNoLevels);
     auto* handle = LiberaRenderDescriptionHandle{};
     char error[256]{};
-    LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(config.data()), config.size(), 0, &handle,
-                       error, sizeof error) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(described.data()), described.size(), 0,
+                       &handle, error, sizeof error) == LIBERA_OK);
     auto count = std::uint64_t{};
     auto hysteresis = 0.0;
     LIBERAFX_CHECK(libera_render_description_lod_bands(handle, 2, nullptr, 0, &count, &hysteresis) == LIBERA_OK &&
@@ -105,18 +127,23 @@ int main()
     LIBERAFX_CHECK(libera_render_description_lod_bands(handle, 2, bands, 2, &count, nullptr) == LIBERA_OK &&
         bands[0] == 20 && bands[1] == 60);
     LIBERAFX_CHECK(libera_render_description_lod_bands(handle, 2, bands, 1, &count, nullptr) == LIBERA_INSUFFICIENT_WORK);
+    auto entry = std::int32_t{};
+    LIBERAFX_CHECK(libera_render_description_draw_levels_entry(handle, 0, &entry) == LIBERA_OK && entry == 1);
     auto enabledFlag = std::uint8_t{}, limitedFlag = std::uint8_t{};
-    LIBERAFX_CHECK(libera_render_description_draw_level(handle, c.data(), 2, 1, &enabledFlag, &limitedFlag) == LIBERA_OK &&
+    LIBERAFX_CHECK(libera_render_description_level(handle, entry, 2, 1, &enabledFlag, &limitedFlag) == LIBERA_OK &&
         enabledFlag == 0 && limitedFlag == 1);
-    LIBERAFX_CHECK(libera_render_description_draw_level(handle, c.data(), 2, 0, &enabledFlag, &limitedFlag) == LIBERA_OK &&
+    LIBERAFX_CHECK(libera_render_description_level(handle, entry, 2, 0, &enabledFlag, &limitedFlag) == LIBERA_OK &&
         enabledFlag == 1);
+    LIBERAFX_CHECK(libera_render_description_level(handle, LIBERA_LOD_NO_LEVELS, 0, 5, &enabledFlag, &limitedFlag) ==
+        LIBERA_OK && enabledFlag == 1 && limitedFlag == 0);
     auto band = std::int32_t{};
     LIBERAFX_CHECK(libera_lod_band_for(bands, 2, 21, 0, 0.1, &band) == LIBERA_OK && band == 0);
     LIBERAFX_CHECK(libera_lod_band_for(bands, 2, 30, LIBERA_LOD_NO_PREVIOUS_BAND, 0.1, &band) == LIBERA_OK && band == 1);
     libera_render_description_destroy(handle);
-    const auto broken = std::string{R"({"type":"render_config","drawLevels":{"tiers":[[5,1],[],[],[],[]]}})"};
-    LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size(), 0, &handle,
-                       error, sizeof error) != LIBERA_OK);
+    for (const auto& broken : {config(R"({"order":0})", R"({"tiers":[[5,1],[],[],[],[]]})"),
+             config(R"({"order":0,"levels":0})", ""), config(R"({"order":0,"levels":3})", levelsJson)})
+        LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size(), 0, &handle,
+                           error, sizeof error) != LIBERA_OK);
     std::printf("draw levels: ok\n");
     return 0;
 }

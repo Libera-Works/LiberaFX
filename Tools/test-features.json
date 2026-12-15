@@ -1657,6 +1657,9 @@
         "Assets/Nodes/QualityTier.json",
         "Assets/Nodes/Scalability.json",
         "Models/Graph/QualityLevels.cs",
+        "Models/Graph/DrawLevels.cs",
+        "Services/Compilation/DrawLevelsLowering.cs",
+        "Tests/QualityLodTests.cs",
         "Runtime/include/liberafx/LbDrawLevels.h",
         "Runtime/Core/LbDrawLevels.cpp",
         "Runtime/tests/DrawLevelsTests.cpp",
@@ -1667,7 +1670,7 @@
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--scalability", "--authored-quality", "--project-settings"],
+        "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--draw-order"],
         "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests"],
         "godot": ["package_preview_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot"],

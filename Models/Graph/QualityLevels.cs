@@ -24,6 +24,8 @@ public static class QualityLevels
     /// <summary>Core's validation limit per tier (kLbMaxLodBands): against corrupt data, not a design limit.</summary>
     public const int MaximumBands = 64;
     public const int MaximumPresets = 256;
+    /// <summary>Core's largest band distance in metres (kLbMaxLodDistance).</summary>
+    public const double MaximumDistance = 1e9;
     public const int MaximumNameLength = 64;
     public const int DefaultTier = 2;
     public static readonly IReadOnlyList<QualityTierSlot> DefaultTiers =
@@ -85,8 +87,8 @@ public static class QualityLevels
         var previous = 0.0;
         foreach (var band in bands)
         {
-            if (!double.IsFinite(band) || band <= previous)
-                throw new InvalidDataException("LOD band distances are finite, above 0 and increasing.");
+            if (!double.IsFinite(band) || band <= previous || band > MaximumDistance)
+                throw new InvalidDataException("LOD band distances are finite, above 0, increasing and at most 1e9 m.");
             previous = band;
         }
     }

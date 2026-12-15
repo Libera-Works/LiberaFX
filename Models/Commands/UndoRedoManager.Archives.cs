@@ -318,6 +318,7 @@ public sealed partial class UndoRedoManager
             foreach (var engine in engines) bytes += 32 + (engine?.Length ?? 0) * 2L;
         }
         if (snapshot.SortGroups is { } sortGroups) bytes += 32 + sortGroups.Count * 64L;
+        if (snapshot.LodLevels is { } lodLevels) bytes += 64 + lodLevels.Tiers.Sum(tier => 48L + tier.Bands.Count * 8L);
         if (snapshot.ExposedItems is { } exposed) bytes += 32 + exposed.Count * 96L;
         if (snapshot.ResourceIdentities is { } resources)
         {

@@ -166,8 +166,10 @@ public static partial class EffectNodeAssets
         if (EffectNodeSchema.Read(node) is not { } link || node.ChildGraph is not { } child) return node;
         var boundary = child.Nodes.Where(item => SpawnableGroupSchema.IsInput(item.Kind) || SpawnableGroupSchema.IsSignalInput(item.Kind) ||
             SpawnableGroupSchema.IsOutput(item.Kind) || SpawnableGroupSchema.IsSignalOutput(item.Kind)).ToArray();
-        var parameters = node.Parameters?.Any(item => item.Id == DrawOrder.ScopeGroupsParameterId) == true
-            ? node.Parameters.Where(item => item.Id != DrawOrder.ScopeGroupsParameterId).ToArray() : node.Parameters;
+        static bool Derived(NodeParameterSnapshot item) =>
+            item.Id == DrawOrder.ScopeGroupsParameterId || item.Id == DrawLevels.ScopeParameterId;
+        var parameters = node.Parameters?.Any(Derived) == true
+            ? node.Parameters.Where(item => !Derived(item)).ToArray() : node.Parameters;
         if (!link.IsExpanded && boundary.Length == child.Nodes.Count && child.Connections.Count == 0 &&
             ReferenceEquals(parameters, node.Parameters))
             return node;

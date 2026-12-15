@@ -360,16 +360,23 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(LiberaRende
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_level(LiberaRenderDescriptionHandle description,
-    const uint8_t nodeId[16], uint32_t tier, int32_t band, uint8_t* outEnabled, uint8_t* outLimited)
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_level(LiberaRenderDescriptionHandle description,
+    int32_t entry, uint32_t tier, int32_t band, uint8_t* outEnabled, uint8_t* outLimited)
 {
     if (!description) return LIBERA_INVALID_HANDLE;
-    if (!nodeId || tier >= liberafx::levels::kLbQualityTierCount) return LIBERA_INVALID_ARGUMENT;
-    auto id = liberafx::levels::Id{};
-    std::copy(nodeId, nodeId + 16, id.begin());
+    if (tier >= liberafx::levels::kLbQualityTierCount) return LIBERA_INVALID_ARGUMENT;
     const auto& levels = description->description.levels;
-    if (outEnabled) *outEnabled = liberafx::levels::enabled(levels, id, tier, band) ? 1 : 0;
-    if (outLimited) *outLimited = liberafx::levels::limited(levels, id, tier) ? 1 : 0;
+    if (outEnabled) *outEnabled = liberafx::levels::enabled(levels, entry, tier, band) ? 1 : 0;
+    if (outLimited) *outLimited = liberafx::levels::limited(levels, entry, tier) ? 1 : 0;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(LiberaRenderDescriptionHandle description,
+    uint32_t index, int32_t* outEntry)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!outEntry || index >= description->description.draws.size()) return LIBERA_INVALID_ARGUMENT;
+    *outEntry = description->description.draws[index].target.levels;
     return LIBERA_OK;
 }
 

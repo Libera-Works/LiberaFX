@@ -161,6 +161,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = CameraFollowLowering.Lower(graph);
         // #130: every renderer's Sort Group index and rank inside its section, from the authored document.
         graph = DrawOrderLowering.Lower(graph, out var sortGroups);
+        // #146/#185: every renderer's quality and LOD entry, and each scope's resolved LOD bands (presets baked).
+        graph = DrawLevelsLowering.Lower(graph, out var drawLevels);
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
@@ -281,6 +283,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
             render = ParticleMaterialRenderCompilation.ApplyGpu(render, cpuSource);
             render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
+            render = DrawLevelsLowering.AddTo(render, drawLevels.For(ownerContainerId));
             render = RenderViews.AddTo(render, renderViews.GetValueOrDefault(ownerContainerId ?? Guid.Empty)); // #127: "renderView", Game unless the scope names another.
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);

@@ -295,9 +295,12 @@ internal static class Converter
                 ResourceIdentities = project.Graph.ResourceIdentities,
                 TargetEngines = project.Graph.TargetEngines,
                 SortGroups = project.Graph.SortGroups,
+                LodLevels = project.Graph.LodLevels,
                 AssetId = project.Graph.AssetId
             };
             foreach (var note in resolver.EffectNotes) Console.Error.WriteLine(note);
+            // #146/#185: LOD presets come from the project settings when they are loaded; otherwise the saved copies.
+            foreach (var note in DrawLevelsLowering.Notes(graph)) Console.Error.WriteLine(note);
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             if (export is null)
             {

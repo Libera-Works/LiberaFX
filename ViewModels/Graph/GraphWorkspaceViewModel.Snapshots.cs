@@ -33,6 +33,7 @@ public sealed partial class GraphWorkspaceViewModel
             ResourceIdentities = _rootSnapshot.ResourceIdentities,
             TargetEngines = _rootSnapshot.TargetEngines,
             SortGroups = _rootSnapshot.SortGroups,
+            LodLevels = _rootSnapshot.LodLevels,
             FixedStepRate = _rootSnapshot.FixedStepRate,
             FixedStepMaxSteps = _rootSnapshot.FixedStepMaxSteps,
             FixedSeed = _rootSnapshot.FixedSeed,

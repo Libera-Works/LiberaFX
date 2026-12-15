@@ -178,7 +178,8 @@ public static class RenderTargets
     {
         var slot = Slot(renderer);
         var (group, order) = Sort(renderer);
-        if (slot is null) return Payload(null, group: group, order: order);
+        var levels = DrawLevels.LoweredEntry(renderer);
+        if (slot is null) return Payload(null, group: group, order: order) with { Levels = levels };
         var blend = BlendOverride(renderer.Parameters);
         if (blend is not null && !RenderTargetSlot.Blends.Contains(blend))
             throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) overrides its slot blend with '{blend}'; " +
@@ -190,7 +191,7 @@ public static class RenderTargets
         if (definition is not null && !definition.RendererCards.Values.Any(card => card.Accepts(RenderTexture)))
             throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}) cannot draw into a Render Texture target; " +
                 "move it under the Framebuffer.");
-        return Payload(slot, blend, order: order);
+        return Payload(slot, blend, order: order) with { Levels = levels };
     }
 
     /// <summary>The slot names a set of renderer nodes draws into, in the project's slot order.</summary>
@@ -286,4 +287,7 @@ public sealed record RenderTargetPayload(
     /// <summary>The rank inside the section (0..n-1): the Sort Group under the Framebuffer, the slot otherwise.</summary>
     [JsonPropertyName("order")]
     public int Order { get; init; }
+    /// <summary>#146/#185 the scope's drawLevels entry this renderer follows (quality-lod.md §4.1); null = every tier and distance.</summary>
+    [JsonPropertyName("levels"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Levels { get; init; }
 }

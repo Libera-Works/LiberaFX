@@ -10,25 +10,6 @@ namespace liberafx::levels {
 
 namespace detail {
 
-auto parseId(std::string_view text, Id& out) noexcept -> bool
-{
-    auto digit = 0;
-    out = {};
-    for (const auto ch : text)
-    {
-        if (ch == '-' || ch == '{' || ch == '}') continue;
-        auto nibble = 0;
-        if (ch >= '0' && ch <= '9') nibble = ch - '0';
-        else if (ch >= 'a' && ch <= 'f') nibble = ch - 'a' + 10;
-        else if (ch >= 'A' && ch <= 'F') nibble = ch - 'A' + 10;
-        else return false;
-        if (digit >= 32) return false;
-        out[static_cast<std::size_t>(digit / 2)] |= static_cast<std::uint8_t>(digit % 2 == 0 ? nibble << 4 : nibble);
-        ++digit;
-    }
-    return digit == 32;
-}
-
 auto bandsHash(const std::vector<double>& bands) noexcept -> std::uint32_t
 {
     auto hash = 2166136261u;
@@ -42,13 +23,6 @@ auto bandsHash(const std::vector<double>& bands) noexcept -> std::uint32_t
 }
 
 } // namespace detail
-
-auto DrawLevels::find(const Id& nodeId) const noexcept -> const Membership*
-{
-    for (const auto& [id, membership] : draws)
-        if (id == nodeId) return &membership;
-    return nullptr;
-}
 
 auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> Result
 {
@@ -88,33 +62,29 @@ auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> R
             }
         }
     }
-    const auto& draws = value["draws"];
-    if (!draws.isNull() && (!draws.isArray() || draws.size() > kLbMaxLevelDraws)) return fail("at most 4096 draws");
-    for (const auto& draw : draws.items())
+    const auto& entries = value["entries"];
+    if (!entries.isNull() && (!entries.isArray() || entries.size() > kLbMaxLevelEntries))
+        return fail("at most 4096 entries");
+    for (const auto& tiersOfEntry : entries.items())
     {
-        auto id = Id{};
-        if (!draw.isObject() || !detail::parseId(draw["nodeId"].string(), id)) return fail("each draw needs a nodeId");
-        if (result.find(id)) return fail("two entries name the same draw");
-        const auto& entries = draw["tiers"];
-        if (!entries.isArray() || entries.size() != kLbQualityTierCount) return fail("a draw lists 5 tiers");
+        if (!tiersOfEntry.isArray() || tiersOfEntry.size() != kLbQualityTierCount) return fail("an entry lists 5 tiers");
         auto membership = Membership{};
         for (auto tier = 0u; tier < kLbQualityTierCount; ++tier)
         {
-            const auto& entry = entries.at(tier);
+            const auto& entry = tiersOfEntry.at(tier);
             auto& slot = membership.tiers[tier];
             if (entry.isBool()) { slot.all = entry.boolean(); slot.bands = 0; continue; }
-            if (entry.isNull()) { slot.all = false; slot.bands = 0; continue; }
             if (!entry.isArray()) return fail("a tier entry is true, false or a band list");
             slot.all = false;
             for (const auto& band : entry.items())
             {
                 if (!band.isNumber() || std::floor(band.number()) != band.number() || band.number() < 0 ||
                     band.number() >= static_cast<double>(result.bands[tier].size()))
-                    return fail("a draw names a band its tier does not have");
+                    return fail("an entry names a band its tier does not have");
                 slot.bands |= std::uint64_t{1} << static_cast<unsigned>(band.number());
             }
         }
-        result.draws.emplace_back(id, membership);
+        result.entries.push_back(membership);
     }
     out = std::move(result);
     return Result::Ok;
@@ -147,21 +117,18 @@ auto bandFor(const double* bands, std::size_t count, double distance, std::int32
     return distance < near * (1 - hysteresis) ? raw : previous;
 }
 
-auto enabled(const DrawLevels& levels, const Id& nodeId, std::uint32_t tier, std::int32_t band) noexcept -> bool
+auto enabled(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier, std::int32_t band) noexcept -> bool
 {
-    if (!levels.present) return true;
-    const auto* membership = levels.find(nodeId);
-    if (!membership) return true;
-    const auto& slot = membership->tiers[std::min(tier, kLbQualityTierCount - 1)];
+    if (entry < 0 || static_cast<std::size_t>(entry) >= levels.entries.size()) return true;
+    const auto& slot = levels.entries[static_cast<std::size_t>(entry)].tiers[std::min(tier, kLbQualityTierCount - 1)];
     if (slot.all) return true;
     return band >= 0 && band < 64 && (slot.bands >> static_cast<unsigned>(band) & 1u) != 0;
 }
 
-auto limited(const DrawLevels& levels, const Id& nodeId, std::uint32_t tier) noexcept -> bool
+auto limited(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier) noexcept -> bool
 {
-    if (!levels.present) return false;
-    const auto* membership = levels.find(nodeId);
-    return membership && !membership->tiers[std::min(tier, kLbQualityTierCount - 1)].all;
+    if (entry < 0 || static_cast<std::size_t>(entry) >= levels.entries.size()) return false;
+    return !levels.entries[static_cast<std::size_t>(entry)].tiers[std::min(tier, kLbQualityTierCount - 1)].all;
 }
 
 auto ViewBandTracker::band(std::uint64_t instance, std::uint64_t view, const std::vector<double>& bands,

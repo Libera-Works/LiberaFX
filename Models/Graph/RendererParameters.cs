@@ -4,13 +4,14 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// The parameters the definition loader adds to every definition with renderer cards (project renderers included):
-/// the Target (post-process.md §1.2), the slot-blend override (§4), the place in the Draw Stack (sort-order.md §3)
-/// and the bounds (bounds.md §1).
+/// the Target (post-process.md §1.2), the slot-blend override (§4), the place in the Draw Stack (sort-order.md §3),
+/// the quality and LOD membership (quality-lod.md §3.2) and the bounds (bounds.md §1).
 /// </summary>
 internal static class RendererParameters
 {
     private static readonly string[] Reserved =
         [RenderTargets.ParameterId, RenderTargets.BlendParameterId, DrawOrder.GroupParameterId, DrawOrder.OrderParameterId,
+            DrawLevels.RendererParameterId,
             .. RendererBounds.ParameterIds];
 
     public static void Add(List<NodeParameterDefinition> parameters, IReadOnlyDictionary<string, RendererCard> cards)
@@ -40,6 +41,10 @@ internal static class RendererParameters
             JsonSerializer.SerializeToElement("")) { Hidden = true });
         parameters.Add(new NodeParameterDefinition(DrawOrder.OrderParameterId, "Sort order", "int",
             JsonSerializer.SerializeToElement(0)) { Hidden = true });
+        // #146/#185 the card's membership per quality tier and LOD band ("" = every tier and distance). The Quality and
+        // LOD screen edits it.
+        parameters.Add(new NodeParameterDefinition(DrawLevels.RendererParameterId, "Quality and LOD", "string",
+            JsonSerializer.SerializeToElement("")) { Hidden = true });
         AddBounds(parameters, RendererBounds.IsGpuOnly(cards));
     }
 

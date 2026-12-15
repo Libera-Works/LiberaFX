@@ -20,6 +20,7 @@
   ],
   "parameters": [
     { "id": "sortGroups", "name": "Sort groups", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "lodLevels", "name": "LOD levels", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "effectAsset", "name": "Effect asset", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

@@ -46,6 +46,9 @@ public sealed record LiberaFxProjectDocument
     // #130: the effect root's Sort Groups ({name, globalOrder}); missing means one Default group.
     public List<LiberaFx.Models.Graph.SortGroup>? SortGroups { get; init; }
 
+    // #146/#185: the effect root's LOD bands per quality tier ({hysteresis, tiers}); missing means no bands.
+    public LiberaFx.Models.Graph.ScopeLodLevels? LodLevels { get; init; }
+
     // #127: the Render View the effect root draws into; missing means Game.
     public string? RenderView { get; init; }
 

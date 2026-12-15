@@ -76,6 +76,7 @@ public sealed class ProjectFileService
             TargetEngines = snapshot.TargetEngines?.ToList(),
             AssetId = snapshot.AssetId,
             SortGroups = snapshot.SortGroups?.ToList(),
+            LodLevels = DrawLevels.Normalize(snapshot.LodLevels),
             RenderView = RenderViews.Normalize(snapshot.RenderView),
             Dependencies = ProjectDependencyCollector.Collect(snapshot, history.Entries.Select(e => e.State),
                 workspace.SavedDependencies)

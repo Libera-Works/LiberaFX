@@ -17,6 +17,7 @@ namespace liberafx::draw::detail {
 struct Reader final {
     DescribeError error;
     std::vector<std::int32_t> sortGroups;
+    std::size_t levelEntries = 0; // drawLevels entries a target may name
 
     // Records the first failure; always returns false.
     auto fail(std::string where, std::string what, Result result = Result::InvalidBinary) -> bool;

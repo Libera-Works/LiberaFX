@@ -29,6 +29,9 @@ public sealed record GraphSnapshot(
     public IReadOnlyList<string>? TargetEngines { get; init; }
     // #130 the effect root's Sort Groups (root only; Spawnable Groups keep theirs in a hidden parameter); null = one Default group.
     public IReadOnlyList<SortGroup>? SortGroups { get; init; }
+    // #146/#185 the effect root's LOD bands per quality tier and hysteresis (root only; Spawnable Groups keep theirs in
+    // a hidden parameter); null = no bands.
+    public ScopeLodLevels? LodLevels { get; init; }
     // #127 the Render View this scope draws into (effect root and each Spawnable Group's child graph); null = Game.
     public string? RenderView { get; init; }
     // #141 the saved asset's identity (root only; kept by the workspace, not by history): every package compiled from
@@ -53,6 +56,7 @@ public sealed record GraphSnapshot(
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
         EngineTargets.Effective(left).SequenceEqual(EngineTargets.Effective(right)) &&
         DrawOrder.Effective(left.SortGroups).SequenceEqual(DrawOrder.Effective(right.SortGroups)) &&
+        DrawLevels.SerializeScope(left.LodLevels) == DrawLevels.SerializeScope(right.LodLevels) &&
         GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems) &&
         left.Nodes.Count == right.Nodes.Count &&
         left.Nodes.Zip(right.Nodes).All(pair =>

@@ -1,0 +1,183 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace LiberaFx.Models.Graph;
+
+// #146/#185 quality and LOD of draws in the effect (docs/design/quality-lod.md §3.2, §3.3, §4.1).
+// A scope (the effect root or a Spawnable Group) stores its LOD bands per quality tier and its hysteresis as JSON: on
+// the root in GraphSnapshot.LodLevels, on a Spawnable Group in the hidden "lodLevels" parameter (like Sort Groups,
+// #130). Each tier's bands are a project preset (its id plus a copy of its bands) or custom bands.
+// Every renderer card stores its membership per tier in the hidden "drawLevels" parameter: "" = every tier, every
+// distance; otherwise a JSON array of five entries, each true (every distance), false (never) or a list of band
+// indices of that tier.
+
+/// <summary>One tier's LOD bands of a scope: a project preset (with a copy of its bands) or custom bands.</summary>
+public sealed record LodTierBands(
+    [property: JsonPropertyName("preset"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Preset,
+    [property: JsonPropertyName("bands")] IReadOnlyList<double> Bands)
+{
+    public static LodTierBands None { get; } = new(null, []);
+}
+
+/// <summary>A scope's LOD settings: five tiers of bands and the hysteresis fraction.</summary>
+public sealed record ScopeLodLevels(
+    [property: JsonPropertyName("hysteresis")] double Hysteresis,
+    [property: JsonPropertyName("tiers")] IReadOnlyList<LodTierBands> Tiers)
+{
+    public static ScopeLodLevels Default { get; } =
+        new(DrawLevels.DefaultHysteresis, Enumerable.Repeat(LodTierBands.None, QualityLevels.TierCount).ToArray());
+}
+
+/// <summary>A renderer's membership at one tier: every distance, never, or some bands.</summary>
+public sealed record TierMembership(bool All, IReadOnlyList<int> Bands)
+{
+    public static TierMembership Always { get; } = new(true, []);
+    public static TierMembership Never { get; } = new(false, []);
+    public bool IsNever => !All && Bands.Count == 0;
+}
+
+public static class DrawLevels
+{
+    /// <summary>A renderer card's membership (hidden, JSON).</summary>
+    public const string RendererParameterId = "drawLevels";
+    /// <summary>A Spawnable Group's LOD settings (hidden, JSON).</summary>
+    public const string ScopeParameterId = "lodLevels";
+    public const double DefaultHysteresis = 0.1;
+    public const double MaximumHysteresis = 0.5;
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
+    public static IReadOnlyList<TierMembership> AlwaysEverywhere { get; } =
+        Enumerable.Repeat(TierMembership.Always, QualityLevels.TierCount).ToArray();
+
+    // ---- scope ---------------------------------------------------------------------------------------------------
+
+    public static void Validate(ScopeLodLevels levels)
+    {
+        if (!double.IsFinite(levels.Hysteresis) || levels.Hysteresis < 0 || levels.Hysteresis > MaximumHysteresis)
+            throw new InvalidDataException($"LOD hysteresis is 0..{MaximumHysteresis}.");
+        if (levels.Tiers is not { Count: QualityLevels.TierCount })
+            throw new InvalidDataException($"LOD levels list {QualityLevels.TierCount} tiers.");
+        foreach (var tier in levels.Tiers)
+        {
+            if (tier?.Bands is null) throw new InvalidDataException("Each tier lists its LOD bands.");
+            QualityLevels.ValidateBands(tier.Bands);
+        }
+    }
+
+    /// <summary>The scope's settings, or null when nothing is stored (no bands anywhere, default hysteresis).</summary>
+    public static ScopeLodLevels? ParseScope(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        ScopeLodLevels? levels;
+        try { levels = JsonSerializer.Deserialize<ScopeLodLevels>(json, Options); }
+        catch (JsonException error) { throw new InvalidDataException("LOD levels are not valid JSON: " + error.Message); }
+        if (levels is null) return null;
+        Validate(levels);
+        return levels;
+    }
+
+    /// <summary>"" for the default (no bands, default hysteresis), else the JSON stored.</summary>
+    public static string SerializeScope(ScopeLodLevels? levels)
+    {
+        if (levels is null || IsDefault(levels)) return "";
+        Validate(levels);
+        return JsonSerializer.Serialize(levels, Options);
+    }
+
+    public static bool IsDefault(ScopeLodLevels levels) =>
+        levels.Hysteresis == DefaultHysteresis && levels.Tiers.All(tier => tier.Preset is null && tier.Bands.Count == 0);
+
+    public static ScopeLodLevels Effective(ScopeLodLevels? levels) => levels ?? ScopeLodLevels.Default;
+
+    /// <summary>Validates stored settings; null when they are the default (nothing to store).</summary>
+    public static ScopeLodLevels? Normalize(ScopeLodLevels? levels)
+    {
+        if (levels is null) return null;
+        Validate(levels);
+        return IsDefault(levels) ? null : levels;
+    }
+
+    /// <summary>The stored settings of a Spawnable Group (null = default).</summary>
+    public static ScopeLodLevels? Stored(GraphNodeSnapshot spawnable) =>
+        ParseScope(DrawOrder.Text(spawnable.Parameters, ScopeParameterId));
+
+    /// <summary>
+    /// The bands a tier compiles with: a preset's current bands when the project defines it, else the stored copy.
+    /// <paramref name="note"/> says when the copy had to be used.
+    /// </summary>
+    public static IReadOnlyList<double> Resolve(LodTierBands tier, IReadOnlyList<LodPreset> presets, out string? note)
+    {
+        note = null;
+        if (tier.Preset is not { } id) return tier.Bands;
+        if (presets.FirstOrDefault(preset => preset.Id == id) is { } preset) return preset.Bands;
+        note = $"LOD preset {id:D} is not in the project settings; its saved copy ({Describe(tier.Bands)}) is used.";
+        return tier.Bands;
+    }
+
+    /// <summary>The scope with every preset tier's copy refreshed from the project's presets (what saving stores).</summary>
+    public static ScopeLodLevels Refresh(ScopeLodLevels levels, IReadOnlyList<LodPreset> presets) =>
+        levels with { Tiers = levels.Tiers.Select(tier => tier with { Bands = Resolve(tier, presets, out _) }).ToArray() };
+
+    public static string Describe(IReadOnlyList<double> bands) =>
+        bands.Count == 0 ? "no bands" : string.Join(" / ", bands.Select(band => band.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))) + " m";
+
+    // ---- renderer ------------------------------------------------------------------------------------------------
+
+    /// <summary>A renderer's membership (always five entries); every tier and distance when nothing is stored.</summary>
+    public static IReadOnlyList<TierMembership> Membership(GraphNodeSnapshot renderer) =>
+        ParseMembership(DrawOrder.Text(renderer.Parameters, RendererParameterId));
+
+    public static IReadOnlyList<TierMembership> ParseMembership(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return AlwaysEverywhere;
+        JsonNode? node;
+        try { node = JsonNode.Parse(json); }
+        catch (JsonException error) { throw new InvalidDataException("A renderer's LOD membership is not valid JSON: " + error.Message); }
+        if (node is not JsonArray { Count: QualityLevels.TierCount } array)
+            throw new InvalidDataException($"A renderer's LOD membership lists {QualityLevels.TierCount} tiers.");
+        var result = new TierMembership[QualityLevels.TierCount];
+        for (var tier = 0; tier < result.Length; tier++)
+            result[tier] = array[tier] switch
+            {
+                JsonValue value when value.TryGetValue<bool>(out var all) => all ? TierMembership.Always : TierMembership.Never,
+                JsonArray bands => new TierMembership(false, bands.Select(Band).Distinct().Order().ToArray()),
+                _ => throw new InvalidDataException("A tier's LOD membership is true, false or a list of band indices.")
+            };
+        return result;
+
+        static int Band(JsonNode? band) =>
+            band is JsonValue value && value.TryGetValue<int>(out var index) && index is >= 0 and < QualityLevels.MaximumBands
+                ? index : throw new InvalidDataException($"An LOD band index is 0..{QualityLevels.MaximumBands - 1}.");
+    }
+
+    public static string SerializeMembership(IReadOnlyList<TierMembership> membership)
+    {
+        if (membership.Count != QualityLevels.TierCount)
+            throw new InvalidDataException($"A renderer's LOD membership lists {QualityLevels.TierCount} tiers.");
+        if (membership.All(tier => tier.All)) return "";
+        var array = new JsonArray();
+        foreach (var tier in membership)
+            array.Add(tier.All ? JsonValue.Create(true) : tier.Bands.Count == 0 ? JsonValue.Create(false)
+                : new JsonArray(tier.Bands.Distinct().Order().Select(band => (JsonNode)JsonValue.Create(band)).ToArray()));
+        return array.ToJsonString();
+    }
+
+    /// <summary>
+    /// The drawLevels entry index the compiler's LOD pass (DrawLevelsLowering) wrote into the renderer's parameter (a
+    /// number); null for an unlowered renderer or one drawn at every tier and distance.
+    /// </summary>
+    public static int? LoweredEntry(GraphNodeSnapshot renderer) =>
+        renderer.Parameters?.FirstOrDefault(parameter => parameter.Id == RendererParameterId)?.Value is
+            { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out var entry) && entry >= 0 ? entry : null;
+
+    /// <summary>The package form of a membership (drawLevels.entries[i], LbDrawLevels.h).</summary>
+    public static JsonArray PackageEntry(IReadOnlyList<TierMembership> membership)
+    {
+        var array = new JsonArray();
+        foreach (var tier in membership)
+            array.Add(tier.All ? JsonValue.Create(true) : tier.Bands.Count == 0 ? JsonValue.Create(false)
+                : new JsonArray(tier.Bands.Select(band => (JsonNode)JsonValue.Create(band)).ToArray()));
+        return array;
+    }
+}

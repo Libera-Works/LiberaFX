@@ -63,6 +63,8 @@ struct Target final {
     std::uint32_t group = 0; // Framebuffer: the scope's Sort Group index
     std::int32_t globalOrder = 0; // resolved from the Sort Group
     std::uint32_t order = 0;
+    // #146/#185 the entry of RenderDescription::levels this draw follows (levels::kLbNoLevels = draws everywhere).
+    std::int32_t levels = levels::kLbNoLevels;
 };
 
 struct Bounds final {

@@ -61,6 +61,7 @@ public static class ProjectDocumentReader
             ResourceIdentities = document.ResourceIdentities,
             TargetEngines = EngineTargets.Normalize(document.TargetEngines),
             SortGroups = DrawOrder.Normalize(document.SortGroups),
+            LodLevels = DrawLevels.Normalize(document.LodLevels),
             RenderView = RenderViews.Normalize(document.RenderView),
             AssetId = document.AssetId is { } assetId && assetId != Guid.Empty ? assetId : null
         };

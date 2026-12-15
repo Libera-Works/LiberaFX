@@ -220,7 +220,7 @@ public static class DrawOrderEdits
         return changed ? graph with { Nodes = nodes } : graph;
     }
 
-    private static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id)
+    internal static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id)
     {
         foreach (var node in graph.Nodes)
         {

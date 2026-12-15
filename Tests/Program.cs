@@ -1160,6 +1160,12 @@ internal static class Program
             LiberaFx.Tests.DrawOrderTests.Run();
             return;
         }
+        if (args is ["--quality-lod"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.QualityLodTests.Run();
+            return;
+        }
         if (args is ["--draw-order-fixtures", var drawOrderDirectory])
         {
             InitializeIsolatedUi();

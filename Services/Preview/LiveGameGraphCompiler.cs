@@ -62,6 +62,7 @@ public static class LiveGameGraphCompiler
             ResourceIdentities = source.Graph.ResourceIdentities,
             TargetEngines = source.Graph.TargetEngines,
             SortGroups = source.Graph.SortGroups,
+            LodLevels = source.Graph.LodLevels,
             RenderView = source.Graph.RenderView,
             AssetId = assetId
         };

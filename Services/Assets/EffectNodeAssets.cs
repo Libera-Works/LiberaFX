@@ -65,10 +65,13 @@ public static partial class EffectNodeAssets
         var parameters = EffectNodeSchema.WithLink(node.Parameters, link with
         {
             Revision = effect.Revision, AssetId = effect.Root.AssetId ?? link.AssetId
-        }).Where(item => item.Id != DrawOrder.ScopeGroupsParameterId).ToList();
+        }).Where(item => item.Id != DrawOrder.ScopeGroupsParameterId && item.Id != DrawLevels.ScopeParameterId).ToList();
         if (effect.Root.SortGroups is { Count: > 0 } groups)
             parameters.Add(new(DrawOrder.ScopeGroupsParameterId, "string",
                 JsonSerializer.SerializeToElement(JsonSerializer.Serialize(groups, SortGroupOptions))));
+        // #146/#185: the effect's LOD bands become the copy's scope settings, as its Sort Groups do.
+        if (DrawLevels.SerializeScope(effect.Root.LodLevels) is { Length: > 0 } lodLevels)
+            parameters.Add(new(DrawLevels.ScopeParameterId, "string", JsonSerializer.SerializeToElement(lodLevels)));
         return node with { ChildGraph = template, Parameters = parameters.AsReadOnly() };
     }
 

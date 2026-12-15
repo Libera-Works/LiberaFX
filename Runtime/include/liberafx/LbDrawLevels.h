@@ -2,9 +2,10 @@
 
 // #146/#185 quality and LOD of draws (docs/design/quality-lod.md §3, §4). A scope's render configuration may carry
 // "drawLevels": per quality tier (five slots) a list of LOD bands (increasing distances in metres: band i covers
-// [bands[i-1], bands[i]), band 0 starts at 0; beyond the last band is kLbBeyondBands), a hysteresis fraction, and per
-// draw node its membership per tier: every distance ("all"), some bands, or never. No drawLevels, or a draw that is
-// not listed, draws at every tier and distance.
+// [bands[i-1], bands[i]), band 0 starts at 0; beyond the last band is kLbBeyondBands), a hysteresis fraction, and a
+// list of membership entries: per tier every distance (true), some bands (a list of band indices) or never (false).
+// A draw names its entry with "levels" in its target payload (every renderer kind writes one, GPU bindings included).
+// No drawLevels, or a draw without "levels", draws at every tier and distance.
 //
 // Quality and LOD select drawing only: the simulation never asks, so results within one level stay bit-identical.
 // The band is decided per view (each camera draws with its own band); ViewBandTracker keeps the hysteresis state per
@@ -12,7 +13,8 @@
 //
 // JSON (written by the compiler, format version unchanged):
 //   "drawLevels": { "hysteresis": 0.1, "tiers": [[10, 30], [], [], [], []],
-//                   "draws": [ { "nodeId": "<guid>", "tiers": [true, [0], false, true, true] } ] }
+//                   "entries": [ [false, false, [0], true, true] ] }
+//   a renderer's "target": { ..., "levels": 0 }
 
 #include "liberafx/LbRuntimeResult.h"
 
@@ -31,12 +33,12 @@ namespace liberafx::json { class Value; }
 
 namespace liberafx::levels {
 
-using Id = std::array<std::uint8_t, 16>;
-
 inline constexpr std::uint32_t kLbQualityTierCount = 5;
 // A validation limit against corrupt data, not a design limit (bands are stored in a 64-bit mask per tier).
 inline constexpr std::size_t kLbMaxLodBands = 64;
-inline constexpr std::size_t kLbMaxLevelDraws = 4096;
+inline constexpr std::size_t kLbMaxLevelEntries = 4096;
+// A draw without an entry: draws at every tier and distance.
+inline constexpr std::int32_t kLbNoLevels = -1;
 inline constexpr double kLbMaxLodHysteresis = 0.5, kLbDefaultLodHysteresis = 0.1, kLbMaxLodDistance = 1e9;
 // The band of a distance beyond the last band (and of every distance when a tier has no bands).
 inline constexpr std::int32_t kLbBeyondBands = -1;
@@ -59,9 +61,7 @@ struct DrawLevels final {
     bool present = false; // false: everything draws everywhere
     double hysteresis = kLbDefaultLodHysteresis;
     std::array<std::vector<double>, kLbQualityTierCount> bands;
-    std::vector<std::pair<Id, Membership>> draws;
-
-    auto find(const Id& nodeId) const noexcept -> const Membership*;
+    std::vector<Membership> entries;
 };
 
 // Reads the "drawLevels" member (null = not present). InvalidBinary with a message on malformed or out-of-range data.
@@ -73,12 +73,14 @@ LIBERA_RUNTIME_CORE_API auto parse(const json::Value& value, DrawLevels& out, st
 LIBERA_RUNTIME_CORE_API auto bandFor(const double* bands, std::size_t count, double distance, std::int32_t previous,
     double hysteresis) noexcept -> std::int32_t;
 
-// Whether a draw draws at this tier and band (tier past 4 reads as 4).
-LIBERA_RUNTIME_CORE_API auto enabled(const DrawLevels& levels, const Id& nodeId, std::uint32_t tier,
+// Whether a draw with this entry (kLbNoLevels or out of range = none) draws at this tier and band (tier past 4 reads
+// as 4).
+LIBERA_RUNTIME_CORE_API auto enabled(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier,
     std::int32_t band) noexcept -> bool;
 
-// True when the draw is limited at this tier (not "all"): engines may skip per-view work for unlimited draws.
-LIBERA_RUNTIME_CORE_API auto limited(const DrawLevels& levels, const Id& nodeId, std::uint32_t tier) noexcept -> bool;
+// True when the draw is limited at this tier (not every distance): only those need a band per view. A draw never
+// drawn at the tier is limited too (enabled is false at every band).
+LIBERA_RUNTIME_CORE_API auto limited(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier) noexcept -> bool;
 
 // The per-view hysteresis state of one owner (component / node). Keys are engine-chosen: an instance key (scope
 // instance) and a view key (camera / scene view). Not thread safe: one tracker per thread that asks.
