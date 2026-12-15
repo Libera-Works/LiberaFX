@@ -58,8 +58,8 @@ func run() -> void:
 		return
 	var lowest := 1e9
 	var most := 0
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 2500:
+	# 2500 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 150:
 		await process_frame
 		var particles: PackedFloat64Array = player.call("_test_read_cpu_particles", system)
 		most = maxi(most, particles.size() / 10)

@@ -147,12 +147,9 @@ func run() -> void:
 	quit(0)
 
 
-# At least `frames` frames and `seconds` seconds.
+# At least `frames` frames and `seconds` seconds of 1/60 s frames (the runner's --fixed-fps 60).
 func wait(frames: int, seconds: float) -> void:
-	var start := Time.get_ticks_msec()
-	for i in frames:
-		await process_frame
-	while (Time.get_ticks_msec() - start) / 1000.0 < seconds:
+	for i in maxi(frames, ceili(seconds * 60.0)):
 		await process_frame
 
 

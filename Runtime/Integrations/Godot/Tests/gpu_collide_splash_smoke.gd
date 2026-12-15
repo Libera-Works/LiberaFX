@@ -6,7 +6,8 @@ extends SceneTree
 # Emit Events; the CPU "Splash" spawns at them through the readback.
 # Checks, every frame for 150 frames: the "Drop hits" snapshot equals the Core reference (publishParticles, Emit Event
 # kind) over the very Events copies it read (the header exactly, the written points within 1e-5); every hit lies in the
-# square just above the ground (0 <= y <= 0.15, the drop as it was at the start of its landing step); hits happen;
+# square just above the ground (0 <= y <= 0.15, the drop as it was at the start of its landing step: 7.7 m/s x 1/60 s;
+# the runner's --fixed-fps 60 keeps every step 1/60 s under load); hits happen;
 # Drop hits is read back and Splash spawns.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy gpu-collide-splash.lfxp and
 # gpu-collide-splash.nodes.txt next to this script. Needs a real RenderingDevice (not headless) and test hooks.
@@ -47,8 +48,10 @@ func run() -> void:
 	var highest := 0.0
 	var item: Dictionary = {}
 	var splashes := 0
+	var slowest := 0.0
 	for frame in 150:
 		await process_frame
+		slowest = maxf(slowest, root.get_process_delta_time())
 		var sets: Dictionary = player.call("_test_read_gpu_point_sets", 0)
 		if not check(sets.get("result", -1) == 0, "GPU Point Set readback: " + str(sets.get("error", ""))):
 			return
@@ -67,7 +70,7 @@ func run() -> void:
 			highest = maxf(highest, at.y)
 		hits += region.decode_u32(0)
 		splashes = maxi(splashes, (player.call("_test_read_cpu_particles", splash) as PackedFloat64Array).size() / 10)
-	print("OBS: hits ", hits, ", highest ", highest, ", Splash particles ", splashes, ", read_back ", item["read_back"],
+	print("OBS: hits ", hits, ", highest ", highest, ", slowest frame ", slowest, ", Splash particles ", splashes, ", read_back ", item["read_back"],
 		", handed over ", item["handed_over"])
 	if not check(hits > 0, "Drops hit the ground and fire Emit Event"):
 		return

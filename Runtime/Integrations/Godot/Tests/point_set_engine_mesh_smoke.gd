@@ -107,8 +107,8 @@ func run() -> void:
 	var gpu: Variant = spawn("res://gpu-engine-mesh.lfxp", true)
 	if gpu == null:
 		return
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 500:
+	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 30:
 		await process_frame
 	var read: Dictionary = gpu.call("_test_read_gpu_particles", 0)
 	if not check(read.get("result", -1) == 0, "GPU particle readback: " + str(read.get("error", ""))):

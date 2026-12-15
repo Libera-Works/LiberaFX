@@ -71,8 +71,8 @@ func run() -> void:
 		return
 	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 500:
+	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 30:
 		await process_frame
 	var read: Dictionary = player.call("_test_read_gpu_particles", 0)
 	if not check(read.get("result", -1) == 0, "GPU particle readback: " + str(read.get("error", ""))):
@@ -138,8 +138,8 @@ func bone_groups() -> bool:
 		return false
 	if not check(player.play_package(bytes) == 0, "Play bone groups: " + player.get_gpu_error()):
 		return false
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 500:
+	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 30:
 		await process_frame
 	var read: Dictionary = player.call("_test_read_gpu_particles", 0)
 	if not check(read.get("result", -1) == 0, "Bone group GPU readback: " + str(read.get("error", ""))):

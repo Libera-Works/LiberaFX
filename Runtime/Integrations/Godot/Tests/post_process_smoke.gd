@@ -53,8 +53,8 @@ func run() -> void:
 	holder.add_child(player)
 	if not check(player.play_package(bytes) == 0, "Play"):
 		return
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 800:
+	# 800 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 48:
 		await process_frame
 	if not check(has_effect(camera), "LiberaPostProcessEffect added to the camera's compositor"):
 		return

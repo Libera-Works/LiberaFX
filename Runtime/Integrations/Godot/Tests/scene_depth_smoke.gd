@@ -53,8 +53,8 @@ func run() -> void:
 		return
 	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 1500:
+	# 1500 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 90:
 		await process_frame
 	if capture:
 		print("OBS: captured depth ", player.call("_test_scene_depth_info"))

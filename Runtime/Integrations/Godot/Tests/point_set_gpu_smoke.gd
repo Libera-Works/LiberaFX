@@ -72,8 +72,8 @@ func run_fixture(file: String, mode: Mode, soft := false) -> bool:
 	holder.add_child(player)
 	if not check(player.play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
 		return false
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < 500:
+	# 500 ms of 1/60 s frames (the runner's --fixed-fps 60).
+	for _frame in 30:
 		await process_frame
 	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
 	if not check(gpu.get("result", -1) == 0, "GPU particle readback: " + str(gpu.get("error", ""))):

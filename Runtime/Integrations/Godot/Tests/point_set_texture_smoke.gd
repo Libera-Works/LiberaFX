@@ -69,9 +69,9 @@ func read_gpu(player: Variant) -> Array:
 	return out
 
 
+# `milliseconds` of 1/60 s frames (the runner's --fixed-fps 60).
 func wait(milliseconds: int) -> void:
-	var start := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - start < milliseconds:
+	for _frame in ceili(milliseconds * 60 / 1000.0):
 		await process_frame
 
 

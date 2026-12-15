@@ -9,6 +9,10 @@
 # that binary; when it is missing there, it is built there (default <work>/testbin) before the engine lock is taken.
 # Exit code 0 when every run passed. Use the console Godot executable: its stdout is the log
 # (--log-file is unreliable). Smokes marked "window" open a real window; do not use the machine meanwhile.
+# Godot runs with --fixed-fps 60 (each frame is a 1/60 s step, so frame-time-dependent results do not change under
+# load); "realTime": true in a smoke's entry opts it out. Smokes wait in frames, not wall-clock time, for simulation.
+# Driver smokes (godot_editor_preview and the other "driver" entries) are started by the editor test binary, which
+# launches Godot itself: they always run in real time (the editor and its pipes need it) and never get --fixed-fps.
 param(
     [Parameter(Mandatory)][string] $GodotExe,
     [Parameter(Mandatory)][string] $BuildDir,
@@ -170,6 +174,9 @@ foreach ($smoke in $wanted) {
             [Environment]::SetEnvironmentVariable($property.Name, (Expand-Value $property.Value))
         }
         $arguments = @('--path', $script:root, '--rendering-method', $method)
+        # Every frame steps 1/60 s whatever the machine's load, as Unity's captureFramerate = 60; a smoke that
+        # needs the real frame time sets "realTime": true in smokes.json.
+        if (-not $entry.realTime) { $arguments += @('--fixed-fps', '60') }
         if (-not $entry.window) { $arguments = @('--headless') + $arguments }
         $arguments += @('--script', "res://$smoke.gd")
         $extra = @($entry.args | Where-Object { $_ } | ForEach-Object { Expand-Value $_ })
