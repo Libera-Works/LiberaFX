@@ -1,0 +1,4 @@
+# GPU DSL samples are raw string literals: their source spans end up in exported
+# fixtures (white-emitter.lfxgpu), so the line endings must not depend on checkout.
+Gpu/LiberaGpu.Core/GpuSamples.cs text eol=lf
+Gpu/LiberaGpu.Core/GpuConstraintSamples.cs text eol=lf
