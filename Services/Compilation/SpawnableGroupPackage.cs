@@ -57,6 +57,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #203: what the effect references, reads and publishes (dependency-graph.md §7; header flag 16 in the binary).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public IReadOnlyList<PackageDependency> Dependencies { get; init; } = [];
+    // #215: the Point Set library sources the CPU programs name by key (table kind 13): in the library block, a soft one
+    // by key only (its .lfxlib file holds the content).
+    [JsonIgnore]
+    public IReadOnlyList<PointSetLibraryPayload> PointSetLibraries { get; init; } = [];
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
@@ -162,6 +166,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
         // #97: Engine Textures fill the texture parameters they are wired into; Point Set meshes take this engine's asset.
         graph = EngineTextureWiring.Apply(graph);
+        // #215: library-reading External Points become the library's nodes (before their Engine Meshes are resolved).
+        graph = PointSets.PointSetLibrary.Lower(graph);
         if (resourceContext is not null) graph = PointSetMeshResolution.Apply(graph, resourceContext);
         // The World Field graph becomes a table every CPU particle world carries (world-layers.md W2);
         // the layers themselves are not part of the Effect runtime.
@@ -380,7 +386,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             CpuPrograms = rootBuild.CpuPrograms,
             DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root)
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
+            PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? []
         };
         return package;
     }

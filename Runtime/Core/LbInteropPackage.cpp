@@ -2,8 +2,10 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LbInteropPackage.h"
 #include "liberafx/LbSpawnablePackage.h"
+#include "LbPackageLibraries.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -32,6 +34,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     std::memcpy(full.targetEngine, package.targetEngine.data(), length);
     std::memcpy(full.assetId, package.assetId.data(), sizeof(full.assetId));
     full.dependencyCount = static_cast<std::uint32_t>(package.dependencies.size());
+    full.softLibraryCount = static_cast<std::uint32_t>(package.softLibraries.size());
+    full.missingLibraryCount = liberafx::package_libraries::missing(package);
     std::memcpy(info, &full, full.structSize);
     return LIBERA_OK;
 }
@@ -58,5 +62,41 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
     std::memcpy(full.name, item.name.data(), length);
     std::memcpy(dependency, &full, full.structSize);
     return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* info)
+{
+    if (!bytes || !info || info->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto container = liberafx::package_libraries::Container{};
+    if (!liberafx::package_libraries::readContainer(bytes, static_cast<std::size_t>(byteCount), container))
+        return LIBERA_INVALID_BINARY;
+    LiberaLibraryInfo full{};
+    full.structSize = std::min<std::uint32_t>(info->structSize, sizeof(LiberaLibraryInfo));
+    full.kind = container.kind;
+    std::memcpy(full.id, container.id.data(), sizeof(full.id));
+    std::memcpy(full.key, container.key.data(), sizeof(full.key));
+    full.revision = container.revision;
+    full.nameLength = static_cast<std::uint32_t>(container.name.size());
+    std::memcpy(full.name, container.name.data(), container.name.size());
+    std::memcpy(info, &full, full.structSize);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_library_register(const uint8_t* bytes, uint64_t byteCount, uint8_t* key)
+{
+    if (!bytes || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto registered = std::array<std::uint8_t, 16>{};
+    if (!liberafx::package_libraries::registerContainer(bytes, static_cast<std::size_t>(byteCount), registered))
+        return LIBERA_INVALID_BINARY;
+    if (key) std::memcpy(key, registered.data(), registered.size());
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_library_unregister(const uint8_t* key)
+{
+    if (!key) return LIBERA_INVALID_ARGUMENT;
+    auto value = std::array<std::uint8_t, 16>{};
+    std::memcpy(value.data(), key, value.size());
+    return liberafx::package_libraries::unregisterKey(value) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
 }
 #endif

@@ -252,124 +252,141 @@ public static partial class CpuParticleCompilation
             if (ownerRows.Length == 4) foreach (var row in ownerRows) GuidId(table_, row);
             foreach (var set in table.Sets)
             {
-                if (set.Frozen is { } frozen)
+                // #215: the set's source is written apart first; a library set's source goes into the package's library
+                // block (kind 13 + its 16-byte key here), so a library read by several sets or effects is stored once.
+                using var sourceStream = new MemoryStream();
+                using (var source_ = new BinaryWriter(sourceStream, Encoding.UTF8, true))
                 {
-                    // 8 Baked Points (#110): u32 length + a Point Set LFBK.
-                    table_.Write((byte)8);
-                    table_.Write(frozen.Length);
-                    table_.Write(frozen);
-                }
-                else if (set.Curve is { } curve)
-                {
-                    // 5 Procedural Spline: u8 type (0 Bezier, 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot.
-                    table_.Write((byte)5);
-                    table_.Write(curve.Type);
-                    table_.Write((byte)(curve.Closed ? 1 : 0));
-                    table_.Write(curve.KnotCount);
-                    foreach (var value in curve.Knots) table_.Write(value);
-                }
-                else if (set.CurveSlot is { } curveSlot)
-                {
-                    // 6 Engine Spline: u32 slot length, UTF-8 slot, u32 spline index, u32 most splines of the slot.
-                    table_.Write((byte)6);
-                    var slot = Encoding.UTF8.GetBytes(curveSlot);
-                    table_.Write(slot.Length);
-                    table_.Write(slot);
-                    table_.Write((uint)set.SlotIndex);
-                    table_.Write((uint)set.SlotCount);
-                }
-                else if (set.Shared is { } shared)
-                {
-                    // 12 Shared Points (#201): u8 names, each u32 length + UTF-8; u8 attributes, each u32 length +
-                    // UTF-8 + u8 user column (Core LbCpuParticlePointSets.cpp).
-                    if (shared.Columns.Any(item => item.Column >= PointAttributeColumns.MaximumColumns))
-                        throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
-                    table_.Write((byte)12);
-                    table_.Write((byte)shared.Names.Count);
-                    foreach (var item in shared.Names) WriteText(table_, item);
-                    table_.Write((byte)shared.Columns.Count);
-                    foreach (var (attribute, column) in shared.Columns)
+                    if (set.Frozen is { } frozen)
                     {
-                        WriteText(table_, attribute);
-                        table_.Write((byte)column);
+                        // 8 Baked Points (#110): u32 length + a Point Set LFBK.
+                        source_.Write((byte)8);
+                        source_.Write(frozen.Length);
+                        source_.Write(frozen);
                     }
-                }
-                else if (set.PointSlot is { } pointSlot)
-                {
-                    // 7 External Points: u32 slot length, UTF-8 slot.
-                    table_.Write((byte)7);
-                    var slot = Encoding.UTF8.GetBytes(pointSlot);
-                    table_.Write(slot.Length);
-                    table_.Write(slot);
-                }
-                else if (set.EngineMesh is { } mesh)
-                {
-                    table_.Write((byte)(set.Skinned ? 4 : 3));
-                    var identity = Encoding.UTF8.GetBytes(mesh);
-                    table_.Write(identity.Length);
-                    table_.Write(identity);
-                }
-                else if (set.TopologyRoute is { Gpu: true } gpuRoute)
-                {
-                    // 10 GPU Topology Points (#140): u32 points, u32 segments, u8 flags (1: CPU readers, read back).
-                    var system = Gpu.GpuPointSetSources.ParticleSourceById(scope, gpuRoute.System, set.Name);
-                    Gpu.GpuPointSetSources.RequireNoCpuRules(set);
-                    var slots = Gpu.GpuPointSetSources.TopologyPointCapacity(gpuRoute, (int)Gpu.GpuParticleEditorService.ReadState(system).Program.Capacity);
-                    var kept = Math.Min(slots, Gpu.GpuPointSetSources.MaximumPoints);
-                    table_.Write((byte)10);
-                    table_.Write((uint)kept);
-                    table_.Write((uint)kept);
-                    table_.Write((byte)(set.CpuRead ? 1 : 0));
-                }
-                else if (set.TopologyRoute is { } route)
-                {
-                    table_.Write((byte)2);
-                    if (route.System != Guid.Empty)
+                    else if (set.Curve is { } curve)
                     {
-                        if (!systems.Any(system => system.Id == route.System))
-                            throw new InvalidDataException($"Point Set '{set.Name}': topology '{set.Topology}' reads a particle system of another scope. Put Topology Points next to that system.");
-                        table_.Write((byte)0);
-                        GuidId(table_, route.System);
+                        // 5 Procedural Spline: u8 type (0 Bezier, 1 Catmull-Rom), u8 closed, u32 knots, 16 f32 a knot.
+                        source_.Write((byte)5);
+                        source_.Write(curve.Type);
+                        source_.Write((byte)(curve.Closed ? 1 : 0));
+                        source_.Write(curve.KnotCount);
+                        foreach (var value in curve.Knots) source_.Write(value);
                     }
-                    else
+                    else if (set.CurveSlot is { } curveSlot)
                     {
-                        table_.Write((byte)(route.Field >= 0 ? 1 : 2));
-                        table_.Write(route.Field >= 0 ? route.Field : route.PointSet);
+                        // 6 Engine Spline: u32 slot length, UTF-8 slot, u32 spline index, u32 most splines of the slot.
+                        source_.Write((byte)6);
+                        var slot = Encoding.UTF8.GetBytes(curveSlot);
+                        source_.Write(slot.Length);
+                        source_.Write(slot);
+                        source_.Write((uint)set.SlotIndex);
+                        source_.Write((uint)set.SlotCount);
                     }
-                    WriteTopologyRule(table_, route);
-                }
-                else if (set.ParticleSystem is { } name)
-                {
-                    // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags; #175 also
-                    // GPU Event Points: the program publishes them from its Events buffer), 11 #152 Event Points (u8 event
-                    // kinds, the system's id).
-                    var source = Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
-                    if (Gpu.GpuPointSetSources.IsGpuSystem(source))
+                    else if (set.Shared is { } shared)
                     {
-                        Gpu.GpuPointSetSources.RequireNoCpuRules(set);
-                        table_.Write((byte)9);
-                        table_.Write((uint)Gpu.GpuPointSetSources.ParticlePoints(source));
-                        table_.Write((byte)(set.CpuRead ? 1 : 0));
-                    }
-                    else
-                    {
-                        if (!systems.Any(system => system.Id == source.Id))
-                            throw new InvalidDataException($"Point Set '{set.Name}' reads the particles of '{name}', which is not a particle system of this effect.");
-                        if (set.Events != 0)
+                        // 12 Shared Points (#201): u8 names, each u32 length + UTF-8; u8 attributes, each u32 length +
+                        // UTF-8 + u8 user column (Core LbCpuParticlePointSets.cpp).
+                        if (shared.Columns.Any(item => item.Column >= PointAttributeColumns.MaximumColumns))
+                            throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
+                        source_.Write((byte)12);
+                        source_.Write((byte)shared.Names.Count);
+                        foreach (var item in shared.Names) WriteText(source_, item);
+                        source_.Write((byte)shared.Columns.Count);
+                        foreach (var (attribute, column) in shared.Columns)
                         {
-                            table_.Write((byte)11);
-                            table_.Write(set.Events);
+                            WriteText(source_, attribute);
+                            source_.Write((byte)column);
                         }
-                        else table_.Write((byte)1);
-                        GuidId(table_, source.Id);
+                    }
+                    else if (set.PointSlot is { } pointSlot)
+                    {
+                        // 7 External Points: u32 slot length, UTF-8 slot.
+                        source_.Write((byte)7);
+                        var slot = Encoding.UTF8.GetBytes(pointSlot);
+                        source_.Write(slot.Length);
+                        source_.Write(slot);
+                    }
+                    else if (set.EngineMesh is { } mesh)
+                    {
+                        source_.Write((byte)(set.Skinned ? 4 : 3));
+                        var identity = Encoding.UTF8.GetBytes(mesh);
+                        source_.Write(identity.Length);
+                        source_.Write(identity);
+                    }
+                    else if (set.TopologyRoute is { Gpu: true } gpuRoute)
+                    {
+                        // 10 GPU Topology Points (#140): u32 points, u32 segments, u8 flags (1: CPU readers, read back).
+                        var system = Gpu.GpuPointSetSources.ParticleSourceById(scope, gpuRoute.System, set.Name);
+                        Gpu.GpuPointSetSources.RequireNoCpuRules(set);
+                        var slots = Gpu.GpuPointSetSources.TopologyPointCapacity(gpuRoute, (int)Gpu.GpuParticleEditorService.ReadState(system).Program.Capacity);
+                        var kept = Math.Min(slots, Gpu.GpuPointSetSources.MaximumPoints);
+                        source_.Write((byte)10);
+                        source_.Write((uint)kept);
+                        source_.Write((uint)kept);
+                        source_.Write((byte)(set.CpuRead ? 1 : 0));
+                    }
+                    else if (set.TopologyRoute is { } route)
+                    {
+                        source_.Write((byte)2);
+                        if (route.System != Guid.Empty)
+                        {
+                            if (!systems.Any(system => system.Id == route.System))
+                                throw new InvalidDataException($"Point Set '{set.Name}': topology '{set.Topology}' reads a particle system of another scope. Put Topology Points next to that system.");
+                            source_.Write((byte)0);
+                            GuidId(source_, route.System);
+                        }
+                        else
+                        {
+                            source_.Write((byte)(route.Field >= 0 ? 1 : 2));
+                            source_.Write(route.Field >= 0 ? route.Field : route.PointSet);
+                        }
+                        WriteTopologyRule(source_, route);
+                    }
+                    else if (set.ParticleSystem is { } name)
+                    {
+                        // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags; #175 also
+                        // GPU Event Points: the program publishes them from its Events buffer), 11 #152 Event Points (u8 event
+                        // kinds, the system's id).
+                        var source = Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
+                        if (Gpu.GpuPointSetSources.IsGpuSystem(source))
+                        {
+                            Gpu.GpuPointSetSources.RequireNoCpuRules(set);
+                            source_.Write((byte)9);
+                            source_.Write((uint)Gpu.GpuPointSetSources.ParticlePoints(source));
+                            source_.Write((byte)(set.CpuRead ? 1 : 0));
+                        }
+                        else
+                        {
+                            if (!systems.Any(system => system.Id == source.Id))
+                                throw new InvalidDataException($"Point Set '{set.Name}' reads the particles of '{name}', which is not a particle system of this effect.");
+                            if (set.Events != 0)
+                            {
+                                source_.Write((byte)11);
+                                source_.Write(set.Events);
+                            }
+                            else source_.Write((byte)1);
+                            GuidId(source_, source.Id);
+                        }
+                    }
+                    else
+                    {
+                        source_.Write((byte)0);
+                        source_.Write(set.ProceduralModel.Length);
+                        source_.Write(set.ProceduralModel);
                     }
                 }
-                else
+                if (set.Library is { } library)
                 {
-                    table_.Write((byte)0);
-                    table_.Write(set.ProceduralModel.Length);
-                    table_.Write(set.ProceduralModel);
+                    var payload = sourceStream.ToArray();
+                    if (payload[0] is not (0 or 3 or 5 or 8))
+                        throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library holds Procedural Models, Procedural Splines and Engine Meshes.");
+                    var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryPointSet, payload);
+                    table.LibraryPayloads.Add(new PointSetLibraryPayload(library.Id, library.Name, library.Revision, library.Soft, key, payload));
+                    table_.Write((byte)13);
+                    table_.Write(key);
                 }
+                else table_.Write(sourceStream.GetBuffer(), 0, (int)sourceStream.Length);
                 WorldFieldTable.WriteTags(table_, set.Tags);
                 // Point Set Weight: u8 1, attribute, lane, f32 low, f32 high (u8 0 when unweighted).
                 table_.Write((byte)(set.Weighting is null ? 0 : 1));

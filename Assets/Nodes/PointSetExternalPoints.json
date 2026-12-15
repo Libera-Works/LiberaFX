@@ -31,7 +31,8 @@
         "kind": "choices",
         "choices": [
           { "value": "slot", "name": "This effect's slot", "displayNameKey": "PointSet.ExternalSource.Slot" },
-          { "value": "shared", "name": "Shared name", "displayNameKey": "PointSet.ExternalSource.Shared" }
+          { "value": "shared", "name": "Shared name", "displayNameKey": "PointSet.ExternalSource.Shared" },
+          { "value": "library", "name": "Point Set library", "displayNameKey": "PointSet.ExternalSource.Library" }
         ]
       }
     },
@@ -49,6 +50,25 @@
       "type": "string",
       "defaultValue": ""
     },
+    { "id": "library", "name": "Library id", "displayNameKey": "PointSet.LibraryId", "type": "string", "defaultValue": "" },
+    { "id": "libraryName", "name": "Library", "displayNameKey": "PointSet.LibraryName", "type": "string", "defaultValue": "" },
+    { "id": "libraryOutput", "name": "Library Point Set", "displayNameKey": "PointSet.LibraryOutput", "type": "string", "defaultValue": "" },
+    {
+      "id": "libraryLoad",
+      "name": "Load",
+      "displayNameKey": "PointSet.LibraryLoad",
+      "type": "string",
+      "defaultValue": "hard",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "hard", "name": "Hard (with the effect)", "displayNameKey": "PointSet.LibraryLoad.Hard" },
+          { "value": "soft", "name": "Soft (the engine loads it)", "displayNameKey": "PointSet.LibraryLoad.Soft" }
+        ]
+      }
+    },
+    { "id": "libraryRevision", "name": "Library revision", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "libraryGraph", "name": "Library copy", "type": "string", "defaultValue": "", "hidden": true },
     {
       "id": "slot",
       "name": "Slot",

@@ -33,6 +33,10 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         if (!useEmbedded)
             result = Sprite.SpriteAnimationLibrary.Resolve(result,
                 Sprite.SpriteAnimationLibrary.Loader(_libraries.Select(library => library.LibraryDirectory)));
+        // #215: Point Set library readers too.
+        if (!useEmbedded)
+            result = PointSets.PointSetLibrary.Resolve(result,
+                PointSets.PointSetLibrary.Loader(_libraries.Select(library => library.LibraryDirectory)));
         GraphValidator.Validate(result);
         return result;
     }

@@ -17,7 +17,7 @@ using liberafx::interop_detail::toLiberaResult;
 using namespace liberafx::host;
 
 static_assert(sizeof(LiberaAssetOverrideInfo) == 40 && offsetof(LiberaAssetOverrideInfo, byteCount) == 24);
-static_assert(offsetof(LiberaPackageInfo, assetId) == 92 && sizeof(LiberaPackageInfo) == 112);
+static_assert(offsetof(LiberaPackageInfo, assetId) == 92 && sizeof(LiberaPackageInfo) == 120);
 static_assert(offsetof(LiberaLiveGameEngine, hasAsset) == 8 + 9 * sizeof(void*));
 static_assert(LIBERA_ENGINE_ASSET_MODEL == static_cast<int>(EngineAssetKind::Model) &&
     LIBERA_ENGINE_ASSET_TEXTURE == static_cast<int>(EngineAssetKind::Texture) &&

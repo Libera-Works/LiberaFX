@@ -11,12 +11,15 @@ public static partial class SpawnableGroupPackageBinary
     // #215/#227: header flag: the library block follows the dependency table, before the Fixed Seed.
     private const uint HeaderLibraries = 64;
     internal const byte LibrarySpriteAnimation = 1;
+    // #215: a Point Set table source (table kind 13 + key). Soft: flag byte 1, no payload (the .lfxlib file holds it).
+    internal const byte LibraryPointSet = 2;
+    private const byte LibrarySoft = 1;
     internal const int MaximumLibraryEntries = 4096;
     private const int MaximumLibraryPayloadBytes = 64 * 1024 * 1024;
     private static readonly byte[] SpriteAnimationKey = "\"spriteAnimation\""u8.ToArray();
     private static readonly byte[] ReferenceStart = "{\"$library\":\""u8.ToArray();
 
-    internal sealed record LibraryEntry(byte Kind, byte[] Key, byte[] Payload);
+    internal sealed record LibraryEntry(byte Kind, byte[] Key, byte[] Payload, bool Soft = false);
 
     /// <summary>The key of a library entry: the first 16 bytes of SHA-256(kind ‖ payload).</summary>
     internal static byte[] LibraryKey(byte kind, ReadOnlySpan<byte> payload)
@@ -84,7 +87,17 @@ public static partial class SpawnableGroupPackageBinary
             RootGpuPrograms = collector.Extract(package.RootGpuPrograms),
             Templates = Array.AsReadOnly(templates)
         };
-        entries = collector.Entries;
+        // #215: the Point Set library sources the CPU programs name by key.
+        var all = collector.Entries.ToList();
+        foreach (var points in package.PointSetLibraries)
+        {
+            if (!(points.Soft && points.Payload.Length == 0) && !LibraryKey(LibraryPointSet, points.Payload).AsSpan().SequenceEqual(points.Key))
+                throw new InvalidDataException($"Point Set library '{points.Name}': its key does not match its content.");
+            all.Add(new(LibraryPointSet, points.Key, points.Soft ? [] : points.Payload, points.Soft));
+        }
+        if (all.Count > MaximumLibraryEntries)
+            throw new InvalidDataException($"A package holds at most {MaximumLibraryEntries} library entries.");
+        entries = all;
         return result;
     }
 
@@ -94,7 +107,7 @@ public static partial class SpawnableGroupPackageBinary
         foreach (var entry in entries)
         {
             writer.Write(entry.Kind);
-            writer.Write((byte)0);
+            writer.Write(entry.Soft ? LibrarySoft : (byte)0);
             writer.Write((byte)0);
             writer.Write((byte)0);
             writer.Write(entry.Key);
@@ -110,13 +123,16 @@ public static partial class SpawnableGroupPackageBinary
         for (var index = 0u; index < count; index++)
         {
             var kind = reader.ReadByte();
-            if (kind != LibrarySpriteAnimation || reader.ReadByte() != 0 || reader.ReadByte() != 0 || reader.ReadByte() != 0)
+            var flags = reader.ReadByte();
+            if (kind is not (LibrarySpriteAnimation or LibraryPointSet) || flags > (kind == LibraryPointSet ? LibrarySoft : 0) ||
+                reader.ReadByte() != 0 || reader.ReadByte() != 0)
                 throw new InvalidDataException("Invalid package library entry.");
+            var soft = flags == LibrarySoft;
             var key = reader.ReadBytes(16);
             var payload = ReadBlob(reader);
-            if (key.Length != 16 || payload.Length == 0 || payload.Length > MaximumLibraryPayloadBytes ||
-                !LibraryKey(kind, payload).AsSpan().SequenceEqual(key) ||
-                !entries.TryAdd(Convert.ToHexString(key).ToLowerInvariant(), new(kind, key, payload)))
+            if (key.Length != 16 || (payload.Length == 0) != soft || payload.Length > MaximumLibraryPayloadBytes ||
+                (!soft && !LibraryKey(kind, payload).AsSpan().SequenceEqual(key)) ||
+                !entries.TryAdd(Convert.ToHexString(key).ToLowerInvariant(), new(kind, key, payload, soft)))
                 throw new InvalidDataException("Invalid package library entry.");
         }
         return entries;
@@ -137,8 +153,14 @@ public static partial class SpawnableGroupPackageBinary
             RootGpuPrograms = Expand(package.RootGpuPrograms),
             Templates = Array.AsReadOnly(templates)
         };
-        if (used.Count != entries.Count) throw new InvalidDataException("A package library entry is not used.");
-        return result;
+        if (used.Count != entries.Values.Count(entry => entry.Kind == LibrarySpriteAnimation))
+            throw new InvalidDataException("A package library entry is not used.");
+        // #215: Point Set sources stay keyed (the CPU programs name them); ids and names are in the dependency table.
+        return result with
+        {
+            PointSetLibraries = entries.Values.Where(entry => entry.Kind == LibraryPointSet)
+                .Select(entry => new PointSetLibraryPayload(Guid.Empty, "", 0, entry.Soft, entry.Key, entry.Payload)).ToArray()
+        };
     }
 
     internal static byte[] ExpandReferences(byte[] json, Dictionary<string, LibraryEntry> entries, HashSet<string> used)

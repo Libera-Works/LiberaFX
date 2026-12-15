@@ -1250,6 +1250,7 @@ internal static class Program
         if (args is ["--shared-libraries"])
         {
             SharedLibraryTests.Run();
+            PointSetLibraryTests.Run();
             return;
         }
         if (args is ["--dependency-graph"])

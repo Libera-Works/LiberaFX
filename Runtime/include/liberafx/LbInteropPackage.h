@@ -35,6 +35,11 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageInfo {
     uint8_t assetId[16];
     /* #203: entries in the package's dependency table (libera_package_read_dependency); 0 when it carries none. */
     uint32_t dependencyCount;
+    /* #215: the package's soft Point Set libraries, and how many of them are not registered (libera_library_register)
+       right now. An instance of a package with missing libraries does not start: its creation returns
+       LIBERA_NOT_READY, so the host loads the libraries first and creates the instance once missingLibraryCount is 0. */
+    uint32_t softLibraryCount;
+    uint32_t missingLibraryCount;
 } LiberaPackageInfo;
 
 /* #203 (docs/design/dependency-graph.md §7): one entry of a package's dependency table. structSize first, as above. */
@@ -75,6 +80,29 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
    pointers, a structSize smaller than the first field or an index past the table. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageDependency* dependency);
+
+/* #215 (docs/design/shared-libraries.md §5.3): a soft Point Set library file (.lfxlib). structSize first, as above. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryInfo {
+    uint32_t structSize;
+    uint8_t kind;      /* 2: Point Set */
+    uint8_t reserved[3];
+    uint8_t id[16];    /* the library asset id, big-endian GUID bytes (the dependency table's id) */
+    uint8_t key[16];   /* the content key the effects' packages name */
+    uint64_t revision;
+    uint32_t nameLength;
+    char name[1028];   /* UTF-8, NUL-terminated (at most 1024 bytes) */
+} LiberaLibraryInfo;
+
+/* Reads a library file's header. LIBERA_INVALID_BINARY when it is not a valid library file. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(
+    const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* info);
+/* Registers a library file's content with the process (counted: unregister once per register). key (16 bytes, may be
+   null) receives its content key. Instances whose packages name it can start from then on. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_register(
+    const uint8_t* bytes, uint64_t byteCount, uint8_t* key);
+/* Undoes one registration. Running instances keep the content they built from; new instances need it again.
+   LIBERA_INVALID_ARGUMENT when the key is not registered. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_unregister(const uint8_t* key);
 
 #ifdef __cplusplus
 }

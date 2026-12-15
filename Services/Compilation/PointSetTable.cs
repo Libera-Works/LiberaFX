@@ -42,6 +42,31 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public PointSetSortOrder? Sort { get; init; }
     // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
     public PointSetConstraint? Constraint { get; init; }
+    // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 13 +
+    // key in the table), or, soft, into the library's own .lfxlib file.
+    public PointSets.PointSetLibraryUse? Library { get; init; }
+}
+
+// #215: the table sources of library sets a compilation wrote (key = SpawnableGroupPackageBinary.LibraryKey(2, payload)).
+public sealed record PointSetLibraryPayload(Guid Id, string Name, long Revision, bool Soft, byte[] Key, byte[] Payload);
+
+public sealed class PointSetLibraryPayloads
+{
+    private readonly Dictionary<string, PointSetLibraryPayload> _entries = new(StringComparer.Ordinal);
+    public IReadOnlyList<PointSetLibraryPayload> Entries
+    {
+        get { lock (_entries) return _entries.Values.OrderBy(entry => Convert.ToHexString(entry.Key), StringComparer.Ordinal).ToArray(); }
+    }
+
+    public void Add(PointSetLibraryPayload entry)
+    {
+        lock (_entries)
+        {
+            var hex = Convert.ToHexString(entry.Key);
+            // The same content read hard and soft is stored in the package (hard wins).
+            if (!_entries.TryGetValue(hex, out var known) || (known.Soft && !entry.Soft)) _entries[hex] = entry;
+        }
+    }
 }
 
 // #201 (shared-point-sets.md §3): the registry entry an External Points card reads, the names it expands to, and the
@@ -71,6 +96,8 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     // #107 user attribute columns of the scope, in first-declared order: column k is runtime attribute
     // PointAttributeColumns.FirstColumn + k on every set; a set whose Point Attributes do not declare it reads zeros.
     public IReadOnlyList<PointAttributeColumns.Column> Columns { get; init; } = [];
+    // #215: library sources the compilation wrote as table kind 13 (filled while the CPU programs are written).
+    public PointSetLibraryPayloads LibraryPayloads { get; init; } = new();
 
     // The runtime attribute number of a user column, or throws with a readable message.
     public int ColumnAttribute(string name, string reader)
@@ -293,6 +320,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (derived.Count == 0 && constraints.Count == 0 && WorldFieldTable.DerivedCurves(root).Count == 0) return Empty;
             graph = new GraphSnapshot([], []);
         }
+        // #215: library-reading External Points become the library's nodes (marked with their library).
+        graph = PointSets.PointSetLibrary.Lower(graph);
+        var libraryUses = new Dictionary<string, PointSets.PointSetLibraryUse>(StringComparer.Ordinal);
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         var sets = new List<PointSetDefinition>();
         // Derived Fields from a topology read its lines through a hidden Topology Points set with their internal tag.
@@ -325,6 +355,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             }
             var (model, weighting) = Source(graph, output.Id)
                 ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
+            if (PointSets.PointSetLibrary.Use(model) is { } libraryUse) libraryUses[name] = libraryUse;
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
             // #101: sections are a mesh's sub-meshes (a Procedural Model is one section, #0).
@@ -440,6 +471,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var rule = PointAttributeCompilation.Compile(owner, columns);
             for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
         }
+        // #215: the sets read from a Point Set library (their source is stored once, in the library block).
+        if (libraryUses.Count != 0)
+            for (var index = 0; index < sets.Count; index++)
+                if (libraryUses.TryGetValue(sets[index].Name, out var use))
+                    sets[index] = sets[index] with { Library = use };
         // Curve Fields (#105) read a curve Point Set (an Engine Spline's extra splines too) through their internal tag.
         foreach (var (curveName, tag) in WorldFieldTable.DerivedCurves(root))
         {
@@ -516,6 +552,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         }
         return new SharedPointRead(entry.Id, entry.Name, SharedPointNames.Expand(entry), read);
     }
+
+    // A Point Set Output's Point Set name ("Mesh" when unset).
+    public static string OutputName(GraphNodeSnapshot node) => Text(node).Trim();
 
     private static string Text(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value

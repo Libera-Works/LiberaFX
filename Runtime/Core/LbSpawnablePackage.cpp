@@ -475,11 +475,15 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             for (auto& entry : entries)
             {
                 auto reserved = std::array<std::uint8_t, 3>{};
-                if (!reader.readU8(entry.kind) || entry.kind != kLbPackageLibrarySpriteAnimation ||
+                if (!reader.readU8(entry.kind) ||
+                    (entry.kind != kLbPackageLibrarySpriteAnimation && entry.kind != kLbPackageLibraryPointSet) ||
                     !reader.readU8(reserved[0]) || !reader.readU8(reserved[1]) || !reader.readU8(reserved[2]) ||
-                    reserved != std::array<std::uint8_t, 3>{} || !reader.readGuid(entry.key) ||
-                    !reader.readBlob(entry.payload, kLbPackageMaxLibraryPayloadBytes) || entry.payload.empty())
+                    reserved[1] != 0 || reserved[2] != 0 ||
+                    reserved[0] > (entry.kind == kLbPackageLibraryPointSet ? kLbPackageLibrarySoft : 0u) ||
+                    !reader.readGuid(entry.key) || !reader.readBlob(entry.payload, kLbPackageMaxLibraryPayloadBytes) ||
+                    entry.payload.empty() != (reserved[0] == kLbPackageLibrarySoft))
                     return Result::InvalidBinary;
+                entry.soft = reserved[0] == kLbPackageLibrarySoft;
             }
             if (!package_libraries::validEntries(entries) || !package_libraries::expand(entries, package))
                 return Result::InvalidBinary;

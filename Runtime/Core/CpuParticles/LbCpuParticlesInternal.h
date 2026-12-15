@@ -563,6 +563,9 @@ struct PointSetSource final {
     // #153: set when the built set is the same in every host (not animated, no Engine Texture): the source's table
     // bytes, the key prepared hosts share the set under (cpu_particle_point_sets_detail::findSharedSet).
     std::string sharedKey;
+    // #215: the library payload (package library block or a registered library file) this source was read from; kept
+    // so the content outlives an unregister while the world runs.
+    std::shared_ptr<const std::vector<std::uint8_t>> library;
     procedural_adapter::Definition definition;
     LiberaProceduralModelInstance* model = nullptr;
     std::uint64_t vertexRevision = 0, indexRevision = 0;

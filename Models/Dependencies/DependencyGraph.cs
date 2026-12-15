@@ -39,6 +39,7 @@ public static class DependencyKeys
     /// <summary>#215/#227: a library asset; <paramref name="kind"/> is "sprite" or "points".</summary>
     public static string Library(string kind, Guid id) => "library:" + kind + ":" + id.ToString("D");
     public const string SpriteLibrary = "sprite";
+    public const string PointsLibrary = "points";
     public static string ResourcePath(string path) => "resource-path:" + path;
     public static string Channel(DependencyChannelCategory category, string tag) =>
         "channel:" + category.ToString().ToLowerInvariant() + ":" + tag;

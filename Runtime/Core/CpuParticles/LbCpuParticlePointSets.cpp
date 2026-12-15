@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../LbPackageLibraries.h"
 #include "liberafx/LbBake.h"
 #include "liberafx/LbGpuPointSetSource.h"
 #include <algorithm>
@@ -220,41 +221,41 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             left -= 16;
         }
     }
-    for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 12) return Result::InvalidBinary;
-        const auto kind = *cursor;
-        ++cursor;
-        --left;
+    // One table entry: its source body from (cursor, left), its suffix (tags, weighting, rule, sort, constraint) from
+    // (suffix, suffixLeft). They are the same stream except for #215 library sources (kind 13), whose body is the payload
+    // the package's library block or a registered library file holds.
+    auto readEntry = [&](std::uint8_t kind, const std::uint8_t*& at, std::size_t& rest, const std::uint8_t*& suffix,
+                         std::size_t& suffixLeft) -> Result {
         if (kind == 9 || kind == 10) {
             // #140 GPU Particle Points (9): u32 points; GPU Topology Points (10): u32 points, u32 segments; then u8 flags
             // (1: CPU readers, read back). The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
             auto source = std::make_unique<PointSetSource>();
             source->gpuSource = kind == 9 ? 1 : 2;
-            if (!readU32(cursor, left, source->gpuPoints) || (kind == 10 && !readU32(cursor, left, source->gpuPrimitives)) ||
+            if (!readU32(at, rest, source->gpuPoints) || (kind == 10 && !readU32(at, rest, source->gpuPrimitives)) ||
                 source->gpuPoints == 0 || source->gpuPoints > gpu_point_set::kLbMaxPoints ||
                 source->gpuPrimitives > gpu_point_set::kLbMaxPrimitives || (kind == 10 && source->gpuPrimitives == 0) ||
-                left < 1 || *cursor > 1)
+                rest < 1 || *at > 1)
                 return Result::InvalidBinary;
-            source->gpuReadBack = *cursor == 1;
-            ++cursor;
-            --left;
+            source->gpuReadBack = *at == 1;
+            ++at;
+            --rest;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(cursor, left, *source) || source->weighted || source->rule || source->sorted || source->constrained)
+            if (!readSuffix(suffix, suffixLeft, *source) || source->weighted || source->rule || source->sorted || source->constrained)
                 return Result::InvalidBinary;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 8) {
             // #110 Baked Points: u32 length + a Point Set LFBK (bake.md §2.1), built once at load.
             auto length = std::uint32_t{};
-            if (!readU32(cursor, left, length) || length == 0 || length > left) return Result::InvalidBinary;
+            if (!readU32(at, rest, length) || length == 0 || length > rest) return Result::InvalidBinary;
             auto data = bake::Data{};
-            if (bake::read(cursor, length, data) != Result::Ok || data.header.kind != bake::Kind::PointSet)
+            if (bake::read(at, length, data) != Result::Ok || data.header.kind != bake::Kind::PointSet)
                 return Result::InvalidBinary;
-            cursor += length;
-            left -= length;
+            at += length;
+            rest -= length;
             auto source = std::make_unique<PointSetSource>();
             source->frozen = true;
             auto built = std::make_shared<point_set::PointSet>();
@@ -262,33 +263,33 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                     static_cast<std::uint32_t>(data.indices.size()), static_cast<std::uint8_t>(data.primitive), *built);
                 status != Result::Ok)
                 return status == Result::InsufficientWork ? status : Result::InvalidBinary;
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(built), textures()); status != Result::Ok) return status;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 5) {
             auto knots = std::uint32_t{};
-            if (left < 2 || cursor[0] > 1 || cursor[1] > 1) return Result::InvalidBinary;
-            const auto type = static_cast<point_set::CurveType>(cursor[0]);
-            const auto closed = cursor[1] == 1;
-            cursor += 2;
-            left -= 2;
-            if (!readU32(cursor, left, knots) || knots < 2 || knots > point_set::kLbMaxCurveKnots ||
-                left < std::size_t{knots} * sizeof(point_set::CurveKnot)) return Result::InvalidBinary;
+            if (rest < 2 || at[0] > 1 || at[1] > 1) return Result::InvalidBinary;
+            const auto type = static_cast<point_set::CurveType>(at[0]);
+            const auto closed = at[1] == 1;
+            at += 2;
+            rest -= 2;
+            if (!readU32(at, rest, knots) || knots < 2 || knots > point_set::kLbMaxCurveKnots ||
+                rest < std::size_t{knots} * sizeof(point_set::CurveKnot)) return Result::InvalidBinary;
             std::vector<point_set::CurveKnot> values(knots);
-            std::memcpy(values.data(), cursor, std::size_t{knots} * sizeof(point_set::CurveKnot));
-            cursor += std::size_t{knots} * sizeof(point_set::CurveKnot);
-            left -= std::size_t{knots} * sizeof(point_set::CurveKnot);
+            std::memcpy(values.data(), at, std::size_t{knots} * sizeof(point_set::CurveKnot));
+            at += std::size_t{knots} * sizeof(point_set::CurveKnot);
+            rest -= std::size_t{knots} * sizeof(point_set::CurveKnot);
             auto source = std::make_unique<PointSetSource>();
             auto curve = std::make_shared<point_set::PointSet>();
             if (const auto status = curve->configureCurve(values.data(), knots, type, closed); status != Result::Ok)
                 return status == Result::NonFinite ? Result::InvalidBinary : status;
             source->curve = true;
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(curve), textures()); status != Result::Ok) return status;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 12) {
             // #201 Shared Points (docs/design/shared-point-sets.md): u8 names (1..64), each a u32-length UTF-8 shared
@@ -297,18 +298,18 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
             source->external = 3;
-            if (left < 1 || *cursor == 0 || *cursor > shared_points::kLbMaxSharedReadNames) return Result::InvalidBinary;
-            const auto names = *cursor;
-            ++cursor;
-            --left;
+            if (rest < 1 || *at == 0 || *at > shared_points::kLbMaxSharedReadNames) return Result::InvalidBinary;
+            const auto names = *at;
+            ++at;
+            --rest;
             auto key = std::string{};
             auto readText = [&](std::string& out) {
                 auto length = std::uint32_t{};
-                if (!readU32(cursor, left, length) || length == 0 || length > shared_points::kLbMaxSharedNameBytes || length > left)
+                if (!readU32(at, rest, length) || length == 0 || length > shared_points::kLbMaxSharedNameBytes || length > rest)
                     return false;
-                out.assign(reinterpret_cast<const char*>(cursor), length);
-                cursor += length;
-                left -= length;
+                out.assign(reinterpret_cast<const char*>(at), length);
+                at += length;
+                rest -= length;
                 return true;
             };
             for (auto n = 0u; n < names; ++n) {
@@ -318,17 +319,17 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 key += '\x1e';
                 source->sharedNames.push_back(std::move(name));
             }
-            if (left < 1 || *cursor > point_set::kLbMaxUserColumns) return Result::InvalidBinary;
-            const auto attributes = *cursor;
-            ++cursor;
-            --left;
+            if (rest < 1 || *at > point_set::kLbMaxUserColumns) return Result::InvalidBinary;
+            const auto attributes = *at;
+            ++at;
+            --rest;
             key += '\x1d';
             for (auto a = 0u; a < attributes; ++a) {
                 auto name = std::string{};
-                if (!readText(name) || left < 1 || *cursor >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
-                const auto column = static_cast<std::uint32_t>(*cursor);
-                ++cursor;
-                --left;
+                if (!readText(name) || rest < 1 || *at >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
+                const auto column = static_cast<std::uint32_t>(*at);
+                ++at;
+                --rest;
                 for (const auto& [other, used] : source->sharedAttributes)
                     if (other == name || used == column) return Result::InvalidBinary;
                 key += name + '=' + std::to_string(column) + ';';
@@ -339,124 +340,158 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 6 || kind == 7) {
             // Engine Spline (6): u32-length UTF-8 slot, u32 spline index, u32 most splines of the slot.
             // External Points (7): the slot only. Empty until the host supplies them.
             auto length = std::uint32_t{};
-            if (!readU32(cursor, left, length) || length == 0 || length > 1024 || length > left) return Result::InvalidBinary;
+            if (!readU32(at, rest, length) || length == 0 || length > 1024 || length > rest) return Result::InvalidBinary;
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
             source->external = kind == 6 ? 1 : 2;
-            source->slot.assign(reinterpret_cast<const char*>(cursor), length);
-            cursor += length;
-            left -= length;
-            if (kind == 6 && (!readU32(cursor, left, source->slotIndex) || !readU32(cursor, left, source->slotCount) ||
+            source->slot.assign(reinterpret_cast<const char*>(at), length);
+            at += length;
+            rest -= length;
+            if (kind == 6 && (!readU32(at, rest, source->slotIndex) || !readU32(at, rest, source->slotCount) ||
                 source->slotCount == 0 || source->slotCount > 64 || source->slotIndex >= source->slotCount))
                 return Result::InvalidBinary;
             source->meshIdentity = kind == 6 ? pointSetCurveKey(source->slot, source->slotIndex) : pointSetPointsKey(source->slot);
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 3 || kind == 4) {
             // Engine Mesh (3) or Skeletal Mesh (4): a u32-length UTF-8 asset identity; empty until the host
             // supplies the mesh (and, for a skeletal mesh, its skin and each pose).
             auto length = std::uint32_t{};
-            if (!readU32(cursor, left, length) || length == 0 || length > 1024 || length > left) return Result::InvalidBinary;
+            if (!readU32(at, rest, length) || length == 0 || length > 1024 || length > rest) return Result::InvalidBinary;
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
             source->skinned = kind == 4;
-            source->meshIdentity.assign(reinterpret_cast<const char*>(cursor), length);
-            cursor += length;
-            left -= length;
+            source->meshIdentity.assign(reinterpret_cast<const char*>(at), length);
+            at += length;
+            rest -= length;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 2) {
             auto source = std::make_unique<PointSetSource>();
-            if (left < 1 || *cursor > 2) return Result::InvalidBinary;
-            source->topologyKind = *cursor;
-            ++cursor;
-            --left;
+            if (rest < 1 || *at > 2) return Result::InvalidBinary;
+            source->topologyKind = *at;
+            ++at;
+            --rest;
             if (source->topologyKind == 0) {
-                if (left < 16) return Result::InvalidBinary;
-                std::copy_n(cursor, 16, source->system.begin());
-                cursor += 16;
-                left -= 16;
-            } else if (!readU32(cursor, left, source->topologyIndex) ||
+                if (rest < 16) return Result::InvalidBinary;
+                std::copy_n(at, 16, source->system.begin());
+                at += 16;
+                rest -= 16;
+            } else if (!readU32(at, rest, source->topologyIndex) ||
                        (source->topologyKind == 2 && source->topologyIndex >= count)) return Result::InvalidBinary;
             auto desc = LiberaRibbonTopologyDesc{};
             auto programLength = std::uint32_t{};
-            if (!readTopology(cursor, left, desc) || !readU32(cursor, left, programLength) || programLength > left)
+            if (!readTopology(at, rest, desc) || !readU32(at, rest, programLength) || programLength > rest)
                 return Result::InvalidBinary;
             if (libera_ribbon_topology_create(&desc, &source->topology) != LIBERA_OK) return Result::InvalidBinary;
             source->topologyMax = desc.maxParticles;
             if (programLength != 0 &&
-                libera_ribbon_topology_set_program(source->topology, cursor, programLength) != LIBERA_OK) return Result::InvalidBinary;
+                libera_ribbon_topology_set_program(source->topology, at, programLength) != LIBERA_OK) return Result::InvalidBinary;
             if ((programLength != 0) != (desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)) return Result::InvalidBinary;
-            cursor += programLength;
-            left -= programLength;
+            at += programLength;
+            rest -= programLength;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, true); status != Result::Ok) return status;
             source->set = std::move(empty);
             hasTopologies = true;
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         if (kind == 1 || kind == 11) {
             // 11 #152 Event Points: u8 event kinds (kLbEvent* mask), then the system id like Particle Points.
             auto events = std::uint8_t{};
             if (kind == 11) {
-                if (left < 1 || *cursor == 0 || (*cursor & ~kLbEventKinds) != 0) return Result::InvalidBinary;
-                events = *cursor;
-                ++cursor;
-                --left;
+                if (rest < 1 || *at == 0 || (*at & ~kLbEventKinds) != 0) return Result::InvalidBinary;
+                events = *at;
+                ++at;
+                --rest;
             }
-            if (left < 16) return Result::InvalidBinary;
+            if (rest < 16) return Result::InvalidBinary;
             auto source = std::make_unique<PointSetSource>();
             source->particles = true;
             source->events = events;
-            std::copy_n(cursor, 16, source->system.begin());
-            cursor += 16;
-            left -= 16;
+            std::copy_n(at, 16, source->system.begin());
+            at += 16;
+            rest -= 16;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
             hasParticles = true;
-            if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
         sources.push_back(std::move(source));
-            continue;
+            return Result::Ok;
         }
         auto length = std::uint32_t{};
-        if (!readU32(cursor, left, length) || length == 0 || length > kMaxDefinitionBytes || length > left)
+        if (!readU32(at, rest, length) || length == 0 || length > kMaxDefinitionBytes || length > rest)
             return Result::InvalidBinary;
         auto source = std::make_unique<PointSetSource>();
-        const auto* entry = cursor;
-        source->bytes.assign(cursor, cursor + length);
-        cursor += length;
-        left -= length;
+        const auto* entry = at;
+        source->bytes.assign(at, at + length);
+        at += length;
+        rest -= length;
         auto status = procedural_adapter::decode(source->bytes.data(), source->bytes.size(), source->definition);
         if (status != LIBERA_OK || source->definition.kind != 0) return Result::InvalidBinary;
         status = libera_procedural_model_create(&source->definition.model, source->definition.modifiers.data(),
             static_cast<std::uint32_t>(source->definition.modifiers.size()), &source->model);
         if (status != LIBERA_OK) return static_cast<Result>(status);
-        if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+        const auto* bodyEnd = at;
+        const auto* suffixStart = suffix;
+        if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
+        // The body and the suffix are contiguous in the table; a library source's body is the library payload.
         if ((source->definition.model.flags & (LIBERA_PROCEDURAL_ANIMATED | LIBERA_PROCEDURAL_ANIMATED_BASE)) == 0 &&
-            !source->engineTextures)
-            source->sharedKey.assign(reinterpret_cast<const char*>(entry), static_cast<std::size_t>(cursor - entry));
+            !source->engineTextures) {
+            source->sharedKey.assign(reinterpret_cast<const char*>(entry), static_cast<std::size_t>(bodyEnd - entry));
+            source->sharedKey.append(reinterpret_cast<const char*>(suffixStart), static_cast<std::size_t>(suffix - suffixStart));
+        }
         sources.push_back(std::move(source));
+        return Result::Ok;
+        };
+    for (auto index = 0u; index < count; ++index) {
+        if (left < 1 || *cursor > 13) return Result::InvalidBinary;
+        const auto kind = *cursor;
+        ++cursor;
+        --left;
+        if (kind == 13) {
+            // #215 Point Set library: the 16-byte content key of a kind 0 / 3 / 5 / 8 source (shared-libraries.md §5.2).
+            if (left < 16) return Result::InvalidBinary;
+            auto key = std::array<std::uint8_t, 16>{};
+            std::copy_n(cursor, 16, key.begin());
+            cursor += 16;
+            left -= 16;
+            auto payload = package_libraries::find(key);
+            // A soft library the engine has not registered yet: the world does not start.
+            if (!payload) return Result::NotReady;
+            const auto* body = payload->data();
+            auto bodyLeft = payload->size();
+            if (bodyLeft < 2 || (*body != 0 && *body != 3 && *body != 5 && *body != 8)) return Result::InvalidBinary;
+            const auto bodyKind = *body;
+            ++body;
+            --bodyLeft;
+            if (const auto status = readEntry(bodyKind, body, bodyLeft, cursor, left); status != Result::Ok) return status;
+            if (bodyLeft != 0) return Result::InvalidBinary;
+            sources.back()->library = payload;
+            continue;
+        }
+        if (const auto status = readEntry(kind, cursor, left, cursor, left); status != Result::Ok) return status;
     }
     for (const auto& source : sources) hasConstrained = hasConstrained || source->constrained != nullptr;
     return left == 0 ? refresh(0) : Result::InvalidBinary;

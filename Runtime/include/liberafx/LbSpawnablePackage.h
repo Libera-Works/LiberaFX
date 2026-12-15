@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -115,6 +116,10 @@ inline constexpr std::uint32_t kLbPackageHeaderFixedSeed = 32u;
 // refer to a sprite timeline as {"$library":"<32 hex>"}, and loading expands every reference in place.
 inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
+// #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
+// the library's .lfxlib file (libera_library_register).
+inline constexpr std::uint8_t kLbPackageLibraryPointSet = 2u;
+inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;
 inline constexpr std::uint32_t kLbPackageMaxLibraries = 4096u;
 inline constexpr std::uint32_t kLbPackageMaxLibraryPayloadBytes = 64u * 1024u * 1024u;
 inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
@@ -168,6 +173,10 @@ struct SpawnablePackage final {
     std::vector<SpawnablePackageSignalRoute> signalRoutes;
     // #203: what the effect references, reads and publishes; empty when the package carries no table.
     std::vector<SpawnablePackageDependency> dependencies;
+    // #215: the package's Point Set library sources (held in the process library registry while the package lives)
+    // and the keys of its soft libraries, which the engine must register before an instance can start.
+    std::vector<std::shared_ptr<const std::vector<std::uint8_t>>> pointSetLibraries;
+    std::vector<std::array<std::uint8_t, 16>> softLibraries;
 };
 
 // Loads an LFXP package without engine or JSON dependencies. The output changes
