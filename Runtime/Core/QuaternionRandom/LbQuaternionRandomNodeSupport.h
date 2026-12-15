@@ -89,6 +89,8 @@ inline auto randomInputs(CustomNodeInvocation& call, unsigned nodeSeedInput, std
         return false;
     }
     seed = static_cast<std::uint32_t>(a);
+    // #213: in an instance's Effect Graph or Emission the instance seed mixes in, as for a system Seed.
+    if (call.instanceSeed != nullptr) seed = math::instanceSystemSeed(seed, *call.instanceSeed);
     sampleIndex = static_cast<std::uint32_t>(b);
     streamBase = math::nodeSeedStream(static_cast<std::uint32_t>(c));
     return true;

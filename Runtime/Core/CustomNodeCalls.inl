@@ -94,6 +94,7 @@ auto Instance::callCustom(std::uint32_t index, const std::uint32_t* operands, co
     invocation.realInstanceAge = realInstanceAge_;
     invocation.realFrameDelta = realFrameDelta_;
     invocation.quality = &quality_;
+    invocation.instanceSeed = hasInstanceSeed_ ? &instanceSeed_ : nullptr;
     invocation.pointSetCounts = pointSetCounts_;
     invocation.pointSetCountSize = pointSetCountSize_;
     invocation.pointSetEventTotals = pointSetEventTotals_;

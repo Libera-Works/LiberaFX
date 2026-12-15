@@ -635,12 +635,6 @@ internal static class Program
             LiberaFx.Tests.QuaternionRandomCompilationTests.Run();
             return;
         }
-        if (args is ["--quaternion-random-fixtures", var quaternionDirectory])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.QuaternionRandomCompilationTests.WriteNativeFixtures(quaternionDirectory);
-            return;
-        }
         if (args is ["--effect-binary"])
         {
             InitializeIsolatedUi();

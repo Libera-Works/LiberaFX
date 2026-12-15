@@ -118,19 +118,6 @@ public static class QuaternionRandomCompilationTests
     // These are not unified EffectBinary files and do not exercise the standalone converter.
     // Caller supplies a NEW isolated temporary directory. Pass the two .lfxp paths to
     // QuaternionRandomTests in this order; that test reads raw bytecode using Program::load.
-    public static void WriteNativeFixtures(string directory)
-    {
-        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
-        {
-            throw new ArgumentException("Supply an absolute, new temporary directory.", nameof(directory));
-        }
-        Directory.CreateDirectory(directory);
-        File.WriteAllBytes(Path.Combine(directory, "quaternion.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(VfxProgram.Compile(RotationGraph()).ToPackageBinary(), [])));
-        File.WriteAllBytes(Path.Combine(directory, "random.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(new SpawnableGroupPackage(VfxProgram.Compile(RandomGraph()).ToPackageBinary(), [])));
-    }
-
     private static GraphSnapshot RotationGraph()
     {
         var euler = Node("QuaternionFromEuler", Vector("euler", 20, -35, 70));

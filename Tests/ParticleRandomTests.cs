@@ -19,6 +19,7 @@ public static class ParticleRandomTests
         EffectGraphSampleIndex();
         NativePerParticle();
         NodeSeed();
+        EffectGraphInstanceSeed();
         Console.WriteLine("Particle Random: unconnected Seed and Sample Index give per-particle, per-node values.");
     }
 
@@ -157,9 +158,49 @@ public static class ParticleRandomTests
         }
     }
 
+    // #213: an Effect Graph Random node mixes the instance seed into its Seed, as particle systems do: its value (read
+    // through an Output Property) differs for another game seed, repeats for the same seed, follows the effect's Fixed
+    // Seed whatever the game's, and is the shared rule's word(Seed, instance seed, "INST") draw.
+    private static void EffectGraphInstanceSeed()
+    {
+        var random = Node("RandomFloat", Parameter("sampleIndex", 5));
+        var output = Node("OutputProperty", new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("Out")));
+        var graph = new GraphSnapshot([random, output], [new(random.Id, output.Id, "value", "value")]);
+        double Read(GraphSnapshot played, uint? seed)
+        {
+            var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(played));
+            Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            try
+            {
+                if (seed is { } value) Check(Export<SetSeed>("libera_spawnable_host_set_seed")(host, value));
+                Check(Export<Advance>("libera_spawnable_host_advance")(host, 1.0 / 60, 1.0 / 60));
+                var found = double.NaN;
+                while (true)
+                {
+                    Check(Export<PopGame>("libera_spawnable_host_next_game_io_event")(host, out var item, out var has));
+                    if (has == 0) break;
+                    found = item.Value;
+                }
+                Require(!double.IsNaN(found), "The Output Property reports the Random value.");
+                return found;
+            }
+            finally { Export<Release>("libera_spawnable_host_release")(host); }
+        }
+        double Expected(uint instanceSeed) => GpuRandom.Unit(GpuRandom.InstanceSystemSeed(0, instanceSeed), 5);
+        var zero = Read(graph, null);
+        var five = Read(graph, 5);
+        var again = Read(graph, 5);
+        var fixedSeed = Read(graph with { FixedSeed = 9 }, 5);
+        Require(Math.Abs(zero - Expected(0)) < 1e-6 && Math.Abs(five - Expected(5)) < 1e-6 && Math.Abs(fixedSeed - Expected(9)) < 1e-6,
+            $"Effect Graph Random {zero}, {five}, {fixedSeed} are the shared rule's {Expected(0)}, {Expected(5)}, {Expected(9)}.");
+        Require(zero != five && five == again, "Another instance seed draws another value; the same seed repeats.");
+    }
+
     private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId) => Positions(graph, systemId, out _);
 
-    private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId, out List<ulong> ids)
+    private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId, out List<ulong> ids, uint? seed = null)
     {
         ids = [];
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
@@ -171,6 +212,7 @@ public static class ParticleRandomTests
         var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        if (seed is { } value) Check(Export<SetSeed>("libera_spawnable_host_set_seed")(host, value));
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
@@ -218,6 +260,10 @@ public static class ParticleRandomTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSeed(ulong host, uint seed);
+    [StructLayout(LayoutKind.Explicit, Size = 160)]
+    private struct GameEvent { [FieldOffset(32)] public double Value; }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int PopGame(ulong host, out GameEvent item, out uint has);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
 }

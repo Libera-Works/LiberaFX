@@ -980,7 +980,7 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   GPU `random(seed, sampleIndex, stream)` equals a CPU Random Float with that
   Seed and Sample Index (and Node Seed = stream / 65536). Every instance mixes its
   instance seed into the system Seed on CPU and GPU (instances vary; same seed =
-  same result). Spawn per Unit Distance and Camera Offset: use the CPU modules
+  same result; Effect Graph and Emission Random nodes mix it too). Spawn per Unit Distance and Camera Offset: use the CPU modules
   in Emission and in the Render Graph (sample GpuStandardModules).
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the
   workspace for the user.

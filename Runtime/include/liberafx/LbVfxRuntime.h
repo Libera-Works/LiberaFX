@@ -121,6 +121,9 @@ struct CustomNodeInvocation final {
     // #152: the events each Point Set has held so far (one a set; 0 for a set that is not Event Points).
     const double* pointSetEventTotals = nullptr;
     std::uint32_t pointSetEventTotalSize = 0;
+    // #213: the owning effect instance's seed when the VM is an instance's Effect Graph or Emission (null elsewhere,
+    // e.g. particle stages, whose Seeds already carry it). Random nodes mix it into their Seed.
+    const std::uint32_t* instanceSeed = nullptr;
 };
 
 struct CustomNodeBinding final {
@@ -369,6 +372,9 @@ public:
     double realFrameDelta() const noexcept { return realFrameDelta_; }
     Result clearTimeContext() noexcept;
     Result setHostQuality(const HostQualitySnapshot& snapshot) noexcept;
+    // #213: the effect instance's seed for this VM's Random nodes (docs/design/shared-random.md, "Instance seeds");
+    // set by the spawnable host for the root and spawned instances. Kept across initialize.
+    void setInstanceSeed(std::uint32_t seed) noexcept { instanceSeed_ = seed; hasInstanceSeed_ = true; }
     // #101 Point Set Count (Emission): the scope's Point Set pick counts, two a set (points, primitives); at most
     // kMaxPointSetCounts values (the rest are dropped). The particle world publishes them before each evaluation.
     // #153: the instance keeps the pointers, not a copy (every per-particle VM carried two fixed 512-byte arrays it
@@ -475,6 +481,8 @@ private:
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
     HostQualitySnapshot quality_{};
+    std::uint32_t instanceSeed_ = 0;
+    bool hasInstanceSeed_ = false;
     const std::uint32_t* pointSetCounts_ = nullptr;
     std::uint32_t pointSetCountSize_ = 0;
     const double* pointSetEventTotals_ = nullptr;

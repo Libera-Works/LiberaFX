@@ -10,8 +10,6 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
-#include <iterator>
 #include <limits>
 #include <vector>
 #ifdef _WIN32
@@ -309,41 +307,6 @@ void runRegistryTests()
     }
 }
 
-// Compiler-generated LFXP fixture from WriteNativeFixtures. This path does not
-// invoke the standalone converter and is not executable-converter integration coverage.
-void runCompiledFixture(const char* path, bool random)
-{
-    auto file = std::ifstream(path, std::ios::binary);
-    LIBERAFX_CHECK(file.good());
-    auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>{});
-    auto package = SpawnablePackage{};
-    LIBERAFX_CHECK(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
-    const auto& programBytes = package.parentBytecode;
-    auto program = Program{};
-    auto bindings = std::array<CustomNodeBinding, 2>{};
-    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), nullptr, 0, bindings.data(), bindings.size(), program) == Result::Ok);
-    auto wordCount = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
-    auto work = std::vector<std::max_align_t>(wordCount);
-    auto instance = Instance{};
-    LIBERAFX_CHECK(instance.initialize(program, reinterpret_cast<double*>(work.data()),
-        work.size() * sizeof(std::max_align_t) / sizeof(double)) == Result::Ok);
-    LIBERAFX_CHECK(instance.updateAsync(7, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
-    auto expected = math::LbVector{};
-    if (random)
-    {
-        auto x = math::randomUnit(12345, 7, 0), y = math::randomUnit(12345, 7, 1);
-        expected = {-2 * (1 - x) + 3 * x, -10 * (1 - y) + 10 * y, 0.25};
-    }
-    else
-    {
-        auto matrix = math::makeTransform({}, {20, -35, 70}, {1, 1, 1});
-        expected = {matrix[0] + 2 * matrix[1] - 3 * matrix[2],
-                    matrix[4] + 2 * matrix[5] - 3 * matrix[6],
-                    matrix[8] + 2 * matrix[9] - 3 * matrix[10]};
-    }
-    auto values = reinterpret_cast<const double*>(work.data());
-    checkVector({values[4], values[5], values[6]}, expected);
-}
 }
 
 int main(int argc, char** argv)
@@ -358,13 +321,5 @@ int main(int argc, char** argv)
     runQuaternionTests();
     runRandomTests();
     runRegistryTests();
-    if (argc == 3)
-    {
-        runCompiledFixture(argv[1], false);
-        runCompiledFixture(argv[2], true);
-    }
-    else
-    {
-        LIBERAFX_CHECK(argc == 1);
-    }
+    LIBERAFX_CHECK(argc == 1 && argv != nullptr);
 }

@@ -140,6 +140,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (result != Result::Ok) {
     return result;
   }
+  rootInstance->setInstanceSeed(rootInstanceSeed()); // #213: Effect Graph and Emission Random nodes
   result = rootInstance->setHostQuality(quality);
   if (result != Result::Ok) {
     return result;
@@ -186,6 +187,7 @@ auto SpawnableHost::Impl::evaluateParent(double at) -> Result {
   if (at == rootAge) {
     return Result::Ok;
   }
+  rootInstance->setInstanceSeed(rootInstanceSeed()); // #213
   auto result = rootInstance->setHostQuality(quality);
   if (result != Result::Ok) {
     return result;
@@ -535,6 +537,10 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       }
     }
     result = state.pool->setHostQuality(event.instanceId, quality);
+    if (result != Result::Ok) {
+      return result;
+    }
+    result = state.pool->setInstanceSeed(event.instanceId, spawnInstanceSeed(event.seed)); // #213
     if (result != Result::Ok) {
       return result;
     }

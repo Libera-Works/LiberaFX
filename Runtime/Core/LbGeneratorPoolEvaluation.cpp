@@ -526,6 +526,22 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
     return result;
 }
 
+auto GeneratorPool::setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed) noexcept -> Result
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto slot = impl_->find(id);
+    if (slot == nullptr)
+    {
+        return Result::InvalidHandle;
+    }
+    slot->instance->setInstanceSeed(seed);
+    return Result::Ok;
+}
+
 auto GeneratorPool::setHostQuality(GeneratorInstanceId id,
                                    const HostQualitySnapshot &snapshot) noexcept
     -> Result

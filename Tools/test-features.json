@@ -4464,7 +4464,6 @@
     {"kind": "dotnet", "name": "--point-set-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--post-process-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--procedural-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--quaternion-random-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--real-rhi-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--scene-depth-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--spawnable-adapter-fixtures", "reason": "fixture writer"},

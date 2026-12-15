@@ -1781,7 +1781,6 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--point-set-fixtures` | fixture writer |
 | dotnet | `--post-process-fixtures` | fixture writer |
 | dotnet | `--procedural-fixtures` | fixture writer |
-| dotnet | `--quaternion-random-fixtures` | fixture writer |
 | dotnet | `--real-rhi-fixtures` | fixture writer |
 | dotnet | `--scene-depth-fixtures` | fixture writer |
 | dotnet | `--spawnable-adapter-fixtures` | fixture writer |

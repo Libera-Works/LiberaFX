@@ -59,7 +59,12 @@ vary, two instances with the same instance seed are identical, and CPU = GPU for
   (`set_seed`, `get_seed`, `get_instance_seed`). Set it before play: particles already born keep their Seeds.
 - Fixed Seed: an effect-root setting (editor: Effect inspector **Fixed Seed** card; MCP `libera_fixed_seed`), saved in
   the project and in the package (header flag 32, a u32 after the dependency table). Default off.
-- Random nodes outside particles (Effect Graph, Emission) keep their typed Seed: they do not read the instance seed.
+- Random nodes in an instance's own VM (Effect Graph, Spawnable Group, Emission) mix the instance seed into their Seed
+  with the same rule: `seed' = word(seed, instanceSeed, "INST")`. Core gives the VM the seed
+  (`Instance::setInstanceSeed`, `CustomNodeInvocation::instanceSeed`) for the root and for each spawned instance; VMs
+  without one (particle stages, whose particle Seed already carries it, Render Graphs, Custom Topology, Point
+  Attributes, standalone instances) leave the Seed as typed. Checked by .NET `--quaternion-random` (Effect Graph Random
+  through an Output Property: seeds 0, 5 (repeats) and Fixed Seed 9 against the shared rule).
 
 ## Node Seed
 

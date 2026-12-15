@@ -84,7 +84,7 @@ Int32 からは明示的に **Int32→Float** を通してください。
 <a id="unconnected-seed"></a>
 **つながないとき**は 2 つのピンが自動で決まるので、Random ノードは置くだけで使えます。
 
-* **Seed**：CPU パーティクルの **Spawn**・**Update** ステージと、CPU レンダラーの **Render Graph** では、つながっていない Seed は **パーティクルのシード** になり、パーティクルごとに違う値が出ます。ノードには数値の代わりに **パーティクルのシード** と表示されます。それ以外の場所（Effect Graph、Emission、Spawnable Group、Custom Topology、Point Attributes）では入力した Seed を使います。
+* **Seed**：CPU パーティクルの **Spawn**・**Update** ステージと、CPU レンダラーの **Render Graph** では、つながっていない Seed は **パーティクルのシード** になり、パーティクルごとに違う値が出ます。ノードには数値の代わりに **パーティクルのシード** と表示されます。それ以外の場所（Effect Graph、Emission、Spawnable Group、Custom Topology、Point Attributes）では入力した Seed を使います。Effect Graph・Emission・Spawnable Group では、その Seed にエフェクトのインスタンスのシードを混ぜるので、置いたものや生成されたものごとに違う値になります（インスタンスシードが同じなら同じ値になり、エフェクトの **固定シード** を使うとすべて同じになります）。
 * **Sample Index**：Seed がつながっていないとき、**0** のままの Sample Index はノード自身の ID から作った番号になり、同じグラフの 2 つの Random ノードが同じ値になりません。ID はエフェクトと一緒に保存されるので、保存・読み込みのあとも、どのエンジンでも同じ値です。0 以外を入力したときはその番号を使います。
 
 **Seed をつないだ** Random ノードは、つないだとおりに動きます（自動で決まるものはありません）。2 つのノードでパーティクルごとに同じ値を使いたいとき（Spawn で決めたサイズを Update でも使うなど）は、両方に **同じ 0 以外の Sample Index** を入力します。すべてのパーティクルで 1 つの値にしたいときは、Seed に定数をつなぎます。
