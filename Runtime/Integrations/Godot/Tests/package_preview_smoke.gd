@@ -41,6 +41,20 @@ func run() -> void:
 		return
 	if not check(int(player.get("quality_tier")) == 0, "The program starts at the tier sent before it"):
 		return
+	# #146/#185 the editor's LOD distance: set while previewing, Auto with -1, the game's value back on close.
+	LiberaFxQuality.set_lod_distance(7.0)
+	var lod := JSON.stringify({"type": "preview_lod_distance", "distance": 35}).to_utf8_buffer()
+	if not check(preview.consume(control_frame(lod))["result"] == 0 and is_equal_approx(LiberaFxQuality.get_lod_distance(), 35.0),
+			"The editor's LOD distance applies"):
+		return
+	var bad_lod := JSON.stringify({"type": "preview_lod_distance", "distance": -5}).to_utf8_buffer()
+	if not check(preview.consume(control_frame(bad_lod))["result"] != 0, "A negative LOD distance other than -1 is refused"):
+		return
+	var auto_lod := JSON.stringify({"type": "preview_lod_distance", "distance": -1}).to_utf8_buffer()
+	if not check(preview.consume(control_frame(auto_lod))["result"] == 0 and is_equal_approx(LiberaFxQuality.get_lod_distance(), 7.0),
+			"Auto gives the game's LOD distance back"):
+		return
+	preview.consume(control_frame(lod))
 	if not check(player.get_node_or_null("LiberaFxRootScope") != null, "Preview rendered the root scene"):
 		return
 	var mismatched_delta := JSON.stringify({"type": "parameter_delta", "sequence": 3, "updates": []}).to_utf8_buffer()
@@ -101,6 +115,9 @@ func run() -> void:
 		return
 	if not check(int(player.get("quality_tier")) == own_tier, "Closing the preview gives the player its own tier back"):
 		return
+	if not check(is_equal_approx(LiberaFxQuality.get_lod_distance(), 7.0), "Closing the preview gives the game's LOD distance back"):
+		return
+	LiberaFxQuality.set_lod_distance(-1)
 	var wind_error := preview_copies_share_world_fields()
 	if not check(wind_error.is_empty(), "Preview copies write and read World Fields together: " + wind_error):
 		return

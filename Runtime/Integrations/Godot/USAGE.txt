@@ -27,6 +27,8 @@ libera_fx/lod/first_view_layer (default 13) and libera_fx/lod/view_layer_count
 each SubViewport's) keeps one of them in its cull mask; keep the range within
 layers 1-20 and out of your own layers. Cards under a Render Texture target
 draw into the slot while any camera's band draws them.
+LiberaFxQuality.set_lod_distance(m) fixes the LOD distance for every camera
+(-1 = Auto; the editor's live preview uses it).
 
 Sprites draw through materials (source SDK docs/design/sprite-materials.md).
 CPU and GPU sprites are MultiMesh instances of a 1 m unit QuadMesh drawn with

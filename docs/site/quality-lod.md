@@ -35,7 +35,7 @@ There is no fixed number of bands; 64 per tier is only a check against broken fi
 
 ## Preview a distance
 
-Next to the timeline's **Quality** selector, **LOD distance** previews the bands at a fixed camera distance in metres in the connected Unreal and Unity editors (Godot has no live preview). **Auto** uses each camera's own distance to the effect. The engine goes back to Auto when the editor disconnects.
+Next to the timeline's **Quality** selector, **LOD distance** previews the bands at a fixed camera distance in metres in every connected engine (Unreal, Unity and Godot). **Auto** uses each camera's own distance to the effect. The engine goes back to Auto when the editor disconnects.
 
 ## In the engines
 

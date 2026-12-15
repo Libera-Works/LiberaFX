@@ -1,4 +1,5 @@
 #include "LiberaFxGodotLodViews.h"
+#include "../Player/LiberaFxGodotQuality.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -143,7 +144,8 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
         const auto& slot = slots[static_cast<std::size_t>(index)];
         if (slot.camera == 0) continue;
         if (viewLayer != 0 && (slot.cullMask & viewLayer) == 0) continue; // that camera does not draw the draw's view
-        const auto distance = static_cast<double>(slot.position.distance_to(anchor)) / metres;
+        const auto preview = lodDistanceOverride(); // #146/#185 editor LOD preview, else the camera's own distance
+        const auto distance = preview >= 0 ? preview : static_cast<double>(slot.position.distance_to(anchor)) / metres;
         const auto band = tracker.band(instanceKey, slot.camera, bands, distance, levels.table->hysteresis, frame);
         if (levels::enabled(*levels.table, levels.entry, chosen, band)) mask |= 1u << (firstBit + index);
     }

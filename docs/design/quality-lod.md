@@ -243,7 +243,11 @@ screen tests pass; MCP `libera_quality_lod` / `libera_quality_settings` written.
 preview LOD distance override, docs EN/JA, operator skill, final Select-Tests runs.
 Coordinator review (2026-12-15): the Godot gaps closed: CPU ribbons, CPU/GPU decals and render-target layers follow
 LOD (`lod_renderers_smoke`), the reserved layer count is configurable (`libera_fx/lod/view_layer_count`); Settings ▸
-Quality and LOD edits tier slots and presets (771b1682).
+Quality and LOD edits tier slots and presets (771b1682). Preview LOD distance (9f69d108 and after): the timeline's LOD
+distance field sends `preview_lod_distance` (metres, −1 = Auto) before each program like the tier; Unreal
+(`LiberaLodViews::SetDistanceOverride`), Unity (`LiberaFxLodViews.DistanceOverride`) and Godot's package preview
+(`LiberaFxQuality.set_lod_distance`, restored on close; `package_preview_smoke`) use it instead of each camera's
+distance.
 
 ## 9. Not in this stage (follow-ups)
 

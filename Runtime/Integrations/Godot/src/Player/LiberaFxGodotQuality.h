@@ -15,6 +15,9 @@ class LiberaFxQuality final : public godot::Object {
 public:
     static void set_tier(int64_t tier);
     static int64_t get_tier();
+    // #146/#185 editor LOD preview: a fixed camera distance in metres for every camera (-1 = Auto, each camera's own).
+    static void set_lod_distance(double metres);
+    static double get_lod_distance();
 
 protected:
     static void _bind_methods();
@@ -22,6 +25,8 @@ protected:
 
 // The game's tier (-1 = not provided). Main thread.
 int qualityTier() noexcept;
+// The LOD preview distance in metres, -1 = Auto. Main thread.
+double lodDistanceOverride() noexcept;
 void registerQualityClass();
 
 } // namespace liberafx::godot_adapter

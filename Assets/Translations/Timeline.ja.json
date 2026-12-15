@@ -79,6 +79,6 @@
   "Timeline.AutoUnavailableHelp": "自動：エフェクトの長さを測れなかったので、0〜2 秒で再生します。範囲を入力すると、自分の範囲になります。",
   "Timeline.AutoMeasuringHelp": "自動：エフェクトの長さを測っています…",
   "Timeline.LodDistance": "LOD距離",
-  "Timeline.LodDistanceHelp": "接続中のエンジン（Unreal と Unity）で、品質とLODを固定のカメラ距離（メートル）でプレビューします。自動では、各カメラからエフェクトまでの実際の距離を使います。",
+  "Timeline.LodDistanceHelp": "接続中のエンジンで、品質とLODを固定のカメラ距離（メートル）でプレビューします。自動では、各カメラからエフェクトまでの実際の距離を使います。",
   "Timeline.LodAuto": "自動"
 }

@@ -79,6 +79,6 @@
   "Timeline.AutoUnavailableHelp": "Auto: the editor could not measure how long the effect plays, so it uses 0–2 s. Type a range to set your own.",
   "Timeline.AutoMeasuringHelp": "Auto: measuring how long the effect plays…",
   "Timeline.LodDistance": "LOD distance",
-  "Timeline.LodDistanceHelp": "Preview Quality and LOD at a fixed camera distance in metres in the connected engines (Unreal and Unity). Auto uses each camera's own distance to the effect.",
+  "Timeline.LodDistanceHelp": "Preview Quality and LOD at a fixed camera distance in metres in the connected engines. Auto uses each camera's own distance to the effect.",
   "Timeline.LodAuto": "Auto"
 }

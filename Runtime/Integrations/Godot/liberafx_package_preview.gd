@@ -23,6 +23,9 @@ var _seeking := false
 # #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier before the preview set it.
 var _quality_tier := -1
 var _saved_quality: Variant = null
+# #146/#185 editor LOD preview: the distance it set (-1: none) and the game's LiberaFxQuality LOD distance before it.
+var _lod_distance := -1.0
+var _saved_lod_distance: Variant = null
 # #179 preview motion: one owner matrix per instance (16 numbers, row-major, column vectors, effect space, metres).
 # Instance 0 is the reserved player; Random scatter adds copies of it (same package, same play frame) next to it.
 var _matrices: Array = [IDENTITY]
@@ -49,6 +52,11 @@ func close() -> void:
 		_player.set("quality_tier", int(_saved_quality))
 	_saved_quality = null
 	_quality_tier = -1
+	# The preview's LOD distance leaves with it too.
+	if _saved_lod_distance != null:
+		ClassDB.class_call_static("LiberaFxQuality", "set_lod_distance", float(_saved_lod_distance))
+	_saved_lod_distance = null
+	_lod_distance = -1.0
 	_player = null
 	_package = PackedByteArray()
 	_generation = -1
@@ -231,6 +239,18 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			_quality_tier = int(tier)
 			if _owns_player():
 				_apply_quality()
+			return {"result": 0, "resync": false}
+		if control is Dictionary and control.get("type") == "preview_lod_distance" and control.size() == 2:
+			# #146/#185 editor LOD preview: a fixed camera distance in metres for every camera, -1 = Auto.
+			var distance: Variant = control.get("distance")
+			if not (distance is float or distance is int) or is_nan(float(distance)) or is_inf(float(distance)) \
+					or (float(distance) < 0.0 and float(distance) != -1.0):
+				return _fail("Invalid preview LOD distance.")
+			_lod_distance = float(distance)
+			if _saved_lod_distance == null:
+				_saved_lod_distance = float(ClassDB.class_call_static("LiberaFxQuality", "get_lod_distance"))
+			ClassDB.class_call_static("LiberaFxQuality", "set_lod_distance",
+					_lod_distance if _lod_distance >= 0.0 else float(_saved_lod_distance))
 			return {"result": 0, "resync": false}
 		if control is Dictionary and control.get("type") == "preview_reset" and control.size() == 1:
 			_free_copies()

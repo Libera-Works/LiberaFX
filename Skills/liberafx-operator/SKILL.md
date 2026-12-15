@@ -960,7 +960,7 @@ and refreshes the graph context before the next shared message.
   `LodLevels`, Spawnable hidden `lodLevels`.
   Cards under a Render Texture target draw into the slot while any camera's
   band draws them (slots are not per camera). The timeline's LOD distance
-  field previews a fixed distance in connected Unreal/Unity editors (Auto =
+  field previews a fixed distance in every connected engine (Auto =
   each camera's own); Godot reserves visual layers per camera
   (`libera_fx/lod/first_view_layer`, `libera_fx/lod/view_layer_count`).
 - **Sort particles** (#168, docs `cpu-particles.md#sort-particles`): the CPU
