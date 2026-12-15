@@ -7,7 +7,13 @@
 LIBERARUNTIMEFORUNREAL_API liberafx::Result ReadLiberaQualitySnapshot(
     uint64 frameSerial, liberafx::HostQualitySnapshot& snapshot);
 
-// #109: the editor's tier preview (0 Low … 4 Cinematic) replaces Effects Quality for every effect; -1 clears it.
+// #146: the tier the game passes (0 Low … 4 Cinematic, -1 = not provided; console variable libera.QualityTier, Blueprint
+// ULiberaQualityLibrary). LIBERA FX does not read the engine's quality settings. Not provided: the platform profile's
+// defaultTier, else High (the snapshot is then Unprovided and graphs read High).
+LIBERARUNTIMEFORUNREAL_API void SetLiberaQualityTier(int32 tier);
+LIBERARUNTIMEFORUNREAL_API int32 GetLiberaQualityTier();
+
+// #109: the editor's tier preview (0 Low … 4 Cinematic) replaces the game's tier for every effect; -1 clears it.
 // The editor connection that set it clears it when it closes (#145).
 LIBERARUNTIMEFORUNREAL_API void SetLiberaQualityOverride(int32 tier);
 LIBERARUNTIMEFORUNREAL_API int32 GetLiberaQualityOverride();

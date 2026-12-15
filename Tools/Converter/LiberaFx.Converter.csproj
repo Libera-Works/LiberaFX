@@ -46,6 +46,7 @@
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
     <Compile Include="..\..\Models\Graph\SharedPointNames.cs" Link="Models\SharedPointNames.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
+    <Compile Include="..\..\Models\Graph\QualityLevels.cs" Link="Models\QualityLevels.cs" />
     <Compile Include="..\..\Models\Graph\RendererBounds.cs" Link="Models\RendererBounds.cs" />
     <Compile Include="..\..\Models\Graph\ParticleSort.cs" Link="Models\ParticleSort.cs" />
     <Compile Include="..\..\Models\Graph\DecalRenderer.cs" Link="Models\DecalRenderer.cs" />

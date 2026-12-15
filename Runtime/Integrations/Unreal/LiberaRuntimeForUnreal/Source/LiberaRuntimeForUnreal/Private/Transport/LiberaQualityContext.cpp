@@ -1,6 +1,6 @@
 #include "LiberaQualityContext.h"
 #include "LiberaFluidPool.h"
-#include "Scalability.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "liberafx/LbRuntimeProfile.h"
@@ -9,6 +9,22 @@
 namespace
 {
 int32 GQualityOverride = -1;
+int32 GQualityTier = -1;
+FAutoConsoleVariableRef CVarLiberaQualityTier(TEXT("libera.QualityTier"), GQualityTier,
+    TEXT("LIBERA FX quality tier passed by the game: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; -1 = not provided ")
+    TEXT("(platform profile defaultTier, else High). The engine's own quality settings are not read."));
+TOptional<liberafx::HostQualityTier> ProfileDefaultTier();
+}
+
+void SetLiberaQualityTier(int32 tier)
+{
+    check(IsInGameThread());
+    GQualityTier = tier >= 0 && tier <= 4 ? tier : -1;
+}
+
+int32 GetLiberaQualityTier()
+{
+    return GQualityTier >= 0 && GQualityTier <= 4 ? GQualityTier : -1;
 }
 
 void SetLiberaQualityOverride(int32 tier)
@@ -26,23 +42,22 @@ liberafx::Result ReadLiberaQualitySnapshot(uint64 frameSerial, liberafx::HostQua
 {
     snapshot = {};
     if (!IsInGameThread()) return liberafx::Result::Busy;
-    snapshot.source = liberafx::HostQualitySource::EngineEffects;
+    snapshot.source = liberafx::HostQualitySource::HostPolicy;
     snapshot.frameSerial = frameSerial;
-    if (GQualityOverride >= 0)
+    const auto tier = GQualityOverride >= 0 ? GQualityOverride : GetLiberaQualityTier();
+    if (tier >= 0)
     {
-        snapshot.source = liberafx::HostQualitySource::HostPolicy;
         snapshot.availability = liberafx::HostQualityAvailability::Known;
-        snapshot.tier = static_cast<liberafx::HostQualityTier>(GQualityOverride);
+        snapshot.tier = static_cast<liberafx::HostQualityTier>(tier);
         return liberafx::Result::Ok;
     }
-    auto quality = Scalability::GetQualityLevels().EffectsQuality;
-    if (quality < 0 || quality > 4)
+    // Not provided by the game: the profile's default tier, else Unprovided (graphs read High).
+    if (const auto fallback = ProfileDefaultTier())
     {
-        snapshot.availability = liberafx::HostQualityAvailability::Unknown;
-        return liberafx::Result::InvalidValueType;
+        snapshot.source = liberafx::HostQualitySource::PlatformPolicy;
+        snapshot.availability = liberafx::HostQualityAvailability::Known;
+        snapshot.tier = *fallback;
     }
-    snapshot.availability = liberafx::HostQualityAvailability::Known;
-    snapshot.tier = static_cast<liberafx::HostQualityTier>(quality);
     return liberafx::Result::Ok;
 }
 
@@ -61,6 +76,16 @@ void EnsureProfile()
     FString Error;
     if (!SetLiberaRuntimeProfileText(Text, Error))
         UE_LOG(LogTemp, Error, TEXT("LIBERA FX profile %s: %s"), *Path, *Error);
+}
+}
+
+namespace
+{
+TOptional<liberafx::HostQualityTier> ProfileDefaultTier()
+{
+    EnsureProfile();
+    if (!GProfile || !GProfile->defaultTier) return {};
+    return *GProfile->defaultTier;
 }
 }
 

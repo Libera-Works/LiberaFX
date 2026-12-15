@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -145,9 +144,11 @@ namespace LiberaFx.Unity.Editor
             return value.X;
         }
 
-        // A component with every project quality level mapped to Low.
+        // A component beside the preview while the game's LIBERA FX tier is Low (#146).
         private static double NormalComponentQuality(byte[] bytes, QualityIds ids)
         {
+            var previousTier = LiberaFxQuality.Tier;
+            LiberaFxQuality.Tier = (int)HostQualityTier.Low;
             var owner = new GameObject("LIBERA FX normal component beside the preview");
             owner.SetActive(false);
             var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
@@ -156,8 +157,6 @@ namespace LiberaFx.Unity.Editor
             {
                 package.SetPackageBytes(bytes);
                 var component = owner.AddComponent<LiberaFxSpawnableComponent>();
-                typeof(LiberaFxSpawnableComponent).GetField("qualityTierMapping", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .SetValue(component, Enumerable.Repeat(HostQualityTier.Low, Math.Max(1, QualitySettings.names.Length)).ToArray());
                 Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok, component.LastError);
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, component.LastError);
@@ -168,6 +167,7 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(owner);
                 Object.DestroyImmediate(package);
                 Object.DestroyImmediate(bindings);
+                LiberaFxQuality.Tier = previousTier;
             }
         }
 

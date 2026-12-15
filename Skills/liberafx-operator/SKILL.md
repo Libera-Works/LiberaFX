@@ -1080,8 +1080,10 @@ reducing runtime work; a Spawnable Group changes runtime identity/lifetime.
   authorization.
 - When a value may drop on weaker hardware, prefer **Scalability**
   (`Scalability`, group Logic; parameters `low` `medium` `high` `ultra`
-  `cinematic`) over lowering it for everyone: the value follows the game's
-  quality tier live (High until the game provides one). **Quality Tier**
+  `cinematic`) over lowering it for everyone: the value follows the quality
+  tier the game passes to LIBERA FX, live (High until the game provides one;
+  engine quality settings are never read; the project may rename the five
+  slots, the runtime only uses 0-4). **Quality Tier**
   (`QualityTier`) outputs 0 Low … 4 Cinematic. In GPU Particle Spawn/Update
   kernels use the GPU op `Scalability` (no inputs, `value` = the five tier
   values; DSL `scalability(0.25, 0.5, 1, 1, 1)`) and the `qualityTier`

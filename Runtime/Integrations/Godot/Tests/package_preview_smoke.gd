@@ -23,6 +23,14 @@ func run() -> void:
 	if not check(identities is Dictionary and identities.has("rootSignalNodeId"),
 			"Root Signal identity is available for Editor Send"):
 		return
+	# #146: the game's LIBERA FX tier is a global the game sets; out-of-range values mean "not provided".
+	LiberaFxQuality.set_tier(9)
+	if not check(LiberaFxQuality.get_tier() == -1, "An out-of-range game tier reads as not provided"):
+		return
+	LiberaFxQuality.set_tier(3)
+	if not check(LiberaFxQuality.get_tier() == 3, "The game's tier is kept"):
+		return
+	LiberaFxQuality.set_tier(-1)
 	# #145: the editor's tier arrives before the program, so the first spawns already run at it.
 	var own_tier: int = player.get("quality_tier")
 	var quality := JSON.stringify({"type": "preview_quality", "tier": 0}).to_utf8_buffer()

@@ -8,7 +8,7 @@ title: Quality and Platform Limits
 
 One effect package runs on every platform. Two things decide how much it does:
 
-- **The quality tier** (Low, Medium, High, Ultra, Cinematic) follows the game's quality setting while it runs. Effect authors choose what changes per tier with the **Scalability** node.
+- **The quality tier** (five slots, Low, Medium, High, Ultra, Cinematic unless the project renames them) is passed by the game while it runs. LIBERA FX has its own tier: it never reads the engine's quality settings. Effect authors choose what changes per tier with the **Scalability** node.
 - **A platform profile** (`.lfxprofile`), written by the game team, sets hard limits per platform: how many effects, how much memory, how many particles.
 
 <details class="page-toc" markdown="1">
@@ -47,7 +47,11 @@ A Custom Topology rule graph does not take them: on GPU particles it is rejected
 
 ### Try a tier in the editor
 
-The timeline bar has a **Quality** selector. **Engine** uses the connected engine's own quality setting; choosing a tier makes every connected engine run that tier, so you can watch the effect at Low next to High without touching the game's options. The previewed effect runs the tier from its first particles, and the engine returns to the game's quality setting when the editor disconnects.
+The timeline bar has a **Quality** selector. **Game** uses the tier the game passes to LIBERA FX; choosing a tier makes every connected engine run that tier, so you can watch the effect at Low next to High without touching the game's options. The list shows the tiers the project uses, by the names in the project settings. The previewed effect runs the tier from its first particles, and the engine returns to the game's tier when the editor disconnects.
+
+### Tier names in the project
+
+The project settings file (**Project settings**, `project.lfxsettings`) names the five tier slots, marks which ones the project uses and sets the default tier, for example Low, Medium, High, **Epic**, and Cinematic unused. The names are for people: packages and the game only use the slot number (0 to 4).
 
 ## For programmers: platform profiles
 
@@ -91,11 +95,15 @@ maxCpuParticles = 8000
 
 ### Provide the quality tier
 
-| Engine | Where the tier comes from |
+The game passes the tier: 0 to 4 (the slot number), -1 = not provided. LIBERA FX does not read the engine's own quality settings; a game that wants to follow them (for example Unreal's `sg.EffectsQuality` or Unity's quality level) maps them in its own code and passes the result.
+
+| Engine | How the game passes the tier |
 |---|---|
-| Unreal | Effects Quality (`sg.EffectsQuality`), 0 to 4. |
-| Unity | The quality tier mapping on the spawnable component, from the project's quality level. |
-| Godot | Godot has no engine-wide effects quality: set **quality_tier** on the effect player (0 to 4; -1 = not provided). |
+| Unreal | `Set Libera Quality Tier` (Blueprint, `ULiberaQualityLibrary`) or the console variable `libera.QualityTier`. |
+| Unity | `LiberaFxQuality.Tier = 2;` |
+| Godot | `LiberaFxQuality.set_tier(2)`. An effect player's own **quality_tier** (0 to 4) overrides it for that player. |
+
+When the game passes nothing, the profile's `defaultTier` is used, else **High**.
 
 ### When something does not fit
 

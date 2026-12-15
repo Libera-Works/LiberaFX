@@ -13,12 +13,19 @@ namespace LiberaFx.Services.Settings;
 /// independent; nothing is read from the old per-user team profile fields.
 /// </summary>
 public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTargetSlots = null,
-    IReadOnlyList<SharedPointName>? SharedPointNames = null)
+    IReadOnlyList<SharedPointName>? SharedPointNames = null,
+    // #146/#185: the five quality tier slots as the project names them (null = Low … Cinematic, all used), the default
+    // tier (null = High) and the LOD band presets.
+    IReadOnlyList<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null,
+    IReadOnlyList<LodPreset>? LodPresets = null)
 {
     public static readonly ProjectSettings Empty = new();
     /// <summary>null means the shipped default list (Distortion).</summary>
     public IReadOnlyList<RenderTargetSlot> EffectiveRenderTargetSlots => RenderTargetSlots ?? RenderTargets.DefaultSlots;
     public IReadOnlyList<SharedPointName> EffectiveSharedPointNames => SharedPointNames ?? [];
+    public IReadOnlyList<QualityTierSlot> EffectiveQualityTiers => QualityLevels.Effective(QualityTiers);
+    public int EffectiveDefaultQualityTier => DefaultQualityTier ?? QualityLevels.DefaultTier;
+    public IReadOnlyList<LodPreset> EffectiveLodPresets => LodPresets ?? [];
 }
 
 public static class ProjectSettingsFile
@@ -56,7 +63,10 @@ public static class ProjectSettingsFile
             throw new InvalidDataException($"{path}: not a version {Version} LIBERA FX project file.");
         if (stored.RenderTargetSlots is not null) RenderTargets.Validate(stored.RenderTargetSlots);
         if (stored.SharedPointNames is not null) Models.Graph.SharedPointNames.Validate(stored.SharedPointNames);
-        return new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly());
+        QualityLevels.ValidateTiers(stored.QualityTiers, stored.DefaultQualityTier);
+        QualityLevels.ValidatePresets(stored.LodPresets);
+        return new ProjectSettings(stored.RenderTargetSlots?.AsReadOnly(), stored.SharedPointNames?.AsReadOnly(),
+            stored.QualityTiers?.AsReadOnly(), stored.DefaultQualityTier, stored.LodPresets?.AsReadOnly());
     }
 
     /// <summary>Writes the whole file atomically (temporary file, then move), indented for readable diffs.</summary>
@@ -64,13 +74,16 @@ public static class ProjectSettingsFile
     {
         if (settings.RenderTargetSlots is not null) RenderTargets.Validate(settings.RenderTargetSlots);
         if (settings.SharedPointNames is not null) Models.Graph.SharedPointNames.Validate(settings.SharedPointNames);
+        QualityLevels.ValidateTiers(settings.QualityTiers, settings.DefaultQualityTier);
+        QualityLevels.ValidatePresets(settings.LodPresets);
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".libera-project-{Guid.NewGuid():N}.tmp");
         try
         {
             File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
-                settings.SharedPointNames?.ToList()), Options) + "\n");
+                settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
+                settings.LodPresets?.ToList()), Options) + "\n");
             File.Move(temporary, path, true);
             temporary = null;
         }
@@ -84,5 +97,6 @@ public static class ProjectSettingsFile
         }
     }
 
-    private sealed record Stored(int Version, List<RenderTargetSlot>? RenderTargetSlots, List<SharedPointName>? SharedPointNames);
+    private sealed record Stored(int Version, List<RenderTargetSlot>? RenderTargetSlots, List<SharedPointName>? SharedPointNames,
+        List<QualityTierSlot>? QualityTiers = null, int? DefaultQualityTier = null, List<LodPreset>? LodPresets = null);
 }

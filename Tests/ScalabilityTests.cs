@@ -77,13 +77,26 @@ internal static class ScalabilityTests
         if (parse(bad, (uint)bad.Length, out _, message, (uint)message.Length) != 1 ||
             !Encoding.UTF8.GetString(message).StartsWith("line 2:", StringComparison.Ordinal))
             throw new Exception("A bad profile must fail with its line number.");
-        // Editor tier preview: index 0 = engine (-1), 1..5 = Low..Cinematic.
-        var playback = new EditorPlayback();
-        if (playback.Snapshot.QualityTier != -1 || playback.QualityOptions.Count != 6) throw new Exception("Tier preview must start at Engine.");
-        playback.Quality = 4;
-        if (playback.Snapshot.QualityTier != 3) throw new Exception("Tier preview Ultra must send tier 3.");
-        playback.Quality = 9;
-        if (playback.Quality != 4) throw new Exception("An out-of-range tier preview must be ignored.");
+        // Editor tier preview (#146): option 0 = the game's tier (-1), then the project's used tiers by their names.
+        var savedTiers = QualityLevels.Tiers;
+        try
+        {
+            QualityLevels.Tiers = QualityLevels.DefaultTiers;
+            var playback = new EditorPlayback();
+            if (playback.Snapshot.QualityTier != -1 || playback.QualityOptions.Count != 6)
+                throw new Exception("Tier preview must start at the game's tier.");
+            playback.Quality = 4;
+            if (playback.Snapshot.QualityTier != 3) throw new Exception("Tier preview Ultra must send tier 3.");
+            playback.Quality = 9;
+            if (playback.Quality != 4) throw new Exception("An out-of-range tier preview must be ignored.");
+            QualityLevels.Tiers = [new("Low", false), new("Medium"), new("High"), new("Epic"), new("Cinematic", false)];
+            var named = new EditorPlayback();
+            var options = named.QualityOptions;
+            if (options.Count != 4 || options[3] != "Epic") throw new Exception("The preview must list the project's used tier names.");
+            named.Quality = 3;
+            if (named.Snapshot.QualityTier != 3) throw new Exception("A renamed tier must still send its slot index.");
+        }
+        finally { QualityLevels.Tiers = savedTiers; }
         // GPU programs: the Scalability op lowers to the qualityTier uniform (slot 22), and the MCP description lists both.
         var gpuUpdate = LiberaGpu.Core.GpuDsl.Compile("@Custom0 = scalability(1, 2, 3, 4, 5);", "update", LiberaGpu.Core.KernelStage.Update);
         var gpuSample = LiberaGpu.Core.GpuSamples.CreateEmitter();

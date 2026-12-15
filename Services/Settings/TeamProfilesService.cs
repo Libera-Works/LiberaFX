@@ -287,6 +287,9 @@ public sealed class TeamProfilesService : ObservableObject
     {
         RenderTargets.Current = Active.EffectiveRenderTargetSlots;
         SharedPointNames.Current = Active.EffectiveSharedPointNames;
+        QualityLevels.Tiers = Active.Settings.EffectiveQualityTiers;
+        QualityLevels.CurrentDefaultTier = Active.Settings.EffectiveDefaultQualityTier;
+        QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
     }
 
     private void SetStatus(string key, params object?[] args)

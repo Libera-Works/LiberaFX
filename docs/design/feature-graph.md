@@ -820,13 +820,14 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 
 - Depends on: `runtime-host`, `cpu-particles`, `gpu-particles`
 - Used by: `fluid-grid-pool`
-- Files: `Gpu/LiberaGpu.Core/GpuScalabilityLowering.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxAuthoredRuntimeVerification.cs`, `Assets/Nodes/QualityBranch.json`, `Assets/Nodes/QualityTier.json`, `Assets/Nodes/Scalability.json`
+- Files: `Gpu/LiberaGpu.Core/GpuScalabilityLowering.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxAuthoredRuntimeVerification.cs`, `Assets/Nodes/QualityBranch.json`, `Assets/Nodes/QualityTier.json`, `Assets/Nodes/Scalability.json`, `Models/Graph/QualityLevels.cs`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotQuality.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h`
 - Translations: `Scalability.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--scalability` (smoke), `--authored-quality` |
+| Logic | .NET | `--scalability` (smoke), `--authored-quality`, `--project-settings` |
 | Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke) |
+| Engine | Godot | `package_preview_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
 
 #### Indirect GPU spawn (`gpu-event-spawn`)

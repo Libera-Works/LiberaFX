@@ -1,5 +1,6 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotQuality.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
@@ -110,8 +111,8 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     if (runtimeProfile_) {
         // #123: the profile's fluidMemoryMiB caps the process-wide fluid grid pool (live + idle).
-        const auto tier = qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
-            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High);
+        const auto tier = effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
+            : liberafx::HostQualityTier::High;
         if (const auto mebibytes = runtimeProfile_->limit(liberafx::profile::Limit::FluidMemoryMiB, tier))
             fluid_pool::setCapacity(*mebibytes * 1024 * 1024);
     }
@@ -134,7 +135,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     auto options = SpawnableHostOptions{};
     if (runtimeProfile_) {
-        liberafx::profile::apply(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
+        liberafx::profile::apply(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
             : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
     }
     options.topologyBackend = hostTopologyBackend();
@@ -317,7 +318,7 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
     auto& prepared = shared_world()->prepared;
     if (runtimeProfile_) {
         // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
-        prepared.applyProfile(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
+        prepared.applyProfile(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
             : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High));
     }
     const auto result = prepared.prepare(played.bytes, played.count, options);
@@ -360,7 +361,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                 }
                 if (playback_->gpu) {
                     // #109: GPU Scalability follows the same tier as the host (not provided reads High).
-                    playback_->gpu->setQualityTier(qualityTier_);
+                    playback_->gpu->setQualityTier(effectiveQualityTier());
                     playback_->gpu->setSkipUnseenDraws(skipUnseenDraws_);
                     result = playback_->gpu->advance(*playback_->packageHost, clock.effectTime, clock.effectDelta,
                         gpuError_, gpuSpawnPerSecond_);
@@ -573,12 +574,21 @@ int LiberaEffectPlayer::set_preview_transform(const PackedFloat64Array& values)
     return code(frameInputs_.publish(*playback_->packageHost));
 }
 
+int LiberaEffectPlayer::effectiveQualityTier() const noexcept
+{
+    if (qualityTier_ >= 0) return qualityTier_;
+    if (const auto game = qualityTier(); game >= 0) return game;
+    return profileDefaultTier_;
+}
+
 Result LiberaEffectPlayer::publishHostQuality(SpawnableHost& host) const
 {
+    const auto tier = effectiveQualityTier();
     return host.setHostQuality(liberafx::HostQualitySnapshot{
-        qualityTier_ < 0 ? liberafx::HostQualityAvailability::Unprovided : liberafx::HostQualityAvailability::Known,
-        qualityTier_ < 0 ? liberafx::HostQualityTier::Low : static_cast<liberafx::HostQualityTier>(qualityTier_),
-        liberafx::HostQualitySource::HostPolicy,
+        tier < 0 ? liberafx::HostQualityAvailability::Unprovided : liberafx::HostQualityAvailability::Known,
+        tier < 0 ? liberafx::HostQualityTier::Low : static_cast<liberafx::HostQualityTier>(tier),
+        qualityTier_ < 0 && qualityTier() < 0 ? liberafx::HostQualitySource::PlatformPolicy
+                                               : liberafx::HostQualitySource::HostPolicy,
         ++hostQualitySerial_
     });
 }
@@ -729,7 +739,7 @@ void LiberaEffectPlayer::set_runtime_profile(const String& path)
         return;
     }
     for (const auto& warning : parsed.warnings) godot::UtilityFunctions::push_warning("LIBERA FX profile: ", warning.c_str());
-    if (qualityTier_ < 0 && parsed.defaultTier) qualityTier_ = static_cast<int>(*parsed.defaultTier);
+    profileDefaultTier_ = parsed.defaultTier ? static_cast<int>(*parsed.defaultTier) : -1;
     runtimeProfile_ = std::move(parsed);
 }
 

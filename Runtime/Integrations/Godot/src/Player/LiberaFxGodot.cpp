@@ -13,6 +13,7 @@
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
+#include "LiberaFxGodotQuality.h"
 
 namespace liberafx::godot_adapter {
 
@@ -163,6 +164,7 @@ void initialize(godot::ModuleInitializationLevel level)
         fluid_pool::registerClasses();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
+        registerQualityClass();
         registerFieldNodes();
         registerPointSourceNodes();
         registerSceneDepthClasses();

@@ -379,6 +379,8 @@ public:
     // #109: Godot has no engine-wide effects quality, so the game sets the tier (0 Low … 4 Cinematic; -1 = not provided).
     void set_quality_tier(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
     int64_t get_quality_tier() const { return qualityTier_; }
+    // #146: this player's own tier, else the game's (LiberaFxQuality), else the profile default; -1 = not provided.
+    int effectiveQualityTier() const noexcept;
     // #88: where CPU particle topologies are built (-1 = the project's libera_fx/runtime/topology_backend, 0 Parent,
     // 1 ComputeOnly); applies to the next play.
     void set_topology_backend(int64_t backend) { topologyBackend_ = backend < -1 ? -1 : backend > 1 ? 1 : static_cast<int>(backend); }
@@ -520,6 +522,7 @@ private:
     String gpuError_;
     mutable uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
+    int profileDefaultTier_ = -1; // #146: the platform profile's defaultTier (-1 = none)
     int topologyBackend_ = -1;
     liberafx::TopologyBackend hostTopologyBackend() const; // the player's choice, else the project setting
     bool skipUnseenDraws_ = true;

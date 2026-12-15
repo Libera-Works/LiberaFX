@@ -52,9 +52,8 @@ namespace LiberaFx.Unity
         [SerializeField] private bool useSharedSimulation = true;
         [SerializeField, Tooltip("#135: skip building render data of renderer cards no camera saw for 2 frames (the simulation keeps running). Off = always build (debugging).")]
         private bool skipUnseenDraws = true;
-        [SerializeField, Tooltip("Explicit mapping from this project's Unity quality indices to LIBERA FX tiers. Unmapped levels remain Unknown.")]
-        private HostQualityTier[] qualityTierMapping = Array.Empty<HostQualityTier>();
-        // #109/#145: the editor's tier preview for this component only (the editor's preview effect); -1 = the mapping.
+        // #109/#145: the editor's tier preview for this component only (the editor's preview effect); -1 = the game's tier
+        // (#146 LiberaFxQuality.Tier; Unity's QualitySettings are not read).
         private int previewQualityTier = -1;
         internal int PreviewQualityTier
         {
@@ -62,7 +61,7 @@ namespace LiberaFx.Unity
             set => previewQualityTier = value >= 0 && value <= (int)HostQualityTier.Cinematic ? value : -1;
         }
         private HostQualitySnapshot ReadHostQuality() =>
-            UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount, previewQualityTier);
+            LiberaFxQuality.Read((ulong)Time.frameCount, previewQualityTier, LiberaFxRuntimeProfile.DefaultTier());
 
         private NativeSpawnableHost host;
         // #100: the native effect instance a Libera Field Source ignores (0 when not playing).

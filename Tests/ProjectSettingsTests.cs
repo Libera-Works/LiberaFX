@@ -27,14 +27,58 @@ internal static class ProjectSettingsTests
             ChangePath(root);
             OldProfileFieldsIgnored(root);
             BadFile(root);
+            QualityAndLod(root);
         }
         finally
         {
             RenderTargets.ResetCurrent();
             SharedPointNames.ResetCurrent();
+            QualityLevels.Tiers = QualityLevels.DefaultTiers;
+            QualityLevels.CurrentDefaultTier = QualityLevels.DefaultTier;
+            QualityLevels.Presets = [];
             if (Directory.Exists(root)) Directory.Delete(root, true);
         }
         Console.WriteLine("Project settings tests passed.");
+    }
+
+    // #146/#185: tier names, used tiers, the default tier and LOD presets round-trip and are validated.
+    private static void QualityAndLod(string root)
+    {
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "quality.lfxsettings");
+        var hit = new LodPreset(Guid.NewGuid(), "Small hit FX", [10, 30, 60]);
+        var many = new LodPreset(Guid.NewGuid(), "Many bands", Enumerable.Range(1, 20).Select(index => index * 5.0).ToArray());
+        var settings = ProjectSettings.Empty with
+        {
+            QualityTiers = [new("Low"), new("Medium"), new("High"), new("Epic"), new("Cinematic", false)],
+            DefaultQualityTier = 3,
+            LodPresets = [hit, many]
+        };
+        ProjectSettingsFile.Save(path, settings);
+        var loaded = ProjectSettingsFile.Load(path);
+        Require(loaded.EffectiveQualityTiers[3].Name == "Epic" && !loaded.EffectiveQualityTiers[4].Used,
+            "tier names and use must round-trip");
+        Require(loaded.EffectiveDefaultQualityTier == 3, "the default tier must round-trip");
+        Require(loaded.EffectiveLodPresets.Count == 2 && loaded.EffectiveLodPresets[0].Bands.SequenceEqual([10.0, 30, 60]) &&
+            loaded.EffectiveLodPresets[1].Bands.Count == 20, "LOD presets (many bands) must round-trip");
+        Require(QualityLevels.UsedTiers(loaded.EffectiveQualityTiers).SequenceEqual([0, 1, 2, 3]), "used tiers");
+        Require(ProjectSettings.Empty.EffectiveQualityTiers.Count == 5 && ProjectSettings.Empty.EffectiveDefaultQualityTier == 2,
+            "no settings = Low … Cinematic, default High");
+        foreach (var (bad, label) in new (ProjectSettings, string)[]
+        {
+            (ProjectSettings.Empty with { QualityTiers = [new("Low")] }, "a tier list that is not five slots"),
+            (ProjectSettings.Empty with { DefaultQualityTier = 5 }, "a default tier out of range"),
+            (ProjectSettings.Empty with { QualityTiers = QualityLevels.DefaultTiers.Select(tier => tier with { Used = false }).ToArray() }, "no used tier"),
+            (ProjectSettings.Empty with { LodPresets = [hit with { Bands = [30, 10] }] }, "decreasing bands"),
+            (ProjectSettings.Empty with { LodPresets = [hit, hit] }, "a duplicated preset"),
+            (ProjectSettings.Empty with { LodPresets = [hit with { Bands = Enumerable.Range(1, 65).Select(index => (double)index).ToArray() }] }, "65 bands")
+        })
+        {
+            var rejected = false;
+            try { ProjectSettingsFile.Save(Path.Combine(root, "bad.lfxsettings"), bad); }
+            catch (InvalidDataException) { rejected = true; }
+            Require(rejected, "must reject " + label);
+        }
     }
 
     private static readonly RenderTargetSlot Glow = new("Glow",

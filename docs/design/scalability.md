@@ -64,7 +64,7 @@ Rules:
 - Authoring op `GpuOp.Scalability = 63`: no inputs, `Value` = five tier values, Float result; DSL `scalability(l, m, h, u, c)` (five number literals). Uniform `qualityTier` (Float, slot `GpuUniformSlot.QualityTier = 22`), Spawn and Update kernels only.
 - `GpuScalabilityLowering` (after the goal ops in `GpuCompiler.Compile`) replaces the op with one `qualityTier` read (shared with an authored read) and four `LessThan` + `Select`, so packets keep the existing opcodes; equal values fold to one constant.
 - The gpu-particle constant block gets `QualityTier` (uint) in the padding before `EmitterPosition` (still 128 bytes, push constants on Godot): **tier + 1, 0 = not provided**, which the interpreter reads as High. A dispatch path that never sets it therefore reads High, matching the CPU rule.
-- Engines: Unreal `ULiberaGpuEffectRuntime::SetQualityTier` from `StageUpdate` (`ReadLiberaQualitySnapshot`, Known tier else High) into `FLiberaGpuFrame::QualityTier`; Unity `LiberaGpuParticleRuntime.SetQualityTier` from the render scope (component reads `UnityHostQuality`); Godot `PackageGpuRenderer::setQualityTier(quality_tier)` before each advance. Packet validators accept uniform 22 (Float).
+- Engines: Unreal `ULiberaGpuEffectRuntime::SetQualityTier` from `StageUpdate` (`ReadLiberaQualitySnapshot`, Known tier else High) into `FLiberaGpuFrame::QualityTier`; Unity `LiberaGpuParticleRuntime.SetQualityTier` from the render scope (component reads `LiberaFxQuality.Read`, the game's tier, #146); Godot `PackageGpuRenderer::setQualityTier(quality_tier)` before each advance. Packet validators accept uniform 22 (Float).
 
 ### Render Graph inputs (done)
 

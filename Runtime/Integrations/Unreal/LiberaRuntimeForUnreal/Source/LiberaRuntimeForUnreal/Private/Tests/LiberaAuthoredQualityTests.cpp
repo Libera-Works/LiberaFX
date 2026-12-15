@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "LiberaQualityLibrary.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/Engine.h"
@@ -14,7 +15,6 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
-#include "Scalability.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -64,6 +64,10 @@ bool FLiberaAuthoredQualityTest::RunTest(const FString&)
     component->Package = asset;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
+    // #146: the game passes the tier (the engine's Effects Quality is not read).
+    const auto previousTier = ULiberaQualityLibrary::GetLiberaQualityTier();
+    ULiberaQualityLibrary::SetLiberaQualityTier(3);
+    ON_SCOPE_EXIT { ULiberaQualityLibrary::SetLiberaQualityTier(previousTier); };
     if (!TestEqual(TEXT("Public component publishes quality before authored OnStart"),
         component->Play(), ELiberaRuntimeResult::Ok))
         return false;
@@ -71,8 +75,7 @@ bool FLiberaAuthoredQualityTest::RunTest(const FString&)
     auto width = int32{};
     TestEqual(TEXT("Read actual selected quality condition"),
         component->ReadRootValue(conditionId, condition, width), ELiberaRuntimeResult::Ok);
-    TestEqual(TEXT("Actual engine quality chooses the authored Signal branch"), condition.X,
-        Scalability::GetQualityLevels().EffectsQuality >= 2 ? 1.0 : 0.0);
+    TestEqual(TEXT("The game's tier (Ultra) chooses the authored Signal branch"), condition.X, 1.0);
     TestEqual(TEXT("Read Signal-derived pure value"),
         component->ReadRootValue(resultId, value, width), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Two FIFO Vector4 captures reach the component"), value.X, 2.0);

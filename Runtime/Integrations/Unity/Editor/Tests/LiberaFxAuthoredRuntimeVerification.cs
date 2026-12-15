@@ -33,7 +33,7 @@ namespace LiberaFx.Unity.Editor
             foreach (var name in new[] { "ForceCurrent", "ForceEffect" }) VerifyForce(directory, name);
             VerifyPreset(directory);
             VerifyRenderedPreset(directory);
-            Debug.Log("PASS AuthoredRuntime: Unity host quality mapping, compiled quality/value Signals, " +
+            Debug.Log("PASS AuthoredRuntime: LIBERA FX quality tier from the game, compiled quality/value Signals, " +
                 "authored scoped Force with real component scope cleanup, single-instance phase preset.");
         }
 
@@ -41,27 +41,43 @@ namespace LiberaFx.Unity.Editor
         {
             var ids = JsonUtility.FromJson<QualityIds>(File.ReadAllText(Path.Combine(directory, "AuthoredQuality.json")));
             var package = File.ReadAllBytes(Path.Combine(directory, "AuthoredQuality.lfxp"));
-            foreach (var tier in new[] { HostQualityTier.Low, HostQualityTier.High })
-            using (var host = new NativeSpawnableHost(package))
+            var previous = LiberaFxQuality.Tier;
+            try
             {
-                var mapping = Enumerable.Repeat(tier, QualitySettings.names.Length).ToArray();
-                var snapshot = UnityHostQuality.Read(mapping, (ulong)Time.frameCount);
-                Require(snapshot.Availability == HostQualityAvailability.Known && snapshot.Tier == tier &&
-                    snapshot.Source == HostQualitySource.EngineEffects, "Actual Unity quality mapping failed.");
-                Check(host.SetHostQuality(snapshot));
-                Check(host.Advance(0, 0));
-                Check(host.ReadRootValue(ids.quality, out var condition));
-                Check(host.ReadRootValue(ids.result, out var value));
-                Require(condition.X == (tier == HostQualityTier.High ? 1 : 0) && value.X == 2,
-                    "Compiled quality branch or per-arrival Vector4 propagation failed in Unity.");
+                foreach (var tier in new[] { HostQualityTier.Low, HostQualityTier.High })
+                using (var host = new NativeSpawnableHost(package))
+                {
+                    LiberaFxQuality.Tier = (int)tier;
+                    var snapshot = LiberaFxQuality.Read((ulong)Time.frameCount);
+                    Require(snapshot.Availability == HostQualityAvailability.Known && snapshot.Tier == tier &&
+                        snapshot.Source == HostQualitySource.HostPolicy, "The game's LIBERA FX tier was not published.");
+                    Check(host.SetHostQuality(snapshot));
+                    Check(host.Advance(0, 0));
+                    Check(host.ReadRootValue(ids.quality, out var condition));
+                    Check(host.ReadRootValue(ids.result, out var value));
+                    Require(condition.X == (tier == HostQualityTier.High ? 1 : 0) && value.X == 2,
+                        "Compiled quality branch or per-arrival Vector4 propagation failed in Unity.");
+                }
+                // #146: Unity's QualitySettings are never read; without a game tier (and no profile) it is Unprovided.
+                LiberaFxQuality.Tier = -1;
+                var level = QualitySettings.GetQualityLevel();
+                QualitySettings.SetQualityLevel(0, false);
+                var unprovided = LiberaFxQuality.Read(1);
+                QualitySettings.SetQualityLevel(level, false);
+                Require(unprovided.Availability == HostQualityAvailability.Unprovided,
+                    "Unity's quality level must not become a LIBERA FX tier.");
+                var preview = LiberaFxQuality.Read(2, overrideTier: 4);
+                Require(preview.Availability == HostQualityAvailability.Known && preview.Tier == HostQualityTier.Cinematic,
+                    "The editor preview tier must win.");
+                var profiled = LiberaFxQuality.Read(3, profileDefaultTier: 1);
+                Require(profiled.Tier == HostQualityTier.Medium && profiled.Source == HostQualitySource.PlatformPolicy,
+                    "The profile default tier must apply when the game sets none.");
+                LiberaFxQuality.Tier = 9;
+                Require(LiberaFxQuality.Tier == -1, "An out-of-range tier must read as not provided.");
             }
-            using (var host = new NativeSpawnableHost(package))
+            finally
             {
-                var unknown = UnityHostQuality.Read(null, 1);
-                Require(unknown.Availability == HostQualityAvailability.Unknown, "Unmapped quality became a default tier.");
-                Check(host.SetHostQuality(unknown));
-                Require(host.Advance(0, 0) == NativeResult.InvalidValueType,
-                    "Unknown quality must fail explicitly when the authored branch executes.");
+                LiberaFxQuality.Tier = previous;
             }
         }
 

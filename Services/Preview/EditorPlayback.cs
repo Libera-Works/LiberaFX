@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using LiberaFx.Models.Graph;
 using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -48,15 +49,32 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     private bool _hasStarted;
     private bool _debugDrawStopped;
     private double _timeScale = 1;
-    // #109 tier preview: 0 = the engine's own setting, 1..5 = Low..Cinematic (sent as tier index, -1 for engine).
+    // #109 tier preview; #146: option 0 = the game's tier (no override, sent as -1), then the project's used tiers by
+    // their project names (docs/design/quality-lod.md §5). No engine quality setting is read any more.
     private int _quality;
-    public IReadOnlyList<string> QualityOptions => new[] { "Engine", "Low", "Medium", "High", "Ultra", "Cinematic" }
-        .Select(name => LocalizationService.Shared.Get("Timeline.Quality" + name)).ToArray();
+    private int[] _optionTiers = OptionTiers();
+    public IReadOnlyList<string> QualityOptions
+    {
+        get
+        {
+            _optionTiers = OptionTiers();
+            var tiers = QualityLevels.Tiers;
+            return [LocalizationService.Shared.Get("Timeline.QualityGame"),
+                .. _optionTiers.Skip(1).Select(tier => tiers[tier].Name)];
+        }
+    }
     public int Quality
     {
         get => _quality;
-        set { if (value is >= 0 and <= 5 && SetProperty(ref _quality, value)) StateChanged?.Invoke(this, EventArgs.Empty); }
+        set
+        {
+            if (value >= 0 && value < _optionTiers.Length && SetProperty(ref _quality, value))
+                StateChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
+    /// <summary>The tier the preview sends: -1 = the game's tier, else 0..4.</summary>
+    public int QualityTierSelection => _quality < _optionTiers.Length ? _optionTiers[_quality] : -1;
+    private static int[] OptionTiers() => [-1, .. QualityLevels.UsedTiers()];
     public double TimeScale
     {
         get => _timeScale;
@@ -176,7 +194,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         SignalEpoch = _signalEpoch, ForwardSeconds = _forwardSeconds,
         SeekTimeSeconds = _seekTime, SignalStartSeconds = _signalStart, LoopCount = _loopCount,
         IncludeSignalStart = _includeSignalStart, DebugDrawStopped = _debugDrawStopped, TimeScale = _timeScale,
-        MotionSettings = _motionSettings, DragPosition = _dragPosition, QualityTier = _quality - 1
+        MotionSettings = _motionSettings, DragPosition = _dragPosition, QualityTier = QualityTierSelection
     };
 
     public double DisplayUnits(double timeSeconds) => _showSeconds ? timeSeconds : timeSeconds * _fps;

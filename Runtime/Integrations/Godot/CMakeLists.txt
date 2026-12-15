@@ -42,6 +42,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
     src/Player/LiberaFxGodotPlayerTestHooks.cpp
     src/Player/LiberaFxGodotPlayerPostProcess.cpp
+    src/Player/LiberaFxGodotQuality.cpp
     src/Player/LiberaFxGodotLiveGame.cpp
     src/Player/LiberaFxGodotAssetOverride.cpp
     src/Player/LiberaFxGodotFieldNodes.cpp

@@ -1,40 +1,65 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaQualityContext.h"
+#include "LiberaQualityLibrary.h"
 #include "Async/Async.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Scalability.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaQualitySnapshotTest, "Libera.Runtime.Quality.GameThreadSnapshot",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// #146: the tier comes from the game (ULiberaQualityLibrary / libera.QualityTier); the engine's Effects Quality is not
+// read. Not provided = the profile's defaultTier (none in the test project) = Unprovided, which graphs read as High.
 bool FLiberaQualitySnapshotTest::RunTest(const FString&)
 {
     using liberafx::Result;
+    const auto previousTier = ULiberaQualityLibrary::GetLiberaQualityTier();
+    const auto previousOverride = GetLiberaQualityOverride();
+    const auto previousEffects = Scalability::GetQualityLevels().EffectsQuality;
+    SetLiberaQualityOverride(-1);
+
+    ULiberaQualityLibrary::SetLiberaQualityTier(-1);
     auto snapshot = liberafx::HostQualitySnapshot{};
-    auto tier = Scalability::GetQualityLevels().EffectsQuality;
-    auto result = ReadLiberaQualitySnapshot(73, snapshot);
-    if (tier >= 0 && tier <= 4)
-    {
-        TestEqual(TEXT("Read engine effects quality"), result, Result::Ok);
-        TestEqual(TEXT("Preserve frame boundary"), snapshot.frameSerial, uint64{73});
-        TestEqual(TEXT("Keep engine provenance"), snapshot.source, liberafx::HostQualitySource::EngineEffects);
-        TestEqual(TEXT("Read actual configured tier"), static_cast<int32>(snapshot.tier), tier);
-        auto equal = false;
-        TestEqual(TEXT("Worker-safe copied comparison"),
-            liberafx::compareHostQuality(snapshot, liberafx::QualityComparison::Equal,
-                static_cast<liberafx::HostQualityTier>(tier), equal), Result::Ok);
-        TestTrue(TEXT("Copied tier compares equal"), equal);
-    }
-    else
-    {
-        TestEqual(TEXT("Custom tier is explicitly unknown"), result, Result::InvalidValueType);
-        TestEqual(TEXT("No invented fallback"), snapshot.availability, liberafx::HostQualityAvailability::Unknown);
-    }
+    TestEqual(TEXT("Read without a game tier"), ReadLiberaQualitySnapshot(72, snapshot), Result::Ok);
+    TestEqual(TEXT("Not provided"), snapshot.availability, liberafx::HostQualityAvailability::Unprovided);
+
+    // Changing the engine's Effects Quality must not change the LIBERA tier.
+    auto levels = Scalability::GetQualityLevels();
+    levels.EffectsQuality = 0;
+    Scalability::SetQualityLevels(levels, true);
+    TestEqual(TEXT("Read after an engine quality change"), ReadLiberaQualitySnapshot(73, snapshot), Result::Ok);
+    TestEqual(TEXT("Engine Effects Quality is not read"), snapshot.availability,
+        liberafx::HostQualityAvailability::Unprovided);
+
+    ULiberaQualityLibrary::SetLiberaQualityTier(3);
+    TestEqual(TEXT("Read the game tier"), ReadLiberaQualitySnapshot(74, snapshot), Result::Ok);
+    TestEqual(TEXT("Known"), snapshot.availability, liberafx::HostQualityAvailability::Known);
+    TestEqual(TEXT("Game tier"), static_cast<int32>(snapshot.tier), 3);
+    TestEqual(TEXT("Game provenance"), snapshot.source, liberafx::HostQualitySource::HostPolicy);
+    TestEqual(TEXT("Preserve frame boundary"), snapshot.frameSerial, uint64{74});
+
+    IConsoleManager::Get().FindConsoleVariable(TEXT("libera.QualityTier"))->Set(1, ECVF_SetByCode);
+    TestEqual(TEXT("Console variable sets the tier"), ULiberaQualityLibrary::GetLiberaQualityTier(), 1);
+    ULiberaQualityLibrary::SetLiberaQualityTier(9);
+    TestEqual(TEXT("Out of range = not provided"), ULiberaQualityLibrary::GetLiberaQualityTier(), -1);
+
+    ULiberaQualityLibrary::SetLiberaQualityTier(2);
+    SetLiberaQualityOverride(4);
+    ReadLiberaQualitySnapshot(75, snapshot);
+    TestEqual(TEXT("Editor preview override wins"), static_cast<int32>(snapshot.tier), 4);
+    SetLiberaQualityOverride(-1);
+
     auto workerSnapshot = liberafx::HostQualitySnapshot{};
-    auto worker = Async(EAsyncExecution::Thread, [&] { return ReadLiberaQualitySnapshot(74, workerSnapshot); });
-    TestEqual(TEXT("Do not read engine state on worker"), worker.Get(), Result::Busy);
-    TestEqual(TEXT("Worker gets no partially published engine data"),
-        workerSnapshot.availability, liberafx::HostQualityAvailability::Unprovided);
+    auto worker = Async(EAsyncExecution::Thread, [&] { return ReadLiberaQualitySnapshot(76, workerSnapshot); });
+    TestEqual(TEXT("Do not read on a worker"), worker.Get(), Result::Busy);
+    TestEqual(TEXT("Worker gets no partial data"), workerSnapshot.availability,
+        liberafx::HostQualityAvailability::Unprovided);
+
+    levels.EffectsQuality = previousEffects;
+    Scalability::SetQualityLevels(levels, true);
+    ULiberaQualityLibrary::SetLiberaQualityTier(previousTier);
+    SetLiberaQualityOverride(previousOverride);
     return true;
 }
 #endif

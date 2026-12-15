@@ -60,6 +60,11 @@ namespace LiberaFx.Unity
             return HostQualityTier.High;
         }
 
+        /// <summary>#146: the active profile's defaultTier (0..4), or -1 when there is no profile or it sets none.</summary>
+        public static int DefaultTier() =>
+            active != 0 && Native.libera_runtime_profile_default_tier(active, out var tier, out var found) == NativeResult.Ok &&
+            found != 0 ? tier : -1;
+
         /// <summary>The profile's value for a limit, or the fallback when no profile is active or it leaves the key out.</summary>
         public static ulong Limit(uint limit, HostQualityTier tier, ulong fallback)
         {
