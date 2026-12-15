@@ -4419,6 +4419,10 @@ title: 標準ノード図鑑
   - 受け取り元 `source` (`string`): `"slot"`
   - 共有名の ID `shared` (`string`): `""`
   - 共有名 `sharedName` (`string`): `""`
+  - ライブラリ ID `library` (`string`): `""`
+  - ライブラリ `libraryName` (`string`): `""`
+  - ライブラリの Point Set `libraryOutput` (`string`): `""`
+  - 読み込み `libraryLoad` (`string`): `"hard"`
   - スロット `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>

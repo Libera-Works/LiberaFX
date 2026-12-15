@@ -339,6 +339,19 @@ Per-point attributes follow the same order. The component publishes every frame,
 * **Pivot and height weights:** points are measured from the mesh's own origin (its pivot), which varies by asset (base, centre, etc.). To emit from the top or tip of an asset, use **Point Set Weight** with **Position** and **Y / G / V**: the height in metres in effect space after conversion, from the pivot. Low and High are heights, not fractions: for a 2 m tree with its pivot at the base, Low = High = 1.8 keeps the top 20 cm; with its pivot at the centre, use 0.8. Pick the points with **Vertex** in Point Set Sample for a sharp tip: picking by surface also uses every triangle that touches the tip, down to its other corners.
 * **Binormals** keep their direction on every engine: Godot's right-handed meshes are mirrored into the effect's left-handed space, and the tangent's sign is flipped with them, so **Binormal** (normal × tangent) points where it did on the mesh.
 
+## Share points between effects {#point-set-libraries}
+
+A shape that many effects emit from (a sword's edge, a logo, a scanned rock) can be saved once as a **Point Set library** and read by every effect. When you change the library, every effect that reads it follows at its next build.
+
+* Select a **Point Set Output** fed by a Procedural or Engine Mesh source, type a name and press **Save as Point Set library** in Node Properties. The nodes before the output are saved as a library file (`.lfxpoints`) in the **Group library directory** (**Settings → Projects**), and the output now reads it through an **External Points** card with **From = Point Set library**. The card shows **Library: name (revision n, hard / soft)**.
+* In another effect, choose a library Point Set in the list and press **Use library**. Its name in the effect is `<library>/<output>`.
+* **Load** chooses when the points reach the game:
+  * **Hard (with the effect)**: the points are in the effect's package and are ready when it plays.
+  * **Soft (the engine loads it)**: the package names the library only. The export writes the library as a `.lfxlib` file beside the package; import it into the engine with the effect. The effect does not start until the library is loaded, so no frame is drawn without its points (Unreal: the spawnable asset's **Soft Libraries**, loaded asynchronously on Play; Unity: the spawnable asset's **Soft Libraries**, or any loaded **LiberaFxLibraryAsset**; Godot: load the `.lfxlib` resource, for example with `ResourceLoader.load_threaded_request`, before `play_package`, which returns NOT_READY (7) until then).
+* **Make local** puts the library's nodes into the effect in place of the card, to change them for this effect only.
+* A library holds sources only: Procedural, Procedural Spline and Engine Mesh points, with Point Attributes, Sort and Bake. Particles, events, Skeletal Mesh, Engine Spline and points from the game cannot be in a library.
+* A package stores each library's points once, however many cards read them, and the game builds them once while any effect uses them. A locked library cannot be changed. The **Dependencies** view shows which effects read a library.
+
 ## Freeze a Point Set
 
 A Point Set whose points are expensive to build (a detailed Procedural Model, Point Attributes over many points) can be frozen. Select its **Point Set Output** and press **Bake** in Node Properties. The editor builds the set as it is at 0 s and stores the result in the node: positions, normals, colours after Point Attributes, uv0 and the triangles or lines. **Use Frozen** turns on, and the package then carries those points instead of the source, so the set costs nothing to build in the game. It also plays the same in every engine.

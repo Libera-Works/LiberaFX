@@ -428,6 +428,16 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `save` (nodeId, name: save and link), `link` (nodeId, id), `unlink` (keep the
   copy), `lock` / `unlock`. Use a library animation when several effects share
   one (flame flap, hit ring); a one-off stays local.
+- Point Set libraries (#215): `libera_library_assets` `kind=points`. A library
+  (`<id>.lfxpoints`) holds the source nodes before one or more Point Set
+  Outputs (Procedural Model, Procedural Spline, Engine Mesh + Weight / Point
+  Attributes / Sort); its sets are named `<Library>/<Output>`. `save` (nodeId =
+  a Point Set Output: its upstream becomes the library, the output reads it via
+  an External Points card with `source=library`), `link` (nodeId = External
+  Points card, id, output, load `hard` = in the package, stored once / `soft` =
+  export writes `<Library>.<engine>.lfxlib`, the engine loads it and the effect
+  starts once it is registered), `unlink` (make local: the library's nodes
+  replace the card), `list`, `lock` / `unlock`. Builds use the newest revision.
 - Shared Point Sets (#201): External Points with `source` = `shared` reads the
   points every publisher gives under a registered shared name (asset-rooted,
   `SM_Chandelier_A/Candles`; a group lists several), relative to the effect,

@@ -4419,6 +4419,10 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
   - From `source` (`string`): `"slot"`
   - Shared name id `shared` (`string`): `""`
   - Shared name `sharedName` (`string`): `""`
+  - Library id `library` (`string`): `""`
+  - Library `libraryName` (`string`): `""`
+  - Library Point Set `libraryOutput` (`string`): `""`
+  - Load `libraryLoad` (`string`): `"hard"`
   - Slot `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>
