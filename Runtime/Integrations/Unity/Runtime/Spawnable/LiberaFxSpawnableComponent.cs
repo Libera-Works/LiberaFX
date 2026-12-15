@@ -345,8 +345,12 @@ namespace LiberaFx.Unity
         {
             UnityInstanceSession.RequireMainThread();
             if (!Application.isPlaying || manualPreviewTime || !effect || effect.PackageBytes == null) return NativeResult.NotReady;
-            // #141: warm what the next Play will create (the transferred package while the editor sent one).
-            return LiberaFxSharedSimulation.Prewarm(LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes), PreparedOptions);
+            // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
+            // library slots bound (#244).
+            var played = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes);
+            if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = effect.BindSoftLibraries(played, out _)) == null)
+                return NativeResult.NotReady;
+            return LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
         }
         private void Awake()
         {
@@ -633,14 +637,16 @@ namespace LiberaFx.Unity
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes, out var overridden);
-            // #215: soft Point Set libraries: load the ones not loaded yet (a loaded library asset registers itself); the
-            // effect does not start until every one is registered.
-            if (MissingLibraries(packageBytes) != 0)
+            // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
+            // are loaded here; a loaded library asset registers itself). An unbound or unfitting slot is named and the effect
+            // waits (NotReady).
+            if (LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount != 0)
             {
-                foreach (var library in effect.SoftLibraries)
-                    if (library.isSet) _ = library.asset;
+                var bound = effect.BindSoftLibraries(packageBytes, out var unbound);
+                if (bound == null) return Report(NativeResult.NotReady, unbound);
+                packageBytes = bound;
                 if (MissingLibraries(packageBytes) != 0)
-                    return Report(NativeResult.NotReady, "The effect reads soft Point Set libraries that are not loaded; load their library assets first.");
+                    return Report(NativeResult.NotReady, effect.name + ": a bound soft Point Set library did not register.");
             }
             try
             {

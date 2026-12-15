@@ -10,11 +10,13 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     // The supported package extension and LFXP envelope must agree.
-    [ScriptedImporter(3, new[] { "lfxp" })]
+    [ScriptedImporter(4, new[] { "lfxp" })]
     public sealed class LiberaFxSpawnableImporter : ScriptedImporter
     {
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] materialOverrides = Array.Empty<LiberaFxUnityMaterialBinding>();
+        // #244: the library bound to each soft Point Set library slot (entry i = slot i).
+        [SerializeField] private LiberaFxLibraryAsset[] softLibraries = Array.Empty<LiberaFxLibraryAsset>();
 
         [Serializable]
         private sealed class ImportRenderMaterial
@@ -223,38 +225,55 @@ namespace LiberaFx.Unity.Editor
                 bytes[2] == signature[2] && bytes[3] == signature[3];
         }
 
-        // #215: the package's soft Point Set libraries, found among the project's imported .lfxlib files by library id.
-        private static void BindSoftLibraries(LiberaFxSpawnableAsset asset, byte[] bytes, AssetImportContext context)
+        // #244: the library bound to each soft Point Set library slot (entry i = slot i), set in these import settings or by a
+        // .lfxbundle import. Nothing is searched: an unbound slot is reported with the library's name, id and output, and
+        // the effect waits (NotReady) until it is bound. A library that does not fit (another output name or point kind)
+        // is refused with the reason.
+        private void BindSoftLibraries(LiberaFxSpawnableAsset asset, byte[] bytes, AssetImportContext context)
         {
-            var wanted = new List<LiberaFxPackageDependency>();
-            try
+            var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
+            var bound = new LazyLoadReference<LiberaFxLibraryAsset>[slots.Length];
+            for (var index = 0; index < slots.Length; ++index)
             {
-                foreach (var item in LiberaFxPackage.ReadDependencies(bytes))
-                    if (item.Kind == LiberaFxDependencyKind.Library && item.Strength == LiberaFxDependencyStrength.Soft &&
-                        item.Channel == LiberaFxDependencyChannel.Points)
-                        wanted.Add(item);
-            }
-            catch (InvalidOperationException) { return; }
-            if (wanted.Count == 0) return;
-            var found = new List<LazyLoadReference<LiberaFxLibraryAsset>>();
-            var paths = new List<string>();
-            foreach (var guid in AssetDatabase.FindAssets("t:LiberaFxLibraryAsset")) paths.Add(AssetDatabase.GUIDToAssetPath(guid));
-            foreach (var item in wanted)
-            {
-                var match = false;
-                foreach (var path in paths)
+                var library = index < softLibraries.Length ? softLibraries[index] : null;
+                if (library == null)
                 {
-                    var library = AssetDatabase.LoadAssetAtPath<LiberaFxLibraryAsset>(path);
-                    if (library == null || library.LibraryId != item.Id) continue;
-                    context.DependsOnSourceAsset(path);
-                    found.Add(new LazyLoadReference<LiberaFxLibraryAsset>(library));
-                    match = true;
-                    break;
+                    context.LogImportWarning($"LIBERA FX: {asset.name} reads the soft Point Set library {slots[index]}, which is not bound: set Soft Libraries {index} in the import settings (or import the effect's .lfxbundle). It waits (NotReady) until then.");
+                    continue;
                 }
-                if (!match)
-                    context.LogImportWarning($"LIBERA FX: the effect reads the soft Point Set library '{item.Name}' ({item.Id}); import its .lfxlib file.");
+                var path = AssetDatabase.GetAssetPath(library);
+                if (!string.IsNullOrEmpty(path)) context.DependsOnSourceAsset(path);
+                var file = string.IsNullOrEmpty(path) ? library.LibraryBytes : File.ReadAllBytes(path);
+                if (LiberaFxPackage.BindLibrary(bytes, index, file, out var refused) == null)
+                {
+                    context.LogImportError($"LIBERA FX: {asset.name}: {refused}");
+                    continue;
+                }
+                bound[index] = new LazyLoadReference<LiberaFxLibraryAsset>(library);
             }
-            asset.SetSoftLibraries(found.ToArray());
+            asset.SetSoftLibraries(bound);
         }
+
+        /// <summary>#244: binds library to soft library slot `slot` and reimports; false, with error saying why, when it
+        /// does not fit (another output name or point kind) or the package has no such slot.</summary>
+        public bool SetSoftLibrary(int slot, LiberaFxLibraryAsset library, out string error)
+        {
+            error = "";
+            var bytes = File.ReadAllBytes(assetPath);
+            var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
+            if (slot < 0 || slot >= slots.Length)
+            {
+                error = $"The effect has {slots.Length} soft library slot(s); there is no slot {slot}.";
+                return false;
+            }
+            if (library != null && LiberaFxPackage.BindLibrary(bytes, slot, library.LibraryBytes, out error) == null) return false;
+            if (softLibraries.Length < slots.Length) Array.Resize(ref softLibraries, slots.Length);
+            softLibraries[slot] = library;
+            EditorUtility.SetDirty(this);
+            SaveAndReimport();
+            return true;
+        }
+
+        public LiberaFxLibraryAsset[] SoftLibraries => softLibraries;
     }
 }

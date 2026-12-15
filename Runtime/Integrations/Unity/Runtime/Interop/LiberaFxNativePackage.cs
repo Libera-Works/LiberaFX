@@ -21,12 +21,14 @@ namespace LiberaFx.Unity
     internal unsafe struct NativeLibraryInfo
     {
         public uint structSize;
-        public byte kind, reserved0, reserved1, reserved2;
+        public byte kind, pointKind, reserved0, reserved1;
         public fixed byte id[16];
         public fixed byte key[16];
         public ulong revision;
         public uint nameLength;
         public fixed byte name[1028];
+        public uint outputLength; // #244
+        public fixed byte output[1028];
     }
 
     // #203 (liberafx/LbInteropPackage.h): one entry of a package's dependency table.
@@ -93,7 +95,7 @@ namespace LiberaFx.Unity
         public string TargetEngine { get; }
     }
 
-    public static class LiberaFxPackage
+    public static partial class LiberaFxPackage
     {
 #if UNITY_IOS && !UNITY_EDITOR
         private const string Library = "__Internal";
@@ -112,10 +114,14 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_unregister")]
         private static extern unsafe NativeResult UnregisterLibrary(byte* key);
 
-        /// <summary>#215: a .lfxlib file's library id, name and revision; false when it is not a library file.</summary>
-        public static unsafe bool ReadLibrary(byte[] bytes, out Guid id, out string name, out long revision)
+        /// <summary>#215: a .lfxpts file's library id, name and revision; false when it is not a library file.</summary>
+        public static bool ReadLibrary(byte[] bytes, out Guid id, out string name, out long revision) =>
+            ReadLibrary(bytes, out id, out name, out revision, out _, out _);
+
+        /// <summary>#244: also the Point Set Output the file holds and its point kind (1 points, 2 a curve).</summary>
+        public static unsafe bool ReadLibrary(byte[] bytes, out Guid id, out string name, out long revision, out string output, out int pointKind)
         {
-            id = Guid.Empty; name = ""; revision = 0;
+            id = Guid.Empty; name = ""; revision = 0; output = ""; pointKind = 0;
             if (bytes == null || bytes.Length == 0) return false;
             var info = new NativeLibraryInfo { structSize = (uint)sizeof(NativeLibraryInfo) };
             NativeResult result;
@@ -127,10 +133,12 @@ namespace LiberaFx.Unity
             id = new Guid(raw);
             name = Encoding.UTF8.GetString(info.name, (int)Math.Min(info.nameLength, 1024u));
             revision = (long)info.revision;
+            output = Encoding.UTF8.GetString(info.output, (int)Math.Min(info.outputLength, 1024u));
+            pointKind = info.pointKind;
             return true;
         }
 
-        /// <summary>#215: registers a .lfxlib file's content (counted); returns its content key, or null when refused.</summary>
+        /// <summary>#215: registers a .lfxpts file's content (counted); returns its content key, or null when refused.</summary>
         public static unsafe byte[] RegisterLibrary(byte[] bytes)
         {
             if (bytes == null || bytes.Length == 0) return null;

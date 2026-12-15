@@ -6,8 +6,9 @@ using UnityEngine;
 
 namespace LiberaFx.Unity.Editor
 {
-    // #215: a soft Point Set library file (.lfxlib, exported beside an effect) becomes a LiberaFxLibraryAsset.
-    [ScriptedImporter(1, new[] { "lfxlib" })]
+    // #215/#244: a soft Point Set library file (.lfxpts) becomes a LiberaFxLibraryAsset. An effect's .lfxp import settings
+    // bind it to a slot (a .lfxbundle import writes and binds its libraries itself).
+    [ScriptedImporter(2, new[] { "lfxpts" })]
     public sealed class LiberaFxLibraryImporter : ScriptedImporter
     {
         public override void OnImportAsset(AssetImportContext context)

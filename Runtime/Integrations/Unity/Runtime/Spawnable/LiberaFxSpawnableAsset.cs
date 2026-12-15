@@ -11,10 +11,32 @@ namespace LiberaFx.Unity
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] autoResolvedMaterials = Array.Empty<LiberaFxUnityMaterialBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] materialOverrides = Array.Empty<LiberaFxUnityMaterialBinding>();
-        // #215: the soft Point Set libraries the package reads (the importer fills it from the dependency table by library id).
+        // #215/#244: the library bound to each soft Point Set library slot (entry i = slot i). The .lfxp importer's settings
+        // (or a .lfxbundle import) set it; nothing is searched.
         [SerializeField] private LazyLoadReference<LiberaFxLibraryAsset>[] softLibraries = Array.Empty<LazyLoadReference<LiberaFxLibraryAsset>>();
 
         public LazyLoadReference<LiberaFxLibraryAsset>[] SoftLibraries => softLibraries;
+
+        /// <summary>#244: the package bytes with every soft library slot bound to its SoftLibraries entry (loading lazy entries
+        /// that are not loaded). Null, with error naming the slot's library, id and output, when a slot is unbound or its
+        /// library does not fit. A package without slots is returned as it is.</summary>
+        public byte[] BindSoftLibraries(byte[] bytes, out string error)
+        {
+            error = "";
+            var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
+            for (var index = 0; index < slots.Length; ++index)
+            {
+                var library = index < softLibraries.Length && softLibraries[index].isSet ? softLibraries[index].asset : null;
+                if (library == null)
+                {
+                    error = $"{name} reads the soft Point Set library {slots[index]}, which is not bound: set Soft Libraries {index} in the .lfxp import settings (or import the effect's .lfxbundle).";
+                    return null;
+                }
+                bytes = LiberaFxPackage.BindLibrary(bytes, index, library.LibraryBytes, out error);
+                if (bytes == null) return null;
+            }
+            return bytes;
+        }
         public void SetSoftLibraries(LazyLoadReference<LiberaFxLibraryAsset>[] libraries) =>
             softLibraries = libraries ?? Array.Empty<LazyLoadReference<LiberaFxLibraryAsset>>();
 
