@@ -32,6 +32,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR
 
 add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodot.cpp
+    src/Player/LiberaFxGodotLibrary.cpp
     src/Player/LiberaFxGodotPlayer.cpp
     src/Player/LiberaFxGodotPlayerGameIo.cpp
     src/Player/LiberaFxGodotPlayerDiscontinuity.cpp

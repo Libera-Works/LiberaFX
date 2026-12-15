@@ -11,6 +11,12 @@ namespace LiberaFx.Unity
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] autoResolvedMaterials = Array.Empty<LiberaFxUnityMaterialBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] materialOverrides = Array.Empty<LiberaFxUnityMaterialBinding>();
+        // #215: the soft Point Set libraries the package reads (the importer fills it from the dependency table by library id).
+        [SerializeField] private LazyLoadReference<LiberaFxLibraryAsset>[] softLibraries = Array.Empty<LazyLoadReference<LiberaFxLibraryAsset>>();
+
+        public LazyLoadReference<LiberaFxLibraryAsset>[] SoftLibraries => softLibraries;
+        public void SetSoftLibraries(LazyLoadReference<LiberaFxLibraryAsset>[] libraries) =>
+            softLibraries = libraries ?? Array.Empty<LazyLoadReference<LiberaFxLibraryAsset>>();
 
         public byte[] PackageBytes => packageBytes;
         public LiberaFxUnityRenderAssetBinding[] AutoResolvedAssets => autoResolvedAssets;

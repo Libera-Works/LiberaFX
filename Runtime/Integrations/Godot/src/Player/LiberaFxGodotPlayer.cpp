@@ -6,6 +6,7 @@
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/math/LbMathDeterminism.h"
+#include "liberafx/LbLibraries.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -96,6 +97,11 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     auto result = liberafx::loadSpawnablePackage(played.bytes, played.count, package);
     if (result != Result::Ok) {
         return code(result);
+    }
+    // #215: an effect with soft Point Set libraries starts once their LiberaLibraryResource files are loaded.
+    if (liberafx::missingLibraries(package) != 0) {
+        gpuError_ = "The effect reads soft Point Set libraries that are not loaded; load their .lfxlib resources first.";
+        return code(Result::NotReady);
     }
     reportPackageDependencies(package, played.bytes, played.count);
     if (played.assetOverride) {

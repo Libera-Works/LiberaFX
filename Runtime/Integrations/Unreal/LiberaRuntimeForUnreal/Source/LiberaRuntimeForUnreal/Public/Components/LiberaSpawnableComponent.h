@@ -14,6 +14,8 @@
 namespace liberafx { namespace post_process { struct Entry; } }
 namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
 class ULiberaSpawnableAsset;
+class ULiberaLibraryAsset;
+struct FStreamableHandle;
 class UCameraComponent;
 class USceneComponent;
 class UMaterialInterface;
@@ -750,6 +752,11 @@ private:
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
+    // #215: starts loading the package's soft libraries; Play runs again once they are loaded.
+    ELiberaRuntimeResult RequestSoftLibraries(bool bRestart);
+    TSharedPtr<FStreamableHandle> SoftLibraryLoad;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     void DrainEvents();
     void ReleaseHost();
     // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).

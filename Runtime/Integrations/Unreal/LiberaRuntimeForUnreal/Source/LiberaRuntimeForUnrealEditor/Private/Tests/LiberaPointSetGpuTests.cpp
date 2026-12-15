@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaLibraryAsset.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -41,7 +42,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         return true;
     }
     enum class Mode { Sphere, Weighted, Curve, Attributes };
-    auto run = [&](const TCHAR *file, Mode mode) -> bool
+    auto run = [&](const TCHAR *file, Mode mode, bool soft = false) -> bool
     {
         TArray<uint8> bytes;
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))))
@@ -87,6 +88,29 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         effect->EffectCameraOverride = camera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
+        // #215 soft Point Set library: the effect does not start until the library asset is loaded (registered).
+        ULiberaLibraryAsset *library = nullptr;
+        ON_SCOPE_EXIT
+        {
+            if (library) library->RemoveFromRoot();
+        };
+        if (soft)
+        {
+            if (!TestEqual(TEXT("Waits for its soft library"), effect->Play(), ELiberaRuntimeResult::NotReady))
+            {
+                return false;
+            }
+            TArray<uint8> libraryBytes;
+            library = NewObject<ULiberaLibraryAsset>();
+            library->AddToRoot();
+            if (!TestTrue(TEXT("Read library"), FFileHelper::LoadFileToArray(libraryBytes, *FPaths::Combine(directory, TEXT("gpu-point-set-library.lfxlib")))) ||
+                !TestEqual(TEXT("Accept library"), library->SetLibraryBytes(libraryBytes), ELiberaRuntimeResult::Ok) ||
+                !TestTrue(TEXT("Library registered"), library->IsRegistered()))
+            {
+                return false;
+            }
+            package->SoftLibraries.Add(library);
+        }
         const auto prepared = effect->PrewarmEffect();
         const auto played = effect->Play();
         if (!TestEqual(TEXT("Prepare"), prepared, ELiberaRuntimeResult::Ok) || !TestEqual(TEXT("Play"), played, ELiberaRuntimeResult::Ok))
@@ -246,6 +270,9 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
     const auto plain = run(TEXT("gpu-point-set.lfxp"), Mode::Sphere);
     const auto weighted = run(TEXT("gpu-point-set-weighted.lfxp"), Mode::Weighted);
     const auto curve = run(TEXT("gpu-point-set-curve.lfxp"), Mode::Curve);
-    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve;
+    // #215: the same Sphere from a Point Set library, hard (in the package) and soft (a registered library asset).
+    const auto library = run(TEXT("gpu-point-set-library.lfxp"), Mode::Sphere);
+    const auto softLibrary = run(TEXT("gpu-point-set-library-soft.lfxp"), Mode::Sphere, true);
+    return run(TEXT("gpu-point-set-attributes.lfxp"), Mode::Attributes) && plain && weighted && curve && library && softLibrary;
 }
 #endif

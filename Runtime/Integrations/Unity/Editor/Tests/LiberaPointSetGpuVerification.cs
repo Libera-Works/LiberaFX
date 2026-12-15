@@ -20,7 +20,8 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaPointSetGpuVerification.Active";
         // The plain fixture, then gpu-point-set-weighted.lfxp (Point Set Weight: only the upper half emits).
-        static LiberaFxSpawnableComponent effect, weightedEffect, curveEffect, attributesEffect;
+        static LiberaFxSpawnableComponent effect, weightedEffect, curveEffect, attributesEffect, libraryEffect, softLibraryEffect;
+        static LiberaFxLibraryAsset softLibrary;
         static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "point-set-gpu-verification.txt");
 
@@ -48,7 +49,7 @@ namespace LiberaFx.Unity.Editor
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                 field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
-                LiberaFxSpawnableComponent Spawn(string file)
+                LiberaFxSpawnableComponent Spawn(string file, bool soft = false)
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, file));
                     bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
@@ -59,6 +60,15 @@ namespace LiberaFx.Unity.Editor
                     var spawned = owner.AddComponent<LiberaFxSpawnableComponent>();
                     Require(spawned.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + spawned.LastError);
                     owner.SetActive(true);
+                    if (soft)
+                    {
+                        // #215: the effect waits for its soft library, then starts once the library asset is loaded.
+                        Require(spawned.Play() == NativeResult.NotReady, "Waits for its soft library: " + spawned.LastError);
+                        softLibrary = ScriptableObject.CreateInstance<LiberaFxLibraryAsset>();
+                        Require(softLibrary.SetLibraryBytes(File.ReadAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxlib"))) &&
+                            softLibrary.IsRegistered, "The library asset registers its content.");
+                        // A runtime-made library is not a persistent asset, so it is not put in SoftLibraries: it is registered.
+                    }
                     Require(spawned.Play() == NativeResult.Ok, "Play: " + spawned.LastError);
                     return spawned;
                 }
@@ -66,6 +76,8 @@ namespace LiberaFx.Unity.Editor
                 weightedEffect = Spawn("gpu-point-set-weighted.lfxp");
                 curveEffect = Spawn("gpu-point-set-curve.lfxp");
                 attributesEffect = Spawn("gpu-point-set-attributes.lfxp");
+                libraryEffect = Spawn("gpu-point-set-library.lfxp");
+                softLibraryEffect = Spawn("gpu-point-set-library-soft.lfxp", true);
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -78,7 +90,8 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect) + VerifyAttributes(attributesEffect);
+                var report = Verify(effect, false) + Verify(weightedEffect, true) + VerifyCurve(curveEffect) + VerifyAttributes(attributesEffect) +
+                    "library: " + Verify(libraryEffect, false) + "soft library: " + Verify(softLibraryEffect, false);
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Sets match Unreal\n");
                 Finish(null);
             }

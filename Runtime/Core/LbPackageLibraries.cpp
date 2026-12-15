@@ -224,3 +224,35 @@ auto missing(const SpawnablePackage& package) -> std::uint32_t
 }
 
 } // namespace liberafx::package_libraries
+
+#include "liberafx/LbLibraries.h"
+
+namespace liberafx {
+
+auto readLibraryFile(const std::uint8_t* bytes, std::size_t size, LibraryFileInfo& info) -> bool
+{
+    auto container = package_libraries::Container{};
+    if (!package_libraries::readContainer(bytes, size, container)) return false;
+    info.id = container.id;
+    info.key = container.key;
+    info.name = std::move(container.name);
+    info.revision = container.revision;
+    return true;
+}
+
+auto registerLibraryFile(const std::uint8_t* bytes, std::size_t size, std::array<std::uint8_t, 16>& key) -> bool
+{
+    return package_libraries::registerContainer(bytes, size, key);
+}
+
+auto unregisterLibrary(const std::array<std::uint8_t, 16>& key) -> bool
+{
+    return package_libraries::unregisterKey(key);
+}
+
+auto missingLibraries(const SpawnablePackage& package) -> std::uint32_t
+{
+    return package_libraries::missing(package);
+}
+
+} // namespace liberafx

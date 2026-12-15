@@ -29,15 +29,38 @@ func run() -> void:
 		return
 	if not await run_fixture("gpu-point-set-attributes.lfxp", Mode.ATTRIBUTES):
 		return
+	# #215: the same Sphere from a Point Set library, hard (in the package) and soft (gpu-point-set-library.lfxlib
+	# loaded as a LiberaLibraryResource with ResourceLoader.load_threaded_request before the effect can start).
+	if not await run_fixture("gpu-point-set-library.lfxp", Mode.SPHERE):
+		return
+	if not await run_fixture("gpu-point-set-library-soft.lfxp", Mode.SPHERE, true):
+		return
 	print("PASS: Godot GPU Point Sets match Unreal")
 	quit(0)
 
 
-func run_fixture(file: String, mode: Mode) -> bool:
+func run_fixture(file: String, mode: Mode, soft := false) -> bool:
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	if not check(not bytes.is_empty(), "Fixture exists"):
 		return false
 	bytes[28] = 0 # Root GPU particles need a manually ended root, as on Unreal.
+	var library: Resource = null
+	if soft:
+		var waiting: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		root.add_child(waiting)
+		var refused: int = waiting.play_package(bytes)
+		waiting.queue_free()
+		if not check(refused == 7, "Waits for its soft library (NOT_READY): " + str(refused)):
+			return false
+		const LIBRARY = "res://gpu-point-set-library.lfxlib"
+		if not check(ResourceLoader.load_threaded_request(LIBRARY) == OK, "Library load requested"):
+			return false
+		while ResourceLoader.load_threaded_get_status(LIBRARY) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await process_frame
+		library = ResourceLoader.load_threaded_get(LIBRARY)
+		if not check(library != null and library.get_class() == "LiberaLibraryResource" and library.is_registered(),
+				"Library loaded and registered"):
+			return false
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var camera := Camera3D.new()

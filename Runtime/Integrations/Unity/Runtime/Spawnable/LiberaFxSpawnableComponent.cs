@@ -606,6 +606,12 @@ namespace LiberaFx.Unity
             return true;
         }
 
+        private static uint MissingLibraries(byte[] packageBytes)
+        {
+            try { return LiberaFxPackage.ReadInfo(packageBytes).MissingLibraryCount; }
+            catch (InvalidOperationException) { return 0; } // the host reports the invalid package
+        }
+
         public NativeResult Play(bool restart = true)
         {
             if (!effect || effect.PackageBytes == null || effect.PackageBytes.Length == 0)
@@ -628,6 +634,15 @@ namespace LiberaFx.Unity
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes, out var overridden);
+            // #215: soft Point Set libraries: load the ones not loaded yet (a loaded library asset registers itself); the
+            // effect does not start until every one is registered.
+            if (MissingLibraries(packageBytes) != 0)
+            {
+                foreach (var library in effect.SoftLibraries)
+                    if (library.isSet) _ = library.asset;
+                if (MissingLibraries(packageBytes) != 0)
+                    return Report(NativeResult.NotReady, "The effect reads soft Point Set libraries that are not loaded; load their library assets first.");
+            }
             try
             {
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime

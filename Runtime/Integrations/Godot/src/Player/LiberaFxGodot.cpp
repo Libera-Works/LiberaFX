@@ -1,5 +1,6 @@
 // The shared effect world and the GDExtension entry point.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotPreviewDiscovery.h"
@@ -169,6 +170,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerGodotDebugPlayback();
         registerLiveGameClasses();
         godot::ClassDB::register_class<LiberaPreviewDiscovery>(); // #237 one-button connect
+        registerLibraryClasses(); // #215 soft Point Set libraries (.lfxlib)
         // #88: Project Settings > Libera Fx > Runtime > Topology Backend (read when an effect starts playing).
         if (auto* settings = godot::ProjectSettings::get_singleton())
         {
@@ -193,6 +195,7 @@ void uninitialize(godot::ModuleInitializationLevel level)
         metaball_shaders::releaseShaders();
         render_targets::shutdownLayers();
         fluid_pool::shutdown(); // idle fluid grids and the shared fluid pipelines (#123)
+        unregisterLibraryLoader();
     }
 }
 

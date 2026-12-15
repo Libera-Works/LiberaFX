@@ -13,6 +13,20 @@ namespace LiberaFx.Unity
         public fixed byte targetEngine[68];
         public fixed byte assetId[16];
         public uint dependencyCount; // #203
+        public uint softLibraryCount, missingLibraryCount; // #215
+    }
+
+    // #215 (liberafx/LbInteropPackage.h): a soft Point Set library file's header.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeLibraryInfo
+    {
+        public uint structSize;
+        public byte kind, reserved0, reserved1, reserved2;
+        public fixed byte id[16];
+        public fixed byte key[16];
+        public ulong revision;
+        public uint nameLength;
+        public fixed byte name[1028];
     }
 
     // #203 (liberafx/LbInteropPackage.h): one entry of a package's dependency table.
@@ -52,11 +66,16 @@ namespace LiberaFx.Unity
     /// <summary>What a compiled .lfxp package says about itself.</summary>
     public readonly struct LiberaFxPackageInfo
     {
-        internal LiberaFxPackageInfo(uint version, uint templates, uint ports, uint flags, string engine, uint dependencies)
+        internal LiberaFxPackageInfo(uint version, uint templates, uint ports, uint flags, string engine, uint dependencies,
+            uint softLibraries = 0, uint missingLibraries = 0)
         {
             PackageVersion = version; TemplateCount = templates; GameIoPortCount = ports; Flags = flags; TargetEngine = engine;
-            DependencyCount = dependencies;
+            DependencyCount = dependencies; SoftLibraryCount = softLibraries; MissingLibraryCount = missingLibraries;
         }
+
+        /// <summary>#215: the package's soft Point Set libraries, and how many are not registered now (it starts at 0).</summary>
+        public uint SoftLibraryCount { get; }
+        public uint MissingLibraryCount { get; }
 
         /// <summary>#203: entries of the package's dependency table (<see cref="LiberaFxPackage.ReadDependencies"/>).</summary>
         public uint DependencyCount { get; }
@@ -86,6 +105,48 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_dependency")]
         private static extern unsafe NativeResult ReadDependency(byte* bytes, ulong count, uint index, NativePackageDependency* dependency);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_read_info")]
+        private static extern unsafe NativeResult ReadLibraryInfo(byte* bytes, ulong count, NativeLibraryInfo* info);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_register")]
+        private static extern unsafe NativeResult RegisterLibrary(byte* bytes, ulong count, byte* key);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_unregister")]
+        private static extern unsafe NativeResult UnregisterLibrary(byte* key);
+
+        /// <summary>#215: a .lfxlib file's library id, name and revision; false when it is not a library file.</summary>
+        public static unsafe bool ReadLibrary(byte[] bytes, out Guid id, out string name, out long revision)
+        {
+            id = Guid.Empty; name = ""; revision = 0;
+            if (bytes == null || bytes.Length == 0) return false;
+            var info = new NativeLibraryInfo { structSize = (uint)sizeof(NativeLibraryInfo) };
+            NativeResult result;
+            fixed (byte* data = bytes) result = ReadLibraryInfo(data, (ulong)bytes.LongLength, &info);
+            if (result != NativeResult.Ok) return false;
+            var raw = new byte[16];
+            for (var i = 0; i < 16; ++i) raw[i] = info.id[i];
+            Array.Reverse(raw, 0, 4); Array.Reverse(raw, 4, 2); Array.Reverse(raw, 6, 2);
+            id = new Guid(raw);
+            name = Encoding.UTF8.GetString(info.name, (int)Math.Min(info.nameLength, 1024u));
+            revision = (long)info.revision;
+            return true;
+        }
+
+        /// <summary>#215: registers a .lfxlib file's content (counted); returns its content key, or null when refused.</summary>
+        public static unsafe byte[] RegisterLibrary(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0) return null;
+            var key = new byte[16];
+            NativeResult result;
+            fixed (byte* data = bytes) fixed (byte* output = key) result = RegisterLibrary(data, (ulong)bytes.LongLength, output);
+            return result == NativeResult.Ok ? key : null;
+        }
+
+        /// <summary>#215: undoes one registration.</summary>
+        public static unsafe void UnregisterLibrary(byte[] key)
+        {
+            if (key == null || key.Length != 16) return;
+            fixed (byte* data = key) UnregisterLibrary(data);
+        }
+
         /// <summary>Reads a package's metadata; throws when the bytes are not a loadable .lfxp package.</summary>
         public static unsafe LiberaFxPackageInfo ReadInfo(byte[] bytes)
         {
@@ -98,7 +159,7 @@ namespace LiberaFx.Unity
             var length = (int)Math.Min(info.targetEngineLength, 67u);
             var engine = length == 0 ? "" : Encoding.UTF8.GetString(info.targetEngine, length);
             return new LiberaFxPackageInfo(info.packageVersion, info.templateCount, info.gameIoPortCount, info.flags, engine,
-                info.dependencyCount);
+                info.dependencyCount, info.softLibraryCount, info.missingLibraryCount);
         }
 
         /// <summary>#203: the package's dependency table; throws when the bytes are not a loadable .lfxp package.</summary>

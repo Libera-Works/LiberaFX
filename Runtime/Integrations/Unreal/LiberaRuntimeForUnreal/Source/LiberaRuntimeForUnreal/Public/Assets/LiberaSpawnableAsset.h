@@ -9,6 +9,7 @@
 
 class UAssetImportData;
 class UMaterialInterface;
+class ULiberaLibraryAsset;
 namespace liberafx { struct SpawnablePackage; }
 
 UENUM()
@@ -70,6 +71,11 @@ public:
     bool SetResourceOverride(const FString& identity, ELiberaPackageResourceKind kind, UObject* asset, FString& error);
     virtual void GetAssetRegistryTags(FAssetRegistryTagsContext context) const override;
 #endif
+
+    /** #215: the soft Point Set libraries the package reads (imported .lfxlib files). The component loads them with the
+        streamable manager before it plays; the importer fills this from the package's dependency table. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime")
+    TArray<TSoftObjectPtr<ULiberaLibraryAsset>> SoftLibraries;
 
 #if WITH_EDITORONLY_DATA
     UPROPERTY(VisibleAnywhere, Instanced, Category = "Import Settings")

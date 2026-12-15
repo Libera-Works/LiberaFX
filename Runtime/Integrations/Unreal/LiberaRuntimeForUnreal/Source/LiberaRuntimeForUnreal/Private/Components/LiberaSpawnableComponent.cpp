@@ -1,4 +1,8 @@
 #include "LiberaSpawnableComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "LiberaLibraryAsset.h"
+#include "liberafx/LbLibraries.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "LiberaAssetOverride.h"
 #include "liberafx/LbRuntimeProfile.h"
@@ -232,6 +236,8 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     const auto packageBytes = played.Bytes;
     auto result = liberafx::loadSpawnablePackage(packageBytes.GetData(), packageBytes.Num(), package);
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    // #215: an effect with soft Point Set libraries starts once they are loaded (no half-drawn frames).
+    if (liberafx::missingLibraries(package) != 0) return Report(RequestSoftLibraries(bRestart));
     LastError.Reset();
     auto rendering = FLiberaSpawnableRenderStatePtr(new FLiberaSpawnableRenderState(*this));
     if (!rendering->Prepare(package)) return Report(ELiberaRuntimeResult::UnsupportedBinary);
@@ -730,6 +736,32 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     options.registryCount = projectNodes.Num();
     const auto played=LiberaPlayedPackage(*Package); // #141: warm what the next Play will create
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),played.Bytes.GetData(),played.Bytes.Num(),options));
+}
+
+ELiberaRuntimeResult ULiberaSpawnableComponent::RequestSoftLibraries(bool bRestart)
+{
+    if (SoftLibraryLoad.IsValid() && SoftLibraryLoad->IsLoadingInProgress()) return ELiberaRuntimeResult::NotReady;
+    TArray<FSoftObjectPath> paths;
+    for (const auto& library : Package->SoftLibraries)
+    {
+        if (!library.IsNull() && !library.Get()) paths.Add(library.ToSoftObjectPath());
+    }
+    if (paths.IsEmpty())
+    {
+        LastError = TEXT("The effect reads soft Point Set libraries that are not loaded; add their library assets to the spawnable asset's Soft Libraries.");
+        return ELiberaRuntimeResult::NotReady;
+    }
+    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this, bRestart]()
+    {
+        if (!Package) return;
+        for (const auto& library : Package->SoftLibraries)
+        {
+            if (auto* loaded = library.Get()) LoadedLibraries.AddUnique(loaded);
+        }
+        (void)Play(bRestart);
+    }));
+    LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
+    return ELiberaRuntimeResult::NotReady;
 }
 
 auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult

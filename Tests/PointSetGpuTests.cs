@@ -291,6 +291,14 @@ internal static class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-attributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Attributes(Graph(ColorSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
+        // #215 Point Set library: the same Sphere read from a library, hard (in the package) and soft (the engine registers
+        // gpu-point-set-library.lfxlib before it plays gpu-point-set-library-soft.lfxp). Same particles as gpu-point-set.lfxp.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(graph, null, soft: false, out _))));
+        var softLibrary = SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(graph, null, soft: true, out var sphereLibrary));
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-soft.lfxp"), SpawnableGroupPackageBinary.Serialize(softLibrary));
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxlib"), LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(
+            sphereLibrary.Id, sphereLibrary.Name, sphereLibrary.Revision, softLibrary.PointSetLibraries.Single().Payload));
         // #140 GPU Point Set sources: Swarm publishes Swarm Points and Swarm Lines; Copy reads them on the GPU, Echo on the CPU.
         GpuPointSetSourceTests.WriteFixture(directory);
         // Unity binds the GPU Particle node by id.

@@ -49,6 +49,7 @@ namespace LiberaFx.Unity.Editor
                 ResolvePackageBindings(bytes, context, out var resolvedAssets, out var resolvedMaterials);
                 asset.SetResolvedBindings(resolvedAssets, resourceOverrides, resolvedMaterials, materialOverrides);
                 ReportDependencies(asset, bytes, context);
+                BindSoftLibraries(asset, bytes, context);
                 // Preserve the established local ID so scene/prefab references survive reimport.
                 context.AddObjectToAsset("package", asset);
                 context.SetMainObject(asset);
@@ -220,6 +221,40 @@ namespace LiberaFx.Unity.Editor
             return bytes != null && bytes.Length >= 4 &&
                 bytes[0] == signature[0] && bytes[1] == signature[1] &&
                 bytes[2] == signature[2] && bytes[3] == signature[3];
+        }
+
+        // #215: the package's soft Point Set libraries, found among the project's imported .lfxlib files by library id.
+        private static void BindSoftLibraries(LiberaFxSpawnableAsset asset, byte[] bytes, AssetImportContext context)
+        {
+            var wanted = new List<LiberaFxPackageDependency>();
+            try
+            {
+                foreach (var item in LiberaFxPackage.ReadDependencies(bytes))
+                    if (item.Kind == LiberaFxDependencyKind.Library && item.Strength == LiberaFxDependencyStrength.Soft &&
+                        item.Channel == LiberaFxDependencyChannel.Points)
+                        wanted.Add(item);
+            }
+            catch (InvalidOperationException) { return; }
+            if (wanted.Count == 0) return;
+            var found = new List<LazyLoadReference<LiberaFxLibraryAsset>>();
+            var paths = new List<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:LiberaFxLibraryAsset")) paths.Add(AssetDatabase.GUIDToAssetPath(guid));
+            foreach (var item in wanted)
+            {
+                var match = false;
+                foreach (var path in paths)
+                {
+                    var library = AssetDatabase.LoadAssetAtPath<LiberaFxLibraryAsset>(path);
+                    if (library == null || library.LibraryId != item.Id) continue;
+                    context.DependsOnSourceAsset(path);
+                    found.Add(new LazyLoadReference<LiberaFxLibraryAsset>(library));
+                    match = true;
+                    break;
+                }
+                if (!match)
+                    context.LogImportWarning($"LIBERA FX: the effect reads the soft Point Set library '{item.Name}' ({item.Id}); import its .lfxlib file.");
+            }
+            asset.SetSoftLibraries(found.ToArray());
         }
     }
 }
