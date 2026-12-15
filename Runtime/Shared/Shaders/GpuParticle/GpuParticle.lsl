@@ -300,6 +300,13 @@ uint LiberaGpuRangeCount()
     return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 2u) : LIBERA_CONST(SpawnCount);
 }
 
+// #213 particle ids: particles born before this step. PrepareSpawn has already added this step's range to the
+// births (word 3), so the GPU-decided range takes it back off.
+uint LiberaGpuRangeBornBefore()
+{
+    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 3u) - LIBERA_LOAD(SpawnState, 2u) : LIBERA_CONST(SpawnTotal);
+}
+
 void LiberaGpuRunParticle(uint i, bool tracing)
 {
     uint capacity = LIBERA_CONST(Capacity);
@@ -317,10 +324,11 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         p.color = float4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = float4(1.0, 1.0, 0.0, 0.0);
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
-        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range).
-        uint birth = (i + capacity - LIBERA_CONST(SpawnStart)) % capacity;
+        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
+        // #212: with the GPU-decided range, SpawnState's births before this step).
+        uint birth = (i + capacity - LiberaGpuRangeStart()) % capacity;
         uint systemSeed = LiberaInstanceSystemSeed(LIBERA_LOAD(Instructions, 3u).w, LIBERA_CONST(EmitterSeed));
-        p.seedAlive = uint4(LiberaParticleSeed(systemSeed, LIBERA_CONST(SpawnTotal) + birth + 1u), 1u, 0u, 0u);
+        p.seedAlive = uint4(LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore() + birth + 1u), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
         for (uint c = 0u; c < customCount; ++c) LIBERA_STORE(CustomData, i * customCount + c, 0u);
     }
