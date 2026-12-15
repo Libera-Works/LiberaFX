@@ -1682,9 +1682,9 @@
         "Assets/Translations/QualityLod.*.json"
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
+      "ui": ["--quality-lod"],
       "tests": {
         "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--draw-order"],
-        "ui": ["--quality-lod"],
         "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests"],
         "godot": ["package_preview_smoke", "lod_view_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews"],
