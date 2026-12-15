@@ -21,7 +21,8 @@ internal static class ParticleMaterialTests
     internal static void Run()
     {
         var draw = GraphNodeDefinition.Find(new("CpuParticleSpriteDraw"))!;
-        Require(draw.Parameters.Where(p => !p.Hidden).Select(p => p.Id).SequenceEqual([ParticleSort.ParameterId, "frameBlend",
+        Require(draw.Parameters.Where(p => !p.Hidden).Select(p => p.Id).SequenceEqual([ParticleSort.ParameterId,
+                ParticleSort.MethodParameterId, ParticleSort.CellsParameterId, ParticleSort.BucketsParameterId, "frameBlend",
                 LiberaFx.Services.Sprite.SpriteSoftParticles.DistanceId, LiberaFx.Services.Sprite.SpriteSoftParticles.FadeStartId,
                 LiberaFx.Services.Sprite.SpriteSoftParticles.FadeLengthId, "blendMode", "drawScale", RenderTargets.BlendParameterId,
                 .. RendererBounds.ParameterIds]),
