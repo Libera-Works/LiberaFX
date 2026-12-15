@@ -32,6 +32,13 @@ internal static class VisualCheckFixtures
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, graph.Nodes.Single(node => node.Name == name).Id.ToByteArray(true), out var alive));
                 if (alive != 1) throw new InvalidOperationException($"{name}: {alive} particles alive, expected 1.");
             }
+            // #226 every CPU sort pair keeps its two particles.
+            foreach (var (_, gpu, mode, method) in ParticleSamples.VisualCheckSortRow.Where(item => !item.Gpu))
+            {
+                var name = $"Sort CPU {mode} {method}";
+                Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, graph.Nodes.Single(node => node.Name == name).Id.ToByteArray(true), out var alive));
+                if (alive != 2) throw new InvalidOperationException($"{name}: {alive} particles alive, expected 2.");
+            }
         }
         finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
         Console.WriteLine($"Visual check fixtures written to {directory}.");

@@ -17,6 +17,8 @@ namespace LiberaFx.Unity.Editor
     /// is fainter than the hard one where they cut the ground and matches it higher up, at URP render scale 1 and 0.5.
     /// The decal takes the fixture's red Color tint. #223: seen from above in an HDR capture, the Direct Ribbon ring
     /// with Tint (4, 2, 1) is 8, 4 and 2 times the (0.5, 0.5, 0.5) one in red, green and blue (not clamped to white).
+    /// #226: seen from +z, each sorted particle pair (Exact, Cells, Buckets; CPU and GPU) shows its near blue sprite over the
+    /// far red one, and the unsorted pairs the other way round.
     /// Fixtures: LiberaFx.Tests --visual-check-fixtures DIR; set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES=DIR.
     /// Needs com.unity.render-pipelines.universal (the check builds a URP asset with a Decal renderer feature and the
     /// depth texture). Run LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run (no -quit); it exits the Editor.
@@ -201,10 +203,66 @@ namespace LiberaFx.Unity.Editor
                 Require(hdr.r > 6.5f * gray.r && hdr.r < 9.5f * gray.r && hdr.g > 3.2f * gray.g && hdr.g < 4.8f * gray.g &&
                         hdr.b > 1.6f * gray.b && hdr.b < 2.4f * gray.b,
                     "The HDR ribbon is 8, 4 and 2 times the gray one (not clamped to white): " + report);
-                File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker, soft sprites (procedural and built-in) fade at the ground and HDR ribbon colours reach the screen\n");
-                Finish(null);
+
+                // #226 the sort row: the camera moves first and the effect sorts for it over a few frames (CPU particles
+                // sort for Camera.main in Update).
+                camera.orthographicSize = 5.5f;
+                camera.transform.SetPositionAndRotation(World(0, ParticleSampleSort.Height, 12),
+                    Quaternion.LookRotation(World(0, ParticleSampleSort.Height, 0) - World(0, ParticleSampleSort.Height, 12), Vector3.up));
+                sortCamera = camera;
+                startFrame = Time.frameCount;
+                EditorApplication.update += CheckSort;
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }
+        }
+
+        static Camera sortCamera;
+
+        // #226 the sort row of the fixture (ParticleSamples.VisualCheckSortRow): x, GPU, sorted, label; pairs at effect
+        // y = Height, blue at z = +1 born first, red at z = -1.
+        static class ParticleSampleSort
+        {
+            internal const double Height = 20;
+            internal static readonly (double X, bool Gpu, bool Sorted, string Label)[] Row =
+            {
+                (-7, false, false, "CPU None"), (-5, false, true, "CPU Exact"), (-3, false, true, "CPU Cells"), (-1, false, true, "CPU Buckets"),
+                (1, true, false, "GPU None"), (3, true, true, "GPU Exact"), (5, true, true, "GPU Cells"), (7, true, true, "GPU Buckets")
+            };
+        }
+
+        // #226 each pair in the sort row (ParticleSamples.VisualCheckSortRow): blue over red where sorted, red over blue in
+        // simulation order, the same for every method on the CPU and the GPU.
+        static void CheckSort()
+        {
+            try
+            {
+                if (Time.frameCount < startFrame + 5) return;
+                EditorApplication.update -= CheckSort;
+                var camera = sortCamera;
+                var image = LiberaVisualScene.Capture(camera, Width, Height, "visual-sort");
+                var sortedMargins = new List<float>();
+                var unsortedMargins = new List<float>();
+                foreach (var (x, gpu, sorted, label) in ParticleSampleSort.Row)
+                {
+                    var screen = camera.WorldToScreenPoint(World(x, ParticleSampleSort.Height, 0));
+                    var (px, py) = ((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight));
+                    var sum = Color.clear;
+                    for (var y = py - 3; y <= py + 3; y++)
+                        for (var x2 = px - 3; x2 <= px + 3; x2++)
+                            sum += image.GetPixel(Mathf.Clamp(x2, 0, Width - 1), Mathf.Clamp(y, 0, Height - 1));
+                    var colour = sum / 49;
+                    var margin = colour.b - colour.r;
+                    report += $"sort {label}: {colour} blue - red {margin:F3}\n";
+                    (sorted ? sortedMargins : unsortedMargins).Add(margin);
+                }
+                Require(unsortedMargins.All(margin => margin < 0), "Unsorted pairs draw the far red sprite over the near blue one: " + report);
+                Require(sortedMargins.All(margin => margin > 0 && margin > unsortedMargins.Max() + .2f),
+                    "Sorted pairs (Exact, Cells, Buckets; CPU and GPU) draw the near blue sprite over the far red one: " + report);
+                Require(sortedMargins.Max() - sortedMargins.Min() < .05f, "Every sort method gives the same colour: " + report);
+                File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker, soft sprites (procedural and built-in) fade at the ground, HDR ribbon colours reach the screen and every sort method draws back to front\n");
+                Finish(null);
+            }
+            catch (Exception error) { EditorApplication.update -= CheckSort; Finish(error); }
         }
 
         static Vector3 World(double x, double y, double z)

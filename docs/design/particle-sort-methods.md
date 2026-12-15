@@ -124,4 +124,6 @@ The C# twin (`LiberaGpu.Core.GpuParticleBucketSort`) computes the same order; th
 - [x] Shader module + C# twin + gpu-core test (`GpuParticleBucketSort`, `VerifyParticleBucketSort`; shader-sdk DXC)
 - [x] Unreal, Godot, Unity CPU method + GPU dispatch + fixture cases `viewDepthCells`, `distanceBuckets` (engine runs:
   see the #226 report)
-- [ ] Visual check per method in the engines (not run: the fixture order checks compare every slot of both cases)
+- [x] Visual check per method in the engines: the sort row of the visual-check fixture (visual-checks.md, Particle sort
+  methods): Unreal `Libera.Runtime.VisualDecalSoft`, Godot `visual_decal_soft_smoke`, Unity
+  `LiberaVisualDecalSoftVerification`

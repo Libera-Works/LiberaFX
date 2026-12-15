@@ -68,6 +68,21 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
 - Measured 2026-12-15: Unreal 8, 4, 2 exactly (two runs: the regenerated `M_LiberaRibbon`, then the saved copy);
   Unity 6.3 URP 8, 4, 2 exactly (no runtime change); Godot Forward+ 8.00, 4.02, 2.02; Godot Mobile 4.02, 4.02, 2.02.
 
+## Particle sort methods (#226, front capture)
+
+- Eight particle systems in a row at effect y = 20 (out of the other views), x = −7 … +7 every 2 m: CPU and GPU, each
+  with Sort particles No, and View depth with Exact, Cells (4 per axis) and Buckets (16). Each is two alpha-blended
+  sprites (alpha 0.5, built-in sprite material) on one line of sight: a blue one at z = +1 born first and a red one at
+  z = −1 born second. The GPU renderers' Fixed box is centred on their pair (extent 1, 1, 1.5 m).
+- Camera: orthographic at effect (0, 20, 12) looking along −z, so the blue sprite is the near one.
+- Read: the mean colour of a 7 × 7 pixel patch at each pair's centre; margin = blue − red.
+- Requirements: the unsorted pairs have margin < 0 (the far red sprite is drawn last and covers the blue one); every
+  sorted pair has margin > 0 and more than 0.2 above the unsorted ones (back to front: blue over red); the six sorted
+  pairs agree within 0.05 (every method, CPU and GPU, gives the same image). On black, linear blue over red is
+  (0.25, 0, 0.5) and red over blue (0.5, 0, 0.25).
+- Measured 2026-12-15: Godot Mobile and Forward+ sRGB (0.537, 0, 0.737) for all six sorted pairs and
+  (0.737, 0, 0.537) for both unsorted ones (margins +0.200 and −0.200).
+
 ## Results (2026-12-15)
 
 | Engine | Decal | Soft particles |

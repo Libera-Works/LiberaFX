@@ -37,6 +37,8 @@ public static partial class ParticleSamples
     /// length 20 m (about 8 m from the camera: some 0.4 of the hard one's lift everywhere).</item>
     /// <item>#223 top-down at z = +10: two flat Direct Ribbon rings, Tint (4, 2, 1) and (0.5, 0.5, 0.5), with the
     /// built-in ribbon material. The first is 8, 4 and 2 times the second: HDR ribbon colours are not clamped.</item>
+    /// <item>#226 the sort row (<see cref="VisualCheckSortRow"/>) at y = 20, seen from +z: sorted pairs show blue over
+    /// red, unsorted ones red over blue, with every sort method on the CPU and the GPU.</item>
     /// </list>
     /// </summary>
     public static GraphSnapshot DecalSoftVisualCheck()
@@ -78,7 +80,9 @@ public static partial class ParticleSamples
         AddStillSprite(root, VisualCheckBuiltInHardName, 1.5, 6, null, null);
         AddStillSprite(root, VisualCheckBuiltInFadeName, 4.5, 6, null, null,
             (SpriteSoftParticles.FadeStartId, 0), (SpriteSoftParticles.FadeLengthId, VisualCheckCameraFadeLength));
-        return AddHdrRibbonRings(root);
+        AddSortRow(root);
+        // Root GPU particles (the #226 sort row) play only in a package that is not destroyed when idle.
+        return AddHdrRibbonRings(root) with { AutoDestroyWhenIdle = false };
     }
 
     // #223 two rings (radius 1 m, 0.3 m wide, lying flat: fixed up = Y, so no camera dependence; no material) at

@@ -13,6 +13,8 @@ extends SceneTree
 #   (0.5, 0.5, 0.5). Under a linear tonemap with exposure 0.2 (so the HDR ring stays below 1 on screen) the first is
 #   8, 4 and 2 times the second in red, green and blue: HDR ribbon colours are not clamped to white. The Mobile
 #   renderer's 3D buffer stops at 2 (an engine limit for every material), so there it is 4, 4 and 2.
+# - #226 the sort row at effect y = 20, seen from effect +z: each sorted particle pair (Exact, Cells, Buckets; CPU and
+#   GPU) shows its near blue sprite over the far red one, the unsorted pairs the other way round.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures <dir>; copy visual-check.lfxp next to this script.
 
 const TOLERANCE_DEGREES := 8.0
@@ -48,7 +50,8 @@ func run() -> void:
 		return
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	root.add_child(player)
-	if not check(player.play_package(bytes) == 0, "Play visual-check"):
+	var played: int = player.play_package(bytes)
+	if not check(played == 0, "Play visual-check: %d %s" % [played, player.get_gpu_error()]):
 		return
 
 	# Top-down, orthographic: screen right = +X, screen up = -Z.
@@ -132,6 +135,37 @@ func run() -> void:
 	if not check(absf(got.x - want.x) < 0.2 * want.x and absf(got.y - want.y) < 0.2 * want.y
 			and absf(got.z - want.z) < 0.2 * want.z,
 			"The HDR ribbon is %s times the gray one, not clamped to white (HDR %s, gray %s)" % [want, hdr, grey]):
+		return
+	# #226 the sort row (ParticleSamples.VisualCheckSortRow) at effect y = 20: a blue sprite at effect z = +1 (Godot
+	# z = -1) born first and a red one at effect z = -1, seen from effect +z. Sorted (Exact, Cells, Buckets; CPU and GPU)
+	# the near blue one is drawn over the far red one; in simulation order the red one covers it.
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 11.0
+	camera.look_at_from_position(Vector3(0, 20, -12), Vector3(0, 20, 0), Vector3.UP)
+	var sort_row := await picture("visual-sort")
+	var sorted_margins: Array[float] = []
+	var unsorted_margins: Array[float] = []
+	for pair in [[-7.0, false, "CPU None"], [-5.0, true, "CPU Exact"], [-3.0, true, "CPU Cells"], [-1.0, true, "CPU Buckets"],
+			[1.0, false, "GPU None"], [3.0, true, "GPU Exact"], [5.0, true, "GPU Cells"], [7.0, true, "GPU Buckets"]]:
+		var at := Vector2i(camera.unproject_position(Vector3(pair[0], 20, 0)))
+		var sum := Color(0, 0, 0, 0)
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				sum += sort_row.get_pixel(clampi(at.x + dx, 0, sort_row.get_width() - 1),
+						clampi(at.y + dy, 0, sort_row.get_height() - 1))
+		var colour := sum / 49.0
+		var margin := colour.b - colour.r
+		print("OBS: sort %s: %s blue - red %.3f" % [pair[2], colour, margin])
+		if pair[1]:
+			sorted_margins.append(margin)
+		else:
+			unsorted_margins.append(margin)
+	if not check(unsorted_margins.max() < 0.0, "Unsorted pairs draw the far red sprite over the near blue one"):
+		return
+	if not check(sorted_margins.min() > 0.0 and sorted_margins.min() > unsorted_margins.max() + 0.2,
+			"Sorted pairs (Exact, Cells, Buckets; CPU and GPU) draw the near blue sprite over the far red one"):
+		return
+	if not check(sorted_margins.max() - sorted_margins.min() < 0.05, "Every sort method gives the same colour"):
 		return
 	player.stop()
 	print("VISUAL_DECAL_SOFT_SMOKE_PASS")

@@ -42,6 +42,8 @@
 //  - #223 top-down (Scene Color HDR): two Direct Ribbon rings with the built-in M_LiberaRibbon at effect z = +10, Tint
 //    (4, 2, 1) and (0.5, 0.5, 0.5). The first is 8, 4 and 2 times the second in red, green and blue: HDR ribbon colours
 //    are not clamped to white.
+//  - #226 the sort row at effect y = 20, seen from +z: each sorted particle pair (Exact, Cells, Buckets; CPU and GPU)
+//    shows its near blue sprite over the far red one, the unsorted pairs the other way round.
 // Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.ps1: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
@@ -355,6 +357,42 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     TestTrue(TEXT("The HDR ribbon is 8, 4 and 2 times the gray one (not clamped to white)"),
         hdr.R > 6.5f * gray.R && hdr.R < 9.5f * gray.R && hdr.G > 3.2f * gray.G && hdr.G < 4.8f * gray.G &&
         hdr.B > 1.6f * gray.B && hdr.B < 2.4f * gray.B);
+
+    // #226 the sort row (ParticleSamples.VisualCheckSortRow): pairs at effect y = 20, a blue sprite at z = +1 born first
+    // and a red one at z = -1, seen from +z. Sorted (Exact, Cells, Buckets; CPU and GPU) the near blue one is drawn over
+    // the far red one; in simulation order the red one covers it.
+    struct FSortPair
+    {
+        double X;
+        bool bSorted;
+        const TCHAR* Label;
+    };
+    const FSortPair pairs[]{{-7, false, TEXT("CPU None")}, {-5, true, TEXT("CPU Exact")}, {-3, true, TEXT("CPU Cells")},
+        {-1, true, TEXT("CPU Buckets")}, {1, false, TEXT("GPU None")}, {3, true, TEXT("GPU Exact")}, {5, true, TEXT("GPU Cells")},
+        {7, true, TEXT("GPU Buckets")}};
+    view->OrthoWidth = 18 * unitsPerMetre;
+    look(world3(0, 20, 12), (world3(0, 20, 0) - world3(0, 20, 12)).Rotation(), 10);
+    TArray<FFloat16Color> sortRow;
+    if (!TestTrue(TEXT("Capture the sort row"), shoot(sortRow))) return false;
+    Save(sortRow, TEXT("visual-sort"));
+    auto sortedMin = TNumericLimits<float>::Max(), sortedMax = TNumericLimits<float>::Lowest(), unsortedMax = TNumericLimits<float>::Lowest();
+    for (const auto& pair : pairs)
+    {
+        const auto colour = Patch(sortRow, Project(*view, world3(pair.X, 20, 0)));
+        const auto margin = colour.B - colour.R;
+        AddInfo(FString::Printf(TEXT("sort %s: %s blue - red %.3f"), pair.Label, *colour.ToString(), margin));
+        if (pair.bSorted)
+        {
+            sortedMin = FMath::Min(sortedMin, margin);
+            sortedMax = FMath::Max(sortedMax, margin);
+        }
+        else
+            unsortedMax = FMath::Max(unsortedMax, margin);
+    }
+    TestTrue(TEXT("Unsorted pairs draw the far red sprite over the near blue one"), unsortedMax < 0);
+    TestTrue(TEXT("Sorted pairs (Exact, Cells, Buckets; CPU and GPU) draw the near blue sprite over the far red one"),
+        sortedMin > 0 && sortedMin > unsortedMax + .2f);
+    TestTrue(TEXT("Every sort method gives the same colour"), sortedMax - sortedMin < .05f * FMath::Max(1.f, sortedMax));
     return true;
 }
 #endif
