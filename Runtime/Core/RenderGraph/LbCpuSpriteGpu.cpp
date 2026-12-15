@@ -148,13 +148,13 @@ auto cpuSpriteGpuSizeReach(const draw::CpuSpriteGpuProgram& program, const Rende
     using SizeSource = draw::CpuSpriteGpuProgram::SizeSource;
     if (!std::isfinite(lengthScale)) return -1;
     if (program.sizeSource == SizeSource::Constant) {
-        const auto diagonal = std::hypot(program.sizeConstant[0], program.sizeConstant[1]);
+        const auto diagonal = std::sqrt(program.sizeConstant[0] * program.sizeConstant[0] + program.sizeConstant[1] * program.sizeConstant[1]);
         return std::isfinite(diagonal) ? 0.5 * diagonal * std::abs(lengthScale) : -1;
     }
     if (program.sizeSource != SizeSource::Particle || !particles || !std::isfinite(sizeScale)) return -1;
     auto largest = -1.0;
     for (auto index = std::size_t{}; index < count; ++index) {
-        const auto diagonal = std::hypot(particles[index].size[0], particles[index].size[1]);
+        const auto diagonal = std::sqrt(particles[index].size[0] * particles[index].size[0] + particles[index].size[1] * particles[index].size[1]);
         if (std::isfinite(diagonal)) largest = std::max(largest, diagonal);
     }
     return largest < 0 ? -1 : 0.5 * largest * std::abs(sizeScale) * std::abs(lengthScale);
