@@ -34,7 +34,8 @@ INTERNAL_KINDS = {"RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealD
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
                   # Graph containers of the file's cards and a particle's Topology Graph, not placeable nodes.
-                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "LocalFieldLayer"}
+                  "FieldLayer", "TopologyLayer", "AttributeLayer", "ParticleTopologyLayer", "LocalFieldLayer",
+                  "LocalTopologyLayer"}
 
 OPERATIONS = {
     "Abs": ("Absolute value.", "絶対値を求めます。"),

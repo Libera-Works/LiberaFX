@@ -17,7 +17,7 @@ internal static partial class WorldFieldTests
     {
         Require(Definition("CpuParticleWorldFieldScalar").IsInternalRuntime && Definition("CpuParticleWorldFieldVec3").IsInternalRuntime &&
             !Definition("CpuParticleWorldField").IsInternalRuntime, "World Field is an author node lowered to hidden runtime reads.");
-        Require(Definition("WorldFieldCollectParticles").Layers.SequenceEqual(["field"]) &&
+        Require(Definition("WorldFieldCollectParticles").Layers.SequenceEqual(["field", "localField"]) &&
             !GraphLayers.Allows(Definition("WorldFieldPublishAttractor"), GraphLayer.Effect) &&
             !GraphLayers.Allows(Definition("CpuParticleWorldField"), GraphLayer.Field), "Field nodes live only in the Field Graph.");
 

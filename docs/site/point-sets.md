@@ -42,6 +42,11 @@ Point Sets live in the **Attribute Graph**, one of the cards of a new document. 
 | Attribute → Field → Emission | a World Field that collects the points (tag the Point Set Output) |
 | Attribute → Topology → Emission | a Topology graph **Source** with the Point Set's name, then **Topology Points** |
 | Attribute → Field → Topology → Emission | a Topology Source that names a remembering World Field |
+| Attribute → Local Field → Emission | a **Collect Libera Particles** card in the Local Field graph (tag the Point Set Output); it collects only this effect's own Point Sets and particles |
+| Attribute → Local Topology → Emission | a Local Topology **Source** with the Point Set's name, then **Topology Points** (root Local Topology only) |
+| Attribute → Local Field → Local Topology → Emission | a Local Topology Source that names a remembering Local Field, then **Topology Points** |
+
+The Local rows stay inside the effect: another effect never sees them. See [Local Field](local-field.md#local-topology).
 
 ## 1. Open the sample (1 minute)
 

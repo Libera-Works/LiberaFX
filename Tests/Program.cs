@@ -187,6 +187,12 @@ internal static class Program
             Console.WriteLine("Local Field kinds: places, the Local Field graph editor, the Field table and CPU package Local Field table, the scope rule, native CPU values equal to World Fields, GPU reads and Particle Fields passed.");
             return;
         }
+        if (args is ["--local-topology"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.LocalTopologyTests.Run();
+            return;
+        }
         if (args is ["--local-field"])
         {
             InitializeIsolatedUi();

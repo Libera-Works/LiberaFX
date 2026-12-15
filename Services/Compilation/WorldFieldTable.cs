@@ -169,7 +169,8 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             if (name.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
             if (fields.Any(field => field.Name == name) || depths.Any(depth => depth.Name == name)) throw new InvalidDataException($"Two Field nodes are named '{name}'. Field names must be unique.");
             // A Local Field never publishes: tags a pasted node still carries are ignored (the Local Field graph hides them).
-            var tags = local is not null ? [] : Normalize(GraphLayers.ReadTags(node), $"Field '{name}'");
+            // #202: a Local Collect Libera Particles keeps its query tags (this effect's own tagged sources).
+            var tags = local is not null && kind != WorldFieldKind.CollectParticles ? [] : Normalize(GraphLayers.ReadTags(node), $"Field '{name}'");
             var mode = (int)Number(node, "queryMode", 0);
             if (mode is < 0 or > 2) throw new InvalidDataException($"Field '{name}' Match must be 0 (any), 1 (all) or 2 (none).");
             if (kind != WorldFieldKind.PublishAttractor && tags.Count == 0 && mode != 2)

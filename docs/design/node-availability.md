@@ -38,6 +38,7 @@ Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` 
 | `topology` | The World Topology graph and a particle's Topology Graph |
 | `attribute` | The Attribute graph |
 | `localField` | A scope's Local Field graph (#120): the hidden `LocalFieldLayer` container in the Effect Graph root or a Spawnable Group |
+| `topology` (Local Topology) | A scope's Local Topology graph (#202): the hidden `LocalTopologyLayer` container in the Effect Graph root or a Spawnable Group; its children use the topology place |
 
 The place of a graph is found by walking the owners from the root (`NodeAvailability.ChildPlace`): a Graph Group keeps
 its parent's place; a Spawnable Group opens `spawnable`; a CPU/GPU Particle, Fluid or Direct Draw opens `particle`;

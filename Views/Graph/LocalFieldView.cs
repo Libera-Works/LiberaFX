@@ -124,7 +124,7 @@ public sealed class LocalFieldView : UserControl
         _canvas.Children.Clear();
         if (_graph is not { IsLocalFieldOverview: true } graph) return;
         var text = LocalizationService.Shared;
-        _title.Text = text.Get("Layers.LocalField");
+        _title.Text = text.Get("Root.Local");
         _hint.Text = text.Get("LocalField.Hint");
         var tree = graph.LocalFieldScopeTree();
         var scopes = tree.DepthFirst().ToArray();
@@ -188,6 +188,19 @@ public sealed class LocalFieldView : UserControl
         edit.Click += (_, _) => graph.RunAuthoringAction(() => graph.EnterLocalFieldGraph(graphScope.GraphPath));
         graphBody.Children.Add(edit);
         column.Children.Add(Card(graphBody, strong: false));
+        // #202: the scope's Local Topology graph, its ◆ names read by this scope and the scopes below.
+        var topologyBody = new StackPanel { Spacing = 3 };
+        topologyBody.Children.Add(new TextBlock { Text = text.Get("Layers.LocalTopology"), FontWeight = FontWeight.SemiBold });
+        var topologies = scope.TopologyNames.ToArray();
+        foreach (var name in topologies)
+            topologyBody.Children.Add(new TextBlock { Text = "◆ " + name, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (topologies.Length == 0) topologyBody.Children.Add(Muted(text.Get("LocalTopology.Hint")));
+        var editTopology = new Button { Name = "EditLocalTopologyGraph_" + scope.Id.ToString("N"), Content = text.Get("Layers.EditGraph"),
+            Margin = new Thickness(0, 4, 0, 0), IsEnabled = !graph.IsReadOnly || scope.TopologyContainer is not null };
+        editTopology.Classes.Add("editor-action");
+        editTopology.Click += (_, _) => graph.RunAuthoringAction(() => graph.EnterLocalTopologyGraph(graphScope.GraphPath));
+        topologyBody.Children.Add(editTopology);
+        column.Children.Add(Card(topologyBody, strong: false));
         foreach (var field in scope.Fields)
         {
             var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);

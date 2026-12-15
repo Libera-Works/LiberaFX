@@ -8,9 +8,9 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Graph;
 
-// The document root (ui: no graph tabs): cards for World Field, World Topology, the
-// Attribute Graph, the Effect Graph with its Local Field, and the Draw Order along the bottom. "Edit Graph" enters a card's graph; the
-// breadcrumb's document crumb comes back here.
+// The document root (ui: no graph tabs), #202: the Attribute card on top; World, Effect and Local in the middle, World and
+// Local each a Field / Topology / Constraint triangle; the Draw card (Draw Stack, Quality and LOD) at the bottom. What the
+// cards show comes from RootFlow; "Edit Graph" and the buttons enter a graph; the breadcrumb's document crumb comes back.
 public partial class EffectOverviewView : UserControl
 {
     private GraphWorkspaceViewModel? _graph;
@@ -72,29 +72,31 @@ public partial class EffectOverviewView : UserControl
             Refresh();
     }
 
+    /// <summary>The flow the cards show now (tests read it).</summary>
+    public RootFlow? Flow { get; private set; }
+
     private void Refresh()
     {
         if (_graph is null || !_graph.IsRootOverview) return;
         var text = LocalizationService.Shared;
+        var flow = Flow = _graph.BuildRootFlow();
         TitleText.Text = _graph.DocumentName;
-        WorldFieldSummary.Text = text.Get("Layers.FieldCount", _graph.WorldFieldCount);
-        WorldTopologySummary.Text = text.Get("Layers.TopologyCount", _graph.WorldTopologyCount);
         AttributeSummary.Text = text.Get("Layers.PointSetCount", _graph.PointSetCount);
-        // #106: each Point Set and its point count, so the card says what is inside without opening it.
-        AttributeList.Text = string.Join(Environment.NewLine, _graph.PointSetSources().Take(8).Select(item => text.Get("Layers.PointSetItem", item.Name,
-            item.Source is null ? "—"
-            : Services.PointSets.PointSetCardStats.Get(item.Source) is { } stats ? text.Get("Layers.PointSetItemPoints", stats.Points)
-            : IsGameSource(item.Source) ? text.Get("Layers.PointSetItemGame") : "…")));
-        AttributeList.IsVisible = AttributeList.Text.Length > 0;
-        var pointSetSources = _graph.PointSetTopologySources();
-        AttributeToTopologyArrow.IsVisible = AttributeToTopologyText.IsVisible = pointSetSources.Count > 0;
-        AttributeToTopologyText.Text = pointSetSources.Count > 0
-            ? text.Get("Layers.AttributeToTopologyItems", string.Join(", ", pointSetSources.Take(6))) : "";
-        var owners = _graph.TopologyGraphOwners();
-        TopologyOwnerList.Text = owners.Count > 0 ? text.Get("Layers.TopologyOwners", string.Join(", ", owners.Take(8))) : "";
-        TopologyOwnerList.IsVisible = owners.Count > 0;
+        // #106 / #202: each Point Set, its badge and its point count, so the card says what is inside without opening it.
+        PointSetBadges.Children.Clear();
+        foreach (var set in flow.PointSets.Take(12)) PointSetBadges.Children.Add(Badge(set));
+        PointSetBadges.IsVisible = PointSetBadges.Children.Count > 0;
+        AttributeToWorldArrow.IsVisible = flow.AttributeToWorld;
+        AttributeToEffectArrow.IsVisible = flow.AttributeToEffect;
+        EffectToAttributeArrow.IsVisible = flow.EffectToAttribute;
+        AttributeToLocalArrow.IsVisible = flow.AttributeToLocal;
+        WorldTriangle.Content = Triangle("World", flow.World);
+        LocalTriangle.Content = Triangle("Local", flow.Local);
+        WorldOrder.Text = LocalOrder.Text = text.Get("Root.Order");
+        WorldEffectLines.Content = EffectLines("World", reads: flow.EffectReadsWorld, writes: flow.EffectWritesWorld, effectOnRight: true);
+        LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
-        LocalFieldSummary.Text = text.Get("Layers.LocalFieldCount", _graph.LocalFieldProviderCount);
+        LocalFieldSummary.Text = text.Get("Root.LocalCounts", _graph.LocalFieldProviderCount, _graph.LocalTopologyCount);
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();
         // Opening World Field / World Topology for the first time adds the layer: an edit.
@@ -103,18 +105,18 @@ public partial class EffectOverviewView : UserControl
         EditAttribute.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
     }
 
-    private static bool IsGameSource(Models.Graph.GraphNodeSnapshot source) => source.Kind.Value is
-        Services.Compilation.PointSetTable.EngineMeshKind or Services.Compilation.PointSetTable.SkeletalMeshKind or
-        Services.Compilation.PointSetTable.EngineSplineKind or Services.Compilation.PointSetTable.ExternalPointsKind or
-        Services.Compilation.PointSetTable.ParticlesKind or Services.Compilation.PointSetTable.EventsKind or Services.Compilation.PointSetTable.TopologyKind;
-
-    private void OpenLocalField()
+    // The Local screen lists the scopes (root and Spawnable Groups) with their Local Field and Local Topology graphs; with
+    // no Spawnable Group the button opens the root's graph straight away.
+    private void OpenLocal(bool topology)
     {
         if (_graph is null) return;
         _graph.RunAuthoringAction(() =>
         {
             if (_graph.LocalFieldScopeTree().Children.Count == 0)
-                _graph.EnterLocalFieldGraph([]);
+            {
+                if (topology) _graph.EnterLocalTopologyGraph([]);
+                else _graph.EnterLocalFieldGraph([]);
+            }
             else
                 _graph.ShowLocalFieldOverview();
         });
@@ -123,7 +125,8 @@ public partial class EffectOverviewView : UserControl
     private void OnEditGraphClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { Tag: string tag } || _graph is null) return;
-        if (tag == "LocalField") { OpenLocalField(); return; }
+        if (tag == "LocalField") { OpenLocal(topology: false); return; }
+        if (tag == "LocalTopology") { OpenLocal(topology: true); return; }
         if (tag == "DrawOrder") { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         if (tag == "QualityLod") { _graph.RunAuthoringAction(_graph.ShowQualityLodOverview); return; }
         if (Enum.TryParse<GraphLayer>(tag, out var layer)) _graph.RunAuthoringAction(() => _graph.EnterLayer(layer));
@@ -134,11 +137,10 @@ public partial class EffectOverviewView : UserControl
     {
         e.Handled = true;
         if (e.ClickCount != 2 || _graph is null) return;
-        if (ReferenceEquals(sender, LocalFieldCard)) { OpenLocalField(); return; }
-        if (ReferenceEquals(sender, DrawOrderCard)) { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
+        if (ReferenceEquals(sender, LocalCard)) { OpenLocal(topology: false); return; }
+        if (ReferenceEquals(sender, DrawOrderCard) || ReferenceEquals(sender, DrawStackCard)) { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         if (ReferenceEquals(sender, QualityLodCard)) { _graph.RunAuthoringAction(_graph.ShowQualityLodOverview); return; }
-        var layer = ReferenceEquals(sender, WorldFieldCard) ? GraphLayer.Field
-            : ReferenceEquals(sender, WorldTopologyCard) ? GraphLayer.Topology
+        var layer = ReferenceEquals(sender, WorldCard) ? GraphLayer.Field
             : ReferenceEquals(sender, AttributeCard) ? GraphLayer.Attribute
             : ReferenceEquals(sender, EffectCard) ? GraphLayer.Effect : (GraphLayer?)null;
         if (layer is { } target) _graph.RunAuthoringAction(() => _graph.EnterLayer(target));

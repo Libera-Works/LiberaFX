@@ -132,6 +132,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c70")] = "PointSetTexture",
         [GraphLayers.ParticleTopologyLayerTypeId] = GraphLayers.ParticleTopologyLayerKind,
         [GraphLayers.LocalFieldLayerTypeId] = GraphLayers.LocalFieldLayerKind,
+        [GraphLayers.LocalTopologyLayerTypeId] = GraphLayers.LocalTopologyLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c10")] = "WorldFieldCollectParticles",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c11")] = "WorldFieldPublishAttractor",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c12")] = "WorldFieldCollectFields",

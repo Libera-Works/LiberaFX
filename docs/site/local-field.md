@@ -25,8 +25,8 @@ Everything a scope makes for itself lives in that scope's **Local Field graph**:
 ## The Local Field screen
 
 1. Open the file. It starts on the root cards.
-2. The **Local Field** card sits at the bottom of the **Effect Graph** card and counts the effect's Local Fields (fluids, flow maps and Field nodes). Click its **Edit Graph** (or double-click the card).
-3. If the effect has no Spawnable Group, this opens the root's [Local Field graph](#open-the-local-field-graph) directly. Otherwise it opens the **Local Field screen**, with one column per scope.
+2. The **Local** card sits to the right of the **Effect Graph** card. Its triangle shows the effect's Local Fields, ◆ Local Topologies and Constraint, with an arrow only for a connection in use; the line counts them. Click **Local Field** (or double-click the card), or **Local Topology**.
+3. If the effect has no Spawnable Group, this opens the root's [Local Field graph](#open-the-local-field-graph) or [Local Topology graph](#local-topology) directly. Otherwise it opens the **Local screen**, with one column per scope.
 4. The breadcrumb reads *file › Local Field*. Click the file name to come back to the root cards.
 
 [![The Local Field screen: a column for the Root and one for a Spawnable Group, joined by a line, each with its Local Field graph card](images/editor/local-field-en.png)](images/editor/local-field-en.png)
@@ -35,6 +35,7 @@ Each column shows, from the top:
 
 * the scope's name and kind (Root or Spawnable Group); a nested scope also lists the scopes it sees ("Also sees: …");
 * the **Local Field graph** card: the scope's Field nodes as ◇ *name · kind*, and **Edit Graph**;
+* the **Local Topology** card: the scope's ◆ names, and **Edit Graph**;
 * one card per fluid and Flow Map Field of the scope, with the outputs it publishes. Click a fluid card to open its **Fluid Flow**; click a Flow Map card to select it in its Local Field graph and set it in the Inspector.
 
 ## Scopes: who can read what
@@ -84,7 +85,7 @@ Differences from the World Field graph:
 
 - **No tags.** A Local Field never reaches other effects. Physics and Linger (which write to the world) are not allowed: the build stops and says to use a World Field.
 - **Field names are unique in the effect**, World and Local together.
-- Collect nodes, Scene Depth and Simulation Fields stay in the World Field graph.
+- **Collect Libera Particles** collects only this effect's own tagged Point Sets and particle systems (see [Collect this effect's points](#local-collect)). The other Collect nodes, Scene Depth and Simulation Fields stay in the World Field graph.
 
 **Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Particle Field of a CPU system is one frame late the same way; of a GPU system it is gathered on the GPU and read back, 2–3 frames late (the node and the reader show it with the bytes a frame). A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
 
@@ -107,6 +108,30 @@ A reader sees the Local Fields of its own scope and the scopes above it.
 4. In a kernel, read it with `sampleField("velocity", @Position)` or the **Sample Field** node. **Field Inside** tells whether a point is inside a fluid's grid.
 
 A field name must not be the same as one of the GPU particle's own resources. Set a slot back to **(None)** to remove its field. See [Drive another GPU particle system](fluid.md#drive-another-gpu-particle-system) for an example.
+
+<a id="local-collect"></a>
+
+## Collect this effect's points
+
+A **Collect Libera Particles** card in a Local Field graph collects the points of this effect that carry one of its tags: a tagged **Point Set Output** of the Attribute Graph, and the effect's tagged particle systems. Other effects' points are never collected, even with the same tag, and this effect's points never reach other effects.
+
+1. In the Attribute Graph, select the Point Set Output and add a tag with **Tags…** (for example `Libera.Body`).
+2. In the Local Field graph, add **Collect Libera Particles**, select it, and right-click ▸ **Tags…** to give it the same tag.
+3. Read it by name like any Field. With **Remember** on it keeps the points it collected; a [Local Topology](#local-topology) Source can name it to join them into lines.
+
+<a id="local-topology"></a>
+
+## Local Topology
+
+Each scope can also hold a **Local Topology graph**: the same cards as [World Topology](particle-topology.md) (a **Source**, rules such as Spatial, Trail or Chain, and a **Topology Output** with a ◆ name), used only inside this effect.
+
+* Open it with **Local Topology** on the root's Local card, or **Edit Graph** on a column's Local Topology card. It is created the first time.
+* A **Source** names a Point Set, a remembering Field this scope can read (Local or World), or a particle system of the effect.
+* A **Ribbon renderer** of this scope or a scope below draws its ◆ names; the topology menu lists only the names the scope can see. A sibling or a parent drawing it stops the build with both names: move the topology up to a scope both share, or use World Topology.
+* **Topology Points** in the Attribute Graph turn a ◆ name of the **root's** Local Topology back into a Point Set, so particles can be born along its lines: *Attribute → Local Field → Local Topology → Emission*.
+* ◆ names are unique in the effect, World and Local together. A Local Topology costs the same as the same World Topology, and nothing when there is none.
+
+**Order in a frame.** Fields are filled at the start of the frame, then the effect steps, then topologies are built. A Field that reads a topology (Derived Field) sees the previous frame's lines.
 
 ## Flow Map Field
 

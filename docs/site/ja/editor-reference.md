@@ -132,14 +132,15 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 
 ![新規の無題ドキュメント。World Field、Effect Graph、Local Field、World Topology、Attribute Graph のカードが並ぶ](../images/editor/new-document-ja.png)
 
-新規ドキュメントは、グラフのキャンバスではなくルートを開きます。各カードはエフェクト内の 1 つの場所で、短い説明と、中にあるものの数を表示します。
+新規ドキュメントは、グラフのキャンバスではなくルートを開きます。5 枚のカードで、エフェクトのデータがどこにあり、どう流れるかを示します（新しい配置のスクリーンショットは #200 で差し替えます）。
 
-* **World Field：** ワールド内のすべてのエフェクトと共有する Field を集め、公開します。エフェクト同士はタグでつながり、Field のライブラリファイルはありません。
-* **Effect Graph：** エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。
-* **Local Field：** フルイドなど、このエフェクトの中だけにある Field です。Spawnable Group からは、自分と親の Field が見えます。
-* **World Topology：** World Field から名前付きの点と線を作ります。Direct Draw の Direct Ribbon Renderer がそれを描きます。
-* **Attribute Graph：** Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Effect Graph の Point Set Sample が名前で参照して、そこから放出します。[Point Set](point-sets.md)を参照してください。カードには Point Set ごとの名前と点の数が並びます。
-* **Draw Order：** 下端の横長のカードです。スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group を決めます。**グラフを編集** で Draw Stack が開きます。[描画順](draw-order.md)を参照してください。その中の **品質とLOD** カードで Draw Stack の 2 ページ目が開き、品質ティアとカメラ距離ごとにどのレンダラーを描画するかを決めます。[品質とLOD](quality-lod.md)を参照してください。
+* **Attribute**（上）：Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Point Set ごとに点の出どころ（このエフェクト、エンジンのメッシュ、ゲーム、共有ライブラリ、粒子）のバッジと点の数が出ます。World・Effect・Local への矢印は、そこで Point Set を読むものがあるときだけ出ます。Effect から上に戻る矢印は、パーティクルが Point Set になるとき（Particle Points、イベントの点、Topology Points）に出ます。[Point Set](point-sets.md)を参照してください。
+* **World**（左）：タグでワールド内のすべてのエフェクトと共有します。三角形に **Field**（上）、**Topology**（左下）、**Constraint**（右下。Constraint に World と Local の形ができるまでは空）が並びます。角と角の矢印は、エフェクトがそのつながりを使っているときだけ出ます（例：覚える Field を指定したトポロジーのソース）。順番の行は、何が先に動くかを示します。フレームの最初に Field、次にエフェクトのステップ、最後にトポロジーです。**World Field** と **World Topology** でそれぞれのグラフを開きます。
+* **Effect Graph**（中央）：エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。World や Local との間の実線は読む（Field を読む、◆ 名前を描く）、破線は出す（タグ付きのパーティクルが Field に集められる、パーティクルがトポロジーのソースになる）を表します。
+* **Local**（右）：同じ三角形を、このエフェクトの中だけで、スコープ（ルートと各 Spawnable Group）ごとに持ちます。**Local Field** と **Local Topology** でそれぞれのグラフを開きます。Spawnable Group があるときは Local 画面が開きます。[Local Field](local-field.md) と [Local Topology](local-field.md#local-topology) を参照してください。
+* **Draw**（下）：**Draw Stack**（スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group。[描画順](draw-order.md)）と、Draw Stack の 2 ページ目の **品質とLOD**（品質ティアとカメラ距離ごとにどのレンダラーを描画するか。[品質とLOD](quality-lod.md)）を持ちます。
+
+パーティクル自身の Topology Graph は、ルートではなくパーティクルから開きます。
 
 World Field・World Topology・Attribute Graph は、自由に置くノードの画面ではなく、上から下へ流れるカードの画面で開きます。順番はワイヤで決まるので、並べる手間はありません。中にグラフを持つカード（Custom Topology、Point Attributes）には **グラフを編集** ボタンがあります。
 

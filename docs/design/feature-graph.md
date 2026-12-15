@@ -68,6 +68,7 @@ flowchart LR
     world_field["World Field"]
     gpu_field_readback["GPU Field Readback"]
     local_field["Local Field and Flow Maps"]
+    local_topology["Local Topology and the root cards"]
     local_field_kinds["Local Field kinds"]
     particle_field["Particle Field"]
     fluid_2d["Fluid 2D"]
@@ -181,6 +182,9 @@ flowchart LR
   gpu_field_readback --> gpu_particles
   local_field --> world_field
   local_field --> gpu_particles
+  local_topology --> local_field_kinds
+  local_topology --> topology
+  local_topology --> point_sets
   local_field_kinds --> local_field
   local_field_kinds --> world_field
   particle_field --> local_field_kinds
@@ -923,12 +927,24 @@ Per-instance Local Field scopes, fluids and Flow Map Fields stored in each scope
 | UI | .NET | `--local-field` (smoke) |
 | Engine | Unreal | `Libera.GPU.Compute.FlowMapTextureSampling` |
 
+#### Local Topology and the root cards (`local-topology`)
+
+Per-scope Local Topology graphs hoisted into the root topology at compile time with the scope rule, Local Collect of the effect's own tagged Point Sets, the Local Field -> Local Topology -> Topology Points route, and the five root cards with their RootFlow (#202).
+
+- Depends on: `local-field-kinds`, `topology`, `point-sets`
+- Used by: nothing
+- Files: `Assets/Nodes/LocalTopologyLayer.json`, `Models/Graph/TopologyLayer.Local.cs`, `Models/Graph/RootFlow.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.LocalTopology.cs`, `Views/Graph/EffectOverviewView.Drawing.cs`, `Tests/LocalTopologyTests.cs`, `docs/design/local-topology.md`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| UI | .NET | `--local-topology` (smoke) |
+
 #### Local Field kinds (`local-field-kinds`)
 
 Per-scope Local Field graphs with the Primitive, Procedural, Composite, SDF and Derived kinds, the package Local Field table and CPU/GPU reads (#120).
 
 - Depends on: `local-field`, `world-field`
-- Used by: `particle-field`
+- Used by: `local-topology`, `particle-field`
 - Files: `Assets/Nodes/LocalFieldLayer.json`, `Services/Compilation/WorldFieldTable.Local.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.LocalFields.cs`, `Tests/WorldFieldTests.Local.cs`
 
 | Layer | Kind | Tests |
@@ -1067,7 +1083,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.
 
 - Depends on: `runtime-host`, `procedural-resources`, `shader-sdk`
-- Used by: `bake`, `cpu-particles`, `engine-content`, `event-points`, `gpu-event-spawn`, `gpu-particles`, `morph-colors`, `point-set-ribbons`, `samples`, `shared-libraries`, `shared-point-sets`, `splines-curves`, `topology`
+- Used by: `bake`, `cpu-particles`, `engine-content`, `event-points`, `gpu-event-spawn`, `gpu-particles`, `local-topology`, `morph-colors`, `point-set-ribbons`, `samples`, `shared-libraries`, `shared-point-sets`, `splines-curves`, `topology`
 - Files: `Runtime/tests/cmake/point-sets.cmake`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuPointSet*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuPointSet*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuPointSet*`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeGpuPointSets.cs`, `Models/Graph/PointAttributeColumns.cs`, `Models/Graph/PointAttributeReadSchema.cs`, `Services/Compilation/PointSetTable.cs`, `Services/Compilation/PointSetMeshResolution.cs`, `Services/Compilation/PointAttributeCompilation.cs`, `Services/Compilation/CpuParticleCompilation.PointSets.cs`, `Services/PointSets/PointSetCardStats.cs`, `Services/PointSets/PointSetPreviewTable.cs`, `Services/PointSets/EngineMeshPreviews.cs`, `Services/Gpu/GpuPointSetBinding.cs`, `Gpu/LiberaGpu.Core/GpuPointSets.cs`, `Services/Samples/ParticleSamples.PointAttributes.cs`, `Runtime/Core/LbPointSet.cpp`, `Runtime/Core/LbPointSetFreeze.cpp`, `Runtime/Core/LbPointRule.*`, `Runtime/Core/CpuParticles/LbCpuParticleHost.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleHostPointSets.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlePointSets.cpp`, `Runtime/include/liberafx/LbPointSet.h`, `Runtime/Shared/Shaders/PointSet/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHost.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHostPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticlePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSet.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetFreeze.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointRule.cpp`, `Views/PointSets/PointSetSheetView.cs`, `Views/PointSets/PointSetViewer*.cs`, `Views/Graph/GraphNodeView.PointSets.cs`, `Views/Graph/LayerFlowView.Attributes.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSets.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerPointSets.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.PointSets.cs`, `Tests/PointSetCompilationTests.cs`, `Tests/PointSetCompilationTests.Attributes.cs`, `Tests/PointSetGpuTests.cs`, `Tests/PointSetViewerTests.cs`, `Tests/PointSetMeshBasisTests.cs`, `Tests/PointSetEngineMeshTip.cs`, `Runtime/tests/PointSetTests.cpp`, `Runtime/tests/PointSetBasisTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetSkeletalMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineMeshPreviewTests.cpp`, `Runtime/Integrations/Godot/Tests/point_set_gpu_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_engine_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_skeletal_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_mesh_preview_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetGpuVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPointSetSourceVerification.cs`, `Services/Gpu/GpuPointSetSources.cs`, `Services/Samples/ParticleSamples.GpuPointSets.cs`, `Tests/GpuPointSetSourceTests.cs`, `Runtime/Core/LbGpuPointSetSource.cpp`, `Runtime/Core/LbInteropGpuPointSets.cpp`, `Runtime/include/liberafx/LbGpuPointSetSource.h`, `Runtime/tests/GpuPointSetSourceTests.cpp`, `Runtime/Shared/Shaders/GpuPointSetParticles/**`, `Runtime/Shared/Shaders/GpuPointSetTopology/**`, `Runtime/Shared/Shaders/GpuPointSetInstall/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuPointSetSource.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPointSetPublish.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuPointSetSourceTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuPointSets.*`, `Runtime/Integrations/Godot/Tests/gpu_point_set_source_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPointSetPublish.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.PointSets.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.PointSets.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetEngineMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetSkeletalMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineMeshPreviewVerification.cs`, `Assets/Nodes/CpuParticlePointSetRuntimeRead*.json`, `Assets/Nodes/AttributeLayer.json`, `Assets/Nodes/CpuParticlePointSetRuntimeCount.json`, `Assets/Nodes/CpuParticlePointSetRuntimeSample.json`, `Assets/Nodes/PointSetAttributes.json`, `Assets/Nodes/PointSetCount.json`, `Services/Compilation/PointSetCountBinding.cs`, `Services/Samples/ParticleSamples.Morph.cs`, `Tests/PointSetMorphTests.cs`, `Assets/Nodes/PointSetEngineMesh.json`, `Assets/Nodes/PointSetExternalPoints.json`, `Assets/Nodes/PointSetInfo.json`, `Assets/Nodes/PointSetNoise.json`, `Assets/Nodes/PointSetOutput.json`, `Assets/Nodes/PointSetParticles.json`, `Assets/Nodes/PointSetPoint.json`, `Assets/Nodes/PointSetRead.json`, `Assets/Nodes/PointSetReadAttribute.json`, `Assets/Nodes/PointSetSample.json`, `Assets/Nodes/PointSetSkeletalMesh.json`, `Assets/Nodes/PointSetWeight.json`
 - Translations: `PointSets.*`
 
@@ -1131,7 +1147,7 @@ Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-
 Topology graphs over points (chain, radial, spatial, shortest path, propagation, custom Link To) on CPU and GPU, plus topology events.
 
 - Depends on: `runtime-host`, `cpu-particles`, `gpu-particles`, `point-sets`
-- Used by: `past-assets`, `point-set-ribbons`, `ribbon`, `topology-backend`
+- Used by: `local-topology`, `past-assets`, `point-set-ribbons`, `ribbon`, `topology-backend`
 - Files: `Runtime/tests/cmake/topology.cmake`, `Runtime/TOPOLOGY-PATHS.txt`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopologyRender.cs`, `Models/Graph/ParticleTopology.cs`, `Models/Graph/ParticleTopologyGraph.cs`, `Models/Graph/TopologyLayer.cs`, `Models/Graph/CpuSpriteTopology.cs`, `Services/Compilation/CustomTopologyCompilation.cs`, `Runtime/Core/LbTopology*.cpp`, `Runtime/Core/Topology.txt`, `Runtime/Core/LbCpuTopologyEvents.cpp`, `Runtime/Core/LbCpuTopologyContinuationInternal.h`, `Runtime/Core/LbRibbonTopologyCustom.*`, `Runtime/include/liberafx/LbTopology.h`, `Runtime/include/liberafx/LbTopologyComponents.h`, `Runtime/include/liberafx/LbTopologyPaths.h`, `Runtime/include/liberafx/LbTopologySequential.h`, `Runtime/include/liberafx/LbCpuTopologyEvents.h`, `Runtime/include/liberafx/internal/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealTopology*.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuTopologyEvents.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopologyCustom.cpp`, `Runtime/Shared/Shaders/GpuTopology/**`, `Runtime/Shared/Shaders/GpuTopologyCustom/**`, `Runtime/Shared/Shaders/GpuTopologyPublish/**`, `Runtime/Shared/Shaders/GpuTopologyStrip/**`, `Views/Graph/ParticleTopologyEditorView.cs`, `Views/Graph/LayerFlowView.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Layers.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopology.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyBuild.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyCustom.usf`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuTopology*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopology.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyCustom.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyPublish.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyStrip.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkPublish.glsl.inc`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkTopology.gdshader.inc`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopology.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Topology.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopology.compute`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyCustom.compute`, `Tests/TopologyLayerTests.cs`, `Tests/TopologyLayerTests.RibbonMaterial.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologySurface.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSurfaceState.h`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopologySurface.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologySurface.compute`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologySurface.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologySurface.usf`, `Runtime/Shared/Shaders/GpuTopologySurface/**`, `Runtime/Integrations/Godot/Tests/gpu_ribbon_material_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuRibbonMaterialVerification.cs`, `Tests/CustomTopologyTests.cs`, `Tests/TopologyDrawMatrixTests.cs`, `Runtime/tests/TopologyTests.cpp`, `Runtime/tests/TopologyPathsTests.cpp`, `Runtime/tests/TopologySequentialTests.cpp`, `Runtime/tests/CpuTopologyEventsTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuTopologyTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_topology_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuTopologyVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxTopologyInteropVerification.cs`, `Assets/Nodes/CpuParticleNeighbor*.json`, `Assets/Nodes/CpuParticlePath*.json`, `Assets/Nodes/Topology*.json`, `Assets/Nodes/ParticleTopologyLayer.json`, `Assets/Nodes/PointSetTopology.json`
 
 | Layer | Kind | Tests |
@@ -1709,17 +1725,17 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Views/Gpu/GpuWorkspaceView.Constraints.cs` | `--gpu-constraints` |  |
 | `Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Views/Gpu/GpuWorkspaceView.FluidFlow.cs` | `--fluid-2d` |  |
 | `Views/Gpu/GpuWorkspaceView.Fluid3D.cs` | `--fluid-3d` |  |
-| `Views/Gpu/GpuWorkspaceView.LocalField*.cs`, `Views/Graph/LocalFieldView.cs` | `--local-field` |  |
+| `Views/Gpu/GpuWorkspaceView.LocalField*.cs`, `Views/Graph/LocalFieldView.cs` | `--local-field`, `--local-topology` |  |
 | `Views/Gpu/GpuCurveCanvas.cs`, `Views/Gpu/GpuGraphViewport.cs` | `--gpu-editor` | *no UI test* |
 | `Views/Graph/DrawStackView.cs` | `--draw-order` |  |
 | `Views/Graph/QualityLodView.cs`, `Assets/Translations/QualityLod.*.json` | `--quality-lod` |  |
-| `Views/Graph/EffectOverviewView*` | `--draw-order`, `--graph-layers` |  |
+| `Views/Graph/EffectOverviewView*` | `--draw-order`, `--graph-layers`, `--local-topology`, `--point-set-sort` |  |
 | `Views/Graph/GraphComparisonView.cs` | `--graph-revision-diff` |  |
 | `Views/Graph/GraphNodeView*` | `--graph-ux`, `--spawnable-group` |  |
 | `Views/Graph/GraphInteractionOverlay.cs`, `Views/Graph/GraphSceneLayer.cs` | `--graph-ux` |  |
 | `Views/Graph/PortSnapFeedback.cs`, `Views/Graph/GraphPortBrushConverter.cs`, `Views/Graph/GraphPositionConverter.cs` | `--graph-ux` | *no UI test* |
 | `Views/Graph/InlineGraphHost.cs` | `--inline-groups-ui` | *no UI test* |
-| `Views/Graph/LayerFlowView*`, `Assets/Translations/Layers.*.json` | `--graph-layers` |  |
+| `Views/Graph/LayerFlowView*`, `Assets/Translations/Layers.*.json` | `--graph-layers`, `--local-topology` |  |
 | `Views/Graph/ParticleMaterialBindingsView.cs` | `--material-authoring` |  |
 | `Views/Graph/ParticleTopologyEditorView.cs`, `Assets/Translations/SpawnableRibbon.*.json` | `--topology`, `--custom-topology` |  |
 | `Views/Graph/TagPickerView*` | `--tags` |  |

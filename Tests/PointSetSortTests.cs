@@ -64,30 +64,24 @@ internal static class PointSetSortTests
         Console.WriteLine("Point Set sort: Sort Points, Point Order and the no-particle Direct Ribbon sample pass.");
     }
 
-    // The root overview: an Attribute → World Topology arrow naming the Point Sets a World Topology Source reads, and the
-    // particle systems that own a Topology Graph on the World Topology card.
+    // The root overview (#202): the Attribute → World arrow when a World Topology Source reads a Point Set, the Disk badge,
+    // and no list of particles with a Topology Graph (Particle Topology stays inside each particle).
     private static void Overview(GraphSnapshot rings)
     {
-        ShowOverview(rings, Named =>
+        ShowOverview(rings, (Named, overview) =>
         {
-            Require(Named("AttributeToTopologyArrow").IsVisible && Named("AttributeToTopologyText").IsVisible &&
-                Named("AttributeToTopologyText").Text!.Contains(ParticleSamples.PointSetRingsSet, StringComparison.Ordinal),
-                "The overview shows the Attribute → World Topology arrow naming Disk.");
-            Require(!Named("TopologyOwnerList").IsVisible, "No particle owns a Topology Graph in the rings sample.");
+            Require(Named("AttributeToWorldArrow").IsVisible && overview.Flow!.AttributeToWorld &&
+                overview.Flow.PointSets.Any(set => set.Name == ParticleSamples.PointSetRingsSet),
+                "The overview shows the Attribute → World arrow and the Disk Point Set.");
+            Require(!overview.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Name == "TopologyOwnerList"),
+                "The root no longer lists particles with a Topology Graph.");
         });
         var curve = ParticleSamples.Create("CpuCurveRibbon");
-        var particle = curve.Nodes.Single(node => GraphLayers.ParticleTopology(node) is not null).Name;
-        ShowOverview(curve, Named =>
-        {
-            Require(!Named("AttributeToTopologyArrow").IsVisible && !Named("AttributeToTopologyText").IsVisible,
-                "No arrow when no World Topology Source reads a Point Set.");
-            var owners = Named("TopologyOwnerList");
-            Require(owners.IsVisible && owners.Text!.Contains(particle, StringComparison.Ordinal),
-                $"The World Topology card lists '{particle}' as owning a Topology Graph ({owners.Text}).");
-        });
+        ShowOverview(curve, (Named, overview) =>
+            Require(!Named("AttributeToWorldArrow").IsVisible, "No Attribute → World arrow when nothing in World reads a Point Set."));
     }
 
-    private static void ShowOverview(GraphSnapshot snapshot, Action<Func<string, TextBlock>> check)
+    private static void ShowOverview(GraphSnapshot snapshot, Action<Func<string, TextBlock>, EffectOverviewView> check)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(snapshot);
@@ -99,7 +93,7 @@ internal static class PointSetSortTests
         {
             Pump(window);
             var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
-            check(name => overview.GetVisualDescendants().OfType<TextBlock>().Single(item => item.Name == name));
+            check(name => overview.GetVisualDescendants().OfType<TextBlock>().Single(item => item.Name == name), overview);
         }
         finally { window.Close(); }
     }

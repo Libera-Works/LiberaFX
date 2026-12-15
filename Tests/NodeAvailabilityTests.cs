@@ -150,8 +150,10 @@ internal static class NodeAvailabilityTests
             "Owner Matrix is usable in the effect root and in a Spawnable.");
         Require(!Offers(NodePlace.Field, "Add") && Offers(NodePlace.GpuRender, "Add"),
             "World Field menus must offer only Field nodes.");
-        Require(Offers(NodePlace.LocalField, "WorldFieldProcedural") && !Offers(NodePlace.LocalField, "WorldFieldCollectParticles") &&
-                !Offers(NodePlace.LocalField, "Add"), "Local Field menus offer the shared Field kinds only (#120).");
+        // #202: Collect Libera Particles is also Local (this effect's own sources); the other collects stay World.
+        Require(Offers(NodePlace.LocalField, "WorldFieldProcedural") && Offers(NodePlace.LocalField, "WorldFieldCollectParticles") &&
+                !Offers(NodePlace.LocalField, "WorldFieldCollectFields") && !Offers(NodePlace.LocalField, "Add"),
+            "Local Field menus offer the shared Field kinds and the Local Collect only (#120, #202).");
         graph.EnterScopeGraph([]);
     }
 

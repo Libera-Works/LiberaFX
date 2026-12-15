@@ -206,7 +206,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = GpuParticleFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         // Ribbon renderer Matrices are bound after the topology lowering, so every Merge branch's copy of a
         // Ribbon renderer gets its own rows (#92).
-        graph = RibbonRendererCompiler.BindDrawMatrices(GraphLayers.StripLayers(TopologyLayer.Lower(graph)));
+        graph = RibbonRendererCompiler.BindDrawMatrices(GraphLayers.StripLayers(
+            TopologyLayer.Lower(graph, localFields ? options?.WorldFields : null, localFields ? options?.PointSets : null)));
         VfxProgram.ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);

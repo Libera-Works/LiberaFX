@@ -192,17 +192,17 @@
     {"paths": ["Views/Gpu/GpuWorkspaceView.Constraints.cs"], "tests": ["--gpu-constraints"]},
     {"paths": ["Views/Gpu/GpuWorkspaceView.Fluid2D.cs", "Views/Gpu/GpuWorkspaceView.FluidFlow.cs"], "tests": ["--fluid-2d"]},
     {"paths": ["Views/Gpu/GpuWorkspaceView.Fluid3D.cs"], "tests": ["--fluid-3d"]},
-    {"paths": ["Views/Gpu/GpuWorkspaceView.LocalField*.cs", "Views/Graph/LocalFieldView.cs"], "tests": ["--local-field"]},
+    {"paths": ["Views/Gpu/GpuWorkspaceView.LocalField*.cs", "Views/Graph/LocalFieldView.cs"], "tests": ["--local-field", "--local-topology"]},
     {"paths": ["Views/Gpu/GpuCurveCanvas.cs", "Views/Gpu/GpuGraphViewport.cs"], "tests": ["--gpu-editor"], "driven": false},
     {"paths": ["Views/Graph/DrawStackView.cs"], "tests": ["--draw-order"]},
     {"paths": ["Views/Graph/QualityLodView.cs", "Assets/Translations/QualityLod.*.json"], "tests": ["--quality-lod"]},
-    {"paths": ["Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers"]},
+    {"paths": ["Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers", "--local-topology", "--point-set-sort"]},
     {"paths": ["Views/Graph/GraphComparisonView.cs"], "tests": ["--graph-revision-diff"]},
     {"paths": ["Views/Graph/GraphNodeView*"], "tests": ["--graph-ux", "--spawnable-group"]},
     {"paths": ["Views/Graph/GraphInteractionOverlay.cs", "Views/Graph/GraphSceneLayer.cs"], "tests": ["--graph-ux"]},
     {"paths": ["Views/Graph/PortSnapFeedback.cs", "Views/Graph/GraphPortBrushConverter.cs", "Views/Graph/GraphPositionConverter.cs"], "tests": ["--graph-ux"], "driven": false},
     {"paths": ["Views/Graph/InlineGraphHost.cs"], "tests": ["--inline-groups-ui"], "driven": false},
-    {"paths": ["Views/Graph/LayerFlowView*", "Assets/Translations/Layers.*.json"], "tests": ["--graph-layers"]},
+    {"paths": ["Views/Graph/LayerFlowView*", "Assets/Translations/Layers.*.json"], "tests": ["--graph-layers", "--local-topology"]},
     {"paths": ["Views/Graph/ParticleMaterialBindingsView.cs"], "tests": ["--material-authoring"]},
     {"paths": ["Views/Graph/ParticleTopologyEditorView.cs", "Assets/Translations/SpawnableRibbon.*.json"], "tests": ["--topology", "--custom-topology"]},
     {"paths": ["Views/Graph/TagPickerView*"], "tests": ["--tags"]},
@@ -1877,6 +1877,29 @@
       },
       "smoke": {
         "dotnet": ["--local-field"]
+      }
+    },
+    {
+      "id": "local-topology",
+      "title": "Local Topology and the root cards",
+      "group": "fields",
+      "summary": "Per-scope Local Topology graphs hoisted into the root topology at compile time with the scope rule, Local Collect of the effect's own tagged Point Sets, the Local Field -> Local Topology -> Topology Points route, and the five root cards with their RootFlow (#202).",
+      "paths": [
+        "Assets/Nodes/LocalTopologyLayer.json",
+        "Models/Graph/TopologyLayer.Local.cs",
+        "Models/Graph/RootFlow.cs",
+        "ViewModels/Graph/GraphWorkspaceViewModel.LocalTopology.cs",
+        "Views/Graph/EffectOverviewView.Drawing.cs",
+        "Tests/LocalTopologyTests.cs",
+        "docs/design/local-topology.md"
+      ],
+      "dependsOn": ["local-field-kinds", "topology", "point-sets"],
+      "ui": ["--local-topology"],
+      "tests": {
+        "dotnet": ["--local-topology"]
+      },
+      "smoke": {
+        "dotnet": ["--local-topology"]
       }
     },
     {

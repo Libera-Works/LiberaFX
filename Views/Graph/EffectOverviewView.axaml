@@ -29,103 +29,108 @@
             <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
         </Style>
     </UserControl.Styles>
-    <!-- The document root: World Field ↓ World Topology on the left → the tall Effect Graph card
-         (which holds the Local Field card) ← the Attribute Graph on the right. Empty space = effect tags. -->
+    <!-- #202 (docs/design/local-topology.md): five cards. Attribute on top; World | Effect | Local in the middle, World and
+         Local each a Field / Topology / Constraint triangle; Draw (Stack and LOD) at the bottom. Arrows appear only for the
+         connections the effect uses (RootFlow). Empty space = effect tags. -->
     <ScrollViewer x:Name="OverviewContent" Background="{DynamicResource EffectWindowBackgroundBrush}"
                   HorizontalScrollBarVisibility="Auto" PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText" Classes="flow-title" />
-            <Grid ColumnDefinitions="250,48,330,48,250" RowDefinitions="Auto,48,Auto,48,Auto">
-                <Border x:Name="WorldFieldCard" Classes="overview-card" Grid.Row="0" Grid.Column="0"
-                        PointerPressed="OnCardPointerPressed">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Layers.Field}" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.FieldDescription}" />
-                        <TextBlock x:Name="WorldFieldSummary" />
-                        <Button x:Name="EditWorldField" Tag="Field" Click="OnEditGraphClick"
-                                Content="{DynamicResource Text.Layers.EditGraph}" />
-                    </StackPanel>
-                </Border>
-                <TextBlock Classes="overview-arrow" Grid.Row="1" Grid.Column="0" Text="↓"
-                           ToolTip.Tip="{DynamicResource Text.Layers.FieldToTopology}" />
-                <Border x:Name="WorldTopologyCard" Classes="overview-card" Grid.Row="2" Grid.Column="0"
-                        PointerPressed="OnCardPointerPressed">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Layers.Topology}" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.TopologyDescription}" />
-                        <TextBlock x:Name="WorldTopologySummary" />
-                        <!-- #183: the particle systems that own a Topology Graph. -->
-                        <TextBlock x:Name="TopologyOwnerList" Classes="overview-muted" TextWrapping="Wrap" MaxHeight="96" />
-                        <Button x:Name="EditWorldTopology" Tag="Topology" Click="OnEditGraphClick"
-                                Content="{DynamicResource Text.Layers.EditGraph}" />
-                    </StackPanel>
-                </Border>
-                <Border x:Name="AttributeCard" Classes="overview-card" Grid.Row="0" Grid.Column="4"
+            <Grid ColumnDefinitions="300,72,280,72,300" RowDefinitions="Auto,48,Auto,48,Auto">
+                <!-- Top: the Attribute Graph, one card; each Point Set with a badge for where its points come from. -->
+                <Border x:Name="AttributeCard" Classes="overview-card" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
                         <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.AttributeDescription}" />
                         <TextBlock x:Name="AttributeSummary" />
-                        <TextBlock x:Name="AttributeList" Classes="overview-muted" TextWrapping="Wrap" MaxHeight="120" />
-                        <Button x:Name="EditAttribute" Tag="Attribute" Click="OnEditGraphClick"
+                        <WrapPanel x:Name="PointSetBadges" Orientation="Horizontal" />
+                        <Button x:Name="EditAttribute" Tag="Attribute" Click="OnEditGraphClick" HorizontalAlignment="Left"
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>
                 </Border>
-                <!-- #183: a World Topology Source reads a Point Set: Attribute Graph ↓ to World Topology (behind the Effect card). -->
-                <TextBlock x:Name="AttributeToTopologyArrow" Classes="overview-arrow" Grid.Row="1" Grid.Column="4" Text="↓"
-                           ToolTip.Tip="{DynamicResource Text.Layers.AttributeToTopology}" />
-                <TextBlock x:Name="AttributeToTopologyText" Classes="overview-muted" Grid.Row="2" Grid.Column="4"
-                           VerticalAlignment="Center" ToolTip.Tip="{DynamicResource Text.Layers.AttributeToTopology}" />
-                <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="3" Text="←"
-                           ToolTip.Tip="{DynamicResource Text.Layers.AttributeToEffect}" />
-                <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="1" Text="⇄"
-                           ToolTip.Tip="{DynamicResource Text.Layers.FieldToEffect}" />
-                <TextBlock Classes="overview-arrow" Grid.Row="2" Grid.Column="1" Text="→"
-                           ToolTip.Tip="{DynamicResource Text.Layers.TopologyToEffect}" />
-                <Border x:Name="EffectCard" Classes="overview-card" Grid.Row="0" Grid.RowSpan="3" Grid.Column="2"
-                        PointerPressed="OnCardPointerPressed">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Top" Spacing="8">
-                            <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
-                            <TextBlock x:Name="EffectSummary" />
-                            <Button x:Name="EditEffect" Tag="Effect" Click="OnEditGraphClick"
-                                    Content="{DynamicResource Text.Layers.EditGraph}" />
-                        </StackPanel>
-                        <Border x:Name="LocalFieldCard" Classes="overview-card inner" Margin="0,16,0,0"
-                                VerticalAlignment="Bottom" PointerPressed="OnCardPointerPressed">
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="{DynamicResource Text.Layers.LocalField}" FontSize="15" FontWeight="SemiBold" />
-                                <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.LocalFieldDescription}" />
-                                <TextBlock x:Name="LocalFieldSummary" TextWrapping="Wrap" />
-                                <Button x:Name="EditLocalField" Tag="LocalField" Click="OnEditGraphClick"
-                                        Content="{DynamicResource Text.Layers.EditGraph}" />
-                            </StackPanel>
-                        </Border>
-                    </DockPanel>
+                <TextBlock x:Name="AttributeToWorldArrow" Classes="overview-arrow" Grid.Row="1" Grid.Column="0" Text="↓"
+                           ToolTip.Tip="{DynamicResource Text.Root.AttributeToWorld}" />
+                <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="24">
+                    <TextBlock x:Name="AttributeToEffectArrow" Classes="overview-arrow" Text="↓"
+                               ToolTip.Tip="{DynamicResource Text.Root.AttributeToEffect}" />
+                    <TextBlock x:Name="EffectToAttributeArrow" Classes="overview-arrow" Text="↑"
+                               ToolTip.Tip="{DynamicResource Text.Root.EffectToAttribute}" />
+                </StackPanel>
+                <TextBlock x:Name="AttributeToLocalArrow" Classes="overview-arrow" Grid.Row="1" Grid.Column="4" Text="↓"
+                           ToolTip.Tip="{DynamicResource Text.Root.AttributeToLocal}" />
+
+                <!-- Middle left: World (shared with every effect in the world). -->
+                <Border x:Name="WorldCard" Classes="overview-card" Grid.Row="2" Grid.Column="0" PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.Root.World}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Root.WorldDescription}" />
+                        <ContentControl x:Name="WorldTriangle" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WorldOrder" Classes="overview-muted" FontSize="11" />
+                        <WrapPanel Orientation="Horizontal">
+                            <Button x:Name="EditWorldField" Tag="Field" Click="OnEditGraphClick" Margin="0,0,6,4"
+                                    Content="{DynamicResource Text.Layers.Field}" ToolTip.Tip="{DynamicResource Text.Layers.FieldDescription}" />
+                            <Button x:Name="EditWorldTopology" Tag="Topology" Click="OnEditGraphClick" Margin="0,0,6,4"
+                                    Content="{DynamicResource Text.Layers.Topology}" ToolTip.Tip="{DynamicResource Text.Layers.TopologyDescription}" />
+                        </WrapPanel>
+                    </StackPanel>
                 </Border>
-                <!-- #130: drawing is the last step of the flow, so the Draw Order card spans the bottom. -->
+                <ContentControl x:Name="WorldEffectLines" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                <!-- Middle: the Effect Graph. -->
+                <Border x:Name="EffectCard" Classes="overview-card" Grid.Row="2" Grid.Column="2" PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
+                        <TextBlock x:Name="EffectSummary" />
+                        <Button x:Name="EditEffect" Tag="Effect" Click="OnEditGraphClick"
+                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                    </StackPanel>
+                </Border>
+                <ContentControl x:Name="LocalEffectLines" Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                <!-- Middle right: Local (this effect only, per scope). -->
+                <Border x:Name="LocalCard" Classes="overview-card" Grid.Row="2" Grid.Column="4" PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource Text.Root.Local}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Root.LocalDescription}" />
+                        <ContentControl x:Name="LocalTriangle" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="LocalOrder" Classes="overview-muted" FontSize="11" />
+                        <TextBlock x:Name="LocalFieldSummary" Classes="overview-muted" />
+                        <WrapPanel Orientation="Horizontal">
+                            <Button x:Name="EditLocalField" Tag="LocalField" Click="OnEditGraphClick" Margin="0,0,6,4"
+                                    Content="{DynamicResource Text.Layers.LocalField}" ToolTip.Tip="{DynamicResource Text.Layers.LocalFieldDescription}" />
+                            <Button x:Name="EditLocalTopology" Tag="LocalTopology" Click="OnEditGraphClick" Margin="0,0,6,4"
+                                    Content="{DynamicResource Text.Layers.LocalTopology}" ToolTip.Tip="{DynamicResource Text.Layers.LocalTopologyDescription}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Bottom: Draw (the Draw Stack and its Quality and LOD page, #130 / #185). -->
                 <TextBlock Classes="overview-arrow" Grid.Row="3" Grid.Column="2" Text="↓"
                            ToolTip.Tip="{DynamicResource Text.DrawOrder.EffectToDrawOrder}" />
                 <Border x:Name="DrawOrderCard" Classes="overview-card" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.DrawOrder.Title}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{DynamicResource Text.Root.Draw}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.DrawOrder.Description}" />
-                        <TextBlock x:Name="DrawOrderSummary" TextWrapping="Wrap" />
-                        <Button x:Name="EditDrawOrder" Tag="DrawOrder" Click="OnEditGraphClick"
-                                Content="{DynamicResource Text.Layers.EditGraph}" />
-                        <!-- #146/#185: Effect → Draw Stack → Quality and LOD -->
-                        <Border x:Name="QualityLodCard" Classes="overview-card inner" Margin="0,8,0,0"
-                                PointerPressed="OnCardPointerPressed">
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="{DynamicResource Text.QualityLod.Title}" FontSize="15" FontWeight="SemiBold" />
-                                <TextBlock Classes="overview-muted" Text="{DynamicResource Text.QualityLod.Description}" />
-                                <TextBlock x:Name="QualityLodSummary" TextWrapping="Wrap" />
-                                <Button x:Name="EditQualityLod" Tag="QualityLod" Click="OnEditGraphClick"
-                                        Content="{DynamicResource Text.Layers.EditGraph}" />
-                            </StackPanel>
-                        </Border>
+                        <Grid ColumnDefinitions="*,16,*">
+                            <Border x:Name="DrawStackCard" Classes="overview-card inner" Grid.Column="0" PointerPressed="OnCardPointerPressed">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{DynamicResource Text.DrawOrder.Title}" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="DrawOrderSummary" TextWrapping="Wrap" />
+                                    <Button x:Name="EditDrawOrder" Tag="DrawOrder" Click="OnEditGraphClick"
+                                            Content="{DynamicResource Text.Layers.EditGraph}" />
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="QualityLodCard" Classes="overview-card inner" Grid.Column="2" PointerPressed="OnCardPointerPressed">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{DynamicResource Text.QualityLod.Title}" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Classes="overview-muted" Text="{DynamicResource Text.QualityLod.Description}" />
+                                    <TextBlock x:Name="QualityLodSummary" TextWrapping="Wrap" />
+                                    <Button x:Name="EditQualityLod" Tag="QualityLod" Click="OnEditGraphClick"
+                                            Content="{DynamicResource Text.Layers.EditGraph}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </Grid>

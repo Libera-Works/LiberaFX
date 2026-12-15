@@ -25,8 +25,8 @@ title: Local Field
 ## Local Field 画面
 
 1. ファイルを開きます。最初はルートのカードが表示されます。
-2. **Local Field** カードは **Effect Graph** カードの下部にあり、エフェクトの Local Field（フルイド・フローマップ・Field のノード）の数を表示します。**グラフを編集** を押します（カードのダブルクリックでも開きます）。
-3. エフェクトに Spawnable Group がなければ、ルートの [Local Field グラフ](#open-the-local-field-graph) が直接開きます。Spawnable Group があれば、スコープごとの列が並ぶ **Local Field 画面** が開きます。
+2. **Local** カードは **Effect Graph** カードの右にあります。三角形にエフェクトの Local Field・◆ Local Topology・Constraint が並び、使っているつながりにだけ矢印が出ます。下の行に数が出ます。**Local Field** を押す（カードのダブルクリックでも開きます）か、**Local Topology** を押します。
+3. エフェクトに Spawnable Group がなければ、ルートの [Local Field グラフ](#open-the-local-field-graph) か [Local Topology グラフ](#local-topology) が直接開きます。Spawnable Group があれば、スコープごとの列が並ぶ **Local 画面** が開きます。
 4. 階層バーが「ファイル › Local Field」になります。ファイル名を押すとルートのカードに戻ります。
 
 [![Local Field 画面：ルートと Spawnable Group の列が線でつながり、それぞれに Local Field グラフのカードがある](../images/editor/local-field-ja.png)](../images/editor/local-field-ja.png)
@@ -35,6 +35,7 @@ title: Local Field
 
 * スコープの名前と種類（ルートか Spawnable Group）。入れ子のスコープには、ほかに見えるスコープ（「上位も参照: …」）も出ます。
 * **Local Field グラフ** のカード。そのスコープの Field のノードが「◇ 名前 · 種類」で並び、**グラフを編集** があります。
+* **Local Topology** のカード。そのスコープの ◆ 名前と **グラフを編集** があります。
 * そのスコープのフルイドと Flow Map Field のカード（出す出力つき）。フルイドのカードを押すと **Fluid Flow** が開きます。Flow Map のカードを押すと、Local Field グラフでそのノードが選ばれ、インスペクターで設定できます。
 
 <a id="scopes-who-can-read-what"></a>
@@ -86,7 +87,7 @@ World Field のグラフとの違い:
 
 - **タグがありません。** Local Field はほかのエフェクトには届きません。世界に書き込む Physics と Linger は使えません（ビルドが止まり、World Field を使うよう案内します）。
 - **Field 名は、World と Local を合わせてエフェクトの中で一意**です。
-- 収集ノード、Scene Depth、Simulation Field は World Field のグラフだけで使えます。
+- **Collect Libera Particles** は、このエフェクト自身のタグ付きの Point Set とパーティクルだけを集めます（[このエフェクトの点を集める](#local-collect)）。ほかの収集ノード、Scene Depth、Simulation Field は World Field のグラフだけで使えます。
 
 **タイミング。** Primitive・Procedural・Composite・SDF は同じフレームで読みます。Derived はフレーム開始時（前のフレーム）の粒を読むので 1 フレーム遅れます。World Field ノードにそう表示されます。CPU のシステムの Particle Field も同じく 1 フレーム遅れ、GPU のシステムの Particle Field は GPU で集めて読み戻すので 2〜3 フレーム遅れます（ノードと読み手に 1 フレームのバイト数と一緒に表示）。Local の Primitive の時間（Delay・Growth・Burst・Fade）は、持ち主のスコープの開始から数えます。子が読んでも、親の爆発のタイミングは親のものです。
 
@@ -111,6 +112,30 @@ World Field のグラフとの違い:
 Field の名前は、その GPU パーティクル自身のリソース名と重ならないようにします。Slot を **(None)** に戻すと Field は消えます。例は [別の GPU パーティクルを動かす](fluid.md#drive-another-gpu-particle-system) を参照してください。
 
 <a id="flow-map-field"></a>
+
+<a id="local-collect"></a>
+
+## このエフェクトの点を集める
+
+Local Field グラフの **Collect Libera Particles** は、このエフェクトの点のうち、そのタグのどれかを持つものを集めます。Attribute Graph のタグ付きの **Point Set Output** と、エフェクトのタグ付きのパーティクルです。同じタグでも、ほかのエフェクトの点は集めません。このエフェクトの点がほかのエフェクトに届くこともありません。
+
+1. Attribute Graph で Point Set Output を選び、**タグ…** でタグを付けます（例：`Libera.Body`）。
+2. Local Field グラフに **Collect Libera Particles** を追加して選び、右クリック ▸ **タグ…** で同じタグを付けます。
+3. ほかの Field と同じく名前で読みます。**Remember** をオンにすると集めた点を覚えます。[Local Topology](#local-topology) のソースがその名前を指定すると、点を線でつなげます。
+
+<a id="local-topology"></a>
+
+## Local Topology
+
+スコープごとに **Local Topology グラフ** も持てます。[World Topology](particle-topology.md) と同じカード（**ソース**、Spatial・Trail・Chain などの規則、◆ 名前の **Topology Output**）を、このエフェクトの中だけで使います。
+
+* ルートの Local カードの **Local Topology**、または列の Local Topology カードの **グラフを編集** で開きます。最初に開いたときに作られます。
+* **ソース** には Point Set、このスコープが読める覚える Field（Local か World）、エフェクトのパーティクルを指定します。
+* このスコープとその下のスコープの **Ribbon のレンダラー** が ◆ 名前を描けます。トポロジーのメニューには、そのスコープから見える名前だけが出ます。兄弟や親が描こうとすると、両方の名前を出してビルドが止まります。両方が共有するスコープに移すか、World Topology を使ってください。
+* Attribute Graph の **Topology Points** は、**ルート**の Local Topology の ◆ 名前を Point Set に戻せます。パーティクルをその線に沿って生めます（Attribute → Local Field → Local Topology → 放出）。
+* ◆ 名前は World と Local を合わせてエフェクト内で一意です。Local Topology のコストは同じ World Topology と同じで、なければゼロです。
+
+**フレーム内の順番。** フレームの最初に Field を作り、エフェクトが進み、そのあとトポロジーを作ります。トポロジーを読む Field（Derived Field）は前のフレームの線を見ます。
 
 ## Flow Map Field
 

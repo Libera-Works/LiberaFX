@@ -27,10 +27,11 @@ internal static partial class WorldFieldTests
     private static void LocalPlaces()
     {
         foreach (var kind in new[] { "WorldFieldPublishAttractor", "WorldFieldProcedural", "WorldFieldComposite", WorldFieldTable.SdfKind,
-                     WorldFieldTable.SdfShapeKind, "WorldFieldDerived" })
+                     WorldFieldTable.SdfShapeKind, "WorldFieldDerived", "WorldFieldCollectParticles" })
             Require(Definition(kind).Places.IsUsable(NodePlace.LocalField) && Definition(kind).Places.IsUsable(NodePlace.Field),
                 $"{kind} is shared by the World Field and Local Field graphs.");
-        foreach (var kind in new[] { "WorldFieldCollectParticles", "WorldFieldCollectFields", "WorldFieldCollectExternal", "WorldFieldCollectFluids",
+        // #202: Collect Libera Particles is Local too (this effect's own sources only); the other collects stay World.
+        foreach (var kind in new[] { "WorldFieldCollectFields", "WorldFieldCollectExternal", "WorldFieldCollectFluids",
                      "WorldFieldSceneDepth", "WorldFieldSimulation", "Add", "CpuParticle" })
             Require(!Definition(kind).Places.IsUsable(NodePlace.LocalField), $"{kind} is not usable in a Local Field graph.");
         Require(Definition(GraphLayers.LocalFieldLayerKind).Places.Usable.SequenceEqual([NodePlace.Effect, NodePlace.Spawnable]),
@@ -46,7 +47,8 @@ internal static partial class WorldFieldTests
             "Edit Graph opens the root's Local Field graph in the card flow.");
         var menu = workspace.CreatableNodeKinds();
         Require(menu.Contains(new GraphNodeKind("WorldFieldProcedural")) && menu.Contains(new GraphNodeKind("WorldFieldPublishAttractor")) &&
-                !menu.Contains(new GraphNodeKind("WorldFieldCollectParticles")) && !menu.Contains(new GraphNodeKind("Add")),
+                menu.Contains(new GraphNodeKind("WorldFieldCollectParticles")) && !menu.Contains(new GraphNodeKind("WorldFieldCollectFields")) &&
+                !menu.Contains(new GraphNodeKind("Add")),
             "The Local Field menu offers the Local kinds only: " + string.Join(", ", menu.Select(kind => kind.Value)));
         var swirl = workspace.CreateNode(new GraphNodeKind("WorldFieldProcedural"), 0, 0);
         workspace.SetParameter(swirl, "fieldName", JsonSerializer.SerializeToElement("Swirl"));

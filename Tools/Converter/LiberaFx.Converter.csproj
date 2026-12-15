@@ -79,6 +79,7 @@
     <Compile Include="..\..\Models\Graph\NodePlaces.cs" Link="Models\NodePlaces.cs" />
     <Compile Include="..\..\Models\Graph\NodeAvailability.cs" Link="Models\NodeAvailability.cs" />
     <Compile Include="..\..\Models\Graph\TopologyLayer.cs" Link="Models\TopologyLayer.cs" />
+    <Compile Include="..\..\Models\Graph\TopologyLayer.Local.cs" Link="Models\TopologyLayer.Local.cs" />
     <Compile Include="..\..\Models\Graph\LiberaTags.cs" Link="Models\LiberaTags.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphContract.cs" Link="Models\RenderGraphContract.cs" />
     <Compile Include="..\..\Models\Graph\RenderGraphSchema.cs" Link="Models\RenderGraphSchema.cs" />

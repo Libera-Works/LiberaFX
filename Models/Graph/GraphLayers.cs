@@ -33,6 +33,12 @@ public static class GraphLayers
     public const string LocalFieldLayerKind = "LocalFieldLayer";
     public static readonly GraphNodeKind LocalFieldKind = new(LocalFieldLayerKind);
     public static readonly Guid LocalFieldLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c05");
+    // A scope's Local Topology graph (#202, docs/design/local-topology.md): a hidden container next to the Local Field one.
+    // Its child graph is an ordinary topology graph (place "topology"); its ◆ names are read by the scope and the scopes
+    // below it. Compilation moves its nodes into the root topology (TopologyLayer.HoistParticleTopologies).
+    public const string LocalTopologyLayerKind = "LocalTopologyLayer";
+    public static readonly GraphNodeKind LocalTopologyKind = new(LocalTopologyLayerKind);
+    public static readonly Guid LocalTopologyLayerTypeId = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c06");
 
     // Effect-level tags live on the Field layer container: they describe how the
     // effect meets the world. Node tags use the same parameter on any node.
@@ -46,7 +52,27 @@ public static class GraphLayers
 
     public static bool IsLayer(GraphNodeKind kind) => kind == FieldKind || kind == TopologyKind || kind == AttributeKind;
     // Containers no canvas shows: the root layers and particle Topology Graphs.
-    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind || kind == LocalFieldKind;
+    public static bool IsHidden(GraphNodeKind kind) => IsLayer(kind) || kind == ParticleTopologyKind || kind == LocalFieldKind || kind == LocalTopologyKind;
+
+    /// <summary>A scope container (Local Field or Local Topology graph): directly in the Effect Graph root or a Spawnable Group.</summary>
+    public static bool IsScopeContainer(GraphNodeKind kind) => kind == LocalFieldKind || kind == LocalTopologyKind;
+
+    /// <summary>The Local Topology graph container of a scope graph (root or Spawnable Group graph), or null.</summary>
+    public static GraphNodeSnapshot? LocalTopology(GraphSnapshot scope) => scope.Nodes.FirstOrDefault(node => node.Kind == LocalTopologyKind);
+
+    /// <summary>Adds an empty Local Topology graph to a scope graph when it has none yet.</summary>
+    public static GraphSnapshot EnsureLocalTopology(GraphSnapshot scope, out GraphNodeSnapshot container)
+    {
+        if (LocalTopology(scope) is { } existing)
+        {
+            container = existing;
+            return scope;
+        }
+        var definition = GraphNodeDefinition.Find(LocalTopologyKind)!;
+        container = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType,
+            definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
+        return scope with { Nodes = [.. scope.Nodes, container] };
+    }
 
     /// <summary>The Local Field graph container of a scope graph (root or Spawnable Group graph), or null.</summary>
     public static GraphNodeSnapshot? LocalField(GraphSnapshot scope) => scope.Nodes.FirstOrDefault(node => node.Kind == LocalFieldKind);
@@ -123,6 +149,10 @@ public static class GraphLayers
             if (node is null) return GraphLayer.Effect;
             if (node.Kind == FieldKind) return GraphLayer.Field;
             if (node.Kind == LocalFieldKind) return GraphLayer.LocalField;
+            // A Local Topology graph (#202) is a topology card flow like World Topology.
+            if (node.Kind == LocalTopologyKind)
+                return path.SkipWhile(item => item != id).Skip(1).Any(inner => FindRule(node.ChildGraph, inner))
+                    ? GraphLayer.Effect : GraphLayer.Topology;
             // A Point Attributes card's value graph (#106) is an ordinary node canvas, like a Custom Topology's.
             if (node.Kind == AttributeKind)
                 return path.SkipWhile(item => item != id).Skip(1).Any(inner => FindRule(node.ChildGraph, inner))
@@ -140,6 +170,20 @@ public static class GraphLayers
 
     private static bool FindRule(GraphSnapshot? graph, Guid id) =>
         graph?.Nodes.FirstOrDefault(item => item.Id == id) is { } node && RenderGraphSchema.IsRenderer(node.Kind);
+
+    /// <summary>Whether a graph path ends inside a scope's Local Topology graph (#202).</summary>
+    public static bool IsLocalTopologyPath(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        var graph = root;
+        foreach (var id in path)
+        {
+            var node = graph?.Nodes.FirstOrDefault(item => item.Id == id);
+            if (node is null) return false;
+            if (node.Kind == LocalTopologyKind) return true;
+            graph = node.ChildGraph;
+        }
+        return false;
+    }
 
     // Whether a graph path ends inside a particle's Topology Graph.
     public static bool IsParticleTopologyPath(GraphSnapshot root, IReadOnlyList<Guid> path)
@@ -251,9 +295,10 @@ public static class GraphLayers
             else CheckNode(node, GraphLayer.Effect);
         }
         if (root.Nodes.Count(node => node.Kind == LocalFieldKind) > 1) throw new InvalidDataException("A scope has at most one Local Field graph.");
+        if (root.Nodes.Count(node => node.Kind == LocalTopologyKind) > 1) throw new InvalidDataException("A scope has at most one Local Topology graph.");
         foreach (var node in root.Nodes)
             if (node.ChildGraph is { } child && !IsLayer(node.Kind))
-                CheckScope(child, node.Kind == LocalFieldKind ? GraphLayer.LocalField : GraphLayer.Effect, node);
+                CheckScope(child, node.Kind == LocalFieldKind ? GraphLayer.LocalField : node.Kind == LocalTopologyKind ? GraphLayer.Topology : GraphLayer.Effect, node);
 
         static void CheckScope(GraphSnapshot scope, GraphLayer layer, GraphNodeSnapshot? owner)
         {
@@ -279,6 +324,17 @@ public static class GraphLayers
                     CheckScope(node.ChildGraph, GraphLayer.LocalField, node);
                     continue;
                 }
+                if (node.Kind == LocalTopologyKind)
+                {
+                    // #202: a scope's Local Topology graph holds the same cards as World Topology.
+                    if (layer != GraphLayer.Effect || owner is null || owner.Kind != GraphNodeKind.SpawnableGroup)
+                        throw new InvalidDataException("A Local Topology graph belongs directly in the Effect Graph root or in a Spawnable Group.");
+                    if (scope.Nodes.Count(item => item.Kind == LocalTopologyKind) > 1)
+                        throw new InvalidDataException("A scope has at most one Local Topology graph.");
+                    if (node.ChildGraph is null) throw new InvalidDataException("A Local Topology graph container has no graph.");
+                    CheckScope(node.ChildGraph, GraphLayer.Topology, node);
+                    continue;
+                }
                 CheckNode(node, layer);
                 // A Custom Topology's rule graph is an ordinary node graph.
                 if (node.ChildGraph is { } child) CheckScope(child, RenderGraphSchema.IsRenderer(node.Kind) ? GraphLayer.Effect : layer, node);
@@ -292,6 +348,11 @@ public static class GraphLayers
             if (IsLayer(node.Kind)) return;
             if (node.Kind == ParticleTopologyKind)
                 throw new InvalidDataException("A particle's Topology Graph belongs directly inside a CPU or GPU particle.");
+            if (node.Kind == LocalTopologyKind)
+            {
+                if (layer != GraphLayer.Effect) throw new InvalidDataException("A Local Topology graph belongs directly in the Effect Graph root or in a Spawnable Group.");
+                return;
+            }
             if (node.Kind == LocalFieldKind)
             {
                 if (layer != GraphLayer.Effect) throw new InvalidDataException("A Local Field graph belongs directly in the Effect Graph root or in a Spawnable Group.");

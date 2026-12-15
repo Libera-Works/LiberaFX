@@ -234,6 +234,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(CurrentLayer));
         OnPropertyChanged(nameof(IsFieldLayer));
         OnPropertyChanged(nameof(IsLocalFieldLayer));
+        OnPropertyChanged(nameof(IsLocalTopologyGraph));
         OnPropertyChanged(nameof(IsTopologyLayer));
         OnPropertyChanged(nameof(IsEffectLayer));
         OnPropertyChanged(nameof(EffectTags));
@@ -269,8 +270,13 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     // Ribbon (#82 W3): Add Node ▸ Topology ▸ ◆ name lists the Topology Outputs of this document.
-    public IReadOnlyList<string> TopologyNames() =>
-        TopologyLayer.Names(IsTopologyLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
+    // #202: Local Topologies of scopes the open graph cannot see are left out.
+    public IReadOnlyList<string> TopologyNames()
+    {
+        var root = IsTopologyLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
+        return !TopologyLayer.HasLocalTopology(root) ? TopologyLayer.Names(root)
+            : TopologyLayer.VisibleNames(root, LocalFieldScopes.ScopeOfPath(LocalFieldScopes.Build(root, "Root"), _document._graphPath));
+    }
 
     // Point Sets (point-sets-attributes.md): the Point Set Outputs of the Attribute Graph.
     // The root Attribute card's list (#106): each Point Set Output's name and its source node (null when unwired).

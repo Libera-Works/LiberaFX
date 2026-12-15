@@ -144,6 +144,26 @@ graph or assuming hidden behavior.
     Local Field by its Field name. Field names are unique in the effect across
     World and Local. Reading a sibling's or child's Local Field is a build error.
   - A Derived Local Field reads particles as of the frame start (one frame late).
+  - A Local Field **Collect Libera Particles** (#202) collects only this
+    effect's own tagged Point Set Outputs and tagged particle systems (same
+    tags, never other effects') and pulls toward them; with Remember on it keeps
+    the points for a Local Topology Source.
+- **Local Topology** (#202). Each scope can also have a **Local Topology graph**
+  (hidden `LocalTopologyLayer` container; `libera_graph_enter` with nodeId
+  `"localTopology"`, created when missing). Same cards as World Topology
+  (`TopologySource`, rules, `TopologyOutput`); a Source names a Point Set, a
+  remembering Field the scope can read (Local or World) or a particle system.
+  Its ◆ names are drawn only by Ribbon renderers of that scope and the scopes
+  below; a sibling or parent reading one is a build error. Topology Points in the
+  Attribute Graph read only the root's Local Topologies. ◆ names are unique
+  across World and Local. Compilation merges Local Topologies into the root
+  topology (no runtime difference, zero cost when unused).
+- **Root cards** (#202): Attribute on top (Point Set badges: this effect,
+  engine mesh, game, shared, particles); World | Effect | Local in the middle
+  (World and Local each a Field / Topology / Constraint triangle, arrows only for
+  connections in use; solid line = Effect reads, dashed = Effect writes); Draw
+  (Draw Stack, Quality and LOD) at the bottom. Constraint has no World/Local form
+  yet (#193).
 - **Particles.** A CPU Particle has Spawn and Update child graphs and a Flow
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules

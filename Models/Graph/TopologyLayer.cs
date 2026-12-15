@@ -13,7 +13,7 @@ namespace LiberaFx.Models.Graph;
 /// Point List / Point History wired to a Direct Draw's Points pin for a Direct Ribbon Renderer (no name) draws a line
 /// particles do not make, such as a rope with fixed ends.
 /// </summary>
-public static class TopologyLayer
+public static partial class TopologyLayer
 {
     public static readonly GraphNodeKind SourceKind = new("TopologySource");
     public static readonly GraphNodeKind OutputKind = new("TopologyOutput");
@@ -96,7 +96,7 @@ public static class TopologyLayer
 
     /// <summary>Topology names of this document (World Topology and every particle's Topology Graph), in order.</summary>
     public static IReadOnlyList<string> Names(GraphSnapshot root) =>
-        (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Concat(ParticleTopologyNodes(root))
+        (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Concat(ParticleTopologyNodes(root)).Concat(LocalTopologyNodes(root))
             .Where(node => node.Kind == OutputKind).Select(node => Text(node, OutputParameter))
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
@@ -133,6 +133,8 @@ public static class TopologyLayer
     /// </summary>
     public static GraphSnapshot HoistParticleTopologies(GraphSnapshot root)
     {
+        // #202: each scope's Local Topology joins the root topology first (TopologyLayer.Local.cs).
+        root = HoistLocalTopologies(root);
         if (!HasParticleTopology(root)) return root;
         var nodes = new List<GraphNodeSnapshot>();
         var connections = new List<GraphConnectionSnapshot>();
@@ -243,14 +245,19 @@ public static class TopologyLayer
     /// wire from the producer with that Source name in its own graph, and loses
     /// the name. Source names stay on producers (they do not reach the runtime).
     /// </summary>
-    public static GraphSnapshot Lower(GraphSnapshot root)
+    /// <remarks>#202: compilation passes the tables it built before the Local Field graphs were stripped, so a topology
+    /// Source can name a Local Field (its rows follow the World rows in the same table).</remarks>
+    public static GraphSnapshot Lower(GraphSnapshot root, LiberaFx.Services.Compilation.WorldFieldTable? fields = null,
+        LiberaFx.Services.Compilation.PointSetTable? pointSets = null)
     {
+        // #202: every ◆ read of a Local Topology is checked against the scope rule before the scopes are merged.
+        ValidateLocalReads(root);
         root = HoistParticleTopologies(RibbonRendererSchema.Lift(root));
         var topologies = Resolve(root);
         if (topologies.Count == 0)
             return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Empty, LiberaFx.Services.Compilation.PointSetTable.Empty);
-        return LowerScope(root, topologies, LiberaFx.Services.Compilation.WorldFieldTable.Extract(root),
-            LiberaFx.Services.Compilation.PointSetTable.Extract(root));
+        return LowerScope(root, topologies, fields ?? LiberaFx.Services.Compilation.WorldFieldTable.Extract(root),
+            pointSets ?? LiberaFx.Services.Compilation.PointSetTable.Extract(root));
     }
 
     private static GraphSnapshot LowerScope(GraphSnapshot scope, IReadOnlyDictionary<string, IReadOnlyList<Route>> topologies,
@@ -417,7 +424,8 @@ public static class TopologyLayer
         if (branch >= routes.Count)
             throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' has no branch {branch}.");
         var picked = routes[Math.Max(branch, 0)];
-        var fields = GraphLayers.Find(root, GraphLayer.Field) is null
+        // #202: a root Local Field (a remembering Local Collect) can be the Source too.
+        var fields = GraphLayers.Find(root, GraphLayer.Field) is null && GraphLayers.LocalField(root) is null
             ? LiberaFx.Services.Compilation.WorldFieldTable.Empty : LiberaFx.Services.Compilation.WorldFieldTable.Extract(root);
         var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
         var draw = new GraphNodeSnapshot(Guid.Empty, RibbonRendererSchema.CpuKind, pointSet, 0, 0, definition.PortType, definition.PortCategory, Parameters: []);

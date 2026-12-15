@@ -17,12 +17,23 @@ public sealed partial record WorldFieldTable
     public const byte LocalHidden = 0xff;
 
     /// <summary>The Field kinds a Local Field graph holds (node places "localField").</summary>
-    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or SdfKind or GatherKind;
+    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or SdfKind or GatherKind or
+        LocalCollectKind;
+
+    /// <summary>#202: Collect Libera Particles in a Local Field graph collects only this effect's own tagged sources
+    /// (Point Set Outputs and particle systems; the runtime's selfOnly flag) and pulls toward them like a Derived Field.</summary>
+    public const string LocalCollectKind = "WorldFieldCollectParticles";
 
     public IEnumerable<WorldFieldDefinition> LocalFields => Fields.Where(row => row.IsLocal);
 
     private static WorldFieldDefinition Localize(WorldFieldDefinition row, GraphNodeSnapshot node, LocalFieldScope? local) =>
-        local is null ? row : row with { LocalId = node.Id, LocalScope = local.Id, Physics = false, Linger = 0 };
+        local is null ? row : row with
+        {
+            LocalId = node.Id, LocalScope = local.Id, Physics = false, Linger = 0,
+            // #202: a Local Collect reads this instance's own sources only, never another effect's.
+            SelfOnly = row.SelfOnly || row.Kind == WorldFieldKind.CollectParticles,
+            ExcludeSelf = row.Kind != WorldFieldKind.CollectParticles && row.ExcludeSelf
+        };
 
     // Derived Field nodes in the order Extract numbers their internal tags: the World Field graph, then each scope's
     // Local Field graph (root first, depth first).

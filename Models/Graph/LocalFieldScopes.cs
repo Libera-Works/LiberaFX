@@ -35,6 +35,11 @@ public sealed class LocalFieldScope
     /// <summary>The Field nodes of the scope's Local Field graph that are rows of the Field table (#120).</summary>
     public IEnumerable<GraphNodeSnapshot> Kinds => Container?.ChildGraph?.Nodes.Where(node =>
         LiberaFx.Services.Compilation.WorldFieldTable.IsLocalKind(node.Kind.Value)) ?? [];
+    /// <summary>The scope's Local Topology graph container (#202), or null when the scope has none.</summary>
+    public GraphNodeSnapshot? TopologyContainer { get; internal set; }
+    /// <summary>The ◆ names of the scope's Local Topology graph (#202), in graph order.</summary>
+    public IEnumerable<string> TopologyNames => TopologyContainer?.ChildGraph?.Nodes.Where(node => node.Kind == TopologyLayer.OutputKind)
+        .Select(node => TopologyLayer.Text(node, TopologyLayer.OutputParameter)).Where(name => name.Length > 0) ?? [];
     /// <summary>The scope id the Field table records: the Spawnable Group id, or <see cref="Guid.Empty"/> for the root.</summary>
     public Guid Id => GroupId ?? Guid.Empty;
     public List<LocalFieldScope> Children { get; } = [];
@@ -121,6 +126,11 @@ public static class LocalFieldScopes
                     foreach (var provider in node.ChildGraph?.Nodes.Where(item => IsProvider(item.Kind)) ?? [])
                         scope.Fields.Add(new(provider, containerPath));
                 }
+                continue;
+            }
+            if (node.Kind == GraphLayers.LocalTopologyKind)
+            {
+                if (scope.GraphPath.SequenceEqual(path) && scope.TopologyContainer is null) scope.TopologyContainer = node;
                 continue;
             }
             if (GraphLayers.IsLayer(node.Kind) || GraphLayers.IsHidden(node.Kind)) continue;

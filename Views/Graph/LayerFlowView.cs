@@ -225,9 +225,11 @@ public sealed partial class LayerFlowView : UserControl
         if (_graph is not { IsLayerFlow: true } graph) { _canvas.Children.Clear(); return; }
         var text = LocalizationService.Shared;
         _title.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.ParticleTopology")
+            : graph.IsLocalTopologyGraph ? text.Get("LocalTopology.GraphTitle", graph.CurrentLocalTopologyScope?.Name ?? "")
             : graph.IsLocalFieldLayer ? text.Get("LocalField.GraphTitle", graph.CurrentLocalFieldScope?.Name ?? "")
             : graph.IsFieldLayer ? text.Get("Layers.Field") : graph.IsAttributeLayer ? text.Get("Layers.Attribute") : text.Get("Layers.Topology");
         _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
+            : graph.IsLocalTopologyGraph ? text.Get("Layers.FlowHint.LocalTopology")
             : graph.IsLocalFieldLayer ? text.Get("Layers.FlowHint.LocalField")
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : graph.IsAttributeLayer ? text.Get("Layers.FlowHint.Attribute")
             : text.Get("Layers.FlowHint.Topology");
@@ -568,7 +570,9 @@ public sealed partial class LayerFlowView : UserControl
         menu.Items.Add(add);
         menu.Items.Add(new Separator());
         // Tags of a Field or a Point Set Output (#106: also on the Output card).
-        if (graph.SelectedNodes.Count == 1 && (graph.IsFieldLayer || graph.IsAttributeLayer))
+        // #202: a Local Collect Libera Particles matches this effect's own tagged Point Sets and particles by tag.
+        if (graph.SelectedNodes.Count == 1 && (graph.IsFieldLayer || graph.IsAttributeLayer ||
+                graph.IsLocalFieldLayer && graph.SelectedNodes[0].BaseDefinition.Kind.Value == "WorldFieldCollectParticles"))
         {
             var selected = graph.SelectedNodes[0];
             var tags = new MenuItem { Header = text.Get("Layers.Card.Tags"), IsEnabled = editable };

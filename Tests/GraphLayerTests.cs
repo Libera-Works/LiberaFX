@@ -145,9 +145,11 @@ internal static class GraphLayerTests
             var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
             Require(graph.IsRootOverview && overview.IsVisible, "A file opens on the root overview cards.");
             var buttons = overview.GetVisualDescendants().OfType<Button>().Where(item => item.Tag is string).ToArray();
-            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Field", "Topology", "Attribute", "Effect", "LocalField", "DrawOrder", "QualityLod" }),
-                "The cards are World Field, World Topology, the Attribute Graph, the Effect Graph and its Local Field, the Draw Order and its Quality and LOD.");
-            new ButtonAutomationPeer(buttons[1]).GetProvider<IInvokeProvider>()!.Invoke();
+            // #202: five cards — Attribute; World (World Field, World Topology) | Effect | Local (Local Field, Local Topology); Draw.
+            Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Attribute", "Field", "Topology", "Effect", "LocalField", "LocalTopology", "DrawOrder", "QualityLod" }),
+                "The cards are Attribute, World (World Field, World Topology), Effect, Local (Local Field, Local Topology) and Draw (Draw Order, Quality and LOD): " +
+                string.Join(", ", buttons.Select(item => item.Tag)));
+            new ButtonAutomationPeer(buttons[2]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
             Require(!overview.IsVisible && graph.IsTopologyLayer, "Edit Graph opens that graph and hides the cards.");
             Require(graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[0].IsOverview && graph.Breadcrumbs[1].IsLayer,
@@ -156,7 +158,7 @@ internal static class GraphLayerTests
             Pump(window);
             Require(overview.IsVisible && graph.IsRootGraph && graph.Breadcrumbs.Count == 1, "The document crumb returns to the cards.");
             // #106: the Attribute Graph is the top-to-bottom card flow, like World Field and World Topology.
-            new ButtonAutomationPeer(buttons[2]).GetProvider<IInvokeProvider>()!.Invoke();
+            new ButtonAutomationPeer(buttons[0]).GetProvider<IInvokeProvider>()!.Invoke();
             Pump(window);
             Require(graph.IsAttributeLayer && graph.IsLayerFlow && graph.HasLayer(GraphLayer.Attribute) &&
                 graph.Breadcrumbs.Count == 2 && graph.Breadcrumbs[1].IsLayer, "Edit Graph opens the Attribute Graph as a card flow.");

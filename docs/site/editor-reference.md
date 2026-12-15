@@ -134,27 +134,39 @@ before accepting. Operating-system file pickers vary by platform.
 
 ![A new Untitled document showing the World Field, Effect Graph, Local Field, World Topology and Attribute Graph cards](images/editor/new-document-en.png)
 
-A new document opens on its root, not on a graph canvas. Each card is one
-place in the effect, with a short description and a count of what it holds:
+A new document opens on its root, not on a graph canvas. Five cards show where
+the effect's data lives and how it flows (screenshots of the new layout: #200):
 
-* **World Field** collects and publishes fields shared by every effect in the
-  world. Effects meet there through their tags; there is no field library file.
-* **Effect Graph** is how the effect looks: particles, renderers and Spawnable
-  Groups. Most of the work happens here.
-* **Local Field** holds fields that live inside this effect, such as fluids.
-  A Spawnable Group sees its own fields and its parents'.
-* **World Topology** builds named points and lines from World Fields. A Ribbon
-  Draw in the Effect Graph draws them.
-* **Attribute Graph** holds Point Sets: the points of a model and the values
-  they carry. Point Set Sample in the Effect Graph emits from them by name; see
-  [Point Sets](point-sets.md). The card lists each Point Set with its point
-  count.
-* **Draw Order**, the wide card along the bottom, is the order in which the
-  renderers draw, per scope, with Sort Groups that sort against other effects.
-  Its **Edit Graph** opens the Draw Stack; see [Draw order](draw-order.md).
-  Inside it, the **Quality and LOD** card opens the Draw Stack's second page:
-  which renderers draw at each quality tier and camera distance; see
-  [Quality and LOD](quality-lod.md).
+* **Attribute** (top) holds Point Sets: the points of a model and the values
+  they carry. Each Point Set has a badge for where its points come from (this
+  effect, an engine mesh, the game, a shared library or particles) and its
+  point count. Arrows to World, Effect and Local show only when something there
+  reads a Point Set; the arrow from Effect back up shows when particles become
+  a Point Set (Particle Points, event points, Topology Points). See
+  [Point Sets](point-sets.md).
+* **World** (left) is shared with every effect in the world through tags. Its
+  triangle holds **Field** (top), **Topology** (bottom left) and
+  **Constraint** (bottom right; empty until Constraint gets its World and Local
+  form). An arrow joins two corners only when the effect uses that connection,
+  for example a topology Source that names a remembering Field. The order line
+  says what runs first: Fields at the start of the frame, then the effect step,
+  then topologies. **World Field** and **World Topology** open its graphs.
+* **Effect Graph** (middle) is how the effect looks: particles, renderers and
+  Spawnable Groups. Most of the work happens here. Between it and World or
+  Local, a solid line means the effect reads (a Field read, a ◆ name drawn) and
+  a dashed line means it writes (tagged particles collected into a Field, or
+  particles used as a topology Source).
+* **Local** (right) is the same triangle inside this effect only, per scope
+  (the root and each Spawnable Group). **Local Field** and **Local Topology**
+  open their graphs, or the Local screen when the effect has Spawnable Groups;
+  see [Local Field](local-field.md) and [Local Topology](local-field.md#local-topology).
+* **Draw** (bottom) holds the **Draw Stack**: the order in which the renderers
+  draw, per scope, with Sort Groups that sort against other effects (see
+  [Draw order](draw-order.md)); and **Quality and LOD**, the Draw Stack's
+  second page: which renderers draw at each quality tier and camera distance
+  (see [Quality and LOD](quality-lod.md)).
+
+A particle's own Topology Graph is opened from the particle, not from the root.
 
 World Field, World Topology and the Attribute Graph open as a flow of cards
 from top to bottom rather than a free node canvas: the wires decide the order,

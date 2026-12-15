@@ -259,7 +259,8 @@ public sealed partial class GraphWorkspaceViewModel
                 CpuParticleSchema.HasChild(node.Kind) ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Group;
             var name = node.Kind == GraphLayers.FieldKind ? localization.Get("Layers.Field")
                 : node.Kind == GraphLayers.TopologyKind ? localization.Get("Layers.Topology")
-                : node.Kind == GraphLayers.ParticleTopologyKind ? localization.Get("Layers.ParticleTopology") : node.Name;
+                : node.Kind == GraphLayers.ParticleTopologyKind ? localization.Get("Layers.ParticleTopology")
+                : node.Kind == GraphLayers.LocalTopologyKind ? localization.Get("Layers.LocalTopology") : node.Name;
             Breadcrumbs.Add(new GraphBreadcrumb(name, depth + 1, GraphLayers.IsHidden(node.Kind) ? Models.Appearance.EditorIcon.Group : icon,
                 IsLayer: GraphLayers.IsLayer(node.Kind),
                 GpuNode: LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) ? node.Id : null));

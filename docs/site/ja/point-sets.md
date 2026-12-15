@@ -42,6 +42,11 @@ Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph**
 | Attribute → Field → 放出 | 点を集める World Field（Point Set Output にタグを付ける） |
 | Attribute → Topology → 放出 | Point Set の名前を指定した Topology グラフの **ソース** と **Topology Points** |
 | Attribute → Field → Topology → 放出 | 覚える World Field を指定した Topology のソース |
+| Attribute → Local Field → 放出 | Local Field グラフの **Collect Libera Particles**（Point Set Output にタグを付ける）。このエフェクト自身の Point Set とパーティクルだけを集めます |
+| Attribute → Local Topology → 放出 | Point Set の名前を指定した Local Topology の **ソース** と **Topology Points**（ルートの Local Topology だけ） |
+| Attribute → Local Field → Local Topology → 放出 | 覚える Local Field を指定した Local Topology のソースと **Topology Points** |
+
+Local の行はエフェクトの中だけで完結し、ほかのエフェクトからは見えません。[Local Field](local-field.md#local-topology) を見てください。
 
 ## 1. サンプルを開く（1 分）
 

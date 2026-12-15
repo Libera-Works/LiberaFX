@@ -51,7 +51,7 @@ public static class NodeAvailability
     {
         if (owner == GraphLayers.FieldKind) return NodePlace.Field;
         if (owner == GraphLayers.LocalFieldKind) return NodePlace.LocalField;
-        if (owner == GraphLayers.TopologyKind || owner == GraphLayers.ParticleTopologyKind) return NodePlace.Topology;
+        if (owner == GraphLayers.TopologyKind || owner == GraphLayers.ParticleTopologyKind || owner == GraphLayers.LocalTopologyKind) return NodePlace.Topology;
         if (owner == GraphLayers.AttributeKind) return NodePlace.Attribute;
         if (owner == GraphNodeKind.GraphGroup) return parent;
         if (owner == GraphNodeKind.SpawnableGroup) return NodePlace.Spawnable;
