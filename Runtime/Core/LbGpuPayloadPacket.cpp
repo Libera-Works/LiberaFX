@@ -353,10 +353,10 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 }
 
 // The instructions every Render-stage kernel runs: opcodes 0..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182); references to earlier registers; attribute
-// reads 0..11; stores inside the output row. uniform decides which uniform inputs (op 2) the kernel provides.
+// reads 0..11, and 12.. inside the customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform inputs (op 2) the kernel provides.
 template <typename Uniform>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
-    const Uniform& uniform, std::uint32_t& writes) noexcept -> bool
+    const Uniform& uniform, std::uint32_t customWords, std::uint32_t& writes) noexcept -> bool
 {
     writes = 0;
     for (auto n = 0u; n < layout.count; ++n)
@@ -371,7 +371,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         if (!(op <= 36 || op == 42 || op == 43 || op == 48 || op == 66) || !references || type > 6 || (op != 18 && dst >= layout.registers) ||
-            (op == 1 && aux > 11) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
+            (op == 1 && aux > 11 && aux + width > 12 + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;
         writes += op == 18 ? 1u : 0u;
     }
@@ -382,7 +382,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
 using namespace gpu_payload_packet_detail;
 
 auto renderProgram(Reader& reader, const json::Value& graph, const std::string& where, RendererKind kind, bool ribbon,
-    RenderProgram& out) -> bool
+    RenderProgram& out, std::uint32_t customWords) -> bool
 {
     out = {};
     if (!graph.isObject() || !graph["outputs"].isArray()) return reader.fail(where, "expected a compiled Render Graph");
@@ -393,7 +393,8 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     if (!base64(graph["base64"], kLbMaxRenderPacketText, out.packet))
         return reader.fail(where + ".base64", "missing or not canonical Base64 (at most 1 MiB)");
     auto layout = Layout{};
-    if (!renderHeader(out.packet, layout)) return reader.fail(where, "invalid Render-stage LGPK packet");
+    if (!renderHeader(out.packet, layout) || (customWords && word(out.packet.data() + 52) != customWords))
+        return reader.fail(where, "invalid Render-stage LGPK packet");
     out.instructions = layout.count;
     out.registers = layout.registers;
     // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection; a ribbon: 13-20,
@@ -404,7 +405,7 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };
     auto writes = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, writes))
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, customWords, writes))
         return reader.fail(where, "the Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);
     if (writes == 0) return reader.fail(where, "the Render Graph writes no output");
     struct Slot { const char* id; std::uint32_t width; std::int32_t offset; };
@@ -491,7 +492,7 @@ auto customTopology(Reader& reader, const json::Value& value, const std::string&
     const auto inputCount = static_cast<std::uint32_t>(out.inputs.size());
     const auto uniform = [inputCount](std::uint32_t aux, std::uint32_t) { return aux == 1 || (aux >= 32 && aux < 32 + inputCount); };
     auto writes = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, writes))
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, 0u, writes))
         return reader.fail(where + ".packet", "the Custom Topology packet contains an unsupported instruction");
     return true;
 }

@@ -1140,6 +1140,10 @@
           "to": "engine-fountain-sim-1k.lfxp"
         },
         {
+          "from": "samples/CameraDustAhead.lfxp",
+          "to": "CameraDustAhead.lfxp"
+        },
+        {
           "from": "particle-sprite/cpu-composition.lfxp",
           "to": "cpu-composition.lfxp"
         },

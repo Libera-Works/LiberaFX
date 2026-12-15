@@ -49,8 +49,10 @@ auto rows(const json::Value& value, std::size_t count, std::vector<Id>& out) noe
 auto bounds(Reader& reader, const json::Value& item, const std::string& where, std::optional<draw::Bounds>& out) -> bool;
 
 // A Render-stage packet ({base64, stride, outputs}) for a renderer kind, or the Ribbon layout when ribbon is set.
+// customWords: the CustomData words per particle the packet may read as attributes 12.. (a CPU sprite's customStride,
+// #151 2b); the packet header must declare the same count. 0: only the particle attributes 0..11.
 auto renderProgram(Reader& reader, const json::Value& graph, const std::string& where, RendererKind kind, bool ribbon,
-    RenderProgram& out) -> bool;
+    RenderProgram& out, std::uint32_t customWords = 0) -> bool;
 // A Custom Topology rule graph ("custom" of a topology draw).
 auto customTopology(Reader& reader, const json::Value& value, const std::string& where, CustomTopology& out) -> bool;
 

@@ -310,13 +310,15 @@ auto cpuSpriteGpu(Reader& reader, const json::Value& item, const std::string& pa
     const auto& graph = item["gpuRenderGraph"];
     if (graph.isNull()) return true;
     const auto where = path + ".gpuRenderGraph";
-    auto program = std::make_shared<gpu_payload::RenderProgram>();
-    if (!gpu_payload::detail::renderProgram(reader, graph, where, gpu_payload::RendererKind::Sprite, false, *program))
-        return false;
     auto out = CpuSpriteGpuProgram{};
     auto stride = std::int64_t{};
     if (!reader.whole(graph["customStride"], 0, 64, stride)) return reader.fail(where + ".customStride", "must be 0..64");
     out.customStride = static_cast<std::uint32_t>(stride);
+    // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes 12...
+    auto program = std::make_shared<gpu_payload::RenderProgram>();
+    if (!gpu_payload::detail::renderProgram(reader, graph, where, gpu_payload::RendererKind::Sprite, false, *program,
+            out.customStride))
+        return false;
     const auto& inputs = graph["cpuInputs"];
     if (!inputs.isArray()) return reader.fail(where + ".cpuInputs", "must be an array");
     for (auto index = std::size_t{}; index < inputs.size(); ++index)

@@ -3,8 +3,9 @@ extends SceneTree
 # #151 fix 2b (docs/design/cpu-particle-speed.md): a CPU Sprite Renderer with a GPU program draws through the GPU
 # sprite chain. For each fixture the test hook draws the same live particles once on the CPU path and once on the GPU
 # path and compares every quad instance (axes, position, normal direction, color) and channels 4-19 within float
-# tolerance. Fixtures: the comparison fountain (Procedural Material), a CPU sprite composition (atlas flipbook, parts)
-# and a Direct Draw sprite. Needs a RenderingDevice (a real window, Mobile or Forward+).
+# tolerance. Fixtures: the comparison fountain (Procedural Material), a CPU sprite composition (atlas flipbook, parts),
+# a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age from CustomData, attribute 12).
+# Needs a RenderingDevice (a real window, Mobile or Forward+).
 const ATLAS := "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas"
 var failures := 0
 
@@ -35,7 +36,7 @@ func run() -> void:
 	camera.look_at_from_position(Vector3(3, 2, 8), Vector3(0, 1, 0))
 	camera.make_current()
 	# Frames to fill each effect (1/60 s each): the composition's particles live well under a second.
-	for entry in [["engine-fountain-sim-1k", 91], ["cpu-composition", 18], ["direct-sprite", 91]]:
+	for entry in [["engine-fountain-sim-1k", 91], ["cpu-composition", 18], ["direct-sprite", 91], ["CameraDustAhead", 91]]:
 		await exercise(entry[0], entry[1])
 	if failures == 0:
 		print("PASS: CPU sprites on the GPU sprite chain match the CPU path")
