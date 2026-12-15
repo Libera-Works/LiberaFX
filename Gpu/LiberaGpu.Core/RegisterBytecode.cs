@@ -30,7 +30,7 @@ public enum GpuInstructionOpcode : uint
     // #175: a = Float condition; records the particle into the Events buffer (header word 14).
     EmitEvent = 69,
     // #144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow).
-    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FSqrt = 75, FRsqrt = 76, FAtan2 = 77, FPow = 78
+    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FAtan2 = 75, FPow = 76
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint

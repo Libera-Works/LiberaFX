@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 403 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 401 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -29,8 +29,8 @@ This reference covers 403 built-in authoring definitions. Some typed variants ar
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (9)](#family-13)
-  - [Math (56)](#family-9)
-    - [Scalar operations (38)](#family-9-scalars)
+  - [Math (54)](#family-9)
+    - [Scalar operations (36)](#family-9-scalars)
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
@@ -822,7 +822,7 @@ This reference covers 403 built-in authoring definitions. Some typed variants ar
 <span id="node-fcos"></span>
 ##### FCos
 
-`FCos` — Cosine, Fast: less accurate (about 1.4e-6), deterministic, faster than Cos. Radians.
+`FCos` — Cosine, Fast: less accurate (about 3e-7), deterministic, about 7x faster than Cos. Radians.
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -887,21 +887,10 @@ This reference covers 403 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Value `a` (`float`): `0.0`
 
-<span id="node-frsqrt"></span>
-##### FRsqrt
-
-`FRsqrt` — 1 / square root, Fast: about 5e-6 relative, deterministic, no divide.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
-- **Settings and defaults:**
-  - A `a` (`float`): `1.0`
-
 <span id="node-fsin"></span>
 ##### FSin
 
-`FSin` — Sine, Fast: less accurate (about 1.4e-6), deterministic, faster than Sin. Radians.
+`FSin` — Sine, Fast: less accurate (about 1e-6), deterministic, about 7x faster than Sin. Radians.
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -909,21 +898,10 @@ This reference covers 403 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
-<span id="node-fsqrt"></span>
-##### FSqrt
-
-`FSqrt` — Square root, Fast: about 5e-6 relative, deterministic.
-
-- **Inputs:** A `a`: `Float`
-- **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
-- **Settings and defaults:**
-  - A `a` (`float`): `1.0`
-
 <span id="node-ftan"></span>
 ##### FTan
 
-`FTan` — Tangent, Fast: less accurate (about 2e-6), deterministic, faster than Tan. Radians.
+`FTan` — Tangent, Fast: less accurate (about 3e-6), deterministic, about 4x faster than Tan. Radians.
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`

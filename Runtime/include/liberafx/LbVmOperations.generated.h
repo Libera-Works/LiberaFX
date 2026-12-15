@@ -128,25 +128,23 @@ enum class LbVmOp : std::uint16_t {
     FTan = 104,
     FExp = 105,
     FLog = 106,
-    FSqrt = 107,
-    FRsqrt = 108,
-    FAtan2 = 109,
-    FPow = 110,
-    Time = 111,
-    PhaseTime = 112,
-    CurrentPhase = 113,
-    BranchTime = 114,
-    Curve = 115,
-    EnumSelect = 116,
-    CallParameter = 117,
-    CallSignal = 118,
-    Logical = 119,
+    FAtan2 = 107,
+    FPow = 108,
+    Time = 109,
+    PhaseTime = 110,
+    CurrentPhase = 111,
+    BranchTime = 112,
+    Curve = 113,
+    EnumSelect = 114,
+    CallParameter = 115,
+    CallSignal = 116,
+    Logical = 117,
 };
 
 // Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Runtime/BYTECODE.md) follow them.
-inline constexpr std::uint16_t kLbVmOpCount = 111;
-inline constexpr std::uint16_t kLbVmFirstSystemOp = 111;
-inline constexpr std::uint16_t kLbVmOpLimit = 120;
+inline constexpr std::uint16_t kLbVmOpCount = 109;
+inline constexpr std::uint16_t kLbVmFirstSystemOp = 109;
+inline constexpr std::uint16_t kLbVmOpLimit = 118;
 inline constexpr std::uint8_t kLbVmMaxInputs = 4;
 inline constexpr std::uint8_t kLbVmMaxOutputs = 4;
 
@@ -273,8 +271,6 @@ inline constexpr LbVmOperationInfo kLbVmOperations[kLbVmOpCount] = {
     {"FTan", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
     {"FExp", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
     {"FLog", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
-    {"FSqrt", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
-    {"FRsqrt", "FastFunction", 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 1, 1, true},
     {"FAtan2", "FastFunction", 2, {LbVmType::Float, LbVmType::Float, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 2, 1, true},
     {"FPow", "FastFunction", 2, {LbVmType::Float, LbVmType::Float, LbVmType::None, LbVmType::None}, 1, {LbVmType::Float, LbVmType::None, LbVmType::None, LbVmType::None}, {0, 0, 0, 0}, {"value", nullptr, nullptr, nullptr}, 2, 1, true},
 };

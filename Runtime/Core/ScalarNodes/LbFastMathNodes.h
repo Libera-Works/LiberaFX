@@ -1,6 +1,6 @@
 #pragma once
-// #144 Fast math nodes: FSin, FCos, FTan, FExp, FLog, FSqrt, FRsqrt, FAtan2, FPow ("F" for Fast: less accurate,
-// deterministic, faster; liberafx/math/LbFastMath.h). Built-in type ids 0x3b..0x43 after Ease. Each node has a batch
+// #144 Fast math nodes: FSin, FCos, FTan, FExp, FLog, FAtan2, FPow ("F" for Fast: less accurate,
+// deterministic, faster; liberafx/math/LbFastMath.h). Built-in type ids 0x3b..0x41 after Ease. Each node has a batch
 // entry (the scalar function per particle, inlined), so stages using them stay on the batched path; batch and
 // interpreter results are bit-identical. Error policy as the accurate math nodes: a nonfinite input or result is NonFinite.
 #include "LbScalarNodeCommon.h"
@@ -10,11 +10,11 @@
 
 namespace liberafx::scalar_node_detail
 {
-constexpr auto kLbFastMathNodeCount = 9;
+constexpr auto kLbFastMathNodeCount = 7;
 
 enum class FastOp
 {
-    Sin, Cos, Tan, Exp, Log, Sqrt, Rsqrt, Atan2, Pow
+    Sin, Cos, Tan, Exp, Log, Atan2, Pow
 };
 
 template <FastOp op> inline auto fastValue(float a, float b) noexcept -> float
@@ -25,8 +25,6 @@ template <FastOp op> inline auto fastValue(float a, float b) noexcept -> float
     if constexpr (op == FastOp::Tan) return fast::tan(a);
     if constexpr (op == FastOp::Exp) return fast::exp(a);
     if constexpr (op == FastOp::Log) return fast::log(a);
-    if constexpr (op == FastOp::Sqrt) return fast::sqrt(a);
-    if constexpr (op == FastOp::Rsqrt) return fast::rsqrt(a);
     if constexpr (op == FastOp::Atan2) return fast::atan2(a, b);
     if constexpr (op == FastOp::Pow) return fast::pow(a, b);
 }
@@ -75,7 +73,7 @@ template <FastOp op> inline auto fastDescriptor(std::uint8_t id) noexcept -> Cus
 inline auto fastMathNodeDescriptors() noexcept -> std::array<CustomNodeDescriptor, kLbFastMathNodeCount>
 {
     return {fastDescriptor<FastOp::Sin>(0x3b), fastDescriptor<FastOp::Cos>(0x3c), fastDescriptor<FastOp::Tan>(0x3d),
-        fastDescriptor<FastOp::Exp>(0x3e), fastDescriptor<FastOp::Log>(0x3f), fastDescriptor<FastOp::Sqrt>(0x40),
-        fastDescriptor<FastOp::Rsqrt>(0x41), fastDescriptor<FastOp::Atan2>(0x42), fastDescriptor<FastOp::Pow>(0x43)};
+        fastDescriptor<FastOp::Exp>(0x3e), fastDescriptor<FastOp::Log>(0x3f), fastDescriptor<FastOp::Atan2>(0x40),
+        fastDescriptor<FastOp::Pow>(0x41)};
 }
 }

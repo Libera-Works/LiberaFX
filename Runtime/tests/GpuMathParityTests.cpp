@@ -122,8 +122,6 @@ void checkFastBits()
         {"FLog", [](float x, float) { return lfx_lsl::LiberaMathFLog(x); }, [](float x, float) { return fast::log(x); }},
         {"FPow", [](float x, float y) { return lfx_lsl::LiberaMathFPow(x, y); }, [](float x, float y) { return fast::pow(x, y); }},
         {"FAtan2", [](float x, float y) { return lfx_lsl::LiberaMathFAtan2(x, y); }, [](float x, float y) { return fast::atan2(x, y); }},
-        {"FSqrt", [](float x, float) { return lfx_lsl::LiberaMathFSqrt(x); }, [](float x, float) { return fast::sqrt(x); }},
-        {"FRsqrt", [](float x, float) { return lfx_lsl::LiberaMathFRsqrt(x); }, [](float x, float) { return fast::rsqrt(x); }},
     };
     for (const auto& item : cases)
     {

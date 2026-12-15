@@ -125,19 +125,17 @@ public enum VmOp : ushort
     FTan = 104,
     FExp = 105,
     FLog = 106,
-    FSqrt = 107,
-    FRsqrt = 108,
-    FAtan2 = 109,
-    FPow = 110,
-    Time = 111,
-    PhaseTime = 112,
-    CurrentPhase = 113,
-    BranchTime = 114,
-    Curve = 115,
-    EnumSelect = 116,
-    CallParameter = 117,
-    CallSignal = 118,
-    Logical = 119,
+    FAtan2 = 107,
+    FPow = 108,
+    Time = 109,
+    PhaseTime = 110,
+    CurrentPhase = 111,
+    BranchTime = 112,
+    Curve = 113,
+    EnumSelect = 114,
+    CallParameter = 115,
+    CallSignal = 116,
+    Logical = 117,
 }
 
 public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,
@@ -145,7 +143,7 @@ public readonly record struct VmOperationInfo(string Id, string Operation, VmTyp
 
 public static class VmOperations
 {
-    public const ushort FirstSystemOp = 111;
+    public const ushort FirstSystemOp = 109;
     public static readonly int[] TypeWords = [0, 1, 2, 3, 4, 1, 9, 12, 16];
 
     /// <summary>Indexed by <see cref="VmOp"/>; only the table operations (1 .. FirstSystemOp - 1).</summary>
@@ -258,8 +256,6 @@ public static class VmOperations
         new("FTan", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
         new("FExp", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
         new("FLog", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
-        new("FSqrt", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
-        new("FRsqrt", "FastFunction", [VmType.Float], [VmType.Float], [0], ["value"], 1, true),
         new("FAtan2", "FastFunction", [VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
         new("FPow", "FastFunction", [VmType.Float, VmType.Float], [VmType.Float], [0], ["value"], 1, true),
     ];

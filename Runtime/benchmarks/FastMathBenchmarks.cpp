@@ -65,7 +65,5 @@ int main()
     row("log", 1e-3f, 1e3f, 0, 1, [](float x, float) { return det::log(x); }, [](float x, float) { return fast::log(x); }, [](float x, float) { return std::log(x); });
     row("pow", 0.01f, 10, -4, 4, [](float x, float y) { return det::pow(x, y); }, [](float x, float y) { return fast::pow(x, y); }, [](float x, float y) { return std::pow(x, y); });
     row("atan2", -10, 10, -10, 10, [](float x, float y) { return det::atan2(x, y); }, [](float x, float y) { return fast::atan2(x, y); }, [](float x, float y) { return std::atan2(x, y); });
-    row("sqrt", 1e-3f, 1e3f, 0, 1, [](float x, float) { return det::sqrt(x); }, [](float x, float) { return fast::sqrt(x); }, [](float x, float) { return std::sqrt(x); });
-    row("rsqrt", 1e-3f, 1e3f, 0, 1, [](float x, float) { return 1.0f / det::sqrt(x); }, [](float x, float) { return fast::rsqrt(x); }, [](float x, float) { return 1.0f / std::sqrt(x); });
     return 0;
 }

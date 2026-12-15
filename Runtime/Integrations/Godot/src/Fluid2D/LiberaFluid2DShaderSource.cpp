@@ -89,7 +89,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -110,6 +110,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -119,50 +120,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -227,30 +217,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -298,8 +264,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -319,7 +284,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -588,8 +554,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -613,7 +578,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -852,8 +818,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -872,7 +837,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -1105,8 +1071,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -1126,7 +1091,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -1362,8 +1328,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -1394,7 +1359,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -1629,8 +1595,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -1651,7 +1616,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -1903,8 +1869,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -1929,7 +1894,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -2043,7 +2009,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -2064,6 +2030,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -2073,50 +2040,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -2181,30 +2137,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -2252,8 +2184,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -2273,7 +2204,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -2542,8 +2474,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -2567,7 +2498,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -2806,8 +2738,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -2826,7 +2757,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -3059,8 +2991,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -3080,7 +3011,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -3316,8 +3248,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -3348,7 +3279,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -3583,8 +3515,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -3605,7 +3536,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -3857,8 +3789,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -3883,7 +3814,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -3997,7 +3929,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -4018,6 +3950,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -4027,50 +3960,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -4135,30 +4057,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -4206,8 +4104,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -4227,7 +4124,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -4496,8 +4394,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -4521,7 +4418,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -4760,8 +4658,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -4780,7 +4677,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -5013,8 +4911,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -5034,7 +4931,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -5270,8 +5168,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -5302,7 +5199,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -5537,8 +5435,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -5559,7 +5456,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -5811,8 +5709,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -5837,7 +5734,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -5951,7 +5849,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -5972,6 +5870,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -5981,50 +5880,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -6089,30 +5977,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -6160,8 +6024,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -6181,7 +6044,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -6450,8 +6314,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -6475,7 +6338,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -6714,8 +6578,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -6734,7 +6597,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -6967,8 +6831,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -6988,7 +6851,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -7224,8 +7088,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -7256,7 +7119,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -7491,8 +7355,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -7513,7 +7376,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -7765,8 +7629,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -7791,7 +7654,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -7905,7 +7769,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -7926,6 +7790,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -7935,50 +7800,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -8043,30 +7897,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -8114,8 +7944,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -8135,7 +7964,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -8404,8 +8234,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -8429,7 +8258,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -8668,8 +8498,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -8688,7 +8517,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -8921,8 +8751,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -8942,7 +8771,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -9178,8 +9008,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -9210,7 +9039,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -9445,8 +9275,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -9467,7 +9296,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -9719,8 +9549,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -9745,7 +9574,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -9859,7 +9689,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -9880,6 +9710,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -9889,50 +9720,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -9997,30 +9817,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -10068,8 +9864,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -10089,7 +9884,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -10358,8 +10154,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -10383,7 +10178,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -10622,8 +10418,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -10642,7 +10437,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -10875,8 +10671,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -10896,7 +10691,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -11132,8 +10928,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -11164,7 +10959,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -11399,8 +11195,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -11421,7 +11216,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -11673,8 +11469,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -11699,7 +11494,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -11813,7 +11609,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -11834,6 +11630,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -11843,50 +11640,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -11951,30 +11737,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -12022,8 +11784,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -12043,7 +11804,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -12312,8 +12074,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -12337,7 +12098,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -12576,8 +12338,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -12596,7 +12357,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -12829,8 +12591,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -12850,7 +12611,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -13086,8 +12848,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -13118,7 +12879,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -13353,8 +13115,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -13375,7 +13136,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -13627,8 +13389,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -13653,7 +13414,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -13767,7 +13529,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -13788,6 +13550,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -13797,50 +13560,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -13905,30 +13657,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -13976,8 +13704,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -13997,7 +13724,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -14266,8 +13994,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -14291,7 +14018,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -14530,8 +14258,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -14550,7 +14277,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -14783,8 +14511,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -14804,7 +14531,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -15040,8 +14768,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -15072,7 +14799,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -15307,8 +15035,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -15329,7 +15056,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -15581,8 +15309,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -15607,7 +15334,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -15721,7 +15449,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -15742,6 +15470,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -15751,50 +15480,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -15859,30 +15577,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -15930,8 +15624,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -15951,7 +15644,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -16220,8 +15914,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -16245,7 +15938,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -16484,8 +16178,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -16504,7 +16197,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -16737,8 +16431,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -16758,7 +16451,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -16994,8 +16688,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -17026,7 +16719,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -17261,8 +16955,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -17283,7 +16976,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -17535,8 +17229,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -17561,7 +17254,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -17675,7 +17369,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -17696,6 +17390,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -17705,50 +17400,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -17813,30 +17497,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -17884,8 +17544,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -17905,7 +17564,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -18174,8 +17834,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -18199,7 +17858,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -18438,8 +18098,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -18458,7 +18117,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -18691,8 +18351,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -18712,7 +18371,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -18948,8 +18608,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -18980,7 +18639,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -19215,8 +18875,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -19237,7 +18896,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -19489,8 +19149,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -19515,7 +19174,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -19629,7 +19289,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -19650,6 +19310,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -19659,50 +19320,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -19767,30 +19417,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -19838,8 +19464,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -19859,7 +19484,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -20128,8 +19754,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -20153,7 +19778,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -20392,8 +20018,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -20412,7 +20037,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -20645,8 +20271,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -20666,7 +20291,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -20902,8 +20528,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -20934,7 +20559,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -21169,8 +20795,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -21191,7 +20816,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -21443,8 +21069,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -21469,7 +21094,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -21583,7 +21209,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -21604,6 +21230,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -21613,50 +21240,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -21721,30 +21337,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -21792,8 +21384,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -21813,7 +21404,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -22082,8 +21674,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -22107,7 +21698,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -22346,8 +21938,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -22366,7 +21957,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -22599,8 +22191,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -22620,7 +22211,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -22856,8 +22448,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -22888,7 +22479,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -23123,8 +22715,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -23145,7 +22736,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -23397,8 +22989,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -23423,7 +23014,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -23537,7 +23129,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -23558,6 +23150,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -23567,50 +23160,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -23675,30 +23257,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -23746,8 +23304,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -23767,7 +23324,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -24036,8 +23594,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -24061,7 +23618,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -24300,8 +23858,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -24320,7 +23877,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -24553,8 +24111,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -24574,7 +24131,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -24810,8 +24368,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -24842,7 +24399,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -25077,8 +24635,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -25099,7 +24656,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -25351,8 +24909,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -25377,7 +24934,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
@@ -25491,7 +25049,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes, constant for constant the algorithm of Core's
-// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuFastMath.cs.
+// Runtime/Core/LbFastMath.cpp and the C# twin Gpu/LiberaGpu.Core/GpuShaderMath.cs.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
@@ -25512,6 +25070,7 @@ float LiberaMathScale(float value, int n)
 
 // ---- Fast (FSin family) -----------------------------------------------------------------------------------------
 
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
 vec2 LiberaMathFReduce(float x)
 {
     float y = x;
@@ -25521,50 +25080,39 @@ vec2 LiberaMathFReduce(float x)
     {
         if (y > 65536.0 || y < -65536.0) y = y - 6.28318531 * floor(y * 0.159154943);
     }
-    float n = floor(y * 0.636619772 + 0.5);
-    float r = (y - n * 1.5703125) - n * 4.83826794897e-4;
-    float q = n - 4.0 * floor(n * 0.25);
-    return vec2(r, q);
+    float n = floor(y * 0.318309886 + 0.5);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    float signValue = 1.0 - 2.0 * (n - 2.0 * floor(n * 0.5));
+    return vec2(r, signValue);
 }
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
-    return r + (r * z) * (-1.666337740e-01 + z * 8.162947385e-03);
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
 float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-    return (1.0 - 0.5 * z) + (z * z) * (4.166104861e-02 + z * -1.364823070e-03);
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelSin(reduced.x);
-    if (q == 1u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelSin(reduced.x);
-    return -LiberaMathFKernelCos(reduced.x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
 }
 float LiberaMathFCos(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    uint q = uint(reduced.y);
-    if (q == 0u) return LiberaMathFKernelCos(reduced.x);
-    if (q == 1u) return -LiberaMathFKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathFKernelCos(reduced.x);
-    return LiberaMathFKernelSin(reduced.x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
-    if (!LiberaMathFinite(x)) return LiberaMathNaN();
-    if (x == 0.0) return x;
+    if (!(x - x == 0.0)) return LiberaMathNaN();
     vec2 reduced = LiberaMathFReduce(x);
-    float s = LiberaMathFKernelSin(reduced.x);
-    float c = LiberaMathFKernelCos(reduced.x);
-    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
 }
 float LiberaMathFExpKernel(float x)
 {
@@ -25629,30 +25177,6 @@ float LiberaMathFAtanUnit(float t)
     float z = u * u;
     return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
 }
-float LiberaMathFRsqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0) return LiberaMathNegative(x) ? -LiberaMathInfinity() : LiberaMathInfinity();
-    if (!LiberaMathFinite(x)) return 0.0;
-    float value = x;
-    float factor = 1.0;
-    if (value < 1.17549435e-38)
-    {
-        value = value * 16777216.0;
-        factor = 4096.0;
-    }
-    float y = asfloat(0x5f375a86u - (asuint(value) >> 1u));
-    float halfX = 0.5 * value;
-    y = y * (1.5 - (halfX * y) * y);
-    y = y * (1.5 - (halfX * y) * y);
-    return y * factor;
-}
-float LiberaMathFSqrt(float x)
-{
-    if (x != x || x < 0.0) return LiberaMathNaN();
-    if (x == 0.0 || !LiberaMathFinite(x)) return x;
-    return x * LiberaMathFRsqrt(x);
-}
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
@@ -25700,8 +25224,7 @@ float LiberaMathCos(float x)
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
     if (q == 1u) return -LiberaMathKernelSin(reduced.x);
     if (q == 2u) return -LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return LiberaMathKernelSin(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
 {
@@ -25721,7 +25244,8 @@ float LiberaMathExpKernel(float x)
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
     float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+)LFX"
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -25990,8 +25514,7 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
         uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
         vec3 derivative = LiberaWorldFieldFbmDerivative(p, LiberaWorldFieldHash(seed ^ salt), octaves, gain).yzw;
         if (axis == 0u) dx = derivative;
-)LFX"
-R"LFX(        else if (axis == 1u) dy = derivative;
+        else if (axis == 1u) dy = derivative;
         else dz = derivative;
     }
     float weight = 0.0;
@@ -26015,7 +25538,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
     vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
     float lingerCell = LiberaWorldFieldFloat(block + 3u);
     ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
-        int(LiberaWorldFieldWord(block + 6u)));
+)LFX"
+R"LFX(        int(LiberaWorldFieldWord(block + 6u)));
     vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
     if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
     {
@@ -26254,8 +25778,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         for (uint axis = 0u; axis < 3u; ++axis)
         {
             float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
-)LFX"
-R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
             if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
             lo[axis] = uint(max(lowCell, 0.0));
             hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
@@ -26274,7 +25797,8 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
                     visited += 1u;
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
-                    vec3 delta = q - p;
+)LFX"
+R"LFX(                    vec3 delta = q - p;
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
@@ -26507,8 +26031,7 @@ R"LFX(            float highCell = floor((p[axis] + radius - origin[axis]) / cel
     }
     else if (kind == 7u)
     {
-)LFX"
-R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u)
         {
@@ -26528,7 +26051,8 @@ R"LFX(        // Simulation: the velocity grid the CPU stepped, packed as a ling
     }
     else if (kind == 9u)
     {
-        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+)LFX"
+R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
@@ -26764,8 +26288,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     return velocity;
 }
 vec2 LiberaFluidBoundary(vec2 velocity, ivec2 cell)
-)LFX"
-R"LFX({
+{
     if (int(pc.Model.x + 0.5) == 1)
     {
         if (cell.x == int(pc.Grid.x) - 1) velocity.x = 0.0;
@@ -26796,7 +26319,8 @@ vec2 LiberaFluidConfinement0(ivec2 cell)
     vec2 cellSize = LiberaFluidCellSize();
     vec2 gradient = 0.5 * vec2(
         abs(LiberaFluidCurl0(cell + ivec2(1, 0))) - abs(LiberaFluidCurl0(cell - ivec2(1, 0))),
-        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
+)LFX"
+R"LFX(        abs(LiberaFluidCurl0(cell + ivec2(0, 1))) - abs(LiberaFluidCurl0(cell - ivec2(0, 1)))) / cellSize;
     float magnitude = length(gradient);
     vec2 direction = gradient / max(magnitude, 0.000001);
     // N cross (0,0,curl). Cell-size scaling keeps the user coefficient independent of grid resolution.
@@ -27031,8 +26555,7 @@ void AdvectVelocityMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-)LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec2 advected;
     if (LiberaFluidModelId() == 1)
     {
@@ -27053,7 +26576,8 @@ void ApplyForcesMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad0(cell).xy;
-    float density = max(LiberaFluidLoad1(cell).w, 0.0);
+)LFX"
+R"LFX(    float density = max(LiberaFluidLoad1(cell).w, 0.0);
     velocity += pc.Grid.z * pc.Force.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= pc.Grid.z * pc.Model.y * (max(density, LiberaFluidLoad1(cell + ivec2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
@@ -27305,8 +26829,7 @@ void FieldGridMain(uvec3 id)
         for (int x = 0; x < f; ++x)
         {
             ivec2 cell = c * f + ivec2(x, y);
-)LFX"
-R"LFX(            if (cell.x >= n.x || cell.y >= n.y) continue;
+            if (cell.x >= n.x || cell.y >= n.y) continue;
             vec4 value = LiberaFluidFieldValue(cell);
             sum += value.xyz;
             count += 1.0;
@@ -27331,7 +26854,8 @@ void RenderColorMain(uvec3 id)
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
     }
-    else if (LiberaFluidModelId() == 2)
+)LFX"
+R"LFX(    else if (LiberaFluidModelId() == 2)
     {
         float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);

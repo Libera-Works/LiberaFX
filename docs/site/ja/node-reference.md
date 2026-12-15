@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 403 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 401 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -29,8 +29,8 @@ title: 標準ノード図鑑
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (9)](#family-13)
-  - [算術 (56)](#family-9)
-    - [スカラー演算 (38)](#family-9-scalars)
+  - [算術 (54)](#family-9)
+    - [スカラー演算 (36)](#family-9-scalars)
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
@@ -822,7 +822,7 @@ title: 標準ノード図鑑
 <span id="node-fcos"></span>
 ##### FCos
 
-`FCos` — コサイン（Fast）：Cos より低精度（約1.4e-6）・決定的・高速。ラジアン。
+`FCos` — コサイン（Fast）：Cos より低精度（約3e-7）・決定的・約7倍高速。ラジアン。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
@@ -887,21 +887,10 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 値 `a` (`float`): `0.0`
 
-<span id="node-frsqrt"></span>
-##### FRsqrt
-
-`FRsqrt` — 平方根の逆数（Fast）：相対誤差約5e-6・決定的・除算なし。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
-- **設定と既定値:**
-  - A `a` (`float`): `1.0`
-
 <span id="node-fsin"></span>
 ##### FSin
 
-`FSin` — サイン（Fast）：Sin より低精度（約1.4e-6）・決定的・高速。ラジアン。
+`FSin` — サイン（Fast）：Sin より低精度（約1e-6）・決定的・約7倍高速。ラジアン。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`
@@ -909,21 +898,10 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - A `a` (`float`): `0.0`
 
-<span id="node-fsqrt"></span>
-##### FSqrt
-
-`FSqrt` — 平方根（Fast）：相対誤差約5e-6・決定的。
-
-- **入力:** A `a`: `Float`
-- **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
-- **設定と既定値:**
-  - A `a` (`float`): `1.0`
-
 <span id="node-ftan"></span>
 ##### FTan
 
-`FTan` — タンジェント（Fast）：Tan より低精度（約2e-6）・決定的・高速。ラジアン。
+`FTan` — タンジェント（Fast）：Tan より低精度（約3e-6）・決定的・約4倍高速。ラジアン。
 
 - **入力:** A `a`: `Float`
 - **出力:** Value `value`: `Float`

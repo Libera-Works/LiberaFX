@@ -521,14 +521,12 @@ public static class GpuRenderGraph
                     case "Sin": Output(Unary(GpuOp.Sin)); break;
                     case "Cos": Output(Unary(GpuOp.Cos)); break;
                     case "Tan": Output(Emit(GpuOp.Div, type, [Unary(GpuOp.Sin), Unary(GpuOp.Cos)])); break;
-                    // #144 Fast math: the FSin family, GPU opcodes 70-78 (LiberaMath.lsl LiberaMathF*).
+                    // #144 Fast math: the FSin family, GPU opcodes 70-76 (LiberaMath.lsl LiberaMathF*).
                     case "FSin": Output(Unary(GpuOp.FSin)); break;
                     case "FCos": Output(Unary(GpuOp.FCos)); break;
                     case "FTan": Output(Unary(GpuOp.FTan)); break;
                     case "FExp": Output(Unary(GpuOp.FExp)); break;
                     case "FLog": Output(Unary(GpuOp.FLog)); break;
-                    case "FSqrt": Output(Unary(GpuOp.FSqrt)); break;
-                    case "FRsqrt": Output(Unary(GpuOp.FRsqrt)); break;
                     case "FAtan2": Output(Emit(GpuOp.FAtan2, type, [Input("a", type), Input("b", type)])); break;
                     case "FPow": Output(Binary(GpuOp.FPow)); break;
                     case "Abs" or "AbsVector2" or "AbsVector3" or "AbsVector4": Output(Unary(GpuOp.Abs)); break;

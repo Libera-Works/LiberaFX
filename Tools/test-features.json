@@ -470,7 +470,7 @@
         "Assets/Nodes/DegToRad.json",
         "Assets/Nodes/Ease.json",
         "Assets/Nodes/FSin.json", "Assets/Nodes/FCos.json", "Assets/Nodes/FTan.json", "Assets/Nodes/FExp.json", "Assets/Nodes/FLog.json",
-        "Assets/Nodes/FSqrt.json", "Assets/Nodes/FRsqrt.json", "Assets/Nodes/FAtan2.json", "Assets/Nodes/FPow.json",
+        "Assets/Nodes/FAtan2.json", "Assets/Nodes/FPow.json",
         "Assets/Nodes/Exp.json",
         "Assets/Nodes/Exp2.json",
         "Assets/Nodes/Float.json",

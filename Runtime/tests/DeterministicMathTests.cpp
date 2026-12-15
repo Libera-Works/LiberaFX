@@ -175,8 +175,6 @@ void checkFastAccuracy()
         {"FPow-x", [](float x) { return fast::pow(1.7f, x); }, [](double x) { return std::pow(double{1.7f}, x); }, -150.0f, 150.0f, 2e-5},
         {"FAtan2", [](float x) { return fast::atan2(x, -0.75f); }, [](double x) { return std::atan2(x, -0.75); }, -1e3f, 1e3f, 4e-6},
         {"FAtan2y", [](float x) { return fast::atan2(1.25f, x); }, [](double x) { return std::atan2(1.25, x); }, -1e3f, 1e3f, 4e-6},
-        {"FSqrt", [](float x) { return fast::sqrt(x); }, [](double x) { return std::sqrt(x); }, 1e-40f, 1e38f, 1e-5},
-        {"FRsqrt", [](float x) { return fast::rsqrt(x); }, [](double x) { return 1.0 / std::sqrt(x); }, 1e-40f, 1e38f, 1e-5},
     };
     for (const auto& function : functions)
     {
@@ -207,7 +205,6 @@ void checkFastAccuracy()
     require(std::isnan(fast::log(-1.0f)) && fast::log(0.0f) == -std::numeric_limits<float>::infinity(), "FLog domain");
     require(fast::exp(-200.0f) == 0.0f && std::isinf(fast::exp(100.0f)), "FExp range");
     require(fast::pow(-2.0f, 3.0f) == -8.0f && std::isnan(fast::pow(-2.0f, 0.5f)) && fast::pow(0.0f, 0.0f) == 1.0f, "FPow signs");
-    require(fast::rsqrt(0.0f) == std::numeric_limits<float>::infinity() && fast::sqrt(0.0f) == 0.0f, "FRsqrt / FSqrt at 0");
     require(std::isnan(fast::sin(std::numeric_limits<float>::infinity())), "FSin of infinity");
     for (const auto huge : {1e30f, -3e38f, 7.5e12f, 16777217.0f})
     {

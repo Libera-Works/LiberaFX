@@ -18,40 +18,37 @@ public static class GpuShaderMath
         return (value * FromBits((uint)(first + 127) << 23)) * FromBits((uint)(rest + 127) << 23);
     }
 
-    private static (float R, uint Q) FReduce(float x)
+    // One reduction by pi: x = n pi + r, |r| <= pi/2; the sign (-1)^n as a factor (the multiply is exact).
+    private static (float R, float Sign) FReduce(float x)
     {
         var y = x;
         for (var pass = 0; pass < 6; pass++)
             if (y > 65536f || y < -65536f) y = y - 6.28318531f * MathF.Floor(y * 0.159154943f);
-        var n = MathF.Floor(y * 0.636619772f + 0.5f);
-        var r = (y - n * 1.5703125f) - n * 4.83826794897e-4f;
-        var q = n - 4f * MathF.Floor(n * 0.25f);
-        return (r, (uint)q);
+        var n = MathF.Floor(y * 0.318309886f + 0.5f);
+        var r = (y - n * 3.140625f) - n * 9.67653589793e-4f;
+        var sign = 1f - 2f * (n - 2f * MathF.Floor(n * 0.5f));
+        return (r, sign);
     }
-    private static float FKernelSin(float r) { var z = r * r; return r + (r * z) * (-1.666337740e-01f + z * 8.162947385e-03f); }
-    private static float FKernelCos(float r) { var z = r * r; return (1f - 0.5f * z) + (z * z) * (4.166104861e-02f + z * -1.364823070e-03f); }
+    private static float FKernelSin(float r) { var z = r * r; return r * (1f + z * (-1.666567820e-01f + z * (8.312325728e-03f + z * -1.849089354e-04f))); }
+    private static float FKernelCos(float r) { var z = r * r; return (1f - 0.5f * z) + (z * z) * (4.166543642e-02f + z * (-1.386518512e-03f + z * 2.337801498e-05f)); }
 
     public static float FSin(float x)
     {
-        if (!Finite(x)) return float.NaN;
-        if (x == 0f) return x;
-        var (r, q) = FReduce(x);
-        return q switch { 0 => FKernelSin(r), 1 => FKernelCos(r), 2 => -FKernelSin(r), _ => -FKernelCos(r) };
+        if (!(x - x == 0f)) return float.NaN;
+        var (r, sign) = FReduce(x);
+        return FKernelSin(r) * sign;
     }
     public static float FCos(float x)
     {
-        if (!Finite(x)) return float.NaN;
-        var (r, q) = FReduce(x);
-        return q switch { 0 => FKernelCos(r), 1 => -FKernelSin(r), 2 => -FKernelCos(r), _ => FKernelSin(r) };
+        if (!(x - x == 0f)) return float.NaN;
+        var (r, sign) = FReduce(x);
+        return FKernelCos(r) * sign;
     }
     public static float FTan(float x)
     {
-        if (!Finite(x)) return float.NaN;
-        if (x == 0f) return x;
-        var (r, q) = FReduce(x);
-        var s = FKernelSin(r);
-        var c = FKernelCos(r);
-        return (q & 1u) != 0 ? -c / s : s / c;
+        if (!(x - x == 0f)) return float.NaN;
+        var (r, _) = FReduce(x);
+        return FKernelSin(r) / FKernelCos(r);
     }
     private static float FExpKernel(float x)
     {
@@ -114,30 +111,6 @@ public static class GpuShaderMath
         }
         var z = u * u;
         return b + (u + (u * z) * (-3.330297064e-01f + z * 1.863118385e-01f));
-    }
-    public static float FRsqrt(float x)
-    {
-        if (float.IsNaN(x) || x < 0f) return float.NaN;
-        if (x == 0f) return Negative(x) ? float.NegativeInfinity : float.PositiveInfinity;
-        if (!Finite(x)) return 0f;
-        var value = x;
-        var factor = 1f;
-        if (value < 1.17549435e-38f)
-        {
-            value = value * 16777216f;
-            factor = 4096f;
-        }
-        var y = FromBits(0x5f375a86u - (Bits(value) >> 1));
-        var halfX = 0.5f * value;
-        y = y * (1.5f - (halfX * y) * y);
-        y = y * (1.5f - (halfX * y) * y);
-        return y * factor;
-    }
-    public static float FSqrt(float x)
-    {
-        if (float.IsNaN(x) || x < 0f) return float.NaN;
-        if (x == 0f || !Finite(x)) return x;
-        return x * FRsqrt(x);
     }
 
     private static (float R, uint Q) Reduce(float x)

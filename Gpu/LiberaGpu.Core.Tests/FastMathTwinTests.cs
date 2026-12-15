@@ -7,15 +7,13 @@ internal static partial class Program
 {
     private static readonly (string Name, Func<float, float, float> Function, ulong Digest)[] FastDigests =
     [
-        ("FSin", (x, _) => GpuShaderMath.FSin(x), 0x0eb8092b4fa2fb52ul),
-        ("FCos", (x, _) => GpuShaderMath.FCos(x), 0x3a3cc6e62fb988caul),
-        ("FTan", (x, _) => GpuShaderMath.FTan(x), 0xe8c4705e746d22b8ul),
+        ("FSin", (x, _) => GpuShaderMath.FSin(x), 0x1876305e7f682098ul),
+        ("FCos", (x, _) => GpuShaderMath.FCos(x), 0x7d05cc7cacae9076ul),
+        ("FTan", (x, _) => GpuShaderMath.FTan(x), 0x9750afbb8c187093ul),
         ("FExp", (x, _) => GpuShaderMath.FExp(x), 0x04d3a9fed8a98765ul),
         ("FLog", (x, _) => GpuShaderMath.FLog(x), 0xb200e5ffef9a6467ul),
         ("FPow", (x, y) => GpuShaderMath.FPow(x, y), 0xea855a335a2a91b8ul),
         ("FAtan2", (x, y) => GpuShaderMath.FAtan2(x, y), 0xbe15f2309f2eb711ul),
-        ("FSqrt", (x, _) => GpuShaderMath.FSqrt(x), 0x6a2b83dc46355a34ul),
-        ("FRsqrt", (x, _) => GpuShaderMath.FRsqrt(x), 0x1455b452f5e13460ul),
     ];
 
     private sealed class DeterminismGenerator(ulong state)

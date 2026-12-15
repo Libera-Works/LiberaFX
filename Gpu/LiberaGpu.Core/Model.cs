@@ -67,10 +67,10 @@ public enum GpuOp
     // #175 Emit Event (interpreter opcode 69): input condition; when it is > 0.5 the particle as it is now (the step's
     // start, after aging, as on the CPU) becomes a GPU Event Points event. The result is 0 and unused.
     EmitEvent = 69,
-    // #144 Fast math (interpreter opcodes 70-78; LiberaMath.lsl LiberaMathF*, Core LbFastMath, C# GpuShaderMath.F*):
+    // #144 Fast math (interpreter opcodes 70-76; LiberaMath.lsl LiberaMathF*, Core LbFastMath, C# GpuShaderMath.F*):
     // less accurate, faster, deterministic. Float lanes; nonfinite input or result gives zero, as Exp/Log/Pow.
     // FAtan2: inputs y, x. FPow: inputs a, b.
-    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FSqrt = 75, FRsqrt = 76, FAtan2 = 77, FPow = 78
+    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FAtan2 = 75, FPow = 76
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }

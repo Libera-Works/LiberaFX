@@ -991,18 +991,21 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     pow's error grows with |y log x|: the float exponent itself rounds.
 
     Real GPUs add their own division and subnormal behaviour. The engine math probe covers that part: Sin, Cos and
-    the nine Fast ops joined `CreateMathProbe` and `math.reference.json`, at 2e-4 absolute and 1e-4 relative.
+    the seven Fast ops joined `CreateMathProbe` and `math.reference.json`, at 2e-4 absolute and 1e-4 relative.
   - **Fast math: the FSin family. "F" means Fast: less accurate, still deterministic, faster.**
-    - Nodes: FSin, FCos, FTan, FExp, FLog, FSqrt, FRsqrt, FAtan2 and FPow, built-in type ids `0x3b`-`0x43`. They are
+    - Nodes: FSin, FCos, FTan, FExp, FLog, FAtan2 and FPow, built-in type ids `0x3b`-`0x41`. They are
       separate nodes rather than a "Fast" option on Sin. Each node stays one pure table operation with one batch
       entry. A per-node option would be an Enum input, which keeps a stage off the batched path and makes the
       accuracy invisible on the canvas.
     - Implementation:
-      - Core: `LbFastMath.h/.cpp`, float-only. Two-part Cody-Waite reduction and lower-degree minimax polynomials.
-        Bits are identical on x64 and ARM64.
+      - Core: `LbFastMath.h/.cpp`, float-only. Bits are identical on x64 and ARM64.
+        - FSin, FCos, FTan: one float reduction by π (`n = floor(x/π + 0.5)`, `r = (x - n·3.140625) - n·9.6765e-4`,
+          exact for |n| < 2^16) and a minimax polynomial over |r| ≤ π/2: sine odd degree 7, cosine even degree 8,
+          tan = sin/cos of the same r. The sign (-1)^n is a multiply by ±1, so there is no branch on the data.
+        - The others: two-part Cody-Waite reductions and lower-degree minimax polynomials.
       - Interpreter: the VM table group `FastFunction`, appended after the existing groups so no opcode moved.
-        System opcodes are numbered after the table, so they shifted by 9 (pre-release, `versions = 1`).
-      - GPU: opcodes 70-78, `LiberaMathF*`.
+        System opcodes are numbered after the table, so they shifted by 7 (pre-release, `versions = 1`).
+      - GPU: opcodes 70-76, `LiberaMathF*`.
       - C#: `GpuShaderMath.F*`.
       - Render Graph: lowering to the same GPU ops.
     - Every place that offers Sin offers the F nodes too (`places` as Sin).
@@ -1015,12 +1018,12 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 
       | Function | Measured error |
       |---|---|
-      | FSin, FCos | 1.4e-6 (absolute near zero) |
-      | FTan | 2.1e-6 |
+      | FSin | 1.0e-6 absolute (fit bound 8.8e-7) |
+      | FCos | 2.7e-7 absolute (fit bound 9.5e-8) |
+      | FTan | 2.9e-6 relative |
       | FExp | 2.1e-7 (3 ulp) |
       | FLog | 9.4e-8 (2 ulp) |
       | FAtan2 | 5e-7 |
-      | FSqrt, FRsqrt | 4.7e-6 relative |
       | FPow | 4.5e-6 to 6e-6 (grows with |y log x|) |
 
       Angles beyond 65,536 radians are wrapped by 2π in float. This is deterministic and bounded, but coarser.
@@ -1029,17 +1032,24 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 
       | Function | Accurate (ns) | Fast (ns) | Fast speed-up |
       |---|---|---|---|
-      | exp | 7.4 | 3.2 | 2.3x |
-      | pow | 27.4 | 11.8 | 2.3x |
-      | log | 9.6 | 6.3 | 1.5x |
-      | atan2 | 11.7 | 8.4 | 1.4x |
-      | sin, cos | 21-24 | 19 | 1.2x |
-      | tan | 18 | 19 | none |
-      | sqrt | 0.8 | 2.2 | slower |
-      | 1/sqrt | 1.3 | 1.5 | slower |
+      | sin | 20.0 | 2.8 | 7.1x |
+      | cos | 19.6 | 2.9 | 6.6x |
+      | tan | 16.0 | 3.9 | 4.1x |
+      | exp | 7.2 | 3.1 | 2.3x |
+      | pow | 25.9 | 11.4 | 2.3x |
+      | log | 9.5 | 6.1 | 1.6x |
+      | atan2 | 11.3 | 8.4 | 1.4x |
 
-      On x64, FSqrt and FRsqrt are not faster than the IEEE `sqrtss`. Their value is on the GPU, where the hardware
-      rsqrt is an approximation that differs between vendors: FRsqrt gives the same bits there as on the CPU.
+      The first FSin was only 1.2x faster. The cause was not the polynomial: the reduction returned a {float, int}
+      struct that MSVC wrote as two 4-byte stores and read back as one 8-byte load, a store-forwarding stall on
+      every call, and the out-of-line large-angle loop spilled five registers. The reduction now returns r and the
+      sign factor through registers, the large-angle wrap is out of line, and the quadrant switch became a single
+      reduction by π with a sign multiply.
+    - No FSqrt or FRsqrt. IEEE sqrt and division are correctly rounded, so the plain Sqrt node already gives the same
+      bits on every CPU, and the hardware `sqrtss` is faster than any polynomial. On the GPU, Sqrt is still the
+      hardware `sqrt` (`LiberaGpuSqrt`): the graphics APIs allow it a few ulp, inside the probe tolerance. A
+      correctly rounded LiberaMath sqrt (hardware estimate plus an exact-residual correction) is possible if GPU
+      bit-identity for Sqrt is ever required.
   - **All graphs, one math.** Core calls only `liberafx::math::deterministic` (now with double overloads, hypot and
     cbrt) or `fast`; `std::sin/cos/exp/log/pow/atan2/hypot/cbrt` were replaced in particles, Matrix Euler, Point
     Sets, Ribbon profile, World Field decay, Procedural Model/Pixel and Quaternion/Random. `ShaderSdkTests`

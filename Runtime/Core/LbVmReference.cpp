@@ -291,8 +291,6 @@ auto evaluate(LbVmOp op, const float* const* in, float* out) noexcept -> bool
     case LbVmOp::FTan: out[0] = fast::tan(in[0][0]); return true;
     case LbVmOp::FExp: out[0] = fast::exp(in[0][0]); return true;
     case LbVmOp::FLog: out[0] = fast::log(in[0][0]); return true;
-    case LbVmOp::FSqrt: out[0] = fast::sqrt(in[0][0]); return true;
-    case LbVmOp::FRsqrt: out[0] = fast::rsqrt(in[0][0]); return true;
     case LbVmOp::FAtan2: out[0] = fast::atan2(in[0][0], in[1][0]); return true;
     case LbVmOp::FPow: out[0] = fast::pow(in[0][0], in[1][0]); return true;
     case LbVmOp::MoveF1: copyWords(in[0], out, 1); return true;

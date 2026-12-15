@@ -12,7 +12,7 @@
 
 namespace liberafx::math
 {
-inline constexpr std::uint32_t kLbMathFunctionCount = 26;  // 0..16 accurate, 17..25 Fast (FSin family)
+inline constexpr std::uint32_t kLbMathFunctionCount = 24;  // 0..16 accurate, 17..23 Fast (FSin family)
 
 auto mathFunctionName(std::uint32_t index) noexcept -> const char*;
 // FNV-1a 64 of one function's outputs over the fixed inputs.

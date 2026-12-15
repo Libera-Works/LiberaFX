@@ -36,6 +36,24 @@ Choose one of the 31 curves in **Type** to shape how an animation starts, accele
 - **InOut** (green): smooth at both ends — good for looping or camera/position transitions.
 - **Back** and **Elastic** overshoot outside `[0, 1]` (pulling back before `0` or springing past `1`); **Bounce** rebounds at the end.
 
+## Fast math nodes (FSin, FCos, FTan, FExp, FLog, FAtan2, FPow)
+
+The **F** in these names means **Fast**: less accurate, still deterministic, and faster than the node without the F. Each one computes the same thing as Sin, Cos, Tan, Exponential, Log, ATan2 or Pow.
+
+| Node | Error | Speed on the CPU |
+|---|---|---|
+| FSin, FCos | about 1e-6 (FSin), 3e-7 (FCos), absolute | about 7x faster than Sin, Cos |
+| FTan | about 3e-6 (relative) | about 4x faster than Tan |
+| FExp, FLog | 2–3 ulp | 1.6–2.3x faster |
+| FAtan2 | about 5e-7 | about 1.4x faster |
+| FPow | about 6e-6, more for large exponents | about 2.3x faster |
+
+- Use them for motion, wobble and noise-like shapes where 1e-6 makes no visible difference.
+- Use the accurate nodes for values that accumulate over many frames.
+- The F nodes give the same bits on every CPU (x64 and ARM64) and in every graph kind that offers Sin.
+- Angles beyond 65,536 radians are still deterministic, but less accurate.
+- There is no FSqrt: **Sqrt** is already exact and fast.
+
 ## Range remapping & error rules
 
 Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite: overflow/non-finite calculations, division by zero in Modulo or Inverse Lerp, and equal or reversed bounds in Smoothstep report an error. Underflow may produce zero.

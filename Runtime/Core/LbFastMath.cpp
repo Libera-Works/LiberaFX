@@ -7,19 +7,19 @@
 #include <limits>
 
 // #144 Fast math (the FSin family). Float only: every step is one IEEE float operation (or an exact integer/bit
-// operation), written in a fixed order with contraction off, so x64 and ARM64 give the same bits. The polynomials are
-// minimax fits of lower degree than the accurate functions in LbDeterministicMath.cpp. The same algorithm, constant
-// for constant, is the .lsl module (Runtime/Shared/Shaders/GpuShared/GpuMath.lsl) and the C# twin
-// (Gpu/LiberaGpu.Core/GpuFastMath.cs). docs/design/vm-typed-values.md, "Fast math".
+// operation), written in a fixed order with contraction off, so x64 and ARM64 give the same bits. One reduction and
+// one low-degree minimax polynomial per function, without branches on the data. The same algorithm, constant for
+// constant, is the .lsl module (Runtime/Shared/Shaders/GpuShared/LiberaMath.lsl, LiberaMathF*) and the C# twin
+// (Gpu/LiberaGpu.Core/GpuShaderMath.cs, F*). docs/design/vm-typed-values.md, "Fast math".
 namespace liberafx::math::fast
 {
 namespace fast_math_detail
 {
-constexpr auto twoOverPi = 0.636619772f;
-// pi/2 in two parts: 1.5703125 has 8 significant bits, so n * part1 is exact for |n| < 2^16.
-constexpr auto halfPi1 = 1.5703125f;
-constexpr auto halfPi2 = 4.83826794897e-4f;
-// Beyond this, the reduction loses its exactness: the angle is first wrapped by 2 pi in float (deterministic, coarse).
+constexpr auto inversePi = 0.318309886f;
+// pi in two parts: 3.140625 has 8 significant bits, so n * part1 is exact for |n| < 2^16.
+constexpr auto pi1 = 3.140625f;
+constexpr auto pi2 = 9.67653589793e-4f;
+// Beyond this the reduction loses its exactness: the angle is first wrapped by 2 pi in float.
 constexpr auto reductionLimit = 65536.0f;
 constexpr auto twoPi = 6.28318531f;
 constexpr auto inverseTwoPi = 0.159154943f;
@@ -54,46 +54,54 @@ auto finite(float value) noexcept -> bool
     return (bits(value) & 0x7f800000u) != 0x7f800000u;
 }
 
-struct Reduced final
-{
-    float r = 0;
-    int quadrant = 0;
-};
-
 // floor of a float in int range, exactly (the same value as std::floor, without the library call).
 auto floorToInt(float v) noexcept -> int
 {
-    auto i = static_cast<int>(v);
-    if (static_cast<float>(i) > v) --i;
-    return i;
+    const auto i = static_cast<int>(v);
+    return i - static_cast<int>(static_cast<float>(i) > v);  // a compare, not a branch
 }
 
-auto reduce(float x) noexcept -> Reduced
+#if defined(_MSC_VER)
+#define LIBERAFX_FAST_MATH_COLD __declspec(noinline)
+#else
+#define LIBERAFX_FAST_MATH_COLD __attribute__((noinline, cold))
+#endif
+
+// Angles beyond the reduction range are wrapped by 2 pi in float first. Each pass shrinks |x| by 2^-23 or more, so
+// six reach the range from any finite float: deterministic and bounded, only coarser. Kept out of line, so the common
+// path of sin/cos stays a few register instructions without spills.
+LIBERAFX_FAST_MATH_COLD auto wrap(float x) noexcept -> float
 {
-    if (x > reductionLimit || x < -reductionLimit)
+    for (auto pass = 0; pass < 6; ++pass)
     {
-        // Each pass shrinks |x| by 2^-23 or more: six reach the reduction range from any finite float.
-        for (auto pass = 0; pass < 6; ++pass)
-        {
-            if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
-        }
+        if (x > reductionLimit || x < -reductionLimit) x = x - twoPi * std::floor(x * inverseTwoPi);
     }
-    const auto k = floorToInt(x * twoOverPi + 0.5f);
-    const auto n = static_cast<float>(k);
-    const auto r = (x - n * halfPi1) - n * halfPi2;
-    return {r, k & 3};
+    return x;
 }
 
+// One reduction by pi: x = k pi + r with |r| <= pi/2 (plus rounding). The result comes back as r with the parity of
+// k as a sign factor of +1 or -1 (a float multiply by it is exact): no struct through memory, no branch.
+inline auto reduce(float x, float& sign) noexcept -> float
+{
+    if (x > reductionLimit || x < -reductionLimit) x = wrap(x);
+    const auto k = floorToInt(x * inversePi + 0.5f);
+    const auto n = static_cast<float>(k);
+    sign = static_cast<float>(1 - ((k & 1) << 1));
+    return (x - n * pi1) - n * pi2;
+}
+
+// Minimax over |r| <= pi/2: sine odd degree 7 (8.8e-7 absolute), cosine even degree 8 (9.5e-8; cos 0 is exactly 1).
 auto kernelSin(float r) noexcept -> float
 {
     const auto z = r * r;
-    return r + (r * z) * (-1.666337740e-01f + z * 8.162947385e-03f);
+    // r * (1 + z p) rather than r + r z p: the product keeps the sign of a zero r (-0 + +0 would give +0).
+    return r * (1.0f + z * (-1.666567820e-01f + z * (8.312325728e-03f + z * -1.849089354e-04f)));
 }
 
 auto kernelCos(float r) noexcept -> float
 {
     const auto z = r * r;
-    return (1.0f - 0.5f * z) + (z * z) * (4.166104861e-02f + z * -1.364823070e-03f);
+    return (1.0f - 0.5f * z) + (z * z) * (4.166543642e-02f + z * (-1.386518512e-03f + z * 2.337801498e-05f));
 }
 
 // 2^n for n in [-252, 254] as two exact power-of-two factors.
@@ -157,37 +165,30 @@ auto atanUnit(float t) noexcept -> float
 
 using namespace fast_math_detail;
 
-// Quadrants select without branches (random angles would mispredict a switch): the same values as
-// q 0: s, 1: c, 2: -s, 3: -c for sine and q 0: c, 1: -s, 2: -c, 3: s for cosine.
+// sin(k pi + r) = (-1)^k sin r, cos(k pi + r) = (-1)^k cos r, tan(k pi + r) = tan r. A non-finite input gives
+// NaN through x - x (inf - inf), without a test on the bits.
 auto sin(float x) noexcept -> float
 {
-    if (!finite(x)) return quietNaN;
-    if (x == 0.0f) return x;
-    const auto reduced = reduce(x);
-    const auto s = kernelSin(reduced.r);
-    const auto c = kernelCos(reduced.r);
-    const auto value = (reduced.quadrant & 1) ? c : s;
-    return (reduced.quadrant & 2) ? -value : value;
+    if (!(x - x == 0.0f)) return quietNaN;
+    auto sign = 0.0f;
+    const auto r = reduce(x, sign);
+    return kernelSin(r) * sign;
 }
 
 auto cos(float x) noexcept -> float
 {
-    if (!finite(x)) return quietNaN;
-    const auto reduced = reduce(x);
-    const auto s = kernelSin(reduced.r);
-    const auto c = kernelCos(reduced.r);
-    const auto value = (reduced.quadrant & 1) ? s : c;
-    return ((reduced.quadrant + 1) & 2) ? -value : value;
+    if (!(x - x == 0.0f)) return quietNaN;
+    auto sign = 0.0f;
+    const auto r = reduce(x, sign);
+    return kernelCos(r) * sign;
 }
 
 auto tan(float x) noexcept -> float
 {
-    if (!finite(x)) return quietNaN;
-    if (x == 0.0f) return x;
-    const auto reduced = reduce(x);
-    const auto s = kernelSin(reduced.r);
-    const auto c = kernelCos(reduced.r);
-    return (reduced.quadrant & 1) ? -c / s : s / c;
+    if (!(x - x == 0.0f)) return quietNaN;
+    auto sign = 0.0f;
+    const auto r = reduce(x, sign);
+    return kernelSin(r) / kernelCos(r);
 }
 
 auto exp(float x) noexcept -> float
@@ -251,29 +252,6 @@ auto atan2(float y, float x) noexcept -> float
     }
     return yNegative ? -angle : angle;
 }
-
-auto rsqrt(float x) noexcept -> float
-{
-    if (x != x || x < 0.0f) return quietNaN;
-    if (x == 0.0f) return std::signbit(x) ? -infinity : infinity;
-    if (x == infinity) return 0.0f;
-    auto factor = 1.0f;
-    if (x < std::numeric_limits<float>::min())
-    {
-        x = x * 16777216.0f;  // 2^24, exact; rsqrt scales by 2^12
-        factor = 4096.0f;
-    }
-    auto y = fromBits(0x5f375a86u - (bits(x) >> 1));
-    const auto halfX = 0.5f * x;
-    y = y * (1.5f - (halfX * y) * y);
-    y = y * (1.5f - (halfX * y) * y);
-    return y * factor;
-}
-
-auto sqrt(float x) noexcept -> float
-{
-    if (x != x || x < 0.0f) return quietNaN;
-    if (x == 0.0f || x == infinity) return x;
-    return x * rsqrt(x);
-}
 } // namespace liberafx::math::fast
+
+#undef LIBERAFX_FAST_MATH_COLD

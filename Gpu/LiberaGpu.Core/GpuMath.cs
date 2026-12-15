@@ -34,7 +34,7 @@ public static class GpuMath
         float v = Finite(GpuShaderMath.Pow(MathF.Abs(a), b));
         return a < 0 && MathF.Abs(b) % 2 == 1 ? -v : v;
     }
-    /// <summary>#144 Fast math (GpuOp.FSin … FPow, opcodes 70-78): the guarded GPU policy, nonfinite in or out is zero.</summary>
+    /// <summary>#144 Fast math (GpuOp.FSin … FPow, opcodes 70-76): the guarded GPU policy, nonfinite in or out is zero.</summary>
     public static float Fast(GpuOp op, float a, float b)
     {
         if (!float.IsFinite(a) || !float.IsFinite(b)) return 0;
@@ -45,8 +45,6 @@ public static class GpuMath
             GpuOp.FTan => GpuShaderMath.FTan(a),
             GpuOp.FExp => GpuShaderMath.FExp(a),
             GpuOp.FLog => a > 0 ? GpuShaderMath.FLog(a) : 0,
-            GpuOp.FSqrt => a > 0 ? GpuShaderMath.FSqrt(a) : 0,
-            GpuOp.FRsqrt => a > 0 ? GpuShaderMath.FRsqrt(a) : 0,
             GpuOp.FAtan2 => GpuShaderMath.FAtan2(a, b),
             GpuOp.FPow => GpuShaderMath.FPow(a, b),
             _ => throw new ArgumentOutOfRangeException(nameof(op))

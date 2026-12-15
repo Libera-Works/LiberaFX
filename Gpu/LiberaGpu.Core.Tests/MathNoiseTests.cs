@@ -22,7 +22,7 @@ internal static partial class Program
             var p = LiberaGpu.Core.GpuSamples.CreateMathProbe();
             Check(LiberaGpu.Core.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaGpu.Core.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18 + 2 + 9 + 5, "All common math extension operations, Sin, Cos, the nine Fast ops and the five Decompose Transform outputs");
+            Check(c.Kernels.Count == 18 + 2 + 7 + 5, "All common math extension operations, Sin, Cos, the seven Fast ops and the five Decompose Transform outputs");
             foreach (var op in LiberaGpu.Core.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaGpu.Core.GpuOp.ReadAttributeById or LiberaGpu.Core.GpuOp.SampleField or LiberaGpu.Core.GpuOp.WorldField or LiberaGpu.Core.GpuOp.SceneDepth or LiberaGpu.Core.GpuOp.SceneCollide or LiberaGpu.Core.GpuOp.CollideShape or LiberaGpu.Core.GpuOp.PointSetRead or LiberaGpu.Core.GpuOp.DecomposeTransform)))
             {
                 var defaults = LiberaGpu.Core.GpuOperationRegistry.GetDefaultInputs(op);
