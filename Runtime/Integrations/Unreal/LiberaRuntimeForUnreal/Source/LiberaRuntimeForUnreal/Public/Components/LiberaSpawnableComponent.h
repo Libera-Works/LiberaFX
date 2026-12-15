@@ -433,7 +433,7 @@ public:
     ELiberaRuntimeResult SetTimeScale(double ratio);
     /** #213: sets Seed (applies to the playing effect too; particles already born keep their Seeds). */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult SetSeed(int64 seed);
+    ELiberaRuntimeResult SetSeed(int64 NewSeed);
     /** #213: the instance seed in use: the effect's Fixed Seed, else Seed. */
     UFUNCTION(BlueprintPure, Category = "Libera Runtime")
     int64 GetInstanceSeed() const;

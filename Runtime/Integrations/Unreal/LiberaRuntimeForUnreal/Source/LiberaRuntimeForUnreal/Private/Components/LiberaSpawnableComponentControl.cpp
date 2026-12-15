@@ -198,15 +198,15 @@ auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResu
     return Report(ELiberaRuntimeResult::Ok);
 }
 
-auto ULiberaSpawnableComponent::SetSeed(int64 seed) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
-    if (seed < 0 || seed > 0xffffffffll) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (NewSeed < 0 || NewSeed > 0xffffffffll) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (NativeHost) {
-        const auto result = NativeHost->setSeed(static_cast<uint32>(seed));
+        const auto result = NativeHost->setSeed(static_cast<uint32>(NewSeed));
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     }
-    Seed = seed;
+    Seed = NewSeed;
     return Report(ELiberaRuntimeResult::Ok);
 }
 
