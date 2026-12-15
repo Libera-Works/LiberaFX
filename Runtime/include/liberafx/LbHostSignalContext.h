@@ -25,13 +25,14 @@ inline Result compareHostQuality(const HostQualitySnapshot& snapshot, QualityCom
     HostQualityTier expected, bool& matches) noexcept
 {
     matches = false;
-    if (snapshot.availability == HostQualityAvailability::Unprovided) return Result::NotReady;
-    if (snapshot.availability != HostQualityAvailability::Known ||
-        static_cast<unsigned>(snapshot.tier) > static_cast<unsigned>(HostQualityTier::Cinematic) ||
+    // #146: a tier the game has not provided reads High (quality-lod.md §1), as Scalability and LOD do.
+    const auto provided = snapshot.availability != HostQualityAvailability::Unprovided;
+    if ((provided && snapshot.availability != HostQualityAvailability::Known) ||
+        (provided && static_cast<unsigned>(snapshot.tier) > static_cast<unsigned>(HostQualityTier::Cinematic)) ||
         static_cast<unsigned>(expected) > static_cast<unsigned>(HostQualityTier::Cinematic) ||
         static_cast<unsigned>(snapshot.source) > static_cast<unsigned>(HostQualitySource::PlatformPolicy))
         return Result::InvalidValueType;
-    auto actual = static_cast<unsigned>(snapshot.tier);
+    auto actual = static_cast<unsigned>(provided ? snapshot.tier : HostQualityTier::High);
     auto requested = static_cast<unsigned>(expected);
     switch (comparison) {
     case QualityComparison::Equal: matches = actual == requested; break;

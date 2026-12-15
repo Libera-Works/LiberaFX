@@ -100,17 +100,18 @@ void authoredQuality()
             return Result::Ok;
         }, &observed) == Result::Ok);
         auto result = instance.dispatchSignal(ids[0].data(), 0, 10000);
-        if (availability != HostQualityAvailability::Known)
+        // #146: not provided reads High whatever the snapshot's tier field holds.
+        const auto unprovided = availability == HostQualityAvailability::Unprovided;
+        if (!unprovided && availability != HostQualityAvailability::Known)
         {
-            LIBERAFX_CHECK(result == (availability == HostQualityAvailability::Unprovided
-                ? Result::NotReady : Result::InvalidValueType));
+            LIBERAFX_CHECK(result == Result::InvalidValueType);
             LIBERAFX_CHECK(observed.count == 0);
             continue;
         }
         LIBERAFX_CHECK(result == Result::Ok && observed.count == 2 &&
             observed.values[0] == 1 && observed.values[1] == 2);
         LIBERAFX_CHECK(observed.captured == 2 && observed.capturedInputs[0] == 1 && observed.capturedInputs[1] == 2);
-        LIBERAFX_CHECK(tier == HostQualityTier::High
+        LIBERAFX_CHECK(tier == HostQualityTier::High || unprovided
             ? observed.trueCount == 2 && observed.falseCount == 0
             : observed.falseCount == 2 && observed.trueCount == 0);
         LIBERAFX_CHECK(instance.setHostQuality({HostQualityAvailability::Known,
@@ -158,8 +159,10 @@ int main()
     LIBERAFX_CHECK(copy.read(fieldId, SignalValueKind::Scalar, read) == Result::InvalidValueType);
     auto quality = HostQualitySnapshot{};
     auto delivery = Delivery{};
+    // #146: not provided reads High (the snapshot's tier field, Low here, is ignored).
+    auto unprovided = Delivery{};
     LIBERAFX_CHECK(dispatchQualitySignal(quality, QualityComparison::GreaterOrEqual, HostQualityTier::Medium,
-        copy, first, second, &delivery) == Result::NotReady && !delivery.first && !delivery.second);
+        copy, first, second, &unprovided) == Result::Ok && unprovided.first == 1 && !unprovided.second);
     quality.availability = HostQualityAvailability::Unknown;
     LIBERAFX_CHECK(dispatchQualitySignal(quality, QualityComparison::Equal, HostQualityTier::Low,
         copy, first, second, &delivery) == Result::InvalidValueType && !delivery.first);

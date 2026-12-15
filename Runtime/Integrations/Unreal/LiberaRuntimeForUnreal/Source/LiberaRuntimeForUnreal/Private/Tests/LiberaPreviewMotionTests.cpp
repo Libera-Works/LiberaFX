@@ -100,6 +100,8 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
 
     if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, 1, 0, 0.05, 0, package)))) return false;
     evaluate();
+    AddInfo(FString::Printf(TEXT("Preview status after the program: %s (result %d, %s)"), *connection->Status,
+        static_cast<int32>(connection->LastResult), *effect->LastError));
     const double moved[16] = { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
     const double turned[16] = { 0, 0, 1, 2, 0, 1, 0, 0.5, -1, 0, 0, -3, 0, 0, 0, 1 };
     auto lanes = TArray<double>{};

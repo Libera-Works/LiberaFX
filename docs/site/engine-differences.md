@@ -12,7 +12,7 @@ checked in all three engines.
 
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| [Quality Branch](signals-and-lifecycle.md) | ✓ | ✓ | ✗ |
+| [Quality Branch](signals-and-lifecycle.md) | ✓ | ✓ | ? |
 | [Instance Game I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | [A different orientation for each camera](render-graph.md#engine-support) (GPU renderers, several cameras drawing at once) | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
@@ -41,10 +41,10 @@ checked in all three engines.
 
 ## Notes {#notes}
 
-* **Quality Branch, Godot:** Godot has no engine-wide effects quality. The
-  player passes the tier the game sets in `quality_tier`
-  ([Quality and platform limits](scalability.md)); until it is set, the branch
-  cannot decide. No Godot test covers this yet.
+* **Quality Branch, Godot:** the branch compares the tier the game passes
+  (`LiberaFxQuality.set_tier`, or a player's own `quality_tier`; without one,
+  the profile's default tier, else High, as in every engine). No Godot test
+  covers the branch yet.
 * **Quality and LOD:** in every engine a render-target slot is one texture for
   the whole scene, so a card under it draws into it while any camera's band
   draws it. Unreal and Unity place decals the same way; Godot draws decals per

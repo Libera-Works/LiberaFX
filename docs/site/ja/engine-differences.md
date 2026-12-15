@@ -11,7 +11,7 @@ title: エンジンごとの違い
 
 | 機能 | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| [品質による分岐](signals-and-lifecycle.md) | ✓ | ✓ | ✗ |
+| [品質による分岐](signals-and-lifecycle.md) | ✓ | ✓ | ? |
 | [インスタンス別ゲーム I/O](game-io.md#talk-to-one-spawned-instance) | ✓ | ✓ | ? |
 | [カメラごとの向き](render-graph.md#engine-support)（GPU レンダラー、複数カメラの同時描画） | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
@@ -41,7 +41,7 @@ title: エンジンごとの違い
 ## 補足 {#notes}
 
 * **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。
-* **品質による分岐（Godot）：** Godot にはエンジン全体の品質設定がありません。プレイヤーは、ゲームが `quality_tier` に設定したティアを渡します（[品質とプラットフォームの上限](scalability.md)）。設定されるまでは分岐を決められません。Godot のテストはまだありません。
+* **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、それもなければ High です。Godot のテストはまだありません。
 * **インスタンス別ゲーム I/O（Godot）：** 呼び出しはありますが、専用のテストはまだありません。
 * **ライブプレビュー：** 3つのエンジンとも、Windows では **Connect to LIBERA FX** がこの PC の LIBERA FX を見つけます。
   ほかのプラットフォームでは招待情報を貼り付けます（[対応プラットフォーム](production-workflow.md#platform-scope)）。

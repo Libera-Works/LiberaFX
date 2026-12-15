@@ -184,7 +184,9 @@ and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bind
 | Unity | `LiberaFxQuality.Tier` (static, −1 = not provided); the component's quality mapping is removed | every rendering camera (§3.5) |
 | Godot | `LiberaFxQuality` singleton `quality_tier` (−1 = not provided); the per-player `quality_tier` stays as an override | the active viewports' cameras, through layers (§3.5) |
 
-Not provided → the profile's `defaultTier` → High (unchanged rule).
+Not provided → the profile's `defaultTier` → High (unchanged rule). Quality Branch follows it too: Core's `compareHostQuality` reads an Unprovided snapshot as
+High (it returned NotReady before, so with the engine settings no longer read an effect with a Quality Branch failed
+to play until the game set a tier).
 
 ## 5. Editor (#185)
 

@@ -107,7 +107,7 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 * Particle stages (Spawn, Update and so on) cannot hold Delay, Life Time or other lifecycle nodes, and a Render Graph cannot hold Signals at all.
 * On Start, Life Time, Owner Destroy, Spawn Input/Output and Instance Game I/O must be directly in their scope, not inside an ordinary Graph Group.
 * An effect cannot run backwards. When you seek backwards in the editor, the preview replays from the start; signals you sent by hand or that came from an engine are not replayed.
-* **Quality Branch** needs a quality level from the game. See [Engine differences](engine-differences.md) for how each engine supplies it.
+* **Quality Branch** compares the tier the game passes; without one it uses the profile's default tier, else High ([Quality and platform limits](scalability.md#provide-the-quality-tier)).
 
 ## Next steps
 
