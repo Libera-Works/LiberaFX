@@ -92,7 +92,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
 | Render Mode: Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Material, Trail Material | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
-| Sort Mode | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
+| Sort Mode | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)), also on the GPU renderers; an exact or faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
 | Sorting Fudge, Order in Layer | ✓ Same idea | **Draw Stack** order and Sort Groups on the [Draw order](draw-order.md) card. |
 | Soft Particles (shader) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
 | GPU instancing | ✓ Same idea | Each renderer draws all its particles in one batch; no scene object per particle. |

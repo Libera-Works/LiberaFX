@@ -283,9 +283,26 @@ and the camera of the scope's Render View. Particles at the same depth keep a fi
 same image, and a GPU renderer draws the same order as a CPU one. In a CPU sprite composition each part is drawn for
 all particles in this order, then the next part; a GPU sprite draws each particle's parts together.
 
-Sorting costs time every frame: about 0.7 ms for 10,000 particles and 9 ms for 100,000 (see
-[Limits and costs](limits-and-costs.md#sorting-cost)). Additive sprites look the same in any order, so leave them at
-**No**. The order between renderers and between effects is set in the [Draw Stack](draw-order.md).
+<a id="sort-method"></a>
+
+**Sort method.** With **View depth** or **Distance** you can trade some accuracy for speed:
+
+| Choice | What it does | Wrong order only when |
+| --- | --- | --- |
+| **Exact (every particle)** | Every particle in order (the default). | Never. |
+| **Cells (by cell centre, faster)** | Cuts the particles' box into **Cells per axis** × the same × the same cells (2–8; 2, 4, 8 are an octree 1, 2, 3 levels deep) and draws the cells back to front by their centre. Particles inside one cell keep the simulation order. | Two particles are closer in depth (or distance) than about one cell. |
+| **Buckets (by distance range, fastest)** | Cuts the depth (or distance) range into **Buckets** (16–512) and draws the buckets back to front. Particles inside one bucket keep the simulation order. | Two particles are closer in depth (or distance) than one bucket. |
+
+The box is the particles' own box on a CPU renderer (measured every frame) and the renderer's **Fixed** bounds on a GPU
+renderer ([Bounds](draw-order.md#bounds)); particles outside it go to the nearest edge cell or bucket. A GPU renderer without
+a Fixed box sorts exactly. The order is still fixed for the same frame, so every engine draws the same image, and a
+GPU renderer draws the same order as the CPU twin of its kernels. Choose Cells or Buckets for large, soft smoke where a
+slightly wrong order between neighbours is invisible, and keep Exact for a few large, sharp particles. Oldest and
+Youngest first are always exact.
+
+Sorting costs time every frame: about 0.6 ms for 10,000 particles and 7 ms for 100,000 with Exact, and about 6 to 15
+times less with Cells or Buckets (see [Limits and costs](limits-and-costs.md#sorting-cost)). Additive sprites look the
+same in any order, so leave them at **No**. The order between renderers and between effects is set in the [Draw Stack](draw-order.md).
 
 **What sorting cannot fix.** The sort orders whole particles by one point each (the position the renderer draws), so
 it cannot order the triangles inside one particle or between particles that cut through each other. Two cases come up

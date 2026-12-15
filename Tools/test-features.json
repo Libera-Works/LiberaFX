@@ -3549,7 +3549,7 @@
       "id": "particle-sort",
       "title": "Sort particles",
       "group": "render",
-      "summary": "#168 Sort Mode on the CPU and GPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity), and the GPU sort (shader SDK gpu-particle-sort, dispatched by all three engines before the instance kernels) with its CPU twin and a shared fixture every engine must order identically (#175).",
+      "summary": "#168 Sort Mode on the CPU and GPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity), and the GPU sort (shader SDK gpu-particle-sort, dispatched by all three engines before the instance kernels) with its CPU twin and a shared fixture every engine must order identically (#175); #226 Sort method Exact / Cells / Buckets (sortMethod, sortResolution; Core plan libera_gpu_particle_sort_plan, counting-sort kernels and twin GpuParticleBucketSort).",
       "paths": [
         "Models/Graph/ParticleSort.cs",
         "Assets/Translations/ParticleSort.*.json",
@@ -3562,6 +3562,7 @@
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuParticleSort.compute",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealParticleSort.cpp",
         "Gpu/LiberaGpu.Core/GpuParticleSort.cs",
+        "Gpu/LiberaGpu.Core/GpuParticleBucketSort.cs",
         "Gpu/LiberaGpu.Core.Tests/ParticleSortTests.cs",
         "Tests/ParticleSortTests.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleSort.cpp",
@@ -3570,7 +3571,8 @@
         "Runtime/Integrations/Godot/Tests/gpu_particle_sort_smoke.gd",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Sort.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuParticleSortVerification.cs",
-        "docs/design/particle-sort.md"
+        "docs/design/particle-sort.md",
+        "docs/design/particle-sort-methods.md"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles", "draw-order", "shader-sdk"],
       "tests": {

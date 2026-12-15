@@ -2703,6 +2703,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
+  - Sort method `sortMethod` (`string`): `"Exact"`
+  - Cells per axis `sortCells` (`int`): `4`
+  - Buckets `sortBuckets` (`int`): `128`
 
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
@@ -2739,6 +2742,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
+  - Sort method `sortMethod` (`string`): `"Exact"`
+  - Cells per axis `sortCells` (`int`): `4`
+  - Buckets `sortBuckets` (`int`): `128`
   - Frame blending `frameBlend` (`bool`): `false`
   - Soft distance (m) `softDistance` (`float`): `0`
   - Camera fade start (m) `cameraFadeStart` (`float`): `0`
@@ -3778,6 +3784,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
+  - Sort method `sortMethod` (`string`): `"Exact"`
+  - Cells per axis `sortCells` (`int`): `4`
+  - Buckets `sortBuckets` (`int`): `128`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
@@ -3789,6 +3798,9 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Sort particles `sortMode` (`string`): `"None"`
+  - Sort method `sortMethod` (`string`): `"Exact"`
+  - Cells per axis `sortCells` (`int`): `4`
+  - Buckets `sortBuckets` (`int`): `128`
   - Frame blending `frameBlend` (`bool`): `false`
   - Soft distance (m) `softDistance` (`float`): `0`
   - Camera fade start (m) `cameraFadeStart` (`float`): `0`

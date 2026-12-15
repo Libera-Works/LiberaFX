@@ -65,10 +65,19 @@ The editor's **Preview** pane lists every limit under **Statistics and limits �
 ### Sorting cost
 
 **Sort particles** on a CPU Sprite or Model renderer ([Draw smoke back to front](cpu-particles.md#sort-particles))
-sorts that renderer's particles every frame on the CPU: about 0.7 ms for 10,000 particles and 9 ms for 100,000 on
-one core. It allocates nothing once the particle count stops growing. On a GPU Sprite or Model renderer the sort runs
-on the GPU: one pass for the keys and log2(N)·(log2(N)+1)/2 short passes, where N is the capacity rounded up to a power
-of two (136 passes for 65,536), plus 8 bytes per entry. **No** costs nothing. Sorting orders whole
+sorts that renderer's particles every frame on the CPU. It allocates nothing once the particle count stops growing.
+Measured on one core ([Sort method](cpu-particles.md#sort-method)):
+
+| Particles | Exact | Cells (8 per axis) | Buckets (512) |
+| --- | --- | --- | --- |
+| 10,000 | 0.55 ms | 0.10 ms | 0.04 ms |
+| 100,000 | 6.9 ms | 1.2 ms | 0.47 ms |
+| 1,000,000 | 93 ms | 16 ms | 16 ms |
+
+On a GPU Sprite or Model renderer the sort runs on the GPU. **Exact**: one pass for the keys and
+log2(N)·(log2(N)+1)/2 short passes, where N is the capacity rounded up to a power of two (136 passes for 65,536), plus
+8 bytes per entry. **Cells** and **Buckets**: five passes whatever the capacity, plus 4 bytes per particle and a few
+kilobytes of counts. **No** costs nothing. Sorting orders whole
 particles, so it cannot fix crossed quads or particles that cut through each other
 ([What sorting cannot fix](cpu-particles.md#sort-particles)).
 

@@ -946,6 +946,15 @@ and refreshes the graph context before the next shared message.
   frame on the CPU; on GPU cards the sort runs on the GPU). Ribbons and
   metaballs have no Sort Mode. Package: `sortMode` (`viewDepth`, …) next to
   `target` (GPU: in the renderer binding), absent for None.
+  #226 `sortMethod` (docs `cpu-particles.md#sort-method`; only for
+  `ViewDepth` / `Distance`): `Exact` (default), `Cells` (`sortCells` 2–8 per
+  axis, default 4: the box cut into cells drawn by cell centre) or `Buckets`
+  (`sortBuckets` 16–512, default 128: the key range cut into buckets); inside
+  a cell or bucket particles keep spawn order, so the order is wrong only for
+  particles closer than one cell / bucket. Box: CPU = the particles' measured
+  box, GPU = the Fixed bounds (none → exact). ~6–15× cheaper than Exact; use
+  for large soft smoke. Package: `sortMethod` (`cells` / `buckets`) and
+  `sortResolution`, absent for Exact.
 - **Bounds** (#133, docs `draw-order.md#bounds`): every renderer card has
   Advanced parameters `boundsMode` (`Auto` = the engine measures the drawn
   instances, or `Fixed`), `boundsPadding` (float m >= 0 on every side;

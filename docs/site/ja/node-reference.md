@@ -2703,6 +2703,9 @@ title: 標準ノード図鑑
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
+  - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
+  - 軸ごとのセル数 `sortCells` (`int`): `4`
+  - バケット数 `sortBuckets` (`int`): `128`
 
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
@@ -2739,6 +2742,9 @@ title: 標準ノード図鑑
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
+  - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
+  - 軸ごとのセル数 `sortCells` (`int`): `4`
+  - バケット数 `sortBuckets` (`int`): `128`
   - フレームブレンド `frameBlend` (`bool`): `false`
   - ソフト距離 (m) `softDistance` (`float`): `0`
   - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
@@ -3778,6 +3784,9 @@ title: 標準ノード図鑑
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
+  - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
+  - 軸ごとのセル数 `sortCells` (`int`): `4`
+  - バケット数 `sortBuckets` (`int`): `128`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
@@ -3789,6 +3798,9 @@ title: 標準ノード図鑑
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
   - パーティクルの並べ替え `sortMode` (`string`): `"None"`
+  - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
+  - 軸ごとのセル数 `sortCells` (`int`): `4`
+  - バケット数 `sortBuckets` (`int`): `128`
   - フレームブレンド `frameBlend` (`bool`): `false`
   - ソフト距離 (m) `softDistance` (`float`): `0`
   - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
