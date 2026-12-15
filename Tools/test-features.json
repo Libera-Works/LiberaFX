@@ -32,6 +32,7 @@
     "everything": [
       "Runtime/CMakeLists.txt",
       "Runtime/tests/cmake/shared.cmake",
+      "Runtime/tests/cmake/README.txt",
       "Runtime/Core/UnityCheck.cmake",
       "Runtime/Core/LbJson.cpp",
       "Runtime/include/liberafx/detail/LbJson.h",
