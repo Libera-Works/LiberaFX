@@ -1,7 +1,8 @@
 namespace LiberaFx.Models.Dependencies;
 
 /// <summary>#203 (docs/design/dependency-graph.md §2): what can be depended on.</summary>
-public enum DependencyVertexKind { Effect, Group, Resource, Channel }
+/// Library (#215/#227): a Sprite Animation or Point Set library asset (shared-libraries.md §4); Tag is the library kind.
+public enum DependencyVertexKind { Effect, Group, Resource, Channel, Library }
 
 /// <summary>§3: reference = needed to build or draw; read / publish = exchanged at runtime through a channel.</summary>
 public enum DependencyEdgeKind { Reference, Read, Publish }
@@ -35,6 +36,9 @@ public static class DependencyKeys
         "effect-path:" + (OperatingSystem.IsWindows() ? Path.GetFullPath(fullPath).ToUpperInvariant() : Path.GetFullPath(fullPath));
     public static string Group(Guid id) => "group:" + id.ToString("D");
     public static string Resource(Guid id) => "resource:" + id.ToString("D");
+    /// <summary>#215/#227: a library asset; <paramref name="kind"/> is "sprite" or "points".</summary>
+    public static string Library(string kind, Guid id) => "library:" + kind + ":" + id.ToString("D");
+    public const string SpriteLibrary = "sprite";
     public static string ResourcePath(string path) => "resource-path:" + path;
     public static string Channel(DependencyChannelCategory category, string tag) =>
         "channel:" + category.ToString().ToLowerInvariant() + ":" + tag;

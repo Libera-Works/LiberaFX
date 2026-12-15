@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
         public fixed byte name[516];
     }
 
-    public enum LiberaFxDependencyKind : byte { EmbeddedEffect = 1, Resource = 2, Read = 3, Publish = 4 }
+    public enum LiberaFxDependencyKind : byte { EmbeddedEffect = 1, Resource = 2, Read = 3, Publish = 4, Library = 5 }
     public enum LiberaFxDependencyStrength : byte { Hard = 0, Soft = 1, Copy = 2 }
     public enum LiberaFxDependencyChannel : byte { None = 0, Particles = 1, Fields = 2, Fluids = 3, Game = 4, Points = 5 }
 
@@ -127,16 +127,17 @@ namespace LiberaFx.Unity
         public static string DescribeDependencies(IReadOnlyList<LiberaFxPackageDependency> dependencies)
         {
             if (dependencies == null || dependencies.Count == 0) return "";
-            int embedded = 0, resources = 0;
+            int embedded = 0, resources = 0, libraries = 0;
             var reads = new List<string>();
             var publishes = new List<string>();
             foreach (var item in dependencies)
             {
                 if (item.Kind == LiberaFxDependencyKind.EmbeddedEffect) ++embedded;
                 else if (item.Kind == LiberaFxDependencyKind.Resource) ++resources;
+                else if (item.Kind == LiberaFxDependencyKind.Library) ++libraries;
                 else (item.Kind == LiberaFxDependencyKind.Read ? reads : publishes).Add(item.Channel.ToString().ToLowerInvariant() + " " + item.Name);
             }
-            return $"depends on {dependencies.Count}: {embedded} embedded effect(s), {resources} resource(s); " +
+            return $"depends on {dependencies.Count}: {embedded} embedded effect(s), {resources} resource(s), {libraries} library asset(s); " +
                    $"reads [{string.Join(", ", reads)}]; publishes [{string.Join(", ", publishes)}]";
         }
     }

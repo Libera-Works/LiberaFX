@@ -17,6 +17,8 @@
   "Dependencies.Channel": "{0} ({1})",
   "Dependencies.Vertex.Effect": "Effect {0}",
   "Dependencies.Vertex.Group": "Group {0}",
+  "Dependencies.Vertex.SpriteLibrary": "Sprite Animation library {0}",
+  "Dependencies.Vertex.PointsLibrary": "Point Set library {0}",
   "Dependencies.Vertex.Resource": "Asset {0}",
   "Dependencies.Row": "{0} {1}  ← {2}",
   "Dependencies.Problem.Unregistered": "'{0}' reads shared name {1}, which this project does not register. Register it (with its attributes) or choose a registered name; until then the Point Set is empty.",

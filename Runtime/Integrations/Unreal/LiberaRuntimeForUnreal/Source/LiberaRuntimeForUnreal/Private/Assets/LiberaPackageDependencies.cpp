@@ -97,7 +97,7 @@ int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset)
 {
     auto package = liberafx::SpawnablePackage{};
     if (!LiberaLoadDependencyPackage(asset, package)) return 0;
-    TArray<FString> embedded, reads, publishes;
+    TArray<FString> embedded, reads, publishes, libraries;
     auto resources = 0;
     for (const auto &item : package.dependencies)
     {
@@ -106,11 +106,12 @@ int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset)
         else if (item.kind == 2) ++resources;
         else if (item.kind == 3) reads.Add(FString::Printf(TEXT("%s %s"), LiberaDependencyCategory(item.category), *name));
         else if (item.kind == 4) publishes.Add(FString::Printf(TEXT("%s %s"), LiberaDependencyCategory(item.category), *name));
+        else if (item.kind == 5) libraries.Add(name); // #215/#227: a library asset (a hard one is inside the package)
     }
     if (!package.dependencies.empty())
-        UE_LOG(LogLiberaDependencies, Log, TEXT("LIBERA FX: %s depends on %d: embedded effects [%s], %d resource(s); reads [%s]; publishes [%s]"),
+        UE_LOG(LogLiberaDependencies, Log, TEXT("LIBERA FX: %s depends on %d: embedded effects [%s], %d resource(s), libraries [%s]; reads [%s]; publishes [%s]"),
                *asset.GetPathName(), static_cast<int32>(package.dependencies.size()), *FString::Join(embedded, TEXT(", ")), resources,
-               *FString::Join(reads, TEXT(", ")), *FString::Join(publishes, TEXT(", ")));
+               *FString::Join(libraries, TEXT(", ")), *FString::Join(reads, TEXT(", ")), *FString::Join(publishes, TEXT(", ")));
     const auto problems = LiberaCheckPackageDependencies(asset);
     for (const auto &problem : problems) UE_LOG(LogLiberaDependencies, Warning, TEXT("LIBERA FX: %s"), *problem);
     return problems.Num();

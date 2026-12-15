@@ -88,6 +88,12 @@ internal static class SharedLibraryTests
                 new GraphSnapshot([SpriteDraw(asset.Animation!, new(Guid.NewGuid(), 1))], []),
                 SpriteAnimationLibrary.Loader([root])),
             "A missing library asset stops the build.");
+        // #203: the link is a hard reference to the library asset, kept in the package's dependency table (kind 5).
+        var table = PackageDependency.From(graph);
+        Require(table.Count(item => item.Kind == PackageDependencyKind.Library) == 1 &&
+            table.Single(item => item.Kind == PackageDependencyKind.Library) is { Strength: LiberaFx.Models.Dependencies.DependencyStrength.Hard } library &&
+            library.Id == asset.Id && library.Category == LiberaFx.Models.Dependencies.DependencyChannelCategory.None,
+            "A linked Sprite Animation is a hard library entry of the dependency table.");
         // Inside a container too.
         var containerDefinition = GraphNodeDefinition.All.First(d => CpuParticleSchema.IsContainer(d.Kind));
         var container = new GraphNodeSnapshot(Guid.NewGuid(), containerDefinition.Kind, "Particles", 0, 0,

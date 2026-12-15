@@ -32,6 +32,8 @@ public static class DependencyText
             DependencyChecks.Category(vertex.Category)),
         DependencyVertexKind.Effect => LocalizationService.Shared.Get("Dependencies.Vertex.Effect", vertex.Name),
         DependencyVertexKind.Group => LocalizationService.Shared.Get("Dependencies.Vertex.Group", vertex.Name),
+        DependencyVertexKind.Library => LocalizationService.Shared.Get(vertex.Tag == DependencyKeys.SpriteLibrary
+            ? "Dependencies.Vertex.SpriteLibrary" : "Dependencies.Vertex.PointsLibrary", vertex.Name),
         _ => LocalizationService.Shared.Get("Dependencies.Vertex.Resource", vertex.Name)
     };
 }

@@ -37,6 +37,7 @@ Following `.agents/skills/liberafx-new-feature`:
 | Graph Group library asset | `group:<group id>` | the Group's name |
 | Engine resource | `resource:<ResourceDefinition.Id>`; a slot that holds only a legacy path is `resource-path:<path>` | the resource name |
 | Shared channel | `channel:<category>:<tag>` | the tag |
+| Library asset (#215/#227) | `library:sprite:<id>`, `library:points:<id>` | the referencing node's name |
 
 - **Keys are IDs, never paths**, except for the two explicit fallbacks above. Renaming or moving a file, a
   Group or a resource keeps every edge. A name is only for display.
@@ -55,6 +56,7 @@ Following `.agents/skills/liberafx-new-feature`:
 | --- | --- | --- | --- |
 | `reference` | effect → effect | hard | an Effect node; the child is compiled into the parent's package |
 | `reference` | effect → resource | hard | a render slot, material, texture, Point Set mesh |
+| `reference` | effect → library | hard (Point Set: soft by choice) | a Sprite renderer linked to a Sprite Animation library asset (`shared-libraries.md` §4) |
 | `reference` | effect → group | copy | a Graph Group instance (the library is copy + lock; the instance keeps working without the library) |
 | `read` | effect → channel | soft | Collect Libera Particles with tag `Ki` |
 | `publish` | effect → channel | soft | a particle system with Write to World Field and tag `Ki` |
@@ -124,7 +126,8 @@ closes the package, so stamping a package with an identity, #141, still only tou
 ```
 u32 count (≤ 4096)
 count × {
-  u8   kind       1 = reference (embedded effect), 2 = reference (resource), 3 = read, 4 = publish
+  u8   kind       1 = reference (embedded effect), 2 = reference (resource), 3 = read, 4 = publish,
+                  5 = reference (library asset, #215/#227: category 0 Sprite Animation, 5 Point Set)
   u8   strength   0 = hard, 1 = soft, 2 = copy
   u8   category   0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game, 5 = points (#201)
   u8   reserved   0

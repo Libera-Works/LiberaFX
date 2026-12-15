@@ -120,7 +120,8 @@ inline constexpr std::uint32_t kLbPackageMaxLibraryPayloadBytes = 64u * 1024u * 
 inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
 inline constexpr std::uint32_t kLbPackageMaxDependencyNameBytes = 512u;
 
-// #203: one entry of the dependency table. kind 1 = embedded effect, 2 = resource, 3 = read, 4 = publish; strength
+// #203: one entry of the dependency table. kind 1 = embedded effect, 2 = resource, 3 = read, 4 = publish, 5 = library
+// asset (#215/#227; a hard one is inside the package's library block); strength
 // 0 = hard, 1 = soft, 2 = copy; category 0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game, 5 = points (#201). id is a big-endian
 // GUID (all zero for a channel or a path fallback); name is a channel's tag or a reference's display name.
 struct SpawnablePackageDependency final {

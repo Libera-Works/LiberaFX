@@ -5,7 +5,7 @@ using LiberaFx.Services.Dependencies;
 namespace LiberaFx.Services.Compilation;
 
 /// <summary>#203 (dependency-graph.md §7): what a package's effect references, reads and publishes.</summary>
-public enum PackageDependencyKind : byte { EmbeddedEffect = 1, Resource = 2, Read = 3, Publish = 4 }
+public enum PackageDependencyKind : byte { EmbeddedEffect = 1, Resource = 2, Read = 3, Publish = 4, Library = 5 }
 
 /// <param name="Id">The asset or resource id; Empty for a channel or a path fallback.</param>
 /// <param name="Name">A channel's tag; a reference's display name (a path fallback's path).</param>
@@ -37,6 +37,10 @@ public sealed record PackageDependency(PackageDependencyKind Kind, DependencyStr
                     new(PackageDependencyKind.Resource, DependencyStrength.Hard, DependencyChannelCategory.None, target.Id,
                         target.Path ?? (target.Id != Guid.Empty ? engineIdentity?.Invoke(target.Id) : null) ?? target.Name),
                 // #201: a shared-name read keeps the registry id (engines resolve publishers and library assets by it).
+                // #215/#227: a library asset; a hard one is inside the package (its library block).
+                (DependencyEdgeKind.Reference, DependencyVertexKind.Library) =>
+                    new(PackageDependencyKind.Library, edge.Strength, target.Tag == DependencyKeys.SpriteLibrary
+                        ? DependencyChannelCategory.None : DependencyChannelCategory.Points, target.Id, target.Name),
                 (DependencyEdgeKind.Read, _) => new(PackageDependencyKind.Read, DependencyStrength.Soft, target.Category,
                     target.Category == DependencyChannelCategory.Points ? target.Id : Guid.Empty, target.Tag),
                 (DependencyEdgeKind.Publish, _) => new(PackageDependencyKind.Publish, DependencyStrength.Soft, target.Category, Guid.Empty, target.Tag),

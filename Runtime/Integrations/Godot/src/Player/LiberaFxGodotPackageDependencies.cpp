@@ -68,7 +68,7 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
     }
     static const char* const channels[] = {"", "particles", "fields", "fluids", "game", "points"};
     auto resources = 0;
-    auto embedded = String{}, reads = String{}, publishes = String{};
+    auto embedded = String{}, reads = String{}, publishes = String{}, libraries = String{};
     for (const auto& item : package.dependencies) {
         const auto name = String::utf8(item.name.c_str());
         const auto channel = String(item.category < 6 ? channels[item.category] : "");
@@ -77,6 +77,10 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
             embedded += name;
         }
         else if (item.kind == 2) ++resources;
+        else if (item.kind == 5) { // #215/#227: a library asset (a hard one is inside the package)
+            if (!libraries.is_empty()) libraries += ", ";
+            libraries += name;
+        }
         else {
             auto& list = item.kind == 3 ? reads : publishes;
             if (!list.is_empty()) list += ", ";
@@ -84,7 +88,7 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
         }
     }
     godot::UtilityFunctions::print(String("LIBERA FX: package depends on ") + String::num_int64(static_cast<int64_t>(package.dependencies.size())) +
-        ": embedded effects [" + embedded + "], " + String::num_int64(resources) + " resource(s); reads [" + reads +
+        ": embedded effects [" + embedded + "], " + String::num_int64(resources) + " resource(s), libraries [" + libraries + "]; reads [" + reads +
         "]; publishes [" + publishes + "]");
     for (const auto& problem : checkPackageDependencies(package)) godot::UtilityFunctions::push_warning(String("LIBERA FX: ") + problem);
 }

@@ -68,6 +68,14 @@ public static class EffectDependencies
         void Walk(GraphSnapshot graph, IReadOnlyList<Guid> scope, bool inWorldField, bool inLocalField)
         {
             Identities(graph, scope);
+            // #227: a linked Sprite Animation is a hard reference to its library asset (always in the package).
+            foreach (var sprite in LiberaFx.Services.Sprite.SpriteAnimationLibrary.References(graph))
+            {
+                var node = graph.Nodes.First(item => item.Id == sprite.NodeId);
+                Add(new DependencyVertex(DependencyKeys.Library(DependencyKeys.SpriteLibrary, sprite.Link.Id), DependencyVertexKind.Library,
+                        node.Name, sprite.Link.Id, Tag: DependencyKeys.SpriteLibrary),
+                    DependencyEdgeKind.Reference, DependencyStrength.Hard, node, scope);
+            }
             foreach (var node in graph.Nodes)
             {
                 var kind = node.Kind.Value;

@@ -230,7 +230,7 @@ auto readDependencies(Reader& reader, std::vector<SpawnablePackageDependency>& o
     {
         auto reserved = std::uint8_t{};
         if (!reader.readU8(item.kind) || !reader.readU8(item.strength) || !reader.readU8(item.category) ||
-            !reader.readU8(reserved) || reserved != 0 || item.kind < 1 || item.kind > 4 || item.strength > 2 ||
+            !reader.readU8(reserved) || reserved != 0 || item.kind < 1 || item.kind > 5 || item.strength > 2 ||
             item.category > 5 || !reader.readGuid(item.id) || !reader.readString(item.name) ||
             item.name.size() > kLbPackageMaxDependencyNameBytes)
             return false;

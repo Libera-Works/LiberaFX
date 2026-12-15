@@ -17,6 +17,8 @@
   "Dependencies.Channel": "{0}（{1}）",
   "Dependencies.Vertex.Effect": "エフェクト {0}",
   "Dependencies.Vertex.Group": "グループ {0}",
+  "Dependencies.Vertex.SpriteLibrary": "Sprite Animation ライブラリ {0}",
+  "Dependencies.Vertex.PointsLibrary": "Point Set ライブラリ {0}",
   "Dependencies.Vertex.Resource": "アセット {0}",
   "Dependencies.Row": "{0} {1}  ← {2}",
   "Dependencies.Problem.Unregistered": "'{0}' は共有名 {1} を読みますが、このプロジェクトに登録されていません。属性と一緒に登録するか、登録済みの名前を選んでください。それまでは Point Set は空です。",
