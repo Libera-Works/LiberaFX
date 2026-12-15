@@ -945,6 +945,19 @@ and refreshes the graph context before the next shared message.
   their section). In the engine every scope sorts from the effect
   owner's position, 1 mm per stack place, Global Order = engine priority;
   engines that do not apply it yet are listed in docs `engine-differences.md`.
+- **Quality and LOD** (#146/#185, docs `quality-lod.md`): which renderer cards
+  draw at each quality tier (0..4, passed by the game; the engine's own setting
+  is never read) and camera distance. Per scope (root / Spawnable Group):
+  `hysteresis` (0..0.5) and per tier LOD bands (increasing metres; band i =
+  nearer than bands[i]) from a project preset (`presetId`, baked at compile,
+  missing preset → saved copy + note) or custom. Per renderer card and tier:
+  `all`, band indices, or `never` (new cards: all everywhere). Each camera
+  draws its own band; the simulation is untouched. Read/edit with
+  `libera_quality_lod` (action read / hysteresis / preset / bands /
+  membership; band edits keep each card on its distances); project tier names,
+  default tier and LOD presets with `libera_quality_settings`. Storage:
+  renderer hidden `drawLevels` (`""` or a 5-entry JSON array), root
+  `LodLevels`, Spawnable hidden `lodLevels`.
 - **Sort particles** (#168, docs `cpu-particles.md#sort-particles`): the CPU
   Sprite / Model renderer cards (and their Direct cards) and the GPU Sprite /
   Model renderer cards have `sortMode`

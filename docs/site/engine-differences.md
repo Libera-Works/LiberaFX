@@ -35,6 +35,7 @@ checked in all three engines.
 | [Decal renderer](decal-renderer.md): Max angle, color tint and material | △ | △ | △ |
 | [Soft particles](procedural-resources.md#soft-particles): Depth Fade reads the camera depth texture | ? | △ | ? |
 | [Live preview](production-workflow.md#platform-scope): one-button connect, preview where you edit | ✓ | △ | ✓ |
+| [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -44,6 +45,12 @@ checked in all three engines.
   player passes the tier the game sets in `quality_tier`
   ([Quality and platform limits](scalability.md)); until it is set, the branch
   cannot decide. No Godot test covers this yet.
+* **Quality and LOD (all engines):** decals and render-target slots are scene
+  objects, not per camera: they draw while any camera's band draws them.
+  Godot also does not limit CPU ribbons, decals and render-target layers yet,
+  and gives LOD bands to at most eight cameras (the root viewport's and each
+  SubViewport's current camera). Unity's check was written for every camera
+  but its verification has not run yet.
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation

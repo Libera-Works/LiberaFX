@@ -157,6 +157,11 @@
           "path": "draw-order.html",
           "en": "Draw Order",
           "ja": "描画順"
+        },
+        {
+          "path": "quality-lod.html",
+          "en": "Quality and LOD",
+          "ja": "品質とLOD"
         }
       ]
     },

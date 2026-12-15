@@ -93,7 +93,7 @@ maxCpuParticles = 8000
 | Unity | Assign the profile (as a TextAsset) to **Runtime Profile** on the spawnable component, or call `LiberaFxRuntimeProfile.SetText` at startup. |
 | Godot | Set **runtime_profile** on the effect player to the file path, for example `res://LiberaFx.lfxprofile`. |
 
-### Provide the quality tier
+### Provide the quality tier {#provide-the-quality-tier}
 
 The game passes the tier: 0 to 4 (the slot number), -1 = not provided. LIBERA FX does not read the engine's own quality settings; a game that wants to follow them (for example Unreal's `sg.EffectsQuality` or Unity's quality level) maps them in its own code and passes the result.
 
@@ -104,6 +104,8 @@ The game passes the tier: 0 to 4 (the slot number), -1 = not provided. LIBERA FX
 | Godot | `LiberaFxQuality.set_tier(2)`. An effect player's own **quality_tier** (0 to 4) overrides it for that player. |
 
 When the game passes nothing, the profile's `defaultTier` is used, else **High**.
+
+Which renderers draw at each tier and camera distance is set per effect on the [Quality and LOD](quality-lod.md) page.
 
 ### When something does not fit
 

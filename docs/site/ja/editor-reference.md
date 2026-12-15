@@ -138,7 +138,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 * **Local Field：** フルイドなど、このエフェクトの中だけにある Field です。Spawnable Group からは、自分と親の Field が見えます。
 * **World Topology：** World Field から名前付きの点と線を作ります。Direct Draw の Direct Ribbon Renderer がそれを描きます。
 * **Attribute Graph：** Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Effect Graph の Point Set Sample が名前で参照して、そこから放出します。[Point Set](point-sets.md)を参照してください。カードには Point Set ごとの名前と点の数が並びます。
-* **Draw Order：** 下端の横長のカードです。スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group を決めます。**グラフを編集** で Draw Stack が開きます。[描画順](draw-order.md)を参照してください。
+* **Draw Order：** 下端の横長のカードです。スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group を決めます。**グラフを編集** で Draw Stack が開きます。[描画順](draw-order.md)を参照してください。その中の **品質とLOD** カードで Draw Stack の 2 ページ目が開き、品質ティアとカメラ距離ごとにどのレンダラーを描画するかを決めます。[品質とLOD](quality-lod.md)を参照してください。
 
 World Field・World Topology・Attribute Graph は、自由に置くノードの画面ではなく、上から下へ流れるカードの画面で開きます。順番はワイヤで決まるので、並べる手間はありません。中にグラフを持つカード（Custom Topology、Point Attributes）には **グラフを編集** ボタンがあります。
 

@@ -151,6 +151,9 @@ place in the effect, with a short description and a count of what it holds:
 * **Draw Order**, the wide card along the bottom, is the order in which the
   renderers draw, per scope, with Sort Groups that sort against other effects.
   Its **Edit Graph** opens the Draw Stack; see [Draw order](draw-order.md).
+  Inside it, the **Quality and LOD** card opens the Draw Stack's second page:
+  which renderers draw at each quality tier and camera distance; see
+  [Quality and LOD](quality-lod.md).
 
 World Field, World Topology and the Attribute Graph open as a flow of cards
 from top to bottom rather than a free node canvas: the wires decide the order,

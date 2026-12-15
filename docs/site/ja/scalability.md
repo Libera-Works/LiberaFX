@@ -93,7 +93,7 @@ maxCpuParticles = 8000
 | Unity | スポナブルコンポーネントの **Runtime Profile** にプロファイル（TextAsset）を割り当てるか、起動時に `LiberaFxRuntimeProfile.SetText` を呼びます。 |
 | Godot | エフェクトプレイヤーの **runtime_profile** にファイルのパス（例：`res://LiberaFx.lfxprofile`）を設定します。 |
 
-### 品質ティアを渡す
+### 品質ティアを渡す {#provide-the-quality-tier}
 
 ティアはゲームが渡します。0〜4（枠の番号）、-1 は未提供です。LIBERA FX はエンジンの品質設定を読みません。エンジンの設定（Unreal の `sg.EffectsQuality` や Unity の品質レベルなど）に合わせたいゲームは、自分のコードで対応づけて結果を渡します。
 
@@ -104,6 +104,8 @@ maxCpuParticles = 8000
 | Godot | `LiberaFxQuality.set_tier(2)`。エフェクトプレイヤー自身の **quality_tier**（0〜4）は、そのプレイヤーだけ上書きします。 |
 
 ゲームが何も渡さないときは、プロファイルの `defaultTier`、それもなければ **High** を使います。
+
+ティアとカメラ距離ごとにどのレンダラーを描画するかは、エフェクトごとに [品質とLOD](quality-lod.md) のページで決めます。
 
 ### 入りきらないとき
 

@@ -106,5 +106,31 @@ public static partial class QualityLodTests
         finally { window.Close(); }
     }
 
+    private static void Mcp()
+    {
+        QualityLevels.Presets = [new LodPreset(PresetId, "Standard", [20, 60])];
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(Document(out _, out _));
+        var provider = new ActiveGraphProvider(graph);
+        string Wait(Task<string> task) { Dispatcher.UIThread.RunJobs(); return task.GetAwaiter().GetResult(); }
+        using (var read = System.Text.Json.JsonDocument.Parse(Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider))))
+        {
+            var root = read.RootElement.GetProperty("scopes")[0];
+            Require(read.RootElement.GetProperty("scopes").GetArrayLength() == 2 && root.GetProperty("tiers")[0].GetProperty("bands")[0].GetDouble() == 100 &&
+                root.GetProperty("renderers")[0].GetProperty("membership")[0].GetString() == "never",
+                "libera_quality_lod reads scopes, bands and memberships: " + read.RootElement.GetRawText());
+        }
+        Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "preset", tier: 2, presetId: PresetId.ToString()));
+        Require(graph.QualityLodLevels(null).Tiers[2].Preset == PresetId, "action preset stores the preset.");
+        var smoke = graph.DrawOrderScopes()[0].Entries.Single(entry => entry.Owner?.Name == "Smoke").Renderer.Id;
+        Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "membership", tier: 2, rendererId: smoke.ToString(), membership: "0"));
+        Require(DrawLevels.Membership(DrawOrderEdits.Find(graph.Document.CreateSnapshot(), smoke)!)[2].Bands.SequenceEqual([0]),
+            "action membership sets band indices.");
+        var failed = false;
+        try { Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "bands", tier: 1, bands: "30, 10")); }
+        catch (ModelContextProtocol.McpException) { failed = true; }
+        Require(failed && graph.QualityLodLevels(null).Tiers[1].Bands.Count == 0, "Decreasing bands are an MCP error and change nothing.");
+    }
+
     private static void Pump(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
 }
