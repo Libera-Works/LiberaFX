@@ -712,8 +712,33 @@ function Invoke-ParallelSuites([string[]] $Group) {
         [pscustomobject]@{ Suite = $suite; Process = $process; Log = $log }
     }
     $ok = $true
-    foreach ($child in $children) {
-        $child.Process.WaitForExit()
+    # Children end in any order. Once one has failed the run stops, so children still waiting for an engine lock (or
+    # not yet at their engine work) are stopped instead of queueing for hours (#238); one already holding its lock
+    # finishes. Their rows say "cancelled".
+    $cancelled = @{}
+    $pending = [Collections.Generic.List[object]]::new(); foreach ($child in $children) { $pending.Add($child) }
+    $ordered = [Collections.Generic.List[object]]::new()
+    while ($pending.Count) {
+        $exited = @($pending | Where-Object { $_.Process.HasExited })
+        if (-not $exited.Count) { Start-Sleep -Seconds 2; continue }
+        foreach ($child in $exited) {
+            [void]$pending.Remove($child); $ordered.Add($child)
+            $child.Process.WaitForExit()
+            if ($child.Process.ExitCode -ne 0 -and -not $cancelled.ContainsKey($child.Suite) -and $pending.Count) {
+                foreach ($id in @(Stop-EngineLockWaiters -ProcessId @($pending | ForEach-Object { $_.Process.Id }))) {
+                    $stopped = $pending | Where-Object { $_.Process.Id -eq $id }
+                    $cancelled[$stopped.Suite] = "cancelled: [$($child.Suite)] failed while it waited for its engine lock"
+                    Write-Host "    [$($stopped.Suite)] cancelled (still waiting for its engine lock after [$($child.Suite)] failed)" -ForegroundColor Yellow
+                }
+            }
+        }
+    }
+    foreach ($child in $ordered) {
+        if ($cancelled.ContainsKey($child.Suite)) {
+            $results.Add([pscustomobject]@{ Suite = $child.Suite; Status = 'FAIL'; Seconds = 0; LockWait = 0; Detail = $cancelled[$child.Suite] })
+            $ok = $false
+            continue
+        }
         # The children end in any order: measure each from its own start to its own exit.
         $seconds = [Math]::Round(($child.Process.ExitTime - $child.Process.StartTime).TotalSeconds, 1)
         $timing = Join-Path $values.work "test-timing-$($child.Suite).json"

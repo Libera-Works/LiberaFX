@@ -182,4 +182,35 @@ function Exit-EngineLock {
     }
 }
 
-Export-ModuleMember -Function Enter-EngineLock, Exit-EngineLock, Get-EngineLock, Get-EngineLockDirectory
+function Get-ProcessTreeIds([int] $Root) {
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId -ErrorAction SilentlyContinue)
+    $ids = [Collections.Generic.List[int]]::new(); $ids.Add($Root)
+    for ($i = 0; $i -lt $ids.Count; $i++) {
+        foreach ($p in $all) { if ([int]$p.ParentProcessId -eq $ids[$i] -and -not $ids.Contains([int]$p.ProcessId)) { $ids.Add([int]$p.ProcessId) } }
+    }
+    $ids
+}
+
+function Stop-EngineLockWaiters {
+    <# Stops each given process tree that holds no engine lock (it is still waiting for one, or has not reached its
+       engine work yet), so a run that has already failed does not leave children queued for hours (#238). A tree that
+       holds an engine lock is left to finish. Waiting takes no place in any queue: a stopped waiter leaves nothing
+       behind. Returns the ids of the stopped roots. #>
+    param([Parameter(Mandatory)] [int[]] $ProcessId)
+    $holders = @{}
+    foreach ($name in $script:EngineNames + 'engine') {
+        $holder = Read-EngineLock (Get-EngineLockPath $name)
+        if ($holder -and (Test-EngineLockHolderAlive $holder)) { $holders[[int]$holder.pid] = $name }
+    }
+    foreach ($root in $ProcessId) {
+        if (-not (Get-Process -Id $root -ErrorAction SilentlyContinue)) { continue }
+        $tree = @(Get-ProcessTreeIds $root)
+        if (@($tree | Where-Object { $holders.ContainsKey($_) }).Count) { continue }
+        # Leaves first, so no child is orphaned before it is stopped.
+        [array]::Reverse($tree)
+        foreach ($id in $tree) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+        $root
+    }
+}
+
+Export-ModuleMember -Function Enter-EngineLock, Exit-EngineLock, Get-EngineLock, Get-EngineLockDirectory, Stop-EngineLockWaiters
