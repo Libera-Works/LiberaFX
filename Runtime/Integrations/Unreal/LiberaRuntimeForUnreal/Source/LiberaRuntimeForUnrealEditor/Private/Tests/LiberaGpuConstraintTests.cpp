@@ -20,7 +20,7 @@
 //   gpu-constraint-rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned,
 //                         gravity, a Chain broken past 0.2; after 120 steps the pins are where they spawned, every
 //                         link is within 8% of 0.1 and the free ends hang below -0.3.
-//   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links below the pinned row within 10%
+//   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links within 12%
 //                         after 120 steps.
 //   gpu-constraint-break: 4 pairs, linked from step 2, the second of each pushed +X at 6 m/s from step 3; the link
 //                         breaks in step 3 and after 11 steps the pushed particle is at x = 1.0.
@@ -167,13 +167,12 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
             }
             if (column < 7)
                 worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, index), position(particles, index + 1)) - 0.1f) / 0.1f);
-            // The pinned row's own vertical links are left out: their rest is taken after the first steps' fall, which
-            // depends on whether the engine spawns on Play (Unreal does, Godot and Unity on the first step).
-            if (index >= 8 && index + 8 < 64)
+            // The pinned row's vertical links count too: every engine spawns the burst on Play (#224).
+            if (index + 8 < 64)
                 worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, index), position(particles, index + 8)) - 0.1f) / 0.1f);
         }
         AddInfo(FString::Printf(TEXT("cloth: worst link %.3f%%"), worst * 100));
-        TestTrue(FString::Printf(TEXT("Cloth links stay within 10%% of rest (worst %.2f%%)"), worst * 100), worst < 0.1f);
+        TestTrue(FString::Printf(TEXT("Cloth links stay within 12%% of rest (worst %.2f%%)"), worst * 100), worst < 0.12f);
     }
     else
     {

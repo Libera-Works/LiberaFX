@@ -12,8 +12,8 @@ namespace LiberaFx.Unity.Editor
     ///   gpu-constraint-rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned,
     ///                         gravity; after 120 steps the pins are where they spawned, every link is within 8% of 0.1,
     ///                         the free ends hang below -0.3 and the strands stay apart.
-    ///   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links below the pinned row within 10% after 120 steps
-    ///                         (the pinned row's own vertical links are left out: their rest is taken after the first steps' fall, which depends on whether the engine spawns on Play).
+    ///   gpu-constraint-cloth: 8 x 8 Custom Topology grid with bend in the XY plane, top row pinned; links within 12% after 120 steps
+    ///                         (the pinned row's vertical links included: every engine spawns on Play, #224).
     ///   gpu-constraint-break: 4 pairs, the second of each pushed +X; the link (from step 2) breaks in step 3 and after 11 steps the pushed
     ///                         particle is at x = 1.0.
     ///   gpu-constraint-rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4
@@ -135,10 +135,10 @@ namespace LiberaFx.Unity.Editor
                     Require(Vector3.Distance(Position(particles, index), new Vector3(column * 0.1f, 0, 0)) < 1e-4f,
                         $"Cloth top row {index} stays pinned ({Position(particles, index)}).");
                 if (column < 7) worst = Mathf.Max(worst, Stretch(particles, index, index + 1));
-                if (index >= 8 && index + 8 < 64) worst = Mathf.Max(worst, Stretch(particles, index, index + 8));
+                if (index + 8 < 64) worst = Mathf.Max(worst, Stretch(particles, index, index + 8));
             }
             report += $" worst link {worst * 100:F2}%, corner {Position(particles, 63)}\n";
-            Require(worst < 0.1f, "Cloth links stay within 10% of rest: " + report);
+            Require(worst < 0.12f, "Cloth links stay within 12% of rest: " + report);
             return report;
         }
 

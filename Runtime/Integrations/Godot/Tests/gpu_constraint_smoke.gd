@@ -7,9 +7,8 @@ extends SceneTree
 # player steps manually at 1/60 s and the particle buffer (simulation = effect space) is read back.
 #   rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned; after 120 steps
 #          the pins stay put, the free ends hang below -0.3, links stay within 8% of 0.1 and strands do not join.
-#   cloth: 8 x 8 Custom Topology grid in XY, top row pinned; after 120 steps links stay within 10% of 0.1 (the pinned
-#          row's own vertical links are left out: their rest is taken after the first steps' fall, which depends on
-#          whether the engine spawns on Play).
+#   cloth: 8 x 8 Custom Topology grid in XY, top row pinned; after 120 steps links stay within 12% of 0.1 (the pinned
+#          row's vertical links included: every engine spawns on Play, #224).
 #   break: 4 pairs, linked from step 2 (the topology of step 1), the second of each pushed +X from step 3; after
 #          11 steps the pushed particle is at x = 1.0.
 #   rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4 without a live link
@@ -116,10 +115,10 @@ func check_cloth(state: PackedFloat32Array) -> bool:
 			return false
 		if column < 7:
 			worst = maxf(worst, absf(position(state, index).distance_to(position(state, index + 1)) - 0.1) / 0.1)
-		if index >= 8 and index + 8 < 64:
+		if index + 8 < 64:
 			worst = maxf(worst, absf(position(state, index).distance_to(position(state, index + 8)) - 0.1) / 0.1)
 	print("OBS: cloth worst link error ", worst * 100.0, "%")
-	return check(worst < 0.1, "Cloth links stay within 10%% of rest (worst %.2f%%)" % (worst * 100.0))
+	return check(worst < 0.12, "Cloth links stay within 12%% of rest (worst %.2f%%)" % (worst * 100.0))
 
 
 func check_break(state: PackedFloat32Array) -> bool:
