@@ -195,7 +195,23 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 ## 10. Progress
 
 - [x] Design (this note).
-- [ ] Stage 1, #227: store, `.lfxsprite`, renderer reference, resolver, library block (C# writer/reader, Core reader +
-  expansion), dependency entries, editor flows, MCP, docs, tests in three engines.
+- [x] Stage 1, #227 (code, .NET and native tests; engine pass running):
+  - `LibraryAssetStore<T>` (`Services/Assets/LibraryAssetStore.cs`), `SpriteAnimationAsset` / `SpriteLibraryLink` and the
+    compile-time resolution (`Services/Sprite/SpriteAnimationLibrary.cs`, hooked into `GroupCompilationResolver` unless
+    the embedded copies are used). CPU Sprite renderer: hidden `spriteLibrary` parameter; GPU: `GpuRendererSettings.SpriteLibrary`.
+  - Package library block (header flag 64): C# writer/reader `SpawnableGroupPackageBinary.Libraries.cs` (every
+    `"spriteAnimation":{...}` is extracted, content-addressed, and expanded again on read); Core
+    `LbPackageLibraries.cpp` (key check, expansion in the loader, unused / unknown entries refused). Identity stamping
+    (`LbAssetOverrides.cpp`) now keeps the Fixed Seed and library flags.
+  - Dependency graph: `library:sprite:<id>` vertices, hard `reference` edges, package dependency kind 5 (Core, C ABI,
+    Unity enum, engine summaries in all three engines).
+  - Editor: Sprite Animation window library bar (Save as library, Use library animation, Make local; Apply on a
+    linked renderer saves the next revision and refreshes every open document) via `ParticleSpriteAuthoring.Library.cs`.
+  - MCP `libera_library_assets` (kind sprite: list / save / link / unlink / lock / unlock).
+  - Tests: `--shared-libraries` (store, resolution, dependency entry, block extraction/expansion), `--particle-sprite`
+    (block round trip, editor library flow for CPU and GPU, sequence and composition), `--dependency-graph` (MCP),
+    ctest `liberafx_package_library_tests` (expansion, key and payload corruption on the sprite fixture). Engines run
+    the existing sprite tests on fixtures that now carry the library block (`shared-libraries` in test-features.json).
+  - Docs: `sprite-animation.md` EN/JA "Share an animation between effects", MCP guide, operator skill.
 - [ ] Stage 2, #215: `.lfxpoints`, External Points From = Library, hard path + resident cache, soft path and
   `.lfxlib` in three engines, docs, tests.
