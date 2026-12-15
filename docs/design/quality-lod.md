@@ -129,27 +129,49 @@ The scope's render configuration (`render_config` JSON, read by `libera_render_d
 ```json
 "drawLevels": {
   "hysteresis": 0.1,
-  "tiers": [ { "bands": [20, 60] }, … five entries … ],
-  "draws": { "<draw node id>": [ { "all": true } | { "bands": [0, 1] } | null, … five entries … ] }
+  "tiers": [ [], [], [20, 60], [], [] ],
+  "entries": [ [false, false, true, true, true], [false, false, [0], true, true] ]
 }
 ```
 
-- Absent `drawLevels`, or a draw absent from `draws`: draws at every tier and distance (rule 7).
-- `null` for a tier: never at that tier.
-- Validation (Core): ≤ 64 bands per tier (`kLbMaxLodBands`, a corrupt-data limit, not a design limit), distances finite, > 0, increasing; band indices in range; hysteresis 0–0.5.
-  Anything else is `InvalidBinary` at load.
+and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bindings alike) may name its entry:
+`"target": { "kind": "framebuffer", "group": 0, "order": 2, "levels": 1 }`.
+
+- `tiers`: per tier slot the resolved band distances (presets are baked, §3.2.1).
+- `entries`: distinct memberships; per tier `true` (every distance), `false` (never) or a list of band indices.
+  Renderers with equal memberships share one entry.
+- Absent `drawLevels`, or a target without `levels`: draws at every tier and distance (rule 7). The compiler writes
+  `drawLevels` only when at least one renderer of the scope is limited.
+- Why an entry index on the target and not a node id: CPU draws are identified by their particle system and GPU
+  renderers by their GPU system; the target is the one payload every renderer kind already writes per card.
+- Validation (Core): ≤ 64 bands per tier (`kLbMaxLodBands`, a corrupt-data limit, not a design limit), distances finite,
+  > 0, increasing, ≤ 1e9 m; band indices in range; ≤ 4096 entries; a target's `levels` names an existing entry;
+  hysteresis 0–0.5. Anything else is `InvalidBinary` at load.
 
 ### 4.2 Core
 
-- `liberafx::lod::DrawLevels` (parsed from the description) and `liberafx::lod::LevelTracker` (per scope instance:
-  current band per tier, hysteresis). `bool drawEnabled(draw, tier, band)`.
-- `LiberaDrawInfo` is not changed; a new C call `libera_render_description_draw_levels(desc, draw, tier, …)` and
-  `libera_lod_*` tracker calls give C engines the same rule (#139 custom engines).
-- Core gives the pure rule (`bandFor(distance, previousBand)`, `drawEnabled(draw, tier, band)`) and a small per-view
-  state helper; the engines apply it per view (§3.5). A draw disabled in a view **draws nothing in that view** —
-  unlike the unseen skip, which keeps stale data visible. A draw disabled in every view is not built.
+- `liberafx/LbDrawLevels.h` (`liberafx::levels`): `DrawLevels` (parsed into `RenderDescription::levels`; each
+  `Draw::target.levels` is its entry), `bandFor(bands, distance, previousBand, hysteresis)`, `enabled(levels, entry,
+  tier, band)`, `limited(levels, entry, tier)` (only limited draws need a band per view) and `ViewBandTracker` (the
+  hysteresis state per (instance key, view key); views not asked about for 60 frames are forgotten).
+- `LiberaDrawInfo` is not changed. C calls: `libera_render_description_lod_bands` (a tier's bands and the
+  hysteresis), `libera_render_description_draw_levels_entry` (a described draw's entry),
+  `libera_render_description_level` (enabled / limited for an entry, tier and band) and `libera_lod_band_for`
+  (the band with hysteresis; the C host keeps the previous band per view) — the same rule for #139 custom engines.
+- The engines apply it per view (§3.5). A draw disabled in a view **draws nothing in that view** — unlike the unseen
+  skip, which keeps stale data visible. A draw disabled in every view is not built.
 - The simulation, events, signals, Fields and readbacks are untouched: a disabled draw still has its particles.
   Render Graphs of a disabled draw are not evaluated.
+
+### 4.2.1 Editor data (as stored)
+
+- Renderer cards: hidden parameter `drawLevels` (`""` = every tier and distance, else the five-entry JSON array as in
+  `entries`). The compiler's LOD pass (`DrawLevelsLowering`, after the draw order pass) rewrites it into the entry
+  index the target writes.
+- Scope: `LodLevels` on the effect root (`{hysteresis, tiers: [{preset?, bands}] × 5}`), hidden parameter `lodLevels`
+  on a Spawnable Group (an Effect node's copy takes the effect's root settings, like its Sort Groups).
+- `DrawLevelsLowering.Notes` lists what a compile would note (a preset missing from the project, a membership in a
+  removed band); the converter prints them, the editor screen shows them.
 
 ### 4.3 Engines
 
@@ -208,6 +230,12 @@ Not provided → the profile's `defaultTier` → High (unchanged rule).
 3. Data model + package + Core selector + C ABI; .NET and native tests.
 4. Engine glue (LOD views, disabled draws) + engine tests.
 5. Editor screen + root card + preview distance + MCP + docs.
+
+Progress (2026-12-15): stages 1–3 done. Stage 2: 1894aec8/866ee917 (design), 4b2f56b5 (quality API). Stage 3:
+75b41ca5 (Core `LbDrawLevels`, C ABI, native test), 487ff40e (editor data, presets baked at compile, package
+`drawLevels` + target `levels`, `--quality-lod`). Stage 4 next: Unreal first — per-(instance, entry) LOD tokens added
+to `FSceneView::HiddenPrimitives` in the view extension's `SetupView`, next to the Render View tokens, so every proxy
+and GPU pass that already checks its view token also checks its LOD token.
 
 ## 9. Not in this stage (follow-ups)
 
