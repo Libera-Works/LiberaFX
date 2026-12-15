@@ -1,8 +1,10 @@
 // #139: draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h). Crafted cases, then (with a
 // fixture directory) every call on every draw of every compiled package there.
+#include "liberafx/LbInteropCpuSpriteGpu.h"
 #include "liberafx/LbInteropDrawDescription.h"
 #include "liberafx/LbInteropPackage.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -42,17 +44,66 @@ auto listText(LiberaRenderDescriptionHandle handle, uint32_t draw, uint32_t list
 }
 
 // Reads everything a host would read from one draw.
+int cpuSpriteGpuPrograms = 0;
+
+// #151 2b: a CPU sprite's GPU program, its packet and inputs, and the stateless pack and bounds calls on it.
+void readCpuSpriteGpu(LiberaRenderDescriptionHandle handle, uint32_t index, const LiberaDrawInfo& info)
+{
+    auto gpu = LiberaDrawCpuSpriteGpu{};
+    gpu.structSize = sizeof(gpu);
+    require(libera_render_description_draw_cpu_sprite_gpu(handle, index, &gpu) == LIBERA_OK && gpu.structSize == sizeof(gpu));
+    auto packet = 0u, inputCount = 0u;
+    require(libera_render_description_draw_list_count(handle, index, LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET, &packet) == LIBERA_OK &&
+        libera_render_description_draw_list_count(handle, index, LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS, &inputCount) == LIBERA_OK);
+    if (!gpu.hasProgram)
+    {
+        require(packet == 0 && inputCount == 0);
+        return;
+    }
+    ++cpuSpriteGpuPrograms;
+    require(info.kind == LIBERA_DRAW_SPRITE && packet > 0 && inputCount == gpu.inputCount && gpu.stride > 0 &&
+        gpu.positionSource <= LIBERA_CPU_SPRITE_GPU_POSITION_DRAWN_PARTICLE && gpu.sizeSource <= LIBERA_CPU_SPRITE_GPU_SIZE_CONSTANT);
+    const auto boundsFallback = text(libera_render_description_draw_string, handle, index, LIBERA_DRAW_STRING_BOUNDS_FALLBACK);
+    require(boundsFallback.empty() == (gpu.positionSource != LIBERA_CPU_SPRITE_GPU_POSITION_NONE));
+    auto inputs = std::vector<LiberaCpuSpriteGpuInput>(inputCount);
+    auto written = std::uint64_t{};
+    require(libera_render_description_draw_values(handle, index, LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS, inputs.data(),
+        inputCount, &written) == LIBERA_OK && written == inputCount);
+    auto customSlots = 0u;
+    for (const auto& input : inputs)
+        if (input.source == LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM) customSlots = std::max(customSlots, input.index + 1);
+    auto particles = std::vector<LiberaRenderParticle>(2);
+    particles[0].size[0] = particles[0].size[1] = particles[1].size[0] = particles[1].size[1] = 1;
+    particles[0].orientation[3] = particles[1].orientation[3] = 1;
+    particles[1].position[0] = 2;
+    particles[1].life = 1;
+    const auto custom = std::vector<double>(2 * std::max(customSlots, 1u), 0.5);
+    auto words = std::vector<std::uint32_t>(2 * LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS);
+    auto customWords = std::vector<float>(2 * std::max(gpu.customStride, 1u));
+    require(libera_cpu_sprite_gpu_pack(inputs.data(), inputCount, gpu.customStride, particles.data(), 2, custom.data(),
+        customSlots, words.data(), gpu.customStride ? customWords.data() : nullptr, nullptr) == LIBERA_OK);
+    const double rows[12]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    auto box = LiberaCpuSpriteGpuBox{};
+    require(libera_cpu_sprite_gpu_position_box(particles.data(), 2, rows, &box) == LIBERA_OK && box.valid && box.max[0] == 2);
+    auto reach = 0.0;
+    require(libera_cpu_sprite_gpu_size_reach(gpu.sizeSource, gpu.sizeConstant, particles.data(), 2, 1, 1, &reach) == LIBERA_OK &&
+        (reach >= 0) == (gpu.sizeSource != LIBERA_CPU_SPRITE_GPU_SIZE_NONE));
+    const float instance[16]{1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1};
+    const double centre[3]{0, 0, 0}, extent[3]{0.5, 0.5, 0};
+    require(libera_cpu_sprite_gpu_reach(instance, 1, centre, extent, &box, &reach) == LIBERA_OK && reach == 1.5);
+}
+
 void readDraw(LiberaRenderDescriptionHandle handle, uint32_t index)
 {
     auto info = LiberaDrawInfo{};
     info.structSize = sizeof(info);
     require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_DECAL);
-    for (auto which = 0u; which <= LIBERA_DRAW_STRING_MODEL_ASSET; ++which) text(libera_render_description_draw_string, handle, index, which);
+    for (auto which = 0u; which <= LIBERA_DRAW_STRING_BOUNDS_FALLBACK; ++which) text(libera_render_description_draw_string, handle, index, which);
     auto graph = std::uint64_t{};
     const auto graphResult = libera_render_description_draw_render_graph(handle, index, nullptr, 0, &graph);
     require((graph != 0) == ((info.flags & LIBERA_DRAW_HAS_RENDER_GRAPH) != 0) &&
         graphResult == (graph ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
-    for (auto list = 0u; list <= LIBERA_DRAW_LIST_RIBBON_PROGRAM; ++list)
+    for (auto list = 0u; list <= LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS; ++list)
     {
         auto count = 0u;
         require(libera_render_description_draw_list_count(handle, index, list, &count) == LIBERA_OK);
@@ -85,6 +136,7 @@ void readDraw(LiberaRenderDescriptionHandle handle, uint32_t index)
     auto ribbon = LiberaDrawRibbon{};
     ribbon.structSize = sizeof(ribbon);
     require((libera_render_description_draw_ribbon(handle, index, &ribbon) == LIBERA_OK) == (info.kind == LIBERA_DRAW_RIBBON));
+    readCpuSpriteGpu(handle, index, info);
 }
 
 void crafted()
@@ -206,7 +258,8 @@ void corpus(const std::filesystem::path& directory)
         }
         require(libera_spawnable_host_release(host) == LIBERA_OK);
     }
-    std::printf("C ABI: %d render configurations, %d draws read\n", descriptions, draws);
+    std::printf("C ABI: %d render configurations, %d draws read, %d CPU sprite GPU programs\n", descriptions, draws,
+        cpuSpriteGpuPrograms);
     require(descriptions > 0);
 }
 } // namespace

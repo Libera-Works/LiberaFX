@@ -2856,6 +2856,8 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*",
         "Runtime/Core/LbInteropParticleSprite.cpp",
+        "Runtime/Core/LbInteropCpuSpriteGpu.cpp",
+        "Runtime/include/liberafx/LbInteropCpuSpriteGpu.h",
         "Runtime/include/liberafx/LbInteropParticleSprite.h",
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeParticleSprite.cs",
         "Runtime/SPRITE-COMPOSITION.txt",

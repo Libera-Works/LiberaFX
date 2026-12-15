@@ -45,7 +45,11 @@ enum {
     LIBERA_DRAW_STRING_MATERIAL = 0,    /* sprite material, ribbon asset, debug model asset */
     LIBERA_DRAW_STRING_TARGET_SLOT = 1, /* render-texture slot name */
     LIBERA_DRAW_STRING_TEXT = 2,        /* debug text */
-    LIBERA_DRAW_STRING_MODEL_ASSET = 3  /* the model a Model renderer draws */
+    LIBERA_DRAW_STRING_MODEL_ASSET = 3, /* the model a Model renderer draws */
+    /* #151 2b CPU sprites (liberafx/LbInteropCpuSpriteGpu.h): why the sprite has no GPU program, and why its Auto
+       bounds cannot come from the CPU positions (empty when they can). */
+    LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK = 4,
+    LIBERA_DRAW_STRING_BOUNDS_FALLBACK = 5
 };
 /* Lists of a draw. The MODEL_* lists are the model's after the Material pin merge. */
 enum {
@@ -54,7 +58,11 @@ enum {
     LIBERA_DRAW_LIST_SPRITE_ANIMATION = 6, /* doubles */
     LIBERA_DRAW_LIST_MATERIAL_CUSTOM_SLOTS = 7, /* int32 */
     LIBERA_DRAW_LIST_RIBBON_POINTS = 8, /* LiberaRibbonPoint */
-    LIBERA_DRAW_LIST_RIBBON_PROGRAM = 9 /* uint8: a Custom topology rule's LFTP bytes */
+    LIBERA_DRAW_LIST_RIBBON_PROGRAM = 9, /* uint8: a Custom topology rule's LFTP bytes */
+    /* #151 2b a CPU sprite's GPU program (liberafx/LbInteropCpuSpriteGpu.h): the Render-stage packet (uint8) and the
+       CPU values it reads (LiberaCpuSpriteGpuInput). */
+    LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET = 10,
+    LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS = 11
 };
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderDescriptionInfo {
@@ -160,7 +168,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
     LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t index, uint32_t part,
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 /* Numeric lists: LIBERA_DRAW_LIST_SPRITE_ANIMATION (double), MATERIAL_CUSTOM_SLOTS (int32), RIBBON_POINTS
-   (LiberaRibbonPoint), RIBBON_PROGRAM (uint8). capacity counts elements; *outCount is the list length. */
+   (LiberaRibbonPoint), RIBBON_PROGRAM (uint8), CPU_SPRITE_GPU_PACKET (uint8), CPU_SPRITE_GPU_INPUTS
+   (LiberaCpuSpriteGpuInput). capacity counts elements; *outCount is the list length. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(
     LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, void* destination, uint64_t capacity,
     uint64_t* outCount);

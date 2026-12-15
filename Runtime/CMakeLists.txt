@@ -184,7 +184,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp
         Core/LbInteropAssetOverrides.cpp Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
         Core/LbInteropAdapters.cpp Core/LbInteropPreview.cpp
-        Core/LbInteropParticleSprite.cpp Core/LbInteropRenderViews.cpp
+        Core/LbInteropParticleSprite.cpp Core/LbInteropRenderViews.cpp Core/LbInteropCpuSpriteGpu.cpp
         Core/LbInteropFluid.cpp Core/LbInteropGpuLayout.cpp
         Core/LbInteropHooks.cpp)
     # The exported ribbon and procedural entry points (see LIBERAFX_EXPORTED_C_SOURCES): the same objects as the static library's.

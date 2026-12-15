@@ -48,6 +48,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `LbInteropAdapters.h` | 描画の記述とホストから作るリボンのジオメトリ（`libera_ribbon_adapter_*`）、プロシージャルのリソースと、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`） |
 | `LbInteropPreview.h` | ライブプレビューのプロトコル。フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定（`libera_preview_*`） |
 | `LbInteropParticleSprite.h` | スプライトアニメーションのサンプル。マテリアルのフリップブックのチャンネルも含む（`libera_particle_sprite_animation_*`） |
+| `LbInteropCpuSpriteGpu.h` | CPU スプライトをエンジンの GPU スプライトの経路で描く（#151）。描画の GPU プログラム（`libera_render_description_draw_cpu_sprite_gpu`、パケットと入力のリスト）、アップロード用の CPU パーティクルの詰め込み（`libera_cpu_sprite_gpu_pack`）、Auto バウンズのヘルパー（`libera_cpu_sprite_gpu_position_box`、`_reach`、`_size_reach`） |
 | `LbInteropRenderViews.h` | Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）と、World Field を使う側の行列（`libera_world_field_set_consumer_matrix`） |
 | `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Runtime/CMakeLists.txt` と違っています |
 | `LbInteropFluid.h` | Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |

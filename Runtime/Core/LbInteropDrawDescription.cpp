@@ -1,6 +1,7 @@
 // #139 draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropDrawDescriptionInternal.h"
+#include "liberafx/gpu/LbGpuPayload.h"
 
 #include <algorithm>
 #include <cstring>
@@ -184,8 +185,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_string(LiberaRen
     const auto& text = which == LIBERA_DRAW_STRING_MATERIAL ? draw->material
         : which == LIBERA_DRAW_STRING_TARGET_SLOT ? draw->target.slot
         : which == LIBERA_DRAW_STRING_TEXT ? draw->text
-        : which == LIBERA_DRAW_STRING_MODEL_ASSET && draw->model ? draw->model->assetPath : empty;
-    if (which > LIBERA_DRAW_STRING_MODEL_ASSET) return LIBERA_INVALID_ARGUMENT;
+        : which == LIBERA_DRAW_STRING_MODEL_ASSET && draw->model ? draw->model->assetPath
+        : which == LIBERA_DRAW_STRING_GPU_RENDER_FALLBACK ? draw->gpuRenderFallback
+        : which == LIBERA_DRAW_STRING_BOUNDS_FALLBACK && draw->gpuRenderGraph ? draw->gpuRenderGraph->boundsFallback : empty;
+    if (which > LIBERA_DRAW_STRING_BOUNDS_FALLBACK) return LIBERA_INVALID_ARGUMENT;
     return copyText(text, destination, capacity, outByteCount);
 }
 
@@ -210,7 +213,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_count(
     else if (list == LIBERA_DRAW_LIST_MATERIAL_CUSTOM_SLOTS) count = draw->materialCustomSlots.size();
     else if (list == LIBERA_DRAW_LIST_RIBBON_POINTS) count = draw->ribbon ? draw->ribbon->points.size() : 0;
     else if (list == LIBERA_DRAW_LIST_RIBBON_PROGRAM) count = draw->ribbon ? draw->ribbon->program.size() : 0;
-    else if (list > LIBERA_DRAW_LIST_RIBBON_PROGRAM) return LIBERA_INVALID_ARGUMENT;
+    else if (list == LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET)
+        count = draw->gpuRenderGraph && draw->gpuRenderGraph->program ? draw->gpuRenderGraph->program->packet.size() : 0;
+    else if (list == LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS) count = draw->gpuRenderGraph ? draw->gpuRenderGraph->inputs.size() : 0;
+    else if (list > LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS) return LIBERA_INVALID_ARGUMENT;
     *outCount = static_cast<std::uint32_t>(count);
     return LIBERA_OK;
 }
@@ -315,6 +321,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(LiberaRen
     case LIBERA_DRAW_LIST_RIBBON_PROGRAM:
         if (!draw->ribbon) return copyBytes(nullptr, 0, 1, destination, capacity, outCount);
         return copyBytes(draw->ribbon->program.data(), draw->ribbon->program.size(), 1, destination, capacity, outCount);
+    case LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET:
+        if (!draw->gpuRenderGraph || !draw->gpuRenderGraph->program) return copyBytes(nullptr, 0, 1, destination, capacity, outCount);
+        return copyBytes(draw->gpuRenderGraph->program->packet.data(), draw->gpuRenderGraph->program->packet.size(), 1,
+            destination, capacity, outCount);
+    case LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS:
+    {
+        // LiberaCpuSpriteGpuInput rows (liberafx/LbInteropCpuSpriteGpu.h): source, index, offset, width.
+        auto rows = std::vector<std::uint32_t>{};
+        if (draw->gpuRenderGraph)
+            for (const auto& input : draw->gpuRenderGraph->inputs)
+                rows.insert(rows.end(), {static_cast<std::uint32_t>(input.source), input.index, input.offset, input.width});
+        return copyBytes(rows.data(), rows.size() / 4, 4 * sizeof(std::uint32_t), destination, capacity, outCount);
+    }
     default:
         return LIBERA_INVALID_ARGUMENT;
     }
