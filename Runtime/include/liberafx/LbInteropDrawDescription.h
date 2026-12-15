@@ -91,6 +91,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     /* #219 Sprite with the built-in default material: soft particle distance, camera fade start and length (metres;
        0 distance / length = that fade off). */
     double softDistance, cameraFadeStart, cameraFadeLength;
+    /* #226 Sprite / Model: the sort method (0 exact, 1 cells, 2 buckets) and its resolution (cells per axis 2..8,
+       buckets 16..512; 0 for exact). */
+    uint32_t sortMethod, sortResolution;
 } LiberaDrawInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInput {

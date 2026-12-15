@@ -154,10 +154,21 @@ void particleSort()
     for (auto index = 0; index < 3; ++index) particles[index].id = static_cast<uint64_t>(index);
     float keys[3]{};
     uint32_t order[3]{};
-    require(libera_particle_sort(1, view, outputs, 3, 0, particles, 3, keys, order) == LIBERA_OK &&
+    require(libera_particle_sort(1, 0, 0, view, outputs, 3, 0, particles, 3, keys, nullptr, order) == LIBERA_OK &&
         order[0] == 1 && order[1] == 2 && order[2] == 0);
-    require(libera_particle_sort(0, view, outputs, 3, 0, particles, 3, keys, order) == LIBERA_OK && order[0] == 0);
-    require(libera_particle_sort(5, view, outputs, 3, 0, particles, 3, keys, order) == LIBERA_INVALID_ARGUMENT);
+    require(libera_particle_sort(0, 0, 0, view, outputs, 3, 0, particles, 3, keys, nullptr, order) == LIBERA_OK && order[0] == 0);
+    require(libera_particle_sort(5, 0, 0, view, outputs, 3, 0, particles, 3, keys, nullptr, order) == LIBERA_INVALID_ARGUMENT);
+    // #226 Buckets: the same order (3 keys far apart), with work scratch; Cells on an age mode is refused.
+    const auto words = libera_particle_sort_work_words(1, 2, 16, 3);
+    require(words == 3 + 18 + 32);
+    uint32_t work[64]{};
+    require(libera_particle_sort(1, 2, 16, view, outputs, 3, 0, particles, 3, keys, work, order) == LIBERA_OK &&
+        order[0] == 1 && order[1] == 2 && order[2] == 0);
+    require(libera_particle_sort(3, 1, 4, view, outputs, 3, 0, particles, 3, keys, work, order) == LIBERA_INVALID_ARGUMENT);
+    uint32_t plan[528]{};
+    const double centre[3]{0, 0, 10}, extent[3]{2, 2, 2};
+    require(libera_gpu_particle_sort_plan(1, 1, 2, view, centre, extent, plan) == LIBERA_OK && plan[0] == 1 &&
+        plan[1] == 8 && plan[2] == 2 && plan[16 + 4] == 0 && plan[16 + 0] == 4);
 }
 
 } // namespace

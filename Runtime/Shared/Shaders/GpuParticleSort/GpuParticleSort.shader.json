@@ -13,21 +13,31 @@
     // OutputStride floats per particle, written by the renderer's Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // Size entries of (key bits, slot).
-    { "name": "Keys", "kind": "rwBuffer", "type": "uint2" }
+    { "name": "Keys", "kind": "rwBuffer", "type": "uint2" },
+    // #226 Cells / Buckets (particle-sort-methods.md): the per-frame plan from Core's particleSortPlan (528 words),
+    // each slot's digit, and the counts / offsets / totals / bases of the counting sort.
+    { "name": "Plan", "kind": "buffer", "type": "uint" },
+    { "name": "Digits", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Counts", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
     // x OutputStride, y the position output offset, z the mode (1 view depth, 2 distance, 3 oldest, 4 youngest
     // first), w the table size (a power of two >= Capacity).
     { "name": "Info", "type": "uint4" },
-    // Step: x j, y k.
+    // Step: x j, y k. Cells / Buckets kernels: x the block count (256 slots each).
     { "name": "Pass", "type": "uint4" },
     // The Render View in effect space: xyz camera position, then xyz forward.
     { "name": "Camera", "type": "float4", "arrayLength": 2 }
   ],
   "kernels": [
     { "name": "Keys", "threads": [64, 1, 1] },
-    { "name": "Step", "threads": [64, 1, 1] }
+    { "name": "Step", "threads": [64, 1, 1] },
+    { "name": "Clear", "threads": [64, 1, 1] },
+    { "name": "Digits", "threads": [64, 1, 1] },
+    { "name": "Offsets", "threads": [64, 1, 1] },
+    { "name": "Bases", "threads": [1, 1, 1] },
+    { "name": "Scatter", "threads": [64, 1, 1] }
   ],
   "profiles": {
     "compute": {

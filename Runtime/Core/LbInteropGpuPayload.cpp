@@ -456,6 +456,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     std::copy(item->renderGraph.slots.begin(), item->renderGraph.slots.end(), full.renderSlots);
     full.metaballMaxGridResolution = item->metaball.maxGridResolution;
     full.sortMode = static_cast<std::uint32_t>(item->sortMode);
+    full.sortMethod = static_cast<std::uint32_t>(item->sortMethod);
+    full.sortResolution = item->sortResolution;
     full.metaballIsoLevel = item->metaball.isoLevel;
     full.metaballVoxelSize = item->metaball.voxelSize;
     full.decalMaxAngle = item->decal.maxAngle;

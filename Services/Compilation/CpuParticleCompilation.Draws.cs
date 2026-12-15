@@ -154,6 +154,8 @@ public static partial class CpuParticleCompilation
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
                     SortMode = ParticleSort.Resolve(draw),
+                    SortMethod = ParticleSort.Method(draw),
+                    SortResolution = ParticleSort.Resolution(draw),
                     MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
@@ -200,6 +202,8 @@ public static partial class CpuParticleCompilation
                 Target = RenderTargets.Resolve(draw),
                 Bounds = RendererBounds.Resolve(draw, gpu: false),
                 SortMode = ParticleSort.Resolve(draw),
+                SortMethod = ParticleSort.Method(draw),
+                SortResolution = ParticleSort.Resolution(draw),
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
             };
         })).ToArray();
@@ -218,6 +222,9 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
         /// <summary>#168 the per-particle draw order (particle-sort.md); null = simulation order.</summary>
         [JsonPropertyName("sortMode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMode { get; init; }
+        /// <summary>#226 cells / buckets (particle-sort-methods.md); null = exact.</summary>
+        [JsonPropertyName("sortMethod"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMethod { get; init; }
+        [JsonPropertyName("sortResolution"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public uint? SortResolution { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -382,6 +389,9 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
         /// <summary>#168 the per-particle draw order (particle-sort.md); null = simulation order.</summary>
         [JsonPropertyName("sortMode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMode { get; init; }
+        /// <summary>#226 cells / buckets (particle-sort-methods.md); null = exact.</summary>
+        [JsonPropertyName("sortMethod"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMethod { get; init; }
+        [JsonPropertyName("sortResolution"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public uint? SortResolution { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
     }

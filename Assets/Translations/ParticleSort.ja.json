@@ -4,5 +4,11 @@
   "ParticleSort.Mode.ViewDepth": "カメラからの奥行き（奥から手前）",
   "ParticleSort.Mode.Distance": "カメラからの距離（遠くから近く）",
   "ParticleSort.Mode.OldestFirst": "古い順",
-  "ParticleSort.Mode.YoungestFirst": "新しい順"
+  "ParticleSort.Mode.YoungestFirst": "新しい順",
+  "ParticleSort.Parameter.Method": "並べ替えの方法",
+  "ParticleSort.Method.Exact": "正確（粒ごと）",
+  "ParticleSort.Method.Cells": "セル（セルの中心で。速い）",
+  "ParticleSort.Method.Buckets": "バケット（距離の幅で。いちばん速い）",
+  "ParticleSort.Parameter.Cells": "軸ごとのセル数",
+  "ParticleSort.Parameter.Buckets": "バケット数"
 }

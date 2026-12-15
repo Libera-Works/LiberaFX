@@ -161,6 +161,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.metaballVoxelSize = static_cast<float>(draw->metaball.voxelSize);
     full.metaballMaxGridResolution = draw->metaball.maxGridResolution;
     full.sortMode = static_cast<std::uint32_t>(draw->sortMode);
+    full.sortMethod = static_cast<std::uint32_t>(draw->sortMethod);
+    full.sortResolution = draw->sortResolution;
     full.decalMaxAngle = draw->decal.maxAngle;
     full.softDistance = draw->soft.distance;
     full.cameraFadeStart = draw->soft.fadeStart;

@@ -50,6 +50,11 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>#168 Sprite / Model: the per-particle draw order (particle-sort.md); null = simulation order.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SortMode { get; init; }
+    /// <summary>#226 cells / buckets over the Fixed bounds box (particle-sort-methods.md); null = exact.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SortMethod { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? SortResolution { get; init; }
 }
 /// <summary>
 /// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
@@ -853,7 +858,9 @@ public static class GpuProgramDeliveryService
                         ProceduralModel = proceduralModel,
                         Target = target,
                         Bounds = bounds,
-                        SortMode = ParticleSort.Resolve(renderer)
+                        SortMode = ParticleSort.Resolve(renderer),
+                        SortMethod = ParticleSort.Method(renderer),
+                        SortResolution = ParticleSort.Resolution(renderer)
                     };
                 }
                 if (proceduralMaterial is not null)
@@ -866,7 +873,9 @@ public static class GpuProgramDeliveryService
                     Model = WithMaterialPin(ParticleModelPayload.Create(engineModel, resources, scope, renderer.Id, pin.Incoming), drawMaterials),
                     Target = target,
                     Bounds = bounds,
-                    SortMode = ParticleSort.Resolve(renderer)
+                    SortMode = ParticleSort.Resolve(renderer),
+                    SortMethod = ParticleSort.Method(renderer),
+                    SortResolution = ParticleSort.Resolution(renderer)
                 };
             }
             if (settings.Renderer == GpuSpriteRenderer.Metaball)
@@ -938,7 +947,9 @@ public static class GpuProgramDeliveryService
                 SoftParticles = SpriteSoftParticles.Resolve(renderer.Parameters, material, renderer.Name),
                 Target = target,
                 Bounds = bounds,
-                SortMode = ParticleSort.Resolve(renderer)
+                SortMode = ParticleSort.Resolve(renderer),
+                SortMethod = ParticleSort.Method(renderer),
+                SortResolution = ParticleSort.Resolution(renderer)
             };
         }).ToArray();
         if (rendererBindings.Length != state.Program.Flow.Count(f => f.Kind == FlowKind.RenderSprite) ||

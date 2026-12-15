@@ -387,12 +387,24 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate
     LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles, uint64_t count,
     const double* custom, uint64_t customStride, double* out);
 /* #168 the draw order of count evaluated particles (liberafx/LbParticleSort.h): mode 0 none, 1 view depth, 2 distance,
-   3 oldest first, 4 youngest first. outputs are the libera_render_graph_evaluate results (effect space, stride
-   doubles each, the position at positionOffset); cameraToWorld is the view given to libera_render_graph_set_view.
-   keys is count floats of caller scratch; order receives the particle indices in draw order. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_sort(uint32_t mode, const double cameraToWorld[16],
-    const double* outputs, uint64_t stride, uint64_t positionOffset, const LiberaRenderParticle* particles,
-    uint64_t count, float* keys, uint32_t* order);
+   3 oldest first, 4 youngest first; #226 method 0 exact, 1 cells (resolution = cells per axis 2..8), 2 buckets
+   (resolution 16..512), the approximate methods for view depth and distance only. outputs are the
+   libera_render_graph_evaluate results (effect space, stride doubles each, the position at positionOffset);
+   cameraToWorld is the view given to libera_render_graph_set_view. keys is count floats of caller scratch, work
+   libera_particle_sort_work_words uint32 (NULL when 0); order receives the particle indices in draw order. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_sort(uint32_t mode, uint32_t method,
+    uint32_t resolution, const double cameraToWorld[16], const double* outputs, uint64_t stride,
+    uint64_t positionOffset, const LiberaRenderParticle* particles, uint64_t count, float* keys, uint32_t* work,
+    uint32_t* order);
+/* #226 uint32 words of work scratch libera_particle_sort needs (0 for exact or invalid settings). */
+LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_particle_sort_work_words(uint32_t mode, uint32_t method,
+    uint32_t resolution, uint64_t count);
+/* #226 the per-frame plan of a GPU renderer's Cells / Buckets sort over its Fixed bounds box (effect space centre and
+   half size): 16 header words (method, digits, cellsPerAxis, mode, boxMin xyz, invCell xyz, keyMin, keyScale as
+   float bits, 2 zero) and then 512 cell ranks, 528 uint32 in all (liberafx/LbParticleSort.h GpuParticleSortPlan). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_sort_plan(uint32_t mode, uint32_t method,
+    uint32_t resolution, const double cameraToWorld[16], const double boxCentre[3], const double boxExtent[3],
+    uint32_t plan[528]);
 /* Render Graph inputs of live CPU particles, capacity 1..256: simulation-space
    particles and customStride doubles of custom attribute slots each (custom may
    be NULL when customStride is 0). Root scope uses a zero container and instanceId=0. */

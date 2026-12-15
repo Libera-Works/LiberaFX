@@ -788,6 +788,21 @@
           "slot": 2
         },
         {
+          "name": "Plan",
+          "engineName": "_Plan",
+          "slot": 3
+        },
+        {
+          "name": "Digits",
+          "engineName": "_Digits",
+          "slot": 4
+        },
+        {
+          "name": "Counts",
+          "engineName": "_Counts",
+          "slot": 5
+        },
+        {
           "name": "Capacity",
           "engineName": "pc.Capacity",
           "slot": -1

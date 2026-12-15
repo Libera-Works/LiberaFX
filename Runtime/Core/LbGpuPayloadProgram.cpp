@@ -279,6 +279,16 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
             (out.sortMode != ParticleSortMode::None && (out.kind == RendererKind::Metaball || out.kind == RendererKind::Decal)))
             return reader.fail(where + ".sortMode", "must be none, viewDepth, distance, oldestFirst or youngestFirst (Sprite / Model)");
     }
+    if (item.has("sortMethod"))
+    {
+        const auto method = std::string(item["sortMethod"].string());
+        const auto resolution = item["sortResolution"].number();
+        out.sortResolution = resolution >= 0 && resolution <= 4096 && resolution == static_cast<double>(static_cast<std::uint32_t>(resolution))
+            ? static_cast<std::uint32_t>(resolution) : 0xffffffffu;
+        if (!parseParticleSortMethod(method.c_str(), out.sortMethod) ||
+            !validParticleSortSettings({out.sortMode, out.sortMethod, out.sortResolution}))
+            return reader.fail(where + ".sortMethod", "must be exact, cells (sortResolution 2..8) or buckets (16..512), with sortMode viewDepth or distance (#226)");
+    }
     if (!spriteAnimation(reader, item["spriteAnimation"], where + ".spriteAnimation", out.spriteAnimation) ||
         !renderProgram(reader, item["renderGraph"], where + ".renderGraph", out.kind, false, out.renderGraph) ||
         !reader.target(item["target"], where, out.target) || !bounds(reader, item, where, out.bounds))

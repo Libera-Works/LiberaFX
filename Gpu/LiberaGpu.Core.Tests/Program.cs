@@ -79,6 +79,7 @@ internal static partial class Program
             Run("Constraint settings, lowering and metadata", VerifyConstraintModel);
             Run("Constraint solver twin: rope, cloth, pin, break, recycled slots", VerifyConstraintSolve);
             Run("Particle sort twin: keys, bitonic network, dead slots and ties (#168)", VerifyParticleSort);
+            Run("Particle sort twin: Cells and Buckets digits and the stable counting order (#226)", VerifyParticleBucketSort);
             Run("Particle Goal spring and arrive lowering", VerifyGoals);
             Run("Collide Shape lowering matches the CPU Collide nodes", VerifyCollideShapes);
             Run("Scalability and Quality Tier in GPU programs", VerifyScalability);

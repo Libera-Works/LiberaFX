@@ -820,6 +820,21 @@
           "slot": -1
         },
         {
+          "name": "Plan",
+          "engineName": "LiberaGpuParticleSortPlan",
+          "slot": -1
+        },
+        {
+          "name": "Digits",
+          "engineName": "LiberaGpuParticleSortDigits",
+          "slot": -1
+        },
+        {
+          "name": "Counts",
+          "engineName": "LiberaGpuParticleSortCounts",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "LiberaGpuParticleSortCapacity",
           "slot": -1

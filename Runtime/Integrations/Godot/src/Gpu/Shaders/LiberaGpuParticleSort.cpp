@@ -22,6 +22,9 @@ struct LiberaSortParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -88,6 +91,35 @@ uint LiberaGpuSortBits(float value)
     return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
 }
 
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
 bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
 {
     return a.x < b.x || (a.x == b.x && a.y < b.y);
@@ -142,6 +174,70 @@ void StepMain(uvec3 id)
         _Keys[i]=b;
         _Keys[partner]=a;
     }
+}
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
 }
 void main()
 {
@@ -170,6 +266,9 @@ struct LiberaSortParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -236,6 +335,35 @@ uint LiberaGpuSortBits(float value)
     return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
 }
 
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
 bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
 {
     return a.x < b.x || (a.x == b.x && a.y < b.y);
@@ -291,9 +419,1293 @@ void StepMain(uvec3 id)
         _Keys[partner]=a;
     }
 }
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
+}
 void main()
 {
     StepMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbGpuParticleSortClear =
+R"LFX(
+#version 450
+layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+struct LiberaSortParticle
+{
+    vec4 positionAge;
+    vec4 velocityLifetime;
+    vec4 color;
+    vec4 sizeRotation;
+    uvec4 seedAlive;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+
+// Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
+uint LiberaGpuSortBits(float value)
+{
+    uint bits = asuint(value);
+    return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
+}
+
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
+bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
+{
+    return a.x < b.x || (a.x == b.x && a.y < b.y);
+}
+
+
+void KeysMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    if (i >= info.w) return;
+    uint last = 0xffffffffu;
+    if (i >= pc.Capacity)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    LiberaSortParticle p = _Particles[i];
+    if (p.seedAlive.y == 0u)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    float key = 0.0;
+    if (info.z == 1u || info.z == 2u)
+    {
+        uint row = i * info.x + info.y;
+        vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+        vec3 d = position - pc.Camera[0].xyz;
+        key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    }
+    else if (info.z == 3u) key = -p.positionAge.w;
+    else if (info.z == 4u) key = p.positionAge.w;
+    bool finite = (asuint(key) & 0x7f800000u) != 0x7f800000u;
+    // A finite key never reaches 0xffffffff (that is NaN's pattern), so live slots stay before dead ones.
+    _Keys[i]=uvec2(finite ? LiberaGpuSortBits(key) : 0xff800000u, i);
+}
+
+void StepMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    uvec4 step = pc.Pass;
+    if (i >= info.w) return;
+    uint partner = i ^ step.x;
+    if (partner <= i) return;
+    uvec2 a = _Keys[i];
+    uvec2 b = _Keys[partner];
+    bool ascending = (i & step.y) == 0u;
+    if (ascending == LiberaGpuSortBefore(b, a))
+    {
+        _Keys[i]=b;
+        _Keys[partner]=a;
+    }
+}
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
+}
+void main()
+{
+    ClearMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbGpuParticleSortDigits =
+R"LFX(
+#version 450
+layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+struct LiberaSortParticle
+{
+    vec4 positionAge;
+    vec4 velocityLifetime;
+    vec4 color;
+    vec4 sizeRotation;
+    uvec4 seedAlive;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+
+// Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
+uint LiberaGpuSortBits(float value)
+{
+    uint bits = asuint(value);
+    return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
+}
+
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
+bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
+{
+    return a.x < b.x || (a.x == b.x && a.y < b.y);
+}
+
+
+void KeysMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    if (i >= info.w) return;
+    uint last = 0xffffffffu;
+    if (i >= pc.Capacity)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    LiberaSortParticle p = _Particles[i];
+    if (p.seedAlive.y == 0u)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    float key = 0.0;
+    if (info.z == 1u || info.z == 2u)
+    {
+        uint row = i * info.x + info.y;
+        vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+        vec3 d = position - pc.Camera[0].xyz;
+        key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    }
+    else if (info.z == 3u) key = -p.positionAge.w;
+    else if (info.z == 4u) key = p.positionAge.w;
+    bool finite = (asuint(key) & 0x7f800000u) != 0x7f800000u;
+    // A finite key never reaches 0xffffffff (that is NaN's pattern), so live slots stay before dead ones.
+    _Keys[i]=uvec2(finite ? LiberaGpuSortBits(key) : 0xff800000u, i);
+}
+
+void StepMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    uvec4 step = pc.Pass;
+    if (i >= info.w) return;
+    uint partner = i ^ step.x;
+    if (partner <= i) return;
+    uvec2 a = _Keys[i];
+    uvec2 b = _Keys[partner];
+    bool ascending = (i & step.y) == 0u;
+    if (ascending == LiberaGpuSortBefore(b, a))
+    {
+        _Keys[i]=b;
+        _Keys[partner]=a;
+    }
+}
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
+}
+void main()
+{
+    DigitsMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbGpuParticleSortOffsets =
+R"LFX(
+#version 450
+layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+struct LiberaSortParticle
+{
+    vec4 positionAge;
+    vec4 velocityLifetime;
+    vec4 color;
+    vec4 sizeRotation;
+    uvec4 seedAlive;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+
+// Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
+uint LiberaGpuSortBits(float value)
+{
+    uint bits = asuint(value);
+    return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
+}
+
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
+bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
+{
+    return a.x < b.x || (a.x == b.x && a.y < b.y);
+}
+
+
+void KeysMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    if (i >= info.w) return;
+    uint last = 0xffffffffu;
+    if (i >= pc.Capacity)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    LiberaSortParticle p = _Particles[i];
+    if (p.seedAlive.y == 0u)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    float key = 0.0;
+    if (info.z == 1u || info.z == 2u)
+    {
+        uint row = i * info.x + info.y;
+        vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+        vec3 d = position - pc.Camera[0].xyz;
+        key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    }
+    else if (info.z == 3u) key = -p.positionAge.w;
+    else if (info.z == 4u) key = p.positionAge.w;
+    bool finite = (asuint(key) & 0x7f800000u) != 0x7f800000u;
+    // A finite key never reaches 0xffffffff (that is NaN's pattern), so live slots stay before dead ones.
+    _Keys[i]=uvec2(finite ? LiberaGpuSortBits(key) : 0xff800000u, i);
+}
+
+void StepMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    uvec4 step = pc.Pass;
+    if (i >= info.w) return;
+    uint partner = i ^ step.x;
+    if (partner <= i) return;
+    uvec2 a = _Keys[i];
+    uvec2 b = _Keys[partner];
+    bool ascending = (i & step.y) == 0u;
+    if (ascending == LiberaGpuSortBefore(b, a))
+    {
+        _Keys[i]=b;
+        _Keys[partner]=a;
+    }
+}
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
+}
+void main()
+{
+    OffsetsMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbGpuParticleSortBases =
+R"LFX(
+#version 450
+layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+struct LiberaSortParticle
+{
+    vec4 positionAge;
+    vec4 velocityLifetime;
+    vec4 color;
+    vec4 sizeRotation;
+    uvec4 seedAlive;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+
+// Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
+uint LiberaGpuSortBits(float value)
+{
+    uint bits = asuint(value);
+    return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
+}
+
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
+bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
+{
+    return a.x < b.x || (a.x == b.x && a.y < b.y);
+}
+
+
+void KeysMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    if (i >= info.w) return;
+    uint last = 0xffffffffu;
+    if (i >= pc.Capacity)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    LiberaSortParticle p = _Particles[i];
+    if (p.seedAlive.y == 0u)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    float key = 0.0;
+    if (info.z == 1u || info.z == 2u)
+    {
+        uint row = i * info.x + info.y;
+        vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+        vec3 d = position - pc.Camera[0].xyz;
+        key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    }
+    else if (info.z == 3u) key = -p.positionAge.w;
+    else if (info.z == 4u) key = p.positionAge.w;
+    bool finite = (asuint(key) & 0x7f800000u) != 0x7f800000u;
+    // A finite key never reaches 0xffffffff (that is NaN's pattern), so live slots stay before dead ones.
+    _Keys[i]=uvec2(finite ? LiberaGpuSortBits(key) : 0xff800000u, i);
+}
+
+void StepMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    uvec4 step = pc.Pass;
+    if (i >= info.w) return;
+    uint partner = i ^ step.x;
+    if (partner <= i) return;
+    uvec2 a = _Keys[i];
+    uvec2 b = _Keys[partner];
+    bool ascending = (i & step.y) == 0u;
+    if (ascending == LiberaGpuSortBefore(b, a))
+    {
+        _Keys[i]=b;
+        _Keys[partner]=a;
+    }
+}
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
+}
+void main()
+{
+    BasesMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbGpuParticleSortScatter =
+R"LFX(
+#version 450
+layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+struct LiberaSortParticle
+{
+    vec4 positionAge;
+    vec4 velocityLifetime;
+    vec4 color;
+    vec4 sizeRotation;
+    uvec4 seedAlive;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaSortParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+
+// Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
+uint LiberaGpuSortBits(float value)
+{
+    uint bits = asuint(value);
+    return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
+}
+
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = _Plan[1u];
+    LiberaSortParticle p = _Particles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uvec4 info = pc.Info;
+    uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+    if (_Plan[0u] == 1u)
+    {
+        uint n = _Plan[2u];
+        vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
+        vec3 inverse = vec3(asfloat(_Plan[7u]), asfloat(_Plan[8u]), asfloat(_Plan[9u]));
+        vec3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uvec3 cell = uvec3(clamp(floor(scaled), vec3(0.0, 0.0, 0.0), vec3(last, last, last)));
+        return _Plan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    vec3 d = position - pc.Camera[0].xyz;
+    float key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(_Plan[10u])) * asfloat(_Plan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
+}
+
+bool LiberaGpuSortBefore(uvec2 a, uvec2 b)
+{
+    return a.x < b.x || (a.x == b.x && a.y < b.y);
+}
+
+
+void KeysMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    if (i >= info.w) return;
+    uint last = 0xffffffffu;
+    if (i >= pc.Capacity)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    LiberaSortParticle p = _Particles[i];
+    if (p.seedAlive.y == 0u)
+    {
+        _Keys[i]=uvec2(last, i);
+        return;
+    }
+    float key = 0.0;
+    if (info.z == 1u || info.z == 2u)
+    {
+        uint row = i * info.x + info.y;
+        vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+        vec3 d = position - pc.Camera[0].xyz;
+        key = info.z == 1u ? -dot(d, pc.Camera[1].xyz) : -dot(d, d);
+    }
+    else if (info.z == 3u) key = -p.positionAge.w;
+    else if (info.z == 4u) key = p.positionAge.w;
+    bool finite = (asuint(key) & 0x7f800000u) != 0x7f800000u;
+    // A finite key never reaches 0xffffffff (that is NaN's pattern), so live slots stay before dead ones.
+    _Keys[i]=uvec2(finite ? LiberaGpuSortBits(key) : 0xff800000u, i);
+}
+
+void StepMain(uvec3 id)
+{
+    uint i = id.x;
+    uvec4 info = pc.Info;
+    uvec4 step = pc.Pass;
+    if (i >= info.w) return;
+    uint partner = i ^ step.x;
+    if (partner <= i) return;
+    uvec2 a = _Keys[i];
+    uvec2 b = _Keys[partner];
+    bool ascending = (i & step.y) == 0u;
+    if (ascending == LiberaGpuSortBefore(b, a))
+    {
+        _Keys[i]=b;
+        _Keys[partner]=a;
+    }
+}
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uvec3 id)
+{
+    uint size = (_Plan[1u] + 1u) * (pc.Pass.x + 2u);
+    if (id.x < size) _Counts[id.x]=0u;
+}
+
+void DigitsMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    _Digits[slot]=digit;
+    atomicAdd(_Counts[digit * pc.Pass.x + slot / 256u],1u);
+}
+
+void OffsetsMain(uvec3 id)
+{
+    uint digit = id.x;
+    uint digits = _Plan[1u];
+    if (digit > digits) return;
+    uint blocks = pc.Pass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = _Counts[index];
+        _Counts[index]=sum;
+        sum += count;
+    }
+    _Counts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uvec3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = _Plan[1u];
+    uint totals = (digits + 1u) * pc.Pass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = _Counts[totals + digit];
+        _Counts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uvec3 id)
+{
+    uint slot = id.x;
+    if (slot >= pc.Capacity) return;
+    uint digits = _Plan[1u];
+    uint blocks = pc.Pass.x;
+    uint digit = _Digits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (_Digits[other] == digit) rank += 1u;
+    uint position = _Counts[(digits + 1u) * blocks + digits + 1u + digit] +
+        _Counts[digit * blocks + block] + rank;
+    _Keys[position]=uvec2(digit, slot);
+}
+void main()
+{
+    ScatterMain(gl_GlobalInvocationID);
 }
 )LFX"
 ;

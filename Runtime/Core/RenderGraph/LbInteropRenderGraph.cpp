@@ -95,12 +95,46 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(LiberaRenderGraphH
         static_cast<std::size_t>(count), custom, static_cast<std::size_t>(customStride), out));
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_particle_sort(uint32_t mode, const double cameraToWorld[16], const double* outputs,
-    uint64_t stride, uint64_t positionOffset, const LiberaRenderParticle* particles, uint64_t count, float* keys,
-    uint32_t* order)
+static auto lbSortSettings(uint32_t mode, uint32_t method, uint32_t resolution) -> liberafx::ParticleSortSettings
 {
-    if (count > 1000000u || mode >= liberafx::kLbParticleSortModeCount) return LIBERA_INVALID_ARGUMENT;
-    return toLiberaResult(liberafx::sortParticles(static_cast<liberafx::ParticleSortMode>(mode), cameraToWorld, outputs,
-        static_cast<std::size_t>(stride), static_cast<std::size_t>(positionOffset),
-        reinterpret_cast<const liberafx::RenderParticle*>(particles), static_cast<std::size_t>(count), keys, order));
+    return {static_cast<liberafx::ParticleSortMode>(mode), static_cast<liberafx::ParticleSortMethod>(method), resolution};
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_particle_sort(uint32_t mode, uint32_t method, uint32_t resolution,
+    const double cameraToWorld[16], const double* outputs, uint64_t stride, uint64_t positionOffset,
+    const LiberaRenderParticle* particles, uint64_t count, float* keys, uint32_t* work, uint32_t* order)
+{
+    const auto settings = lbSortSettings(mode, method, resolution);
+    if (count > 1000000u || !liberafx::validParticleSortSettings(settings)) return LIBERA_INVALID_ARGUMENT;
+    return toLiberaResult(liberafx::sortParticles(settings, cameraToWorld, outputs, static_cast<std::size_t>(stride),
+        static_cast<std::size_t>(positionOffset), reinterpret_cast<const liberafx::RenderParticle*>(particles),
+        static_cast<std::size_t>(count), keys, work, order));
+}
+
+uint64_t LIBERA_INTEROP_CALL libera_particle_sort_work_words(uint32_t mode, uint32_t method, uint32_t resolution,
+    uint64_t count)
+{
+    if (count > 1000000u) return 0;
+    return liberafx::particleSortWorkWords(lbSortSettings(mode, method, resolution), static_cast<std::size_t>(count));
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_sort_plan(uint32_t mode, uint32_t method, uint32_t resolution,
+    const double cameraToWorld[16], const double boxCentre[3], const double boxExtent[3], uint32_t plan[528])
+{
+    if (plan == nullptr) return LIBERA_INVALID_ARGUMENT;
+    liberafx::GpuParticleSortPlan out;
+    const auto result = liberafx::particleSortPlan(lbSortSettings(mode, method, resolution), cameraToWorld, boxCentre,
+        boxExtent, out);
+    if (result != liberafx::Result::Ok) return toLiberaResult(result);
+    std::memset(plan, 0, 528 * sizeof(uint32_t));
+    plan[0] = out.method;
+    plan[1] = out.digits;
+    plan[2] = out.cellsPerAxis;
+    plan[3] = out.mode;
+    std::memcpy(plan + 4, out.boxMin, 12);
+    std::memcpy(plan + 7, out.invCell, 12);
+    std::memcpy(plan + 10, &out.keyMin, 4);
+    std::memcpy(plan + 11, &out.keyScale, 4);
+    std::memcpy(plan + 16, out.cellRanks, sizeof out.cellRanks);
+    return LIBERA_OK;
 }

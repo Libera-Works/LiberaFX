@@ -4,4 +4,9 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuParticleSortKeys;
 extern const char* const kLbGpuParticleSortStep;
+extern const char* const kLbGpuParticleSortClear;
+extern const char* const kLbGpuParticleSortDigits;
+extern const char* const kLbGpuParticleSortOffsets;
+extern const char* const kLbGpuParticleSortBases;
+extern const char* const kLbGpuParticleSortScatter;
 }

@@ -737,6 +737,21 @@
           "slot": -1
         },
         {
+          "name": "Plan",
+          "engineName": "_Plan",
+          "slot": -1
+        },
+        {
+          "name": "Digits",
+          "engineName": "_Digits",
+          "slot": -1
+        },
+        {
+          "name": "Counts",
+          "engineName": "_Counts",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "_Capacity",
           "slot": -1

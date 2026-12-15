@@ -160,6 +160,9 @@ struct Draw final {
     bool frameBlend = false;
     // #168 Sprite / Model: the order the particles are drawn in (liberafx/LbParticleSort.h).
     ParticleSortMode sortMode = ParticleSortMode::None;
+    // #226 how: Exact, Cells (n^3 cells of the measured box) or Buckets (B key buckets); resolution n or B.
+    ParticleSortMethod sortMethod = ParticleSortMethod::Exact;
+    std::uint32_t sortResolution = 0;
     // The Render Graph each particle (or ribbon point) is evaluated with; null when the renderer has none.
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::vector<std::uint8_t> renderGraphBytes; // the same program as LFRG bytes (C ABI hosts load it themselves)

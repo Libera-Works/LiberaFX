@@ -42,4 +42,50 @@ internal static partial class Program
             Check(GpuParticleSort.Order(keys, live).SequenceEqual(expected), $"Bitonic order for capacity {capacity}");
         }
     }
+
+    // #226: the Cells / Buckets twin. A hand-made plan (Buckets 4 over keys -12..-8; Cells 2 over the box z 8..12)
+    // gives the expected digits; the counting sort is stable by slot and dead slots go last; the digits of random
+    // particles stay within their bucket's key range.
+    private static void VerifyParticleBucketSort()
+    {
+        uint Bits(float value) => BitConverter.SingleToUInt32Bits(value);
+        var buckets = new uint[GpuParticleBucketSort.PlanWords];
+        buckets[0] = 2; buckets[1] = 4; buckets[3] = 1; buckets[10] = Bits(-12f); buckets[11] = Bits(1f);
+        Vector3 At(float z) => new(0, 0, z);
+        Check(GpuParticleBucketSort.Digit(buckets, 1, true, At(12), Vector3.Zero, Vector3.UnitZ) == 0 &&
+            GpuParticleBucketSort.Digit(buckets, 1, true, At(9.5f), Vector3.Zero, Vector3.UnitZ) == 2 &&
+            GpuParticleBucketSort.Digit(buckets, 1, true, At(30), Vector3.Zero, Vector3.UnitZ) == 0 &&
+            GpuParticleBucketSort.Digit(buckets, 1, true, At(1), Vector3.Zero, Vector3.UnitZ) == 3 &&
+            GpuParticleBucketSort.Digit(buckets, 1, false, At(10), Vector3.Zero, Vector3.UnitZ) == 4 &&
+            GpuParticleBucketSort.Digit(buckets, 1, true, At(float.NaN), Vector3.Zero, Vector3.UnitZ) == 4, "Bucket digits");
+        var cells = new uint[GpuParticleBucketSort.PlanWords];
+        cells[0] = 1; cells[1] = 8; cells[2] = 2; cells[3] = 1;
+        cells[4] = Bits(-2); cells[5] = Bits(-2); cells[6] = Bits(8);
+        cells[7] = cells[8] = cells[9] = Bits(0.5f);
+        for (var cell = 0; cell < 8; ++cell) cells[16 + cell] = (uint)(cell < 4 ? cell + 4 : cell - 4);
+        Check(GpuParticleBucketSort.Digit(cells, 1, true, new Vector3(1, -1, 11), Vector3.Zero, Vector3.UnitZ) == 1 &&
+            GpuParticleBucketSort.Digit(cells, 1, true, new Vector3(-5, -5, 0), Vector3.Zero, Vector3.UnitZ) == 4 &&
+            GpuParticleBucketSort.Digit(cells, 1, true, new Vector3(9, 9, 99), Vector3.Zero, Vector3.UnitZ) == 3, "Cell digits");
+        Check(GpuParticleBucketSort.Order([2, 0, 3, 0, 2, 1], 3).SequenceEqual(new uint[] { 1, 3, 5, 0, 4, 2 }), "Stable counting order");
+        Check(GpuParticleBucketSort.Blocks(256) == 1 && GpuParticleBucketSort.Blocks(257) == 2 &&
+            GpuParticleBucketSort.CountWords(300, 8) == 9 * 4, "Count buffer size");
+        var random = new Random(226);
+        var plan = new uint[GpuParticleBucketSort.PlanWords];
+        plan[0] = 2; plan[1] = 64; plan[3] = 2; plan[10] = Bits(-300f); plan[11] = Bits(64f / 300f);
+        var digits = new uint[5000];
+        var keys = new float[5000];
+        for (var slot = 0; slot < digits.Length; ++slot)
+        {
+            var position = new Vector3(random.Next(-10, 11), random.Next(-10, 11), random.Next(-10, 11));
+            keys[slot] = -Vector3.Dot(position, position);
+            digits[slot] = GpuParticleBucketSort.Digit(plan, 2, true, position, Vector3.Zero, Vector3.UnitZ);
+        }
+        var order = GpuParticleBucketSort.Order(digits, 64);
+        var maxKey = float.NegativeInfinity;
+        foreach (var slot in order)
+        {
+            Check(keys[slot] >= maxKey - 300f / 64f - 1e-3f, "Bucket order within one bucket width");
+            maxKey = Math.Max(maxKey, keys[slot]);
+        }
+    }
 }

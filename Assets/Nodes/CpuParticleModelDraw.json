@@ -38,6 +38,28 @@
         ]
       }
     },
+    {
+      "id": "sortMethod",
+      "name": "Sort method",
+      "type": "string",
+      "defaultValue": "Exact",
+      "displayNameKey": "ParticleSort.Parameter.Method",
+      "enabledWhen": { "parameter": "sortMode", "equals": ["ViewDepth", "Distance"] },
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "Exact", "name": "Exact", "displayNameKey": "ParticleSort.Method.Exact" },
+          { "value": "Cells", "name": "Cells (by cell centre)", "displayNameKey": "ParticleSort.Method.Cells" },
+          { "value": "Buckets", "name": "Buckets (by key range)", "displayNameKey": "ParticleSort.Method.Buckets" }
+        ]
+      }
+    },
+    { "id": "sortCells", "name": "Cells per axis", "type": "int", "defaultValue": 4, "displayNameKey": "ParticleSort.Parameter.Cells",
+      "enabledWhen": { "parameter": "sortMethod", "equals": "Cells" },
+      "editor": { "kind": "slider", "minimum": 2, "maximum": 8, "step": 1 } },
+    { "id": "sortBuckets", "name": "Buckets", "type": "int", "defaultValue": 128, "displayNameKey": "ParticleSort.Parameter.Buckets",
+      "enabledWhen": { "parameter": "sortMethod", "equals": "Buckets" },
+      "editor": { "kind": "slider", "minimum": 16, "maximum": 512, "step": 16 } },
     { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true }
   ],
   "renderGraph": {

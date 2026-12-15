@@ -266,6 +266,18 @@ auto sortMode(Reader& reader, const json::Value& item, const std::string& path, 
     const auto text = std::string(item["sortMode"].string());
     if (!parseParticleSortMode(text.c_str(), draw.sortMode))
         return reader.fail(path, "sortMode must be none, viewDepth, distance, oldestFirst or youngestFirst");
+    // #226 the method (absent = exact) and its resolution (cells per axis or buckets).
+    if (item.has("sortMethod"))
+    {
+        const auto method = std::string(item["sortMethod"].string());
+        if (!parseParticleSortMethod(method.c_str(), draw.sortMethod))
+            return reader.fail(path, "sortMethod must be exact, cells or buckets");
+        const auto resolution = item["sortResolution"].number();
+        draw.sortResolution = resolution >= 0 && resolution <= 4096 && resolution == static_cast<double>(static_cast<std::uint32_t>(resolution))
+            ? static_cast<std::uint32_t>(resolution) : 0xffffffffu;
+    }
+    if (!validParticleSortSettings({draw.sortMode, draw.sortMethod, draw.sortResolution}))
+        return reader.fail(path, "sortMethod cells needs sortResolution 2..8 and buckets 16..512, with sortMode viewDepth or distance");
     return true;
 }
 

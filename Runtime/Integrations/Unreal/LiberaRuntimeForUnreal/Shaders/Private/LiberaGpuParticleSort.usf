@@ -17,16 +17,51 @@ struct LiberaSortParticle
 StructuredBuffer<LiberaSortParticle> LiberaGpuParticleSortParticles;
 StructuredBuffer<float> LiberaGpuParticleSortOutputs;
 RWStructuredBuffer<uint2> LiberaGpuParticleSortKeys;
+StructuredBuffer<uint> LiberaGpuParticleSortPlan;
+RWStructuredBuffer<uint> LiberaGpuParticleSortDigits;
+RWStructuredBuffer<uint> LiberaGpuParticleSortCounts;
 uint LiberaGpuParticleSortCapacity;
 uint4 LiberaGpuParticleSortInfo;
 uint4 LiberaGpuParticleSortPass;
 float4 LiberaGpuParticleSortCamera[2];
+uint LiberaAtomicAdd_LiberaGpuParticleSortCounts(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuParticleSortCounts[index], value, original); return original; }
+uint LiberaAtomicCompareExchange_LiberaGpuParticleSortCounts(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuParticleSortCounts[index], compare, value, original); return original; }
+uint LiberaAtomicOr_LiberaGpuParticleSortCounts(uint index, uint value) { uint original; InterlockedOr(LiberaGpuParticleSortCounts[index], value, original); return original; }
 
 // Float bits that compare as unsigned in the float's order (negative values flipped, positive given the sign bit).
 uint LiberaGpuSortBits(float value)
 {
     uint bits = asuint(value);
     return (bits & 0x80000000u) != 0u ? ~bits : bits | 0x80000000u;
+}
+
+// #226 the digit of one slot for the Cells / Buckets methods (docs/design/particle-sort-methods.md). Plan: words 0-3
+// method, digits, cells per axis, mode; 4-6 box min; 7-9 1 / cell size; 10 key min; 11 key scale (float bits); 16+
+// the rank of each cell. A dead slot or a non-finite position or key gets the last digit (= digits).
+uint LiberaGpuSortDigit(uint slot)
+{
+    uint digits = LiberaGpuParticleSortPlan[1u];
+    LiberaSortParticle p = LiberaGpuParticleSortParticles[slot];
+    if (p.seedAlive.y == 0u) return digits;
+    uint4 info = LiberaGpuParticleSortInfo;
+    uint row = slot * info.x + info.y;
+    float3 position = float3(LiberaGpuParticleSortOutputs[row], LiberaGpuParticleSortOutputs[row + 1u], LiberaGpuParticleSortOutputs[row + 2u]);
+    if (LiberaGpuParticleSortPlan[0u] == 1u)
+    {
+        uint n = LiberaGpuParticleSortPlan[2u];
+        float3 boxMin = float3(asfloat(LiberaGpuParticleSortPlan[4u]), asfloat(LiberaGpuParticleSortPlan[5u]), asfloat(LiberaGpuParticleSortPlan[6u]));
+        float3 inverse = float3(asfloat(LiberaGpuParticleSortPlan[7u]), asfloat(LiberaGpuParticleSortPlan[8u]), asfloat(LiberaGpuParticleSortPlan[9u]));
+        float3 scaled = (position - boxMin) * inverse;
+        if (!(isfinite(scaled.x) && isfinite(scaled.y) && isfinite(scaled.z))) return digits;
+        float last = float(n - 1u);
+        uint3 cell = uint3(clamp(floor(scaled), float3(0.0, 0.0, 0.0), float3(last, last, last)));
+        return LiberaGpuParticleSortPlan[16u + cell.x + n * (cell.y + n * cell.z)];
+    }
+    float3 d = position - LiberaGpuParticleSortCamera[0].xyz;
+    float key = info.z == 1u ? -dot(d, LiberaGpuParticleSortCamera[1].xyz) : -dot(d, d);
+    float bucket = floor((key - asfloat(LiberaGpuParticleSortPlan[10u])) * asfloat(LiberaGpuParticleSortPlan[11u]));
+    if (!isfinite(bucket)) return digits;
+    return uint(clamp(bucket, 0.0, float(digits - 1u)));
 }
 
 bool LiberaGpuSortBefore(uint2 a, uint2 b)
@@ -84,6 +119,70 @@ void StepMain(uint3 id)
         LiberaGpuParticleSortKeys[partner]=a;
     }
 }
+
+// #226 Cells / Buckets: a stable counting sort by digit over blocks of 256 slots, with Pass.x = the block count.
+// Counts holds (digits + 1) x blocks per-block counts (then offsets), digits + 1 totals and digits + 1 bases.
+void ClearMain(uint3 id)
+{
+    uint size = (LiberaGpuParticleSortPlan[1u] + 1u) * (LiberaGpuParticleSortPass.x + 2u);
+    if (id.x < size) LiberaGpuParticleSortCounts[id.x]=0u;
+}
+
+void DigitsMain(uint3 id)
+{
+    uint slot = id.x;
+    if (slot >= LiberaGpuParticleSortCapacity) return;
+    uint digit = LiberaGpuSortDigit(slot);
+    LiberaGpuParticleSortDigits[slot]=digit;
+    LiberaAtomicAdd_LiberaGpuParticleSortCounts(digit * LiberaGpuParticleSortPass.x + slot / 256u,1u);
+}
+
+void OffsetsMain(uint3 id)
+{
+    uint digit = id.x;
+    uint digits = LiberaGpuParticleSortPlan[1u];
+    if (digit > digits) return;
+    uint blocks = LiberaGpuParticleSortPass.x;
+    uint sum = 0u;
+   for (uint block = 0u; block < blocks; ++block)
+    {
+        uint index = digit * blocks + block;
+        uint count = LiberaGpuParticleSortCounts[index];
+        LiberaGpuParticleSortCounts[index]=sum;
+        sum += count;
+    }
+    LiberaGpuParticleSortCounts[(digits + 1u) * blocks + digit]=sum;
+}
+
+void BasesMain(uint3 id)
+{
+    if (id.x != 0u) return;
+    uint digits = LiberaGpuParticleSortPlan[1u];
+    uint totals = (digits + 1u) * LiberaGpuParticleSortPass.x;
+    uint sum = 0u;
+   for (uint digit = 0u; digit <= digits; ++digit)
+    {
+        uint total = LiberaGpuParticleSortCounts[totals + digit];
+        LiberaGpuParticleSortCounts[totals + digits + 1u + digit]=sum;
+        sum += total;
+    }
+}
+
+void ScatterMain(uint3 id)
+{
+    uint slot = id.x;
+    if (slot >= LiberaGpuParticleSortCapacity) return;
+    uint digits = LiberaGpuParticleSortPlan[1u];
+    uint blocks = LiberaGpuParticleSortPass.x;
+    uint digit = LiberaGpuParticleSortDigits[slot];
+    uint block = slot / 256u;
+    uint rank = 0u;
+   for (uint other = block * 256u; other < slot; ++other)
+        if (LiberaGpuParticleSortDigits[other] == digit) rank += 1u;
+    uint position = LiberaGpuParticleSortCounts[(digits + 1u) * blocks + digits + 1u + digit] +
+        LiberaGpuParticleSortCounts[digit * blocks + block] + rank;
+    LiberaGpuParticleSortKeys[position]=uint2(digit, slot);
+}
 [numthreads(64,1,1)]
 void Keys(uint3 id : SV_DispatchThreadID)
 {
@@ -93,4 +192,29 @@ void Keys(uint3 id : SV_DispatchThreadID)
 void Step(uint3 id : SV_DispatchThreadID)
 {
     StepMain(id);
+}
+[numthreads(64,1,1)]
+void Clear(uint3 id : SV_DispatchThreadID)
+{
+    ClearMain(id);
+}
+[numthreads(64,1,1)]
+void Digits(uint3 id : SV_DispatchThreadID)
+{
+    DigitsMain(id);
+}
+[numthreads(64,1,1)]
+void Offsets(uint3 id : SV_DispatchThreadID)
+{
+    OffsetsMain(id);
+}
+[numthreads(1,1,1)]
+void Bases(uint3 id : SV_DispatchThreadID)
+{
+    BasesMain(id);
+}
+[numthreads(64,1,1)]
+void Scatter(uint3 id : SV_DispatchThreadID)
+{
+    ScatterMain(id);
 }

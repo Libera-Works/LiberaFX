@@ -4,5 +4,11 @@
   "ParticleSort.Mode.ViewDepth": "View depth (back to front)",
   "ParticleSort.Mode.Distance": "Distance from camera (far to near)",
   "ParticleSort.Mode.OldestFirst": "Oldest first",
-  "ParticleSort.Mode.YoungestFirst": "Youngest first"
+  "ParticleSort.Mode.YoungestFirst": "Youngest first",
+  "ParticleSort.Parameter.Method": "Sort method",
+  "ParticleSort.Method.Exact": "Exact (every particle)",
+  "ParticleSort.Method.Cells": "Cells (by cell centre, faster)",
+  "ParticleSort.Method.Buckets": "Buckets (by distance range, fastest)",
+  "ParticleSort.Parameter.Cells": "Cells per axis",
+  "ParticleSort.Parameter.Buckets": "Buckets"
 }

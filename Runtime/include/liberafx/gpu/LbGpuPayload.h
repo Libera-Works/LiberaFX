@@ -141,6 +141,9 @@ struct Renderer final {
     bool frameBlend = false;
     // #168 Sprite / Model: the order the GPU draws its particle slots in (liberafx/LbParticleSort.h).
     ParticleSortMode sortMode = ParticleSortMode::None;
+    // #226 how: Exact, or Cells / Buckets over the Fixed bounds box (resolution: cells per axis or buckets).
+    ParticleSortMethod sortMethod = ParticleSortMethod::Exact;
+    std::uint32_t sortResolution = 0;
     std::optional<draw::SpriteAnimation> spriteAnimation; // checked with ParticleSpriteAnimation (GPU precision too)
     RenderProgram renderGraph;
     draw::Metaball metaball;          // Metaball

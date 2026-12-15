@@ -213,6 +213,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     double decalMaxAngle;
     /* #219 Sprite with the built-in default material: soft particle distance, camera fade start and length (metres). */
     double softDistance, cameraFadeStart, cameraFadeLength;
+    /* #226 the sort method (0 exact, 1 cells, 2 buckets over the Fixed bounds box) and its resolution. */
+    uint32_t sortMethod, sortResolution;
 } LiberaGpuRendererInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
