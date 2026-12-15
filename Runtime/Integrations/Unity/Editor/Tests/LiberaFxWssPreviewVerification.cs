@@ -171,9 +171,9 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static byte[] Control(string json) => Frame(4, 0, 0, 0, 0, 0, Encoding.UTF8.GetBytes(json));
+        internal static byte[] Control(string json) => Frame(4, 0, 0, 0, 0, 0, Encoding.UTF8.GetBytes(json));
 
-        private static byte[] Program(ulong sequence, byte[] package)
+        internal static byte[] Program(ulong sequence, byte[] package)
         {
             var metadata = Encoding.UTF8.GetBytes("null");
             var payload = new byte[8 + metadata.Length + package.Length];
@@ -184,7 +184,7 @@ namespace LiberaFx.Unity.Editor
             return Frame(1, sequence, 0, 0, 1, 1, payload);
         }
 
-        private static byte[] Playback(ulong sequence, ulong baseSequence, double time) =>
+        internal static byte[] Playback(ulong sequence, ulong baseSequence, double time) =>
             Frame(2, sequence, baseSequence, time, 1, 1, Array.Empty<byte>());
 
         // The LFXP preview frame header (48 bytes) the editor writes (CompiledPreviewProtocol).

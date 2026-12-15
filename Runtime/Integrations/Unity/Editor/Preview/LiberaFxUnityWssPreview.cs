@@ -12,7 +12,11 @@ namespace LiberaFx.Unity
     {
         private const int MaxCatchupStepsPerFrame = 60;
         private const double MaxCatchupMilliseconds = 8.0;
-        private readonly PreviewRenderUtility viewport = new PreviewRenderUtility();
+        // #239 the preview plays in the Scene view: its GameObjects live in the edited scene under one root, hidden and
+        // never saved (HideAndDontSave), and every Scene view camera draws them like any other object of the scene.
+        private GameObject root;
+        // Place at (#239, as Godot's): the world origin or a GameObject the root follows while it moves.
+        private Transform follow;
         private LiberaFxSpawnableAsset package;
         private LiberaFxUnityBindingAsset bindings;
         private LiberaFxSpawnableComponent effect;
@@ -42,13 +46,53 @@ namespace LiberaFx.Unity
         internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;
 
-        internal LiberaFxUnityWssPreview()
+        internal Transform Root => root ? root.transform : null;
+        internal Transform Follow => follow;
+
+        /// <summary>
+        /// The camera the effect sees as its Game view (the LIBERA FX camera input): the Scene view the user worked in
+        /// last. Several Scene views all draw the effect, each with its own LOD band; only this one feeds the camera
+        /// input. Tests supply their own camera.
+        /// </summary>
+        internal Func<Camera> SceneCamera { get; set; } = DefaultSceneCamera;
+
+        internal static Camera DefaultSceneCamera()
         {
-            var camera = viewport.camera;
-            camera.transform.position = new Vector3(3, 2, -6);
-            camera.transform.LookAt(Vector3.zero);
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(.13f, .13f, .13f);
+            var last = SceneView.lastActiveSceneView;
+            if (last && last.camera) return last.camera;
+            foreach (var view in SceneView.sceneViews)
+                if (view is SceneView sceneView && sceneView.camera) return sceneView.camera;
+            return null;
+        }
+
+        /// <summary>Place at: null = the world origin, else the effect follows this GameObject (#239).</summary>
+        internal void PlaceAt(Transform target)
+        {
+            follow = target;
+            FollowPlacement();
+        }
+
+        /// <summary>
+        /// Every editor update while connected: follow the placement, take the Scene view camera, step toward the
+        /// preview time and repaint the Scene views, so the effect plays without entering Play mode.
+        /// </summary>
+        internal void Tick()
+        {
+            if (!effect) return;
+            FollowPlacement();
+            var camera = SceneCamera?.Invoke();
+            foreach (var instance in Instances()) instance.EffectCameraOverride = camera;
+            StepTowardTarget();
+            SceneView.RepaintAll();
+        }
+
+        private void FollowPlacement()
+        {
+            if (!root) return;
+            var target = follow ? follow : null;
+            root.transform.SetPositionAndRotation(target ? target.position : Vector3.zero, target ? target.rotation : Quaternion.identity);
+            root.transform.localScale = target ? target.lossyScale : Vector3.one;
+            foreach (var instance in Instances()) instance.SynchronizeOwnerTransform();
         }
 
         /// <summary>
@@ -227,18 +271,6 @@ namespace LiberaFx.Unity
             time = effect.ElapsedTime;
         }
 
-        internal void Draw(Rect rect)
-        {
-            if (Event.current.type != EventType.Repaint || !effect)
-            {
-                return;
-            }
-            StepTowardTarget();
-            viewport.BeginPreview(rect, GUIStyle.none);
-            viewport.Render(true);
-            GUI.DrawTexture(rect, viewport.EndPreview(), ScaleMode.StretchToFill, false);
-        }
-
         private void Restart()
         {
             DestroyEffect();
@@ -251,12 +283,17 @@ namespace LiberaFx.Unity
 
         private LiberaFxSpawnableComponent CreateInstance(int index)
         {
+            if (!root)
+            {
+                root = new GameObject("LIBERA FX preview") { hideFlags = HideFlags.HideAndDontSave };
+                FollowPlacement();
+            }
             var owner = new GameObject(index == 0 ? "LIBERA FX WSS preview" : "LIBERA FX WSS preview " + index) { hideFlags = HideFlags.HideAndDontSave };
-            viewport.AddSingleGO(owner);
+            owner.transform.SetParent(root.transform, false);
             owner.SetActive(false);
             Place(owner.transform, instanceMatrices[index]);
             var instance = owner.AddComponent<LiberaFxSpawnableComponent>();
-            instance.EffectCameraOverride = viewport.camera;
+            instance.EffectCameraOverride = SceneCamera?.Invoke();
             instance.PreviewQualityTier = qualityTier;
             if (instance.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
             {
@@ -301,6 +338,8 @@ namespace LiberaFx.Unity
             }
             copies.Clear();
             effect = null;
+            if (root) UnityEngine.Object.DestroyImmediate(root);
+            root = null;
         }
 
         internal void Clear()
@@ -326,7 +365,7 @@ namespace LiberaFx.Unity
             Clear();
             world.Dispose();
             client.Dispose();
-            viewport.Cleanup();
+            follow = null;
         }
         [Serializable] private sealed class SignalRequest { public string nodeId; }
         [Serializable] private sealed class PreviewControl { public string type; public double[] matrices; public SignalRequest[] requests; public int tier = -1; public double distance = -1; }

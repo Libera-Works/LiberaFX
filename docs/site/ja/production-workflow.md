@@ -184,7 +184,7 @@ Unity を開き直し、パッケージ・native 読込エラーを先に解消�
 LIBERA FX を起動して `.lfxproj` を保存します。
 Unity の **Tools → LiberaFx → Preview → Connect to LIBERA FX** を開きます
 （**Tools → LiberaFx → Resources** にも同じウィンドウがあります）。
-描画する場合は **Render desktop preview in Unity** をオン（既定）のままにします。接続中は変更できません。
+描画する場合は **Play the desktop preview in the Scene view** をオン（既定）のままにします。接続中は変更できません。
 描画をオフにした接続はリソースの照会だけを行います。
 
 ウィンドウの **Connect to LIBERA FX** を押します。Windows ではこの PC で動いている LIBERA FX を見つけて接続します。
@@ -193,6 +193,14 @@ LIBERA FX を複数開いているときは **Select LIBERA FX** で選びます
 手動接続（ほかのプラットフォームでも。[対応プラットフォーム](#platform-scope)を参照）は、
 **Advanced: Paste Connection** を開き、LIBERA FX の **表示 → プレビュー接続 → 手動接続用の情報をコピー** を実行してから、
 **Paste Connection**、**Connect** の順に押します。
+
+エフェクトは Scene ビューで、編集中のシーンと一緒に再生されます。Play モードに入る必要はなく、
+Scene ビューのカメラで見ます。そのカメラがエフェクトのカメラ入力です。Scene ビューを複数開いているときは、
+どれもそれぞれの LOD 帯でエフェクトを描き、最後に使った Scene ビューがカメラ入力になります。
+シーンには追加されず、保存もされません（Play モードでないあいだは Game ビューにも映ります）。
+ウィンドウの **Place at** で、ワールドの原点か、**Selected GameObject** を選んだときに選択していた
+GameObject に置きます（GameObject を動かすとついて行きます）。**Frame** で Scene ビューをエフェクトに向けます。
+
 これは Preview 用で、MCP・デバッガーの認証情報とは別です。
 招待情報をアセット・スクリプト・ログ・リポジトリに保存しないでください。
 
@@ -218,9 +226,10 @@ Unity でも **表示 → コンテンツ** から `Assets/`・`Packages/` の�
 ### 4. 制作してプレビュー転送
 
 接続前に描画を有効化した場合、コンパイル済みパッケージと確認済みの対応付けが
-Unity ウィンドウ内の専用プレビューへ送られます。
+Scene ビューのプレビューへ送られます。
 タイムライン変更も反映されますが、後方シークは再生成・再実行で、範囲は0～120秒です。
-ゲーム用シーンそのものではありません。ウィンドウの診断と実際の描画を確認します。
+エディターからの Send、品質ティア、LOD 距離もほかのエンジンと同じように反映されます。
+ゲーム用シーンの一部にはなりません。ウィンドウの診断と Scene ビューの描画を確認します。
 
 保存する Unity ランタイム割り当てが必要なら、リソースID の
 **Unity runtime bindingを配信** を明示的に実行します。

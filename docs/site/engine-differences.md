@@ -34,7 +34,7 @@ checked in all three engines.
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
 | [Decal renderer](decal-renderer.md): Max angle, color tint and material | △ | △ | △ |
 | [Soft particles](procedural-resources.md#soft-particles): Depth Fade reads the camera depth texture | ? | △ | ? |
-| [Live preview](production-workflow.md#platform-scope): one-button connect, preview where you edit | ✓ | △ | ✓ |
+| [Live preview](production-workflow.md#platform-scope): one-button connect, preview where you edit | ✓ | ✓ | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
@@ -54,8 +54,8 @@ checked in all three engines.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation
   ([platform scope](production-workflow.md#platform-scope)). Unreal draws in its
-  LIBERA FX Preview tab and Godot in the editor's 3D viewport, among the edited
-  scene. Unity draws in the LIBERA FX Preview window, not in the Scene view.
+  LIBERA FX Preview tab, Godot in the editor's 3D viewport and Unity in the
+  Scene view, both among the edited scene.
 * **GPU particle Owner Discontinuity and GPU ribbon Render Graphs (all
   engines):** built in every engine but not yet run there. Unreal evaluates a
   GPU ribbon's Render Graph for each view it draws. Unity and Godot evaluate it

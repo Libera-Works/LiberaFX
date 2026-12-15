@@ -649,7 +649,9 @@ namespace LiberaFx.Unity.Editor
         private static void VerifyFramebuffer(GameObject owner, Mesh mesh, Material material, string imagePath)
         {
             var cameraObject = new GameObject("LIBERA FX WSS framebuffer");
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraObject, owner.scene);
+            // #239 the desktop preview's GameObjects are HideAndDontSave and belong to no scene; a component the test
+            // made itself is in a scene (or a preview scene), and the camera joins it.
+            if (owner.scene.IsValid()) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraObject, owner.scene);
             var target = new UnityEngine.RenderTexture(128, 128, 24, RenderTextureFormat.ARGB32);
             var pixels = new Texture2D(128, 128, TextureFormat.RGBA32, false);
             var previous = UnityEngine.RenderTexture.active;

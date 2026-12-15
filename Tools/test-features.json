@@ -3819,7 +3819,8 @@
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPreviewDiscovery.*",
         "Runtime/Integrations/Godot/Tests/liberafx_editor_preview_test.gd",
         "Tests/GodotEditorPreviewTests.cs",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxPreviewDiscoveryVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxPreviewDiscoveryVerification.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxScenePreviewVerification.cs"
       ],
       "dependsOn": ["runtime-host", "spawnable-package", "world-field"],
       "ui": ["--runtime-integration"],
@@ -3840,7 +3841,7 @@
           "Libera.Runtime.EditorTransport.Validation"
         ],
         "godot": ["package_preview_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run", "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--preview-protocol"],

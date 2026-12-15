@@ -288,6 +288,15 @@
       "timeoutSeconds": 300,
       "quit": true
     },
+    "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
+        "LIBERAFX_SCENE_PREVIEW_ARTIFACTS": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#239 the desktop preview plays in the Scene view: hidden unsaved GameObjects in the edited scene, a SceneView-type camera as camera input draws quality-lod.lfxp red/green/blue (built-in, then URP when installed; LIBERAFX_SCENE_PREVIEW_REQUIRE_URP=1 makes a missing URP fail), Place at follows a GameObject and returns to the origin."
+    },
     "LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run": {
       "env": {
         "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality",

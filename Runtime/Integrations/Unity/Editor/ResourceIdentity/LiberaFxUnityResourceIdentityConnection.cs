@@ -120,7 +120,7 @@ namespace LiberaFx.Unity
             EditorGUILayout.LabelField("Connect this Unity Editor to LIBERA FX.", EditorStyles.wordWrappedLabel);
             using (new EditorGUI.DisabledScope(socket != null || connecting))
             {
-                showLivePreview = EditorGUILayout.ToggleLeft("Render desktop preview in Unity", showLivePreview);
+                showLivePreview = EditorGUILayout.ToggleLeft("Play the desktop preview in the Scene view", showLivePreview);
             }
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -163,9 +163,29 @@ namespace LiberaFx.Unity
                     "Copy the connection information in LIBERA FX > Preview Connections. The certificate is accepted only " +
                     "when its exact fingerprint matches. The token is not persisted.", MessageType.None);
             }
-            if (preview != null)
+            if (preview != null) PlacementGUI();
+        }
+
+        // #239 Place at (as Godot's): the world origin, or the GameObject selected when it is chosen, followed as it moves.
+        private void PlacementGUI()
+        {
+            using (new EditorGUILayout.HorizontalScope())
             {
-                preview.Draw(GUILayoutUtility.GetRect(200, 240, GUILayout.ExpandWidth(true)));
+                EditorGUILayout.LabelField(new GUIContent("Place at",
+                    "Where the preview plays in the Scene view. Selected GameObject: the effect follows the GameObject " +
+                    "selected when you choose it."), GUILayout.Width(60));
+                var following = preview?.Follow;
+                var choice = EditorGUILayout.Popup(following ? 1 : 0, new[] { "World origin", "Selected GameObject" });
+                if (preview != null && choice != (following ? 1 : 0))
+                {
+                    var selected = Selection.activeTransform;
+                    if (choice == 1 && !selected) status = "Select a GameObject first, then choose Selected GameObject.";
+                    else preview.PlaceAt(choice == 1 ? selected : null);
+                }
+                if (following) EditorGUILayout.LabelField(following.name, GUILayout.MaxWidth(160));
+                using (new EditorGUI.DisabledScope(preview?.Root == null))
+                    if (GUILayout.Button(new GUIContent("Frame", "Frame the preview in the last active Scene view.")))
+                        SceneView.lastActiveSceneView?.LookAt(preview.Root.position);
             }
         }
 
@@ -462,7 +482,7 @@ namespace LiberaFx.Unity
                         _ = SendResponseAsync(client, "{\"type\":\"resync\"}", stop.Token);
                     if (changed || error != null)
                     {
-                        status = error ?? "Connected · Unity is rendering the desktop preview.";
+                        status = error ?? "Connected · the effect plays in the Scene view.";
                         Repaint();
                     }
                     if (sequence != 0)
@@ -477,6 +497,14 @@ namespace LiberaFx.Unity
                     status = "Unity preview could not apply the package: " + error.Message;
                     Repaint();
                 }
+            }
+            // #239 the effect plays in the Scene view: follow Place at, step toward the preview time and repaint.
+            try { preview?.Tick(); }
+            catch (Exception error)
+            {
+                preview.Clear();
+                status = "Unity preview stopped: " + error.Message;
+                Repaint();
             }
         }
 

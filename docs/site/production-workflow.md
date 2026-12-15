@@ -191,8 +191,8 @@ first. Other OS/CPU targets need matching native binaries. See
 
 Start LIBERA FX and save your `.lfxproj`. In Unity choose
 **Tools → LiberaFx → Preview → Connect to LIBERA FX** (the same window is under
-**Tools → LiberaFx → Resources**). Leave **Render desktop preview in Unity** on
-(the default) if you want rendering; it cannot be changed while connected. A
+**Tools → LiberaFx → Resources**). Leave **Play the desktop preview in the Scene view**
+on (the default) if you want rendering; it cannot be changed while connected. A
 connection with rendering off only serves resources.
 
 Click **Connect to LIBERA FX** in the window. On Windows it finds LIBERA FX
@@ -202,6 +202,16 @@ editor starts. Manual fallback (and other platforms, see
 [platform scope](#platform-scope)): open **Advanced: Paste Connection**, use
 **View → Preview connections → Copy manual connection information** in LIBERA FX,
 click **Paste Connection**, then **Connect**.
+
+The effect plays in the Scene view, among the scene you are editing, without
+entering Play mode, and you look at it with the Scene view camera. That camera is
+the effect's camera input; with several Scene views open, each draws the effect
+with its own LOD band and the one you used last is the camera input. It is not
+added to your scene and is not saved (the Game view shows it too while you are not
+in Play mode). **Place at** in the window puts it at the world origin or on the
+GameObject selected when you choose **Selected GameObject** (it follows the
+GameObject as you move it); **Frame** points the Scene view at it.
+
 These are preview credentials, not MCP or debugger credentials; do not save
 the invitation in assets, scripts, logs or source control.
 
@@ -228,10 +238,11 @@ ordinary lookup keys and assign Unity objects explicitly in step 5.
 ### 4. Author and transfer the preview
 
 With the rendering option enabled at connection time, graph updates send a
-compiled package and verified project bindings to the Unity window's isolated
-preview. Timeline changes advance that preview; backward seeks restart and
-replay, with a 0–120 second range. It is not your gameplay scene.
-Inspect the window's diagnostics and the rendered result.
+compiled package and verified project bindings to the Scene view preview.
+Timeline changes advance that preview; backward seeks restart and replay, with a
+0–120 second range. Editor Send, the quality tier and the LOD distance apply to
+it as in the other engines. It is not part of your gameplay scene.
+Inspect the window's diagnostics and the result in the Scene view.
 
 Use **Deliver Unity runtime bindings** in Resource identity when you explicitly
 want to write/update `Assets\LiberaFx\LiberaFxBindings.asset`.
