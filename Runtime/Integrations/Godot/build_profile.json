@@ -48,6 +48,7 @@
     "RenderingDevice",
     "RenderingServer",
     "Resource",
+    "ResourceFormatLoader",
     "ResourceLoader",
     "RigidBody3D",
     "SceneTree",
