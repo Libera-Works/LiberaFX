@@ -14,7 +14,7 @@
 
 namespace liberafx {
 
-namespace vfx_runtime_detail { struct ProgramAccess; }
+namespace vfx_runtime_detail { struct ProgramAccess; struct InstanceAccess; }
 
 enum class ValueType : std::uint8_t {
     None = 0,
@@ -426,6 +426,8 @@ public:
     std::size_t capacityGrowthCount() const noexcept { return 0; }
 
 private:
+    // Batched evaluation (#151: the Render Graph batch) gives custom calls the context an update would.
+    friend struct vfx_runtime_detail::InstanceAccess;
     enum class Phase : std::uint8_t { Idle, Running, Complete };
     static void run(void* context) noexcept;
     Result evaluate(bool pureRefresh = false, const bool* dirty = nullptr) noexcept;

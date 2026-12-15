@@ -225,6 +225,8 @@ if(LIBERAFX_BUILD_BENCHMARKS)
     add_executable(liberafx_particle_phase_benchmarks benchmarks/ParticlePhaseBenchmarks.cpp)
     target_link_libraries(liberafx_particle_phase_benchmarks PRIVATE liberafx_runtime)
     target_include_directories(liberafx_particle_phase_benchmarks PRIVATE Core)
+    add_executable(liberafx_render_graph_benchmarks benchmarks/RenderGraphBenchmarks.cpp)
+    target_link_libraries(liberafx_render_graph_benchmarks PRIVATE liberafx_runtime)
     add_executable(liberafx_math_backend_benchmarks benchmarks/MathBackendBenchmarks.cpp)
     target_link_libraries(liberafx_math_backend_benchmarks PRIVATE liberafx_runtime)
     target_compile_definitions(liberafx_math_backend_benchmarks PRIVATE

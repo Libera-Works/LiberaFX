@@ -8,35 +8,13 @@
 #include "LbCpuParticlesInternal.h"
 #include "../LbVfxRuntimeValueInternal.h"
 #include "liberafx/LbVmReference.h"
+#include "LbCpuParticleBatchKernels.h"
 
 namespace liberafx::cpu_particle_batch_kernels_detail {
 using namespace vfx_runtime_detail;
 using cpu_particle_detail::ParticleBatchPlan;
 using cpu_particle_detail::BatchStep;
 using vm::LbVmOp;
-constexpr auto kLbLanes = cpu_particle_detail::kLbBatchLanes;
-
-inline auto finiteWords(const float* first, unsigned words, std::size_t size) noexcept -> bool
-{
-    auto bad = 0u;
-    for (auto word = 0u; word < words; ++word)
-    {
-        const auto* column = first + std::size_t{word} * kLbLanes;
-        for (auto p = std::size_t{}; p < size; ++p)
-        {
-            auto bits = std::uint32_t{};
-            std::memcpy(&bits, column + p, sizeof(bits));
-            bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
-        }
-    }
-    return bad == 0;
-}
-
-inline void copyWords(float* out, const float* in, unsigned words, std::size_t size) noexcept
-{
-    for (auto word = 0u; word < words; ++word)
-        std::memcpy(out + std::size_t{word} * kLbLanes, in + std::size_t{word} * kLbLanes, size * sizeof(float));
-}
 
 enum class Arith { Add, Subtract, Multiply, Divide };
 

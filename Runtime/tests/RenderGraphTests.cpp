@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -428,6 +429,71 @@ void verifyRejects(const std::filesystem::path& folder)
     constexpr double nan[16]{NAN};
     require(evaluator->setView(nan, perspective) == Result::NonFinite, "Non-finite view rejected.");
 }
+// #151 fix 2a: blocks of 32 particles give the bits one particle at a time gives, for every fixture graph, and a
+// non-finite input fails with the same status after writing the same outputs.
+void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
+{
+    auto particles = std::vector<RenderParticle>(77);
+    for (auto index = 0u; index < particles.size(); ++index) {
+        auto& value = particles[index];
+        const auto t = static_cast<double>(index);
+        value.position[0] = std::sin(t) * 3; value.position[1] = std::cos(t * 0.7) * 2; value.position[2] = t * 0.1;
+        value.velocity[0] = std::cos(t) * 4; value.velocity[1] = (index % 3 == 0) ? 0 : 1.5; value.velocity[2] = -t * 0.05;
+        for (auto lane = 0u; lane < 4; ++lane) value.color[lane] = 0.1 + 0.2 * lane + 0.01 * t;
+        value.size[0] = 0.5 + 0.01 * t; value.size[1] = 0.25 + 0.02 * t;
+        value.age = 0.03 * t; value.life = (index % 5 == 0) ? 0 : 2 + 0.1 * t; value.id = 1000 + index * 7919ull;
+        value.rotation = t * 0.3;
+        value.orientation[0] = std::sin(t); value.orientation[3] = (index % 4 == 0) ? 0 : std::cos(t);
+        value.tangent[0] = (index % 6 == 0) ? 0 : 1; value.tangent[2] = std::sin(t * 1.3);
+    }
+    auto checked = 0, batched = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        if (entry.path().extension() != ".lfrg") continue;
+        const auto bytes = read(entry.path());
+        auto program = std::shared_ptr<const RenderGraphProgram>{};
+        if (RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok || !program) continue;
+        std::unique_ptr<RenderGraphEvaluator> blocks, single;
+        if (RenderGraphEvaluator::create(program, blocks) != Result::Ok || RenderGraphEvaluator::create(program, single) != Result::Ok)
+            continue;
+        single->setBatching(false);
+        const auto name = entry.path().filename().string();
+        require(single->batchFallback() == RenderGraphBatchFallback::Disabled, name + ": setBatching(false) is reported.");
+        for (auto* evaluator : {blocks.get(), single.get()})
+            require(evaluator->setView(view, perspective) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok,
+                name + ": context failed.");
+        const auto slots = std::max<std::size_t>(program->customSlotCount(), 1);
+        auto custom = std::vector<double>(slots * particles.size());
+        for (auto index = 0u; index < custom.size(); ++index) custom[index] = 0.25 * static_cast<double>(index % 13);
+        const auto run = [&](RenderGraphEvaluator& evaluator, const std::vector<RenderParticle>& input, Result& status) {
+            auto out = std::vector<double>(program->stride() * input.size(), -12345.0);
+            status = evaluator.evaluate(input.data(), input.size(), custom.data(), slots, out.data());
+            return out;
+        };
+        auto blockStatus = Result::Ok, singleStatus = Result::Ok;
+        auto blockOut = run(*blocks, particles, blockStatus);
+        auto singleOut = run(*single, particles, singleStatus);
+        require(blockStatus == singleStatus, name + ": blocks and one at a time give different results.");
+        require(std::memcmp(blockOut.data(), singleOut.data(), blockOut.size() * sizeof(double)) == 0,
+            name + ": blocks are not bit-identical to one particle at a time.");
+        // A NaN position in the second block: same first error, same outputs written before it.
+        auto broken = particles;
+        broken[40].position[1] = NAN;
+        blockOut = run(*blocks, broken, blockStatus);
+        singleOut = run(*single, broken, singleStatus);
+        require(blockStatus == singleStatus, name + ": a non-finite input fails differently in blocks.");
+        require(std::memcmp(blockOut.data(), singleOut.data(), blockOut.size() * sizeof(double)) == 0,
+            name + ": a failing block leaves different outputs.");
+        const auto reason = blocks->batchFallback();
+        std::cout << "  " << name << ": " << renderGraphBatchFallbackName(reason) << '\n';
+        ++checked;
+        batched += reason == RenderGraphBatchFallback::None ? 1 : 0;
+    }
+    require(checked > 0, "No Render Graph fixture was compared.");
+    std::unique_ptr<RenderGraphEvaluator> billboard;
+    require(RenderGraphEvaluator::create(load(read(folder / "SpriteBillboard.lfrg")), billboard) == Result::Ok &&
+        billboard->batchFallback() == RenderGraphBatchFallback::None, "The billboard sprite graph runs in blocks.");
+    std::cout << "Render Graph blocks: " << batched << " of " << checked << " fixture graphs batched, all bit-identical.\n";
+}
 }
 
 auto main(int argc, char** argv) -> int
@@ -449,6 +515,7 @@ auto main(int argc, char** argv) -> int
         verifyScalability(folder);
         verifyProjection(folder);
         verifyRejects(folder);
+        verifyBatchMatchesInterpreter(folder);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

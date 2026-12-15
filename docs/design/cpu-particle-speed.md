@@ -193,12 +193,48 @@ The main cost is engine-independent: `RenderGraphEvaluator::evaluate` runs the w
 (~480 ns per particle), and Godot and Unity call the same evaluator. Plan: batched Render Graph evaluation in Core
 (fix 2a), then Unreal CPU sprites fed through the GPU sprite path (fix 2b).
 
+### Fix 2a: Render Graph evaluation in blocks of 32
+
+`RenderGraphEvaluator` decodes its graph once (`Core/RenderGraph/LbRenderGraphBatch.cpp`) into the CPU particle batch
+plan's column steps (#144 stage 4: the same `ColumnMap` decode and the same table kernels, now shared through
+`LbCpuParticleBatchDecode.h` and `LbCpuParticleBatchKernels.h`). Per call, every constant column is refilled from
+the instance's defaults (the view, draw and projection rows); per block, the Particle and Particle Custom input
+words are filled from the same double values the one-particle path passes to `setParameter`, rounded to float the
+same way. Custom calls get the context an update would give them (`InstanceAccess::invocationContext`). Outputs are
+read from the columns as `Instance::value` reads the words.
+
+The result is bit-identical. A block whose inputs `setParameter` would refuse (non-finite), or whose steps fail,
+runs again one particle at a time, which reports the same first error and leaves the same outputs written.
+`RenderGraphTests` compares both paths bit for bit on every fixture graph over 77 particles (three blocks, the last
+partial) and with a NaN in the second block.
+
+A graph runs one particle at a time when `batchFallback()` is not `None`: `StatefulGraph` (Enum Select, logical
+nodes, branch guards), `NodeKind` (Phase Time, Current Phase, Branch Time, Signal), `Operation` (no block kernel),
+`CustomNode` (state or set-up), `InputNode` (Int32 or Channel input parameter), `Columns`, `Output`,
+`InstanceState` (debug hooks, curve overrides, pending time context), `OutOfMemory`, or `Disabled`
+(`setBatching(false)`). Of the 10 compiler fixture graphs, 9 run in blocks; RibbonNormal is `CustomNode`.
+
+`liberafx_render_graph_benchmarks` (CMake Release, 16384 particles, fountain sprite graph, best of 60):
+
+| Path | ns per particle | ms per 16k |
+| --- | --- | --- |
+| One particle at a time (before) | 379 | 6.2 |
+| Blocks of 32 (fix 2a) | 54–56 | 0.88–0.92 |
+
+Engines, template fountain (~15.8k live), ms per frame:
+
+| Engine | Before | After fix 2a |
+| --- | --- | --- |
+| Unreal, whole system with view (DrawTiming) | 15.9–16.3 (view adds 12.6–13.4) | 6.9–8.3 (view adds 5.9–6.9) |
+| Godot 4.8 Forward+, effect over empty, with view | 8.5–11.0 (batch/1 build) | 3.3–3.4 |
+
 ### Rerun
 
 ```powershell
 cmake -S Runtime -B <dir> -DLIBERAFX_BUILD_BENCHMARKS=ON -DLIBERAFX_PHASE_TIMERS=ON
 cmake --build <dir> --config Release --target liberafx_particle_phase_benchmarks
 <dir>/Release/liberafx_particle_phase_benchmarks <fixtures>/engine-fountain-template.lfxp 600 600
+<dir>/Release/liberafx_render_graph_benchmarks <fixtures>/engine-fountain-template.lfxp 16384 60
 ```
 
 In Unreal, add `PublicDefinitions.Add("LIBERAFX_PHASE_TIMERS=1")` to `LiberaRuntimeCore.Build.cs` locally and read

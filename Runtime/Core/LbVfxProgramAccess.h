@@ -63,4 +63,35 @@ struct ProgramAccess final {
         return out;
     }
 };
+
+// What an update of an Instance would give its nodes, for batched evaluation of the same program over many lanes
+// (#151: RenderGraph/LbRenderGraphBatch.cpp).
+struct InstanceAccess final {
+    // The instance's constant words (its defaults: parameters the host set, else the program's constants).
+    static auto constants(const Instance& instance) noexcept -> const float* { return instance.constantBase(); }
+    // True when nothing would make an update differ from running the plain program: no debug hooks, no curve
+    // overrides, and no pending time context (an update consumes it, so only its first lane would see it).
+    static auto plain(const Instance& instance) noexcept -> bool
+    {
+        return instance.debugging_.beforeNode == nullptr &&
+               instance.curveOverrideCount_ == 0 && !instance.pendingTimeContext_;
+    }
+    // The context fields Instance::callCustom sets, as updateAsync(time) would leave them.
+    static void invocationContext(const Instance& instance, double time, CustomNodeInvocation& out) noexcept
+    {
+        out.time = time;
+        out.effectTime = instance.pendingEffectTime_;
+        out.frameDelta = instance.pendingFrameDelta_;
+        out.hasTimeContext = instance.pendingTimeContext_;
+        out.realEffectTime = instance.pendingRealEffectTime_;
+        out.realInstanceAge = instance.pendingRealInstanceAge_;
+        out.realFrameDelta = instance.pendingRealFrameDelta_;
+        out.quality = &instance.quality_;
+        out.instanceSeed = instance.hasInstanceSeed_ ? &instance.instanceSeed_ : nullptr;
+        out.pointSetCounts = instance.pointSetCounts_;
+        out.pointSetCountSize = instance.pointSetCountSize_;
+        out.pointSetEventTotals = instance.pointSetEventTotals_;
+        out.pointSetEventTotalSize = instance.pointSetEventTotalSize_;
+    }
+};
 } // namespace liberafx::vfx_runtime_detail

@@ -95,6 +95,24 @@ private:
 
 // Single-thread evaluator owning one VM instance. Create one per thread that
 // evaluates (for example the render thread proxy). Not reentrant.
+// #151: why an evaluator runs its Render Graph one particle at a time instead of in blocks of 32 (None = blocks).
+// Both give the same bits; blocks are several times faster. docs/design/cpu-particle-speed.md, "Fix 2a".
+enum class RenderGraphBatchFallback : std::uint8_t {
+    None = 0,
+    Disabled,       // setBatching(false)
+    StatefulGraph,  // Enum Select, logical nodes or branch guards keep per-instance state
+    NodeKind,       // a node kind that keeps per-instance state (Phase Time, Current Phase, Branch Time, Signal)
+    Operation,      // a VM operation without a block kernel
+    CustomNode,     // a custom node with state or set-up, or without a descriptor
+    InputNode,      // an input whose parameter is not a plain float (Int32, Channel) or sits on a custom node
+    Columns,        // the graph needs more columns than a block holds, or reads words no node defined
+    Output,         // an output whose words are not one value
+    InstanceState,  // debug hooks, curve overrides or a pending time context on the evaluator's instance
+    OutOfMemory,
+};
+// The enumerator's name ("None", "StatefulGraph", ...); "Unknown" past the last.
+LIBERA_RUNTIME_CORE_API const char* renderGraphBatchFallbackName(RenderGraphBatchFallback reason) noexcept;
+
 class LIBERA_RUNTIME_CORE_API RenderGraphEvaluator final {
 public:
     static Result create(std::shared_ptr<const RenderGraphProgram> program,
@@ -116,6 +134,11 @@ public:
     // out receives count * program().stride() doubles in effect space.
     Result evaluate(const RenderParticle* particles, std::size_t count,
                     const double* custom, std::size_t customStride, double* out) noexcept;
+    // #151: evaluate runs blocks of 32 particles when the graph allows it, with the same bits as one at a time.
+    // batchFallback says why it does not (InstanceState is decided per evaluate call). setBatching(false) forces
+    // one particle at a time (tests and benchmarks compare the two).
+    RenderGraphBatchFallback batchFallback() const noexcept;
+    void setBatching(bool enabled) noexcept;
 
     struct Impl;
 
