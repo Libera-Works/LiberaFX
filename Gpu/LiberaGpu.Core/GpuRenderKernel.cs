@@ -99,8 +99,9 @@ public static class GpuRenderKernel
             Node(GpuOp.Mul, GpuType.Float3, [cameraUp, sin])]);
         var up = Node(GpuOp.Sub, GpuType.Float3, [Node(GpuOp.Mul, GpuType.Float3, [cameraUp, cos]),
             Node(GpuOp.Mul, GpuType.Float3, [cameraRight, sin])]);
+        // #240: Size is the full width and height in metres, as on CPU particles.
         var size = Node(GpuOp.Mul, GpuType.Float2, [Node(GpuOp.ReadAttribute, GpuType.Float2, attribute: "Size"),
-            Node(GpuOp.Mul, GpuType.Float, [Node(GpuOp.ReadUniform, GpuType.Float, uniform: "sizeScale"), Node(GpuOp.Constant, GpuType.Float, value: [2])])]);
+            Node(GpuOp.ReadUniform, GpuType.Float, uniform: "sizeScale")]);
         var color = Node(GpuOp.ReadAttribute, GpuType.Float4, attribute: "Color");
         return new KernelGraph
         {

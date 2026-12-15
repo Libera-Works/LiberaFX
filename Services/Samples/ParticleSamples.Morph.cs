@@ -114,7 +114,7 @@ public static partial class ParticleSamples
             @Target = emitterPosition + pointSetRead("Position", target);
             @Velocity = float3(0, 0, 0);
             @Lifetime = 6 * saturate(from - particleId);
-            @Size = float2(0.07, 0.07);
+            @Size = float2(0.14, 0.14);
             @Color = float4(0.3, 0.6, 1, 1);
             """, "spawn", KernelStage.Spawn, options: options);
         var update = GpuDsl.Compile($$"""

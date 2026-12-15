@@ -32,7 +32,7 @@ public static partial class ParticleSamples
                 ("offset", "vector3", new double[] { 0, 2, 0 }));
             root.Wire(camera, anchor, "camera", "matrix");
             var (snow, burst) = WeatherGpuParticle(root, "Snow", capacity: 4096, rate: 150, initialBurst: 1200,
-                boxHalf: [15, 6, 15], velocity: [0.2, -0.8, 0], life: (6, 12), halfSize: 0.03, color: [1, 1, 1, 0.9],
+                boxHalf: [15, 6, 15], velocity: [0.2, -0.8, 0], life: (6, 12), size: 0.06, color: [1, 1, 1, 0.9],
                 update: """
                     @Position += @Velocity * dt;
                     // A far jump (the discontinuity input is the far-jump gate) kills every particle older than this step.
@@ -67,7 +67,7 @@ public static partial class ParticleSamples
                 ("offset", "vector3", new double[] { 0, 0.5, 6 }));
             root.Wire(camera, anchor, "camera", "matrix");
             var (dust, _) = WeatherGpuParticle(root, "Dust", capacity: 2048, rate: 120, initialBurst: 300,
-                boxHalf: [6, 1.5, 6], velocity: [1.5, 0.15, 0], life: (3, 5), halfSize: 0.02, color: [0.9, 0.8, 0.6, 0.7],
+                boxHalf: [6, 1.5, 6], velocity: [1.5, 0.15, 0], life: (3, 5), size: 0.04, color: [0.9, 0.8, 0.6, 0.7],
                 update: """
                     @Position += @Velocity * dt;
                     // On a jump, particles older than this step move with the anchor's change (the Delta Matrix input).
@@ -105,7 +105,7 @@ public static partial class ParticleSamples
     // A GPU Particle spawning uniformly in the emitter's box with a constant velocity and a random life, an Emission
     // stage (rate + initial burst, plus an external Burst when burst is set) and the default sprite renderer.
     private static (Guid Node, string? Burst) WeatherGpuParticle(Builder root, string name, uint capacity, double rate,
-        double initialBurst, double[] boxHalf, double[] velocity, (double Min, double Max) life, double halfSize, double[] color,
+        double initialBurst, double[] boxHalf, double[] velocity, (double Min, double Max) life, double size, double[] color,
         string update, double? burst)
     {
         var program = GpuSamples.CreateEmitter(capacity);
@@ -113,7 +113,7 @@ public static partial class ParticleSamples
             @Position = float3(0, 0, 0);
             @Velocity = float3({{velocity[0]}}, {{velocity[1]}}, {{velocity[2]}});
             @Lifetime = {{life.Min}} + random(@Seed + 7u) * {{life.Max - life.Min}};
-            @Size = float2({{halfSize}}, {{halfSize}});
+            @Size = float2({{size}}, {{size}});
             @Color = float4({{color[0]}}, {{color[1]}}, {{color[2]}}, 0);
             """, "spawn", KernelStage.Spawn);
         var updateKernel = GpuDsl.Compile(update, "update", KernelStage.Update);

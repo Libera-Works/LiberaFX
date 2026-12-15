@@ -57,7 +57,7 @@ public static partial class ParticleSamples
             @Position = emitterPosition + {{center}} + normalize(float3(random(@Seed + 1u) - 0.5, random(@Seed + 2u) - 0.5, random(@Seed + 3u) - 0.5)) * (1.5 * random(@Seed + 4u));
             @Velocity = float3(0, 0, 0);
             @Lifetime = 1000;
-            @Size = float2(0.05, 0.05);
+            @Size = float2(0.1, 0.1);
             @Color = float4(0.55, 0.85, 1, 1);
             """, "spawn", KernelStage.Spawn, options: options);
         // Home first reads the Spring, then moves on the drift; the particle adds the same drift at its own position.

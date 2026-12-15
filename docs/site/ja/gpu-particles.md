@@ -192,7 +192,7 @@ Float 属性は CPU と同じく使えます。`RestScale` はリンクの自然
 
 | ステージ | 編集する内容 |
 | --- | --- |
-| **Spawn** | Position・Velocity・Lifetime・Size・Color などの初期値。 |
+| **Spawn** | Position・Velocity・Lifetime・Size・Color などの初期値。Size は幅と高さそのもの（メートル）で、CPU パーティクルと同じです。Size (1, 1) のスプライトは、どちらでも 1 × 1 m です。 |
 | **Update** | 生きている間の動き。現在の値から次の値を計算して書き戻します。毎秒の変化量には `deltaTime` を掛けます。 |
 | **描画** | 見た目：Sprite、Model、Metaball の面、◆ トポロジーに沿った Ribbon。どれも自分の Material ピンのマテリアルで描きます。Sprite と Model はそれぞれ Render Graph でカメラに対する置き方を決めます。変わるのは描画だけで、パーティクルの値は変わりません。 |
 

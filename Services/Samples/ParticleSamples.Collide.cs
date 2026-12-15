@@ -158,7 +158,7 @@ public static partial class ParticleSamples
             @Position = float3(random(@Seed + 1u) * 4 - 2, 3, random(@Seed + 2u) * 4 - 2);
             @Velocity = float3(0, -2, 0);
             @Lifetime = 3;
-            @Size = float2(0.02, 0.06);
+            @Size = float2(0.04, 0.12);
             @Color = float4(0.6, 0.75, 1, 0.8);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile(FormattableString.Invariant($$"""
@@ -195,7 +195,7 @@ public static partial class ParticleSamples
             let r = float3(random(@Seed + 1u), random(@Seed + 2u), random(@Seed + 3u)) * 2 - float3(1, 1, 1);
             @Velocity = r * 3.5 + float3(0, 3, 0);
             @Lifetime = 3;
-            @Size = float2(0.04, 0.04);
+            @Size = float2(0.08, 0.08);
             @Color = float4(1, 0.55, 0.2, 1);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile($$"""

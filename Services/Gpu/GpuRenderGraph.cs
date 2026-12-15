@@ -198,9 +198,9 @@ public static class GpuRenderGraph
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.GpuRenderer.v1:{owner:D}:{flowId}")).AsSpan(0, 16), true);
 
     /// <summary>
-    /// Compiles a GPU renderer's Render Graph. GPU particle Size is a half extent, so Render
-    /// Particle Size is doubled to the full sprite size (times the renderer's size scale, a
-    /// uniform) to keep the Sprite contract identical to CPU renderers.
+    /// Compiles a GPU renderer's Render Graph. GPU particle Size is the full width and height in
+    /// metres, as on CPU particles (#240); Render Particle Size is it times the renderer's size
+    /// scale (a uniform), so the Sprite contract is identical to CPU renderers.
     /// </summary>
     public static GpuRenderProgram Compile(GraphNodeSnapshot renderer, GpuEditorState state) => Compile(renderer, state, requireUsable: true);
 
@@ -382,7 +382,7 @@ public static class GpuRenderGraph
                 "velocity" => Draw(Attribute("Velocity", GpuType.Float3), 0),
                 "color" => Attribute("Color", GpuType.Float4),
                 "size" => Emit(GpuOp.Mul, GpuType.Float2, [Attribute("Size", GpuType.Float2),
-                    Emit(GpuOp.Mul, GpuType.Float, [Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "sizeScale"), Scalar(2)])]),
+                    Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "sizeScale")]),
                 "age" => Attribute("Age", GpuType.Float),
                 "life" => Attribute("Lifetime", GpuType.Float),
                 "normalizedAge" => Emit(GpuOp.Div, GpuType.Float, [Attribute("Age", GpuType.Float), Attribute("Lifetime", GpuType.Float)]),

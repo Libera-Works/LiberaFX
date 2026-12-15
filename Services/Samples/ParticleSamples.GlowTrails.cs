@@ -61,7 +61,7 @@ public static partial class ParticleSamples
             @Position = float3(cos(a) * r, 1 + 0.6 * sin(a * 2 + k), sin(a) * r);
             @Velocity = float3(random(@Seed + 5u) - 0.5, random(@Seed + 6u) - 0.2, random(@Seed + 7u) - 0.5) * 1.5;
             @Lifetime = 0.35 + random(@Seed + 8u) * 0.35;
-            @Size = float2(0.025, 0.025);
+            @Size = float2(0.03, 0.03);
             @Color = float4(2.5, 1.6, 0.6, 1);
             """, """
             @Velocity += float3(0, -2, 0) * dt;

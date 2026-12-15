@@ -201,7 +201,7 @@ The cards show the order the stages run in, not a live trace.
 
 | Stage | What to edit |
 | --- | --- |
-| **Spawn** | Initial values, such as Position, Velocity, Lifetime, Size and Color. |
+| **Spawn** | Initial values, such as Position, Velocity, Lifetime, Size and Color. Size is the full width and height in metres, the same as on CPU particles: a sprite of Size (1, 1) is 1 × 1 m on both. |
 | **Update** | Motion while particles are alive. Read the current values, calculate the next ones and write them back. Multiply a rate per second by `deltaTime`. |
 | **Renderers** | How the particles look: a Sprite, a Model, a Metaball surface or a Ribbon along a ◆ topology, each drawn with the material on its own Material pin. Each Sprite and Model has a Render Graph that places it for the camera; it changes only the drawing, not the particle values. |
 

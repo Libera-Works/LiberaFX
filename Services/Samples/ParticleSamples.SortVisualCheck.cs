@@ -77,8 +77,8 @@ public static partial class ParticleSamples
         root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 2));
     }
 
-    // The same pair as two GPU particles (particleId 0 and 1 of one burst), its renderer's Fixed box around them. The
-    // default GPU sprite draws @Size 0.75 as large as the CPU sprite's size 1.5.
+    // The same pair as two GPU particles (particleId 0 and 1 of one burst), its renderer's Fixed box around them. GPU
+    // and CPU Size both mean the full width in metres (#240), so both pairs use 1.5.
     private static void AddGpuSortPair(Builder root, string name, double x, List<(string Id, string Type, object Value)> settings)
     {
         string Number(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
@@ -86,7 +86,7 @@ public static partial class ParticleSamples
             @Position = float3({{Number(x)}}, {{Number(VisualCheckSortHeight)}}, {{Number(VisualCheckSortDepth)}} - particleId * {{Number(2 * VisualCheckSortDepth)}});
             @Velocity = float3(0, 0, 0);
             @Lifetime = 1000;
-            @Size = float2(0.75, 0.75);
+            @Size = float2(1.5, 1.5);
             @Color = float4(particleId, 0, 1 - particleId, 0.5);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""

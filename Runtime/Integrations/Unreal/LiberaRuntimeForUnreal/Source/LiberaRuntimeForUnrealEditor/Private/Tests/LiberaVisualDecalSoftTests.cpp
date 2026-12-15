@@ -44,6 +44,7 @@
 //    are not clamped to white.
 //  - #226 the sort row at effect y = 20, seen from +z: each sorted particle pair (Exact, Cells, Buckets; CPU and GPU)
 //    shows its near blue sprite over the far red one, the unsorted pairs the other way round.
+//  - #240 the same row: CPU and GPU sprites of Size 1.5 both draw 1.5 m wide.
 // Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.ps1: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
@@ -106,6 +107,23 @@ FLinearColor Patch(const TArray<FFloat16Color>& image, const FIntPoint& at, int3
             ++n;
         }
     return sum / static_cast<float>(n);
+}
+
+// #240 the width in pixels of the sprite covering row at.Y around at.X: the run of pixels that differ from the
+// background colour by more than 0.05 (summed over R, G, B), walking left and right from at.
+int32 RunWidth(const TArray<FFloat16Color>& image, const FIntPoint& at, const FLinearColor& background)
+{
+    const auto y = FMath::Clamp(at.Y, 0, Height - 1);
+    const auto covered = [&](int32 x)
+    {
+        const auto pixel = image[y * Width + x].GetFloats();
+        return FMath::Abs(pixel.R - background.R) + FMath::Abs(pixel.G - background.G) + FMath::Abs(pixel.B - background.B) > .05f;
+    };
+    auto left = FMath::Clamp(at.X, 0, Width - 1), right = left;
+    if (!covered(left)) return 0;
+    while (left > 0 && covered(left - 1)) --left;
+    while (right < Width - 1 && covered(right + 1)) ++right;
+    return right - left + 1;
 }
 
 float Luminance(const TArray<FFloat16Color>& image, const FIntPoint& at)
@@ -393,6 +411,22 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     TestTrue(TEXT("Sorted pairs (Exact, Cells, Buckets; CPU and GPU) draw the near blue sprite over the far red one"),
         sortedMin > 0 && sortedMin > unsortedMax + .2f);
     TestTrue(TEXT("Every sort method gives the same colour"), sortedMax - sortedMin < .05f * FMath::Max(1.f, sortedMax));
+
+    // #240 CPU and GPU Size mean the same: every pair is two 1.5 m sprites on one line of sight, so its footprint is
+    // 1.5 m wide on the CPU and on the GPU. The background is read halfway between two pairs.
+    const auto expected = FMath::Abs(Project(*view, world3(.75, 20, 0)).X - Project(*view, world3(-.75, 20, 0)).X);
+    const auto background = Patch(sortRow, Project(*view, world3(0, 20, 0)), 1);
+    auto cpuWidth = 0, gpuWidth = 0;
+    for (const auto& pair : pairs)
+    {
+        const auto width = RunWidth(sortRow, Project(*view, world3(pair.X, 20, 0)), background);
+        AddInfo(FString::Printf(TEXT("sprite size %s: %d px (1.5 m is %d px)"), pair.Label, width, expected));
+        TestTrue(FString::Printf(TEXT("%s: Size 1.5 draws 1.5 m wide (%d px, expected %d)"), pair.Label, width, expected),
+            FMath::Abs(width - expected) <= FMath::Max(3, expected / 10));
+        (pair.X < 0 ? cpuWidth : gpuWidth) = FMath::Max(pair.X < 0 ? cpuWidth : gpuWidth, width);
+    }
+    TestTrue(FString::Printf(TEXT("CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)"), cpuWidth, gpuWidth),
+        FMath::Abs(cpuWidth - gpuWidth) <= 2);
     return true;
 }
 #endif

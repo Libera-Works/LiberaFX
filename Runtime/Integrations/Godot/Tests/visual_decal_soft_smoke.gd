@@ -15,6 +15,7 @@ extends SceneTree
 #   renderer's 3D buffer stops at 2 (an engine limit for every material), so there it is 4, 4 and 2.
 # - #226 the sort row at effect y = 20, seen from effect +z: each sorted particle pair (Exact, Cells, Buckets; CPU and
 #   GPU) shows its near blue sprite over the far red one, the unsorted pairs the other way round.
+# - #240 the same row: CPU and GPU sprites of Size 1.5 both draw 1.5 m wide.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures <dir>; copy visual-check.lfxp next to this script.
 
 const TOLERANCE_DEGREES := 8.0
@@ -167,9 +168,43 @@ func run() -> void:
 		return
 	if not check(sorted_margins.max() - sorted_margins.min() < 0.05, "Every sort method gives the same colour"):
 		return
+	# #240 CPU and GPU Size mean the same: every pair is two 1.5 m sprites on one line of sight, so its footprint is
+	# 1.5 m wide on the CPU and on the GPU. The background is read halfway between two pairs.
+	var expected := absf(camera.unproject_position(Vector3(0.75, 20, 0)).x - camera.unproject_position(Vector3(-0.75, 20, 0)).x)
+	var background := sort_row.get_pixelv(Vector2i(camera.unproject_position(Vector3(0, 20, 0))))
+	var widths := {"CPU": 0, "GPU": 0}
+	for x in [-7.0, -5.0, -3.0, -1.0, 1.0, 3.0, 5.0, 7.0]:
+		var side: String = "CPU" if x < 0.0 else "GPU"
+		var width := run_width(sort_row, Vector2i(camera.unproject_position(Vector3(x, 20, 0))), background)
+		print("OBS: sprite size %s %.0f: %d px (1.5 m is %.1f px)" % [side, x, width, expected])
+		if not check(absf(width - expected) <= maxf(3.0, expected * 0.1),
+				"%s sprite at %.0f: Size 1.5 draws 1.5 m wide (%d px, expected %.1f)" % [side, x, width, expected]):
+			return
+		widths[side] = maxi(widths[side], width)
+	if not check(absi(widths["CPU"] - widths["GPU"]) <= 2,
+			"CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)" % [widths["CPU"], widths["GPU"]]):
+		return
 	player.stop()
 	print("VISUAL_DECAL_SOFT_SMOKE_PASS")
 	quit(0)
+
+
+# #240 the width in pixels of the sprite covering row at.y around at.x: the run of pixels that differ from the
+# background colour by more than 0.05 (summed over R, G, B), walking left and right from at.
+func run_width(image: Image, at: Vector2i, background: Color) -> int:
+	var y := clampi(at.y, 0, image.get_height() - 1)
+	var covered := func(x: int) -> bool:
+		var c := image.get_pixel(x, y)
+		return absf(c.r - background.r) + absf(c.g - background.g) + absf(c.b - background.b) > 0.05
+	var left := clampi(at.x, 0, image.get_width() - 1)
+	var right := left
+	if not covered.call(left):
+		return 0
+	while left > 0 and covered.call(left - 1):
+		left -= 1
+	while right < image.get_width() - 1 and covered.call(right + 1):
+		right += 1
+	return right - left + 1
 
 
 func picture(label: String) -> Image:

@@ -26,7 +26,7 @@ public static partial class ParticleSamples
                 @Position = float3(particleId * 0.5 - 1.75, 0, 0);
                 @Velocity = float3(0, 2, 0);
                 @Lifetime = 0.3 + particleId * 0.05;
-                @Size = float2(0.08, 0.08);
+                @Size = float2(0.16, 0.16);
                 @Color = float4(1, 0.8, 0.3, 1);
                 """, """
                 @Position = @Position + @Velocity * deltaTime;
@@ -39,7 +39,7 @@ public static partial class ParticleSamples
                 @Position = pointSetRead("Position", at);
                 @Velocity = float3(0, 0, 0);
                 @Lifetime = 100;
-                @Size = float2(0.04, 0.04);
+                @Size = float2(0.08, 0.08);
                 @Color = float4(1, 0.4, 0.1, 1);
                 """, """
                 @Velocity = float3(0, 0, 0);

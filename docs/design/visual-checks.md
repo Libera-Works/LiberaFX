@@ -82,6 +82,11 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
   (0.25, 0, 0.5) and red over blue (0.5, 0, 0.25).
 - Measured 2026-12-15: Godot Mobile and Forward+ sRGB (0.537, 0, 0.737) for all six sorted pairs and
   (0.737, 0, 0.537) for both unsorted ones (margins +0.200 and −0.200).
+- #240 sprite size: every pair's sprites have Size 1.5 on the CPU and on the GPU (GPU `@Size` is the full width in
+  metres, like CPU Size). Read: along the pixel row through each pair's centre, the run of pixels that differ from the
+  background (read at x = 0, between two pairs) by more than 0.05 summed over R, G, B. Requirements: every pair is
+  1.5 m wide (the projected width of x ± 0.75, within 3 px or 10 %), and the widest CPU pair and the widest GPU pair
+  differ by at most 2 px.
 
 ## Results (2026-12-15)
 

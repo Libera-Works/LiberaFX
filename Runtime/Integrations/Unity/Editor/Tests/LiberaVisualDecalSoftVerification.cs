@@ -18,7 +18,8 @@ namespace LiberaFx.Unity.Editor
     /// The decal takes the fixture's red Color tint. #223: seen from above in an HDR capture, the Direct Ribbon ring
     /// with Tint (4, 2, 1) is 8, 4 and 2 times the (0.5, 0.5, 0.5) one in red, green and blue (not clamped to white).
     /// #226: seen from +z, each sorted particle pair (Exact, Cells, Buckets; CPU and GPU) shows its near blue sprite over the
-    /// far red one, and the unsorted pairs the other way round.
+    /// far red one, and the unsorted pairs the other way round. #240: in the same row CPU and GPU sprites of Size 1.5
+    /// both draw 1.5 m wide.
     /// Fixtures: LiberaFx.Tests --visual-check-fixtures DIR; set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES=DIR.
     /// Needs com.unity.render-pipelines.universal (the check builds a URP asset with a Decal renderer feature and the
     /// depth texture). Run LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run (no -quit); it exits the Editor.
@@ -265,10 +266,47 @@ namespace LiberaFx.Unity.Editor
                 Require(sortedMargins.All(margin => margin > 0 && margin > unsortedMargins.Max() + .2f),
                     "Sorted pairs (Exact, Cells, Buckets; CPU and GPU) draw the near blue sprite over the far red one: " + report);
                 Require(sortedMargins.Max() - sortedMargins.Min() < .05f, "Every sort method gives the same colour: " + report);
-                File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker, soft sprites (procedural and built-in) fade at the ground, HDR ribbon colours reach the screen and every sort method draws back to front\n");
+                // #240 CPU and GPU Size mean the same: every pair is two 1.5 m sprites on one line of sight, so its
+                // footprint is 1.5 m wide on the CPU and on the GPU. The background is read halfway between two pairs.
+                (int X, int Y) Pixel(double x)
+                {
+                    var screen = camera.WorldToScreenPoint(World(x, ParticleSampleSort.Height, 0));
+                    return ((int)(screen.x * Width / camera.pixelWidth), (int)(screen.y * Height / camera.pixelHeight));
+                }
+                var expected = Math.Abs(Pixel(.75).X - Pixel(-.75).X);
+                var gap = Pixel(0);
+                var background = image.GetPixel(gap.X, gap.Y);
+                var widths = new Dictionary<bool, int> { [false] = 0, [true] = 0 };
+                foreach (var (x, gpu, _, label) in ParticleSampleSort.Row)
+                {
+                    var width = RunWidth(image, Pixel(x), background);
+                    report += $"sprite size {label}: {width} px (1.5 m is {expected} px)\n";
+                    Require(Math.Abs(width - expected) <= Math.Max(3, expected / 10), $"{label}: Size 1.5 draws 1.5 m wide ({width} px, expected {expected}): " + report);
+                    widths[gpu] = Math.Max(widths[gpu], width);
+                }
+                Require(Math.Abs(widths[false] - widths[true]) <= 2,
+                    $"CPU and GPU sprites of the same Size are equally wide (CPU {widths[false]} px, GPU {widths[true]} px): " + report);
+                File.WriteAllText(ResultPath, report + "PASS: Unity decal lies along its marker, soft sprites (procedural and built-in) fade at the ground, HDR ribbon colours reach the screen, every sort method draws back to front and CPU and GPU sprites of the same Size are equally wide\n");
                 Finish(null);
             }
             catch (Exception error) { EditorApplication.update -= CheckSort; Finish(error); }
+        }
+
+        // #240 the width in pixels of the sprite covering row at.Y around at.X: the run of pixels that differ from the
+        // background colour by more than 0.05 (summed over R, G, B), walking left and right from at.
+        static int RunWidth(Texture2D image, (int X, int Y) at, Color background)
+        {
+            var y = Mathf.Clamp(at.Y, 0, Height - 1);
+            bool Covered(int x)
+            {
+                var c = image.GetPixel(x, y);
+                return Mathf.Abs(c.r - background.r) + Mathf.Abs(c.g - background.g) + Mathf.Abs(c.b - background.b) > .05f;
+            }
+            int left = Mathf.Clamp(at.X, 0, Width - 1), right = left;
+            if (!Covered(left)) return 0;
+            while (left > 0 && Covered(left - 1)) --left;
+            while (right < Width - 1 && Covered(right + 1)) ++right;
+            return right - left + 1;
         }
 
         static Vector3 World(double x, double y, double z)

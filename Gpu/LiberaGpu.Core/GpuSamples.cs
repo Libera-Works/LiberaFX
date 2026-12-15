@@ -9,7 +9,7 @@ public static class GpuSamples
             @Position = emitterPosition;
             @Velocity = float3(0, 0, 0);
             @Lifetime = 12;
-            @Size = float2(0.025, 0.025);
+            @Size = float2(0.05, 0.05);
             @Color = float4(0.12, 0.65, 1, 0.4);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
@@ -57,7 +57,7 @@ public static class GpuSamples
             @Position = emitterPosition + float3(0, -0.38, 0);
             @Velocity = float3(0, 0, 0);
             @Lifetime = 4;
-            @Size = float2(0.025, 0.025);
+            @Size = float2(0.05, 0.05);
             @Color = float4(1, 0.8, 0.2, 0.8);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
@@ -89,7 +89,7 @@ public static class GpuSamples
             @Position = emitterPosition + float3(0.5, 0.1, 0.5);
             @Velocity = float3(0, 0, 0);
             @Lifetime = 5;
-            @Size = float2(0.015, 0.015);
+            @Size = float2(0.03, 0.03);
             @Color = float4(1, 0.75, 0.3, 0.8);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
@@ -115,7 +115,7 @@ public static class GpuSamples
             @Position = emitterPosition + float3(0.5, 1.4, 0.5);
             @Velocity = float3(0, 0, 0);
             @Lifetime = 6;
-            @Size = float2(0.02, 0.02);
+            @Size = float2(0.04, 0.04);
             @Color = float4(0.4, 0.8, 1, 0.9);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile($$"""
@@ -218,7 +218,7 @@ public static class GpuSamples
             @Position = emitterPosition;
             @Velocity = float3(0, 3, 0);
             @Lifetime = 2;
-            @Size = float2(0.1, 0.1);
+            @Size = float2(0.2, 0.2);
             @Color = float4(1, 0.7, 0.2, 1);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
