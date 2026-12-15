@@ -292,13 +292,31 @@ internal static class PointSetGpuTests
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Attributes(Graph(ColorSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
         // #215 Point Set library: the same Sphere read from a library, hard (in the package) and soft (the engine registers
-        // gpu-point-set-library.lfxlib before it plays gpu-point-set-library-soft.lfxp). Same particles as gpu-point-set.lfxp.
+        // gpu-point-set-library.lfxpts before it plays gpu-point-set-library-soft.lfxp). Same particles as gpu-point-set.lfxp.
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(graph, null, soft: false, out _))));
         var softLibrary = SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(graph, null, soft: true, out var sphereLibrary));
-        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-soft.lfxp"), SpawnableGroupPackageBinary.Serialize(softLibrary));
-        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxlib"), LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(
-            sphereLibrary.Id, sphereLibrary.Name, sphereLibrary.Revision, softLibrary.PointSetLibraries.Single().Payload));
+        var softBytes = SpawnableGroupPackageBinary.Serialize(softLibrary);
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-soft.lfxp"), softBytes);
+        var slot = softLibrary.PointSetLibraries.Single();
+        var sphereFile = LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(
+            sphereLibrary.Id, sphereLibrary.Name, slot.Output, sphereLibrary.Revision, slot.Payload);
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxpts"), sphereFile);
+        // #244 swap: another library (a sphere of radius 0.5) with the same output fits the slot; a curve of the same
+        // output name does not (point kind). The engines bind them to gpu-point-set-library-soft.lfxp.
+        var small = SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(ScaledSphere(graph, 1), null, soft: true, out var smallLibrary,
+            "Small shapes")).PointSetLibraries.Single();
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-small.lfxpts"), LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(
+            smallLibrary.Id, smallLibrary.Name, small.Output, smallLibrary.Revision, small.Payload));
+        var curve = SpawnableGroupPackage.Compile(PointSetLibraryTests.Library(Spline(graph, CircleKnots, closed: true), null, soft: true,
+            out var curveLibrary, "Rings")).PointSetLibraries.Single();
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-curve.lfxpts"), LiberaFx.Services.PointSets.PointSetLibrary.WriteContainer(
+            curveLibrary.Id, curveLibrary.Name, curve.Output, curveLibrary.Revision, curve.Payload));
+        // #244 .lfxbundle: the soft effect and its library; importing it gives both assets, bound.
+        File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library-soft.lfxbundle"), LiberaFx.Services.Assets.EffectBundle.Write(
+            [new(LiberaFx.Services.Assets.EffectBundle.EffectKind, LiberaFx.Services.Assets.EffectBundle.NoSlot, "gpu-point-set-library-soft.lfxp", softBytes),
+             new(LiberaFx.Services.Assets.EffectBundle.LibraryKind, 0,
+                 LiberaFx.Services.PointSets.PointSetLibrary.EngineFileName(sphereLibrary.Id, sphereLibrary.Name, slot.Output), sphereFile)]));
         // #140 GPU Point Set sources: Swarm publishes Swarm Points and Swarm Lines; Copy reads them on the GPU, Echo on the CPU.
         GpuPointSetSourceTests.WriteFixture(directory);
         // Unity binds the GPU Particle node by id.
@@ -354,6 +372,19 @@ internal static class PointSetGpuTests
             Nodes = [.. child.Nodes.Where(node => node.Id != model.Id), spline],
             Connections = child.Connections.Select(edge => edge.SourceNodeId == model.Id ? edge with { SourceNodeId = spline.Id, SourcePortId = "points" } : edge).ToArray()
         };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
+    }
+
+    // #244: the Attribute Graph's procedural sphere with another size (Size = diameter, so 1 gives radius 0.5).
+    public static GraphSnapshot ScaledSphere(GraphSnapshot graph, float size)
+    {
+        var layer = graph.Nodes.Single(node => node.Kind == GraphLayers.AttributeKind);
+        var child = layer.ChildGraph!;
+        var model = child.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
+        var state = ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [size, size, size], SegmentsU = 24, SegmentsV = 12 });
+        var parameters = (model.Parameters ?? []).Where(p => p.Id != "proceduralState")
+            .Append(new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(state))).ToArray();
+        child = child with { Nodes = child.Nodes.Select(node => node.Id == model.Id ? node with { Parameters = parameters } : node).ToArray() };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = child } : node).ToArray() };
     }
 

@@ -193,6 +193,7 @@
     <Compile Include="..\..\Services\Assets\ResourceIdentitySnapshot.cs" Link="Services\ResourceIdentitySnapshot.cs" />
     <Compile Include="..\..\Services\Assets\ResourceIdentityExport.cs" Link="Services\ResourceIdentityExport.cs" />
     <Compile Include="..\..\Services\Assets\EnginePackageExport.cs" Link="Services\EnginePackageExport.cs" />
+    <Compile Include="..\..\Services\Assets\EffectBundle.cs" Link="Services\EffectBundle.cs" />
     <Compile Include="..\..\Services\Compilation\EngineTextureWiring.cs" Link="Services\EngineTextureWiring.cs" />
     <Compile Include="..\..\Services\Compilation\PointSetMeshResolution.cs" Link="Services\PointSetMeshResolution.cs" />
     <Compile Include="..\..\Services\Assets\EngineAsset.cs" Link="Services\EngineAsset.cs" />

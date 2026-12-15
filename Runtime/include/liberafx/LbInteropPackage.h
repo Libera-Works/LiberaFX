@@ -81,17 +81,73 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageDependency* dependency);
 
-/* #215 (docs/design/shared-libraries.md §5.3): a soft Point Set library file (.lfxlib). structSize first, as above. */
+/* #215/#244 (docs/design/shared-libraries.md §5.3): a soft Point Set library file (.lfxpts): one Point Set Output of a
+   library. structSize first, as above. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryInfo {
     uint32_t structSize;
     uint8_t kind;      /* 2: Point Set */
-    uint8_t reserved[3];
+    uint8_t pointKind; /* 1: points (a mesh, lines or frozen points), 2: a curve */
+    uint8_t reserved[2];
     uint8_t id[16];    /* the library asset id, big-endian GUID bytes (the dependency table's id) */
-    uint8_t key[16];   /* the content key the effects' packages name */
+    uint8_t key[16];   /* the content key a package names once the file is bound to its slot */
     uint64_t revision;
     uint32_t nameLength;
     char name[1028];   /* UTF-8, NUL-terminated (at most 1024 bytes) */
+    uint32_t outputLength;
+    char output[1028]; /* the Point Set Output the file holds, UTF-8, NUL-terminated */
 } LiberaLibraryInfo;
+
+/* #244: one soft library slot of a package (index 0 .. softLibraryCount-1): what the effect reads and the library it
+   was built with. Any .lfxpts file with the same output and pointKind can be bound to it. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibrarySlot {
+    uint32_t structSize;
+    uint8_t pointKind; /* 1: points, 2: a curve */
+    uint8_t reserved[3];
+    uint8_t id[16];    /* the library it was built with */
+    uint8_t key[16];   /* the content key the package names now */
+    uint32_t nameLength;
+    char name[1028];   /* the library's name, UTF-8, NUL-terminated */
+    uint32_t outputLength;
+    char output[1028]; /* the Point Set Output it reads */
+} LiberaLibrarySlot;
+
+/* LIBERA_INVALID_ARGUMENT for null pointers, a structSize smaller than the first field or an index past the slots. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_library_slot(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaLibrarySlot* slot);
+
+/* Why a library file does not fit a slot. */
+enum {
+    LIBERA_LIBRARY_FITS = 0, LIBERA_LIBRARY_OTHER_OUTPUT = 1, LIBERA_LIBRARY_OTHER_POINT_KIND = 2,
+    LIBERA_LIBRARY_NOT_A_LIBRARY = 3
+};
+
+/* #244: writes the package with slot `index` bound to the library file into out (exactly byteCount bytes; out may not
+   overlap bytes): the package then names the file's content key, so it plays once that file is registered. fit (may be
+   null) receives LIBERA_LIBRARY_*; LIBERA_INVALID_ARGUMENT when the file does not fit, an index past the slots or a
+   capacity below byteCount. Binding is not searching: the engine passes the file the user (or a .lfxbundle) chose. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, const uint8_t* library, uint64_t libraryByteCount,
+    uint8_t* out, uint64_t outCapacity, uint32_t* fit);
+
+/* #244 (docs/design/shared-libraries.md §5.4): one file of a .lfxbundle: the effect (kind 1, entry 0) or a soft library
+   (kind 2) for the effect's slot. offset/byteCount locate the file's bytes inside the bundle. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaBundleEntry {
+    uint32_t structSize;
+    uint8_t kind;      /* 1: the effect (.lfxp), 2: a Point Set library (.lfxpts) */
+    uint8_t reserved[3];
+    uint32_t slot;     /* the effect's soft library slot; 0xFFFFFFFF for the effect */
+    uint32_t nameLength;
+    char name[1028];   /* the file name, UTF-8, NUL-terminated, no folders */
+    uint64_t offset;
+    uint64_t byteCount;
+} LiberaBundleEntry;
+
+/* entryCount receives the bundle's file count. LIBERA_INVALID_BINARY when it is not a valid .lfxbundle. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_bundle_read_info(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t* entryCount);
+/* Entry index (0 .. entryCount-1). LIBERA_INVALID_ARGUMENT for an index past the entries. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_bundle_read_entry(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaBundleEntry* entry);
 
 /* Reads a library file's header. LIBERA_INVALID_BINARY when it is not a valid library file. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(

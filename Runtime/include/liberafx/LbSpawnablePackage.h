@@ -117,9 +117,15 @@ inline constexpr std::uint32_t kLbPackageHeaderFixedSeed = 32u;
 inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
-// the library's .lfxlib file (libera_library_register).
+// the library's .lfxpts file (libera_library_register).
 inline constexpr std::uint8_t kLbPackageLibraryPointSet = 2u;
 inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;
+// #244: a soft entry's payload is its slot: u8 point kind, u8[3] 0, 16-byte library id, u32 + UTF-8 library name,
+// u32 + UTF-8 output name (each 1..1024 bytes). Point kind 1: points, a mesh or lines (Procedural Model, Engine Mesh,
+// frozen data); 2: a curve (Procedural Spline).
+inline constexpr std::uint8_t kLbLibraryPointKindPoints = 1u;
+inline constexpr std::uint8_t kLbLibraryPointKindCurve = 2u;
+inline constexpr std::uint32_t kLbLibraryMaxNameBytes = 1024u;
 inline constexpr std::uint32_t kLbPackageMaxLibraries = 4096u;
 inline constexpr std::uint32_t kLbPackageMaxLibraryPayloadBytes = 64u * 1024u * 1024u;
 inline constexpr std::uint32_t kLbPackageMaxDependencies = 4096u;
@@ -140,6 +146,17 @@ struct SpawnablePackageDependency final {
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
 inline constexpr std::uint8_t kLbFixedStepDefaultMaxSteps = 4;
+
+// #215/#244 (docs/design/shared-libraries.md §5.3): one soft Point Set library slot. The package names the content key
+// of the library it was built with; the engine binds any .lfxpts file of the same shape (output name and point kind)
+// to the slot (libera_package_bind_library), which rewrites the key the package names.
+struct SpawnablePackageLibrarySlot final {
+    std::array<std::uint8_t, 16> key{};
+    std::array<std::uint8_t, 16> id{};  // the library asset id it was built with (big-endian GUID bytes)
+    std::string name;                   // the library's name (for messages)
+    std::string output;                 // the Point Set Output the effect reads
+    std::uint8_t pointKind = 0;         // kLbLibraryPointKindPoints or kLbLibraryPointKindCurve
+};
 
 struct SpawnablePackage final {
     std::uint32_t packageVersion = 0;
@@ -174,9 +191,9 @@ struct SpawnablePackage final {
     // #203: what the effect references, reads and publishes; empty when the package carries no table.
     std::vector<SpawnablePackageDependency> dependencies;
     // #215: the package's Point Set library sources (held in the process library registry while the package lives)
-    // and the keys of its soft libraries, which the engine must register before an instance can start.
+    // and its soft library slots, whose .lfxpts files the engine must register before an instance can start.
     std::vector<std::shared_ptr<const std::vector<std::uint8_t>>> pointSetLibraries;
-    std::vector<std::array<std::uint8_t, 16>> softLibraries;
+    std::vector<SpawnablePackageLibrarySlot> softLibraries;
 };
 
 // Loads an LFXP package without engine or JSON dependencies. The output changes

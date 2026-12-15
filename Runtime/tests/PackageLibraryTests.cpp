@@ -3,6 +3,7 @@
 // refused. With a fixture (particle-sprite/cpu-sequence.lfxp) the loader expands it and a corrupted key or payload is
 // refused.
 #include "../Core/LbPackageLibraries.h"
+#include "liberafx/LbLibraries.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/gpu/LbGpuPayload.h"
@@ -96,31 +97,44 @@ int main(int argc, char** argv)
     package.rootRenderConfiguration = bytes("{\"x\":" + reference(entries[0]) + "}");
     require(libs::expand(entries, package));
 
-    // #215: a soft library file registers its content by key (counted); a package naming it is missing it until then.
+    // #215/#244: a soft library file (.lfxpts) registers its content by key (counted); a package naming it is missing it
+    // until then.
     const auto points = std::vector<std::uint8_t>{0, 1, 2, 3, 4, 5};
-    auto file = bytes("LFXL");
+    auto file = bytes("LFPT");
     auto u32 = [&](std::uint32_t value) { for (auto i = 0; i < 4; ++i) file.push_back(static_cast<std::uint8_t>(value >> (8 * i))); };
+    auto text = [&](const std::string& value) {
+        u32(static_cast<std::uint32_t>(value.size()));
+        for (const auto c : value) file.push_back(static_cast<std::uint8_t>(c));
+    };
     u32(1);
     for (auto i = 0; i < 16; ++i) file.push_back(static_cast<std::uint8_t>(0xa0 + i));
-    u32(5);
-    for (const auto c : std::string("Rocks")) file.push_back(static_cast<std::uint8_t>(c));
+    text("Rocks");
+    text("Surface");
     file.insert(file.end(), {2, 0, 0, 0});
     for (auto i = 0; i < 8; ++i) file.push_back(i == 0 ? 3 : 0);
     u32(static_cast<std::uint32_t>(points.size()));
     file.insert(file.end(), points.begin(), points.end());
     auto container = libs::Container{};
     require(libs::readContainer(file.data(), file.size(), container));
-    require(container.name == "Rocks" && container.kind == 2 && container.revision == 3 && container.payload == points);
+    require(container.name == "Rocks" && container.output == "Surface" && container.kind == 2 && container.revision == 3 &&
+            container.payload == points && container.pointKind == liberafx::kLbLibraryPointKindPoints);
     require(container.key == libs::key(2, points.data(), points.size()));
     auto truncated = file;
     truncated.pop_back();
     require(!libs::readContainer(truncated.data(), truncated.size(), container) ||
             container.key != libs::key(2, points.data(), points.size()));
+    auto oldSignature = file;
+    oldSignature[2] = 'X';
+    require(!libs::readContainer(oldSignature.data(), oldSignature.size(), container));
     auto softPackage = liberafx::SpawnablePackage{};
-    softPackage.softLibraries.push_back(libs::key(2, points.data(), points.size()));
-    require(libs::missing(softPackage) == 1 && !libs::find(softPackage.softLibraries[0]));
+    auto slot = liberafx::SpawnablePackageLibrarySlot{};
+    slot.key = libs::key(2, points.data(), points.size());
+    slot.output = "Surface";
+    slot.pointKind = liberafx::kLbLibraryPointKindPoints;
+    softPackage.softLibraries.push_back(slot);
+    require(libs::missing(softPackage) == 1 && !libs::find(softPackage.softLibraries[0].key));
     auto registered = std::array<std::uint8_t, 16>{};
-    require(libs::registerContainer(file.data(), file.size(), registered) && registered == softPackage.softLibraries[0]);
+    require(libs::registerContainer(file.data(), file.size(), registered) && registered == softPackage.softLibraries[0].key);
     require(libs::registerContainer(file.data(), file.size(), registered));
     require(libs::missing(softPackage) == 0 && libs::find(registered) && *libs::find(registered) == points);
     require(libs::unregisterKey(registered) && libs::missing(softPackage) == 0); // counted: one registration left
@@ -132,7 +146,109 @@ int main(int argc, char** argv)
         require(libs::find(registered) == held && libs::missing(softPackage) == 0);
     }
     require(!libs::find(registered));
+    // #244: a file fits a slot by output name and point kind (a curve source is kind 2), not by library or content.
+    require(libs::readContainer(file.data(), file.size(), container));
+    require(libs::compatibility(slot, container) == libs::Fit::Ok);
+    auto renamed = slot;
+    renamed.output = "Edge";
+    require(libs::compatibility(renamed, container) == libs::Fit::Output);
+    auto curve = slot;
+    curve.pointKind = liberafx::kLbLibraryPointKindCurve;
+    require(libs::compatibility(curve, container) == libs::Fit::PointKind);
+    require(libs::pointKind({5, 0}) == liberafx::kLbLibraryPointKindCurve && libs::pointKind({0, 0}) == liberafx::kLbLibraryPointKindPoints);
+    // A soft entry's payload is its slot; a malformed slot is refused.
+    auto slotBytes = std::vector<std::uint8_t>{1, 0, 0, 0};
+    for (auto i = 0; i < 16; ++i) slotBytes.push_back(static_cast<std::uint8_t>(i));
+    auto slotText = [&](const std::string& value) {
+        for (auto i = 0; i < 4; ++i) slotBytes.push_back(static_cast<std::uint8_t>(value.size() >> (8 * i)));
+        slotBytes.insert(slotBytes.end(), value.begin(), value.end());
+    };
+    slotText("Rocks");
+    slotText("Surface");
+    auto readBack = liberafx::SpawnablePackageLibrarySlot{};
+    require(libs::readSlot(slotBytes.data(), slotBytes.size(), readBack) && readBack.name == "Rocks" && readBack.output == "Surface" &&
+            readBack.pointKind == 1 && readBack.id[15] == 15);
+    auto badSlot = slotBytes;
+    badSlot[0] = 3;
+    require(!libs::readSlot(badSlot.data(), badSlot.size(), readBack));
+    badSlot = slotBytes;
+    badSlot.push_back(0);
+    require(!libs::readSlot(badSlot.data(), badSlot.size(), readBack));
+    auto softEntry = Entry{liberafx::kLbPackageLibraryPointSet, slot.key, slotBytes, true};
+    require(libs::validEntries({softEntry}));
+    softEntry.payload = badSlot;
+    require(!libs::validEntries({softEntry}));
+    // A .lfxbundle: the effect first, then one library per slot, plain file names.
+    auto bundle = bytes("LFXB");
+    auto b32 = [&](std::uint32_t value) { for (auto i = 0; i < 4; ++i) bundle.push_back(static_cast<std::uint8_t>(value >> (8 * i))); };
+    auto bundleEntry = [&](std::uint8_t kind, std::uint32_t entrySlot, const std::string& name, const std::vector<std::uint8_t>& data) {
+        bundle.insert(bundle.end(), {kind, 0, 0, 0});
+        b32(entrySlot);
+        b32(static_cast<std::uint32_t>(name.size()));
+        bundle.insert(bundle.end(), name.begin(), name.end());
+        b32(static_cast<std::uint32_t>(data.size()));
+        bundle.insert(bundle.end(), data.begin(), data.end());
+    };
+    b32(1);
+    b32(2);
+    bundleEntry(1, 0xFFFFFFFFu, "Fire.unreal.lfxp", {9, 9, 9});
+    bundleEntry(2, 0, "Rocks.Surface.0123.lfxpts", file);
+    auto files = std::vector<libs::BundleEntry>{};
+    require(libs::readBundle(bundle.data(), bundle.size(), files) && files.size() == 2 && files[0].kind == 1 &&
+            files[0].name == "Fire.unreal.lfxp" && files[0].size == 3 && bundle[files[0].offset] == 9 && files[1].slot == 0 &&
+            files[1].size == file.size() && std::equal(file.begin(), file.end(), bundle.begin() + static_cast<std::ptrdiff_t>(files[1].offset)));
+    auto trailing = bundle;
+    trailing.push_back(0);
+    require(!libs::readBundle(trailing.data(), trailing.size(), files));
+    auto folder = bytes("LFXB");
+    std::swap(bundle, folder);
+    b32(1);
+    b32(1);
+    bundleEntry(1, 0xFFFFFFFFu, "../Fire.lfxp", {9});
+    require(!libs::readBundle(bundle.data(), bundle.size(), files));
 
+    if (argc >= 3) {
+        // #244: bind the soft fixture's slot (gpu-point-set-library-soft.lfxp) to another library of the same output (a
+        // sphere of radius 0.5): the package then names that file's key; a curve of the same output name does not fit.
+        const auto directory = std::string(argv[2]);
+        const auto softFixture = read((directory + "/gpu-point-set-library-soft.lfxp").c_str());
+        const auto sphere = read((directory + "/gpu-point-set-library.lfxpts").c_str());
+        const auto small = read((directory + "/gpu-point-set-library-small.lfxpts").c_str());
+        const auto ring = read((directory + "/gpu-point-set-library-curve.lfxpts").c_str());
+        require(!softFixture.empty() && !sphere.empty() && !small.empty() && !ring.empty());
+        auto softLoaded = liberafx::SpawnablePackage{};
+        require(liberafx::loadSpawnablePackage(softFixture.data(), softFixture.size(), softLoaded) == liberafx::Result::Ok);
+        require(softLoaded.softLibraries.size() == 1 && softLoaded.softLibraries[0].output == "Sphere" &&
+                softLoaded.softLibraries[0].pointKind == liberafx::kLbLibraryPointKindPoints);
+        auto bound = std::vector<std::uint8_t>{};
+        auto fit = libs::Fit::NotALibrary;
+        require(libs::bind(softFixture.data(), softFixture.size(), 0, sphere.data(), sphere.size(), bound, fit) == liberafx::Result::Ok &&
+                fit == libs::Fit::Ok && bound == softFixture);
+        auto smallContainer = libs::Container{};
+        require(libs::readContainer(small.data(), small.size(), smallContainer));
+        require(libs::bind(softFixture.data(), softFixture.size(), 0, small.data(), small.size(), bound, fit) == liberafx::Result::Ok &&
+                bound.size() == softFixture.size() && bound != softFixture);
+        auto rebound = liberafx::SpawnablePackage{};
+        require(liberafx::loadSpawnablePackage(bound.data(), bound.size(), rebound) == liberafx::Result::Ok &&
+                rebound.softLibraries[0].key == smallContainer.key && liberafx::missingLibraries(rebound) == 1);
+        auto smallKey = std::array<std::uint8_t, 16>{};
+        require(libs::registerContainer(small.data(), small.size(), smallKey) && liberafx::missingLibraries(rebound) == 0 &&
+                liberafx::missingLibraries(softLoaded) == 1);
+        require(libs::unregisterKey(smallKey));
+        require(libs::bind(softFixture.data(), softFixture.size(), 0, ring.data(), ring.size(), bound, fit) == liberafx::Result::InvalidArgument &&
+                fit == libs::Fit::PointKind);
+        require(libs::bind(softFixture.data(), softFixture.size(), 1, sphere.data(), sphere.size(), bound, fit) == liberafx::Result::InvalidArgument);
+        require(liberafx::libraryFits(softLoaded.softLibraries[0], small.data(), small.size()) == liberafx::LibraryFit::Ok &&
+                liberafx::libraryFits(softLoaded.softLibraries[0], ring.data(), ring.size()) == liberafx::LibraryFit::PointKind &&
+                liberafx::libraryFits(softLoaded.softLibraries[0], softFixture.data(), softFixture.size()) == liberafx::LibraryFit::NotALibrary);
+        // The fixture bundle: the soft effect and the sphere for slot 0.
+        const auto bundleFixture = read((directory + "/gpu-point-set-library-soft.lfxbundle").c_str());
+        auto bundleFiles = std::vector<liberafx::BundleFile>{};
+        require(liberafx::readBundle(bundleFixture.data(), bundleFixture.size(), bundleFiles) && bundleFiles.size() == 2 &&
+                bundleFiles[0].name == "gpu-point-set-library-soft.lfxp" && bundleFiles[1].slot == 0 &&
+                bundleFiles[1].name.size() > 7 && bundleFiles[1].name.substr(bundleFiles[1].name.size() - 7) == ".lfxpts" &&
+                bundleFiles[1].size == sphere.size());
+    }
     if (argc < 2) return 0;
     // The fixture: the compiler wrote the timeline into the block; loading gives the render configuration back whole.
     const auto fixture = read(argv[1]);

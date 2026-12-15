@@ -382,7 +382,10 @@ public static partial class CpuParticleCompilation
                     if (payload[0] is not (0 or 3 or 5 or 8))
                         throw new InvalidDataException($"Point Set '{set.Name}': a Point Set library holds Procedural Models, Procedural Splines and Engine Meshes.");
                     var key = SpawnableGroupPackageBinary.LibraryKey(SpawnableGroupPackageBinary.LibraryPointSet, payload);
-                    table.LibraryPayloads.Add(new PointSetLibraryPayload(library.Id, library.Name, library.Revision, library.Soft, key, payload));
+                    table.LibraryPayloads.Add(new PointSetLibraryPayload(library.Id, library.Name, library.Revision, library.Soft, key, payload)
+                    {
+                        Output = library.Output, PointKind = PointSetLibraryPayload.PointKindOf(payload)
+                    });
                     table_.Write((byte)13);
                     table_.Write(key);
                 }

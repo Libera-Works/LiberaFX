@@ -27,8 +27,9 @@ public sealed record PointSetLibraryLink(Guid Id, string Name, string Output, lo
     public string SharedName => $"{Name}/{Output}";
 }
 
-/// <summary>#215: the Point Set that a library set compiles to (PointSetDefinition.Library).</summary>
-public sealed record PointSetLibraryUse(Guid Id, string Name, long Revision, bool Soft);
+/// <summary>#215: the Point Set that a library set compiles to (PointSetDefinition.Library). Output is the library's
+/// Point Set Output it reads (#244: a soft slot names it; a bound .lfxpts file must hold the same output).</summary>
+public sealed record PointSetLibraryUse(Guid Id, string Name, long Revision, bool Soft, string Output);
 
 /// <summary>
 /// #215 (docs/design/shared-libraries.md §5.2/§5.3/§6): Point Set libraries. An External Points card with From = Library
@@ -42,7 +43,7 @@ public static class PointSetLibrary
     public const string SourceValue = "library";
     public const string LibraryParameter = "library", NameParameter = "libraryName", OutputParameter = "libraryOutput",
         LoadParameter = "libraryLoad", RevisionParameter = "libraryRevision", GraphParameter = "libraryGraph";
-    // Set by Lower on the nodes it copies from a library: "<id:D>|<revision>|<hard|soft>|<asset name>".
+    // Set by Lower on the nodes it copies from a library: "<id:D>|<revision>|<hard|soft>|<escaped output>|<asset name>".
     internal const string MarkerParameter = "$pointSetLibrary";
     public const int MaximumOutputs = 64;
     private const int MaximumNameLength = 200;
@@ -239,7 +240,8 @@ public static class PointSetLibrary
         }
         Guid Map(Guid id) => DerivedId(card.Id, id);
         var marker = new NodeParameterSnapshot(MarkerParameter, "string", JsonSerializer.SerializeToElement(
-            $"{link.Id:D}|{link.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{(link.Soft ? "soft" : "hard")}|{link.Name}"));
+            $"{link.Id:D}|{link.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{(link.Soft ? "soft" : "hard")}|" +
+            $"{Uri.EscapeDataString(link.Output)}|{link.Name}"));
         var copies = fragment.Nodes.Where(node => upstream.Contains(node.Id)).Select(node => node with
         {
             Id = Map(node.Id),
@@ -270,9 +272,9 @@ public static class PointSetLibrary
     public static PointSetLibraryUse? Use(GraphNodeSnapshot node)
     {
         if (Text(node, MarkerParameter) is not { Length: > 0 } text) return null;
-        var parts = text.Split('|', 4);
-        return parts.Length == 4 && Guid.TryParse(parts[0], out var id) && long.TryParse(parts[1], out var revision)
-            ? new(id, parts[3], revision, parts[2] == "soft")
+        var parts = text.Split('|', 5);
+        return parts.Length == 5 && Guid.TryParse(parts[0], out var id) && long.TryParse(parts[1], out var revision)
+            ? new(id, parts[4], revision, parts[2] == "soft", Uri.UnescapeDataString(parts[3]))
             : throw new InvalidDataException("Invalid Point Set library marker.");
     }
 
@@ -313,17 +315,19 @@ public static class PointSetLibrary
         return asset;
     }
 
-    // ---- the soft library file (.lfxlib) ----
+    // ---- the soft library file (.lfxpts, #244) ----
 
-    public const string ContainerExtension = ".lfxlib";
-    private static readonly byte[] ContainerSignature = "LFXL"u8.ToArray();
+    public const string ContainerExtension = ".lfxpts";
+    private static readonly byte[] ContainerSignature = "LFPT"u8.ToArray();
     public const byte ContainerKindPointSet = 2;
+    private const int MaximumContainerName = 1024;
 
     /// <summary>
-    /// A soft Point Set library as its own file (shared-libraries.md §5.3): "LFXL", u32 format version 1, 16-byte id,
-    /// u32 + UTF-8 name, u8 kind 2, u8[3] 0, u64 revision, u32 + payload (the Point Set table source the effect's key names).
+    /// A soft Point Set library output as its own file (shared-libraries.md §5.3): "LFPT", u32 format version 1, 16-byte
+    /// library id, u32 + UTF-8 library name, u32 + UTF-8 output name, u8 kind 2, u8[3] 0, u64 revision, u32 + payload (the
+    /// Point Set table source of that output).
     /// </summary>
-    public static byte[] WriteContainer(Guid id, string name, long revision, byte[] payload)
+    public static byte[] WriteContainer(Guid id, string name, string output, long revision, byte[] payload)
     {
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
@@ -331,9 +335,8 @@ public static class PointSetLibrary
             writer.Write(ContainerSignature);
             writer.Write((uint)FormatVersions.LibraryAsset);
             writer.Write(id.ToByteArray(bigEndian: true));
-            var text = Encoding.UTF8.GetBytes(name);
-            writer.Write((uint)text.Length);
-            writer.Write(text);
+            WriteContainerName(writer, name);
+            WriteContainerName(writer, output);
             writer.Write(ContainerKindPointSet);
             writer.Write((byte)0);
             writer.Write((byte)0);
@@ -345,7 +348,19 @@ public static class PointSetLibrary
         return stream.ToArray();
     }
 
-    public sealed record Container(Guid Id, string Name, long Revision, byte[] Payload);
+    private static void WriteContainerName(BinaryWriter writer, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        if (bytes.Length is 0 or > MaximumContainerName) throw new InvalidDataException("A library or output name is 1 to 1024 bytes.");
+        writer.Write((uint)bytes.Length);
+        writer.Write(bytes);
+    }
+
+    public sealed record Container(Guid Id, string Name, string Output, long Revision, byte[] Payload)
+    {
+        /// <summary>1: points (a mesh, lines or frozen points), 2: a curve (a Procedural Spline).</summary>
+        public byte PointKind => Payload.Length > 0 && Payload[0] == 5 ? (byte)2 : (byte)1;
+    }
 
     public static Container ReadContainer(byte[] bytes)
     {
@@ -353,22 +368,41 @@ public static class PointSetLibrary
         try
         {
             if (!reader.ReadBytes(4).AsSpan().SequenceEqual(ContainerSignature) || reader.ReadUInt32() != FormatVersions.LibraryAsset)
-                throw new InvalidDataException("Not a LIBERA FX library file.");
+                throw new InvalidDataException("Not a LIBERA FX Point Set library file (.lfxpts).");
             var id = new Guid(reader.ReadBytes(16), bigEndian: true);
-            var nameLength = reader.ReadUInt32();
-            if (nameLength is 0 or > 1024) throw new InvalidDataException("Invalid library file name.");
-            var name = Encoding.UTF8.GetString(reader.ReadBytes((int)nameLength));
+            var name = ReadContainerName(reader);
+            var output = ReadContainerName(reader);
             if (reader.ReadByte() != ContainerKindPointSet || reader.ReadByte() != 0 || reader.ReadByte() != 0 || reader.ReadByte() != 0)
                 throw new InvalidDataException("Unknown library file kind.");
             var revision = reader.ReadUInt64();
             var length = reader.ReadUInt32();
             if (length is 0 or > 64 * 1024 * 1024 || reader.BaseStream.Length - reader.BaseStream.Position != length)
                 throw new InvalidDataException("Invalid library file payload.");
-            return new(id, name, (long)revision, reader.ReadBytes((int)length));
+            return new(id, name, output, (long)revision, reader.ReadBytes((int)length));
         }
         catch (EndOfStreamException)
         {
             throw new InvalidDataException("Truncated library file.");
         }
+    }
+
+    private static string ReadContainerName(BinaryReader reader)
+    {
+        var length = reader.ReadUInt32();
+        if (length is 0 or > MaximumContainerName) throw new InvalidDataException("Invalid library file name.");
+        return Encoding.UTF8.GetString(reader.ReadBytes((int)length));
+    }
+
+    /// <summary>
+    /// #244: the file name a library output gets in an engine's library folder, <c>&lt;Library&gt;.&lt;Output&gt;.&lt;id&gt;.lfxpts</c>
+    /// (id = the library asset id, 32 hex digits). A .lfxbundle import reuses the file of that name when it is there.
+    /// </summary>
+    public static string EngineFileName(Guid id, string name, string output) =>
+        SafeFileName(name, "PointSetLibrary") + "." + SafeFileName(output, "Points") + "." + id.ToString("N") + ContainerExtension;
+
+    public static string SafeFileName(string name, string fallback)
+    {
+        var safe = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
+        return safe.Length == 0 ? fallback : safe;
     }
 }

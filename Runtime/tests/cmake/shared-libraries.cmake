@@ -4,7 +4,7 @@ add_executable(liberafx_package_library_tests tests/PackageLibraryTests.cpp)
 target_link_libraries(liberafx_package_library_tests PRIVATE liberafx_runtime)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests
-        "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/particle-sprite/cpu-sequence.lfxp")
+        "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/particle-sprite/cpu-sequence.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/point-set")
 else()
     add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests)
 endif()

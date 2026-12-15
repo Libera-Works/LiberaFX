@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* info)
@@ -75,10 +76,80 @@ LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(const uint8_t* bytes, 
     full.kind = container.kind;
     std::memcpy(full.id, container.id.data(), sizeof(full.id));
     std::memcpy(full.key, container.key.data(), sizeof(full.key));
+    full.pointKind = container.pointKind;
     full.revision = container.revision;
     full.nameLength = static_cast<std::uint32_t>(container.name.size());
     std::memcpy(full.name, container.name.data(), container.name.size());
+    full.outputLength = static_cast<std::uint32_t>(container.output.size());
+    std::memcpy(full.output, container.output.data(), container.output.size());
     std::memcpy(info, &full, full.structSize);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_package_read_library_slot(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaLibrarySlot* slot)
+{
+    if (!bytes || !slot || slot->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    liberafx::SpawnablePackage package;
+    const auto result = liberafx::loadSpawnablePackage(bytes, static_cast<std::size_t>(byteCount), package);
+    if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    if (index >= package.softLibraries.size()) return LIBERA_INVALID_ARGUMENT;
+    const auto& item = package.softLibraries[index];
+    LiberaLibrarySlot full{};
+    full.structSize = std::min<std::uint32_t>(slot->structSize, sizeof(LiberaLibrarySlot));
+    full.pointKind = item.pointKind;
+    std::memcpy(full.id, item.id.data(), sizeof(full.id));
+    std::memcpy(full.key, item.key.data(), sizeof(full.key));
+    full.nameLength = static_cast<std::uint32_t>(item.name.size());
+    std::memcpy(full.name, item.name.data(), item.name.size());
+    full.outputLength = static_cast<std::uint32_t>(item.output.size());
+    std::memcpy(full.output, item.output.data(), item.output.size());
+    std::memcpy(slot, &full, full.structSize);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(const uint8_t* bytes, uint64_t byteCount, uint32_t index,
+    const uint8_t* library, uint64_t libraryByteCount, uint8_t* out, uint64_t outCapacity, uint32_t* fit)
+{
+    if (fit) *fit = LIBERA_LIBRARY_NOT_A_LIBRARY;
+    if (!bytes || !library || !out || byteCount > SIZE_MAX || libraryByteCount > SIZE_MAX || outCapacity < byteCount)
+        return LIBERA_INVALID_ARGUMENT;
+    auto bound = std::vector<std::uint8_t>{};
+    auto why = liberafx::package_libraries::Fit::NotALibrary;
+    const auto result = liberafx::package_libraries::bind(bytes, static_cast<std::size_t>(byteCount), index, library,
+        static_cast<std::size_t>(libraryByteCount), bound, why);
+    if (fit) *fit = static_cast<uint32_t>(why);
+    if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    std::memcpy(out, bound.data(), bound.size());
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_bundle_read_info(const uint8_t* bytes, uint64_t byteCount, uint32_t* entryCount)
+{
+    if (!bytes || !entryCount || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto entries = std::vector<liberafx::package_libraries::BundleEntry>{};
+    if (!liberafx::package_libraries::readBundle(bytes, static_cast<std::size_t>(byteCount), entries)) return LIBERA_INVALID_BINARY;
+    *entryCount = static_cast<uint32_t>(entries.size());
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_bundle_read_entry(
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaBundleEntry* entry)
+{
+    if (!bytes || !entry || entry->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto entries = std::vector<liberafx::package_libraries::BundleEntry>{};
+    if (!liberafx::package_libraries::readBundle(bytes, static_cast<std::size_t>(byteCount), entries)) return LIBERA_INVALID_BINARY;
+    if (index >= entries.size()) return LIBERA_INVALID_ARGUMENT;
+    const auto& item = entries[index];
+    LiberaBundleEntry full{};
+    full.structSize = std::min<std::uint32_t>(entry->structSize, sizeof(LiberaBundleEntry));
+    full.kind = item.kind;
+    full.slot = item.slot;
+    full.nameLength = static_cast<std::uint32_t>(item.name.size());
+    std::memcpy(full.name, item.name.data(), item.name.size());
+    full.offset = item.offset;
+    full.byteCount = item.size;
+    std::memcpy(entry, &full, full.structSize);
     return LIBERA_OK;
 }
 

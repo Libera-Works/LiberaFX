@@ -481,7 +481,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     reserved[1] != 0 || reserved[2] != 0 ||
                     reserved[0] > (entry.kind == kLbPackageLibraryPointSet ? kLbPackageLibrarySoft : 0u) ||
                     !reader.readGuid(entry.key) || !reader.readBlob(entry.payload, kLbPackageMaxLibraryPayloadBytes) ||
-                    entry.payload.empty() != (reserved[0] == kLbPackageLibrarySoft))
+                    entry.payload.empty())
                     return Result::InvalidBinary;
                 entry.soft = reserved[0] == kLbPackageLibrarySoft;
             }

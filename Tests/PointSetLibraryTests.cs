@@ -6,11 +6,12 @@ using LiberaFx.Services.Dependencies;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
+using LiberaFx.Tests;
 
 // #215 (docs/design/shared-libraries.md §5.2/§5.3): Point Set libraries. The store and the fragment rules, External
 // Points with From = Library (resolution and lowering), the package library block (stored once, kind 13 in the table),
 // dependency edges, the native hard path (same particles as the effect's own set) and the soft path (the instance does
-// not start until the engine registers the .lfxlib file).
+// not start until the engine registers the .lfxpts file).
 internal static class PointSetLibraryTests
 {
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -135,22 +136,37 @@ internal static class PointSetLibraryTests
         var read2 = SpawnableGroupPackageBinary.Deserialize(bytes);
         Require(read2.PointSetLibraries.Single().Payload.SequenceEqual(payload), "The C# reader keeps the library source.");
         Require(SpawnableGroupPackageBinary.Serialize(read2).SequenceEqual(bytes), "Read and written again, the package is the same.");
-        // Soft: the block names the key only; the .lfxlib file carries the source.
+        // Soft: the block names the key and the slot (library, output, point kind); the .lfxpts file carries the source.
         var soft = SpawnableGroupPackage.Compile(SetLoad(hard, "soft"));
         var softBytes = SpawnableGroupPackageBinary.Serialize(soft);
-        Require(soft.PointSetLibraries.Single().Soft && Count(softBytes, payload) == 0, "A soft library is not in the package.");
-        var container = PointSetLibrary.WriteContainer(asset.Id, asset.Name, asset.Revision, soft.PointSetLibraries[0].Payload);
+        var output = soft.PointSetLibraries.Single().Output;
+        Require(soft.PointSetLibraries.Single() is { Soft: true, PointKind: 1 } && output == ParticleSamples.MeshSurfacePointSet &&
+            Count(softBytes, payload) == 0, "A soft library is not in the package; its slot names the output.");
+        var container = PointSetLibrary.WriteContainer(asset.Id, asset.Name, output, asset.Revision, soft.PointSetLibraries[0].Payload);
         var back = PointSetLibrary.ReadContainer(container);
-        Require(back.Id == asset.Id && back.Name == asset.Name && back.Payload.SequenceEqual(payload), "The .lfxlib file round-trips.");
+        Require(back.Id == asset.Id && back.Name == asset.Name && back.Output == output && back.PointKind == 1 &&
+            back.Payload.SequenceEqual(payload), "The .lfxpts file round-trips.");
         Throws(() => PointSetLibrary.ReadContainer(container[..^1]), "payload");
-        // Export writes one file per soft library beside each engine's package.
+        Throws(() => PointSetLibrary.ReadContainer([.. "LFXL"u8, .. container[4..]]), ".lfxpts");
+        // Export writes one file per soft library output beside each engine's package, and the bundle holds them.
         var engine = new EngineDefinition("unreal", "Unreal", "unreal", "path");
         var files = LiberaFx.Services.Assets.EnginePackageExport.SoftLibraries(soft, engine);
-        Require(files.Single().FileName == $"Shapes.{engine.FileSuffix}{PointSetLibrary.ContainerExtension}" &&
-            PointSetLibrary.ReadContainer(files[0].Bytes).Payload.SequenceEqual(payload), "Export names the library file by library and engine.");
+        Require(files.Single().FileName == $"Shapes.{output}.{engine.FileSuffix}{PointSetLibrary.ContainerExtension}" &&
+            files[0].BundleName == $"Shapes.{output}.{asset.Id:N}{PointSetLibrary.ContainerExtension}" &&
+            PointSetLibrary.ReadContainer(files[0].Bytes).Payload.SequenceEqual(payload), "Export names the library file by library, output and engine.");
         Require(LiberaFx.Services.Assets.EnginePackageExport.SoftLibraries(package, engine).Count == 0, "Hard libraries need no file.");
+        var exported = new LiberaFx.Services.Assets.EnginePackageExport.EnginePackage(engine, "Fire.unreal.lfxp", softBytes) { Libraries = files };
+        var bundle = LiberaFx.Services.Assets.EffectBundle.Read(exported.BundleBytes());
+        Require(exported.BundleFileName == "Fire.unreal.lfxbundle" && bundle.Count == 2 &&
+            bundle[0] is { Kind: 1, FileName: "Fire.unreal.lfxp" } && bundle[0].Bytes.SequenceEqual(softBytes) &&
+            bundle[1].Kind == 2 && bundle[1].Slot == 0 && bundle[1].FileName == files[0].BundleName && bundle[1].Bytes.SequenceEqual(files[0].Bytes),
+            "A .lfxbundle holds the effect first and each library for its slot.");
+        Throws(() => LiberaFx.Services.Assets.EffectBundle.Write([bundle[1], bundle[0]]), "one effect");
+        Throws(() => LiberaFx.Services.Assets.EffectBundle.Write([bundle[0], bundle[1], bundle[1] with { FileName = "Other.lfxpts" }]), "one library per slot");
+        Throws(() => LiberaFx.Services.Assets.EffectBundle.Write([bundle[0], bundle[1] with { FileName = "../x.lfxpts" }]), "file name");
         var softRead = SpawnableGroupPackageBinary.Deserialize(softBytes);
-        Require(softRead.PointSetLibraries.Single() is { Soft: true, Payload.Length: 0 }, "The reader sees the soft key.");
+        Require(softRead.PointSetLibraries.Single() is { Soft: true, Payload.Length: 0, PointKind: 1 } readSlot &&
+            readSlot.Id == asset.Id && readSlot.Name == asset.Name && readSlot.Output == output, "The reader sees the soft slot.");
         Require(SpawnableGroupPackageBinary.Serialize(softRead).SequenceEqual(softBytes), "A soft package reads and writes the same.");
     }
 
@@ -257,13 +273,41 @@ internal static class PointSetLibraryTests
             var softBytes = SpawnableGroupPackageBinary.Serialize(soft);
             Require(create(softBytes, (ulong)softBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) == 7,
                 "An instance does not start before its soft library is registered.");
-            var file = PointSetLibrary.WriteContainer(asset.Id, asset.Name, asset.Revision, soft.PointSetLibraries[0].Payload);
+            var output = soft.PointSetLibraries[0].Output;
+            var file = PointSetLibrary.WriteContainer(asset.Id, asset.Name, output, asset.Revision, soft.PointSetLibraries[0].Payload);
             var key = new byte[16];
             Require(register(file, (ulong)file.Length, key) == 0 && key.SequenceEqual(soft.PointSetLibraries[0].Key), "Register gives the content key.");
             Require(Positions(softBytes).SequenceEqual(own), "Registered, the soft library gives the same particles.");
             Require(unregister(key) == 0 && unregister(key) != 0, "Unregister undoes one registration.");
             Require(create(softBytes, (ulong)softBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) == 7,
                 "Unregistered, new instances wait again.");
+            // #244: bind another library of the same output (a sphere of radius 0.5) to the slot: the package then
+            // names that file's content and plays from it once it is registered; a curve of the same name does not fit.
+            var bind = Export<Bind>("libera_package_bind_library");
+            var smallGraph = PointSetGpuTests.ScaledSphere(graph, 1);
+            var small = SpawnableGroupPackage.Compile(Library(smallGraph, null, soft: true, out var smallAsset, "Small shapes")).PointSetLibraries.Single();
+            var smallFile = PointSetLibrary.WriteContainer(smallAsset.Id, smallAsset.Name, small.Output, smallAsset.Revision, small.Payload);
+            var bound = new byte[softBytes.Length];
+            Require(bind(softBytes, (ulong)softBytes.Length, 0, smallFile, (ulong)smallFile.Length, bound, (ulong)bound.Length, out var fit) == 0 &&
+                fit == 0 && !bound.SequenceEqual(softBytes), "A library of the same output fits the slot.");
+            Require(create(bound, (ulong)bound.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) == 7, "Bound, it waits for that library.");
+            Require(register(smallFile, (ulong)smallFile.Length, key) == 0, "The swapped library registers.");
+            var swapped = Positions(bound);
+            Require(swapped.Length == own.Length && !swapped.SequenceEqual(own) &&
+                Enumerable.Range(0, swapped.Length / 3).All(index => Math.Sqrt(swapped[index * 3] * swapped[index * 3] +
+                    swapped[index * 3 + 1] * swapped[index * 3 + 1] + swapped[index * 3 + 2] * swapped[index * 3 + 2]) < .6),
+                "The swapped library's points are where the particles start.");
+            Require(unregister(key) == 0, "The swapped library unregisters.");
+            var curve = SpawnableGroupPackage.Compile(Library(PointSetGpuTests.Spline(graph, PointSetGpuTests.CircleKnots, closed: true), null,
+                soft: true, out var curveAsset, "Rings")).PointSetLibraries.Single();
+            var curveFile = PointSetLibrary.WriteContainer(curveAsset.Id, curveAsset.Name, curve.Output, curveAsset.Revision, curve.Payload);
+            Require(bind(softBytes, (ulong)softBytes.Length, 0, curveFile, (ulong)curveFile.Length, bound, (ulong)bound.Length, out fit) == 1 &&
+                fit == 2, "A curve does not fit a points slot.");
+            var otherOutput = PointSetLibrary.WriteContainer(asset.Id, asset.Name, "Other", asset.Revision, soft.PointSetLibraries[0].Payload);
+            Require(bind(softBytes, (ulong)softBytes.Length, 0, otherOutput, (ulong)otherOutput.Length, bound, (ulong)bound.Length, out fit) == 1 &&
+                fit == 1, "Another output does not fit.");
+            Require(bind(softBytes, (ulong)softBytes.Length, 1, file, (ulong)file.Length, bound, (ulong)bound.Length, out _) == 1,
+                "A slot past the package's slots is refused.");
             var corrupt = (byte[])file.Clone();
             corrupt[0] = (byte)'X';
             Require(register(corrupt, (ulong)corrupt.Length, key) == 2, "A damaged library file is refused.");
@@ -308,4 +352,6 @@ internal static class PointSetLibraryTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Register(byte[] data, ulong bytes, byte[] key);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Unregister(byte[] key);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Bind(byte[] data, ulong bytes, uint slot, byte[] library,
+        ulong libraryBytes, byte[] output, ulong capacity, out uint fit);
 }

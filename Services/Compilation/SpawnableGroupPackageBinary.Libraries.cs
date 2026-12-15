@@ -11,7 +11,8 @@ public static partial class SpawnableGroupPackageBinary
     // #215/#227: header flag: the library block follows the dependency table, before the Fixed Seed.
     private const uint HeaderLibraries = 64;
     internal const byte LibrarySpriteAnimation = 1;
-    // #215: a Point Set table source (table kind 13 + key). Soft: flag byte 1, no payload (the .lfxlib file holds it).
+    // #215: a Point Set table source (table kind 13 + key). Soft: flag byte 1; the payload is the slot (#244: u8 point kind,
+    // u8[3] 0, 16-byte library id, u32 + UTF-8 library name, u32 + UTF-8 output name); the .lfxpts file holds the source.
     internal const byte LibraryPointSet = 2;
     private const byte LibrarySoft = 1;
     internal const int MaximumLibraryEntries = 4096;
@@ -93,7 +94,7 @@ public static partial class SpawnableGroupPackageBinary
         {
             if (!(points.Soft && points.Payload.Length == 0) && !LibraryKey(LibraryPointSet, points.Payload).AsSpan().SequenceEqual(points.Key))
                 throw new InvalidDataException($"Point Set library '{points.Name}': its key does not match its content.");
-            all.Add(new(LibraryPointSet, points.Key, points.Soft ? [] : points.Payload, points.Soft));
+            all.Add(new(LibraryPointSet, points.Key, points.Soft ? WriteSlot(points) : points.Payload, points.Soft));
         }
         if (all.Count > MaximumLibraryEntries)
             throw new InvalidDataException($"A package holds at most {MaximumLibraryEntries} library entries.");
@@ -130,8 +131,8 @@ public static partial class SpawnableGroupPackageBinary
             var soft = flags == LibrarySoft;
             var key = reader.ReadBytes(16);
             var payload = ReadBlob(reader);
-            if (key.Length != 16 || (payload.Length == 0) != soft || payload.Length > MaximumLibraryPayloadBytes ||
-                (!soft && !LibraryKey(kind, payload).AsSpan().SequenceEqual(key)) ||
+            if (key.Length != 16 || payload.Length == 0 || payload.Length > MaximumLibraryPayloadBytes ||
+                (soft ? ReadSlot(payload, key) is null : !LibraryKey(kind, payload).AsSpan().SequenceEqual(key)) ||
                 !entries.TryAdd(Convert.ToHexString(key).ToLowerInvariant(), new(kind, key, payload, soft)))
                 throw new InvalidDataException("Invalid package library entry.");
         }
@@ -159,8 +160,54 @@ public static partial class SpawnableGroupPackageBinary
         return result with
         {
             PointSetLibraries = entries.Values.Where(entry => entry.Kind == LibraryPointSet)
-                .Select(entry => new PointSetLibraryPayload(Guid.Empty, "", 0, entry.Soft, entry.Key, entry.Payload)).ToArray()
+                .Select(entry => entry.Soft ? ReadSlot(entry.Payload, entry.Key)!
+                    : new PointSetLibraryPayload(Guid.Empty, "", 0, false, entry.Key, entry.Payload)).ToArray()
         };
+    }
+
+    // #244: a soft library slot: what the effect reads (output, point kind) and the library it was built with.
+    private static byte[] WriteSlot(PointSetLibraryPayload points)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            writer.Write(points.PointKind);
+            writer.Write((byte)0);
+            writer.Write((byte)0);
+            writer.Write((byte)0);
+            writer.Write(points.Id.ToByteArray(bigEndian: true));
+            foreach (var text in new[] { points.Name, points.Output })
+            {
+                var bytes = Encoding.UTF8.GetBytes(text);
+                if (bytes.Length is 0 or > 1024)
+                    throw new InvalidDataException($"Point Set library '{points.Name}': a soft library needs a name and an output of 1 to 1024 bytes.");
+                writer.Write((uint)bytes.Length);
+                writer.Write(bytes);
+            }
+        }
+        return stream.ToArray();
+    }
+
+    // The slot as a payload record (Payload empty: the .lfxpts file holds the source); null when malformed.
+    private static PointSetLibraryPayload? ReadSlot(byte[] slot, byte[] key)
+    {
+        if (slot.Length < 28 || slot[0] is not (1 or 2) || slot[1] != 0 || slot[2] != 0 || slot[3] != 0) return null;
+        var id = new Guid(slot.AsSpan(4, 16), bigEndian: true);
+        var at = 20;
+        string? Text()
+        {
+            if (slot.Length - at < 4) return null;
+            var length = BitConverter.ToUInt32(slot, at);
+            at += 4;
+            if (length is 0 or > 1024 || slot.Length - at < length) return null;
+            var text = Encoding.UTF8.GetString(slot, at, (int)length);
+            at += (int)length;
+            return text;
+        }
+        var name = Text();
+        var output = Text();
+        if (name is null || output is null || at != slot.Length) return null;
+        return new PointSetLibraryPayload(id, name, 0, true, key, []) { Output = output, PointKind = slot[0] };
     }
 
     internal static byte[] ExpandReferences(byte[] json, Dictionary<string, LibraryEntry> entries, HashSet<string> used)

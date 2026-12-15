@@ -88,9 +88,10 @@ internal static class Converter
                 throw new InvalidDataException("Resource manifest export requires explicit mapping, snapshot and target project options.");
             }
             if (args[0] == "convert" && export is null &&
-                !Path.GetExtension(output).Equals(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
+                !Path.GetExtension(output).Equals(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase) &&
+                !Path.GetExtension(output).Equals(EffectBundle.FileExtension, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("Compiled effects use .lfxp; choose a .lfxp output path.");
+                throw new InvalidDataException("Compiled effects use .lfxp (or .lfxbundle); choose a .lfxp or .lfxbundle output path.");
             }
             var resolver = new GroupCompilationResolver(libraries, embedded);
             if (args[0] == "convert")
@@ -212,7 +213,7 @@ internal static class Converter
 
     private static void Usage(TextWriter writer)
     {
-        writer.WriteLine("Usage: LiberaFxConverter convert <input.lfxproj> <output.lfxp|output.lfxrm> [options]");
+        writer.WriteLine("Usage: LiberaFxConverter convert <input.lfxproj> <output.lfxp|output.lfxbundle|output.lfxrm> [options]");
         writer.WriteLine("       LiberaFxConverter batch <input-directory> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--force]");
@@ -227,6 +228,7 @@ internal static class Converter
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("Source projects and group libraries are never modified.");
         writer.WriteLine("All effect exports use .lfxp packages, including simple graphs, lifecycle and runtime Signal timeline keys.");
+        writer.WriteLine("Soft Point Set libraries are written as .lfxpts files beside the package; an output named *.lfxbundle writes one bundle per engine (the effect and its .lfxpts files; the engine binds them on import).");
         writer.WriteLine("Mapped .lfxrm: [--resource-map <file>] --binding-snapshot <file> --target-engine <engine> --target-project <guid>");
         writer.WriteLine("The project identity document is used unless an identical --resource-map is supplied. Snapshot assertions are not live verification.");
         writer.WriteLine("       LiberaFxConverter shaders [--verify] [--root <repository>] [--plugins <directory>]");
@@ -302,13 +304,24 @@ internal static class Converter
             // #146/#185: LOD presets come from the project settings when they are loaded; otherwise the saved copies.
             foreach (var note in DrawLevelsLowering.Notes(graph)) Console.Error.WriteLine(note);
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
+            // #244: an output named *.lfxbundle writes <name>.<engine>.lfxbundle (the effect and its soft libraries).
             if (export is null)
             {
-                var outputs = EnginePackageExport.Compile(graph, EnginePackageExport.BaseName(output));
+                var bundle = output.EndsWith(EffectBundle.FileExtension, StringComparison.OrdinalIgnoreCase);
+                var outputs = EnginePackageExport.Compile(graph,
+                    EnginePackageExport.BaseName(bundle ? Path.ChangeExtension(output, EffectBinary.FileExtension) : output));
                 var folder = Path.GetDirectoryName(output)!;
                 Directory.CreateDirectory(folder);
                 foreach (var package in outputs)
                 {
+                    if (bundle)
+                    {
+                        var bundlePath = Path.Combine(folder, package.BundleFileName);
+                        if (!force && File.Exists(bundlePath)) throw new IOException($"Output already exists: {bundlePath}");
+                        await File.WriteAllBytesAsync(bundlePath, package.BundleBytes());
+                        Console.WriteLine($"{input} -> {bundlePath}");
+                        continue;
+                    }
                     var path = Path.Combine(folder, package.FileName);
                     if (!force && File.Exists(path)) throw new IOException($"Output already exists: {path}");
                     temporary = Path.Combine(folder, $".liberafx-{Guid.NewGuid():N}.tmp");
@@ -316,7 +329,7 @@ internal static class Converter
                     File.Move(temporary, path, force);
                     temporary = null;
                     Console.WriteLine($"{input} -> {path}");
-                    // #215: soft Point Set libraries, each its own .lfxlib file beside the package.
+                    // #215/#244: soft Point Set libraries, each its own .lfxpts file beside the package.
                     foreach (var library in package.Libraries)
                     {
                         var libraryPath = Path.Combine(folder, library.FileName);

@@ -51,7 +51,25 @@ auto registry() -> Registry&
 }
 
 constexpr std::uint32_t kLbLibraryContainerVersion = 1u;
-constexpr std::uint32_t kLbLibraryMaxNameBytes = 1024u;
+
+auto readU32(const std::uint8_t* bytes, std::size_t size, std::size_t& at, std::uint32_t& value) -> bool
+{
+    if (size - at < 4) return false;
+    value = static_cast<std::uint32_t>(bytes[at]) | (static_cast<std::uint32_t>(bytes[at + 1]) << 8) |
+        (static_cast<std::uint32_t>(bytes[at + 2]) << 16) | (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
+    at += 4;
+    return true;
+}
+
+// u32 + UTF-8 text of 1..kLbLibraryMaxNameBytes bytes.
+auto readName(const std::uint8_t* bytes, std::size_t size, std::size_t& at, std::string& out) -> bool
+{
+    auto length = std::uint32_t{};
+    if (!readU32(bytes, size, at, length) || length == 0 || length > kLbLibraryMaxNameBytes || size - at < length) return false;
+    out.assign(reinterpret_cast<const char*>(bytes + at), length);
+    at += length;
+    return true;
+}
 
 } // namespace detail
 
@@ -73,8 +91,11 @@ auto validEntries(const std::vector<Entry>& entries) -> bool
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
         const auto& entry = entries[index];
-        if (entry.soft != entry.payload.empty() || (entry.soft && entry.kind != kLbPackageLibraryPointSet)) return false;
-        if (!entry.soft && key(entry.kind, entry.payload.data(), entry.payload.size()) != entry.key) return false;
+        if (entry.payload.empty() || (entry.soft && entry.kind != kLbPackageLibraryPointSet)) return false;
+        auto slot = SpawnablePackageLibrarySlot{};
+        if (entry.soft ? !readSlot(entry.payload.data(), entry.payload.size(), slot)
+                       : key(entry.kind, entry.payload.data(), entry.payload.size()) != entry.key)
+            return false;
         for (auto other = std::size_t{}; other < index; ++other)
             if (entries[other].key == entry.key) return false;
     }
@@ -128,7 +149,13 @@ auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> boo
         {
             if (!used[index]) return false;
         }
-        else if (entry.soft) package.softLibraries.push_back(entry.key);
+        else if (entry.soft)
+        {
+            auto slot = SpawnablePackageLibrarySlot{};
+            if (!readSlot(entry.payload.data(), entry.payload.size(), slot)) return false;
+            slot.key = entry.key;
+            package.softLibraries.push_back(std::move(slot));
+        }
         else package.pointSetLibraries.push_back(hold(entry.key, entry.payload));
     }
     return true;
@@ -157,27 +184,32 @@ auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> pay
     return held;
 }
 
+auto readSlot(const std::uint8_t* bytes, std::size_t size, SpawnablePackageLibrarySlot& out) -> bool
+{
+    if (!bytes || size < 20 || (bytes[0] != kLbLibraryPointKindPoints && bytes[0] != kLbLibraryPointKindCurve) ||
+        bytes[1] != 0 || bytes[2] != 0 || bytes[3] != 0)
+        return false;
+    out.pointKind = bytes[0];
+    std::copy_n(bytes + 4, 16, out.id.begin());
+    auto at = std::size_t{20};
+    return detail::readName(bytes, size, at, out.name) && detail::readName(bytes, size, at, out.output) && at == size;
+}
+
+auto pointKind(const std::vector<std::uint8_t>& payload) -> std::uint8_t
+{
+    // A Point Set table source: 5 a Procedural Spline (a curve); 0 a Procedural Model, 3 an Engine Mesh, 8 frozen data.
+    return !payload.empty() && payload[0] == 5 ? kLbLibraryPointKindCurve : kLbLibraryPointKindPoints;
+}
+
 auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) -> bool
 {
-    if (!bytes) return false;
-    auto at = std::size_t{};
-    auto readU32 = [&](std::uint32_t& value) {
-        if (size - at < 4) return false;
-        value = static_cast<std::uint32_t>(bytes[at]) | (static_cast<std::uint32_t>(bytes[at + 1]) << 8) |
-            (static_cast<std::uint32_t>(bytes[at + 2]) << 16) | (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
-        at += 4;
-        return true;
-    };
+    if (!bytes || size < 8 || std::memcmp(bytes, "LFPT", 4) != 0) return false;
+    auto at = std::size_t{4};
     auto version = std::uint32_t{};
-    if (size < 4 || std::memcmp(bytes, "LFXL", 4) != 0) return false;
-    at = 4;
-    if (!readU32(version) || version != detail::kLbLibraryContainerVersion || size - at < 16) return false;
+    if (!detail::readU32(bytes, size, at, version) || version != detail::kLbLibraryContainerVersion || size - at < 16) return false;
     std::copy_n(bytes + at, 16, out.id.begin());
     at += 16;
-    auto nameLength = std::uint32_t{};
-    if (!readU32(nameLength) || nameLength == 0 || nameLength > detail::kLbLibraryMaxNameBytes || size - at < nameLength) return false;
-    out.name.assign(reinterpret_cast<const char*>(bytes + at), nameLength);
-    at += nameLength;
+    if (!detail::readName(bytes, size, at, out.name) || !detail::readName(bytes, size, at, out.output)) return false;
     if (size - at < 12 || bytes[at] != kLbPackageLibraryPointSet || bytes[at + 1] != 0 || bytes[at + 2] != 0 || bytes[at + 3] != 0)
         return false;
     out.kind = bytes[at];
@@ -186,9 +218,91 @@ auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) 
     for (auto index = 0u; index < 8u; ++index) out.revision |= static_cast<std::uint64_t>(bytes[at + index]) << (8u * index);
     at += 8;
     auto length = std::uint32_t{};
-    if (!readU32(length) || length == 0 || length > kLbPackageMaxLibraryPayloadBytes || size - at != length) return false;
+    if (!detail::readU32(bytes, size, at, length) || length == 0 || length > kLbPackageMaxLibraryPayloadBytes || size - at != length)
+        return false;
     out.payload.assign(bytes + at, bytes + size);
     out.key = key(out.kind, out.payload.data(), out.payload.size());
+    out.pointKind = pointKind(out.payload);
+    return true;
+}
+
+auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library) -> Fit
+{
+    if (library.output != slot.output) return Fit::Output;
+    if (library.pointKind != slot.pointKind) return Fit::PointKind;
+    return Fit::Ok;
+}
+
+auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, const std::uint8_t* library, std::size_t librarySize,
+    std::vector<std::uint8_t>& out, Fit& fit) -> Result
+{
+    fit = Fit::NotALibrary;
+    auto loaded = SpawnablePackage{};
+    if (const auto status = loadSpawnablePackage(package, size, loaded); status != Result::Ok) return status;
+    if (slot >= loaded.softLibraries.size()) return Result::InvalidArgument;
+    auto container = Container{};
+    if (!readContainer(library, librarySize, container)) return Result::InvalidArgument;
+    fit = compatibility(loaded.softLibraries[slot], container);
+    if (fit != Fit::Ok) return Result::InvalidArgument;
+    const auto from = loaded.softLibraries[slot].key;
+    out.assign(package, package + size);
+    if (from == container.key) return Result::Ok;
+    // The key is the first 16 bytes of a SHA-256: the package names it only in the slot's library entry and in the
+    // Point Set tables (table kind 13 + key). Every copy is replaced; the result must load with the new key in the slot.
+    for (auto at = std::size_t{}; at + 16 <= out.size();)
+    {
+        if (std::equal(from.begin(), from.end(), out.begin() + static_cast<std::ptrdiff_t>(at)))
+        {
+            std::copy(container.key.begin(), container.key.end(), out.begin() + static_cast<std::ptrdiff_t>(at));
+            at += 16;
+        }
+        else ++at;
+    }
+    auto check = SpawnablePackage{};
+    if (loadSpawnablePackage(out.data(), out.size(), check) != Result::Ok || slot >= check.softLibraries.size() ||
+        check.softLibraries[slot].key != container.key)
+    {
+        out.clear();
+        return Result::InvalidArgument;
+    }
+    return Result::Ok;
+}
+
+auto readBundle(const std::uint8_t* bytes, std::size_t size, std::vector<BundleEntry>& out) -> bool
+{
+    if (!bytes || size < 12 || std::memcmp(bytes, "LFXB", 4) != 0) return false;
+    auto at = std::size_t{4};
+    auto version = std::uint32_t{};
+    auto count = std::uint32_t{};
+    if (!detail::readU32(bytes, size, at, version) || version != 1u || !detail::readU32(bytes, size, at, count) || count == 0 ||
+        count > 4097u)
+        return false;
+    auto entries = std::vector<BundleEntry>{};
+    entries.reserve(count);
+    for (auto index = 0u; index < count; ++index)
+    {
+        auto entry = BundleEntry{};
+        if (size - at < 8 || (bytes[at] != 1u && bytes[at] != 2u) || bytes[at + 1] != 0 || bytes[at + 2] != 0 || bytes[at + 3] != 0)
+            return false;
+        entry.kind = bytes[at];
+        at += 4;
+        auto length = std::uint32_t{};
+        if (!detail::readU32(bytes, size, at, entry.slot) || !detail::readName(bytes, size, at, entry.name) ||
+            !detail::readU32(bytes, size, at, length) || length == 0 || size - at < length)
+            return false;
+        // One effect, first; one library per slot; a plain file name.
+        if ((index == 0) != (entry.kind == 1u) || (entry.kind == 1u) != (entry.slot == 0xFFFFFFFFu) ||
+            entry.name.find_first_of("/\\:") != std::string::npos || entry.name == "." || entry.name == "..")
+            return false;
+        for (const auto& known : entries)
+            if (known.kind == 2u && entry.kind == 2u && known.slot == entry.slot) return false;
+        entry.offset = at;
+        entry.size = length;
+        at += length;
+        entries.push_back(std::move(entry));
+    }
+    if (at != size) return false;
+    out = std::move(entries);
     return true;
 }
 
@@ -219,7 +333,7 @@ auto missing(const SpawnablePackage& package) -> std::uint32_t
 {
     auto count = std::uint32_t{};
     for (const auto& item : package.softLibraries)
-        if (!find(item)) ++count;
+        if (!find(item.key)) ++count;
     return count;
 }
 
@@ -236,6 +350,8 @@ auto readLibraryFile(const std::uint8_t* bytes, std::size_t size, LibraryFileInf
     info.id = container.id;
     info.key = container.key;
     info.name = std::move(container.name);
+    info.output = std::move(container.output);
+    info.pointKind = container.pointKind;
     info.revision = container.revision;
     return true;
 }
@@ -253,6 +369,36 @@ auto unregisterLibrary(const std::array<std::uint8_t, 16>& key) -> bool
 auto missingLibraries(const SpawnablePackage& package) -> std::uint32_t
 {
     return package_libraries::missing(package);
+}
+
+auto libraryRegistered(const SpawnablePackageLibrarySlot& slot) -> bool
+{
+    return package_libraries::find(slot.key) != nullptr;
+}
+
+auto readBundle(const std::uint8_t* bytes, std::size_t size, std::vector<BundleFile>& out) -> bool
+{
+    auto entries = std::vector<package_libraries::BundleEntry>{};
+    if (!package_libraries::readBundle(bytes, size, entries)) return false;
+    out.clear();
+    for (auto& entry : entries) out.push_back({entry.kind, entry.slot, std::move(entry.name), entry.offset, entry.size});
+    return true;
+}
+
+auto libraryFits(const SpawnablePackageLibrarySlot& slot, const std::uint8_t* bytes, std::size_t size) -> LibraryFit
+{
+    auto container = package_libraries::Container{};
+    if (!package_libraries::readContainer(bytes, size, container)) return LibraryFit::NotALibrary;
+    return static_cast<LibraryFit>(package_libraries::compatibility(slot, container));
+}
+
+auto bindLibrary(const std::uint8_t* package, std::size_t size, std::uint32_t slot, const std::uint8_t* library,
+    std::size_t librarySize, std::vector<std::uint8_t>& out, LibraryFit& fit) -> Result
+{
+    auto inner = package_libraries::Fit::NotALibrary;
+    const auto status = package_libraries::bind(package, size, slot, library, librarySize, out, inner);
+    fit = static_cast<LibraryFit>(inner);
+    return status;
 }
 
 } // namespace liberafx

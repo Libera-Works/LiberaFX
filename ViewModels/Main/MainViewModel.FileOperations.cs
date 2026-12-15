@@ -145,12 +145,14 @@ public sealed partial class MainViewModel
                 Title = LocalizationService.Shared.Get("Messages.ExportBinaryTitle"),
                 DefaultExtension = EffectBinary.FileExtension.TrimStart('.'),
                 SuggestedFileName = packages[0].FileName,
-                FileTypeChoices = [VfxBinaryFileType]
+                FileTypeChoices = [VfxBinaryFileType, VfxBundleFileType]
             });
             if (file is null) return;
-            if (!file.Name.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
+            // #244: a .lfxbundle name writes one bundle per engine (the effect and its soft Point Set libraries).
+            var bundle = file.Name.EndsWith(EffectBundle.FileExtension, StringComparison.OrdinalIgnoreCase);
+            if (!bundle && !file.Name.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
                 throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
-            var chosenBase = EnginePackageExport.BaseName(file.Name);
+            var chosenBase = EnginePackageExport.BaseName(bundle ? Path.ChangeExtension(file.Name, EffectBinary.FileExtension) : file.Name);
             if (chosenBase != baseName)
                 packages = EnginePackageExport.Compile(snapshot, chosenBase, ConnectedEngineProject);
             var localPath = file.TryGetLocalPath();
@@ -162,8 +164,14 @@ public sealed partial class MainViewModel
             {
                 if (folder is null)
                 {
-                    await WriteStorageFileAtomicallyAsync(file, package.Bytes);
+                    await WriteStorageFileAtomicallyAsync(file, bundle ? package.BundleBytes() : package.Bytes);
                     written.Add(file.Name);
+                    continue;
+                }
+                if (bundle)
+                {
+                    await WriteLocalFileAtomicallyAsync(Path.Combine(folder, package.BundleFileName), package.BundleBytes());
+                    written.Add(package.BundleFileName);
                     continue;
                 }
                 var target = Path.Combine(folder, package.FileName);
@@ -172,7 +180,8 @@ public sealed partial class MainViewModel
                     throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
                 await WriteLocalFileAtomicallyAsync(target, package.Bytes);
                 written.Add(package.FileName);
-                // #215: each soft Point Set library as its own file beside the package (the engine imports and loads it).
+                // #215/#244: each soft Point Set library as its own .lfxpts file beside the package; the engine imports it
+                // and the user binds it to the effect (a .lfxbundle binds it on import).
                 foreach (var libraryFile in package.Libraries)
                 {
                     await WriteLocalFileAtomicallyAsync(Path.Combine(folder, libraryFile.FileName), libraryFile.Bytes);

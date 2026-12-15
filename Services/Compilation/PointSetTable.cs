@@ -43,12 +43,18 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
     public PointSetConstraint? Constraint { get; init; }
     // #215: the set comes from a Point Set library; its table source goes into the package's library block (kind 13 +
-    // key in the table), or, soft, into the library's own .lfxlib file.
+    // key in the table), or, soft, into the library's own .lfxpts file (#244: the package keeps a slot naming the output).
     public PointSets.PointSetLibraryUse? Library { get; init; }
 }
 
 // #215: the table sources of library sets a compilation wrote (key = SpawnableGroupPackageBinary.LibraryKey(2, payload)).
-public sealed record PointSetLibraryPayload(Guid Id, string Name, long Revision, bool Soft, byte[] Key, byte[] Payload);
+// #244: Output is the library's Point Set Output; PointKind 1 points, 2 a curve (what a bound .lfxpts file must match).
+public sealed record PointSetLibraryPayload(Guid Id, string Name, long Revision, bool Soft, byte[] Key, byte[] Payload)
+{
+    public string Output { get; init; } = "";
+    public byte PointKind { get; init; } = 1;
+    public static byte PointKindOf(byte[] payload) => payload.Length > 0 && payload[0] == 5 ? (byte)2 : (byte)1;
+}
 
 public sealed class PointSetLibraryPayloads
 {

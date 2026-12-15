@@ -596,6 +596,12 @@ public partial class MainViewModel : ViewModelBase
         Patterns = ["*.lfxp"]
     };
 
+    // #244: the effect and the soft Point Set libraries it reads in one file, Name.<engine>.lfxbundle.
+    private static FilePickerFileType VfxBundleFileType => new(LocalizationService.Shared.Get("Messages.BundleFileType"))
+    {
+        Patterns = ["*.lfxbundle"]
+    };
+
     /// <summary>
     /// Stages writes through a sibling temporary file when a local path is available so failed exports never expose partial output.
     /// </summary>

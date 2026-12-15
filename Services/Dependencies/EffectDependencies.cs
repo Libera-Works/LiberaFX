@@ -76,7 +76,7 @@ public static class EffectDependencies
                         node.Name, sprite.Link.Id, Tag: DependencyKeys.SpriteLibrary),
                     DependencyEdgeKind.Reference, DependencyStrength.Hard, node, scope);
             }
-            // #215: a Point Set library reader: hard (in the package) or soft (the engine loads its .lfxlib).
+            // #215: a Point Set library reader: hard (in the package) or soft (the engine loads its .lfxpts).
             foreach (var points in LiberaFx.Services.PointSets.PointSetLibrary.References(graph))
             {
                 var node = graph.Nodes.First(item => item.Id == points.NodeId);

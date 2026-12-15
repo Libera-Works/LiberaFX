@@ -58,7 +58,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public IReadOnlyList<PackageDependency> Dependencies { get; init; } = [];
     // #215: the Point Set library sources the CPU programs name by key (table kind 13): in the library block, a soft one
-    // by key only (its .lfxlib file holds the content).
+    // by key only (its .lfxpts file holds the content; #244: the package keeps its slot).
     [JsonIgnore]
     public IReadOnlyList<PointSetLibraryPayload> PointSetLibraries { get; init; } = [];
     public byte[] CpuPrograms { get; init; } = [];

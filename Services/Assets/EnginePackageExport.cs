@@ -12,23 +12,24 @@ public static class EnginePackageExport
 {
     public sealed record EnginePackage(EngineDefinition Engine, string FileName, byte[] Bytes)
     {
-        // #215: the soft Point Set libraries the package names, each its own file next to it (Name.<engine>.lfxlib).
+        // #215/#244: the soft Point Set libraries the package names, in slot order: each its own .lfxpts file next to
+        // the package (Library.Output.<engine>.lfxpts), or inside the .lfxbundle (BundleName).
         public IReadOnlyList<LibraryFile> Libraries { get; init; } = [];
+
+        // #244: the effect and its soft libraries as one .lfxbundle (Name.<engine>.lfxbundle).
+        public string BundleFileName => Path.GetFileNameWithoutExtension(FileName) + EffectBundle.FileExtension;
+        public byte[] BundleBytes() => EffectBundle.Write(this);
     }
 
-    public sealed record LibraryFile(string FileName, byte[] Bytes);
+    public sealed record LibraryFile(string FileName, byte[] Bytes, string BundleName);
 
-    // #215 (shared-libraries.md §5.3): one .lfxlib file per soft Point Set library of a package.
+    // #215/#244 (shared-libraries.md §5.3): one .lfxpts file per soft Point Set library output of a package, slot order.
     public static IReadOnlyList<LibraryFile> SoftLibraries(SpawnableGroupPackage package, EngineDefinition engine) =>
         package.PointSetLibraries.Where(item => item.Soft).Select(item => new LibraryFile(
-            SafeName(item.Name) + "." + engine.FileSuffix + PointSets.PointSetLibrary.ContainerExtension,
-            PointSets.PointSetLibrary.WriteContainer(item.Id, item.Name, item.Revision, item.Payload))).ToArray();
-
-    private static string SafeName(string name)
-    {
-        var safe = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
-        return safe.Length == 0 ? "PointSetLibrary" : safe;
-    }
+            PointSets.PointSetLibrary.SafeFileName(item.Name, "PointSetLibrary") + "." +
+                PointSets.PointSetLibrary.SafeFileName(item.Output, "Points") + "." + engine.FileSuffix + PointSets.PointSetLibrary.ContainerExtension,
+            PointSets.PointSetLibrary.WriteContainer(item.Id, item.Name, item.Output, item.Revision, item.Payload),
+            PointSets.PointSetLibrary.EngineFileName(item.Id, item.Name, item.Output))).ToArray();
 
     public static string FileName(string baseName, EngineDefinition engine) =>
         baseName + "." + engine.FileSuffix + EffectBinary.FileExtension;
