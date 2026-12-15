@@ -194,5 +194,16 @@
   "PointSet.LibraryOutput": "Library Point Set",
   "PointSet.LibraryLoad": "Load",
   "PointSet.LibraryLoad.Hard": "Hard (with the effect)",
-  "PointSet.LibraryLoad.Soft": "Soft (the engine loads it)"
+  "PointSet.LibraryLoad.Soft": "Soft (the engine loads it)",
+  "PointSet.Library.NameHint": "Library name",
+  "PointSet.Library.Save": "Save as Point Set library",
+  "PointSet.Library.SaveHelp": "Saves this Point Set's source (the nodes before this output) as a library asset in the team library folder; this output then reads it through an External Points card.",
+  "PointSet.Library.Use": "Use library",
+  "PointSet.Library.UseHelp": "Reads the chosen library Point Set. Hard: it is in the effect's package. Soft: the engine loads the library file and the effect starts once it is loaded.",
+  "PointSet.Library.MakeLocal": "Make local",
+  "PointSet.Library.MakeLocalHelp": "Puts the library's nodes into this effect in place of this card, to edit them here.",
+  "PointSet.Library.Linked": "Library: {0} (revision {1}, {2})",
+  "PointSet.Library.Saved": "Saved Point Set library '{0}'.",
+  "PointSet.Library.Used": "Reading {0}.",
+  "PointSet.Library.Choose": "Choose a library Point Set first."
 }

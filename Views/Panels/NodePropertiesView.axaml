@@ -375,6 +375,24 @@
                         ToolTip.Tip="{DynamicResource Text.Panels.ClearFieldBakeHelp}" />
                 <TextBlock Text="{Binding FieldBakeStatus}" IsVisible="{Binding HasFieldBake}" TextWrapping="Wrap"
                            VerticalAlignment="Center" Opacity="0.8" />
+                <!-- #215 Point Set libraries -->
+                <TextBox Text="{Binding PointSetLibraryName}" Width="160" IsVisible="{Binding CanSavePointSetLibrary}"
+                         Watermark="{DynamicResource Text.PointSet.Library.NameHint}" />
+                <Button Classes="editor-action" Content="{DynamicResource Text.PointSet.Library.Save}"
+                        IsVisible="{Binding CanSavePointSetLibrary}" Click="OnSavePointSetLibraryClick"
+                        ToolTip.Tip="{DynamicResource Text.PointSet.Library.SaveHelp}" />
+                <ComboBox ItemsSource="{Binding PointSetLibraryChoices}" SelectedItem="{Binding SelectedPointSetLibraryChoice}"
+                          IsVisible="{Binding IsPointSetLibraryCard}" MinWidth="180" />
+                <CheckBox Content="{DynamicResource Text.PointSet.LibraryLoad.Soft}" IsChecked="{Binding PointSetLibrarySoft}"
+                          IsVisible="{Binding IsPointSetLibraryCard}" />
+                <Button Classes="editor-action" Content="{DynamicResource Text.PointSet.Library.Use}"
+                        IsVisible="{Binding IsPointSetLibraryCard}" Click="OnUsePointSetLibraryClick"
+                        ToolTip.Tip="{DynamicResource Text.PointSet.Library.UseHelp}" />
+                <Button Classes="editor-action" Content="{DynamicResource Text.PointSet.Library.MakeLocal}"
+                        IsVisible="{Binding IsLinkedPointSetLibrary}" Click="OnMakePointSetLibraryLocalClick"
+                        ToolTip.Tip="{DynamicResource Text.PointSet.Library.MakeLocalHelp}" />
+                <TextBlock Text="{Binding PointSetLibraryStatus}" IsVisible="{Binding IsLinkedPointSetLibrary}" TextWrapping="Wrap"
+                           VerticalAlignment="Center" Opacity="0.8" />
                 <Button Classes="editor-action" Content="{DynamicResource Text.Panels.PublishGroupCurves}"
                         IsVisible="{Binding CanPublishCurves}"
                         Command="{Binding PublishCurvesCommand}"

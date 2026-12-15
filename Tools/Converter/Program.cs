@@ -313,6 +313,13 @@ internal static class Converter
                     File.Move(temporary, path, force);
                     temporary = null;
                     Console.WriteLine($"{input} -> {path}");
+                    // #215: soft Point Set libraries, each its own .lfxlib file beside the package.
+                    foreach (var library in package.Libraries)
+                    {
+                        var libraryPath = Path.Combine(folder, library.FileName);
+                        await File.WriteAllBytesAsync(libraryPath, library.Bytes);
+                        Console.WriteLine($"{input} -> {libraryPath}");
+                    }
                 }
                 return true;
             }

@@ -1250,6 +1250,8 @@ internal static class Program
         if (args is ["--shared-libraries"])
         {
             SharedLibraryTests.Run();
+            // The Point Set library editor flow needs the UI (only with an isolated data root).
+            if (Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { Length: > 0 }) InitializeIsolatedUi();
             PointSetLibraryTests.Run();
             return;
         }

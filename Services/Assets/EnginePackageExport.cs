@@ -10,7 +10,25 @@ namespace LiberaFx.Services.Assets;
 // its engine, and an engine refuses a package made for another.
 public static class EnginePackageExport
 {
-    public sealed record EnginePackage(EngineDefinition Engine, string FileName, byte[] Bytes);
+    public sealed record EnginePackage(EngineDefinition Engine, string FileName, byte[] Bytes)
+    {
+        // #215: the soft Point Set libraries the package names, each its own file next to it (Name.<engine>.lfxlib).
+        public IReadOnlyList<LibraryFile> Libraries { get; init; } = [];
+    }
+
+    public sealed record LibraryFile(string FileName, byte[] Bytes);
+
+    // #215 (shared-libraries.md §5.3): one .lfxlib file per soft Point Set library of a package.
+    public static IReadOnlyList<LibraryFile> SoftLibraries(SpawnableGroupPackage package, EngineDefinition engine) =>
+        package.PointSetLibraries.Where(item => item.Soft).Select(item => new LibraryFile(
+            SafeName(item.Name) + "." + engine.FileSuffix + PointSets.PointSetLibrary.ContainerExtension,
+            PointSets.PointSetLibrary.WriteContainer(item.Id, item.Name, item.Revision, item.Payload))).ToArray();
+
+    private static string SafeName(string name)
+    {
+        var safe = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
+        return safe.Length == 0 ? "PointSetLibrary" : safe;
+    }
 
     public static string FileName(string baseName, EngineDefinition engine) =>
         baseName + "." + engine.FileSuffix + EffectBinary.FileExtension;
@@ -35,15 +53,22 @@ public static class EnginePackageExport
         return EngineTargets.Effective(graph).Select(id =>
         {
             var engine = EngineTargets.Require(id);
-            return new EnginePackage(engine, FileName(baseName, engine), CompileFor(graph, engine, connectedProject?.Invoke(id)));
+            var package = BuildFor(graph, engine, connectedProject?.Invoke(id));
+            return new EnginePackage(engine, FileName(baseName, engine), SpawnableGroupPackageBinary.Serialize(package))
+            {
+                Libraries = SoftLibraries(package, engine)
+            };
         }).ToArray();
     }
 
-    public static byte[] CompileFor(GraphSnapshot graph, EngineDefinition engine, EngineProjectIdentity? preferred = null)
+    public static byte[] CompileFor(GraphSnapshot graph, EngineDefinition engine, EngineProjectIdentity? preferred = null) =>
+        SpawnableGroupPackageBinary.Serialize(BuildFor(graph, engine, preferred));
+
+    public static SpawnableGroupPackage BuildFor(GraphSnapshot graph, EngineDefinition engine, EngineProjectIdentity? preferred = null)
     {
         var document = ResourceIdentityExport.MergeEmbedded(graph, graph.ResourceIdentities ?? Empty);
         if (document.Uses.Count == 0 && document.ParameterUses.Count == 0)
-            return EffectBinary.Compile(graph with { ResourceIdentities = null }, engine.Id);
+            return EffectBinary.Build(graph with { ResourceIdentities = null }, engine.Id);
         var projects = document.ResourceBindings.Select(item => item.Project).Where(item => item.Engine == engine.Id).Distinct().ToArray();
         var project = projects.Length switch
         {
@@ -73,7 +98,7 @@ public static class EnginePackageExport
                 throw new InvalidDataException($"{engine.DisplayName}: material parameter {use.PinId} of " +
                     $"{Describe(nodes, use.InstancePath, use.NodeId)} has no {engine.DisplayName} binding.");
         }
-        return EffectBinary.Compile(graph, new ResourceIdentityRenderContext(resolver, graph: graph), engine.Id);
+        return EffectBinary.Build(graph, new ResourceIdentityRenderContext(resolver, graph: graph), engine.Id);
     }
 
     // Live preview on one engine: the assets recorded for it (any project of that engine, the connected one first);

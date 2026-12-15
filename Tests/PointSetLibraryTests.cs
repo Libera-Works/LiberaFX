@@ -65,6 +65,7 @@ internal static class PointSetLibraryTests
         Compilation(graph, hard, asset);
         Dependencies(hard, asset);
         Native(graph, hard, asset);
+        EditorFlow(graph);
         Console.WriteLine("Point Set libraries: store, fragment rules, resolution, lowering, library block (stored once), dependency edges, native hard path and soft registration passed.");
     }
 
@@ -142,6 +143,12 @@ internal static class PointSetLibraryTests
         var back = PointSetLibrary.ReadContainer(container);
         Require(back.Id == asset.Id && back.Name == asset.Name && back.Payload.SequenceEqual(payload), "The .lfxlib file round-trips.");
         Throws(() => PointSetLibrary.ReadContainer(container[..^1]), "payload");
+        // Export writes one file per soft library beside each engine's package.
+        var engine = new EngineDefinition("unreal", "Unreal", "unreal", "path");
+        var files = LiberaFx.Services.Assets.EnginePackageExport.SoftLibraries(soft, engine);
+        Require(files.Single().FileName == $"Shapes.{engine.FileSuffix}{PointSetLibrary.ContainerExtension}" &&
+            PointSetLibrary.ReadContainer(files[0].Bytes).Payload.SequenceEqual(payload), "Export names the library file by library and engine.");
+        Require(LiberaFx.Services.Assets.EnginePackageExport.SoftLibraries(package, engine).Count == 0, "Hard libraries need no file.");
         var softRead = SpawnableGroupPackageBinary.Deserialize(softBytes);
         Require(softRead.PointSetLibraries.Single() is { Soft: true, Payload.Length: 0 }, "The reader sees the soft key.");
         Require(SpawnableGroupPackageBinary.Serialize(softRead).SequenceEqual(softBytes), "A soft package reads and writes the same.");
@@ -262,6 +269,36 @@ internal static class PointSetLibraryTests
             Require(register(corrupt, (ulong)corrupt.Length, key) == 2, "A damaged library file is refused.");
         }
         finally { NativeLibrary.Free(library); }
+    }
+
+    // Save as Point Set library, Use library, Make local in an Attribute graph: one undoable edit each, same compiled set.
+    private static void EditorFlow(GraphSnapshot effect)
+    {
+        if (Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is not { Length: > 0 } data) return;
+        var store = PointSetLibrary.Store(Path.Combine(Path.GetFullPath(data), "points-library-" + Guid.NewGuid().ToString("N")));
+        var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
+        graph.History.Execute(new LiberaFx.Models.Commands.ReplaceGraphSnapshotCommand(graph, graph.CreateSnapshot(), effect));
+        Require(graph.EnterLayer(GraphLayer.Attribute), "The Attribute graph opens.");
+        var own = PointSetTable.Extract(graph.CreateSnapshot()).Sets.Single();
+        var output = graph.Nodes.Single(node => node.Definition.Kind.Value == PointSetTable.OutputKind);
+        var before = graph.CreateSnapshot();
+        var asset = graph.SavePointSetLibrary(output, "Shapes", store);
+        var card = graph.Nodes.Single(node => node.Definition.Kind.Value == PointSetTable.ExternalPointsKind);
+        Require(graph.PointSetLibraryLinkOf(card) is { Soft: false } link && link.Id == asset.Id && store.Exists(asset.Id),
+            "Save as Point Set library writes the asset and reads it through External Points.");
+        var saved = PointSetTable.Extract(graph.CreateSnapshot()).Sets.Single();
+        Require(saved.ProceduralModel.SequenceEqual(own.ProceduralModel) && saved.Library?.Id == asset.Id, "The effect compiles the same set.");
+        Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) && graph.History.Redo(),
+            "Save as Point Set library is one undoable edit.");
+        card = graph.Nodes.Single(node => node.Definition.Kind.Value == PointSetTable.ExternalPointsKind);
+        graph.UsePointSetLibrary(card, asset, asset.Outputs[0], soft: true);
+        Require(graph.PointSetLibraryLinkOf(graph.Nodes.Single(node => node.Id == card.Id))!.Soft, "Use library sets the load.");
+        graph.MakePointSetLibraryLocal(graph.Nodes.Single(node => node.Id == card.Id));
+        var local = graph.CreateSnapshot();
+        Require(!local.Nodes.Any(PointSetLibrary.IsLibrary) && local.Nodes.All(node => PointSetLibrary.Use(node) is null),
+            "Make local leaves the effect's own nodes.");
+        var back = PointSetTable.Extract(graph.CreateSnapshot()).Sets.Single();
+        Require(back.ProceduralModel.SequenceEqual(own.ProceduralModel) && back.Library is null, "Made local, the set is the effect's own again.");
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);

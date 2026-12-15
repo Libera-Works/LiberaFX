@@ -172,6 +172,12 @@ public sealed partial class MainViewModel
                     throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
                 await WriteLocalFileAtomicallyAsync(target, package.Bytes);
                 written.Add(package.FileName);
+                // #215: each soft Point Set library as its own file beside the package (the engine imports and loads it).
+                foreach (var libraryFile in package.Libraries)
+                {
+                    await WriteLocalFileAtomicallyAsync(Path.Combine(folder, libraryFile.FileName), libraryFile.Bytes);
+                    written.Add(libraryFile.FileName);
+                }
             }
             SetExportedStatus(snapshot, written);
         }

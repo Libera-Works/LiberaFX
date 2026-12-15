@@ -697,6 +697,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanEditRootWarmup));
         RaiseFixedStepChanged();
         RaiseFixedSeedChanged();
+        RaisePointSetLibraryChanged();
         OnPropertyChanged(nameof(RootWarmupTime));
         OnPropertyChanged(nameof(RootWarmupFps));
         OnPropertyChanged(nameof(RootWarmupSummary));

@@ -194,5 +194,16 @@
   "PointSet.LibraryOutput": "ライブラリの Point Set",
   "PointSet.LibraryLoad": "読み込み",
   "PointSet.LibraryLoad.Hard": "ハード (エフェクトと一緒)",
-  "PointSet.LibraryLoad.Soft": "ソフト (エンジンが読み込む)"
+  "PointSet.LibraryLoad.Soft": "ソフト (エンジンが読み込む)",
+  "PointSet.Library.NameHint": "ライブラリ名",
+  "PointSet.Library.Save": "Point Set ライブラリとして保存",
+  "PointSet.Library.SaveHelp": "この Point Set のソース (この出力より前のノード) をチームのライブラリフォルダーにライブラリアセットとして保存します。以後この出力は External Points カード経由でそれを読みます。",
+  "PointSet.Library.Use": "ライブラリを使う",
+  "PointSet.Library.UseHelp": "選んだライブラリの Point Set を読みます。ハード: エフェクトのパッケージに入ります。ソフト: エンジンがライブラリファイルを読み込み、読み込み後にエフェクトが始まります。",
+  "PointSet.Library.MakeLocal": "ローカルにする",
+  "PointSet.Library.MakeLocalHelp": "このカードの代わりにライブラリのノードをこのエフェクトに入れて、ここで編集できるようにします。",
+  "PointSet.Library.Linked": "ライブラリ: {0} (リビジョン {1}、{2})",
+  "PointSet.Library.Saved": "Point Set ライブラリ「{0}」を保存しました。",
+  "PointSet.Library.Used": "{0} を読みます。",
+  "PointSet.Library.Choose": "先にライブラリの Point Set を選んでください。"
 }

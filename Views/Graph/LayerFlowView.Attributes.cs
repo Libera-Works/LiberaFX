@@ -50,7 +50,11 @@ public sealed partial class LayerFlowView
                 break;
             case PointSetTable.ExternalPointsKind:
                 // #201: a shared name shows the registry's current name (renames follow the id).
-                lines.Add(PointSetTable.IsShared(model)
+                // #215: a library shows its asset-rooted name and how it loads.
+                lines.Add(LiberaFx.Services.PointSets.PointSetLibrary.IsLibrary(model)
+                    ? text.Get("Layers.Card.LibraryPoints", $"{Parameter(model, "libraryName")}/{Parameter(model, "libraryOutput")}",
+                        text.Get(Parameter(model, "libraryLoad") == "soft" ? "PointSet.LibraryLoad.Soft" : "PointSet.LibraryLoad.Hard"))
+                    : PointSetTable.IsShared(model)
                     ? text.Get("Layers.Card.SharedPoints", PointSetTable.SharedEntry(model)?.Name ?? Parameter(model, "sharedName"))
                     : text.Get("Layers.Card.ExternalPoints", Parameter(model, "slot")));
                 break;

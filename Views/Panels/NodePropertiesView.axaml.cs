@@ -141,6 +141,16 @@ public partial class NodePropertiesView : UserControl
         }
     }
 
+    // #215 Point Set libraries.
+    private void OnSavePointSetLibraryClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as NodePropertiesPaneViewModel)?.SavePointSetLibrary();
+
+    private void OnUsePointSetLibraryClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as NodePropertiesPaneViewModel)?.UsePointSetLibrary();
+
+    private void OnMakePointSetLibraryLocalClick(object? sender, RoutedEventArgs e) =>
+        (DataContext as NodePropertiesPaneViewModel)?.MakePointSetLibraryLocal();
+
     private async void OnEditGroupCurvesClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not NodePropertiesPaneViewModel pane ||

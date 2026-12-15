@@ -178,6 +178,36 @@ internal static class DependencyGraphTests
             "libera_dependencies answers what the active effect depends on.");
         SharedNames(main, graph);
         SpriteLibrary(main);
+        PointsLibrary(main);
+    }
+
+    // #215: libera_library_assets kind=points saves a Point Set Output's source as a library asset (the output reads it
+    // back through External Points), lists it with its referencer, makes it local, links it again (soft) and locks it.
+    private static void PointsLibrary(MainViewModel main)
+    {
+        var graph = main.RequireGraph();
+        Require(graph.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
+        graph = main.ActiveGraphProvider.Graph;
+        var spline = graph.CreateNode(new GraphNodeKind(PointSetTable.ProceduralSplineKind));
+        var output = graph.CreateNode(new GraphNodeKind(PointSetTable.OutputKind));
+        graph.SetParameter(output, "name", JsonSerializer.SerializeToElement("Rail"));
+        Require(graph.TryConnectNodes(spline, output, out var error, "model", "points"), "The spline feeds the output: " + error);
+        var saved = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main, kind: "points", action: "save", nodeId: output.Id.ToString("D"), name: "Rails"))).RootElement;
+        var id = saved.GetProperty("saved").GetProperty("id").GetGuid();
+        Require(saved.GetProperty("saved").GetProperty("pointSets")[0].GetString() == "Rails/Rail", "The asset names its Point Sets <Asset>/<Output>.");
+        var card = graph.Nodes.Single(node => node.Definition.Kind.Value == PointSetTable.ExternalPointsKind && graph.PointSetLibraryLinkOf(node) is not null);
+        Require(graph.PointSetLibraryLinkOf(card)?.Id == id, "save reads the asset back through External Points.");
+        var listed = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main, kind: "points"))).RootElement.GetProperty("assets").EnumerateArray().Single();
+        Require(listed.GetProperty("id").GetGuid() == id && listed.GetProperty("referencers").GetArrayLength() == 1,
+            "list names the asset and the card that reads it.");
+        Pump(LibraryMcpTools.Assets(main, kind: "points", action: "unlink", nodeId: card.Id.ToString("D")));
+        Require(!graph.Nodes.Any(node => node.Definition.Kind.Value == PointSetTable.ExternalPointsKind && graph.PointSetLibraryLinkOf(node) is not null),
+            "unlink makes the set local.");
+        var reader = graph.CreateNode(new GraphNodeKind(PointSetTable.ExternalPointsKind));
+        Pump(LibraryMcpTools.Assets(main, kind: "points", action: "link", nodeId: reader.Id.ToString("D"), id: id.ToString("D"), load: "soft"));
+        Require(graph.PointSetLibraryLinkOf(graph.GetNode(reader.Id)) is { Soft: true, Output: "Rail" }, "link reads the asset (soft).");
+        var locked = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main, kind: "points", action: "lock", id: id.ToString("D")))).RootElement;
+        Require(locked.GetProperty("asset").GetProperty("locked").GetBoolean(), "lock locks the asset.");
     }
 
     // #227: libera_library_assets saves a Direct Draw sprite's animation as a library asset, lists it with its referencer
