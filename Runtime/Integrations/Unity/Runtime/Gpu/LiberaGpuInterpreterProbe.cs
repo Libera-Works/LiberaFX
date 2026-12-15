@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
             ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,
-                volume = null, world = null, mappings = null, trace = null, events = null;
+                volume = null, world = null, mappings = null, trace = null, events = null, spawnState = null;
             try
             {
                 var count = particles.Length;
@@ -43,6 +43,8 @@ namespace LiberaFx.Unity
                 mappings.SetData(LiberaGpuParticleRuntime.NewFieldMappings());
                 trace = new ComputeBuffer(1, 4);
                 events = new ComputeBuffer(count * 2, 80); // #175: room for packets that record Event Points
+                spawnState = new ComputeBuffer(16, 4); // #212: bound, never read (no event spawn)
+                spawnState.SetData(new uint[16]);
                 var kernel = compute.FindKernel("Simulate");
                 compute.SetBuffer(kernel, "_Particles", particleBuffer);
                 compute.SetBuffer(kernel, "_CustomData", custom);
@@ -53,6 +55,7 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
                 compute.SetBuffer(kernel, "_Trace", trace);
                 compute.SetBuffer(kernel, "_Events", events);
+                compute.SetBuffer(kernel, "_SpawnState", spawnState);
                 for (var slot = 0; slot < LiberaGpuParticleRuntime.MaxTextureSlots; ++slot)
                 {
                     var texture = flowMaps != null && slot < flowMaps.Length ? flowMaps[slot] : null;
@@ -77,7 +80,7 @@ namespace LiberaFx.Unity
             finally
             {
                 particleBuffer?.Release(); custom?.Release(); registers?.Release(); instructions?.Release();
-                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release(); events?.Release();
+                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release(); events?.Release(); spawnState?.Release();
                 UnityEngine.Object.DestroyImmediate(compute);
             }
         }
