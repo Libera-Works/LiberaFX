@@ -392,6 +392,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     stats["cpu_particle_active_records"] = static_cast<std::int64_t>(cpuActiveRecords_);
     stats["cpu_particle_records_transferred"] = static_cast<std::int64_t>(cpuRecordsTransferred_);
     stats["cpu_particle_bytes_transferred"] = static_cast<std::int64_t>(cpuBytesTransferred_);
+    stats["cpu_sprite_gpu_draws"] = static_cast<std::int64_t>(cpuSpriteGpuDraws_); // #151 fix 2b
     // #135: render data builds and skips of CPU particle draws (sprite, model, metaball, Direct Draw).
     stats["draw_builds"] = static_cast<std::int64_t>(visibility_.totals().built);
     stats["draw_skips"] = static_cast<std::int64_t>(visibility_.totals().skipped);

@@ -1,0 +1,637 @@
+// #151 fix 2b: CPU sprites through Godot's GPU sprite chain (LiberaFxGodotGpuCpuSprites.h).
+#include "LiberaFxGodotGpuCpuSprites.h"
+#include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuSort.h"
+#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/LbParticleSort.h"
+
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/variant/callable_custom.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
+
+#include <atomic>
+#include <deque>
+#include <functional>
+#include <mutex>
+
+namespace liberafx::godot_adapter {
+namespace gpu_runtime_detail {
+// LiberaFxGodotGpuSort.cpp
+auto sortTableSize(std::uint32_t capacity) -> std::uint32_t;
+auto zeroBuffer(RenderingDevice& device, std::uint32_t words) -> RID;
+auto createMethodBuffers(RenderingDevice& device, GpuParticleSortResources& sort, std::uint32_t capacity) -> bool;
+auto createSortUniforms(RenderingDevice& device, const GpuParticleSortPipelines& pipelines, const RID& particles,
+    const RID& outputs, const RID& order, const GpuParticleSortResources& method,
+    std::array<RID, GpuParticleSortPipelines::Count>& uniforms) -> bool;
+auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& pipelines,
+    const std::array<RID, GpuParticleSortPipelines::Count>& uniforms, std::uint32_t capacity, std::uint32_t stride,
+    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits) -> bool;
+} // namespace gpu_runtime_detail
+
+namespace gpu_detail {
+using namespace godot;
+using namespace gpu_runtime_detail;
+
+namespace cpu_sprite_gpu_detail {
+
+constexpr auto kLbParticleBytes = static_cast<std::uint32_t>(kLbCpuSpriteGpuParticleWords * 4);
+constexpr auto kLbInstanceBytes = 64u;
+
+// The compute pipelines every CPU sprite shares; created and freed on the render thread.
+struct Pipelines final {
+    RenderingDevice* device = nullptr;
+    RID renderShader, renderPipeline, spriteShader, spritePipeline, channelShader, channelPipeline;
+    GpuParticleSortPipelines sort;
+
+    ~Pipelines()
+    {
+        if (!device) return;
+        sort.release(*device);
+        for (auto* rid : {&renderPipeline, &renderShader, &spritePipeline, &spriteShader, &channelPipeline, &channelShader})
+            if (rid->is_valid()) device->free_rid(*rid);
+    }
+
+    auto create(String& error) -> Result
+    {
+        const auto compute = [&](const char* source, const char* name, RID& shader, RID& pipeline) -> Result {
+            auto sourceObject = Ref<RDShaderSource>{};
+            sourceObject.instantiate();
+            sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
+            const auto spirv = device->shader_compile_spirv_from_source(sourceObject);
+            if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+                return fail(error, String("Godot could not compile the CPU sprite ") + name, Result::NotReady);
+            shader = device->shader_create_from_spirv(spirv, String("LiberaFX CPU sprite ") + name);
+            pipeline = shader.is_valid() ? device->compute_pipeline_create(shader) : RID{};
+            return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create the CPU sprite ") + name, Result::NotReady);
+        };
+        auto result = compute(kLbRenderGraphSource, "Render Graph", renderShader, renderPipeline);
+        if (result == Result::Ok) result = compute(kLbSpriteInstancesSource, "instance shader", spriteShader, spritePipeline);
+        if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline);
+        return result;
+    }
+};
+
+// Work for the render thread, drained in order (as LiberaFxGodotFluidPool.cpp does): no queue object whose lifetime
+// a task could end.
+auto taskLock() -> std::mutex&
+{
+    static auto lock = std::mutex{};
+    return lock;
+}
+
+auto taskList() -> std::deque<std::function<void()>>&
+{
+    static auto tasks = std::deque<std::function<void()>>{};
+    return tasks;
+}
+
+void drainTasks()
+{
+    for (;;)
+    {
+        auto task = std::function<void()>{};
+        {
+            std::lock_guard<std::mutex> guard(taskLock());
+            if (taskList().empty()) return;
+            task = std::move(taskList().front());
+            taskList().pop_front();
+        }
+        task();
+    }
+}
+
+auto enqueue(std::function<void()> task) -> bool
+{
+    auto* server = RenderingServer::get_singleton();
+    if (!server) return false;
+    {
+        std::lock_guard<std::mutex> guard(taskLock());
+        taskList().push_back(std::move(task));
+    }
+    server->call_on_render_thread(callable_mp_static(&drainTasks));
+    return true;
+}
+
+auto sharedPipelines() -> std::weak_ptr<Pipelines>&
+{
+    static auto pipelines = std::weak_ptr<Pipelines>{};
+    return pipelines;
+}
+
+auto storage(RenderingDevice& device, std::uint64_t bytes) -> RID
+{
+    auto zero = PackedByteArray{};
+    zero.resize(static_cast<std::int64_t>(std::max<std::uint64_t>(bytes, 16)));
+    zero.fill(0);
+    return device.storage_buffer_create(static_cast<std::uint32_t>(zero.size()), zero);
+}
+
+auto texture(RenderingDevice& device, RenderingDevice::DataFormat format, std::uint32_t width, std::uint32_t height) -> RID
+{
+    auto description = Ref<RDTextureFormat>{};
+    description.instantiate();
+    description->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
+    description->set_format(format);
+    description->set_width(width);
+    description->set_height(height);
+    description->set_depth(1);
+    description->set_array_layers(1);
+    description->set_mipmaps(1);
+    description->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
+    auto view = Ref<RDTextureView>{};
+    view.instantiate();
+    const auto rid = device.texture_create(description, view);
+    if (rid.is_valid()) device.texture_clear(rid, Color(0, 0, 0, 0), 0, 1, 0, 1);
+    return rid;
+}
+
+void freeRid(RenderingDevice& device, RID& rid, bool uniformSet = false)
+{
+    if (rid.is_valid() && (!uniformSet || device.uniform_set_is_valid(rid))) device.free_rid(rid);
+    rid = RID{};
+}
+
+} // namespace cpu_sprite_gpu_detail
+
+using namespace cpu_sprite_gpu_detail;
+
+namespace {
+auto onGpuFlag() -> std::atomic<bool>&
+{
+    static auto flag = std::atomic<bool>(OS::get_singleton() == nullptr ||
+        OS::get_singleton()->get_environment("LIBERAFX_CPU_SPRITES_GPU") != "0");
+    return flag;
+}
+} // namespace
+
+auto cpuSpritesOnGpu() -> bool
+{
+    return onGpuFlag().load(std::memory_order_relaxed);
+}
+
+void setCpuSpritesOnGpu(bool enabled)
+{
+    onGpuFlag().store(enabled, std::memory_order_relaxed);
+}
+
+struct CpuSpriteGpu::State final {
+    CpuSpriteGpuConfig config;
+    // Render thread only.
+    std::shared_ptr<Pipelines> pipelines;
+    RenderingDevice* device = nullptr;
+    std::uint32_t capacity = 0; // particles the buffers hold
+    RID particles, custom, packet, registers, outputs, renderParameters, renderUniforms;
+    RID timeline, spriteCustom, channels, spriteParameters, spriteUniforms, channelUniforms, boundBuffer;
+    GpuParticleSortResources sort;
+    // Main thread: the textures the material reads.
+    Ref<Texture2DRD> channelTexture, slotTexture;
+    // The newest measured box (written by the download callback).
+    mutable std::mutex lock;
+    std::array<bool, 2> pending{};
+    AABB bounds;
+    bool hasBounds = false;
+
+    auto parts() const -> std::uint32_t { return std::max(1u, config.parts); }
+    auto sorted() const -> bool { return config.sortMode > 0 && config.sortMode < 5; }
+
+    void releaseSized()
+    {
+        if (!device) return;
+        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms}) freeRid(*device, *set, true);
+        boundBuffer = RID{};
+        for (auto& set : sort.uniforms) freeRid(*device, set, true);
+        for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.order, &sort.drawnSlots,
+                 &sort.slotImage, &sort.plan, &sort.digits, &sort.counts})
+            freeRid(*device, *rid);
+        capacity = 0;
+    }
+
+    void releaseAll()
+    {
+        releaseSized();
+        if (device)
+            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters}) freeRid(*device, *rid);
+        pipelines.reset();
+    }
+
+    // Render thread: buffers for capacity particles.
+    auto grow(std::uint32_t wanted, String& error) -> Result
+    {
+        if (!device)
+        {
+            auto* server = RenderingServer::get_singleton();
+            device = server ? server->get_rendering_device() : nullptr;
+            if (!device) return fail(error, "CPU sprites on the GPU need the global RenderingDevice", Result::NotReady);
+        }
+        if (!pipelines)
+        {
+            pipelines = sharedPipelines().lock();
+            if (!pipelines)
+            {
+                pipelines = std::make_shared<Pipelines>();
+                pipelines->device = device;
+                if (const auto created = pipelines->create(error); created != Result::Ok)
+                {
+                    pipelines.reset();
+                    return created;
+                }
+                sharedPipelines() = pipelines;
+            }
+        }
+        if (sorted() && !pipelines->sort.ready())
+            if (const auto created = pipelines->sort.create(*device, error); created != Result::Ok) return created;
+        const auto& program = *config.program->program;
+        if (!packet.is_valid())
+        {
+            auto bytes = PackedByteArray{};
+            bytes.resize(static_cast<std::int64_t>(program.packet.size()));
+            std::memcpy(bytes.ptrw(), program.packet.data(), program.packet.size());
+            packet = device->storage_buffer_create(static_cast<std::uint32_t>(bytes.size()), bytes);
+            renderParameters = device->uniform_buffer_create(kLbRenderParameterBytes);
+            spriteParameters = device->uniform_buffer_create(kLbSpriteParameterBytes);
+            auto records = PackedByteArray{};
+            records.resize(static_cast<std::int64_t>(std::max<std::size_t>(4, (config.timeline.size() + 3) / 4 * 4) * 4));
+            records.fill(0);
+            if (!config.timeline.empty()) std::memcpy(records.ptrw(), config.timeline.data(), config.timeline.size() * 4);
+            timeline = device->storage_buffer_create(static_cast<std::uint32_t>(records.size()), records);
+            if (!packet.is_valid() || !renderParameters.is_valid() || !spriteParameters.is_valid() || !timeline.is_valid())
+                return fail(error, "Could not allocate the CPU sprite GPU program", Result::InsufficientWork);
+        }
+        releaseSized();
+        auto size = 64u;
+        while (size < wanted) size <<= 1;
+        const auto instances = size * parts();
+        const auto rows = sprites::channelRows(instances);
+        if (rows > std::uint64_t(device->limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
+            return fail(error, "CPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
+        particles = storage(*device, std::uint64_t{size} * kLbParticleBytes);
+        custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
+        registers = storage(*device, std::uint64_t{size} * std::max(1u, program.registers) * 16);
+        outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
+        spriteCustom = storage(*device, std::uint64_t{instances} * kLbInstanceBytes);
+        channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * 4u, rows);
+        sort.size = sorted() ? sortTableSize(size) : 0u;
+        sort.digitCount = sorted() && config.sortBox ? particleSortDigits({static_cast<ParticleSortMode>(config.sortMode),
+            static_cast<ParticleSortMethod>(config.sortMethod), config.sortResolution}) : 0u;
+        sort.order = zeroBuffer(*device, std::max(1u, sort.size) * 2);
+        sort.drawnSlots = storage(*device, std::uint64_t{instances} * 4);
+        sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
+        if (!particles.is_valid() || !custom.is_valid() || !registers.is_valid() || !outputs.is_valid() ||
+            !spriteCustom.is_valid() || !channels.is_valid() || !sort.order.is_valid() || !sort.drawnSlots.is_valid() ||
+            !sort.slotImage.is_valid() || !createMethodBuffers(*device, sort, size))
+            return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
+        // gpu-render-graph@3: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Parameters.
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, particles));
+        bindings.append(storageUniform(1, custom));
+        bindings.append(storageUniform(2, packet));
+        bindings.append(storageUniform(3, registers));
+        bindings.append(storageUniform(4, outputs));
+        auto parameters = Ref<RDUniform>{};
+        parameters.instantiate();
+        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
+        parameters->set_binding(5);
+        parameters->add_id(renderParameters);
+        bindings.append(parameters);
+        renderUniforms = device->uniform_set_create(bindings, pipelines->renderShader, 0);
+        auto channelBindings = TypedArray<RDUniform>{};
+        channelBindings.append(storageUniform(0, spriteCustom));
+        channelBindings.append(imageUniform(1, channels));
+        channelBindings.append(storageUniform(2, sort.drawnSlots));
+        channelBindings.append(imageUniform(3, sort.slotImage));
+        channelUniforms = device->uniform_set_create(channelBindings, pipelines->channelShader, 0);
+        if (!renderUniforms.is_valid() || !channelUniforms.is_valid())
+            return fail(error, "Could not bind the CPU sprite GPU buffers", Result::NotReady);
+        capacity = size;
+        return Result::Ok;
+    }
+
+    // Render thread: the sprite-instances bindings, for the MultiMesh's current buffer.
+    auto bindInstances(const RID& buffer) -> bool
+    {
+        if (buffer == boundBuffer && spriteUniforms.is_valid() && device->uniform_set_is_valid(spriteUniforms)) return true;
+        freeRid(*device, spriteUniforms, true);
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, particles));
+        bindings.append(storageUniform(1, outputs));
+        bindings.append(storageUniform(2, timeline));
+        bindings.append(storageUniform(3, buffer));
+        bindings.append(storageUniform(4, spriteCustom));
+        bindings.append(storageUniform(5, sort.order));
+        bindings.append(storageUniform(6, sort.drawnSlots));
+        auto parameters = Ref<RDUniform>{};
+        parameters.instantiate();
+        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
+        parameters->set_binding(7);
+        parameters->add_id(spriteParameters);
+        bindings.append(parameters);
+        spriteUniforms = device->uniform_set_create(bindings, pipelines->spriteShader, 0);
+        boundBuffer = spriteUniforms.is_valid() ? buffer : RID{};
+        return spriteUniforms.is_valid();
+    }
+
+    // Render thread: the frame's Render Graph, sort, instances and channels.
+    void record(const RID& multiMesh, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self);
+    void measure(const RID& buffer, std::uint32_t instances, const std::shared_ptr<State>& self);
+};
+
+namespace cpu_sprite_gpu_detail {
+
+// The box of the downloaded instances (rows 0-2 of each Transform3D: axes and origin), in the instance's space.
+class BoundsCallable final : public CallableCustom {
+public:
+    BoundsCallable(const std::shared_ptr<CpuSpriteGpu::State>& state, std::uint32_t slot) : state_(state), slot_(slot) {}
+    uint32_t hash() const override { return static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this)); }
+    String get_as_text() const override { return "LiberaFX CPU sprite bounds readback"; }
+    CompareEqualFunc get_compare_equal_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a == b; }; }
+    CompareLessFunc get_compare_less_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a < b; }; }
+    bool is_valid() const override { return true; }
+    ObjectID get_object() const override { return ObjectID{}; }
+    int get_argument_count(bool& valid) const override
+    {
+        valid = true;
+        return 1;
+    }
+    void call(const Variant** arguments, int count, Variant&, GDExtensionCallError& error) const override
+    {
+        error.error = GDEXTENSION_CALL_OK;
+        const auto state = state_.lock();
+        if (!state) return;
+        auto box = AABB{};
+        auto any = false;
+        if (count >= 1 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY)
+        {
+            const auto bytes = PackedByteArray(*arguments[0]);
+            const auto* values = reinterpret_cast<const float*>(bytes.ptr());
+            const auto instances = static_cast<std::size_t>(bytes.size()) / kLbInstanceBytes;
+            for (auto index = std::size_t{}; index < instances; ++index)
+            {
+                const auto* data = values + index * 16;
+                // As the CPU path measures: the quad spans +-0.5 along its X and Y columns.
+                const auto width = std::hypot(double(data[0]), double(data[4]), double(data[8]));
+                const auto height = std::hypot(double(data[1]), double(data[5]), double(data[9]));
+                if (width == 0 && height == 0) continue; // dead or invalid instances are all zero
+                const auto radius = static_cast<real_t>(0.5 * std::hypot(width, height));
+                const auto padding = Vector3(radius, radius, radius);
+                const auto particle = AABB(Vector3(data[3], data[7], data[11]) - padding, padding * 2);
+                box = any ? box.merge(particle) : particle;
+                any = true;
+            }
+        }
+        std::lock_guard<std::mutex> guard(state->lock);
+        state->pending[slot_] = false;
+        if (!any) return;
+        state->bounds = box;
+        state->hasBounds = true;
+    }
+
+private:
+    std::weak_ptr<CpuSpriteGpu::State> state_;
+    std::uint32_t slot_;
+};
+
+} // namespace cpu_sprite_gpu_detail
+
+void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, const std::shared_ptr<State>& self)
+{
+    auto slot = -1;
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        for (auto index = 0u; index < pending.size() && slot < 0; ++index)
+            if (!pending[index])
+            {
+                pending[index] = true;
+                slot = static_cast<int>(index);
+            }
+    }
+    if (slot < 0) return; // every download in flight: skip, never wait
+    if (device->buffer_get_data_async(buffer, Callable(memnew(BoundsCallable(self, static_cast<std::uint32_t>(slot)))), 0,
+            instances * kLbInstanceBytes) != OK)
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        pending[slot] = false;
+    }
+}
+
+void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self)
+{
+    auto* server = RenderingServer::get_singleton();
+    if (!device || !server || capacity < frame.count || frame.count == 0) return;
+    const auto& program = *config.program->program;
+    const auto count = frame.count;
+    const auto instances = count * parts();
+    const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
+    if (!buffer.is_valid() || !bindInstances(buffer)) return;
+    device->buffer_update(particles, 0, static_cast<std::uint32_t>(frame.particles.size()), frame.particles);
+    if (!frame.custom.is_empty()) device->buffer_update(custom, 0, static_cast<std::uint32_t>(frame.custom.size()), frame.custom);
+    // The Render Graph (gpu-render-graph Parameters): the CPU evaluator's view, draw context, size scale and tier; its
+    // Time reads 0 as on the CPU.
+    auto parameters = PackedByteArray{};
+    parameters.resize(kLbRenderParameterBytes);
+    parameters.fill(0);
+    auto* data = parameters.ptrw();
+    putWord(data, count);
+    putWord(data + 4, program.stride);
+    putFloat(data + 12, frame.sizeScale);
+    for (auto index = 0u; index < frame.renderRows.size(); ++index) putFloat(data + 16 + index * 4, frame.renderRows[index]);
+    putWord(data + 144, frame.qualityTier);
+    for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, frame.projection[lane]);
+    device->buffer_update(renderParameters, 0, kLbRenderParameterBytes, parameters);
+    auto list = device->compute_list_begin();
+    if (list < 0) return;
+    device->compute_list_bind_compute_pipeline(list, pipelines->renderPipeline);
+    device->compute_list_bind_uniform_set(list, renderUniforms, 0);
+    device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
+    device->compute_list_end();
+    // #168 the renderer's Sort Mode over this frame's particles (#226 Cells / Buckets over its Fixed box).
+    auto sortedFrame = false;
+    if (sort.size != 0 && count > 1 &&
+        createSortUniforms(*device, pipelines->sort, particles, outputs, sort.order, sort, sort.uniforms))
+    {
+        const auto& view = frame.renderRows;
+        const float camera[6]{view[3], view[7], view[11], view[2], view[6], view[10]};
+        auto digits = 0u;
+        if (sort.digitCount > 0)
+        {
+            double cameraToWorld[16];
+            for (auto index = 0; index < 16; ++index) cameraToWorld[index] = view[index];
+            auto plan = GpuParticleSortPlan{};
+            const auto settings = ParticleSortSettings{static_cast<ParticleSortMode>(config.sortMode),
+                static_cast<ParticleSortMethod>(config.sortMethod), config.sortResolution};
+            if (particleSortPlan(settings, cameraToWorld, config.sortCenter.data(), config.sortExtent.data(), plan) ==
+                    Result::Ok && plan.digits == sort.digitCount)
+            {
+                auto words = PackedByteArray{};
+                words.resize(528 * 4);
+                words.fill(0);
+                auto* bytes = words.ptrw();
+                const std::uint32_t header[4]{plan.method, plan.digits, plan.cellsPerAxis, plan.mode};
+                std::memcpy(bytes, header, 16);
+                std::memcpy(bytes + 16, plan.boxMin, 12);
+                std::memcpy(bytes + 28, plan.invCell, 12);
+                std::memcpy(bytes + 40, &plan.keyMin, 4);
+                std::memcpy(bytes + 44, &plan.keyScale, 4);
+                std::memcpy(bytes + 64, plan.cellRanks, sizeof plan.cellRanks);
+                if (device->buffer_update(sort.plan, 0, static_cast<std::uint32_t>(words.size()), words) == OK) digits = plan.digits;
+            }
+        }
+        sortedFrame = recordSortPasses(*device, pipelines->sort, sort.uniforms, count, program.stride,
+            static_cast<std::uint32_t>(std::max(program.slots[0], 0)), config.sortMode, sortTableSize(count), camera, digits);
+    }
+    // gpu-sprite-instances Parameters: Capacity, OutputStride, Slots (position, right, up), MoreSlots (size, color, the
+    // CPU flag), SpriteInfo (parts, frame blending, has a timeline, sorted), Rows 0-2 (effect world to the instance's
+    // space) and 3-5 (identity).
+    auto sprite = PackedByteArray{};
+    sprite.resize(kLbSpriteParameterBytes);
+    sprite.fill(0);
+    data = sprite.ptrw();
+    putWord(data, count);
+    putWord(data + 4, program.stride);
+    for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, static_cast<std::uint32_t>(std::max(program.slots[slot], 0)));
+    putWord(data + 32, static_cast<std::uint32_t>(std::max(program.slots[3], 0)));
+    putWord(data + 36, static_cast<std::uint32_t>(std::max(program.slots[4], 0)));
+    putWord(data + 40, 1u);
+    putWord(data + 48, parts());
+    putWord(data + 52, config.frameBlend ? 1u : 0u);
+    putWord(data + 56, config.timeline.empty() ? 0u : 1u);
+    putWord(data + 60, sortedFrame ? 1u : 0u);
+    for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, frame.instanceRows[index]);
+    for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, 1.0f);
+    device->buffer_update(spriteParameters, 0, kLbSpriteParameterBytes, sprite);
+    auto push = PackedByteArray{};
+    push.resize(16);
+    push.fill(0);
+    putWord(push.ptrw(), instances);
+    list = device->compute_list_begin();
+    if (list < 0) return;
+    device->compute_list_bind_compute_pipeline(list, pipelines->spritePipeline);
+    device->compute_list_bind_uniform_set(list, spriteUniforms, 0);
+    device->compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
+    device->compute_list_add_barrier(list);
+    device->compute_list_bind_compute_pipeline(list, pipelines->channelPipeline);
+    device->compute_list_bind_uniform_set(list, channelUniforms, 0);
+    device->compute_list_set_push_constant(list, push, 16);
+    device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
+    device->compute_list_end();
+    if (frame.measureBounds) measure(buffer, instances, self);
+}
+
+namespace {
+// Main thread: runs task on the render thread and waits for it.
+auto runAndWait(std::function<Result()> task, String& error) -> Result
+{
+    auto result = Result::NotReady;
+    if (!enqueue([&result, &task]() { result = task(); }))
+        return fail(error, "Godot RenderingServer is unavailable", Result::NotReady);
+    if (auto* server = RenderingServer::get_singleton()) server->force_sync();
+    return result;
+}
+} // namespace
+
+CpuSpriteGpu::CpuSpriteGpu(CpuSpriteGpuConfig config) : state_(std::make_shared<State>())
+{
+    state_->config = std::move(config);
+    state_->channelTexture.instantiate();
+    state_->slotTexture.instantiate();
+}
+
+CpuSpriteGpu::~CpuSpriteGpu()
+{
+    if (!state_) return;
+    state_->channelTexture->set_texture_rd_rid(RID{});
+    state_->slotTexture->set_texture_rd_rid(RID{});
+    auto state = state_;
+    // Frees after every queued frame; a download still in flight finds the state gone and drops its rows.
+    enqueue([state]() mutable {
+        state->releaseAll();
+        state.reset();
+    });
+}
+
+auto CpuSpriteGpu::reserve(std::uint32_t count, String& error) -> Result
+{
+    if (!state_->config.program || !state_->config.program->program) return fail(error, "No CPU sprite GPU program", Result::InvalidBinary);
+    if (count <= state_->capacity && state_->capacity != 0) return Result::Ok;
+    // The material's textures let go of the old images first (Texture2DRD updates on the render thread, in order).
+    state_->channelTexture->set_texture_rd_rid(RID{});
+    state_->slotTexture->set_texture_rd_rid(RID{});
+    auto& state = *state_;
+    const auto result = runAndWait([&state, count, &error]() { return state.grow(count, error); }, error);
+    if (result != Result::Ok) return result;
+    state_->channelTexture->set_texture_rd_rid(state_->channels);
+    state_->slotTexture->set_texture_rd_rid(state_->sort.slotImage);
+    return Result::Ok;
+}
+
+void CpuSpriteGpu::submit(const RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame)
+{
+    if (!frame || frame->count == 0) return;
+    auto state = state_;
+    enqueue([state, multiMesh, frame]() { state->record(multiMesh, *frame, state); });
+}
+
+auto CpuSpriteGpu::parts() const -> std::uint32_t
+{
+    return state_->parts();
+}
+
+auto CpuSpriteGpu::sorted() const -> bool
+{
+    return state_->sorted();
+}
+
+auto CpuSpriteGpu::channelTexture() const -> Ref<Texture2DRD>
+{
+    return state_->channelTexture;
+}
+
+auto CpuSpriteGpu::slotTexture() const -> Ref<Texture2DRD>
+{
+    return state_->slotTexture;
+}
+
+auto CpuSpriteGpu::measuredBounds(AABB& out) const -> bool
+{
+    std::lock_guard<std::mutex> guard(state_->lock);
+    if (!state_->hasBounds) return false;
+    out = state_->bounds;
+    return true;
+}
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto CpuSpriteGpu::readInstances(const RID& multiMesh, std::uint32_t count, std::vector<float>& instances,
+    std::vector<float>& channels) -> bool
+{
+    instances.clear();
+    channels.clear();
+    auto& state = *state_;
+    auto error = String{};
+    const auto total = count * state.parts();
+    const auto result = runAndWait([&]() -> Result {
+        auto* server = RenderingServer::get_singleton();
+        if (!state.device || !server || total == 0) return Result::NotReady;
+        const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
+        const auto bytes = state.device->buffer_get_data(buffer, 0, total * kLbInstanceBytes);
+        const auto image = state.device->texture_get_data(state.channels, 0);
+        if (bytes.size() != static_cast<std::int64_t>(total) * kLbInstanceBytes) return Result::NotReady;
+        instances.resize(std::size_t{total} * 16);
+        std::memcpy(instances.data(), bytes.ptr(), instances.size() * 4);
+        const auto* texels = reinterpret_cast<const float*>(image.ptr());
+        channels.resize(std::size_t{total} * 16);
+        for (auto instance = 0u; instance < total; ++instance)
+        {
+            const auto row = instance / sprites::kLbInstancesPerRow, column = instance % sprites::kLbInstancesPerRow;
+            const auto offset = (std::size_t{row} * sprites::kLbInstancesPerRow * 4 + column * 4) * 4;
+            if ((offset + 16) * 4 > static_cast<std::size_t>(image.size())) return Result::NotReady;
+            std::memcpy(channels.data() + std::size_t{instance} * 16, texels + offset, 16 * 4);
+        }
+        return Result::Ok;
+    }, error);
+    return result == Result::Ok;
+}
+#endif
+
+} // namespace gpu_detail
+} // namespace liberafx::godot_adapter

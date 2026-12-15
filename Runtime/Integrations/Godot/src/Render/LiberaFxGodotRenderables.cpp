@@ -4,6 +4,7 @@
 #include "LiberaFxGodotRender.h"
 #include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
+#include "LiberaFxGodotGpuCpuSprites.h"
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "liberafx/LbCpuParticles.h"
@@ -146,6 +147,23 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     out.renderEvaluator = std::move(evaluator);
     const auto batch = makeCpuBatch(parent, quad, out);
     if (draw.target.layer) return layered(batch);
+    // #151 fix 2b: a sprite in the scene with a GPU program draws through the GPU sprite chain (slots stay on the CPU).
+    if (batch == Result::Ok && !draw.target.renderTexture && draw.gpuProgram && out.spriteMaterial.is_valid())
+    {
+        auto config = gpu_detail::CpuSpriteGpuConfig{};
+        config.program = draw.gpuProgram;
+        config.parts = draw.hasSpriteAnimation ? static_cast<std::uint32_t>(draw.spriteAnimation.partCount()) : 1u;
+        if (draw.hasSpriteAnimation)
+            for (const auto value : draw.spriteAnimation.values()) config.timeline.push_back(static_cast<float>(value));
+        config.frameBlend = draw.frameBlend;
+        config.sortMode = static_cast<std::uint32_t>(draw.sortMode);
+        config.sortMethod = static_cast<std::uint32_t>(draw.sortMethod);
+        config.sortResolution = draw.sortResolution;
+        config.sortBox = draw.bounds.present && draw.bounds.fixed && !draw.bounds.camera;
+        config.sortCenter = draw.bounds.center;
+        config.sortExtent = draw.bounds.extent;
+        out.gpuSprites = std::make_shared<gpu_detail::CpuSpriteGpu>(std::move(config));
+    }
     if (batch != Result::Ok || !draw.target.renderTexture) return batch;
     // Under a Render Texture target (#131): the quads go to the slot, never into the scene (no camera sees layer 0).
     godot::RenderingServer::get_singleton()->instance_set_layer_mask(out.instance.get(), 0);

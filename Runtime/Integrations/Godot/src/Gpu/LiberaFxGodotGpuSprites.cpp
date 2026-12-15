@@ -36,9 +36,9 @@ uniform sampler2D libera_slots : filter_nearest, repeat_disable;
 void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
     // The particle slot of this quad instance (a composition draws parts quads per slot).
-    int instance = LiberaInstance();
-    int slot = libera_sorted ? int(texelFetch(libera_slots, ivec2(instance % 1024, instance / 1024), 0).r + 0.5)
-        : instance / max(libera_parts, 1);
+    int drawn = LiberaInstance(); // not "instance": a shading language keyword
+    int slot = libera_sorted ? int(texelFetch(libera_slots, ivec2(drawn % 1024, drawn / 1024), 0).r + 0.5)
+        : drawn / max(libera_parts, 1);
     ivec2 base = ivec2((slot % particle_state_columns) * particle_state_stride, slot / particle_state_columns);
     vec4 position_age = texelFetch(particle_state, base, 0);
     vec4 velocity_life = texelFetch(particle_state, base + ivec2(1, 0), 0);

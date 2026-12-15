@@ -202,12 +202,17 @@ auto proceduralCpuShader(bool additive) -> godot::Ref<godot::Shader>
         shader = make(mode(additive) + includeText() + godot::String(procedural_shader::kLbMaterial) + R"(
 uniform sampler2D particle_material_values : filter_nearest, repeat_disable;
 uniform int particle_source_count = 1;
+// #151 fix 2b, drawn through the GPU sprite chain with a Sort Mode: the particle each instance draws (its slot,
+// 1024 instances per row); its values are not permuted then.
+uniform bool libera_sorted = false;
+uniform sampler2D libera_slots : filter_nearest, repeat_disable;
 vec4 particle_value(int index, int block) {
     return texelFetch(particle_material_values, ivec2((index % 256) * 6 + block, index / 256), 0);
 }
 void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
-    int index = LiberaInstance();
+    int drawn = LiberaInstance();
+    int index = libera_sorted ? int(texelFetch(libera_slots, ivec2(drawn % 1024, drawn / 1024), 0).r + 0.5) : drawn;
     ParticleMaterialValues p = ParticleMaterialValues(particle_value(index, 0), particle_value(index, 1),
         particle_value(index, 2), particle_value(index, 3), particle_value(index, 4), particle_value(index, 5),
         float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times,

@@ -247,6 +247,9 @@ public:
         const godot::PackedFloat64Array& camera, double p00, double p11);
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
+    // #151 fix 2b: the first root CPU sprite drawn on the CPU path and on the GPU sprite chain from the same particles:
+    // result, eligible, instances, worst (relative difference), failures and first_failure.
+    Dictionary _test_cpu_sprite_parity();
 
     // Scene Depth (W7c): inject a linear depth image seen by a view (12 doubles: three
     // world → view rows, x right, y up, z forward) with projection P00 / P11.

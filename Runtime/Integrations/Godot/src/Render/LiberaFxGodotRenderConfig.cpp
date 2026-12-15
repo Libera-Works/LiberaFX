@@ -181,6 +181,9 @@ auto PackageRenderRenderer::readCpuSprite(const draw::Draw& described, const Tex
     const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
     if (result != Result::Ok) return result;
     draw.proceduralMaterial = draw.material.procedural;
+    // #151 fix 2b: the Render Graph as a GPU program, when Core compiled one (gpuRenderFallback says why not).
+    if (described.gpuRenderGraph && described.gpuRenderGraph->program)
+        draw.gpuProgram = std::make_shared<const liberafx::draw::CpuSpriteGpuProgram>(*described.gpuRenderGraph);
     for (const auto slot : described.materialCustomSlots)
     {
         if (slot < 0 || slot >= 1000000) return Result::InvalidBinary;

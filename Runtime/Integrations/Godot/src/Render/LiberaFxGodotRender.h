@@ -37,6 +37,9 @@
 #include <vector>
 
 namespace liberafx::godot_adapter {
+namespace gpu_detail {
+class CpuSpriteGpu; // #151 fix 2b (Gpu/LiberaFxGodotGpuCpuSprites.h)
+}
 
 class PackageGpuRenderer;
 class PackageRenderRenderer;
@@ -147,6 +150,8 @@ private:
         // a model renderer's: position, xAxis, yAxis, zAxis, scale and color.
         std::shared_ptr<const RenderGraphProgram> renderGraph;
         std::array<std::uint32_t, 6> renderSlots{};
+        // #151 fix 2b: a sprite's Render Graph as a GPU program (Core's gpuRenderGraph); null keeps the CPU path.
+        std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram> gpuProgram;
         // A model renderer draws modelDraw's model with its materials at each particle.
         bool model = false;
         Draw modelDraw;
@@ -231,6 +236,8 @@ private:
         std::vector<OwnedRenderingRid> decalInstances;
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
+        // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
+        std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
     };
     // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
@@ -346,6 +353,22 @@ private:
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;
     static auto reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    // #151 fix 2b (LiberaFxGodotCpuSpritesGpu.cpp): whether this frame's sprite draws through the GPU sprite chain, and
+    // that draw from the particles read for it (view, projection and context as the CPU evaluator gets them).
+    static auto cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool;
+    auto updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+        std::size_t sourceCount, const double view[16], const std::array<double, 4>& projection, const double context[16],
+        const godot::Transform3D& effectToInstance) -> Result;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+public:
+    // #151 fix 2b: draws the first root CPU sprite that can use the GPU sprite chain once on the CPU path and once on
+    // the GPU path (same particles) and compares the instances and channels (LiberaFxGodotCpuSpritesGpu.cpp).
+    auto testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out) -> Result;
+private:
+#endif
+    // A Procedural Material sprite's particle values (and custom extras) into its material's textures.
+    static void uploadCpuSpriteMaterialValues(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+        std::size_t sourceCount, std::size_t count, std::size_t extraCount, std::size_t extraWidth, std::size_t extraHeight);
     // #131: a CPU or Direct Draw sprite under a Render Texture target submits this frame's quads (the batch's
     // buffer, channels and material) to its slot (LiberaFxGodotCpuRenderTargets.cpp).
     static void submitCpuRenderTarget(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable, godot::Node3D& node,
@@ -419,6 +442,7 @@ private:
     std::uint64_t cpuActiveRecords_ = 0;
     std::uint64_t cpuRecordsTransferred_ = 0;
     std::uint64_t cpuBytesTransferred_ = 0;
+    std::uint64_t cpuSpriteGpuDraws_ = 0; // #151 fix 2b: sprite draws built on the GPU
 };
 
 }

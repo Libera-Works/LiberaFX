@@ -313,6 +313,42 @@ frames each):
 The particle values texture (procedural materials: copy and upload, `Libera_CpuSprite_MaterialValues`) still costs
 0.15 ms per frame on the game thread; its material read is part of `Read`. Not worth a step of its own now.
 
+#### Godot
+
+`gpu_detail::CpuSpriteGpu` (`Gpu/LiberaFxGodotGpuCpuSprites.*`) owns one CPU sprite's RenderingDevice buffers (particles,
+CustomData, the Render Graph packet, registers and outputs, the sort table, the sprite channels and drawn-slot
+textures). The compute pipelines (Render Graph, sprite instances, channel copy, sort) are shared by all CPU sprites and
+freed with the last one. `updateCpuParticles` (`Render/LiberaFxGodotCpuSpritesGpu.cpp`) reads the particles as before,
+packs them with Core and queues the chain on the render thread: Render Graph, sort, sprite instances (CPU flag) and
+channel copy, written into the renderer's own MultiMesh buffer and its `libera_sprite_data` texture. Nothing waits on
+the GPU, except while the buffers grow (powers of two). The MultiMesh instance then sits at the sort anchor with an
+identity basis, and the kernel's rows carry effect world into that space (through the inverse Draw Matrix, the sort
+shift and the draw basis, as the CPU path's instance). Procedural Material sprites keep the CPU path's particle values
+texture; when sorted, the material reads each instance's particle from the drawn-slot texture (`libera_sorted`,
+`libera_slots`), so the values are not permuted.
+
+- On the CPU path: sprites under a Render Texture target (slot or layer), a singular Draw Matrix, the Compatibility
+  renderer and headless runs (no RenderingDevice), and `LIBERAFX_CPU_SPRITES_GPU=0`.
+- Bounds: a Fixed box as before; otherwise the written instances are downloaded (`buffer_get_data_async`, at most two in
+  flight) and measured as the CPU path measures them, so the box is a frame or two late. Until the first download
+  arrives the scene-wide box is used. The #135 visibility skip keeps working with that box.
+- Settled on the way: without a timeline Godot's CPU path wrote the rect channels as 0; it now writes (0, 0, 1, 1) like
+  Unreal, Unity and the kernel (materials draw both the same). The GPU procedural sprite shader named a variable
+  `instance`, a Godot shading keyword, which failed to compile (render_target_smoke's distortion case logged it).
+
+Parity (`cpu_sprite_gpu_parity_smoke`, test hook `_test_cpu_sprite_parity`, Mobile and Forward+): the same particles
+drawn once on each path, every quad (axes, position, normal by direction, colour) and channels 4-19 compared. Fountain
+(Procedural Material, 1484 instances) 6.0e-8 relative; a CPU composition with an atlas flipbook 7.5e-8; a Direct Draw
+sprite 1e-14.
+
+Before/after (2026-12-16, Godot 4.8 Forward+, the Fountain template fixture: ~15.8k live particles, Procedural Material;
+wall time per frame above an empty scene after a 10 s warm-up, 600 frames, `LIBERAFX_CPU_SPRITES_GPU=0` = before):
+
+| Measure (ms per frame) | CPU path | GPU path |
+| --- | --- | --- |
+| Effect, no 3D view | 3.39 / 3.61 | 1.56 / 1.62 |
+| Effect, with the view | 3.48 / 3.85 | 1.55 / 1.63 |
+
 ### Rerun
 
 ```powershell

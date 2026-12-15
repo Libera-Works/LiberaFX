@@ -1,0 +1,185 @@
+// #151 fix 2b (docs/design/cpu-particle-speed.md): a CPU Sprite Renderer drawn through the GPU sprite chain. The
+// particles read for the CPU path are packed by Core and uploaded with the CPU evaluator's view, projection and draw
+// context; the GPU Render Graph, sort and sprite-instances kernel write the renderer's MultiMesh buffer and its
+// channel texture (Gpu/LiberaFxGodotGpuCpuSprites.h). Render Texture slots and layers stay on the CPU path.
+#include "LiberaFxGodotRender.h"
+#include "LiberaFxGodotGpuCpuSprites.h"
+#include "liberafx/LbCpuSpriteGpu.h"
+#include "liberafx/procedural/LbParticleMaterial.h"
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <algorithm>
+#include <cmath>
+
+namespace liberafx::godot_adapter {
+
+auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool
+{
+    if (!renderable.gpuSprites || !draw.gpuProgram || draw.model || draw.metaball || draw.decal || renderable.renderTarget ||
+        renderable.layer || renderable.spriteMaterial.is_null() || !gpu_detail::cpuSpritesOnGpu())
+        return false;
+    // Compatibility and headless runs have no RenderingDevice: the CPU path draws.
+    auto* server = godot::RenderingServer::get_singleton();
+    return server && server->get_rendering_device() != nullptr;
+}
+
+auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw,
+    CpuParticleRenderInstance& renderable, std::size_t sourceCount, const double view[16],
+    const std::array<double, 4>& projection, const double context[16], const godot::Transform3D& effectToInstance) -> Result
+{
+    auto& gpu = *renderable.gpuSprites;
+    const auto& program = *draw.gpuProgram;
+    const auto parts = gpu.parts();
+    const auto count = static_cast<std::uint32_t>(sourceCount);
+    auto error = godot::String{};
+    if (gpu.reserve(count, error) != Result::Ok)
+    {
+        // The device refused the buffers: this renderer draws on the CPU path from the next frame on.
+        godot::UtilityFunctions::push_warning("LiberaFX: CPU sprite stays on the CPU path: ", error);
+        renderable.gpuSprites.reset();
+        return Result::Ok;
+    }
+    auto frame = std::make_shared<gpu_detail::CpuSpriteGpuFrame>();
+    frame->count = count;
+    frame->particles.resize(static_cast<std::int64_t>(sourceCount * kLbCpuSpriteGpuParticleWords * 4));
+    frame->custom.resize(static_cast<std::int64_t>(sourceCount * program.customStride * 4));
+    // A Procedural Material sprite's random is its material value standard[3] (part 0's copy), as on the CPU path.
+    auto randoms = std::vector<float>{};
+    if (!draw.proceduralMaterial.empty())
+    {
+        const auto* values = reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr());
+        randoms.resize(sourceCount);
+        for (auto index = std::size_t{}; index < sourceCount; ++index) randoms[index] = values[index].standard[3];
+    }
+    const auto customSlots = static_cast<std::size_t>(draw.renderGraph->customSlotCount());
+    const auto packed = packCpuSpriteGpuParticles(program, renderable.renderParticles.data(), sourceCount,
+        customSlots ? renderable.renderCustom.data() : nullptr, customSlots,
+        reinterpret_cast<std::uint32_t*>(frame->particles.ptrw()),
+        program.customStride ? reinterpret_cast<float*>(frame->custom.ptrw()) : nullptr, randoms.empty() ? nullptr : randoms.data());
+    if (packed != Result::Ok) return packed;
+    for (auto index = 0u; index < 16u; ++index)
+    {
+        frame->renderRows[index] = static_cast<float>(view[index]);
+        frame->renderRows[16 + index] = static_cast<float>(context[index]);
+    }
+    for (auto lane = 0u; lane < 4u; ++lane) frame->projection[lane] = static_cast<float>(projection[lane]);
+    frame->sizeScale = static_cast<float>(draw.drawScale);
+    const auto quality = host.hostQuality();
+    frame->qualityTier = quality.availability == HostQualityAvailability::Known ? static_cast<std::uint32_t>(quality.tier) + 1u : 0u;
+    for (auto row = 0; row < 3; ++row)
+    {
+        for (auto column = 0; column < 3; ++column)
+            frame->instanceRows[row * 4 + column] = static_cast<float>(effectToInstance.basis.rows[row][column]);
+        frame->instanceRows[row * 4 + 3] = static_cast<float>(effectToInstance.origin[row]);
+    }
+    const auto fixed = renderable.bounds.present && renderable.bounds.fixed;
+    frame->measureBounds = !fixed;
+    gpu.submit(renderable.multiMesh.get(), frame);
+    renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", gpu.channelTexture());
+    if (!draw.proceduralMaterial.empty())
+    {
+        // Sorted, an instance reads its particle's values by the slot it draws (the values are not permuted).
+        renderable.spriteMaterial->set_shader_parameter("libera_slots", gpu.slotTexture());
+        renderable.spriteMaterial->set_shader_parameter("libera_sorted", gpu.sorted());
+    }
+    const auto instances = count * parts;
+    renderable.activeCount = instances;
+    renderable.mirrorCount = 0;
+    // Bounds (bounds.md): the package's Fixed box, else the written quads measured from a download (a frame or two
+    // late, as the CPU path's box grows by the Auto padding), else, before the first download, the scene-wide box.
+    auto* server = godot::RenderingServer::get_singleton();
+    auto measured = godot::AABB{};
+    auto box = godot::AABB{};
+    if (fixed || gpu.measuredBounds(measured))
+    {
+        if (!bounds::resolve(renderable.bounds, owner_, renderable.placed, measured, box)) return Result::NonFinite;
+    }
+    else
+    {
+        const auto units = coordinates_.unitsPerMetre > 0.0 && std::isfinite(coordinates_.unitsPerMetre) ? coordinates_.unitsPerMetre : 1.0;
+        const auto extent = static_cast<godot::real_t>(1.0e5 * units);
+        box = godot::AABB(godot::Vector3(-extent, -extent, -extent), godot::Vector3(2 * extent, 2 * extent, 2 * extent));
+    }
+    server->multimesh_set_custom_aabb(renderable.multiMesh.get(), box);
+    renderable.cullBox = box;
+    renderable.boundsBasis = renderable.placed.basis;
+    renderable.boundsValid = true;
+    server->multimesh_set_visible_instances(renderable.multiMesh.get(), static_cast<std::int32_t>(instances));
+    ++cpuBufferUploads_;
+    ++cpuSpriteGpuDraws_;
+    cpuActiveRecords_ += instances;
+    cpuRecordsTransferred_ += renderable.capacity;
+    cpuBytesTransferred_ += std::uint64_t{renderable.capacity} * renderable.instanceStride * sizeof(float);
+    return Result::Ok;
+}
+
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out) -> Result
+{
+    auto index = std::size_t{};
+    while (index < rootCpuRenderables_.size() && !(rootCpuRenderables_[index].gpuSprites &&
+            cpuSpriteOnGpu(rootCpuParticles_[index], rootCpuRenderables_[index])))
+        ++index;
+    out["eligible"] = index < rootCpuRenderables_.size();
+    if (index == rootCpuRenderables_.size() || !root_) return Result::NotReady;
+    auto& renderable = rootCpuRenderables_[index];
+    const auto previous = gpu_detail::cpuSpritesOnGpu();
+    // The same particles twice: the CPU path, then the GPU path.
+    gpu_detail::setCpuSpritesOnGpu(false);
+    auto result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
+    const auto cpuPlaced = renderable.placed;
+    const auto total = renderable.activeCount;
+    auto cpu = std::vector<float>(renderable.buffer.ptr(), renderable.buffer.ptr() + std::size_t{total} * 16);
+    auto cpuChannels = renderable.channels;
+    gpu_detail::setCpuSpritesOnGpu(true);
+    if (result == Result::Ok) result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
+    gpu_detail::setCpuSpritesOnGpu(previous);
+    if (result != Result::Ok) return result;
+    const auto parts = renderable.gpuSprites ? renderable.gpuSprites->parts() : 1u;
+    out["cpu_instances"] = static_cast<std::int64_t>(total);
+    out["gpu_instances"] = static_cast<std::int64_t>(renderable.activeCount);
+    auto gpu = std::vector<float>{}, gpuChannels = std::vector<float>{};
+    if (!renderable.gpuSprites || renderable.activeCount != total || total == 0) return Result::NotReady;
+    if (!renderable.gpuSprites->readInstances(renderable.multiMesh.get(), total / parts, gpu, gpuChannels))
+    {
+        out["read"] = false;
+        return Result::NotReady;
+    }
+    // The CPU quads in the GPU instance's space (both sit at the anchor; the CPU instance adds the draw basis).
+    const auto& basis = cpuPlaced.basis;
+    auto worst = 0.0;
+    auto failures = 0;
+    auto first = godot::String{};
+    const auto compare = [&](std::uint32_t instance, const char* what, double expected, double actual) {
+        const auto difference = std::abs(expected - actual) / std::max(1.0, std::abs(expected));
+        worst = std::max(worst, difference);
+        if (difference <= 2e-4) return;
+        if (failures++ == 0)
+            first = godot::vformat("instance %d %s: CPU %f, GPU %f", static_cast<int>(instance), what, expected, actual);
+    };
+    for (auto instance = 0u; instance < total; ++instance)
+    {
+        const auto* c = cpu.data() + std::size_t{instance} * 16;
+        const auto* g = gpu.data() + std::size_t{instance} * 16;
+        const auto column = [&](const float* m, int axis) { return godot::Vector3(m[axis], m[4 + axis], m[8 + axis]); };
+        const godot::Vector3 cpuAxes[] = {basis.xform(column(c, 0)), basis.xform(column(c, 1)), basis.xform(column(c, 2)),
+            basis.xform(column(c, 3))};
+        for (auto axis : {0, 1, 3})
+            for (auto lane = 0; lane < 3; ++lane)
+                compare(instance, axis == 3 ? "origin" : axis == 0 ? "x axis" : "y axis", cpuAxes[axis][lane], column(g, axis)[lane]);
+        // The normal by direction: its length follows the basis on one path and is unit on the other.
+        const auto normalCpu = cpuAxes[2].normalized(), normalGpu = column(g, 2).normalized();
+        if (cpuAxes[2].length() > 0 || column(g, 2).length() > 0) compare(instance, "normal", 1.0, normalCpu.dot(normalGpu));
+        for (auto lane = 12; lane < 16; ++lane) compare(instance, "color", c[lane], g[lane]);
+        for (auto lane = 0; lane < 16; ++lane)
+            compare(instance, "channel", cpuChannels[std::size_t{instance} * 16 + lane], gpuChannels[std::size_t{instance} * 16 + lane]);
+    }
+    out["instances"] = static_cast<std::int64_t>(total);
+    out["worst"] = worst;
+    out["failures"] = failures;
+    out["first_failure"] = first;
+    return Result::Ok;
+}
+#endif
+
+} // namespace liberafx::godot_adapter

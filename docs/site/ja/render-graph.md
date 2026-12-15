@@ -316,7 +316,11 @@ CPU の Render Graph との違い:
 CPU は倍精度、GPU は単精度で評価するので、位置や色が単精度の最後の桁で違うことがあります。
 
 グラフが **Render Particle Tangent** を使うとき（コンパイルが理由を出します）と、
-Render Texture のターゲットの下にあるときは、CPU の経路のままです。現在は Unreal で使えます。Godot と Unity は後に続きます。
+Render Texture のターゲットの下にあるときは、CPU の経路のままです。Unreal と Godot で使えます。Unity は後に続きます。
+Godot の Compatibility レンダラーには RenderingDevice がないので、そこでは CPU の経路のままです。
+Bounds が Fixed でないとき、Godot はカリング用の箱を GPU が書いたクワッドから測ります。読み戻しは 1〜2 フレーム遅れるので、
+速いエフェクトには Fixed の箱か Auto の余白を付けてください。
+環境変数 `LIBERAFX_CPU_SPRITES_GPU=0` を設定すると、比較のためにすべての CPU スプライトを CPU の経路で描きます。
 CPU パーティクルの Model・Decal・Metaball・Ribbon レンダラーは CPU で評価します。
 
 <a id="camera-matrix-in-simulation-graphs"></a>

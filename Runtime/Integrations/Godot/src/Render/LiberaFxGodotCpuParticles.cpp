@@ -188,7 +188,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         auto placement = draw_order::Placement{};
         if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
             return placed;
-        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), placement.instance);
+        // #151 fix 2b: on the GPU sprite chain the instance sits at the anchor with an identity basis; the kernel writes
+        // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does.
+        const auto onGpu = drawLinearInvertible && cpuSpriteOnGpu(draw, renderable);
+        const auto instanceTransform = onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
+        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
         {
             const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
             draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
@@ -199,7 +203,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
         renderable.drawWorld = drawTransform;
         renderable.hasDrawWorld = !draw.drawRows.empty();
-        renderable.placed = placement.instance;
+        renderable.placed = instanceTransform;
         renderable.sortShift = placement.shift;
         renderable.hasPlaced = true;
         // #135: the instance follows its draw transform; its render data is built only when seen (or refreshed).
@@ -396,6 +400,19 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
+        if (result != Result::Ok) return result;
+        if (onGpu)
+        {
+            // Effect world to the instance's space: through the inverse Draw Matrix into draw space, the sort shift,
+            // then the draw basis (the CPU path's instance basis).
+            const auto toDraw = godot::Transform3D(godot::Basis(), placement.shift) * evalInverse;
+            const auto effectToInstance = godot::Transform3D(placement.instance.basis, godot::Vector3()) * toDraw;
+            if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid())
+                uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
+            result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
+            if (result != Result::Ok) return result;
+            continue;
+        }
         // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
@@ -544,11 +561,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::kLbChannelFloats;
                     const auto random = draw.proceduralMaterial.empty() ? sprites::random01(particle.id)
                         : reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr())[particleIndex].standard[3];
+                    // Without a timeline the rects are the whole texture (0, 0, 1, 1), as in Unreal, Unity and the GPU
+                    // sprite kernel (#151 2b; the material reads a zero rect the same way).
                     const double lanes[sprites::kLbChannelFloats] = {
-                        draw.hasSpriteAnimation ? sprite.uv[0] : 0.0, draw.hasSpriteAnimation ? sprite.uv[1] : 0.0,
-                        draw.hasSpriteAnimation ? sprite.uv[2] : 0.0, draw.hasSpriteAnimation ? sprite.uv[3] : 0.0,
-                        draw.hasSpriteAnimation ? sprite.nextUv[0] : 0.0, draw.hasSpriteAnimation ? sprite.nextUv[1] : 0.0,
-                        draw.hasSpriteAnimation ? sprite.nextUv[2] : 0.0, draw.hasSpriteAnimation ? sprite.nextUv[3] : 0.0,
+                        sprite.uv[0], sprite.uv[1], sprite.uv[2], sprite.uv[3],
+                        sprite.nextUv[0], sprite.nextUv[1], sprite.nextUv[2], sprite.nextUv[3],
                         sprite.blend, sprite.framePosition, sprite.frameCount, sprite.phase,
                         particle.age, particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0,
                         particle.life, random};
@@ -586,32 +603,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         if (!draw.model && !draw.proceduralMaterial.empty())
         {
-            const auto image = godot::Image::create_from_data(procedural::kLbParticleMaterialWidth, static_cast<int>(procedural::particleMaterialRows(count)), false,
-                godot::Image::FORMAT_RGBAF, renderable.particleMaterialBytes);
-            if (renderable.particleMaterialTexture.is_null())
-            {
-                renderable.particleMaterialTexture = godot::ImageTexture::create_from_image(image);
-            }
-            else if (renderable.particleMaterialTexture->get_height() != image->get_height())
-            {
-                renderable.particleMaterialTexture->set_image(image);
-            }
-            else
-            {
-                renderable.particleMaterialTexture->update(image);
-            }
-            renderable.spriteMaterial->set_shader_parameter("particle_material_values", renderable.particleMaterialTexture);
-            renderable.spriteMaterial->set_shader_parameter("particle_source_count", static_cast<int>(sourceCount));
-            renderable.spriteMaterial->set_shader_parameter("particle_extra_count", static_cast<int>(extraCount));
-            if (extraCount)
-            {
-                const auto extraImage = godot::Image::create_from_data(extraLayout.width, extraLayout.height, false, godot::Image::FORMAT_RGBAF, renderable.particleExtraBytes);
-                if (renderable.particleExtraTexture.is_null()) renderable.particleExtraTexture = godot::ImageTexture::create_from_image(extraImage);
-                else if (renderable.particleExtraTexture->get_width() != extraImage->get_width() || renderable.particleExtraTexture->get_height() != extraImage->get_height()) renderable.particleExtraTexture->set_image(extraImage);
-                else renderable.particleExtraTexture->update(extraImage);
-                renderable.spriteMaterial->set_shader_parameter("particle_extra_values", renderable.particleExtraTexture);
-                renderable.spriteMaterial->set_shader_parameter("particle_extra_width", static_cast<int>(extraLayout.width));
-            }
+            uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
+            if (renderable.gpuSprites) renderable.spriteMaterial->set_shader_parameter("libera_sorted", false); // #151 2b
         }
         // #146/#185: a slot is not per camera; a limited draw goes into it while any camera's band draws it.
         const auto lodQuality = host.hostQuality();
@@ -639,6 +632,38 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         cpuBytesTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) * sizeof(float);
     }
     return Result::Ok;
+}
+
+void PackageRenderRenderer::uploadCpuSpriteMaterialValues(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+    std::size_t sourceCount, std::size_t count, std::size_t extraCount, std::size_t extraWidth, std::size_t extraHeight)
+{
+    (void)draw;
+    const auto image = godot::Image::create_from_data(procedural::kLbParticleMaterialWidth, static_cast<int>(procedural::particleMaterialRows(count)), false,
+        godot::Image::FORMAT_RGBAF, renderable.particleMaterialBytes);
+    if (renderable.particleMaterialTexture.is_null())
+    {
+        renderable.particleMaterialTexture = godot::ImageTexture::create_from_image(image);
+    }
+    else if (renderable.particleMaterialTexture->get_height() != image->get_height())
+    {
+        renderable.particleMaterialTexture->set_image(image);
+    }
+    else
+    {
+        renderable.particleMaterialTexture->update(image);
+    }
+    renderable.spriteMaterial->set_shader_parameter("particle_material_values", renderable.particleMaterialTexture);
+    renderable.spriteMaterial->set_shader_parameter("particle_source_count", static_cast<int>(sourceCount));
+    renderable.spriteMaterial->set_shader_parameter("particle_extra_count", static_cast<int>(extraCount));
+    if (extraCount)
+    {
+        const auto extraImage = godot::Image::create_from_data(static_cast<int>(extraWidth), static_cast<int>(extraHeight), false, godot::Image::FORMAT_RGBAF, renderable.particleExtraBytes);
+        if (renderable.particleExtraTexture.is_null()) renderable.particleExtraTexture = godot::ImageTexture::create_from_image(extraImage);
+        else if (renderable.particleExtraTexture->get_width() != extraImage->get_width() || renderable.particleExtraTexture->get_height() != extraImage->get_height()) renderable.particleExtraTexture->set_image(extraImage);
+        else renderable.particleExtraTexture->update(extraImage);
+        renderable.spriteMaterial->set_shader_parameter("particle_extra_values", renderable.particleExtraTexture);
+        renderable.spriteMaterial->set_shader_parameter("particle_extra_width", static_cast<int>(extraWidth));
+    }
 }
 
 // #135: whether a CPU particle draw's render data is built this frame. Its last bounds (the box the engine culls

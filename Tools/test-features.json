@@ -2880,6 +2880,9 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaCpuSpriteAlphaCandidate.*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotSprites.*",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSprites.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.*",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuSpritesGpu.cpp",
+        "Runtime/Integrations/Godot/Tests/cpu_sprite_gpu_parity_smoke.gd",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaParticleSprite.*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaSpriteMaterial.*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuSpriteInstances.*",
@@ -2916,9 +2919,10 @@
           "Libera.Runtime.ParticleSpriteAnimation",
           "Libera.Runtime.Scene.SpriteAtlasSampling",
           "Libera.Runtime.Rendering.CpuSpriteNativePrimitive",
-          "Libera.Runtime.Private.CpuSpriteAlphaCandidate"
+          "Libera.Runtime.Private.CpuSpriteAlphaCandidate",
+          "Libera.GPU.CpuSprites.Parity"
         ],
-        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke"],
+        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "cpu_sprite_gpu_parity_smoke"],
         "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
       },
       "smoke": {

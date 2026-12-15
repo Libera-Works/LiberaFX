@@ -196,6 +196,18 @@ PackedFloat64Array LiberaEffectPlayer::_test_read_cpu_particles(const String& sy
     return values;
 }
 
+Dictionary LiberaEffectPlayer::_test_cpu_sprite_parity()
+{
+    auto out = Dictionary{};
+    if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playback_->packageHost)
+    {
+        out["result"] = code(Result::NotReady);
+        return out;
+    }
+    out["result"] = code(playback_->renderer->testCpuSpriteParity(*playback_->packageHost, out));
+    return out;
+}
+
 Dictionary LiberaEffectPlayer::_test_read_fluid_fields()
 {
     auto fields = Dictionary{};

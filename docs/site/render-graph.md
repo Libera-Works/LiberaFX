@@ -345,8 +345,13 @@ parts are drawn part by part. Only the precision changes: the CPU evaluates in d
 the GPU in float, so positions and colours can differ in the last float digit.
 
 A sprite stays on the CPU path when its graph uses **Render Particle Tangent** (the
-compile reports why) or when it sits under a Render Texture target. Available in Unreal now; Godot and Unity follow. Model, Decal,
-Metaball and Ribbon renderers of CPU particles are evaluated on the CPU.
+compile reports why) or when it sits under a Render Texture target. Available in Unreal and
+Godot; Unity follows. In Godot the Compatibility renderer has no RenderingDevice, so sprites
+stay on the CPU path there. Without a Fixed bounds box, Godot measures the culling box from the
+quads the GPU wrote, read back a frame or two later; give fast effects a Fixed box or Auto
+padding. Setting the environment variable `LIBERAFX_CPU_SPRITES_GPU=0` keeps every CPU sprite
+on the CPU path, for comparisons. Model, Decal, Metaball and Ribbon renderers of CPU particles
+are evaluated on the CPU.
 
 ## Camera Matrix in simulation graphs
 
