@@ -160,11 +160,13 @@ graph or assuming hidden behavior.
   across World and Local. Compilation merges Local Topologies into the root
   topology (no runtime difference, zero cost when unused).
 - **Root cards** (#202): Attribute on top (Point Set badges: this effect,
-  engine mesh, game, shared, particles); World | Effect | Local in the middle
-  (World and Local each a Field / Topology / Constraint triangle, arrows only for
-  connections in use; solid line = Effect reads, dashed = Effect writes); Draw
-  (Draw Stack, Quality and LOD) at the bottom. Constraint has no World/Local form
-  yet (#193).
+  engine mesh, game, shared, particles); World Graph | Effect Graph | Local Graph
+  in the middle (World and Local each a Field / Topology / Constraint triangle;
+  each Field / Topology tile has its count and an Edit button that opens that
+  graph; solid line = Effect reads, dashed = Effect writes); Draw (Draw Stack,
+  Quality and LOD) at the bottom. Every possible arrow is drawn, faint, and the
+  connections in use are bright (#245). Constraint has no World/Local form yet
+  (#193).
 - **Particles.** A CPU Particle has Spawn and Update child graphs and a Flow
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules

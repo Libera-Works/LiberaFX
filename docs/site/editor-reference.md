@@ -140,25 +140,31 @@ the effect's data lives and how it flows (screenshots of the new layout: #200):
 * **Attribute** (top) holds Point Sets: the points of a model and the values
   they carry. Each Point Set has a badge for where its points come from (this
   effect, an engine mesh, the game, a shared library or particles) and its
-  point count. Arrows to World, Effect and Local show only when something there
-  reads a Point Set; the arrow from Effect back up shows when particles become
-  a Point Set (Particle Points, event points, Topology Points). See
-  [Point Sets](point-sets.md).
-* **World** (left) is shared with every effect in the world through tags. Its
-  triangle holds **Field** (top), **Topology** (bottom left) and
+  point count. See [Point Sets](point-sets.md).
+* Every connection between the cards has an arrow. An arrow is faint until the
+  effect uses that connection, then it turns solid and bright: Attribute → World
+  Graph, Effect Graph or Local Graph when something there reads a Point Set;
+  Effect Graph → Attribute when particles become a Point Set (Particle Points,
+  event points, Topology Points); Effect Graph → Draw when a renderer draws.
+* **World Graph** (left) is shared with every effect in the world through tags.
+  Its triangle holds **Field** (top), **Topology** (bottom left) and
   **Constraint** (bottom right; empty until Constraint gets its World and Local
-  form). An arrow joins two corners only when the effect uses that connection,
-  for example a topology Source that names a remembering Field. The order line
-  says what runs first: Fields at the start of the frame, then the effect step,
-  then topologies. **World Field** and **World Topology** open its graphs.
+  form). The Field and Topology tiles each show how many there are and an
+  **Edit** button that opens that graph (World Field, World Topology). The
+  arrows between the corners turn bright when the effect uses them, for example
+  a topology Source that names a remembering Field. The order line says what
+  runs first: Fields at the start of the frame, then the effect step, then
+  topologies.
 * **Effect Graph** (middle) is how the effect looks: particles, renderers and
   Spawnable Groups. Most of the work happens here. Between it and World or
   Local, a solid line means the effect reads (a Field read, a ◆ name drawn) and
   a dashed line means it writes (tagged particles collected into a Field, or
-  particles used as a topology Source).
-* **Local** (right) is the same triangle inside this effect only, per scope
-  (the root and each Spawnable Group). **Local Field** and **Local Topology**
-  open their graphs, or the Local screen when the effect has Spawnable Groups;
+  particles used as a topology Source); like every arrow, it is bright only when
+  used.
+* **Local Graph** (right) is the same triangle inside this effect only, per
+  scope (the root and each Spawnable Group). The **Edit** buttons on its Field
+  and Topology tiles open the Local Field and Local Topology graphs, or the
+  Local screen when the effect has Spawnable Groups;
   see [Local Field](local-field.md) and [Local Topology](local-field.md#local-topology).
 * **Draw** (bottom) holds the **Draw Stack**: the order in which the renderers
   draw, per scope, with Sort Groups that sort against other effects (see

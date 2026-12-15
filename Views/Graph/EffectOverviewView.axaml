@@ -18,11 +18,17 @@
         <Style Selector="Border.overview-card.inner">
             <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
         </Style>
+        <!-- #245: every possible arrow shows; faint while unused, strong ("used") when the effect uses that connection. -->
         <Style Selector="TextBlock.overview-arrow">
             <Setter Property="FontSize" Value="30" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+            <Setter Property="Opacity" Value="0.3" />
+        </Style>
+        <Style Selector="TextBlock.overview-arrow.used">
+            <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="TextBlock.overview-muted">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -30,8 +36,9 @@
         </Style>
     </UserControl.Styles>
     <!-- #202 (docs/design/local-topology.md): five cards. Attribute on top; World | Effect | Local in the middle, World and
-         Local each a Field / Topology / Constraint triangle; Draw (Stack and LOD) at the bottom. Arrows appear only for the
-         connections the effect uses (RootFlow). Empty space = effect tags. -->
+         Local each a Field / Topology / Constraint triangle whose tiles hold their count and Edit button; Draw (Stack and LOD)
+         at the bottom. Every possible arrow shows, faint, and the connections the effect uses (RootFlow) are strong (#245).
+         Empty space = effect tags. -->
     <ScrollViewer x:Name="OverviewContent" Background="{DynamicResource EffectWindowBackgroundBrush}"
                   HorizontalScrollBarVisibility="Auto" PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -60,19 +67,13 @@
                 <TextBlock x:Name="AttributeToLocalArrow" Classes="overview-arrow" Grid.Row="1" Grid.Column="4" Text="↓"
                            ToolTip.Tip="{DynamicResource Text.Root.AttributeToLocal}" />
 
-                <!-- Middle left: World (shared with every effect in the world). -->
+                <!-- Middle left: the World Graph (shared with every effect in the world). -->
                 <Border x:Name="WorldCard" Classes="overview-card" Grid.Row="2" Grid.Column="0" PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
                         <TextBlock Text="{DynamicResource Text.Root.World}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Root.WorldDescription}" />
                         <ContentControl x:Name="WorldTriangle" HorizontalAlignment="Center" />
                         <TextBlock x:Name="WorldOrder" Classes="overview-muted" FontSize="11" />
-                        <WrapPanel Orientation="Horizontal">
-                            <Button x:Name="EditWorldField" Tag="Field" Click="OnEditGraphClick" Margin="0,0,6,4"
-                                    Content="{DynamicResource Text.Layers.Field}" ToolTip.Tip="{DynamicResource Text.Layers.FieldDescription}" />
-                            <Button x:Name="EditWorldTopology" Tag="Topology" Click="OnEditGraphClick" Margin="0,0,6,4"
-                                    Content="{DynamicResource Text.Layers.Topology}" ToolTip.Tip="{DynamicResource Text.Layers.TopologyDescription}" />
-                        </WrapPanel>
                     </StackPanel>
                 </Border>
                 <ContentControl x:Name="WorldEffectLines" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
@@ -87,25 +88,18 @@
                     </StackPanel>
                 </Border>
                 <ContentControl x:Name="LocalEffectLines" Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                <!-- Middle right: Local (this effect only, per scope). -->
+                <!-- Middle right: the Local Graph (this effect only, per scope). -->
                 <Border x:Name="LocalCard" Classes="overview-card" Grid.Row="2" Grid.Column="4" PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
                         <TextBlock Text="{DynamicResource Text.Root.Local}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Root.LocalDescription}" />
                         <ContentControl x:Name="LocalTriangle" HorizontalAlignment="Center" />
                         <TextBlock x:Name="LocalOrder" Classes="overview-muted" FontSize="11" />
-                        <TextBlock x:Name="LocalFieldSummary" Classes="overview-muted" />
-                        <WrapPanel Orientation="Horizontal">
-                            <Button x:Name="EditLocalField" Tag="LocalField" Click="OnEditGraphClick" Margin="0,0,6,4"
-                                    Content="{DynamicResource Text.Layers.LocalField}" ToolTip.Tip="{DynamicResource Text.Layers.LocalFieldDescription}" />
-                            <Button x:Name="EditLocalTopology" Tag="LocalTopology" Click="OnEditGraphClick" Margin="0,0,6,4"
-                                    Content="{DynamicResource Text.Layers.LocalTopology}" ToolTip.Tip="{DynamicResource Text.Layers.LocalTopologyDescription}" />
-                        </WrapPanel>
                     </StackPanel>
                 </Border>
 
                 <!-- Bottom: Draw (the Draw Stack and its Quality and LOD page, #130 / #185). -->
-                <TextBlock Classes="overview-arrow" Grid.Row="3" Grid.Column="2" Text="↓"
+                <TextBlock x:Name="EffectToDrawArrow" Classes="overview-arrow" Grid.Row="3" Grid.Column="2" Text="↓"
                            ToolTip.Tip="{DynamicResource Text.DrawOrder.EffectToDrawOrder}" />
                 <Border x:Name="DrawOrderCard" Classes="overview-card" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5"
                         PointerPressed="OnCardPointerPressed">

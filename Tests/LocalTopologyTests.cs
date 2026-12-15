@@ -230,16 +230,25 @@ internal static class LocalTopologyTests
             var named = overview.GetVisualDescendants().OfType<Control>().Where(item => item.Name is not null).ToLookup(item => item.Name!);
             Require(named["PointSetBadge_" + ParticleSamples.PointSetFieldTopologyTorus].Any() &&
                     named["PointSetBadge_" + ParticleSamples.PointSetFieldTopologyLines].Any(), "The Attribute card shows a badge per Point Set.");
-            Require(named["AttributeToLocalArrow"].Single().IsVisible && !named["AttributeToWorldArrow"].Single().IsVisible,
-                "Only the Attribute → Local arrow shows.");
-            Require(named["LocalFieldToTopology"].Any() && !named["WorldFieldToTopology"].Any() && named["LocalReads"].Any() && !named["WorldReads"].Any(),
-                "The Local triangle has its Field → Topology arrow and the read line; World has neither.");
+            // #245: every possible arrow shows; only the used ones are strong.
+            static bool Used(Control control) => control.Classes.Contains("used");
+            Require(named["AttributeToLocalArrow"].Single() is { IsVisible: true } toLocal && Used(toLocal) &&
+                    named["AttributeToWorldArrow"].Single() is { IsVisible: true } toWorld && !Used(toWorld) && toWorld.Opacity < 1,
+                "Both Attribute arrows show; only Attribute → Local is strong.");
+            Require(Used(named["LocalFieldToTopology"].Single()) && !Used(named["WorldFieldToTopology"].Single()) &&
+                    !Used(named["LocalTopologyToField"].Single()) && Used(named["LocalReads"].Single()) && !Used(named["WorldReads"].Single()) &&
+                    named["WorldWrites"].Single().Opacity < 1,
+                "Every triangle and read / write arrow shows; the Local Field → Topology arrow and the Local read line are strong.");
             Require(named["LocalConstraintTile"].Single().Opacity < 1, "The Constraint corner stays empty until #193.");
+            Require(named["EditLocalField"].Single() is Button { Tag: "LocalField" } && named["EditLocalTopology"].Single() is Button { Tag: "LocalTopology" } &&
+                    named["EditWorldField"].Single() is Button { Tag: "Field" } && named["EditWorldTopology"].Single() is Button { Tag: "Topology" },
+                "Each Field and Topology tile holds its Edit button.");
+            Require(!named["LocalFieldSummary"].Any(), "The Local card has no separate count line: the tiles show the counts.");
             var path = (Avalonia.Controls.Shapes.Path)named["LocalReads"].Single();
             Require(path.StrokeDashArray is null || path.StrokeDashArray.Count == 0, "A read is a solid line.");
             Require(!named["TopologyOwnerList"].Any(), "The root has no Particle Topology list.");
-            Require(overview.GetVisualDescendants().OfType<Button>().Any(button => Equals(button.Tag, "LocalTopology")),
-                "The Local card has an Edit Graph button for Local Topology.");
+            Require(named["LocalTopologyTile"].Single().GetVisualDescendants().OfType<Button>().Any(button => Equals(button.Tag, "LocalTopology")),
+                "The Local Topology tile has the Edit button for Local Topology.");
         }
         finally { window.Close(); }
     }

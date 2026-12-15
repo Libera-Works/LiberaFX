@@ -10,7 +10,8 @@ namespace LiberaFx.Views.Graph;
 
 // The document root (ui: no graph tabs), #202: the Attribute card on top; World, Effect and Local in the middle, World and
 // Local each a Field / Topology / Constraint triangle; the Draw card (Draw Stack, Quality and LOD) at the bottom. What the
-// cards show comes from RootFlow; "Edit Graph" and the buttons enter a graph; the breadcrumb's document crumb comes back.
+// cards show comes from RootFlow; "Edit Graph" and each triangle tile's Edit button (#245) enter a graph; the breadcrumb's
+// document crumb comes back.
 public partial class EffectOverviewView : UserControl
 {
     private GraphWorkspaceViewModel? _graph;
@@ -86,22 +87,25 @@ public partial class EffectOverviewView : UserControl
         PointSetBadges.Children.Clear();
         foreach (var set in flow.PointSets.Take(12)) PointSetBadges.Children.Add(Badge(set));
         PointSetBadges.IsVisible = PointSetBadges.Children.Count > 0;
-        AttributeToWorldArrow.IsVisible = flow.AttributeToWorld;
-        AttributeToEffectArrow.IsVisible = flow.AttributeToEffect;
-        EffectToAttributeArrow.IsVisible = flow.EffectToAttribute;
-        AttributeToLocalArrow.IsVisible = flow.AttributeToLocal;
-        WorldTriangle.Content = Triangle("World", flow.World);
-        LocalTriangle.Content = Triangle("Local", flow.Local);
+        // #245: every arrow shows; the ones the effect uses are strong.
+        AttributeToWorldArrow.Classes.Set("used", flow.AttributeToWorld);
+        AttributeToEffectArrow.Classes.Set("used", flow.AttributeToEffect);
+        EffectToAttributeArrow.Classes.Set("used", flow.EffectToAttribute);
+        AttributeToLocalArrow.Classes.Set("used", flow.AttributeToLocal);
+        EffectToDrawArrow.Classes.Set("used", _graph.HasDrawEntries);
+        // Opening World Field / World Topology for the first time adds the layer: an edit.
+        WorldTriangle.Content = Triangle("World", flow.World,
+            new TileEdit("Field", "EditWorldField", "Layers.FieldDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field)),
+            new TileEdit("Topology", "EditWorldTopology", "Layers.TopologyDescription", !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology)));
+        LocalTriangle.Content = Triangle("Local", flow.Local,
+            new TileEdit("LocalField", "EditLocalField", "Layers.LocalFieldDescription", true),
+            new TileEdit("LocalTopology", "EditLocalTopology", "Layers.LocalTopologyDescription", true));
         WorldOrder.Text = LocalOrder.Text = text.Get("Root.Order");
         WorldEffectLines.Content = EffectLines("World", reads: flow.EffectReadsWorld, writes: flow.EffectWritesWorld, effectOnRight: true);
         LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
-        LocalFieldSummary.Text = text.Get("Root.LocalCounts", _graph.LocalFieldProviderCount, _graph.LocalTopologyCount);
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();
-        // Opening World Field / World Topology for the first time adds the layer: an edit.
-        EditWorldField.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field);
-        EditWorldTopology.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology);
         EditAttribute.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);
     }
 

@@ -36,6 +36,9 @@ public sealed partial class GraphWorkspaceViewModel
     /// The Draw Order card's summary: per scope its Sort Groups with their draw counts, then each slot,
     /// e.g. "Effect: Front (4) · Water (1) | Distortion (2) | Debris: Default (1)".
     /// </summary>
+    /// <summary>#245: whether any scope draws something (the root's Effect Graph → Draw arrow is strong).</summary>
+    public bool HasDrawEntries => DrawOrderScopes().Any(scope => scope.Entries.Count > 0);
+
     public string DrawOrderSummary()
     {
         var parts = new List<string>();

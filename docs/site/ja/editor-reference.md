@@ -134,10 +134,11 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 
 新規ドキュメントは、グラフのキャンバスではなくルートを開きます。5 枚のカードで、エフェクトのデータがどこにあり、どう流れるかを示します（新しい配置のスクリーンショットは #200 で差し替えます）。
 
-* **Attribute**（上）：Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Point Set ごとに点の出どころ（このエフェクト、エンジンのメッシュ、ゲーム、共有ライブラリ、粒子）のバッジと点の数が出ます。World・Effect・Local への矢印は、そこで Point Set を読むものがあるときだけ出ます。Effect から上に戻る矢印は、パーティクルが Point Set になるとき（Particle Points、イベントの点、Topology Points）に出ます。[Point Set](point-sets.md)を参照してください。
-* **World**（左）：タグでワールド内のすべてのエフェクトと共有します。三角形に **Field**（上）、**Topology**（左下）、**Constraint**（右下。Constraint に World と Local の形ができるまでは空）が並びます。角と角の矢印は、エフェクトがそのつながりを使っているときだけ出ます（例：覚える Field を指定したトポロジーのソース）。順番の行は、何が先に動くかを示します。フレームの最初に Field、次にエフェクトのステップ、最後にトポロジーです。**World Field** と **World Topology** でそれぞれのグラフを開きます。
-* **Effect Graph**（中央）：エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。World や Local との間の実線は読む（Field を読む、◆ 名前を描く）、破線は出す（タグ付きのパーティクルが Field に集められる、パーティクルがトポロジーのソースになる）を表します。
-* **Local**（右）：同じ三角形を、このエフェクトの中だけで、スコープ（ルートと各 Spawnable Group）ごとに持ちます。**Local Field** と **Local Topology** でそれぞれのグラフを開きます。Spawnable Group があるときは Local 画面が開きます。[Local Field](local-field.md) と [Local Topology](local-field.md#local-topology) を参照してください。
+* **Attribute**（上）：Point Set を置きます。Point Set は、モデルの点と、点が持つ値の集まりです。Point Set ごとに点の出どころ（このエフェクト、エンジンのメッシュ、ゲーム、共有ライブラリ、粒子）のバッジと点の数が出ます。[Point Set](point-sets.md)を参照してください。
+* カードの間のつながりには、すべて矢印があります。矢印は薄く出ていて、エフェクトがそのつながりを使うと濃くなります。Attribute から World Graph・Effect Graph・Local Graph へは、そこで Point Set を読むものがあるとき。Effect Graph から Attribute へは、パーティクルが Point Set になるとき（Particle Points、イベントの点、Topology Points）。Effect Graph から Draw へは、レンダラーが描くときです。
+* **World Graph**（左）：タグでワールド内のすべてのエフェクトと共有します。三角形に **Field**（上）、**Topology**（左下）、**Constraint**（右下。Constraint に World と Local の形ができるまでは空）が並びます。Field と Topology のマスには数と **編集** ボタンがあり、それぞれのグラフ（World Field、World Topology）を開きます。角と角の矢印は、エフェクトがそのつながりを使うと濃くなります（例：覚える Field を指定したトポロジーのソース）。順番の行は、何が先に動くかを示します。フレームの最初に Field、次にエフェクトのステップ、最後にトポロジーです。
+* **Effect Graph**（中央）：エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。World や Local との間の実線は読む（Field を読む、◆ 名前を描く）、破線は出す（タグ付きのパーティクルが Field に集められる、パーティクルがトポロジーのソースになる）を表します。ほかの矢印と同じく、使っているときだけ濃くなります。
+* **Local Graph**（右）：同じ三角形を、このエフェクトの中だけで、スコープ（ルートと各 Spawnable Group）ごとに持ちます。Field と Topology のマスの **編集** で、Local Field と Local Topology のグラフを開きます。Spawnable Group があるときは Local 画面が開きます。[Local Field](local-field.md) と [Local Topology](local-field.md#local-topology) を参照してください。
 * **Draw**（下）：**Draw Stack**（スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group。[描画順](draw-order.md)）と、Draw Stack の 2 ページ目の **品質とLOD**（品質ティアとカメラ距離ごとにどのレンダラーを描画するか。[品質とLOD](quality-lod.md)）を持ちます。
 
 パーティクル自身の Topology Graph は、ルートではなくパーティクルから開きます。

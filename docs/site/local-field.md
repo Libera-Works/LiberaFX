@@ -25,7 +25,7 @@ Everything a scope makes for itself lives in that scope's **Local Field graph**:
 ## The Local Field screen
 
 1. Open the file. It starts on the root cards.
-2. The **Local** card sits to the right of the **Effect Graph** card. Its triangle shows the effect's Local Fields, ◆ Local Topologies and Constraint, with an arrow only for a connection in use; the line counts them. Click **Local Field** (or double-click the card), or **Local Topology**.
+2. The **Local Graph** card sits to the right of the **Effect Graph** card. Its triangle shows the effect's Local Fields, ◆ Local Topologies and Constraint; each tile shows its count, and an arrow turns bright when the effect uses that connection. Press **Edit** on the **Field** tile (or double-click the card), or on the **Topology** tile.
 3. If the effect has no Spawnable Group, this opens the root's [Local Field graph](#open-the-local-field-graph) or [Local Topology graph](#local-topology) directly. Otherwise it opens the **Local screen**, with one column per scope.
 4. The breadcrumb reads *file › Local Field*. Click the file name to come back to the root cards.
 
@@ -125,7 +125,7 @@ A **Collect Libera Particles** card in a Local Field graph collects the points o
 
 Each scope can also hold a **Local Topology graph**: the same cards as [World Topology](particle-topology.md) (a **Source**, rules such as Spatial, Trail or Chain, and a **Topology Output** with a ◆ name), used only inside this effect.
 
-* Open it with **Local Topology** on the root's Local card, or **Edit Graph** on a column's Local Topology card. It is created the first time.
+* Open it with **Edit** on the Topology tile of the root's Local Graph card, or **Edit Graph** on a column's Local Topology card. It is created the first time.
 * A **Source** names a Point Set, a remembering Field this scope can read (Local or World), or a particle system of the effect.
 * A **Ribbon renderer** of this scope or a scope below draws its ◆ names; the topology menu lists only the names the scope can see. A sibling or a parent drawing it stops the build with both names: move the topology up to a scope both share, or use World Topology.
 * **Topology Points** in the Attribute Graph turn a ◆ name of the **root's** Local Topology back into a Point Set, so particles can be born along its lines: *Attribute → Local Field → Local Topology → Emission*.

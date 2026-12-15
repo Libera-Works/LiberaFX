@@ -25,7 +25,7 @@ title: Local Field
 ## Local Field 画面
 
 1. ファイルを開きます。最初はルートのカードが表示されます。
-2. **Local** カードは **Effect Graph** カードの右にあります。三角形にエフェクトの Local Field・◆ Local Topology・Constraint が並び、使っているつながりにだけ矢印が出ます。下の行に数が出ます。**Local Field** を押す（カードのダブルクリックでも開きます）か、**Local Topology** を押します。
+2. **Local Graph** カードは **Effect Graph** カードの右にあります。三角形にエフェクトの Local Field・◆ Local Topology・Constraint が並び、マスごとに数が出ます。矢印は、エフェクトがそのつながりを使うと濃くなります。**Field** のマスの **編集** を押す（カードのダブルクリックでも開きます）か、**Topology** のマスの **編集** を押します。
 3. エフェクトに Spawnable Group がなければ、ルートの [Local Field グラフ](#open-the-local-field-graph) か [Local Topology グラフ](#local-topology) が直接開きます。Spawnable Group があれば、スコープごとの列が並ぶ **Local 画面** が開きます。
 4. 階層バーが「ファイル › Local Field」になります。ファイル名を押すとルートのカードに戻ります。
 
@@ -129,7 +129,7 @@ Local Field グラフの **Collect Libera Particles** は、このエフェク�
 
 スコープごとに **Local Topology グラフ** も持てます。[World Topology](particle-topology.md) と同じカード（**ソース**、Spatial・Trail・Chain などの規則、◆ 名前の **Topology Output**）を、このエフェクトの中だけで使います。
 
-* ルートの Local カードの **Local Topology**、または列の Local Topology カードの **グラフを編集** で開きます。最初に開いたときに作られます。
+* ルートの Local Graph カードの Topology のマスの **編集**、または列の Local Topology カードの **グラフを編集** で開きます。最初に開いたときに作られます。
 * **ソース** には Point Set、このスコープが読める覚える Field（Local か World）、エフェクトのパーティクルを指定します。
 * このスコープとその下のスコープの **Ribbon のレンダラー** が ◆ 名前を描けます。トポロジーのメニューには、そのスコープから見える名前だけが出ます。兄弟や親が描こうとすると、両方の名前を出してビルドが止まります。両方が共有するスコープに移すか、World Topology を使ってください。
 * Attribute Graph の **Topology Points** は、**ルート**の Local Topology の ◆ 名前を Point Set に戻せます。パーティクルをその線に沿って生めます（Attribute → Local Field → Local Topology → 放出）。

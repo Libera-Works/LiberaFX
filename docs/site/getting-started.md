@@ -29,8 +29,8 @@ For engine SDK setup, see [SDK installation](engine-integration.md).
 
 1. Choose **File → Open** and open `Assets/Samples/CpuFountain.lfxproj` from the package.
 2. Choose **File → Save As** and save a copy in your working folder.
-3. The document opens on its root cards (**World Field**, **World Topology**, **Attribute Graph**,
-   **Effect Graph** with **Local Field**). On the **Effect Graph** card, choose **Edit Graph**.
+3. The document opens on its root cards (**Attribute Graph**, **World Graph**, **Effect Graph**,
+   **Local Graph** and **Draw**). On the **Effect Graph** card, choose **Edit Graph**.
 4. Select a node to show its values in an Inspector. Use [the workspace tour](workspace-tour.md)
    to locate panels, connect pins and return from child graphs.
 

@@ -70,7 +70,7 @@ internal static class PointSetSortTests
     {
         ShowOverview(rings, (Named, overview) =>
         {
-            Require(Named("AttributeToWorldArrow").IsVisible && overview.Flow!.AttributeToWorld &&
+            Require(Named("AttributeToWorldArrow").Classes.Contains("used") && overview.Flow!.AttributeToWorld &&
                 overview.Flow.PointSets.Any(set => set.Name == ParticleSamples.PointSetRingsSet),
                 "The overview shows the Attribute → World arrow and the Disk Point Set.");
             Require(!overview.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Name == "TopologyOwnerList"),
@@ -78,7 +78,8 @@ internal static class PointSetSortTests
         });
         var curve = ParticleSamples.Create("CpuCurveRibbon");
         ShowOverview(curve, (Named, overview) =>
-            Require(!Named("AttributeToWorldArrow").IsVisible, "No Attribute → World arrow when nothing in World reads a Point Set."));
+            Require(Named("AttributeToWorldArrow") is { IsVisible: true } arrow && !arrow.Classes.Contains("used") && arrow.Opacity < 1,
+                "The Attribute → World arrow stays faint when nothing in World reads a Point Set (#245)."));
     }
 
     private static void ShowOverview(GraphSnapshot snapshot, Action<Func<string, TextBlock>, EffectOverviewView> check)

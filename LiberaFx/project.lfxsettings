@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "qualityTiers": [
+    {
+      "name": "Low",
+      "used": true
+    },
+    {
+      "name": "Medium",
+      "used": true
+    },
+    {
+      "name": "High",
+      "used": true
+    },
+    {
+      "name": "Ultra",
+      "used": true
+    },
+    {
+      "name": "Cinematic",
+      "used": true
+    }
+  ],
+  "defaultQualityTier": 2,
+  "lodPresets": []
+}

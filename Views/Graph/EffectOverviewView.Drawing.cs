@@ -10,10 +10,14 @@ using LiberaFx.Services.Settings;
 namespace LiberaFx.Views.Graph;
 
 // #202: the pieces of the root page that RootFlow decides: Point Set badges, the Field / Topology / Constraint triangles
-// (only the connections in use) and the read (solid) / write (dashed) lines between World / Local and Effect.
+// and the read (solid) / write (dashed) lines between World / Local and Effect. #245: every possible connection is drawn,
+// faint; the ones the effect uses are strong (class "used"). Each tile holds its name, count and Edit button.
 public partial class EffectOverviewView
 {
-    private const double TriangleWidth = 236, TriangleHeight = 132, TileWidth = 92, TileHeight = 34;
+    private const double TriangleWidth = 240, TriangleHeight = 196, TileWidth = 104, TileHeight = 72;
+
+    /// <summary>A triangle tile's Edit button: the graph tag it opens, its control name, tooltip key and whether it is enabled.</summary>
+    private sealed record TileEdit(string Tag, string Name, string TipKey, bool Enabled);
 
     private static IBrush ThemeBrush(string key) =>
         Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
@@ -39,35 +43,50 @@ public partial class EffectOverviewView
         return new Border { Name = "PointSetBadge_" + set.Name, Child = row, Margin = new Thickness(0, 0, 14, 4) };
     }
 
-    // Field on top, Topology bottom left, Constraint bottom right. An arrow only for a connection the effect uses.
-    private static Control Triangle(string prefix, RootTriangle triangle)
+    // Field on top, Topology bottom left, Constraint bottom right. Both Field / Topology arrows always show; the used ones
+    // are strong. Constraint gets its arrows with its World / Local form (#193).
+    private Control Triangle(string prefix, RootTriangle triangle, TileEdit fieldEdit, TileEdit topologyEdit)
     {
         var text = LocalizationService.Shared;
         var canvas = new Canvas { Width = TriangleWidth, Height = TriangleHeight, Name = prefix + "TriangleCanvas" };
         var field = new Point(TriangleWidth / 2, TileHeight / 2);
         var topology = new Point(TileWidth / 2, TriangleHeight - TileHeight / 2);
         var constraint = new Point(TriangleWidth - TileWidth / 2, TriangleHeight - TileHeight / 2);
-        var stroke = ThemeBrush("EffectForegroundBrush");
-        if (triangle.FieldToTopology && Edge(field, topology, 4) is var (fromField, toTopology))
-            canvas.Children.Add(Arrow(prefix + "FieldToTopology", fromField, toTopology, stroke, false, text.Get("Root.FieldToTopology")));
-        if (triangle.TopologyToField && Edge(topology, field, 4) is var (fromTopology, toField))
-            canvas.Children.Add(Arrow(prefix + "TopologyToField", fromTopology, toField, stroke, false, text.Get("Root.TopologyToField")));
-        canvas.Children.Add(Tile(prefix + "FieldTile", text.Get("Root.Field"), triangle.Fields, field, true));
-        canvas.Children.Add(Tile(prefix + "TopologyTile", text.Get("Root.Topology"), triangle.Topologies, topology, true));
+        var (fromField, toTopology) = Edge(field, topology, 4);
+        canvas.Children.Add(Arrow(prefix + "FieldToTopology", fromField, toTopology, triangle.FieldToTopology, false, text.Get("Root.FieldToTopology")));
+        var (fromTopology, toField) = Edge(topology, field, 4);
+        canvas.Children.Add(Arrow(prefix + "TopologyToField", fromTopology, toField, triangle.TopologyToField, false, text.Get("Root.TopologyToField")));
+        canvas.Children.Add(Tile(prefix + "FieldTile", text.Get("Root.Field"), triangle.Fields, field, EditButton(fieldEdit)));
+        canvas.Children.Add(Tile(prefix + "TopologyTile", text.Get("Root.Topology"), triangle.Topologies, topology, EditButton(topologyEdit)));
         // #193 gives Constraint its World / Local form; until then the corner stays empty.
-        var empty = Tile(prefix + "ConstraintTile", text.Get("Root.Constraint"), null, constraint, false);
+        var empty = Tile(prefix + "ConstraintTile", text.Get("Root.Constraint"), null, constraint, null);
         ToolTip.SetTip(empty, text.Get("Root.ConstraintLater"));
         canvas.Children.Add(empty);
         return canvas;
     }
 
-    private static Control Tile(string name, string title, int? count, Point center, bool active)
+    private Button EditButton(TileEdit edit)
     {
-        var body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Name = edit.Name, Tag = edit.Tag, Content = LocalizationService.Shared.Get("Root.Edit"), IsEnabled = edit.Enabled,
+            FontSize = 11, Padding = new Thickness(10, 1), MinHeight = 0, HorizontalAlignment = HorizontalAlignment.Center
+        };
+        ToolTip.SetTip(button, LocalizationService.Shared.Get(edit.TipKey));
+        button.Click += OnEditGraphClick;
+        return button;
+    }
+
+    // A tile: name, count and Edit button; the empty Constraint corner (no button) is faint.
+    private static Control Tile(string name, string title, int? count, Point center, Button? edit)
+    {
+        var active = edit is not null;
+        var body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         body.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
         if (count is { } value)
             body.Children.Add(new TextBlock { Text = value.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 11,
                 HorizontalAlignment = HorizontalAlignment.Center });
+        if (edit is not null) body.Children.Add(edit);
         var tile = new Border
         {
             Name = name, Width = TileWidth, Height = TileHeight, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
@@ -81,21 +100,18 @@ public partial class EffectOverviewView
         return tile;
     }
 
-    // Read = solid line toward Effect, write = dashed line toward World / Local. Only the ones in use.
+    // Read = solid line toward Effect, write = dashed line toward World / Local. Both always show; the used ones are strong.
     private static Control EffectLines(string prefix, bool reads, bool writes, bool effectOnRight)
     {
         var text = LocalizationService.Shared;
         const double width = 60, height = 44;
         var canvas = new Canvas { Width = width, Height = height, Name = prefix + "EffectLines" };
-        var stroke = ThemeBrush("EffectForegroundBrush");
         Point left(double y) => new(4, y);
         Point right(double y) => new(width - 4, y);
-        if (reads)
-            canvas.Children.Add(Arrow(prefix + "Reads", effectOnRight ? left(12) : right(12), effectOnRight ? right(12) : left(12), stroke, false,
-                text.Get("Root.Reads." + prefix)));
-        if (writes)
-            canvas.Children.Add(Arrow(prefix + "Writes", effectOnRight ? right(32) : left(32), effectOnRight ? left(32) : right(32), stroke, true,
-                text.Get("Root.Writes." + prefix)));
+        canvas.Children.Add(Arrow(prefix + "Reads", effectOnRight ? left(12) : right(12), effectOnRight ? right(12) : left(12), reads, false,
+            text.Get("Root.Reads." + prefix)));
+        canvas.Children.Add(Arrow(prefix + "Writes", effectOnRight ? right(32) : left(32), effectOnRight ? left(32) : right(32), writes, true,
+            text.Get("Root.Writes." + prefix)));
         return canvas;
     }
 
@@ -112,7 +128,8 @@ public partial class EffectOverviewView
         return (new Point(from.X + ux * cut + px, from.Y + uy * cut + py), new Point(to.X - ux * cut + px, to.Y - uy * cut + py));
     }
 
-    private static Path Arrow(string name, Point from, Point to, IBrush stroke, bool dashed, string tip)
+    // A used arrow is strong (class "used"); an unused one is drawn faint in the muted colour.
+    private static Path Arrow(string name, Point from, Point to, bool used, bool dashed, string tip)
     {
         var dx = to.X - from.X;
         var dy = to.Y - from.Y;
@@ -132,7 +149,12 @@ public partial class EffectOverviewView
             context.LineTo(b);
             context.EndFigure(false);
         }
-        var path = new Path { Name = name, Data = geometry, Stroke = stroke, StrokeThickness = 1.6 };
+        var path = new Path
+        {
+            Name = name, Data = geometry, Stroke = ThemeBrush(used ? "EffectForegroundBrush" : "EffectMutedForegroundBrush"),
+            StrokeThickness = used ? 1.8 : 1.2, Opacity = used ? 1 : 0.35
+        };
+        path.Classes.Set("used", used);
         if (dashed) path.StrokeDashArray = [4, 3];
         ToolTip.SetTip(path, tip);
         return path;

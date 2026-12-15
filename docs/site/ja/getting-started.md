@@ -30,8 +30,8 @@ title: 導入と最初の起動
 
 1. **ファイル → 開く** で、配布物の `Assets/Samples/CpuFountain.lfxproj` を開きます。
 2. **ファイル → 名前を付けて保存** で、自分の作業フォルダーへコピーを保存します。
-3. ドキュメントはルートのカード（**World Field**・**World Topology**・**Attribute Graph**・
-   **Local Field** を含む **Effect Graph**）で開きます。**Effect Graph** のカードで **グラフを編集** を選びます。
+3. ドキュメントはルートのカード（**Attribute Graph**・**World Graph**・**Effect Graph**・
+   **Local Graph**・**Draw**）で開きます。**Effect Graph** のカードで **グラフを編集** を選びます。
 4. ノードを選ぶと、インスペクターに値が表示されます。画面の場所や子グラフからの戻り方は、
    [画面の基本操作](workspace-tour.md)で順に試せます。
 

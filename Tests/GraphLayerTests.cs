@@ -145,7 +145,8 @@ internal static class GraphLayerTests
             var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
             Require(graph.IsRootOverview && overview.IsVisible, "A file opens on the root overview cards.");
             var buttons = overview.GetVisualDescendants().OfType<Button>().Where(item => item.Tag is string).ToArray();
-            // #202: five cards — Attribute; World (World Field, World Topology) | Effect | Local (Local Field, Local Topology); Draw.
+            // #202: five cards — Attribute; World Graph (Field, Topology tiles) | Effect | Local Graph (Field, Topology tiles); Draw.
+            // #245: the Field / Topology buttons are the triangle tiles' Edit buttons.
             Require(buttons.Select(item => item.Tag).SequenceEqual(new object[] { "Attribute", "Field", "Topology", "Effect", "LocalField", "LocalTopology", "DrawOrder", "QualityLod" }),
                 "The cards are Attribute, World (World Field, World Topology), Effect, Local (Local Field, Local Topology) and Draw (Draw Order, Quality and LOD): " +
                 string.Join(", ", buttons.Select(item => item.Tag)));
