@@ -19,7 +19,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed class GraphDocumentationMcpTools
 {
     private static readonly string[] ApprovedSamples =
-        ["Fireworks.lfxproj", "SolarSystem.lfxproj", "SolarSystemMatrix.lfxproj"];
+        ["Fireworks.lfxproj", "SolarSystem.lfxproj"];
 
     internal static string SamplePath(string sample)
     {
@@ -31,7 +31,7 @@ public sealed class GraphDocumentationMcpTools
     [McpServerTool(Name = "libera_graph_capture_documentation", ReadOnly = true, OpenWorld = false)]
     [Description("Capture only the visible graph of an unchanged, explicitly opened bundled sample. Requires an absolute isolated LIBERAFX_DATA_ROOT and LIBERAFX_MCP_DEBUG=1. Returns PNG and reproducibility metadata, never writes files or captures other panes/apps. This is not engine rendering evidence.")]
     public static async Task<CallToolResult> Capture(MainViewModel documents,
-        [Description("Exact bundled filename: Fireworks.lfxproj, SolarSystem.lfxproj or SolarSystemMatrix.lfxproj.")] string sample,
+        [Description("Exact bundled filename: Fireworks.lfxproj or SolarSystem.lfxproj.")] string sample,
         [Description("Explicitly frame all before capture; changes viewport only, not graph/history.")] bool frameAll = true)
     {
         ChatMcpExecution.RequireProjectFileAccess();

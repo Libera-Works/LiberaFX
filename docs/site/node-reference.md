@@ -1984,6 +1984,7 @@ This reference covers 394 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix3x4`
 - **Outputs:** Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Local Field
+- **Also found by:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`

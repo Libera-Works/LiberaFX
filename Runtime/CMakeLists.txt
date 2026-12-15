@@ -472,6 +472,13 @@ if(LIBERAFX_BUILD_TESTS)
         # #205 / #206: Compose Vector2/3 and Transform Between Points rows against a double-precision reference.
         add_test(NAME liberafx_two_point_transform_tests COMMAND liberafx_solar_system_matrix_tests
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/two-point/program.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/two-point/checks.txt" 1e-5)
+        # #230: the SolarSystem sample (Transform nodes with a Parent) against its analytic motion, and with Earth's spin changed.
+        add_test(NAME liberafx_solar_system_tests COMMAND liberafx_solar_system_matrix_tests
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/solar/solar/program.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/solar/solar/checks.txt" 2e-3)
+        add_test(NAME liberafx_solar_system_spin_tests COMMAND liberafx_solar_system_matrix_tests
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/solar/solar-spin-changed/program.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/solar/solar-spin-changed/checks.txt" 2e-3)
+        add_test(NAME liberafx_matrix_rows_tests COMMAND liberafx_solar_system_matrix_tests
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/solar/matrix.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/solar/matrix.checks" 1e-4)
     endif()
     add_executable(liberafx_render_queue_tests tests/RenderQueueTests.cpp)
     target_link_libraries(liberafx_render_queue_tests PRIVATE liberafx_runtime Threads::Threads)

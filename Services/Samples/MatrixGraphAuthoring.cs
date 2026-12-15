@@ -4,15 +4,18 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Samples;
 
 /// <summary>
-/// Column-vector affine matrices, represented by four FloatX4 row nodes.
-/// This keeps the portable four-lane ABI: world = parent * local.
+/// Builds graphs in code for samples and tests: nodes laid out in rows of <c>rowLength</c>, wires, Direct Draws.
+/// Samples build matrices with Transform nodes (Parent + Position / Rotation / Scale, #230). The row helpers
+/// (Translation, RotationZ, Multiply, Position) build column-vector affine matrices from four FloatX4 row nodes,
+/// world = parent * local; tests use them to check the VM's vector math.
 /// </summary>
-public sealed class MatrixGraphAuthoring
+public sealed class MatrixGraphAuthoring(int rowLength = 6)
 {
     public readonly record struct Output(Guid NodeId, string? Port = null);
     public sealed record Matrix(Output[] Rows);
     private readonly List<GraphNodeSnapshot> _nodes = [];
     private readonly List<GraphConnectionSnapshot> _connections = [];
+    private int _skipped;
     private readonly Dictionary<string, GraphNodeDefinition> _definitions =
         GraphNodeDefinition.All.ToDictionary(definition => definition.TypeName);
 
@@ -22,12 +25,19 @@ public sealed class MatrixGraphAuthoring
     {
         var definition = _definitions[kind];
         var id = Guid.NewGuid();
-        var index = _nodes.Count;
-        _nodes.Add(new(id, definition.Kind, name, index % 6 * 300, index / 6 * 180,
+        var index = _nodes.Count + _skipped;
+        _nodes.Add(new(id, definition.Kind, name, index % rowLength * 300, index / rowLength * 180,
             definition.PortType, definition.PortCategory,
             Parameters: parameters.Select(parameter => new NodeParameterSnapshot(parameter.Id, parameter.Type,
                 JsonSerializer.SerializeToElement(parameter.Value))).ToArray()));
         return new(id, definition.OutputPorts is { Count: 1 } ports ? ports[0].Id : null);
+    }
+
+    /// <summary>Starts the next node on a new row (one row per part of a sample).</summary>
+    public void NextRow()
+    {
+        var index = _nodes.Count + _skipped;
+        if (index % rowLength != 0) _skipped += rowLength - index % rowLength;
     }
 
     public void Connect(Output source, Output target, string input) =>
@@ -38,26 +48,10 @@ public sealed class MatrixGraphAuthoring
     {
         foreach (var node in parts.Nodes)
         {
-            var index = _nodes.Count;
-            _nodes.Add(node with { X = index % 6 * 300, Y = index / 6 * 180 });
+            var index = _nodes.Count + _skipped;
+            _nodes.Add(node with { X = index % rowLength * 300, Y = index / rowLength * 180 });
         }
         _connections.AddRange(parts.Connections);
-    }
-
-    /// <summary>A Matrix value from four row nodes (Compose Matrix).</summary>
-    public Output MatrixOf(Matrix matrix, string name)
-    {
-        var compose = Node("MatrixCompose", name);
-        for (var row = 0; row < 4; row++) Connect(matrix.Rows[row], compose, $"row{row}");
-        return compose;
-    }
-
-    public Output MatrixMultiply(Output parent, Output local, string name)
-    {
-        var multiply = Node("MatrixMultiply", name);
-        Connect(parent, multiply, "parent");
-        Connect(local, multiply, "local");
-        return multiply;
     }
 
     /// <summary>A model drawn at a Matrix: Engine Model (asset, one Color material value) → Direct Draw's Model pin.</summary>

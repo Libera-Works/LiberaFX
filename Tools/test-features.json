@@ -657,7 +657,7 @@
       "dependsOn": ["builtin-nodes", "runtime-host"],
       "tests": {
         "dotnet": ["--matrix-nodes", "--two-point-transform", "--solar-system", "--billboard-groups", "--engine-resources"],
-        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests"],
+        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests", "liberafx_solar_system_tests", "liberafx_solar_system_spin_tests", "liberafx_matrix_rows_tests"],
         "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units", "Libera.Runtime.DecalUnits"],
         "godot": ["units_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run", "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]

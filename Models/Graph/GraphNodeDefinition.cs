@@ -462,6 +462,8 @@ public sealed record GraphNodeDefinition(
     public string? SourceFile { get; init; }
     public string? DescriptionKey { get; init; }
     public string? GroupNameKey { get; init; }
+    /// <summary>#230: other words the node menu finds this node by (node JSON "keywords"), e.g. "Make Transform", "TRS".</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
     public string? RendererTarget { get; init; }
     /// <summary>#121: where the node is usable (node JSON "places", node-availability.md). Default: the default places.</summary>
     public NodePlaces Places { get; init; } = NodePlaces.Default;
@@ -885,6 +887,7 @@ public sealed record GraphNodeDefinition(
             DisplayNameKey = node.DisplayNameKey,
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
+            Keywords = ParseKeywords(node.Keywords),
             RendererTarget = node.RendererTarget,
             Places = NodePlaces.Parse(node.Places, renderer: !string.IsNullOrEmpty(node.RendererTarget)),
             RenderGraph = renderGraph,
@@ -901,6 +904,12 @@ public sealed record GraphNodeDefinition(
         names.Add(qualifiedName);
         definitions.Add(definition);
     }
+
+    private static IReadOnlyList<string> ParseKeywords(List<string>? keywords) =>
+        keywords is null ? [] :
+        keywords.Count <= 16 && keywords.All(keyword => !string.IsNullOrWhiteSpace(keyword) && keyword.Length <= 64)
+            ? keywords.AsReadOnly()
+            : throw new InvalidDataException("Node keywords must be at most 16 non-empty words of at most 64 characters.");
 
     private static bool TryPortCategory(string? value, GraphPortCategory fallback, out GraphPortCategory category)
     {
@@ -926,6 +935,7 @@ public sealed record GraphNodeDefinition(
         public string? DescriptionKey { get; set; }
         public string? GroupNameKey { get; set; }
         public string? Group { get; set; }
+        public List<string>? Keywords { get; set; }
         public string? RendererTarget { get; set; }
         public JsonElement Places { get; set; }
         public string? PortType { get; set; }

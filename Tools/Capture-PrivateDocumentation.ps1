@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][string] $EditorExe,
     [Parameter(Mandatory)][string] $OutputDirectory,
-    [ValidateSet('Fireworks.lfxproj', 'SolarSystem.lfxproj', 'SolarSystemMatrix.lfxproj')]
+    [ValidateSet('Fireworks.lfxproj', 'SolarSystem.lfxproj')]
     [string] $Sample = 'SolarSystem.lfxproj'
 )
 

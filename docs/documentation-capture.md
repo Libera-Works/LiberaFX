@@ -52,8 +52,7 @@ Use the same language, theme, window dimensions and display scaling each time.
 Connect to its authenticated loopback MCP endpoint using the bundled operator
 skill; never put the token into documentation or logs.
 
-Open an unchanged bundled `Fireworks.lfxproj`, `SolarSystem.lfxproj` or
-`SolarSystemMatrix.lfxproj` using `libera_graph_open_project`, and return to the
+Open an unchanged bundled `Fireworks.lfxproj` or `SolarSystem.lfxproj` using `libera_graph_open_project`, and return to the
 root graph. `libera_graph_capture_documentation(sample, frameAll: true)` returns:
 
 - A PNG of **only the active graph viewport**, not other panes/windows/apps.

@@ -402,6 +402,9 @@ def render(nodes, enums, modules, language):
                         f"- **{'出力' if japanese else 'Outputs'}:** {ports(node, 'outputPorts', strings, japanese)}",
                         f"- **{'使える場所' if japanese else 'Usable in'}:** {usable_in(node, japanese)}",
                     ]
+                    if node.get("keywords"):
+                        text.append(f"- **{'検索でも見つかる語' if japanese else 'Also found by'}:** " +
+                                    ", ".join(code(keyword) for keyword in node["keywords"]))
                     if items := parameters(node, strings, enums, japanese):
                         text += [f"- **{'設定と既定値' if japanese else 'Settings and defaults'}:**"] + [
                             f"  {item}" for item in items]

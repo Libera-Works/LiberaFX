@@ -28,17 +28,6 @@ internal static class MatrixNodeTests
         VerifyDefaultsAndFailures(fixtureDirectory);
         VerifyPointOperations(fixtureDirectory);
         VerifyTransformOrders(fixtureDirectory);
-        var dedicated = SolarSystemSample.CreateDedicated();
-        Require(dedicated.Nodes.Count < SolarSystemSample.Create().Nodes.Count / 2,
-            "The dedicated Matrix sample must substantially reduce authoring graph complexity.");
-        Require(DrawJson.Draws(dedicated).Length == 7,
-            "The compact sample must retain all seven rendered objects.");
-        _ = DrawJson.Program(dedicated);
-        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "SolarSystemMatrix.lfxproj"));
-        var bundled = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
-        Require(bundled.Nodes.Count == dedicated.Nodes.Count, "The delivered compact sample must match the dedicated graph.");
-        _ = DrawJson.Program(bundled);
-        VerifySolarFixtures(bundled, fixtureDirectory);
     }
 
     private static void VerifyCpuEmitterDeltaAuthoring()
@@ -53,6 +42,13 @@ internal static class MatrixNodeTests
         var catalog = new NodeCatalogViewModel(provider) { SearchText = "Emitter Delta Row" };
         Require(catalog.Groups.SelectMany(group => group.Nodes).Count() == 0,
             "The editor node search must not expose legacy delta rows.");
+        // #230: the node menu finds Transform (Parent + Position / Rotation / Scale) by its keywords too.
+        foreach (var keyword in new[] { "Make Transform", "TRS", "SRT" })
+        {
+            catalog.SearchText = keyword;
+            Require(catalog.Groups.SelectMany(group => group.Nodes).Any(node => node.KindName == "Transform"),
+                $"Searching '{keyword}' must find the Transform node.");
+        }
         for (var row = 0; row < 4; row++)
         {
             var definition = GraphNodeDefinition.Core.Single(item => item.TypeName == $"CpuParticleDeltaRow{row}");
@@ -400,71 +396,6 @@ internal static class MatrixNodeTests
                 scale = new[] { 1d, 1d, 1d }, rotation = new[] { 0d, 0d, 0d }
             } } } }
         }));
-    }
-
-    private static void VerifySolarFixtures(GraphSnapshot graph, string? directory)
-    {
-        if (directory is null) return;
-        var program = DrawJson.Program(graph);
-        File.WriteAllBytes(Path.Combine(directory, "solar-system-matrix.lfxp"), EffectBinary.Compile(graph));
-        var nativeDirectory = Path.Combine(directory, "solar-system-matrix");
-        Directory.CreateDirectory(nativeDirectory);
-        File.WriteAllBytes(Path.Combine(nativeDirectory, "program.lfxp"), EffectBinary.Compile(graph));
-        File.WriteAllBytes(Path.Combine(nativeDirectory, "render-config.json"), SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
-        var frames = new List<object>();
-        using var writer = new StreamWriter(Path.Combine(directory, "solar-system-matrix.checks"));
-        foreach (var seconds in new[] { 0d, 0.5, 2 })
-        {
-            var rendered = new List<object>();
-            Check("Sun", 0, 0);
-            Check("Mercury", 170, 1.6);
-            Check("Venus", 270, 1.05);
-            var earth = Check("Earth", 400, 0.65);
-            Check("Mars", 600, 0.4);
-            Position("Moon", [earth[0] + 100 * Math.Cos(0.25 + seconds * (0.65 + 2)),
-                earth[1] + 100 * Math.Sin(0.25 + seconds * (0.65 + 2)), 30]);
-            var markerAngle = 0.25 + seconds * (0.65 + 2.4);
-            Position("Earth spin marker", [earth[0] + 28 * Math.Cos(markerAngle),
-                earth[1] + 28 * Math.Sin(markerAngle), 42]);
-            frames.Add(new { timeSeconds = seconds, nodes = rendered });
-
-            double[] Check(string name, double radius, double speed)
-            {
-                var angle = 0.25 + seconds * speed;
-                double[] value = [80 + radius * Math.Cos(angle), -40 + radius * Math.Sin(angle), 30];
-                Position(name, value);
-                return value;
-            }
-
-            void Position(string name, double[] value)
-            {
-                var node = graph.Nodes.Single(item => item.Name == $"{name} draw transform");
-                Require(program.TypedInstructions.Any(item => item.NodeId == node.Id),
-                    "The renderer's transformed position must exist in native bytecode.");
-                writer.WriteLine($"{seconds.ToString("R", CultureInfo.InvariantCulture)} {node.Id:N} 3 " +
-                    string.Join(" ", value.Select(lane => lane.ToString("R", CultureInfo.InvariantCulture))));
-                var draw = graph.Nodes.Single(item => item.Name == $"{name} mesh");
-                var speed = name switch
-                {
-                    "Mercury" => 2.7,
-                    "Venus" => 0.7,
-                    "Earth" or "Earth spin marker" => 3.05,
-                    "Mars" => 2.2,
-                    "Moon" => 2.65,
-                    _ => 0d
-                };
-                var color = draw.Parameters!.Single(item => item.Id == "tint").Value;
-                rendered.Add(new
-                {
-                    nodeId = draw.Id,
-                    position = value,
-                    scale = draw.Parameters!.Single(item => item.Id == "scale").Value,
-                    rotation = new[] { 0d, 0d, (0.25 + seconds * speed) * 180 / Math.PI },
-                    parameters = new[] { new { name = "Color", slot = 0, value = color } }
-                });
-            }
-        }
-        File.WriteAllText(Path.Combine(nativeDirectory, "expected.json"), JsonSerializer.Serialize(new { frames }));
     }
 
     private static void VerifyAuthoring()

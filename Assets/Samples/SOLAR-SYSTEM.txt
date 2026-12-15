@@ -19,43 +19,39 @@ The Sun is 75 units across; Earth is 35, Moon is 13, assuming the standard
 
 Graph semantics
 ---------------
-Matrices are real affine 4x4 matrices represented by four FloatX4 row nodes,
-not opaque sixteen-lane values (the portable numeric runtime uses four lanes).
-Column-vector convention: world = parent * local.
-Every product is evaluated by DotVector4(parent row, local column).
-The translation column is extracted and connected to the actual ModelDraw
-Position input. Parent planar orientation plus independently authored spin
-drives ModelDraw Rotation (degrees); mesh size drives Scale.
-There is no unsupported Matrix/Transform pin hidden behind this sample.
+Every frame is a Transform node (Parent + Position / Rotation in degrees /
+Scale), the way a designer builds it; each body is one row of nodes.
+A Transform with a Parent gives Parent * Local (column vectors), Local = T * R * S.
+Rotations about Z come from Time * degrees per second (Compose Vector3 Z).
+Each body's Direct Draw takes its Draw Matrix from its last Transform.
 
-Sun/root = Translate(80,-40,30) * RotateZ(0.25 radians).
-Planet frame = Sun/root * RotateZ(time * orbitSpeed) * Translate(radius,0,0).
+Sun root   = Transform(position 80,-40,30; rotation Z 0.25 rad = 14.32 deg).
+Orbit      = Transform(parent Sun root; rotation Z = time * orbit speed).
+Frame      = Transform(parent Orbit; position radius,0,0).
+Body       = Transform(parent Frame; rotation Z = time * spin; scale = size).
              Radius   Orbit radians/second   Spin radians/second
 Mercury      170      1.6                    1.1
 Venus        270      1.05                  -0.35
 Earth        400      0.65                   2.4
 Mars         600      0.4                    1.8
-Earth display/marker = Earth frame * RotateZ(time * 2.4).
-Moon frame = Earth frame * RotateZ(time * 2) * Translate(100,0,0).
-Thus Moon inherits Earth's orbit/position but not Earth's display spin.
-Changing Earth's spin changes its marker, not Earth's center or Moon's orbit.
+Earth: one "Earth spin" Transform (parent Earth frame) carries both Earth's
+body (its size) and the yellow marker (position 28,0,12), so the spin shows.
+Moon orbit = Transform(parent Earth frame; rotation Z = time * 2); Moon frame
+at 100,0,0; Moon body spins at 0.3 radians/second, size 0.13.
+Thus Moon inherits Earth's orbit/position but not Earth's spin.
+Changing Earth's spin changes its body and marker, not Earth's center or Moon's orbit.
 These are intentionally circular, coplanar illustrative orbits, not an
-astronomical simulation. Frame transforms are rigid; mesh scale is separate.
+astronomical simulation.
 
 Verification
 ------------
 Tests/CommentImageSmokeTests: --solar-system [fixture-output-directory]
-validates the factory, saved bundled project/history, compiler and actual
-render bindings, and exports bytecode plus independent analytic expectations.
-Runtime/tests/SolarSystemMatrixTests.cpp executes those fixtures in the
-production VM (solar-bundled, solar, solar-spin-changed, matrix). The matrix case verifies
-a rotated translated parent maps local (3,0,0) to world (10,23,30).
-Solar checks cover times 0, pi/2, 10 and repeated 0, seven positions and Earth's
-rotation, including negative replacement spin and no spin inheritance by Moon.
-
-The fixture directories also contain the compiled `.lfxp` package,
-render-config.json and expected.json; internal program data stays embedded. Run Libera.Editor.Preview.CpuRootFixture with
--LiberaPreviewCpuFixture=<fixture-directory> in the matching Unreal preview build
-to check actual native transforms, MID values and framebuffer colors for all
-seven models at every fixed time. Numeric-only tests do not establish pixels.
-Do not overwrite loaded native DLLs or restart an editor with unsaved changes.
+checks that the bundled project matches the factory, that no matrix is built
+from rows, that every Draw Matrix comes from a Transform, and the parent links
+(Moon follows Earth's orbit, not its spin). With a directory it exports the
+motion fixtures solar/ and solar-spin-changed/ (program.lfxp + checks.txt):
+each body's drawn matrix applied to the origin and the X/Y/Z unit points at
+times 0, pi/2 and 10, against the analytic motion above.
+Runtime/tests/SolarSystemMatrixTests.cpp runs them in the production VM
+(ctest liberafx_solar_system_tests, liberafx_solar_system_spin_tests, and
+liberafx_matrix_rows_tests for the VM's row-vector matrix math).

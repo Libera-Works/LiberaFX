@@ -153,11 +153,11 @@ public static class GameEffectTemplates
         var camera = Node("CurrentCamera", "Weather camera", 0);
         var axes = Node("MatrixAxes", "Camera position", 100);
         var emitter = Node("Transform", "Camera-following emitter origin", 200);
-        var world = Node("MatrixCompose", "World-space drawing (existing particles stay put)", 400);
+        // Draw Matrix stays unconnected (the world origin), so particles already emitted stay put in the world.
         var system = nodes.Single(node => node.Kind.Value == "CpuParticle");
-        nodes.AddRange([camera, axes, emitter, world]);
+        nodes.AddRange([camera, axes, emitter]);
         edges.AddRange([new(camera.Id, axes.Id, "matrix", "matrix"), new(axes.Id, emitter.Id, "position", "translation"),
-            new(emitter.Id, system.Id, "emitterMatrix", "value"), new(world.Id, system.Id, "drawMatrix", "value")]);
+            new(emitter.Id, system.Id, "emitterMatrix", "value")]);
         return graph with { Nodes = nodes, Connections = edges };
     }
 

@@ -1434,8 +1434,8 @@ internal static class Program
         if (args is ["--matrix-save-sample", var samplePath])
         {
             using var stream = File.Create(samplePath);
-            Task.Run(() => LiberaFx.Services.Samples.SolarSystemSample.SaveDedicatedAsync(stream)).GetAwaiter().GetResult();
-            Console.WriteLine("Saved dedicated Matrix sample with its project history.");
+            Task.Run(() => LiberaFx.Services.Samples.SolarSystemSample.SaveAsync(stream)).GetAwaiter().GetResult();
+            Console.WriteLine("Saved the SolarSystem sample with its project history.");
             return;
         }
         if (args.Length is 1 or 2 && args[0] == "--two-point-transform")
@@ -1475,7 +1475,7 @@ internal static class Program
         if (args.Length is 1 or 2 && args[0] == "--solar-system")
         {
             SolarSystemSampleTests.Run(args.Length == 2 ? args[1] : null);
-            Console.WriteLine("Solar-system matrix authoring, saved project and render binding checks passed.");
+            Console.WriteLine("SolarSystem sample (Transform nodes with a Parent), saved project, render binding and motion fixture checks passed.");
             return;
         }
         if (args is ["--preview-protocol"])

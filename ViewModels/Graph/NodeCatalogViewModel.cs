@@ -265,7 +265,8 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         Name = text.GetNodeLabel(labelKey, definition.Name);
         SearchTerms = $"{text.GetNodeSearchTerms(labelKey, definition.Name)} " +
                       $"{text.GetNodeSearchTerms(definition.GroupNameKey, definition.Group)} " +
-                      (isCore ? text.GetEnglishOrDefault("Editor.CoreNodes", "Core") : projectName ?? definition.Namespace);
+                      (isCore ? text.GetEnglishOrDefault("Editor.CoreNodes", "Core") : projectName ?? definition.Namespace) +
+                      (definition.Keywords.Count > 0 ? " " + string.Join(" ", definition.Keywords) : "");
         OriginalName = definition.Name;
         KindName = definition.Kind.ToString();
         Namespace = definition.Namespace;

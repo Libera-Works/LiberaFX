@@ -1984,6 +1984,7 @@ title: 標準ノード図鑑
 - **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix3x4`
 - **出力:** Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、Local Field
+- **検索でも見つかる語:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
