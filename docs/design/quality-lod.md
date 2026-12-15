@@ -231,11 +231,13 @@ Not provided → the profile's `defaultTier` → High (unchanged rule).
 4. Engine glue (LOD views, disabled draws) + engine tests.
 5. Editor screen + root card + preview distance + MCP + docs.
 
-Progress (2026-12-15): stages 1–3 done. Stage 2: 1894aec8/866ee917 (design), 4b2f56b5 (quality API). Stage 3:
-75b41ca5 (Core `LbDrawLevels`, C ABI, native test), 487ff40e (editor data, presets baked at compile, package
-`drawLevels` + target `levels`, `--quality-lod`). Stage 4 next: Unreal first — per-(instance, entry) LOD tokens added
-to `FSceneView::HiddenPrimitives` in the view extension's `SetupView`, next to the Render View tokens, so every proxy
-and GPU pass that already checks its view token also checks its LOD token.
+Progress (2026-12-15): stages 1–3 done (1894aec8/866ee917 design, 4b2f56b5 quality API, 75b41ca5 Core + C ABI,
+487ff40e editor data + package). Stage 4 (engines) done in 93733d11: Unreal per-entry hiding tokens
+(`Libera.Runtime.LodViews` passes, captures at 5 m / 30 m), Godot reserved LOD view layers (`lod_view_smoke` passes on
+forward_plus, mobile, gl_compatibility), Unity per-camera check (`LiberaLodViewVerification`; run pending). Stage 5 in
+progress: `DrawLevelsEdits`, the Quality and LOD page of the Draw Stack screen + root card, `--quality-lod` edits and
+screen tests pass; MCP `libera_quality_lod` / `libera_quality_settings` written. Left: project settings LOD preset UI,
+preview LOD distance override, docs EN/JA, operator skill, final Select-Tests runs.
 
 ## 9. Not in this stage (follow-ups)
 

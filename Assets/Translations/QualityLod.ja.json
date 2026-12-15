@@ -1,0 +1,20 @@
+{
+  "QualityLod.Title": "品質とLOD",
+  "QualityLod.Description": "品質ティアとカメラ距離ごとに、どのレンダラーを描画するか。品質ティアはゲームが渡し、LOD帯はカメラごとに決まります。",
+  "QualityLod.Summary": "ティア: {0} · LOD: {1} · 制限付きの描画 {2} 件",
+  "QualityLod.NoBands": "帯なし",
+  "QualityLod.Hint": "品質ティアごとにLOD帯（プロジェクトのプリセット、またはメートル単位のカスタム距離）を選びます。次に、レンダラーとティアごとに描画する範囲をチェックします。「すべて」= すべての距離、帯 = その距離より近いとき、何もチェックなし = そのティアでは描画しません。カメラはそれぞれ自分の帯で描画し、シミュレーションは変わりません。",
+  "QualityLod.Hysteresis": "ヒステリシス",
+  "QualityLod.HysteresisTip": "カメラは境界をこの割合（境界距離に対する%）だけ越えたときにだけ帯を変えるので、境界で描画がちらつきません。0〜50。",
+  "QualityLod.Custom": "カスタム",
+  "QualityLod.MissingPreset": "（プロジェクトにないプリセット）",
+  "QualityLod.BandsOf": "{0} のLOD帯",
+  "QualityLod.BandsWatermark": "例: 20, 60",
+  "QualityLod.BandsTip": "帯の境界（メートル、昇順）。帯1は最初の距離より近く、帯2は2番目の距離より近い範囲です。プリセットの距離を編集するにはカスタムを選びます。",
+  "QualityLod.Draw": "レンダラー",
+  "QualityLod.AllLods": "すべて",
+  "QualityLod.BandUpTo": "< {0} m",
+  "QualityLod.Never": "描画しない",
+  "QualityLod.Tab": "品質とLOD",
+  "QualityLod.DrawOrderTab": "描画順"
+}

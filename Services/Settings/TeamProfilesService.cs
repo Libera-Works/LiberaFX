@@ -138,6 +138,28 @@ public sealed class TeamProfilesService : ObservableObject
         return SaveProjectSettings(id, settings => settings with { SharedPointNames = names.ToArray() }, "Messages.SharedPointNamesSaved");
     }
 
+    /// <summary>
+    /// #146/#185: replaces a project's quality tier slots (names, used), default tier and LOD presets
+    /// (QualityLevels.ValidateTiers / ValidatePresets). Effects referencing a preset pick up its bands on their next compile.
+    /// </summary>
+    public bool SaveQualityLevels(Guid id, IReadOnlyList<QualityTierSlot> tiers, int defaultTier, IReadOnlyList<LodPreset> presets)
+    {
+        try
+        {
+            QualityLevels.ValidateTiers(tiers, defaultTier);
+            QualityLevels.ValidatePresets(presets);
+        }
+        catch (InvalidDataException ex)
+        {
+            SetStatus("Messages.QualityLevelsInvalid", ex.Message);
+            return false;
+        }
+        return SaveProjectSettings(id, settings => settings with
+        {
+            QualityTiers = tiers.ToArray(), DefaultQualityTier = defaultTier, LodPresets = presets.ToArray()
+        }, "Messages.QualityLevelsSaved");
+    }
+
     /// <summary>The project settings file a profile reads (#216): its Project settings file, else the local default.</summary>
     public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
 

@@ -51,6 +51,7 @@ public sealed class McpHost
             .WithTools<LiberaFxMcpTools>()
             .WithTools<GraphLayoutMcpTools>()
             .WithTools<DrawOrderMcpTools>()
+            .WithTools<QualityLodMcpTools>()
             .WithTools<StatisticsMcpTools>()
             .WithTools<RenderViewMcpTools>()
             .WithTools<FixedStepMcpTools>()

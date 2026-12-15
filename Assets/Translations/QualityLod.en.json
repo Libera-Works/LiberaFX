@@ -1,0 +1,20 @@
+{
+  "QualityLod.Title": "Quality and LOD",
+  "QualityLod.Description": "Which renderers draw at each quality tier and camera distance. The game passes the quality tier; each camera picks its own LOD band.",
+  "QualityLod.Summary": "Tiers: {0} · LOD: {1} · {2} limited draw(s)",
+  "QualityLod.NoBands": "no bands",
+  "QualityLod.Hint": "Per quality tier, pick the LOD bands (a project preset or Custom distances in metres). Then check, per renderer and tier, where it draws: All = every distance; a band = nearer than its distance; nothing checked = not drawn at that tier. Each camera draws with its own band; the simulation is not changed.",
+  "QualityLod.Hysteresis": "Hysteresis",
+  "QualityLod.HysteresisTip": "A camera changes band only this far past a border (percent of the border distance), so draws do not flicker at the border. 0 to 50.",
+  "QualityLod.Custom": "Custom",
+  "QualityLod.MissingPreset": "(preset missing from the project)",
+  "QualityLod.BandsOf": "LOD bands of {0}",
+  "QualityLod.BandsWatermark": "e.g. 20, 60",
+  "QualityLod.BandsTip": "Band borders in metres, increasing. Band 1 is nearer than the first distance, band 2 nearer than the second, and so on. Choose Custom to edit a preset's distances.",
+  "QualityLod.Draw": "Renderer",
+  "QualityLod.AllLods": "All",
+  "QualityLod.BandUpTo": "< {0} m",
+  "QualityLod.Never": "not drawn",
+  "QualityLod.Tab": "Quality and LOD",
+  "QualityLod.DrawOrderTab": "Draw order"
+}

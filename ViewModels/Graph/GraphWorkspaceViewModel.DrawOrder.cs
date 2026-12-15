@@ -22,6 +22,7 @@ public sealed partial class GraphWorkspaceViewModel
         _rootOverview = false;
         _localFieldOverview = false;
         _drawOrderOverview = true;
+        _qualityLodPage = false; // #146/#185: the Quality and LOD card switches to its page afterwards
         SelectNode(null);
         RecordNavigation();
         RaiseLayerChanged();

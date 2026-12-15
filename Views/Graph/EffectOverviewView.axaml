@@ -115,6 +115,17 @@
                         <TextBlock x:Name="DrawOrderSummary" TextWrapping="Wrap" />
                         <Button x:Name="EditDrawOrder" Tag="DrawOrder" Click="OnEditGraphClick"
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
+                        <!-- #146/#185: Effect → Draw Stack → Quality and LOD -->
+                        <Border x:Name="QualityLodCard" Classes="overview-card inner" Margin="0,8,0,0"
+                                PointerPressed="OnCardPointerPressed">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{DynamicResource Text.QualityLod.Title}" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Classes="overview-muted" Text="{DynamicResource Text.QualityLod.Description}" />
+                                <TextBlock x:Name="QualityLodSummary" TextWrapping="Wrap" />
+                                <Button x:Name="EditQualityLod" Tag="QualityLod" Click="OnEditGraphClick"
+                                        Content="{DynamicResource Text.Layers.EditGraph}" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
             </Grid>

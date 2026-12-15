@@ -57,6 +57,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsRootOverview));
         OnPropertyChanged(nameof(IsLocalFieldOverview));
         OnPropertyChanged(nameof(IsDrawOrderOverview));
+        RaiseQualityLodPage();
     }
 
     // The Local Field screen: the scopes (root + Spawnable Groups) and their fields. Like the
@@ -223,6 +224,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsRootOverview));
         OnPropertyChanged(nameof(IsLocalFieldOverview));
         OnPropertyChanged(nameof(IsDrawOrderOverview));
+        RaiseQualityLodPage();
         OnPropertyChanged(nameof(WorldFieldCount));
         OnPropertyChanged(nameof(WorldTopologyCount));
         OnPropertyChanged(nameof(PointSetCount));

@@ -96,6 +96,7 @@ public partial class EffectOverviewView : UserControl
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
         LocalFieldSummary.Text = text.Get("Layers.LocalFieldCount", _graph.LocalFieldProviderCount);
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
+        QualityLodSummary.Text = _graph.QualityLodSummary();
         // Opening World Field / World Topology for the first time adds the layer: an edit.
         EditWorldField.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Field);
         EditWorldTopology.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Topology);
@@ -124,6 +125,7 @@ public partial class EffectOverviewView : UserControl
         if (sender is not Control { Tag: string tag } || _graph is null) return;
         if (tag == "LocalField") { OpenLocalField(); return; }
         if (tag == "DrawOrder") { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
+        if (tag == "QualityLod") { _graph.RunAuthoringAction(_graph.ShowQualityLodOverview); return; }
         if (Enum.TryParse<GraphLayer>(tag, out var layer)) _graph.RunAuthoringAction(() => _graph.EnterLayer(layer));
     }
 
@@ -134,6 +136,7 @@ public partial class EffectOverviewView : UserControl
         if (e.ClickCount != 2 || _graph is null) return;
         if (ReferenceEquals(sender, LocalFieldCard)) { OpenLocalField(); return; }
         if (ReferenceEquals(sender, DrawOrderCard)) { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
+        if (ReferenceEquals(sender, QualityLodCard)) { _graph.RunAuthoringAction(_graph.ShowQualityLodOverview); return; }
         var layer = ReferenceEquals(sender, WorldFieldCard) ? GraphLayer.Field
             : ReferenceEquals(sender, WorldTopologyCard) ? GraphLayer.Topology
             : ReferenceEquals(sender, AttributeCard) ? GraphLayer.Attribute

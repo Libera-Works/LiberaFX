@@ -243,7 +243,11 @@ public sealed partial class GraphWorkspaceViewModel
             return;
         }
         else if (IsDrawOrderOverview)
+        {
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("DrawOrder.Title"), 0, Models.Appearance.EditorIcon.Group, IsDrawOrder: true));
+            if (IsQualityLodOverview) // #146/#185: the Draw Stack's Quality and LOD page
+                Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("QualityLod.Title"), 0, Models.Appearance.EditorIcon.Settings, IsDrawOrder: true));
+        }
         else if (!IsRootOverview && (_graphPath.Count == 0 || _rootSnapshot.Nodes.FirstOrDefault(node => node.Id == _graphPath[0]) is not { } first ||
                 !GraphLayers.IsLayer(first.Kind)))
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.Effect"), 0, Models.Appearance.EditorIcon.Group, IsLayer: true));

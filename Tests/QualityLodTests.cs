@@ -10,7 +10,7 @@ namespace LiberaFx.Tests;
 // #146/#185 quality and LOD of draws (docs/design/quality-lod.md §3.2, §4.1): the hidden renderer "drawLevels" and
 // scope "lodLevels" parameters, the stored forms, presets baked at compile (the copy when the project lacks them), the
 // package's "drawLevels" with shared entries and each renderer's target "levels", Spawnable scopes and persistence.
-public static class QualityLodTests
+public static partial class QualityLodTests
 {
     private static readonly Guid PresetId = Guid.Parse("6b1f3c62-5c1e-4b8e-9f3a-2d7c0e4a9b11");
 
@@ -26,9 +26,11 @@ public static class QualityLodTests
             Presets();
             SpawnableScope();
             Persistence();
+            Edits();
+            Screen();
         }
         finally { QualityLevels.Presets = presets; }
-        Console.WriteLine("Quality and LOD: parameters, stored forms, package entries, presets, Spawnable scopes and persistence passed.");
+        Console.WriteLine("Quality and LOD: parameters, stored forms, package entries, presets, Spawnable scopes, persistence, edits and the screen passed.");
     }
 
     private static void Require(bool condition, string message)
