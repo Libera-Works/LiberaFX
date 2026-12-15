@@ -48,7 +48,7 @@ Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .c
 the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 Engine tests only in your OWN copies under G:\libera_agent_test_work_space\t<n>, with the engine locks
-(never stage into another agent's project); stage-unity adds URP; Unity batchmode needs Time.captureFramerate = 60.
+(never stage into another agent's project); a new Unity copy: use the template (stage-unity -UnityExe seeds it, #238); stage-unity adds URP; Unity batchmode needs Time.captureFramerate = 60.
 Quick tests only (batch mode): Tools/Select-Tests.ps1 -Check -Base batch/<N>, the .NET/native suites it selects
 (Select-Tests -Base batch/<N> -Run -Engines None), and the engine tests of what you changed in your own copies.
 No full -IncludeEngines run: the coordinator runs it once for the whole batch.
