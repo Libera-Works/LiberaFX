@@ -23,7 +23,8 @@ namespace LiberaFx.Unity
             var kind = gpuProgram?.IsModel == true ? "gpuModel" : gpuProgram?.IsMetaball == true ? "gpuMetaball" : "gpuSprite";
             // Slot draws are drawn by Libera's own pass: always build.
             var seen = seenSinceStep || slotSprites != null || slotRenderer != null;
-            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, name);
+            // The name is read once (Object.name makes a new string on every read).
+            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, drawVisibility.Labeled(1) ? null : name);
             seenSinceStep = false;
         }
 

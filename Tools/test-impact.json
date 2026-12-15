@@ -171,6 +171,18 @@
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unityProject}", "-NativeDll", "{native}", "-UnityExe", "{unityExe}"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unityExe}", "-UnityProject", "{unityProject}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
       ]
+    },
+    "unity-7": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Unity7",
+      "title": "The unity suite's verifications on Unity 7.0 (opt-in: -Engines ...,Unity7 -Unity7Exe -Unity7Project; #241)",
+      "requires": ["fixtures-regen"],
+      "setup": ["native-build"],
+      "steps": [
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", "-Repo", "{repo}", "-UnityProject", "{unity7Project}", "-NativeDll", "{native}", "-UnityExe", "{unity7Exe}"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "-UnityExe", "{unity7Exe}", "-UnityProject", "{unity7Project}", "-Fixtures", "{fixtures}", "-Output", "{work}/unity-7", "-Methods", "{unityMethods}", "-TestBin", "{bin}"] }
+      ]
     }
   },
   "groups": {

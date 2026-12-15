@@ -16,14 +16,17 @@ namespace LiberaFx.Unity
             new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1), Vector4.zero
         };
         readonly Vector4[] emitterDeltaRows = (Vector4[])DefaultEmitterDelta.Clone();
+        // Scratch of each step (no allocation per step: LiberaGpuVerification checks a steady step allocates nothing).
+        readonly Vector4[] emitterDeltaNext = new Vector4[EmitterDeltaRowCount];
+        readonly double[] emitterDeltaInverse = new double[16];
 
         /// <summary>This step's delta rows: delta = current x previous^-1 and the translation change; identity and
         /// zero on the first step after a (re)start or when the previous matrix cannot be inverted.</summary>
-        internal static void EmitterDelta(Matrix4x4 previous, bool hasPrevious, Matrix4x4 current, Vector4[] rows)
+        internal static void EmitterDelta(Matrix4x4 previous, bool hasPrevious, Matrix4x4 current, Vector4[] rows, double[] inverse)
         {
             Array.Copy(DefaultEmitterDelta, rows, EmitterDeltaRowCount);
             if (!hasPrevious) return;
-            if (InvertAffine(previous, out var inverse))
+            if (InvertAffine(previous, inverse))
             {
                 for (var r = 0; r < 4; ++r)
                 {
@@ -41,9 +44,9 @@ namespace LiberaFx.Unity
                 (float)((double)current.m23 - previous.m23), 0);
         }
 
-        static bool InvertAffine(Matrix4x4 m, out double[] inverse)
+        // inverse: 16 doubles, row-major, written when the matrix is invertible.
+        static bool InvertAffine(Matrix4x4 m, double[] inverse)
         {
-            inverse = new double[16];
             double A(int r, int c) => m[r, c];
             var c00 = A(1, 1) * A(2, 2) - A(1, 2) * A(2, 1);
             var c01 = A(1, 2) * A(2, 0) - A(1, 0) * A(2, 2);
@@ -54,22 +57,34 @@ namespace LiberaFx.Unity
                 for (var c = 0; c < 3; ++c) scale = Math.Max(scale, Math.Abs(A(r, c)));
             if (double.IsNaN(det) || double.IsInfinity(det) || scale == 0 || Math.Abs(det) <= 1e-12 * scale * scale * scale) return false;
             var inv = 1.0 / det;
-            var linear = new[]
+            // The inverse of the linear 3x3, row by row, then the translated column.
+            double L(int index)
             {
-                c00 * inv, (A(0, 2) * A(2, 1) - A(0, 1) * A(2, 2)) * inv, (A(0, 1) * A(1, 2) - A(0, 2) * A(1, 1)) * inv,
-                c01 * inv, (A(0, 0) * A(2, 2) - A(0, 2) * A(2, 0)) * inv, (A(0, 2) * A(1, 0) - A(0, 0) * A(1, 2)) * inv,
-                c02 * inv, (A(0, 1) * A(2, 0) - A(0, 0) * A(2, 1)) * inv, (A(0, 0) * A(1, 1) - A(0, 1) * A(1, 0)) * inv
-            };
+                switch (index)
+                {
+                    case 0: return c00 * inv;
+                    case 1: return (A(0, 2) * A(2, 1) - A(0, 1) * A(2, 2)) * inv;
+                    case 2: return (A(0, 1) * A(1, 2) - A(0, 2) * A(1, 1)) * inv;
+                    case 3: return c01 * inv;
+                    case 4: return (A(0, 0) * A(2, 2) - A(0, 2) * A(2, 0)) * inv;
+                    case 5: return (A(0, 2) * A(1, 0) - A(0, 0) * A(1, 2)) * inv;
+                    case 6: return c02 * inv;
+                    case 7: return (A(0, 1) * A(2, 0) - A(0, 0) * A(2, 1)) * inv;
+                    default: return (A(0, 0) * A(1, 1) - A(0, 1) * A(1, 0)) * inv;
+                }
+            }
             for (var r = 0; r < 3; ++r)
             {
                 var translated = 0.0;
                 for (var c = 0; c < 3; ++c)
                 {
-                    inverse[r * 4 + c] = linear[r * 3 + c];
-                    translated -= linear[r * 3 + c] * A(c, 3);
+                    var value = L(r * 3 + c);
+                    inverse[r * 4 + c] = value;
+                    translated -= value * A(c, 3);
                 }
                 inverse[r * 4 + 3] = translated;
             }
+            inverse[12] = inverse[13] = inverse[14] = 0;
             inverse[15] = 1;
             return true;
         }
@@ -77,8 +92,8 @@ namespace LiberaFx.Unity
         // Advances the delta rows to emitterTransform before a simulation step (StepInternal).
         void AdvanceEmitterDelta()
         {
-            var next = new Vector4[EmitterDeltaRowCount];
-            EmitterDelta(prevEmitterTransform, hasPrevEmitterTransform, emitterTransform, next);
+            var next = emitterDeltaNext;
+            EmitterDelta(prevEmitterTransform, hasPrevEmitterTransform, emitterTransform, next, emitterDeltaInverse);
             for (var row = 0; row < EmitterDeltaRowCount; ++row)
                 if (emitterDeltaRows[row] != next[row])
                 {

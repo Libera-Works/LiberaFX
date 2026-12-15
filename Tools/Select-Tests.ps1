@@ -24,7 +24,8 @@ that no test drives. Use it in CI.
 
 With -Run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops at the first
 failure. Engine suites (L3) build and launch Unreal, Godot or Unity: they are listed but only run
-with -IncludeEngines, which needs the user's explicit go-ahead.
+with -IncludeEngines, which needs the user's explicit go-ahead. The unity-7 suite (the unity suite's
+verifications on Unity 7.0, #241) is opt-in: add Unity7 to -Engines and pass -Unity7Exe and -Unity7Project.
 
 .EXAMPLE
 pwsh Tools/Select-Tests.ps1
@@ -33,6 +34,7 @@ pwsh Tools/Select-Tests.ps1 -Paths Runtime/Integrations/Godot/src/Foo.cpp
 pwsh Tools/Select-Tests.ps1 -Check
 pwsh Tools/Select-Tests.ps1 -Run
 pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unreal -UnrealProject C:\UE\Test\Test.uproject
+pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unity,Unity7 -UnityExe <6.3 Unity.exe> -UnityProject <dir> -Unity7Exe <7.0 Unity.exe> -Unity7Project <dir>
 #>
 [CmdletBinding()]
 param(
@@ -41,7 +43,7 @@ param(
     [switch] $Check,
     [string[]] $Paths,
     [switch] $NoUncommitted,
-    [ValidateSet('Unreal', 'Godot', 'Unity', 'None')]
+    [ValidateSet('Unreal', 'Godot', 'Unity', 'Unity7', 'None')]
     [string[]] $Engines = @('Unreal', 'Godot', 'Unity'),
     [switch] $IncludeEngines,
     [switch] $Run,
@@ -54,6 +56,8 @@ param(
     [string] $GodotBuildDir,
     [string] $UnityExe,
     [string] $UnityProject,
+    [string] $Unity7Exe,
+    [string] $Unity7Project,
     [switch] $SerialEngines,
     [switch] $FreshWorkRoot,
     [string] $OnlySuite,
@@ -274,6 +278,15 @@ else {
     }
 }
 
+# #241: the Unity 7.0 suite runs the same verifications as the unity suite whenever that one is selected. It is opt-in:
+# -Engines ...,Unity7 with -Unity7Exe and -Unity7Project (the default -Engines leaves it out).
+if ($reasons.Contains('unity') -and $map.suites.'unity-7') {
+    foreach ($reason in @($reasons['unity'].Keys)) {
+        Add-Reason 'unity-7' $reason
+        foreach ($file in @($reasons['unity'][$reason])) { Add-Reason 'unity-7' $reason $file }
+    }
+}
+
 # Engine filter first, so engines that are filtered out do not pull in their fixtures.
 $filtered = [Collections.Generic.List[string]]::new()
 foreach ($suite in @($reasons.Keys)) {
@@ -457,6 +470,7 @@ function Resolve-Bash {
 $placeholderParameters = @{
     ueProject = '-UnrealProject'; ueProjectName = '-UnrealProject'; ueEngineRoot = '-UnrealEngineRoot'
     godotExe = '-GodotExe'; godotBuildDir = '-GodotBuildDir'; unityExe = '-UnityExe'; unityProject = '-UnityProject'
+    unity7Exe = '-Unity7Exe'; unity7Project = '-Unity7Project'
 }
 
 function New-Placeholders {
@@ -482,6 +496,7 @@ function New-Placeholders {
         ueEngineRoot = $UnrealEngineRoot; ueProject = $UnrealProject
         ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
         godotExe = $GodotExe; godotBuildDir = $GodotBuildDir; unityExe = $UnityExe; unityProject = $UnityProject
+        unity7Exe = $Unity7Exe; unity7Project = $Unity7Project
     }
     $result = @{}
     foreach ($key in $scopeValues.Keys) { $result[$key] = $scopeValues[$key] }
@@ -510,7 +525,8 @@ $display = @{ repo = '.'; work = '<work>'; bin = '<work>/bin'; nativeBuild = '<w
     bash = 'bash'; python = 'python'; pwsh = 'pwsh'; ueEngineRoot = (ConvertTo-ForwardSlash $UnrealEngineRoot)
     ueProject = (ConvertTo-ForwardSlash $UnrealProject); ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
     godotExe = (ConvertTo-ForwardSlash $GodotExe); godotBuildDir = (ConvertTo-ForwardSlash $GodotBuildDir)
-    unityExe = (ConvertTo-ForwardSlash $UnityExe); unityProject = (ConvertTo-ForwardSlash $UnityProject) }
+    unityExe = (ConvertTo-ForwardSlash $UnityExe); unityProject = (ConvertTo-ForwardSlash $UnityProject)
+    unity7Exe = (ConvertTo-ForwardSlash $Unity7Exe); unity7Project = (ConvertTo-ForwardSlash $Unity7Project) }
 foreach ($key in $scopeValues.Keys) { $display[$key] = $scopeValues[$key] }
 
 function Format-Step($Step, [hashtable] $Values, [string] $Suite) {

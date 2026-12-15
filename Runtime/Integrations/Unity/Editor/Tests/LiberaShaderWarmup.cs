@@ -23,6 +23,11 @@ namespace LiberaFx.Unity.Editor
     /// until ShaderUtil.IsPassCompiled reports each one (with a stall limit) and exits cleanly. The requests are asynchronous,
     /// but in batch mode the Editor compiles each at its request, one at a time (measured 2026-12-14).
     /// Exit code 0 unless the step itself throws; compile errors stay the verifications' job to report.
+    /// With URP installed it also makes the project's first URP activation happen here (#241): the URP visual checks switch
+    /// to a URP asset, and the first switch in a project creates the URP global settings and runs the Material Upgrader,
+    /// which re-imports about 70 assets. On Unity 7.0 that re-import during Play mode drops the bindings of the package's
+    /// cloned compute shaders, so the GPU simulation stopped in the first URP check of a new project
+    /// (LiberaGpuDecalVerification: the decal row never moved). Done here, it is over before any verification runs.
     /// </summary>
     public static class LiberaShaderWarmup
     {
@@ -46,6 +51,8 @@ namespace LiberaFx.Unity.Editor
         static int kernels, done;
         static double lastProgress;
         static StackTraceLogType stackTraces;
+        static RenderPipelineAsset previousDefault, previousQuality;
+        static bool urpActivated;
 
         public static void Run()
         {
@@ -56,6 +63,7 @@ namespace LiberaFx.Unity.Editor
             {
                 var root = PackageRoot();
                 Debug.Log(Tag + "package root " + root + ", graphics " + SystemInfo.graphicsDeviceType);
+                ActivateUrp();
                 foreach (var path in AssetPaths("t:ComputeShader", root)) kernels += WarmCompute(path);
                 Debug.Log(Tag + kernels + " compute kernels in " + Seconds(total));
 
@@ -103,9 +111,36 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
+        // #241: the first URP activation of the project (URP global settings, Material Upgrader re-import) happens now,
+        // with the project's pipeline restored in Finish.
+        static void ActivateUrp()
+        {
+            RenderPipelineAsset urp;
+            string note;
+            try { urp = LiberaVisualScene.CreateUrp(out note); }
+            catch (Exception error) { urp = null; note = error.GetBaseException().Message; }
+            if (urp == null) { Debug.Log(Tag + "no URP activation: " + note); return; }
+            previousDefault = GraphicsSettings.defaultRenderPipeline;
+            previousQuality = QualitySettings.renderPipeline;
+            urpActivated = true;
+            LiberaVisualScene.UsePipeline(urp);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log(Tag + "URP activated at " + Seconds(total));
+        }
+
         static void Finish(Exception error)
         {
             EditorApplication.update -= Poll;
+            if (urpActivated)
+            {
+                // What the activation started (the Material Upgrader's re-import) finishes before the pipeline goes back.
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                GraphicsSettings.defaultRenderPipeline = previousDefault;
+                QualitySettings.renderPipeline = previousQuality;
+                AssetDatabase.SaveAssets();
+                urpActivated = false;
+            }
             foreach (var material in Pending.Select(r => r.Material).Distinct()) UnityEngine.Object.DestroyImmediate(material);
             if (error != null)
             {

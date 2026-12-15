@@ -48,6 +48,9 @@ namespace LiberaFx.Unity
 
         // One call per frame and card: true when its render data must be built. Without the native tracker (an
         // older native library) every call builds.
+        /// <summary>Whether <paramref name="key"/> already has its label (Build ignores the label after the first call).</summary>
+        internal bool Labeled(ulong key) => labels.ContainsKey(key);
+
         internal bool Build(ulong key, bool seenLastFrame, bool enabled, string kind, string nodeId)
         {
             if (!Ensure()) return true;
