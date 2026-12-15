@@ -133,6 +133,9 @@ private:
         double drawScale = 1;
         // #168 Sprite / Model: the order its particles are drawn in (liberafx/LbParticleSort.h).
         ParticleSortMode sortMode = ParticleSortMode::None;
+        // #226 Exact, Cells or Buckets and its resolution.
+        ParticleSortMethod sortMethod = ParticleSortMethod::Exact;
+        std::uint32_t sortResolution = 0;
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
         sprites::MaterialChoice material;
         bool frameBlend = false;

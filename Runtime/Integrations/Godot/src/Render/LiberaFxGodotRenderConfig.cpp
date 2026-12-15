@@ -147,6 +147,8 @@ auto PackageRenderRenderer::readCpuCommon(const draw::Draw& described, CpuPartic
     draw.nodeId = described.nodeId;
     draw.renderGraph = described.renderGraph;
     draw.sortMode = described.sortMode; // #168
+    draw.sortMethod = described.sortMethod; // #226
+    draw.sortResolution = described.sortResolution;
     if (!draw.renderGraph) return Result::InvalidBinary;
     for (auto slot = 0u; slot < draw.renderSlots.size(); ++slot)
         if (described.renderSlots[slot] >= 0) draw.renderSlots[slot] = static_cast<std::uint32_t>(described.renderSlots[slot]);
