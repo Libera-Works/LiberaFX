@@ -332,6 +332,13 @@ public sealed class PreviewTelemetryStore
                 if (root.EnumerateObject().Count() != 2 || Int(root, "tier") is < -1 or > 4)
                     throw new InvalidOperationException("Invalid preview quality.");
                 break;
+            case "preview_lod_distance":
+                // #146/#185 LOD distance preview: metres, or -1 = Auto.
+                if (root.EnumerateObject().Count() != 2 || !root.TryGetProperty("distance", out var distance) ||
+                    distance.ValueKind != JsonValueKind.Number || !double.IsFinite(distance.GetDouble()) ||
+                    distance.GetDouble() is < 0 and not -1)
+                    throw new InvalidOperationException("Invalid preview LOD distance.");
+                break;
             case "profile_control":
                 if (root.EnumerateObject().Count() != 5 || Int(root, "intervalMs") is < 100 or > 5000)
                     throw new InvalidOperationException("Invalid profile control.");

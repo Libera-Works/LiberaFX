@@ -77,5 +77,8 @@
   "Timeline.AutoEndsHelp": "Auto: the preview plays until the effect ends, then starts over. Type a start or end to set your own range; it is saved in the project.",
   "Timeline.AutoNeverEndsHelp": "Auto: this effect does not end on its own, so the preview keeps playing. Type an end to set your own range; it is saved in the project.",
   "Timeline.AutoUnavailableHelp": "Auto: the editor could not measure how long the effect plays, so it uses 0–2 s. Type a range to set your own.",
-  "Timeline.AutoMeasuringHelp": "Auto: measuring how long the effect plays…"
+  "Timeline.AutoMeasuringHelp": "Auto: measuring how long the effect plays…",
+  "Timeline.LodDistance": "LOD distance",
+  "Timeline.LodDistanceHelp": "Preview Quality and LOD at a fixed camera distance in metres in the connected engines (Unreal and Unity). Auto uses each camera's own distance to the effect.",
+  "Timeline.LodAuto": "Auto"
 }

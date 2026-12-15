@@ -42,6 +42,10 @@ FPrimitiveComponentId Token(const TSharedPtr<FScope>& scope, int32 entry);
 bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry);
 /// Hides from View the entries not drawn at its band (game thread, from SetupView).
 void Apply(const UWorld* world, FSceneView& view);
+/// #146/#185 editor preview: a fixed distance in metres every view uses instead of its own (negative = Auto, the view's
+/// distance). Game thread.
+void SetDistanceOverride(double metres);
+double DistanceOverride();
 /// The quality tier LOD uses: the game's (or the profile's default) tier, High when none is known.
 uint32 CurrentTier();
 /// The band a scope has in a view key after the last Apply (tests); kLbNoPreviousBand when unknown.

@@ -411,6 +411,9 @@ struct EmitterFrame {
     std::array<double, 3> originHost{};
     // The sort anchor of this frame (sort-order.md): the draw nodes sit there and their geometry is relative to it.
     godot::Vector3 sortAnchor;
+    // #146/#185: this frame's tier and units per metre for the LOD view layers (placeSortedDraws).
+    int lodTier = 2;
+    double lodUnitsPerMetre = 1.0;
     // With graph-driven Material pin inputs: this scope's copy of the model mesh and its driven
     // materials (one per modelInputs entry), updated every frame.
     godot::Ref<godot::Mesh> modelInputMesh;

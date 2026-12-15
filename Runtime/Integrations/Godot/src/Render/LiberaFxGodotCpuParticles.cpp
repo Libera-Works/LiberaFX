@@ -493,7 +493,10 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         if (renderable.mirrorInstance.isValid())
                         {
                             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
-                            draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
+                            const auto quality = host.hostQuality(); // #146/#185 the mirrored batch follows the same LOD
+                            draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+                                &placement.instance.origin,
+                                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
                         }
                     }
                     auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
@@ -610,7 +613,13 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 renderable.spriteMaterial->set_shader_parameter("particle_extra_width", static_cast<int>(extraLayout.width));
             }
         }
-        if (renderable.renderTarget)
+        // #146/#185: a slot is not per camera; a limited draw goes into it while any camera's band draws it.
+        const auto lodQuality = host.hostQuality();
+        if (renderable.renderTarget && !draw_order::drawnAnywhere(draw.sort, static_cast<std::uint64_t>(renderable.instance.get().get_id()),
+                host.coordinateBasis().unitsPerMetre, renderable.placed.origin,
+                lod_views::tierOf(lodQuality.availability == HostQualityAvailability::Known, static_cast<int>(lodQuality.tier))))
+            renderable.renderTarget->clear();
+        else if (renderable.renderTarget)
             submitCpuRenderTarget(draw, renderable, node, sourceCount, count, extraCount, extraCount ? extraLayout.width : 0u);
         renderable.boundsValid = updateCpuBounds(renderable, renderable.placed);
         if (!renderable.boundsValid) {

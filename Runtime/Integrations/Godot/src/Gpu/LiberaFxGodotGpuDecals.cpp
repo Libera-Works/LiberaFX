@@ -125,6 +125,11 @@ void placeGpuDecals(Emitter& emitter, Node3D& root)
     const auto& shared = emitter.particleResources().decals;
     if (!shared) return;
     auto& state = *shared;
+    // #146/#185: Decal instances take the LOD view layers like other draws (Godot culls decals by the camera's cull
+    // mask), updated every frame because the cameras move.
+    if (auto* server = RenderingServer::get_singleton(); server && emitter.sort.levels.table)
+        for (auto index = std::uint32_t{}; index < state.active && index < state.instances.size(); ++index)
+            draw_order::applyInstance(state.instances[index], emitter.sort, emitter.lodUnitsPerMetre, &emitter.sortAnchor, emitter.lodTier);
     auto rows = std::vector<float>{};
     {
         std::lock_guard<std::mutex> guard(state.lock);
@@ -175,6 +180,8 @@ void placeGpuDecals(Emitter& emitter, Node3D& root)
             Color(values[slots[5]], values[slots[5] + 1], values[slots[5] + 2], values[slots[5] + 3]) * state.tint);
         server->instance_set_scenario(state.instances[shown], scenario);
         server->instance_set_transform(state.instances[shown], placed);
+        if (emitter.sort.levels.table)
+            draw_order::applyInstance(state.instances[shown], emitter.sort, emitter.lodUnitsPerMetre, &emitter.sortAnchor, emitter.lodTier);
         server->instance_set_visible(state.instances[shown], root.is_visible_in_tree());
         state.placed[shown] = placed;
         ++shown;

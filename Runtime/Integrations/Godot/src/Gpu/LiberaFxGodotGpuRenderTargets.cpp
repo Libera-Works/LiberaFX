@@ -67,7 +67,10 @@ void PackageGpuRenderer::submitRenderTargets()
         auto& handle = entry.handle;
         const auto& resources = emitter.particleResources();
         const auto parts = spriteParts(emitter);
-        if (!server || !root || !root->is_inside_tree() || !root->is_visible_in_tree() || resources.multiMesh.is_null() ||
+        // #146/#185: a slot is not per camera; a limited draw goes into it while any camera's band draws it.
+        const auto drawn = draw_order::drawnAnywhere(emitter.sort, resources.visualId, emitter.lodUnitsPerMetre, emitter.sortAnchor,
+            emitter.lodTier);
+        if (!drawn || !server || !root || !root->is_inside_tree() || !root->is_visible_in_tree() || resources.multiMesh.is_null() ||
             !resources.spriteCustom.is_valid() || emitter.capacity == 0)
         {
             handle->clear();

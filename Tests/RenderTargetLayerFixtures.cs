@@ -48,12 +48,19 @@ public static class RenderTargetLayerFixtures
     /// </summary>
     public static void Write(string directory)
     {
-        void Save(string file, GraphSnapshot graph)
+        foreach (var (file, graph) in Graphs())
         {
             var path = Path.Combine(directory, file);
             File.WriteAllBytes(path, SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             Require(new FileInfo(path).Length > 0, $"{file} was written.");
         }
+    }
+
+    /// <summary>The fixtures <see cref="Write"/> compiles, by file name (#146/#185 limits them by LOD too).</summary>
+    public static IReadOnlyList<(string File, GraphSnapshot Graph)> Graphs()
+    {
+        var graphs = new List<(string, GraphSnapshot)>();
+        void Save(string file, GraphSnapshot graph) => graphs.Add((file, graph));
         var model = DirectDrawTests.Sample(out var modelDraw, "model");
         Save("slot-direct-model.lfxp", TargetChild(model, modelDraw.Id, CpuRenderer) with { AutoDestroyWhenIdle = false });
         var ribbon = DirectDrawTests.Sample(out var ribbonDraw, "ribbon");
@@ -77,6 +84,7 @@ public static class RenderTargetLayerFixtures
         var gpu = GpuModelRendererTests.Sample(out var gpuNode);
         Save("slot-gpu-model.lfxp", TargetChild(gpu, gpuNode.Id, node => GpuRenderGraph.IsRenderer(node.Kind)));
         Save("slot-engine-material.lfxp", EngineMaterialSample());
+        return graphs;
     }
 
     // The default CPU particle with its sprite renderer under the slot and an Engine Material on its Material pin.

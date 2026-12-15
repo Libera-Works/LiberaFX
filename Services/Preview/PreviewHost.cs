@@ -356,6 +356,7 @@ public sealed class PreviewHost : IDisposable
         string? displayedDocument = null;
         double[][]? lastMotion = null;
         var lastQuality = -1;
+        var lastLodDistance = -1.0;
         var unsupportedReported = false;
         string? lastLoggedError = null;
         await foreach (var publication in client.Channel.Reader.ReadAllAsync(cancellation))
@@ -440,6 +441,14 @@ public sealed class PreviewHost : IDisposable
                 var quality = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_quality", tier = tierPlayback.QualityTier }));
                 await SendSerializedAsync(socket, client, quality, WebSocketMessageType.Binary, cancellation);
                 lastQuality = tierPlayback.QualityTier;
+            }
+            // #146/#185 the LOD distance preview, like the tier: before the frame, again with each new program.
+            if (publication.Playback is { } lodPlayback && (lodPlayback.LodDistance != lastLodDistance ||
+                    message?.Kind == CompiledPreviewKind.Program && lodPlayback.LodDistance >= 0))
+            {
+                var lod = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_lod_distance", distance = lodPlayback.LodDistance }));
+                await SendSerializedAsync(socket, client, lod, WebSocketMessageType.Binary, cancellation);
+                lastLodDistance = lodPlayback.LodDistance;
             }
             if (message is not null)
             {

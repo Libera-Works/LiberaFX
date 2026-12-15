@@ -46,6 +46,8 @@ struct Key final {
     std::uint32_t viewLayer = 0;
     // #146/#185: the scope's quality / LOD table and this draw's entry (lod_views; set by the reader after fromCore).
     lod_views::Levels levels;
+    // #146/#185: a Render Texture draw's slot; a limited one sits on the slot's layer while any camera's band draws it.
+    std::string targetSlot;
 };
 
 // #127/#128: the Render View a scope draws into (Core's renderView); a name Godot cannot use reads Game, logged once.
@@ -57,6 +59,10 @@ auto fromCore(const draw::Target& target, const godot::String& view) -> Key;
 
 // The sort point: the nearest Node3D at or above start (its global origin), the world origin without one.
 auto anchorOf(const godot::Node* start) -> godot::Vector3;
+
+// #146/#185: whether a draw is drawn by any camera this frame (always true when it is not limited at tier). Render
+// Texture draws (slots are not per camera) and decals follow this in every engine.
+auto drawnAnywhere(const Key& key, std::uint64_t instanceKey, double unitsPerMetre, const godot::Vector3& anchor, int tier) -> bool;
 
 // A draw transform re-expressed for sorting: the instance transform (same basis, origin at the anchor) and the
 // shift to add to every position given in the draw's local space, so instance * (p + shift) == draw * p.

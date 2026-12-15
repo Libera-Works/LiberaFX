@@ -54,6 +54,9 @@ namespace LiberaFx.Unity
         static int prunedFrame = -1;
         const int ForgetFrames = 60;
 
+        /// <summary>#146/#185 editor preview: a fixed distance in metres every camera uses instead of its own (-1 = Auto).</summary>
+        internal static double DistanceOverride { get; set; } = -1;
+
         /// <summary>The tier LOD uses this frame.</summary>
         internal static int CurrentTier()
         {
@@ -111,7 +114,7 @@ namespace LiberaFx.Unity
             var known = states.ContainsKey(key) && state.bandCount == bands.Length;
             if (known && state.frame == frame) return state.band;
             var previous = known ? state.band : -2; // LIBERA_LOD_NO_PREVIOUS_BAND
-            var distance = Vector3.Distance(camera.transform.position, owner.position);
+            var distance = DistanceOverride >= 0 ? DistanceOverride : Vector3.Distance(camera.transform.position, owner.position);
             var band = BandFor(bands, distance, previous, levels.hysteresis);
             states[key] = new State { band = band, frame = frame, bandCount = bands.Length };
             return band;

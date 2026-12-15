@@ -142,6 +142,14 @@ namespace LiberaFx.Unity
                 foreach (var instance in Instances()) instance.PreviewQualityTier = qualityTier;
                 return true;
             }
+            if (control?.type == "preview_lod_distance")
+            {
+                // #146/#185 editor LOD preview: a fixed distance in metres for every camera, -1 = Auto.
+                if (double.IsNaN(control.distance) || double.IsInfinity(control.distance) || (control.distance < 0 && control.distance != -1))
+                    return false;
+                LiberaFxLodViews.DistanceOverride = control.distance;
+                return true;
+            }
             if (control?.type == "unity_preview_signals")
             {
                 if (effect && control.requests != null)
@@ -314,13 +322,14 @@ namespace LiberaFx.Unity
 
         public void Dispose()
         {
+            LiberaFxLodViews.DistanceOverride = -1;
             Clear();
             world.Dispose();
             client.Dispose();
             viewport.Cleanup();
         }
         [Serializable] private sealed class SignalRequest { public string nodeId; }
-        [Serializable] private sealed class PreviewControl { public string type; public double[] matrices; public SignalRequest[] requests; public int tier = -1; }
+        [Serializable] private sealed class PreviewControl { public string type; public double[] matrices; public SignalRequest[] requests; public int tier = -1; public double distance = -1; }
     }
 }
 #endif

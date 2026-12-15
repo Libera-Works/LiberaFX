@@ -118,6 +118,9 @@ private:
     bool hasGeometry_ = false;
     std::uint64_t surfaceUpdates_ = 0;
     godot::Vector3 sortAnchor_;
+    // #146/#185: the draw's key (its LOD entry), applied with the LOD view layers every update.
+    draw_order::Key sortKey_;
+    double sortUnitsPerMetre_ = 1.0;
     godot::Transform3D scopeRelative_;
     bool hasScopeRelative_ = false;
     godot::Vector3 sortShift_;

@@ -25,6 +25,8 @@ public sealed record PreviewPlaybackState(bool Playing, double Frame, double Fra
     public LiberaFx.Models.Graph.PreviewPoint? DragPosition { get; init; }
     /// <summary>#109 tier preview sent to engines: -1 = the engine's own quality, 0 Low … 4 Cinematic.</summary>
     public int QualityTier { get; init; } = -1;
+    /// <summary>#146/#185 LOD preview sent to engines: a fixed camera distance in metres, -1 = Auto (each camera's own).</summary>
+    public double LodDistance { get; init; } = -1;
 }
 
 public sealed partial class EditorPlayback : ObservableObject, IDisposable
@@ -52,6 +54,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     // #109 tier preview; #146: option 0 = the game's tier (no override, sent as -1), then the project's used tiers by
     // their project names (docs/design/quality-lod.md §5). No engine quality setting is read any more.
     private int _quality;
+    private double _lodDistance = -1;
     private int[] _optionTiers = OptionTiers();
     public IReadOnlyList<string> QualityOptions
     {
@@ -70,6 +73,33 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         {
             if (value >= 0 && value < _optionTiers.Length && SetProperty(ref _quality, value))
                 StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+    /// <summary>#146/#185 the LOD distance the preview sends: -1 = Auto (each engine camera's own distance), else metres.</summary>
+    public double LodDistance
+    {
+        get => _lodDistance;
+        set
+        {
+            var next = double.IsFinite(value) && value >= 0 ? value : -1;
+            if (!SetProperty(ref _lodDistance, next)) return;
+            OnPropertyChanged(nameof(LodDistanceText));
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+    /// <summary>The LOD distance field: empty or "Auto" = Auto, else metres.</summary>
+    public string LodDistanceText
+    {
+        get => _lodDistance < 0 ? LocalizationService.Shared.Get("Timeline.LodAuto") : _lodDistance.ToString("0.##", CultureInfo.CurrentCulture);
+        set
+        {
+            var text = value?.Trim() ?? "";
+            if (text.Length == 0 || string.Equals(text, LocalizationService.Shared.Get("Timeline.LodAuto"), StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(text, "Auto", StringComparison.OrdinalIgnoreCase))
+                LodDistance = -1;
+            else if (double.TryParse(text.TrimEnd('m', ' '), NumberStyles.Float, CultureInfo.CurrentCulture, out var metres) && metres >= 0)
+                LodDistance = metres;
+            OnPropertyChanged();
         }
     }
     /// <summary>The tier the preview sends: -1 = the game's tier, else 0..4.</summary>
@@ -194,7 +224,8 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         SignalEpoch = _signalEpoch, ForwardSeconds = _forwardSeconds,
         SeekTimeSeconds = _seekTime, SignalStartSeconds = _signalStart, LoopCount = _loopCount,
         IncludeSignalStart = _includeSignalStart, DebugDrawStopped = _debugDrawStopped, TimeScale = _timeScale,
-        MotionSettings = _motionSettings, DragPosition = _dragPosition, QualityTier = QualityTierSelection
+        MotionSettings = _motionSettings, DragPosition = _dragPosition, QualityTier = QualityTierSelection,
+        LodDistance = _lodDistance
     };
 
     public double DisplayUnits(double timeSeconds) => _showSeconds ? timeSeconds : timeSeconds * _fps;

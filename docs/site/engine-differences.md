@@ -45,12 +45,11 @@ checked in all three engines.
   player passes the tier the game sets in `quality_tier`
   ([Quality and platform limits](scalability.md)); until it is set, the branch
   cannot decide. No Godot test covers this yet.
-* **Quality and LOD (all engines):** decals and render-target slots are scene
-  objects, not per camera: they draw while any camera's band draws them.
-  Godot also does not limit CPU ribbons, decals and render-target layers yet,
-  and gives LOD bands to at most eight cameras (the root viewport's and each
-  SubViewport's current camera). Unity's check was written for every camera
-  but its verification has not run yet.
+* **Quality and LOD:** in every engine a render-target slot is one texture for
+  the whole scene, so a card under it draws into it while any camera's band
+  draws it. Unreal and Unity place decals the same way; Godot draws decals per
+  camera like other cards. Godot gives LOD bands to one camera per reserved
+  layer (`libera_fx/lod/view_layer_count`, default 8, within layers 1 to 20).
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation

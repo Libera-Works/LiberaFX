@@ -68,6 +68,8 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
     for (auto& emitter : emitters)
     {
         emitter.sortAnchor = anchor;
+        emitter.lodTier = tier;
+        emitter.lodUnitsPerMetre = owner.coordinates.unitsPerMetre;
         auto& resources = emitter.particleResources();
         if (resources.visualId != 0)
         {

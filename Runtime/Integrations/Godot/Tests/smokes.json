@@ -518,6 +518,26 @@
       "timeoutSeconds": 180,
       "$comment": "#146/#185 quality and LOD per view: quality-lod.lfxp seen by SubViewport cameras at 5 m and 30 m; at High the near camera shows red, green, blue and the far one red, green; at Low both only red; each camera keeps one reserved LOD layer."
     },
+    "lod_renderers_smoke": {
+      "files": [
+        {"from": "draw-order/quality-lod-views.lfxp", "to": "quality-lod-views.lfxp"},
+        {"from": "draw-order/quality-lod-slot-direct-ribbon.lfxp", "to": "quality-lod-slot-direct-ribbon.lfxp"},
+        {"from": "draw-order/quality-lod-slot-direct-model.lfxp", "to": "quality-lod-slot-direct-model.lfxp"},
+        {"from": "draw-order/quality-lod-slot-gpu-model.lfxp", "to": "quality-lod-slot-gpu-model.lfxp"}
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 240,
+      "$comment": "#146/#185 quality and LOD on ribbons, decals and slot layers: top-down views from 5 m and 30 m show the near-only decal and ribbon ring only from 5 m (the marker in both); near-only Direct ribbon, Direct model and GPU model under the Distortion slot draw into it with the camera 5 m away and not 40 m away (Forward+, Mobile: decals and slots need a RenderingDevice)."
+    },
     "visibility_skip_smoke": {
       "files": [
         {

@@ -27,11 +27,15 @@ Every change is one undo step. A new card draws at every tier and distance.
 
 Changing the bands keeps each card on the same distances: adding a nearer band shifts the others, removing a band removes it from the cards that used it.
 
-## Project presets
+## Project presets {#project-presets}
 
-The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. Memberships in a band that no longer exists are dropped, also with a note.
+Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. Memberships in a band that no longer exists are dropped, also with a note.
 
 There is no fixed number of bands; 64 per tier is only a check against broken files.
+
+## Preview a distance
+
+Next to the timeline's **Quality** selector, **LOD distance** previews the bands at a fixed camera distance in metres in the connected Unreal and Unity editors (Godot has no live preview). **Auto** uses each camera's own distance to the effect. The engine goes back to Auto when the editor disconnects.
 
 ## In the engines
 
@@ -39,7 +43,9 @@ There is no fixed number of bands; 64 per tier is only a check against broken fi
 |---|---|
 | Unreal | Every scene view (split screen, scene captures) hides the cards its band does not draw. |
 | Unity | Every rendering camera checks its band before it submits a limited card. |
-| Godot | Eight visual layers are reserved (project setting `libera_fx/lod/first_view_layer`, default 13: layers 13 to 20). The current camera of the root viewport and of each SubViewport keeps one of them in its cull mask; a limited card is on the layers of the cameras that draw it. Up to eight cameras. |
+| Godot | A range of visual layers is reserved: project settings `libera_fx/lod/first_view_layer` (default 13) and `libera_fx/lod/view_layer_count` (default 8), so layers 13 to 20. The current camera of the root viewport and of each SubViewport keeps one of them in its cull mask; a limited card, ribbon or decal is on the layers of the cameras that draw it. One camera per reserved layer; the range must stay within layers 1 to 20, because LIBERA uses layers 21 to 32 for render targets and Render Views. |
+
+In every engine, a card under a Render Texture target draws into the slot while any camera's band draws it: a slot is one texture for the whole scene, not one per camera.
 
 Where an engine differs: [Engine differences](engine-differences.md).
 

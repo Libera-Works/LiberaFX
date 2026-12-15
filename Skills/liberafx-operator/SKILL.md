@@ -958,6 +958,11 @@ and refreshes the graph context before the next shared message.
   default tier and LOD presets with `libera_quality_settings`. Storage:
   renderer hidden `drawLevels` (`""` or a 5-entry JSON array), root
   `LodLevels`, Spawnable hidden `lodLevels`.
+  Cards under a Render Texture target draw into the slot while any camera's
+  band draws them (slots are not per camera). The timeline's LOD distance
+  field previews a fixed distance in connected Unreal/Unity editors (Auto =
+  each camera's own); Godot reserves visual layers per camera
+  (`libera_fx/lod/first_view_layer`, `libera_fx/lod/view_layer_count`).
 - **Sort particles** (#168, docs `cpu-particles.md#sort-particles`): the CPU
   Sprite / Model renderer cards (and their Direct cards) and the GPU Sprite /
   Model renderer cards have `sortMode`

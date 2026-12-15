@@ -1,5 +1,6 @@
 // Draw order (docs/design/sort-order.md §2, #130): shared sort point, sorting offsets and Global Order.
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "liberafx/LbRenderViews.h"
 
@@ -46,6 +47,7 @@ auto fromCore(const draw::Target& target, const godot::String& view) -> Key
     key.order = static_cast<std::int32_t>(target.order);
     key.group = static_cast<std::int32_t>(target.group);
     key.priority = target.globalOrder;
+    if (!key.framebuffer) key.targetSlot = target.slot;
     inView(key, view);
     return key;
 }
@@ -77,10 +79,25 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
 }
 
 // #128 the Render View layer, #146/#185 the LOD view layers of a limited draw; 0 = leave the mask as it is.
+auto drawnAnywhere(const Key& key, std::uint64_t instanceKey, double unitsPerMetre, const godot::Vector3& anchor, int tier) -> bool
+{
+    return lod_views::drawnAnywhere(key.levels, instanceKey, anchor, unitsPerMetre, tier);
+}
+
+// Whether applyInstance / applyNode own the layer mask: a Framebuffer draw with a levels table and an anchor, or a
+// limited-capable Render Texture draw on a slot layer.
+static auto managesMask(const Key& key, const godot::Vector3* anchor) -> bool
+{
+    if (!anchor || !key.levels.table) return false;
+    return key.framebuffer || (key.levels.entry >= 0 && render_targets::layerMask(key.targetSlot) != 0);
+}
+
 static auto layerMaskOf(const Key& key, std::uint64_t instanceKey, double unitsPerMetre, const godot::Vector3* anchor, int tier)
     -> std::uint32_t
 {
-    if (!key.framebuffer) return 0u;
+    if (!key.framebuffer) // the slot's layer while any camera's band draws it (#132 layered slot draws)
+        return managesMask(key, anchor) && lod_views::drawnAnywhere(key.levels, instanceKey, *anchor, unitsPerMetre, tier)
+            ? render_targets::layerMask(key.targetSlot) : 0u;
     if (!anchor || !key.levels.table) return key.viewLayer;
     return lod_views::layerMask(key.levels, instanceKey, *anchor, unitsPerMetre, tier, key.viewLayer != 0 ? key.viewLayer : 1u,
         key.viewLayer);
@@ -91,7 +108,7 @@ void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMe
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance.is_valid()) return;
     server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
-    const auto limited = anchor && key.framebuffer && key.levels.table;
+    const auto limited = managesMask(key, anchor);
     if (const auto mask = layerMaskOf(key, static_cast<std::uint64_t>(instance.get_id()), unitsPerMetre, anchor, tier);
         mask != 0 || limited)
         server->instance_set_layer_mask(instance, mask);
@@ -102,7 +119,7 @@ void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerM
     const auto offset = static_cast<float>(stackOffset(key.order, unitsPerMetre));
     if (node.is_sorting_use_aabb_center()) node.set_sorting_use_aabb_center(false);
     if (node.get_sorting_offset() != offset) node.set_sorting_offset(offset);
-    const auto limited = anchor && key.framebuffer && key.levels.table;
+    const auto limited = managesMask(key, anchor);
     if (const auto mask = layerMaskOf(key, static_cast<std::uint64_t>(node.get_instance_id()), unitsPerMetre, anchor, tier);
         (mask != 0 || limited) && node.get_layer_mask() != mask)
         node.set_layer_mask(mask);

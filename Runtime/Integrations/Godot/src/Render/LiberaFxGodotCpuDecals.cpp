@@ -211,6 +211,12 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         server->decal_set_modulate(decal.get(), color * renderable.decalTint);
         server->instance_set_scenario(instance.get(), scenario);
         server->instance_set_transform(instance.get(), placement.instance * godot::Transform3D(basis, center));
+        if (draw.sort.levels.table) // #146/#185 LOD view layers (Godot culls decals by the camera's cull mask)
+        {
+            const auto quality = host.hostQuality();
+            draw_order::applyInstance(instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre, &placement.instance.origin,
+                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+        }
         ++shown;
     }
     renderable.activeCount = static_cast<std::uint32_t>(shown);

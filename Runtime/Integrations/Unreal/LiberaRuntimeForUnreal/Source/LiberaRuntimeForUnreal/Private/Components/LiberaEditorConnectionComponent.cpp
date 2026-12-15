@@ -1,4 +1,5 @@
 #include "LiberaEditorConnectionComponent.h"
+#include "Render/LiberaLodViews.h"
 #include "Transport/LiberaQualityContext.h"
 
 #include "Components/SceneComponent.h"
@@ -48,6 +49,7 @@ struct FLiberaEditorConnectionState final
     TArray<TWeakObjectPtr<ULiberaEffectComponent>> previewCopies;
     // #145: this connection set the editor's tier preview; closing it gives the game its Effects Quality back.
     bool qualityOverridden = false;
+    bool lodDistanceOverridden = false;
     // #179: the target's Use Shared Simulation before the preview turned it on (restored when the preview closes).
     bool originalSharedSimulation = true;
     FString lastTransportStatus;
@@ -119,6 +121,19 @@ bool ApplyControl(FLiberaEditorConnectionState& state, const liberafx::liveprevi
         }
         SetLiberaQualityOverride(static_cast<int32>(tier));
         state.qualityOverridden = tier >= 0;
+        return true;
+    }
+    if (type == TEXT("preview_lod_distance"))
+    {
+        // #146/#185 editor LOD preview: a fixed distance in metres for every view, -1 = Auto (each view's own).
+        double distance = -1;
+        if (object->Values.Num() != 2 || !object->TryGetNumberField(TEXT("distance"), distance) || !FMath::IsFinite(distance) ||
+            (distance < 0 && distance != -1))
+        {
+            return false;
+        }
+        LiberaLodViews::SetDistanceOverride(distance);
+        state.lodDistanceOverridden = distance >= 0;
         return true;
     }
     if (type != TEXT("watch_values"))
@@ -462,6 +477,7 @@ void ULiberaEditorConnectionComponent::CloseConnection(bool restoreEffect)
         }
         previous->transport.Stop();
         if (previous->qualityOverridden) SetLiberaQualityOverride(-1);
+        if (previous->lodDistanceOverridden) LiberaLodViews::SetDistanceOverride(-1);
     }
     PreviewPackage = nullptr;
     OriginalPackage = nullptr;

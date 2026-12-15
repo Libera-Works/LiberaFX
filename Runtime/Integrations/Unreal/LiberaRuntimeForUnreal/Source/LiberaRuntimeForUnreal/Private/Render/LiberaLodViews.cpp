@@ -37,7 +37,21 @@ uint64 NextKey()
     static uint64 key = 0;
     return ++key;
 }
+
+double& PreviewDistance()
+{
+    static double metres = -1;
+    return metres;
 }
+}
+
+void SetDistanceOverride(double metres)
+{
+    check(IsInGameThread());
+    Registry::PreviewDistance() = FMath::IsFinite(metres) && metres >= 0 ? metres : -1;
+}
+
+double DistanceOverride() { return Registry::PreviewDistance(); }
 
 TSharedPtr<FScope> Register(const UObject* owner, double unitsPerMetre, liberafx::levels::DrawLevels levels)
 {
@@ -115,7 +129,8 @@ void Apply(const UWorld* world, FSceneView& view)
         auto anchor = FVector::ZeroVector;
         auto effectToWorld = FMatrix::Identity;
         if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) continue;
-        const auto distance = FVector::Distance(origin, anchor) / scope->UnitsPerMetre;
+        const auto distance = Registry::PreviewDistance() >= 0 ? Registry::PreviewDistance()
+                                                               : FVector::Distance(origin, anchor) / scope->UnitsPerMetre;
         const auto band = tracker.band(scope->Key, viewKey, levels.bands[tier], distance, levels.hysteresis, GFrameCounter);
         scope->AppliedFrame = GFrameCounter;
         for (auto entry = 0; entry < scope->Tokens.Num(); ++entry)

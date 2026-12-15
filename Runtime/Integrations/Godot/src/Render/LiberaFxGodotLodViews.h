@@ -11,11 +11,15 @@ namespace liberafx::godot_adapter::lod_views {
 
 // #146/#185 LOD per view in Godot (docs/design/quality-lod.md §3.5). Godot has no per-view hook for scene geometry, so
 // LOD views are visibility layers: every 3D camera that renders (the root viewport's and each SubViewport's current
-// camera) gets one bit of a reserved range of eight layers (project setting libera_fx/lod/first_view_layer, default 13:
-// layers 13..20) added to its cull mask. A Framebuffer draw limited by quality / LOD at the current tier carries only the
-// bits of the cameras whose band includes it (each camera keeps only its own bit of the range in its cull mask) (a draw of a non-Game Render View: only cameras that draw that view);
-// every other draw keeps its layers. More than eight cameras: the ninth and later see no limited draw (logged once).
-inline constexpr int kLbLodViewLayerCount = 8;
+// camera) gets one bit of a reserved range of layers (project settings libera_fx/lod/first_view_layer, default 13, and
+// libera_fx/lod/view_layer_count, default 8: layers 13..20), and keeps only its own bit of that range in its cull mask. A
+// Framebuffer draw limited by quality / LOD at the current tier carries only the bits of the cameras whose band includes
+// it (a draw of a non-Game Render View: only cameras that draw that view); every other draw keeps its layers. The range
+// must lie in layers 1..20: LIBERA's render-target layers (21..28) and Render View layers (29..32) use the rest of
+// Godot's 32 layer bits, so one camera per reserved layer is a real limit. More cameras than layers: the later ones see
+// no limited draw (logged once).
+inline constexpr int kLbMaxLodViewLayers = 20;
+inline constexpr int kLbDefaultLodViewLayerCount = 8;
 inline constexpr int kLbDefaultFirstLodViewLayer = 13; // 1-based, as in the editor
 
 // A renderer's quality / LOD: the scope's table and its entry (-1 = every tier and band).
@@ -32,6 +36,11 @@ auto share(const levels::DrawLevels& levels) -> std::shared_ptr<const levels::Dr
 // draw's Render View layer (#128), 0 for Game. instanceKey: the draw's hysteresis key (an instance or node id).
 auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
     int tier, std::uint32_t base, std::uint32_t viewLayer) -> std::uint32_t;
+
+// Whether any camera's band draws the draw this frame (true when it is not limited at tier): Render Texture draws and
+// decals, which are not per camera, follow this.
+auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
+    int tier) -> bool;
 
 // The tier LOD uses for a host quality snapshot (Known: its tier, else High).
 auto tierOf(bool known, int tier) -> int;

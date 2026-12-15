@@ -309,6 +309,8 @@ void RibbonRenderer::setShaderParameter(const godot::StringName& name, const god
 
 void RibbonRenderer::setSort(const draw_order::Key& key, double unitsPerMetre)
 {
+    sortKey_ = key;
+    sortUnitsPerMetre_ = unitsPerMetre;
     draw_order::applyInstance(instance_.get(), key, unitsPerMetre);
     draw_order::prioritize(material_, key);
     hostMaterial_ = draw_order::prioritized(hostMaterial_, key);
@@ -382,6 +384,12 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     const auto placement = hasScopeRelative_ ? draw_order::placeRelative(scopeRelative_, sortAnchor_)
                                              : draw_order::place(scopeTransform, sortAnchor_);
     server->instance_set_transform(instance_.get(), placement.instance);
+    if (sortKey_.levels.table) // #146/#185 LOD view layers of a limited ribbon, every frame
+    {
+        const auto quality = host.hostQuality();
+        draw_order::applyInstance(instance_.get(), sortKey_, sortUnitsPerMetre_, &placement.instance.origin,
+            lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+    }
     placed_ = placement.instance;
     sortShift_ = placement.shift;
     hasPlaced_ = true;

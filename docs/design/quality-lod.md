@@ -107,7 +107,7 @@ which draw nodes are *submitted to which view* differs.
   band(instance, v)). The tier is the same for every view.
 - Cost: the per-view decision is a distance, a compare and a small map lookup per (instance × view × scope) per frame,
   not per particle. Render data (instances, Render Graph results) are built **once** and shared by every view that
-  draws the card; a card enabled in no view is not built at all (like the unseen skip, but drawing nothing).
+  draws the card; a card enabled in no view is still built and only hidden; skipping its build is #236.
 
 ### 3.5 How each engine filters per view
 
@@ -115,11 +115,14 @@ which draw nodes are *submitted to which view* differs.
 |---|---|---|
 | Unreal | Per-view hiding tokens, like the Render View tokens (#128): each definition with `drawLevels` gets one token per entry (`LiberaLodViews::Register`). The view extension's `SetupView` computes the band of the view's distance to the owner anchor at the current tier (hysteresis per (scope, view key)) and adds the tokens of disabled entries to `FSceneView::HiddenPrimitives`; the proxies (`GetViewRelevance`) and the GPU ribbon passes check their token as they check the Render View token. Scene captures and split-screen views are just views. | Decals and render-target slot submits draw while some view drew the entry in the last two frames (`DrawnAnywhere`) |
 | Unity | Draws are already submitted per camera. `LiberaFxLodViews.Draws(camera, sort, owner)` runs in the per-camera visibility check of CPU submissions (`LiberaFxRenderSubmission.IsVisibleTo`), the GPU billboard draw and each GPU topology draw: band of the camera's distance to the scope owner (Core's `libera_lod_band_for`, hysteresis keyed by (owner, scope, camera)). Draws whose entry is not limited at the current tier skip the check. | Decals: placed while some camera's band drew them in the last two frames (`DrawnAnywhere`) |
-| Godot | Render layers. LIBERA reserves eight visual layers (project setting `libera_fx/lod/first_view_layer`, default 13: layers 13–20). Once per process frame the current 3D camera of the root viewport and of every SubViewport gets one bit of the range; its cull mask keeps only that bit of the range. A Framebuffer draw limited at the current tier gets as layer mask the bits of the cameras whose band includes it (a non-Game Render View draw: only cameras that draw that view); other draws keep their layers. A ninth camera sees no limited draw (logged once). | CPU sprites/models/metaballs and GPU nodes update their mask every frame; CPU ribbons, decals and render-target layers are not limited yet |
+| Godot | Render layers. LIBERA reserves a range of visual layers (project settings `libera_fx/lod/first_view_layer`, default 13, and `libera_fx/lod/view_layer_count`, default 8: layers 13–20; the range must stay in layers 1–20 because LIBERA's render-target layers (21–28) and Render View layers (29–32) use the rest of the 32 bits). Once per process frame the current 3D camera of the root viewport and of every SubViewport gets one bit of the range; its cull mask keeps only that bit of the range. A Framebuffer draw limited at the current tier gets as layer mask the bits of the cameras whose band includes it (a non-Game Render View draw: only cameras that draw that view); other draws keep their layers. A camera beyond the range's size sees no limited draw (logged once). | CPU sprites/models/metaballs, CPU ribbons, CPU and GPU decals and GPU nodes update their mask every frame (decals are per camera here, since Godot culls them by layer). Render Texture draws: a layered slot draw sits on the slot's layer while any camera's band draws it, else on no layer; sprite slot submits are skipped then (`lod_renderers_smoke`) |
 
-The game can register views explicitly (`SetLiberaLodViews` / `LiberaFxQuality.SetLodViews` / `LiberaFx.set_lod_views`)
-when it renders through its own pipeline; by default the engine's rendered cameras are used (Unreal: all scene views;
-Unity: every camera that renders the scope's layer; Godot: the 3D cameras of active viewports).
+The engine's rendered cameras are the views (Unreal: all scene views; Unity: every camera that renders the scope's
+layer; Godot: the 3D cameras of active viewports). An explicit view list for games that render through their own
+pipeline is not built; it would be a follow-up.
+
+Known limit, the same in every engine: a Render Texture slot is a scene-wide texture, not per camera, so a limited
+draw under a slot draws into it while any camera's band draws it (and Unreal and Unity place decals the same way).
 ## 4. Runtime
 
 ### 4.1 Package (format version stays 1)
@@ -238,12 +241,22 @@ forward_plus, mobile, gl_compatibility), Unity per-camera check (`LiberaLodViewV
 progress: `DrawLevelsEdits`, the Quality and LOD page of the Draw Stack screen + root card, `--quality-lod` edits and
 screen tests pass; MCP `libera_quality_lod` / `libera_quality_settings` written. Left: project settings LOD preset UI,
 preview LOD distance override, docs EN/JA, operator skill, final Select-Tests runs.
+Coordinator review (2026-12-15): the Godot gaps closed: CPU ribbons, CPU/GPU decals and render-target layers follow
+LOD (`lod_renderers_smoke`), the reserved layer count is configurable (`libera_fx/lod/view_layer_count`); Settings ▸
+Quality and LOD edits tier slots and presets (771b1682).
 
 ## 9. Not in this stage (follow-ups)
 
-From the #146 draft: per-tier/LOD **Stop/Hide of children** (simulation LOD), spawn-rate scale per level, material swap
-per level, budgets by category with significance, importance/priority inputs, update-rate LOD. Each changes the
-simulation or needs a priority model; they become their own issues on top of this one.
+From the #146 draft, filed as their own issues on top of this one (each changes the simulation or needs a priority
+model):
+
+- #231 per-tier/LOD **Stop/Hide of children** (simulation LOD);
+- #232 spawn-rate scale per level;
+- #233 budgets by category with significance (importance/priority inputs);
+- #234 material swap per level;
+- #235 update-rate LOD;
+- #236 skip building cards that no view draws (§3.4: today a card disabled in every view is still built and only
+  hidden).
 
 ## 10. Choices for the user
 

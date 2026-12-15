@@ -77,5 +77,8 @@
   "Timeline.AutoEndsHelp": "自動：エフェクトが終わるまで再生してから、最初に戻ります。開始か終わりを入力すると、自分の範囲になり、プロジェクトに保存されます。",
   "Timeline.AutoNeverEndsHelp": "自動：このエフェクトは自分では終わらないので、再生し続けます。終わりを入力すると、自分の範囲になり、プロジェクトに保存されます。",
   "Timeline.AutoUnavailableHelp": "自動：エフェクトの長さを測れなかったので、0〜2 秒で再生します。範囲を入力すると、自分の範囲になります。",
-  "Timeline.AutoMeasuringHelp": "自動：エフェクトの長さを測っています…"
+  "Timeline.AutoMeasuringHelp": "自動：エフェクトの長さを測っています…",
+  "Timeline.LodDistance": "LOD距離",
+  "Timeline.LodDistanceHelp": "接続中のエンジン（Unreal と Unity）で、品質とLODを固定のカメラ距離（メートル）でプレビューします。自動では、各カメラからエフェクトまでの実際の距離を使います。",
+  "Timeline.LodAuto": "自動"
 }

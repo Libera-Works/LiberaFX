@@ -132,6 +132,11 @@
                           SelectedIndex="{Binding Quality, Mode=TwoWay}"
                           ToolTip.Tip="{DynamicResource Text.Timeline.QualityHelp}"
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Quality}" />
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.LodDistance}" />
+                <TextBox Classes="editor-field" Width="56" TextAlignment="Right" Name="LodDistanceBox"
+                         Text="{Binding LodDistanceText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                         ToolTip.Tip="{DynamicResource Text.Timeline.LodDistanceHelp}"
+                         AutomationProperties.Name="{DynamicResource Text.Timeline.LodDistance}" />
             </StackPanel>
         </Border>
         <Border Classes="editor-toolbar-group" Padding="4,2"

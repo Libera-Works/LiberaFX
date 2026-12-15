@@ -1679,14 +1679,17 @@
         "Services/Mcp/QualityLodMcpTools.cs",
         "ViewModels/Graph/GraphWorkspaceViewModel.QualityLod.cs",
         "Views/Graph/QualityLodView.cs",
-        "Assets/Translations/QualityLod.*.json"
+        "Assets/Translations/QualityLod.*.json",
+        "Views/Windows/SettingsWindow.QualityLevels.cs",
+        "Tests/DrawOrderTests.QualityLodViews.cs",
+        "Runtime/Integrations/Godot/Tests/lod_renderers_smoke.gd"
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
       "ui": ["--quality-lod"],
       "tests": {
-        "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--draw-order"],
+        "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--draw-order", "--preview-protocol"],
         "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests"],
-        "godot": ["package_preview_smoke", "lod_view_smoke"],
+        "godot": ["package_preview_smoke", "lod_view_smoke", "lod_renderers_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]
       },

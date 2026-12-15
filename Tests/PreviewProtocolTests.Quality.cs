@@ -26,7 +26,13 @@ internal static partial class PreviewProtocolTests
         try
         {
             await host.StartAsync(model);
-            await Dispatcher.UIThread.InvokeAsync(() => model.Playback.Quality = 2); // Medium = tier 1
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                model.Playback.Quality = 2; // Medium = tier 1
+                model.Playback.LodDistanceText = "35"; // #146/#185 LOD distance preview, metres
+                if (model.Playback.Snapshot.LodDistance != 35)
+                    throw new InvalidOperationException("The LOD distance field does not set the preview distance.");
+            });
             var fingerprint = Convert.FromHexString(host.Fingerprint);
             using var socket = new ClientWebSocket();
             socket.Options.SetRequestHeader("X-LiberaFx-Preview-Token", host.AccessToken);
@@ -39,6 +45,7 @@ internal static partial class PreviewProtocolTests
                 """), WebSocketMessageType.Text, true, token);
 
             // Frames up to and including the next Program; the quality controls seen on the way.
+            var distances = new List<double>();
             async Task<List<int>> UntilProgramAsync()
             {
                 var tiers = new List<int>();
@@ -60,12 +67,21 @@ internal static partial class PreviewProtocolTests
                     using var control = JsonDocument.Parse(bytes.AsMemory(CompiledPreviewProtocol.HeaderSize));
                     if (control.RootElement.GetProperty("type").GetString() == "preview_quality")
                         tiers.Add(control.RootElement.GetProperty("tier").GetInt32());
+                    if (control.RootElement.GetProperty("type").GetString() == "preview_lod_distance")
+                        distances.Add(control.RootElement.GetProperty("distance").GetDouble());
                 }
             }
 
             var first = await UntilProgramAsync();
             if (first.LastOrDefault(-2) != 1)
                 throw new InvalidOperationException($"The tier did not reach the engine before its first program ({string.Join(",", first)}).");
+            if (distances.LastOrDefault(-2) != 35)
+                throw new InvalidOperationException($"The LOD distance did not reach the engine before its first program ({string.Join(",", distances)}).");
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                model.Playback.LodDistanceText = "Auto";
+                if (model.Playback.Snapshot.LodDistance != -1) throw new InvalidOperationException("Auto does not clear the LOD distance.");
+            });
             await Dispatcher.UIThread.InvokeAsync(() => model.RequireGraph().CreateNode(GraphNodeKind.Float));
             var second = await UntilProgramAsync();
             if (second.LastOrDefault(-2) != 1)
