@@ -50,7 +50,9 @@ effective draw set of a scope instance =
 
 A scope is the effect root or a Spawnable Group (each instance has its own origin, like Sort Groups, #130).
 
-For each quality tier a scope has an ordered list of **LOD bands**: `{ id, maxDistance (m), }`, strictly increasing.
+For each quality tier a scope has an ordered list of **LOD bands** (`maxDistance` in metres, strictly increasing).
+There is **no design limit on the number of bands**; Core only rejects more than 64 per tier (a documented validation
+limit against corrupt data, `kLbMaxLodBands`).
 A band covers `[previous maxDistance, maxDistance)`; the first starts at 0. Distances beyond the last band are covered
 by no band.
 
@@ -63,21 +65,61 @@ Membership of a draw node, per quality tier:
 So "the bonfire draws its distortion only within 20 m on High and never on Low" is: Distortion card in High's band
 `~20 m`, removed from Low.
 
+### 3.2.1 LOD presets (project)
+
+Decided 2026-12-15: the project settings file (`project.lfxsettings`, #216) holds **named LOD band presets**, for
+example "Small hit FX: 10 / 30 / 60 m" and "Big explosion: 50 / 150 / 400 m":
+
+```json
+"lodPresets": [ { "id": "<guid>", "name": "Small hit FX", "bands": [10, 30, 60] } ]
+```
+
+- Per scope and tier, the bands are either **a preset** (`{ "preset": "<id>", "bands": [copy] }`) or **custom**
+  (`{ "bands": [...] }`). The editor offers the preset picker plus "Custom".
+- Like a linked Graph Group: the effect keeps the preset's id **and a copy of its bands**. Compiling (editor, live
+  preview, converter) uses the preset's **current** bands from the project settings, so an effect picks up a changed
+  preset on its next compile; without the project file (a teammate without the shared path, samples, `--embedded-groups`)
+  the copy is used and the compiler warns once. Saving the effect refreshes the copy.
+- The package holds only the resolved distances (**baked**): the runtime never reads the project file.
+- Membership refers to bands by index. When a preset change removes bands, memberships in removed bands are dropped
+  at compile with a warning ("C was only drawn in band 4 of tier High; that band no longer exists"); added bands start
+  empty.
+- A deleted preset: the copy is used and the scope turns "Custom" with a warning, like a missing library asset.
+
 ### 3.3 Hysteresis
 
 One value per scope, **`lodHysteresis` (fraction, default 0.1)**: an instance moves to a farther band when its
 distance reaches `maxDistance × (1 + h)` and back to the nearer one when it falls below `maxDistance × (1 − h)`.
 The current band is per instance; a new instance takes the band of its first distance without hysteresis.
 
-### 3.4 Distance
+### 3.4 Distance and views (LOD per view)
 
-- `d = min over LOD views of |viewPosition − instance origin|`, in metres of the effect's coordinate basis (#204).
-- **LOD views** are set by the engine glue each frame: by default the engine's active rendering cameras (Unreal: the
-  player camera managers' view locations; Unity: `Camera.main` plus cameras tagged by the component's list; Godot: the
-  viewport's current 3D camera). The game may replace them with its own points (`SetLiberaLodViews`, etc.).
-  *(Q3: nearest camera wins.)*
-- No view set → distance 0 (the nearest band).
+Decided 2026-12-15 (Q3 b): **each view draws with its own LOD band.** In split screen the near player's view shows the
+near band and the far player's view the far band of the same instance. The simulation is shared and untouched; only
+which draw nodes are *submitted to which view* differs.
 
+- `d(view) = |viewPosition − instance origin|`, in metres of the effect's coordinate basis (#204).
+- A **view** is whatever the engine renders a scene view for: a player camera, a split-screen view, a scene capture
+  or a render-texture camera. Each has a stable **view key** from the engine.
+- **Band per (instance, view)**: the hysteresis state is kept per view key. A view seen for the first time takes the
+  band of its distance without hysteresis; a view not rendered for 60 frames is forgotten.
+- The result per draw node is a **view mask**: the draw is submitted to view v when it is enabled at (tier,
+  band(instance, v)). The tier is the same for every view.
+- Cost: the per-view decision is a distance, a compare and a small map lookup per (instance × view × scope) per frame,
+  not per particle. Render data (instances, Render Graph results) are built **once** and shared by every view that
+  draws the card; a card enabled in no view is not built at all (like the unseen skip, but drawing nothing).
+
+### 3.5 How each engine filters per view
+
+| Engine | Mechanism | Engine objects |
+|---|---|---|
+| Unreal | The LIBERA scene proxies already override `GetViewRelevance(const FSceneView*)`. The proxy gets the scope's band table, the instance origin and the draw's membership (render-thread copy, updated with the instance data); in `GetViewRelevance` it computes the band for `View->ViewMatrices.GetViewOrigin()` with the per-view hysteresis map (keyed by `View->GetViewKey()`, render thread only) and returns no draw relevance when disabled. Scene captures and split-screen views are just views. | none extra: one proxy, filtered per view |
+| Unity | Draws are submitted per camera: the render scope submits each card with `RenderParams.camera = camera` from `RenderPipelineManager.beginCameraRendering` (SRP) / `Camera.onPreCull` (built-in), after the per-camera band check (hysteresis keyed by the camera's instance id). Cards whose membership is "All LODs" at the current tier keep today's single submission (`camera = null`), so effects without LOD pay nothing. | none extra; one submission per (card, camera) only for LOD-limited cards |
+| Godot | Render layers. LIBERA reserves a configurable range of visual layers (project setting `libera_fx/lod/view_layers`, default layers 13–20, at most 8 views). Each registered LOD view (camera) gets one bit, added to its `cull_mask`; a draw instance's layer mask = its normal layer mask outside the range + the bits of the views where it is enabled. | none extra; layer masks updated when a band changes |
+
+The game can register views explicitly (`SetLiberaLodViews` / `LiberaFxQuality.SetLodViews` / `LiberaFx.set_lod_views`)
+when it renders through its own pipeline; by default the engine's rendered cameras are used (Unreal: all scene views;
+Unity: every camera that renders the scope's layer; Godot: the 3D cameras of active viewports).
 ## 4. Runtime
 
 ### 4.1 Package (format version stays 1)
@@ -94,7 +136,7 @@ The scope's render configuration (`render_config` JSON, read by `libera_render_d
 
 - Absent `drawLevels`, or a draw absent from `draws`: draws at every tier and distance (rule 7).
 - `null` for a tier: never at that tier.
-- Validation (Core): ≤ 8 bands per tier, distances finite, > 0, increasing; band indices in range; hysteresis 0–0.5.
+- Validation (Core): ≤ 64 bands per tier (`kLbMaxLodBands`, a corrupt-data limit, not a design limit), distances finite, > 0, increasing; band indices in range; hysteresis 0–0.5.
   Anything else is `InvalidBinary` at load.
 
 ### 4.2 Core
@@ -103,8 +145,9 @@ The scope's render configuration (`render_config` JSON, read by `libera_render_d
   current band per tier, hysteresis). `bool drawEnabled(draw, tier, band)`.
 - `LiberaDrawInfo` is not changed; a new C call `libera_render_description_draw_levels(desc, draw, tier, …)` and
   `libera_lod_*` tracker calls give C engines the same rule (#139 custom engines).
-- Engines call it next to the visibility tracker: a draw that is disabled at this frame's (tier, band) **draws
-  nothing** (zero instances, engine object hidden) — unlike the unseen skip, which keeps stale data visible.
+- Core gives the pure rule (`bandFor(distance, previousBand)`, `drawEnabled(draw, tier, band)`) and a small per-view
+  state helper; the engines apply it per view (§3.5). A draw disabled in a view **draws nothing in that view** —
+  unlike the unseen skip, which keeps stale data visible. A draw disabled in every view is not built.
 - The simulation, events, signals, Fields and readbacks are untouched: a disabled draw still has its particles.
   Render Graphs of a disabled draw are not evaluated.
 
@@ -112,9 +155,9 @@ The scope's render configuration (`render_config` JSON, read by `libera_render_d
 
 | | Quality tier from the game | LOD views |
 |---|---|---|
-| Unreal | `ULiberaQualityLibrary::SetLiberaQualityTier(int32)` (Blueprint; −1 = not provided) and console variable `libera.QualityTier`; no `sg.EffectsQuality` read | player camera view locations, or `SetLiberaLodViews` |
-| Unity | `LiberaFxQuality.Tier` (static, −1 = not provided); the component's quality mapping is removed | `Camera.main`, or `LiberaFxQuality.SetLodViews` |
-| Godot | `LiberaFx` singleton `quality_tier` (−1 = not provided); the per-player `quality_tier` stays as an override | the viewport camera, or `set_lod_views` |
+| Unreal | `ULiberaQualityLibrary::SetLiberaQualityTier(int32)` (Blueprint; −1 = not provided) and console variable `libera.QualityTier`; no `sg.EffectsQuality` read | every scene view (§3.5) |
+| Unity | `LiberaFxQuality.Tier` (static, −1 = not provided); the component's quality mapping is removed | every rendering camera (§3.5) |
+| Godot | `LiberaFxQuality` singleton `quality_tier` (−1 = not provided); the per-player `quality_tier` stays as an override | the active viewports' cameras, through layers (§3.5) |
 
 Not provided → the profile's `defaultTier` → High (unchanged rule).
 
@@ -128,10 +171,15 @@ Not provided → the profile's `defaultTier` → High (unchanged rule).
   Draw Stack order (no reordering here), shared list parts with the Draw Stack (name, kind icon, owner). Dragging an
   entry between All LODs and a band, or removing it from a tier, edits membership; one undo step per action. Selection
   follows the Draw Stack and the graph.
+- **Bands per tier**: a picker with the project's LOD presets and "Custom". Custom bands are edited in place (add,
+  remove, distance); choosing a preset shows its distances read-only with "Make custom" (copies them). A small mark shows
+  when the effect's copy differs from the current preset (it updates on the next compile/save).
+- **Project settings**: a "LOD presets" list (name, distances) next to the render target slots and shared point names.
 - **Preview**: the timeline's Quality selector lists the project's tier names (the "Engine" entry is removed: no
   engine setting is read any more) and gets an **LOD distance** override (Auto = from the engine camera, or a fixed
   distance) sent to connected engines.
-- **MCP**: `libera_quality_lod` (read; set bands, hysteresis, membership). Operator skill section.
+- **MCP**: `libera_quality_lod` (read; set bands or a preset per scope and tier, hysteresis, membership) and
+  `libera_project_settings` gains the LOD preset list. Operator skill section.
 
 ## 6. Determinism
 
@@ -144,9 +192,12 @@ Not provided → the profile's `defaultTier` → High (unchanged rule).
 - Core: parse/validate `drawLevels`; band selection with hysteresis (approach, retreat, jitter at the border); tier
   removal; defaults when absent.
 - .NET: authoring model (new draw → all tiers' All LODs; delete → removed everywhere; move; serialize), package
-  writer, MCP, the screen (UI test), preview override.
+  writer, MCP, the screen (UI test), preview override; presets: a reference compiles to the current preset bands, a
+  changed preset changes the package on the next compile, a missing project file uses the copy with a warning, a
+  shrunk preset drops memberships with a warning, many bands (e.g. 20) work.
 - Engines (Unreal, Unity, Godot): one fixture effect with three cards: A (all), B (High only, All LODs), C (High, band
   `~20 m`). At High and 5 m: A, B, C drawn; at High and 30 m: A, B; at Low: A only. Plus hysteresis at 20 m ± 1.
+  **Two views** at 5 m and 30 m in the same frame: C is drawn in the near view only, A and B in both.
   Plus: the engine's own quality setting is not read.
 
 ## 8. Stages
@@ -170,5 +221,5 @@ simulation or needs a priority model; they become their own issues on top of thi
   packages and Scalability stay as they are)*; (b) any number of tiers (Scalability would need a variable value list).
 - **Q2 scope of #146 now:** (a) ship the quality API + draw quality/LOD (#185), file §9 as follow-ups *(recommended)*;
   (b) also do Stop/Hide of children now.
-- **Q3 several cameras:** (a) nearest LOD view wins *(recommended)*; (b) per-view LOD (a draw may differ per view; needs
-  per-view engine objects).
+- Decided 2026-12-15 by the user: Q1 (a) fixed five slots, renamable, used/default in the project; Q2 (a) quality
+  API + draw quality/LOD now, §9 as follow-up issues; Q3 **(b) LOD per view** (§3.4, §3.5).
