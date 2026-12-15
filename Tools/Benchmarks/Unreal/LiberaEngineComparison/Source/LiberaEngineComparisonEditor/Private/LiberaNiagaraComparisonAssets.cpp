@@ -3,6 +3,8 @@
 //   /Game/LiberaComparison/NS_LiberaFountain_Visual   the template as shipped, simulation target CPU
 //   /Game/LiberaComparison/NS_LiberaFountain_Sim1k    renderers disabled, Spawn Rate for ~1,000 live particles
 //   /Game/LiberaComparison/NS_LiberaFountain_Sim10k   renderers disabled, Spawn Rate for ~10,000 live particles
+//   /Game/LiberaComparison/NS_LiberaFountain_Template renderers disabled, Spawn Rate 10000/s, everything else as
+//                                                     shipped (#151 stage 0: ~15,750 live with Lifetime 1.4-1.75 s)
 // Spawn rates: -LiberaComparisonSpawnRates=<1k rate>,<10k rate> (particles per second). The LIBERA FX
 // fixtures (Tests/EngineComparisonFixtures.cs) use the same rates.
 
@@ -114,7 +116,8 @@ bool FLiberaNiagaraComparisonAssetsTest::RunTest(const FString&)
 {
     using namespace LiberaNiagaraComparisonAssets;
     auto rates = FString{};
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaComparisonSpawnRates="), rates))
+    // The value holds a comma: read it whole (FParse::Value stops at commas by default).
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaComparisonSpawnRates="), rates, false))
     {
         AddError(TEXT("Pass -LiberaComparisonSpawnRates=<1k rate>,<10k rate>."));
         return false;
@@ -128,5 +131,6 @@ bool FLiberaNiagaraComparisonAssetsTest::RunTest(const FString&)
     if (!TestNotNull(*(TEXT("Visual system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Visual"), {}, error))) return false;
     if (!TestNotNull(*(TEXT("1k system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Sim1k"), FCString::Atof(*parts[0]), error))) return false;
     if (!TestNotNull(*(TEXT("10k system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Sim10k"), FCString::Atof(*parts[1]), error))) return false;
+    if (!TestNotNull(*(TEXT("Template system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Template"), 10000.0f, error))) return false;
     return true;
 }

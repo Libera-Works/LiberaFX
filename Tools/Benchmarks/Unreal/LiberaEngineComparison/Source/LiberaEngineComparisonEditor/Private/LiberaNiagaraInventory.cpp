@@ -222,6 +222,32 @@ bool WriteInventory(UNiagaraEmitter& emitter, const FString& file, FString& erro
     for (const auto usage : {ENiagaraScriptUsage::EmitterSpawnScript, ENiagaraScriptUsage::EmitterUpdateScript,
              ENiagaraScriptUsage::ParticleSpawnScript, ENiagaraScriptUsage::ParticleUpdateScript})
         DescribeStage(*source->NodeGraph, usage, out);
+    // #151: literal module inputs (Spawn Rate, Lifetime Min/Max, cone angle, speed range, drag...) are not pins:
+    // they live in each script's rapid iteration parameters.
+    auto scripts = TArray<UNiagaraScript*>{};
+    data->GetScripts(scripts, false);
+    for (auto* script : scripts)
+    {
+        if (!script) continue;
+        out.Add(TEXT("== Rapid iteration parameters ") +
+            StaticEnum<ENiagaraScriptUsage>()->GetNameStringByValue(int64(script->GetUsage())));
+        const auto& store = script->RapidIterationParameters;
+        auto variables = TArray<FNiagaraVariable>{};
+        store.GetParameters(variables);
+        auto lines = TArray<FString>{};
+        for (auto& variable : variables)
+        {
+            if (variable.IsDataInterface() || variable.IsUObject())
+            {
+                lines.Add(TEXT("  ") + variable.GetName().ToString() + TEXT(" : ") + variable.GetType().GetName());
+                continue;
+            }
+            if (const auto* bytes = store.GetParameterData(variable)) variable.SetData(bytes);
+            lines.Add(TEXT("  ") + variable.ToString());
+        }
+        lines.Sort();
+        out.Append(lines);
+    }
     return FFileHelper::SaveStringArrayToFile(out, *file);
 }
 

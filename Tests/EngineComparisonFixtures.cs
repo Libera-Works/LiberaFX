@@ -9,6 +9,8 @@ using LiberaFx.Services.Samples;
 // the simulation variants only change the container's rate and capacity, so the benchmark is the sample.
 //   engine-fountain-visual.lfxp      the sample as shipped
 //   engine-fountain-sim-10/1k/10k    the same graph emitting for ~10 / 1,000 / 10,000 live particles
+//   engine-fountain-template.lfxp    #151 stage 0: the engine's Fountain template rebuilt at 10000/s
+//                                    (EngineComparisonTemplateFixture)
 //   engine-fountain-spec.json        the sample's values (lifetime, size, colour, velocity, gravity, curves, rates)
 //                                    that the engine-native fountains are built from
 internal static class EngineComparisonFixtures
@@ -57,6 +59,8 @@ internal static class EngineComparisonFixtures
             File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-sim-{label}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(variant)));
         }
+        File.WriteAllBytes(Path.Combine(directory, "engine-fountain-template.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineComparisonTemplateFixture.Create(graph))));
     }
 
     static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>

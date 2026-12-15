@@ -94,6 +94,9 @@ void DestroyWorld(UWorld* world)
 double TickWorld(UWorld& world)
 {
     const auto start = NowMs();
+    // The tick manager runs a tick function at most once per GFrameCounter; these frames all run inside one engine
+    // frame, so advance it as the engine loop does, or every tick function (Niagara's world manager included) runs once.
+    ++GFrameCounter;
     FParticlePerfStatsManager::Tick();
     world.Tick(LEVELTICK_All, kDelta);
     world.SendAllEndOfFrameUpdates();

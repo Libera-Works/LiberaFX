@@ -203,7 +203,7 @@ Stage 6 below adds one: engine GPU timestamps around the simulate dispatch, with
 
 ## Engine comparison
 
-Status 2026-12-12: the harnesses and the Unity visual check are done. **No timing results yet.** The machine was not idle: Unreal 5.7 was being removed and 5.9 installed. The plugin was ported to Unreal 5.9 on 2026-12-12 (targets 5.8 and 5.9, tests on 5.9); the Unreal half has not been measured yet. The GPU half (VFX Graph and Niagara GPU against a LIBERA FX GPU fountain) is not started.
+Update 2026-12-15: the Unreal half is measured against the Fountain template, see `docs/design/cpu-particle-speed.md` (#151 stage 0); that run also fixed the harness (Niagara ticked only once per launch before). Status 2026-12-12: the harnesses and the Unity visual check are done. **No timing results yet.** The machine was not idle: Unreal 5.7 was being removed and 5.9 installed. The plugin was ported to Unreal 5.9 on 2026-12-12 (targets 5.8 and 5.9, tests on 5.9); the Unreal half has not been measured yet. The GPU half (VFX Graph and Niagara GPU against a LIBERA FX GPU fountain) is not started.
 
 ### What is compared
 
