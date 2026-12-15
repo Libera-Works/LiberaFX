@@ -51,15 +51,27 @@ namespace LiberaFx.Unity
     /// </summary>
     internal static class LiberaFxLodViews
     {
-        struct State { internal int band, frame, bandCount; }
+        struct State { internal int band, frame, bandCount, overrideGeneration; }
         static readonly Dictionary<(int owner, LiberaFxLodLevels levels, int camera), State> states =
             new Dictionary<(int, LiberaFxLodLevels, int), State>();
         static readonly List<(int, LiberaFxLodLevels, int)> stale = new List<(int, LiberaFxLodLevels, int)>();
         static int prunedFrame = -1;
         const int ForgetFrames = 60;
 
-        /// <summary>#146/#185 editor preview: a fixed distance in metres every camera uses instead of its own (-1 = Auto).</summary>
-        internal static double DistanceOverride { get; set; } = -1;
+        /// <summary>#146/#185 editor preview: a fixed distance in metres every camera uses instead of its own (-1 = Auto);
+        /// a change is seen at once, also within a frame whose bands were already decided.</summary>
+        internal static double DistanceOverride
+        {
+            get => distanceOverride;
+            set
+            {
+                if (value == distanceOverride) return;
+                distanceOverride = value;
+                overrideGeneration++;
+            }
+        }
+        static double distanceOverride = -1;
+        static int overrideGeneration;
 
         /// <summary>
         /// The tier LOD uses this frame: the game's (or the profile's default), else the project's default tier baked
@@ -120,11 +132,11 @@ namespace LiberaFx.Unity
             var bands = levels.bands[Mathf.Clamp(tier, 0, LiberaFxLodLevels.TierCount - 1)];
             states.TryGetValue(key, out var state);
             var known = states.ContainsKey(key) && state.bandCount == bands.Length;
-            if (known && state.frame == frame) return state.band;
+            if (known && state.frame == frame && state.overrideGeneration == overrideGeneration) return state.band;
             var previous = known ? state.band : -2; // LIBERA_LOD_NO_PREVIOUS_BAND
             var distance = DistanceOverride >= 0 ? DistanceOverride : Vector3.Distance(camera.transform.position, owner.position);
             var band = BandFor(bands, distance, previous, levels.hysteresis);
-            states[key] = new State { band = band, frame = frame, bandCount = bands.Length };
+            states[key] = new State { band = band, frame = frame, bandCount = bands.Length, overrideGeneration = overrideGeneration };
             return band;
         }
 

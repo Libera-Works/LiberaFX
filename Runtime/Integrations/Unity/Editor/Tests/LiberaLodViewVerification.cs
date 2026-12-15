@@ -67,10 +67,11 @@ namespace LiberaFx.Unity.Editor
             Check(limited == 2, "Two of the three cards carry a quality / LOD entry (found " + limited + ").");
 
             var artifacts = Environment.GetEnvironmentVariable("LIBERAFX_LOD_VIEW_ARTIFACTS");
+            var time = 5 / 60d; // preview time only moves forward
             foreach (var (tier, name) in new[] { (2, "high"), (0, "low") })
             {
                 LiberaFxQuality.Tier = tier;
-                Require(copy.AdvancePreview(5 / 60d + tier) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                Require(copy.AdvancePreview(time += 1) == NativeResult.Ok, "Advance failed: " + copy.LastError);
                 var nearImage = Capture(near);
                 var farImage = Capture(far);
                 var (red, green, blue) = Count(nearImage);
@@ -102,11 +103,10 @@ namespace LiberaFx.Unity.Editor
             LiberaFxQuality.Tier = 2;
             try
             {
-                var step = 0;
                 foreach (var distance in new[] { 30.0, -1.0 })
                 {
                     LiberaFxLodViews.DistanceOverride = distance;
-                    Require(copy.AdvancePreview(5 / 60d + 3 + ++step) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                    Require(copy.AdvancePreview(time += 1) == NativeResult.Ok, "Advance failed: " + copy.LastError);
                     var image = Capture(near);
                     var (red, green, blue) = Count(image);
                     if (distance > 0)
