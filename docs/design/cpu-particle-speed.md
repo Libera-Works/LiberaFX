@@ -154,6 +154,20 @@ Findings:
   extra floats per particle, then the copy to the proxy) costs about as much as the simulation itself. It is
   compared below against what Niagara spends on its draw data, not against Niagara's simulation counter.
 
+### Fix 1: column path for the built-in arithmetic nodes
+
+The element-wise built-in nodes (Abs … Mad, Compose) now run column by column on a block with the same per-element
+function as the scalar path (`laneValue`), so results are bit-identical; any non-finite input or output, or a lane
+error, reruns the block per particle so the first error and its code stay those of the scalar order.
+
+| | `advance` CMake | `advance` Unreal (timers on) | Unreal component (timers on) | Compose cycles CMake / Unreal |
+| --- | --- | --- | --- | --- |
+| before | 0.93 | 1.68 | 3.31 | 1,194 / 2,882 |
+| after | 0.69 | 1.05 | 2.54 | 584 / 1,177 |
+
+What remains of Compose is the fixed per-call cost in `callBatchStep` (descriptor slots, invocation record, finite
+checks), the next target together with the sprite draw data.
+
 ### Rerun
 
 ```powershell

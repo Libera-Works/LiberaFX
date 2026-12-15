@@ -43,6 +43,115 @@ enum class Op
     Compose
 };
 
+// One element-wise lane (Abs ... Mad): the scalar call and the column loop share it, so both give the same bits.
+// t is the third input's first word (Lerp's blend factor).
+template <Op op> inline auto laneValue(float x, float y, float z, float t, float& value) noexcept -> Result
+{
+    value = 0.0f;
+    if constexpr (op == Op::Abs)
+    {
+        value = std::abs(x);
+    }
+    if constexpr (op == Op::Floor)
+    {
+        if (y == 0)
+        {
+            return Result::DivideByZero;
+        }
+        value = std::floor(x / y) * y;
+    }
+    if constexpr (op == Op::Round)
+    {
+        value = std::round(x);
+    }
+    if constexpr (op == Op::Sign)
+    {
+        value = static_cast<float>((x > 0) - (x < 0));
+    }
+    if constexpr (op == Op::Sqrt)
+    {
+        value = det::sqrt(x);
+    }
+    if constexpr (op == Op::Pow)
+    {
+        value = det::pow(x, y);
+    }
+    if constexpr (op == Op::Log)
+    {
+        value = det::log(x);
+    }
+    if constexpr (op == Op::Log10)
+    {
+        value = det::log10(x);
+    }
+    if constexpr (op == Op::Sin)
+    {
+        value = det::sin(x);
+    }
+    if constexpr (op == Op::Cos)
+    {
+        value = det::cos(x);
+    }
+    if constexpr (op == Op::Tan)
+    {
+        value = det::tan(x);
+    }
+    if constexpr (op == Op::ATan)
+    {
+        value = det::atan(x);
+    }
+    if constexpr (op == Op::ATan2)
+    {
+        value = det::atan2(x, y);
+    }
+    if constexpr (op == Op::DegToRad)
+    {
+        value = x * (pi / 180);
+    }
+    if constexpr (op == Op::RadToDeg)
+    {
+        value = x * (180 / pi);
+    }
+    if constexpr (op == Op::NormalizeRad || op == Op::NormalizeDeg)
+    {
+        auto half = op == Op::NormalizeRad ? pi : 180.0f;
+        value = std::fmod(x, 2 * half);
+        if (value >= half)
+        {
+            value -= 2 * half;
+        }
+        if (value < -half)
+        {
+            value += 2 * half;
+        }
+    }
+    if constexpr (op == Op::Min)
+    {
+        value = std::min(x, y);
+    }
+    if constexpr (op == Op::Max)
+    {
+        value = std::max(x, y);
+    }
+    if constexpr (op == Op::Clamp)
+    {
+        if (y > z)
+        {
+            return Result::InvalidArgument;
+        }
+        value = std::max(y, std::min(x, z));
+    }
+    if constexpr (op == Op::Lerp)
+    {
+        value = x * (1.0f - t) + y * t;
+    }
+    if constexpr (op == Op::Mad)
+    {
+        value = x * y + z;
+    }
+    return Result::Ok;
+}
+
 // Domain errors and non-finite inputs/results report NonFinite. Round ties go away
 // from zero; angles wrap to [-pi, pi) or [-180, 180). Zero vectors normalize to zero.
 template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexcept -> Result
@@ -118,111 +227,9 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
     {
         for (auto lane = 0u; lane < width; ++lane)
         {
-            auto x = a[lane];
-            auto y = b[lane];
-            auto z = c[lane];
             auto value = 0.0f;
-            if constexpr (op == Op::Abs)
-            {
-                value = std::abs(x);
-            }
-            if constexpr (op == Op::Floor)
-            {
-                if (y == 0)
-                {
-                    return Result::DivideByZero;
-                }
-                value = std::floor(x / y) * y;
-            }
-            if constexpr (op == Op::Round)
-            {
-                value = std::round(x);
-            }
-            if constexpr (op == Op::Sign)
-            {
-                value = static_cast<float>((x > 0) - (x < 0));
-            }
-            if constexpr (op == Op::Sqrt)
-            {
-                value = det::sqrt(x);
-            }
-            if constexpr (op == Op::Pow)
-            {
-                value = det::pow(x, y);
-            }
-            if constexpr (op == Op::Log)
-            {
-                value = det::log(x);
-            }
-            if constexpr (op == Op::Log10)
-            {
-                value = det::log10(x);
-            }
-            if constexpr (op == Op::Sin)
-            {
-                value = det::sin(x);
-            }
-            if constexpr (op == Op::Cos)
-            {
-                value = det::cos(x);
-            }
-            if constexpr (op == Op::Tan)
-            {
-                value = det::tan(x);
-            }
-            if constexpr (op == Op::ATan)
-            {
-                value = det::atan(x);
-            }
-            if constexpr (op == Op::ATan2)
-            {
-                value = det::atan2(x, y);
-            }
-            if constexpr (op == Op::DegToRad)
-            {
-                value = x * (pi / 180);
-            }
-            if constexpr (op == Op::RadToDeg)
-            {
-                value = x * (180 / pi);
-            }
-            if constexpr (op == Op::NormalizeRad || op == Op::NormalizeDeg)
-            {
-                auto half = op == Op::NormalizeRad ? pi : 180.0f;
-                value = std::fmod(x, 2 * half);
-                if (value >= half)
-                {
-                    value -= 2 * half;
-                }
-                if (value < -half)
-                {
-                    value += 2 * half;
-                }
-            }
-            if constexpr (op == Op::Min)
-            {
-                value = std::min(x, y);
-            }
-            if constexpr (op == Op::Max)
-            {
-                value = std::max(x, y);
-            }
-            if constexpr (op == Op::Clamp)
-            {
-                if (y > z)
-                {
-                    return Result::InvalidArgument;
-                }
-                value = std::max(y, std::min(x, z));
-            }
-            if constexpr (op == Op::Lerp)
-            {
-                value = x * (1.0f - c[0]) + y * c[0];
-            }
-            if constexpr (op == Op::Mad)
-            {
-                value = x * y + z;
-            }
+            const auto status = laneValue<op>(a[lane], b[lane], c[lane], c[0], value);
+            if (status != Result::Ok) return status;
             call.outputs[lane] = value;
         }
     }
@@ -239,7 +246,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
 // The SoA entry of the batch path (#144 stage 4): the scalar evaluation per particle, inlined into the column loop,
 // so batch and interpreter results are bit-identical.
 template <Op op, unsigned width>
-auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
+auto evaluateParticles(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
     float* const* outputColumns) noexcept -> Result
 {
     float inputs[16]{};
@@ -258,6 +265,73 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
         for (auto lane = 0u; lane < call.outputSlots[0].words; ++lane) outputColumns[lane][particle] = outputs[lane];
     }
     return Result::Ok;
+}
+
+template <Op op> constexpr auto columnFastPath = op == Op::Compose || op == Op::Abs || op == Op::Floor || op == Op::Round
+    || op == Op::Sign || op == Op::Sqrt || op == Op::Pow || op == Op::Log || op == Op::Log10 || op == Op::Sin
+    || op == Op::Cos || op == Op::Tan || op == Op::ATan || op == Op::ATan2 || op == Op::DegToRad || op == Op::RadToDeg
+    || op == Op::NormalizeRad || op == Op::NormalizeDeg || op == Op::Min || op == Op::Max || op == Op::Clamp
+    || op == Op::Lerp || op == Op::Mad;
+
+// #151: the same per-element operations column by column, without copying each particle through an invocation.
+// Only the all-valid block runs here: any non-finite input or output, or a lane error, reruns the block per particle
+// (evaluateParticles), so the first error and its code stay those of the scalar order.
+template <Op op, unsigned width>
+auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
+    float* const* outputColumns) noexcept -> Result
+{
+    if constexpr (!columnFastPath<op>)
+    {
+        return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
+    }
+    else
+    {
+        constexpr auto kMaxCount = std::size_t{64};
+        if (count > kMaxCount || call.inputCount > 4) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
+        alignas(16) static constexpr float zeros[kMaxCount]{};
+        // words[input][lane]: the column of each input word, zeros past an input's width (the scalar path's zeros).
+        const float* words[4][4];
+        auto column = 0u;
+        for (auto input = 0u; input < 4; ++input)
+            for (auto lane = 0u; lane < 4; ++lane)
+                words[input][lane] = input < call.inputCount && lane < call.inputSlots[input].words ? inputColumns[column++] : zeros;
+        auto valid = true;
+        for (auto input = 0u; input < call.inputCount; ++input)
+            for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
+                for (auto particle = std::size_t{}; particle < count; ++particle)
+                    valid &= std::isfinite(words[input][lane][particle]);
+        if (!valid) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
+        const auto outputWords = call.outputSlots[0].words;
+        if constexpr (op == Op::Compose)
+        {
+            for (auto lane = 0u; lane < outputWords; ++lane)
+                std::copy_n(words[lane][0], count, outputColumns[lane]);
+        }
+        else
+        {
+            for (auto lane = 0u; lane < width; ++lane)
+            {
+                const auto* x = words[0][lane];
+                const auto* y = words[1][lane];
+                const auto* z = words[2][lane];
+                const auto* t = words[2][0];
+                auto* out = outputColumns[lane];
+                auto status = Result::Ok;
+                for (auto particle = std::size_t{}; particle < count; ++particle)
+                {
+                    auto value = 0.0f;
+                    const auto laneStatus = laneValue<op>(x[particle], y[particle], z[particle], t[particle], value);
+                    if (laneStatus != Result::Ok) status = laneStatus;
+                    out[particle] = value;
+                }
+                if (status != Result::Ok) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
+            }
+        }
+        for (auto lane = 0u; lane < outputWords; ++lane)
+            for (auto particle = std::size_t{}; particle < count; ++particle)
+                valid &= std::isfinite(outputColumns[lane][particle]);
+        return valid ? Result::Ok : evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
+    }
 }
 
 template <Op op, unsigned width>
