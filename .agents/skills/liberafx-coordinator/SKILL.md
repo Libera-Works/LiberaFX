@@ -5,34 +5,43 @@ description: Run LIBERA FX development as a coordinator — the main session rev
 
 # LIBERA FX coordinator workflow
 
-The main session does **not** implement. It keeps the queue moving:
+The main session does **not** implement issue work (exceptions in §1.3). It keeps the batch moving:
 
 | Main session (coordinator) | Fork agents (workers) |
 |---|---|
 | Picks the next issues, asks the user for product decisions | Read the issue and the skills, design, implement |
 | Writes one brief per agent and starts it | Run tests in their own engine copies |
 | Reviews reports, sends corrections | WIP-commit, report via SendMessage |
-| Rebases, checks, fast-forwards `main`, pushes | Never push, merge or edit issues |
+| Lands agent branches into the batch branch, runs the full suite once per batch, pushes | Quick tests only; never push, merge or edit issues |
 | Ticks boxes, closes issues, files follow-ups | Stop at a clean boundary when short on turns |
 | Keeps the user informed (Japanese, short) | |
 
-This replaces the "reserved areas" split of `liberafx-parallel-work` for this mode: agents may touch Core, the C ABI and engine glue, because each works on its own branch and the coordinator lands one branch at a time.
+This replaces the "reserved areas" split of `liberafx-parallel-work` for this mode: agents may touch Core, the C ABI and engine glue, because each works on its own branch and the coordinator integrates them one at a time.
 
-## 1. Picking work
+## 1. Batches (decided with the user, 2026-12-15)
 
-- Work the label **今やる** first, then **RC前**, without asking (`gh issue list --label <label>`). Do not start issues the user has parked (ask when unsure).
-- Run about **five agents at once**. More than that makes engine locks the bottleneck and rebases conflict more.
-- Group issues that touch the same files into one agent (for example #216 + #217, #219 + #210, #215 + #227) so they do not conflict with each other.
-- Before an agent starts, create its worktree from current `main`:
-  `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/wt<n> main`
+Work goes in **batches of about five issues**, not "a slot frees up, start the next one". A full engine run per branch, repeated after every rebase as `main` moved, made the day slow; a batch runs the full suite once.
 
+1. **Pick the batch.** Label **今やる** first, then **RC前** (`gh issue list --label <label>`); do not start issues the user has parked. About five issues, of similar size; issues that touch the same files go to one agent (for example #216 + #217, #215 + #227). Tell the user the batch.
+2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/wt<n> batch/<N>`.
+3. **Agents run quick tests only** (§2): `-Check -Base batch/<N>`, the .NET and native suites the selector picks, and the engine tests of what they changed, in their own copies. No full `-IncludeEngines` run per branch.
+4. **Integrate as each finishes**: rebase onto `batch/<N>` in the agent's worktree, `-Check -Base batch/<N>`, `git branch -f`/fast-forward `batch/<N>` to it (§4). Do not touch `main`, do not push.
+5. **Timebox** (about half a day): an issue that is not done by then commits its progress at a clean boundary and moves to the next batch; the rest of the batch does not wait for it.
+6. **When every issue of the batch is in**: rebase `batch/<N>` onto `main` (normally a no-op), run `Select-Tests -Base main -Run -IncludeEngines` **once** (a lighter-model sub-agent may run it). On a failure, the feature graph (test → feature → files) points at the issue; send it to that issue's agent (or a fresh fork), fix on the batch branch, rerun the failed suites, then the full run once more if engine code changed.
+7. **Land**: `git merge --ff-only batch/<N>` on `main`, plain push, tick and close every issue of the batch (Japanese comments), file follow-ups, remove worktrees and branches, delete `batch/<N>`. Report the batch to the user, then pick the next one.
+
+### 1.3 Exceptions the main session does itself
+
+- Small things from the conversation with the user that are quick: doc wording, issue triage, settings, skills, a one-line fix. Main edits on `main` directly (or on the batch branch when they touch batch files), runs the tests the selector picks, and pushes.
+- Something the user calls urgent (for example "今やる、いますぐ") may join the running batch as one extra issue instead of waiting.
+- Anything bigger goes into the next batch.
 ## 2. The agent brief
 
 Use `subagent_type: fork` so the agent inherits the conversation. The brief still states everything the agent must do, because the summary of a long session drops details. Template:
 
 ```
 You are the fork for issue #<n>: <one-line goal>. Read #<n> (and comments), <design docs / code pointers>.
-Worktree G:\libera_agent_test_work_space\wt<n> (branch feat/<n>-<short>, from main).
+Worktree G:\libera_agent_test_work_space\wt<n> (branch feat/<n>-<short>, from batch/<N>).
 Read .agents/skills <the matching skills> first.
 <design-first note when the issue is a new feature or a format/ABI change>
 Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .cpp needs an Unreal wrapper;
@@ -40,7 +49,9 @@ the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 Engine tests only in your OWN copies under G:\libera_agent_test_work_space\t<n>, with the engine locks
 (never stage into another agent's project); stage-unity adds URP; Unity batchmode needs Time.captureFramerate = 60.
-Before reporting: Tools/Select-Tests.ps1 -Check -Base main and Select-Tests -Base main -Run -IncludeEngines.
+Quick tests only (batch mode): Tools/Select-Tests.ps1 -Check -Base batch/<N>, the .NET/native suites it selects
+(Select-Tests -Base batch/<N> -Run -Engines None), and the engine tests of what you changed in your own copies.
+No full -IncludeEngines run: the coordinator runs it once for the whole batch.
 WIP-commit every ~30 turns (attribution line); no push, no merge, no issue edits.
 If short on turns, stop at a clean boundary with the plan committed. Report via SendMessage.
 ```
@@ -56,18 +67,18 @@ If short on turns, stop at a clean boundary with the plan committed. Report via 
 - **Permission laundering:** if an agent reports an action was denied, never do it for the agent. Surface it to the user, or ask the agent that owns the resource (for example its own engine copy) to redo its own step.
 - New ideas from the user mid-session become issues right away, with a label, then go to an agent or the queue.
 
-## 4. Landing an agent branch
+## 4. Integrating an agent branch into the batch
 
 Run every step joined with `&&`, never `;` — a rebase that stops on a conflict must stop the chain, or the cleanup deletes the branch mid-rebase.
 
 1. Read the report. Push back on gaps before landing: skipped engine runs after an ABI change, tests weakened to pass, a failing test left "pre-existing", missing docs.
 2. Rebase in the agent's worktree (or a landing worktree at the agent's commit):
-   `cd wt<n> && git status --short && git rebase main`
+   `cd wt<n> && git status --short && git rebase batch/<N>`
 3. Resolve conflicts (common ones below), `git add`, `GIT_EDITOR=true git rebase --continue`.
-4. Check ownership **in the rebased worktree**: `pwsh -NoProfile -Command "./Tools/Select-Tests.ps1 -Check -Base main"`. Run on `main` after the merge, it checks an empty diff and always says OK.
-5. If the rebase merged two changes to the C ABI, engine code or `verifications.json`, ask the agent to re-run `Select-Tests -Base main -Run -IncludeEngines` on the rebased branch before landing.
-6. Land: `git merge -q --ff-only <branch> && git push -q` (plain push, never force).
-7. Tick the boxes and close in Japanese:
+4. Check ownership **in the rebased worktree**: `pwsh -NoProfile -Command "./Tools/Select-Tests.ps1 -Check -Base batch/<N>"`. Run after the merge, it checks an empty diff and always says OK.
+5. If the rebase merged two changes to the C ABI, engine code or `verifications.json`, ask the agent to re-run its quick tests on the rebased branch; the full engine run waits for the batch (§1 step 6).
+6. Integrate: `git checkout batch/<N> && git merge -q --ff-only <branch>` (from a worktree or with `git branch -f batch/<N> <branch>` when it is a fast-forward). No push yet: `main` and the push happen once per batch (§1 step 7, plain push, never force).
+7. When the batch lands, tick the boxes and close in Japanese:
    `gh issue view <n> --json body -q .body | sed 's/- \[ \]/- [x]/' > <tmp> && gh issue edit <n> --body-file <tmp> && gh issue close <n> -c "<what landed, tests, leftovers → #issues>"`.
    Leave boxes unticked (and the issue open) for parts that are really not done.
 8. Clean up: `git worktree remove --force <wt> && git worktree prune && git branch -D <branch>`.
