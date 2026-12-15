@@ -187,11 +187,12 @@ struct CpuSpriteGpu::State final {
     GpuParticleSortResources sort;
     // Main thread: the textures the material reads.
     Ref<Texture2DRD> channelTexture, slotTexture;
-    // The newest measured box (written by the download callback).
+    // Auto bounds (cpu-particle-speed.md, "Bounds"): the downloads in flight, each with the CPU position box of the
+    // frame it drew, and how far the drawn sprites reached past it (written by the download callback).
     mutable std::mutex lock;
     std::array<bool, 2> pending{};
-    AABB bounds;
-    bool hasBounds = false;
+    std::array<liberafx::CpuSpriteGpuBox, 2> pendingPositions{};
+    liberafx::CpuSpriteGpuReachTracker reach;
 
     auto parts() const -> std::uint32_t { return std::max(1u, config.parts); }
     auto sorted() const -> bool { return config.sortMode > 0 && config.sortMode < 5; }
@@ -334,12 +335,14 @@ struct CpuSpriteGpu::State final {
 
     // Render thread: the frame's Render Graph, sort, instances and channels.
     void record(const RID& multiMesh, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self);
-    void measure(const RID& buffer, std::uint32_t instances, const std::shared_ptr<State>& self);
+    void measure(const RID& buffer, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions,
+        const std::shared_ptr<State>& self);
 };
 
 namespace cpu_sprite_gpu_detail {
 
-// The box of the downloaded instances (rows 0-2 of each Transform3D: axes and origin), in the instance's space.
+// How far the downloaded instances (rows 0-2 of each Transform3D: axes and origin, in the instance's space) reach past
+// the CPU position box of the frame they drew.
 class BoundsCallable final : public CallableCustom {
 public:
     BoundsCallable(const std::shared_ptr<CpuSpriteGpu::State>& state, std::uint32_t slot) : state_(state), slot_(slot) {}
@@ -359,32 +362,24 @@ public:
         error.error = GDEXTENSION_CALL_OK;
         const auto state = state_.lock();
         if (!state) return;
-        auto box = AABB{};
-        auto any = false;
+        auto positions = liberafx::CpuSpriteGpuBox{};
+        {
+            std::lock_guard<std::mutex> guard(state->lock);
+            positions = state->pendingPositions[slot_];
+        }
+        auto reach = -1.0;
         if (count >= 1 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY)
         {
             const auto bytes = PackedByteArray(*arguments[0]);
-            const auto* values = reinterpret_cast<const float*>(bytes.ptr());
-            const auto instances = static_cast<std::size_t>(bytes.size()) / kLbInstanceBytes;
-            for (auto index = std::size_t{}; index < instances; ++index)
-            {
-                const auto* data = values + index * 16;
-                // As the CPU path measures: the quad spans +-0.5 along its X and Y columns.
-                const auto width = std::hypot(double(data[0]), double(data[4]), double(data[8]));
-                const auto height = std::hypot(double(data[1]), double(data[5]), double(data[9]));
-                if (width == 0 && height == 0) continue; // dead or invalid instances are all zero
-                const auto radius = static_cast<real_t>(0.5 * std::hypot(width, height));
-                const auto padding = Vector3(radius, radius, radius);
-                const auto particle = AABB(Vector3(data[3], data[7], data[11]) - padding, padding * 2);
-                box = any ? box.merge(particle) : particle;
-                any = true;
-            }
+            // As the CPU path measures: the quad spans +-0.5 along its X and Y columns.
+            constexpr double centre[3]{0, 0, 0};
+            constexpr double extent[3]{0.5, 0.5, 0};
+            reach = liberafx::cpuSpriteGpuReach(reinterpret_cast<const float*>(bytes.ptr()),
+                static_cast<std::size_t>(bytes.size()) / kLbInstanceBytes, centre, extent, positions);
         }
         std::lock_guard<std::mutex> guard(state->lock);
         state->pending[slot_] = false;
-        if (!any) return;
-        state->bounds = box;
-        state->hasBounds = true;
+        state->reach.add(reach);
     }
 
 private:
@@ -394,7 +389,8 @@ private:
 
 } // namespace cpu_sprite_gpu_detail
 
-void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, const std::shared_ptr<State>& self)
+void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions,
+    const std::shared_ptr<State>& self)
 {
     auto slot = -1;
     {
@@ -403,6 +399,7 @@ void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, co
             if (!pending[index])
             {
                 pending[index] = true;
+                pendingPositions[index] = positions;
                 slot = static_cast<int>(index);
             }
     }
@@ -515,7 +512,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     device->compute_list_set_push_constant(list, push, 16);
     device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
     device->compute_list_end();
-    if (frame.measureBounds) measure(buffer, instances, self);
+    if (frame.positions.valid) measure(buffer, instances, frame.positions, self);
 }
 
 namespace {
@@ -592,11 +589,12 @@ auto CpuSpriteGpu::slotTexture() const -> Ref<Texture2DRD>
     return state_->slotTexture;
 }
 
-auto CpuSpriteGpu::measuredBounds(AABB& out) const -> bool
+auto CpuSpriteGpu::reachMargin(double estimate, double& out) const -> bool
 {
     std::lock_guard<std::mutex> guard(state_->lock);
-    if (!state_->hasBounds) return false;
-    out = state_->bounds;
+    state_->reach.estimate(estimate);
+    if (!state_->reach.known()) return false;
+    out = state_->reach.margin();
     return true;
 }
 

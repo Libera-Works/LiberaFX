@@ -24,8 +24,17 @@ public sealed class CpuSpriteFallbackException(string message) : Exception(messa
 /// </summary>
 public sealed record CpuSpriteGpuInput(string Source, int Index, int Offset, int Width);
 
-/// <summary>The Render-stage packet of a CPU sprite's Render Graph and the CPU values it reads.</summary>
-public sealed record CpuSpriteGpuProgram(GpuRenderProgram Program, IReadOnlyList<CpuSpriteGpuInput> Inputs, int CustomStride);
+/// <summary>
+/// The Render-stage packet of a CPU sprite's Render Graph and the CPU values it reads. PositionSource says how the
+/// Position output follows the particle, so the runtime measures Auto bounds from the CPU positions of the current
+/// frame (docs/design/cpu-particle-speed.md, "Bounds"): "particle" (Local Position), "drawnParticle" (Position, through
+/// the Draw Matrix); null when it is anything else, and BoundsFallback says why (the draw then has the scene-wide box
+/// unless its bounds are Fixed). SizeSource says the Size output is the particle size times the draw's Draw scale
+/// ("particle") or the constant SizeConstant ("constant"), so the runtime can bound the sprites' reach on the CPU before
+/// (or without) measuring it on the GPU.
+/// </summary>
+public sealed record CpuSpriteGpuProgram(GpuRenderProgram Program, IReadOnlyList<CpuSpriteGpuInput> Inputs, int CustomStride,
+    string? PositionSource = null, string? BoundsFallback = null, string? SizeSource = null, double[]? SizeConstant = null);
 
 public static partial class GpuRenderGraph
 {
@@ -57,11 +66,69 @@ public static partial class GpuRenderGraph
                 layout.Offsets[input.Key].FloatOffset, ParticleAbi.FloatComponentCount(input.Value.Type))).ToArray();
             var program = new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
                 lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
-            return (new CpuSpriteGpuProgram(program, inputs, layout.FloatStride), null);
+            var (positionSource, boundsFallback) = PositionSource(lowered, kernel);
+            var (sizeSource, sizeConstant) = SizeSource(lowered, kernel);
+            return (new CpuSpriteGpuProgram(program, inputs, layout.FloatStride, positionSource, boundsFallback,
+                sizeSource, sizeConstant), null);
         }
         catch (CpuSpriteFallbackException exception) { return (null, exception.Message); }
         catch (InvalidDataException exception) { return (null, exception.Message); }
         catch (GpuValidationException exception) { return (null, exception.Message); }
+    }
+
+    /// <summary>
+    /// How the Position output follows the particle: its write is the particle's Position attribute (Local Position)
+    /// or exactly the Draw Matrix rows times (Position, 1) (Position). Anything else (an offset, a computed point, no
+    /// connection) cannot be bounded from the CPU positions.
+    /// </summary>
+    private static (string? Source, string? Fallback) PositionSource(RenderGraphCompilation.LoweredGraph lowered, KernelGraph kernel)
+    {
+        const string reason = "Auto bounds: the Render Graph's Position is not the particle position, so the draw has the scene-wide box (set Fixed bounds to cull it).";
+        var slot = lowered.Outputs.FirstOrDefault(output => output.Id == "position");
+        var write = slot is null ? null : kernel.Writes.FirstOrDefault(item => item.Attribute == GpuRenderKernel.OutputPrefix + slot.Offset);
+        if (write is null) return (null, reason);
+        var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
+        bool IsPosition(string id) => nodes.TryGetValue(id, out var node) && node.Op == GpuOp.ReadAttribute && node.Attribute == "Position";
+        if (IsPosition(write.Value)) return ("particle", null);
+        // Draw(Position, 1): Compose(Dot(drawRow0, p), Dot(drawRow1, p), Dot(drawRow2, p)), p = Compose(Position.x, .y, .z, 1).
+        if (!nodes.TryGetValue(write.Value, out var compose) || compose.Op != GpuOp.Compose || compose.Inputs.Count != 3)
+            return (null, reason);
+        string? point = null;
+        for (var row = 0; row < 3; ++row)
+        {
+            if (!nodes.TryGetValue(compose.Inputs[row], out var dot) || dot.Op != GpuOp.Dot || dot.Inputs.Count != 2 ||
+                !nodes.TryGetValue(dot.Inputs[0], out var uniform) || uniform.Op != GpuOp.ReadUniform || uniform.Uniform != $"drawRow{row}" ||
+                (point is not null && dot.Inputs[1] != point))
+                return (null, reason);
+            point = dot.Inputs[1];
+        }
+        if (point is null || !nodes.TryGetValue(point, out var homogeneous) || homogeneous.Op != GpuOp.Compose || homogeneous.Inputs.Count != 4 ||
+            !nodes.TryGetValue(homogeneous.Inputs[3], out var one) || one.Op != GpuOp.Constant || one.Value is not [1.0])
+            return (null, reason);
+        for (var lane = 0; lane < 3; ++lane)
+            if (!nodes.TryGetValue(homogeneous.Inputs[lane], out var component) || component.Op != GpuOp.Component ||
+                component.ComponentIndex != lane || !IsPosition(component.Inputs[0]))
+                return (null, reason);
+        return ("drawnParticle", null);
+    }
+
+    /// <summary>
+    /// "particle" when the Size output is exactly the particle's Size times the Draw scale (Render Particle Size),
+    /// "constant" (with its value) when it is a constant; null otherwise.
+    /// </summary>
+    private static (string? Source, double[]? Constant) SizeSource(RenderGraphCompilation.LoweredGraph lowered, KernelGraph kernel)
+    {
+        var slot = lowered.Outputs.FirstOrDefault(output => output.Id == "size");
+        var write = slot is null ? null : kernel.Writes.FirstOrDefault(item => item.Attribute == GpuRenderKernel.OutputPrefix + slot.Offset);
+        var nodes = kernel.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
+        if (write is null || !nodes.TryGetValue(write.Value, out var value)) return (null, null);
+        if (value.Op == GpuOp.Constant && value.Value.Count == 2 && value.Value.All(double.IsFinite))
+            return ("constant", [.. value.Value]);
+        if (value.Op != GpuOp.Mul || value.Inputs.Count != 2 ||
+            !nodes.TryGetValue(value.Inputs[0], out var size) || !nodes.TryGetValue(value.Inputs[1], out var scale))
+            return (null, null);
+        return size.Op == GpuOp.ReadAttribute && size.Attribute == "Size" && scale.Op == GpuOp.ReadUniform && scale.Uniform == "sizeScale"
+            ? ("particle", null) : (null, null);
     }
 
     private static (RenderGraphCompilation.LoweredGraph Lowered, GpuRenderKernelBuilder Builder, KernelGraph Kernel) LowerCpuSprite(

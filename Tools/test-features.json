@@ -2920,9 +2920,11 @@
           "Libera.Runtime.Scene.SpriteAtlasSampling",
           "Libera.Runtime.Rendering.CpuSpriteNativePrimitive",
           "Libera.Runtime.Private.CpuSpriteAlphaCandidate",
-          "Libera.GPU.CpuSprites.Parity"
+          "Libera.GPU.CpuSprites.Parity",
+          "Libera.Runtime.EngineContent.SocketAttach",
+          "Libera.Runtime.VisibilitySkip"
         ],
-        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "cpu_sprite_gpu_parity_smoke"],
+        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "cpu_sprite_gpu_parity_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke"],
         "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
       },
       "smoke": {

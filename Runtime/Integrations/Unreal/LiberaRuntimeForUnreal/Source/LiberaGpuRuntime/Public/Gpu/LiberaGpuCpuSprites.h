@@ -7,11 +7,13 @@
 
 #include "CoreMinimal.h"
 #include "Gpu/LiberaGpuEffectAsset.h"
+#include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbDrawDescription.h"
 
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
 struct FLiberaGpuCpuSpriteResources;
+struct FLiberaGpuCpuSpriteBounds;
 
 // One frame of a CPU sprite draw, packed on the game thread and read on the render thread.
 struct FLiberaGpuCpuSpriteFrame
@@ -30,6 +32,12 @@ struct FLiberaGpuCpuSpriteFrame
     uint32 QualityTier = 0;
     // Procedural materials: write each instance's particle index as channel 20 (the primitive needs 24 custom floats).
     bool bParticleIndex = false;
+    // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in host space
+    // relative to HostOrigin; when valid, the written instances are downloaded (asynchronously, at most two in
+    // flight) to measure how far the sprites, each the mesh box MeshCentre +- MeshExtent, reach past it.
+    liberafx::CpuSpriteGpuBox Positions;
+    FVector MeshCentre = FVector::ZeroVector;
+    FVector MeshExtent = FVector(0.5, 0.5, 0);
 };
 
 class LIBERAGPURUNTIME_API FLiberaGpuCpuSprites
@@ -53,8 +61,13 @@ public:
     // particle index each draws (channel 20).
     bool ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, TArray<float>& instances, TArray<float>& channels,
         TArray<uint32>& slots);
+    // How far the drawn sprites reach past the CPU position box (liberafx::CpuSpriteGpuReachTracker::margin, host
+    // units): measured from the downloads, else estimate (liberafx::cpuSpriteGpuSizeReach; negative when there is
+    // none); false without either.
+    bool ReachMargin(double estimate, double& margin) const;
 
 private:
     TSharedPtr<const FLiberaGpuFlowStep, ESPMode::ThreadSafe> Step;
     TSharedPtr<FLiberaGpuCpuSpriteResources, ESPMode::ThreadSafe> Resources;
+    TSharedPtr<FLiberaGpuCpuSpriteBounds, ESPMode::ThreadSafe> Bounds;
 };

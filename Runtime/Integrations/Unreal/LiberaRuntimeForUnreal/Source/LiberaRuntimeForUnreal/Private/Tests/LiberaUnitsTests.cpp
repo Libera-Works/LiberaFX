@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "HAL/IConsoleManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -28,6 +29,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaUnitsTest, "Libera.Runtime.Units",
 
 bool FLiberaUnitsTest::RunTest(const FString&)
 {
+    // The drawn sprites' box is checked on the CPU path: this run renders no frame, so on the GPU sprite path (#151)
+    // the sprites, whose Size here follows the camera, would never be drawn or measured. The CPU-on-GPU parity test
+    // covers the same quads on the GPU.
+    auto* gpuSprites = IConsoleManager::Get().FindConsoleVariable(TEXT("Libera.CpuSprites.Gpu"));
+    const auto gpuSpritesBefore = gpuSprites ? gpuSprites->GetInt() : 1;
+    if (gpuSprites) gpuSprites->Set(0, ECVF_SetByCode);
+    ON_SCOPE_EXIT { if (gpuSprites) gpuSprites->Set(gpuSpritesBefore, ECVF_SetByCode); };
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaUnitsFixtures="), directory))
     {

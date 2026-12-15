@@ -451,6 +451,48 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         }
     }
     frame->HostOrigin = Owner.EffectOriginHost();
+    // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
+    // Render Graph's Position is drawn (context), then effect space to host (relative to HostOrigin). A Fixed box
+    // (the placement) needs none.
+    using FPositionSource = liberafx::draw::CpuSpriteGpuProgram::PositionSource;
+    auto reachEstimate = -1.0;
+    if (system.Placement.BoundsMode != ELiberaBoundsMode::Fixed && program.positionSource != FPositionSource::None)
+    {
+        double rows[12];
+        for (auto row = 0; row < 3; ++row)
+            for (auto column = 0; column < 4; ++column)
+            {
+                if (program.positionSource == FPositionSource::Particle)
+                {
+                    rows[row * 4 + column] = lanes[row * 4 + column];
+                    continue;
+                }
+                auto sum = 0.0;
+                for (auto k = 0; k < 4; ++k) sum += lanes[row * 4 + k] * context[k * 4 + column];
+                rows[row * 4 + column] = sum;
+            }
+        frame->Positions = liberafx::cpuSpriteGpuPositionBox(particles.GetData(), static_cast<std::size_t>(count), rows);
+        // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it (and in
+        // runs that render no frame, where the GPU never draws).
+        if (system.GpuSprites->Parts() == 1)
+        {
+            const auto axes = [](const double* m) {
+                auto most = 0.0;
+                for (auto column = 0; column < 3; ++column)
+                    most = FMath::Max(most, FMath::Sqrt(m[column] * m[column] + m[4 + column] * m[4 + column] +
+                        m[8 + column] * m[8 + column]));
+                return most;
+            };
+            reachEstimate = liberafx::cpuSpriteGpuSizeReach(program, particles.GetData(), static_cast<std::size_t>(count), system.DrawScale,
+                FMath::Max(axes(lanes), axes(rows)));
+        }
+        if (system.Mesh.IsValid())
+        {
+            const auto mesh = system.Mesh->GetBounds();
+            frame->MeshCentre = mesh.Origin;
+            frame->MeshExtent = mesh.BoxExtent;
+        }
+    }
     frame->Projection = FVector4f(static_cast<float>(projection[0]), static_cast<float>(projection[1]),
         static_cast<float>(projection[2]), static_cast<float>(projection[3]));
     frame->SizeScale = system.DrawScale;
@@ -478,7 +520,20 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     }
     batch.Primitive.Reset();
     auto& primitive = *batch.GpuSpritePrimitive;
-    primitive.RefreshBounds();
+    // Bounds (bounds.md): the position box grown by the sprites' measured reach; else (a Position that is not the
+    // particle position, or before the first download) the scene-wide box. The placement applies a Fixed box and
+    // the Auto padding.
+    auto margin = 0.0;
+    if (frame->Positions.valid && sprites.ReachMargin(reachEstimate, margin))
+    {
+        const auto low = FVector(frame->Positions.min[0], frame->Positions.min[1], frame->Positions.min[2]) - FVector(margin);
+        const auto high = FVector(frame->Positions.max[0], frame->Positions.max[1], frame->Positions.max[2]) + FVector(margin);
+        primitive.SetComputeBounds(FBoxSphereBounds(FBox(low, high).ShiftBy(frame->HostOrigin)));
+    }
+    else
+    {
+        primitive.SetComputeBounds(FLiberaNativeInstancedMeshPrimitive::SceneWideBounds());
+    }
     primitive.SetVisible(visible);
     primitive.LiveInstanceCount = sprites.InstanceCount(count);
     // False only while the new primitive has no scene proxy yet (its zero-scale instances draw nothing).

@@ -417,7 +417,11 @@ public static partial class CpuParticleCompilation
             stride = compiled.Program.Stride,
             outputs = compiled.Program.Outputs.Select(output => new { id = output.Id, offset = output.Offset, width = output.Width, space = output.Space }),
             customStride = compiled.CustomStride,
-            cpuInputs = compiled.Inputs.Select(input => new { source = input.Source, index = input.Index, offset = input.Offset, width = input.Width })
+            cpuInputs = compiled.Inputs.Select(input => new { source = input.Source, index = input.Index, offset = input.Offset, width = input.Width }),
+            positionSource = compiled.PositionSource,
+            boundsFallback = compiled.BoundsFallback,
+            sizeSource = compiled.SizeSource,
+            sizeConstant = compiled.SizeConstant
         }, null);
     }
 

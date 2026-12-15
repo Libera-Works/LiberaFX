@@ -99,4 +99,65 @@ auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program, const R
     return Result::Ok;
 }
 
+auto cpuSpriteGpuPositionBox(const RenderParticle* particles, std::size_t count, const double rows[12]) noexcept
+    -> CpuSpriteGpuBox
+{
+    auto box = CpuSpriteGpuBox{};
+    if (!particles || !rows) return box;
+    for (auto index = std::size_t{}; index < count; ++index) {
+        const auto* p = particles[index].position;
+        double point[3];
+        for (auto row = 0; row < 3; ++row)
+            point[row] = rows[row * 4] * p[0] + rows[row * 4 + 1] * p[1] + rows[row * 4 + 2] * p[2] + rows[row * 4 + 3];
+        if (!std::isfinite(point[0]) || !std::isfinite(point[1]) || !std::isfinite(point[2])) continue;
+        for (auto axis = 0; axis < 3; ++axis) {
+            box.min[axis] = box.valid ? std::min(box.min[axis], point[axis]) : point[axis];
+            box.max[axis] = box.valid ? std::max(box.max[axis], point[axis]) : point[axis];
+        }
+        box.valid = true;
+    }
+    return box;
+}
+
+auto cpuSpriteGpuReach(const float* instances, std::size_t count, const double meshCentre[3], const double meshExtent[3],
+    const CpuSpriteGpuBox& positions) noexcept -> double
+{
+    if (!instances || !meshCentre || !meshExtent || !positions.valid) return -1;
+    auto reach = -1.0;
+    for (auto index = std::size_t{}; index < count; ++index) {
+        const auto* m = instances + index * 16;
+        if (std::all_of(m, m + 12, [](float value) { return value == 0.0f; })) continue; // hidden
+        auto finite = true;
+        auto most = 0.0;
+        for (auto row = 0; row < 3; ++row) {
+            const auto* r = m + row * 4;
+            const auto centre = double(r[3]) + r[0] * meshCentre[0] + r[1] * meshCentre[1] + r[2] * meshCentre[2];
+            const auto half = std::abs(double(r[0])) * meshExtent[0] + std::abs(double(r[1])) * meshExtent[1] +
+                std::abs(double(r[2])) * meshExtent[2];
+            finite = finite && std::isfinite(centre) && std::isfinite(half);
+            most = std::max({most, positions.min[row] - (centre - half), (centre + half) - positions.max[row]});
+        }
+        if (finite) reach = std::max(reach, most);
+    }
+    return reach;
+}
+
+auto cpuSpriteGpuSizeReach(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles, std::size_t count,
+    double sizeScale, double lengthScale) noexcept -> double
+{
+    using SizeSource = draw::CpuSpriteGpuProgram::SizeSource;
+    if (!std::isfinite(lengthScale)) return -1;
+    if (program.sizeSource == SizeSource::Constant) {
+        const auto diagonal = std::hypot(program.sizeConstant[0], program.sizeConstant[1]);
+        return std::isfinite(diagonal) ? 0.5 * diagonal * std::abs(lengthScale) : -1;
+    }
+    if (program.sizeSource != SizeSource::Particle || !particles || !std::isfinite(sizeScale)) return -1;
+    auto largest = -1.0;
+    for (auto index = std::size_t{}; index < count; ++index) {
+        const auto diagonal = std::hypot(particles[index].size[0], particles[index].size[1]);
+        if (std::isfinite(diagonal)) largest = std::max(largest, diagonal);
+    }
+    return largest < 0 ? -1 : 0.5 * largest * std::abs(sizeScale) * std::abs(lengthScale);
+}
+
 } // namespace liberafx

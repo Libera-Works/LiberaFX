@@ -43,6 +43,7 @@ internal static class CpuSpriteGpuCurveTests
             }
         }
         Console.WriteLine($"CPU sprite F-Curve on the GPU path: worst relative error {worst:E2} (tolerance {Tolerance:E0}).");
+        PositionSources();
         SampleCoverage();
     }
 
@@ -51,6 +52,7 @@ internal static class CpuSpriteGpuCurveTests
     private static void SampleCoverage()
     {
         var lowered = 0;
+        var cpuBounds = 0;
         var reasons = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         IEnumerable<GraphNodeSnapshot> Sprites(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
             (Definition("CpuParticleSpriteDraw").Kind == node.Kind ? [node] : Array.Empty<GraphNodeSnapshot>())
@@ -60,15 +62,50 @@ internal static class CpuSpriteGpuCurveTests
             foreach (var sprite in Sprites(LiberaFx.Services.Samples.ParticleSamples.Create(name)))
             {
                 var (program, reason) = GpuRenderGraph.CompileCpuSprite(sprite);
-                if (program is not null) { ++lowered; continue; }
+                if (program is not null)
+                {
+                    ++lowered;
+                    if (program.PositionSource is not null) ++cpuBounds;
+                    continue;
+                }
                 if (!reasons.TryGetValue(reason ?? "", out var list)) reasons[reason ?? ""] = list = [];
                 list.Add(name);
             }
         }
         var total = lowered + reasons.Values.Sum(list => list.Count);
-        Console.WriteLine($"Samples: {lowered} of {total} CPU sprites run on the GPU sprite path.");
+        Console.WriteLine($"Samples: {lowered} of {total} CPU sprites run on the GPU sprite path; {cpuBounds} of them have Auto bounds from the CPU positions.");
         foreach (var (reason, samples) in reasons)
             Console.WriteLine($"  CPU path ({samples.Count}): {reason} [{string.Join(", ", samples)}]");
+    }
+
+    // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): the default sprite's Position (through the
+    // Draw Matrix) and Local Position are the particle position; an offset is not (scene-wide box, with the reason).
+    private static void PositionSources()
+    {
+        var drawn = GpuRenderGraph.CompileCpuSprite(PositionSprite("position", offset: false)).Program;
+        Require(drawn is { PositionSource: "drawnParticle", BoundsFallback: null, SizeSource: "particle" },
+            $"The default sprite's Position is the particle drawn by the Draw Matrix ({drawn?.PositionSource}).");
+        var local = GpuRenderGraph.CompileCpuSprite(PositionSprite("localPosition", offset: false)).Program;
+        Require(local is { PositionSource: "particle", BoundsFallback: null },
+            $"Local Position is the particle position ({local?.PositionSource}).");
+        var offset = GpuRenderGraph.CompileCpuSprite(PositionSprite("position", offset: true)).Program;
+        Require(offset is { PositionSource: null, BoundsFallback: not null },
+            $"An offset Position has no CPU bounds and says why ({offset?.PositionSource}).");
+    }
+
+    private static GraphNodeSnapshot PositionSprite(string port, bool offset)
+    {
+        var renderer = Definition("CpuParticleSpriteDraw");
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var add = Node("AddVector3");
+        var kept = graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "position");
+        GraphConnectionSnapshot[] wired = offset
+            ? [new(particle.Id, add.Id, "a", port), new(particle.Id, add.Id, "b", "velocity"), new(add.Id, output.Id, "position", null)]
+            : [new(particle.Id, output.Id, "position", port)];
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Sprite", 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with { Nodes = offset ? [.. graph.Nodes, add] : graph.Nodes, Connections = [.. kept, .. wired] });
     }
 
     private static FCurveKey Key(double time, double value, double inSlope, double outSlope, CurveInterpolation interpolation) =>

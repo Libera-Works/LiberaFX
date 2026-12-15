@@ -15,6 +15,55 @@ struct FLiberaGpuCpuSpriteResources
     TRefCountPtr<FRDGPooledBuffer> Timeline;
 };
 
+// Auto bounds (cpu-particle-speed.md, "Bounds"): the instance downloads in flight, each with the CPU position box of
+// the frame it drew, and how far the sprites reached past it. The render thread queues and reads the downloads; the
+// game thread reads the margin.
+struct FLiberaGpuCpuSpriteBounds
+{
+    static constexpr int32 kLbSlots = 2;
+    TUniquePtr<FRHIGPUBufferReadback> Readbacks[kLbSlots];
+    liberafx::CpuSpriteGpuBox Positions[kLbSlots];
+    uint32 Instances[kLbSlots]{};
+    bool bPending[kLbSlots]{};
+    FVector MeshCentre = FVector::ZeroVector;
+    FVector MeshExtent = FVector::ZeroVector;
+    mutable FCriticalSection Lock;
+    liberafx::CpuSpriteGpuReachTracker Reach;
+
+    // Render thread: reads the finished downloads, then queues one of instances (count instances) when a slot is free.
+    void Update(FRDGBuilder& graph, FRDGBufferRef instances, uint32 count, const FLiberaGpuCpuSpriteFrame& frame)
+    {
+        const double centre[3]{MeshCentre.X, MeshCentre.Y, MeshCentre.Z};
+        const double extent[3]{MeshExtent.X, MeshExtent.Y, MeshExtent.Z};
+        auto free = -1;
+        for (auto slot = 0; slot < kLbSlots; ++slot)
+        {
+            if (bPending[slot] && Readbacks[slot]->IsReady())
+            {
+                const auto bytes = Instances[slot] * 64u;
+                auto reach = -1.0;
+                if (const auto* data = static_cast<const float*>(Readbacks[slot]->Lock(bytes)))
+                {
+                    reach = liberafx::cpuSpriteGpuReach(data, Instances[slot], centre, extent, Positions[slot]);
+                    Readbacks[slot]->Unlock();
+                }
+                bPending[slot] = false;
+                FScopeLock guard(&Lock);
+                Reach.add(reach);
+            }
+            if (!bPending[slot] && free < 0) free = slot;
+        }
+        if (free < 0 || !frame.Positions.valid || count == 0) return; // every download in flight: skip, never wait
+        if (!Readbacks[free]) Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.CpuSpriteBoundsReadback"));
+        AddEnqueueCopyPass(graph, Readbacks[free].Get(), instances, count * 64u);
+        Positions[free] = frame.Positions;
+        Instances[free] = count;
+        bPending[free] = true;
+        MeshCentre = frame.MeshCentre;
+        MeshExtent = frame.MeshExtent;
+    }
+};
+
 FLiberaGpuCpuSprites::FLiberaGpuCpuSprites() = default;
 FLiberaGpuCpuSprites::~FLiberaGpuCpuSprites() = default;
 
@@ -22,6 +71,7 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
 {
     Step.Reset();
     Resources.Reset();
+    Bounds.Reset();
     if (!draw.gpuRenderGraph || !draw.gpuRenderGraph->program) return false;
     const auto& graph = *draw.gpuRenderGraph->program;
     auto step = MakeShared<FLiberaGpuFlowStep, ESPMode::ThreadSafe>();
@@ -53,6 +103,7 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
     }
     Step = step;
     Resources = MakeShared<FLiberaGpuCpuSpriteResources, ESPMode::ThreadSafe>();
+    Bounds = MakeShared<FLiberaGpuCpuSpriteBounds, ESPMode::ThreadSafe>();
     return true;
 }
 
@@ -118,10 +169,11 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
         return false;
     auto step = Step.ToSharedRef();
     auto resources = Resources.ToSharedRef();
+    auto bounds = Bounds.ToSharedRef();
     const auto parts = Parts();
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [step, resources, frame, parts, capacity](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
+        [step, resources, bounds, frame, parts, capacity](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
     {
         if (params.PersistentPrimitiveId == uint32(INDEX_NONE) || params.InstanceSceneDataOffset == uint32(INDEX_NONE))
             return;
@@ -130,6 +182,7 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
             TEXT("LiberaGpu.CpuSpriteInstances"));
         FRDGBufferRef slots = nullptr;
         const auto extra = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots);
+        bounds->Update(graph, instances, extra ? uint32(frame->Count * parts) : 0u, *frame);
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, capacity, frame->HostOrigin,
             frame->bParticleIndex ? slots : nullptr);
     }));
@@ -183,4 +236,14 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
     });
     FlushRenderingCommands();
     return ok;
+}
+
+bool FLiberaGpuCpuSprites::ReachMargin(double estimate, double& margin) const
+{
+    if (!Bounds) return false;
+    FScopeLock guard(&Bounds->Lock);
+    Bounds->Reach.estimate(estimate);
+    if (!Bounds->Reach.known()) return false;
+    margin = Bounds->Reach.margin();
+    return true;
 }

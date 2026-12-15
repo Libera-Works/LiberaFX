@@ -1222,8 +1222,8 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | UI | .NET | `--sprite-editor` |
 | Logic | .NET | `--particle-sprite` (smoke), `--sprite-composition` |
 | Native | ctest | `liberafx_particle_sprite_tests` (smoke) |
-| Engine | Unreal | `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.Runtime.Scene.SpriteAtlasSampling`, `Libera.Runtime.Rendering.CpuSpriteNativePrimitive`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate`, `Libera.GPU.CpuSprites.Parity` |
-| Engine | Godot | `sprite_smoke` (smoke), `sprite_flipbook_material_smoke`, `cpu_sprite_gpu_parity_smoke` |
+| Engine | Unreal | `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.Runtime.Scene.SpriteAtlasSampling`, `Libera.Runtime.Rendering.CpuSpriteNativePrimitive`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate`, `Libera.GPU.CpuSprites.Parity`, `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.VisibilitySkip` |
+| Engine | Godot | `sprite_smoke` (smoke), `sprite_flipbook_material_smoke`, `cpu_sprite_gpu_parity_smoke`, `engine_content_attach_smoke`, `bounds_smoke`, `visibility_skip_smoke` |
 | Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke) |
 
 #### Shared Libraries (Sprite Animation, Point Set) (`shared-libraries`)

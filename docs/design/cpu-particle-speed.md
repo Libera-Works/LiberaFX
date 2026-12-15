@@ -313,6 +313,32 @@ frames each):
 The particle values texture (procedural materials: copy and upload, `Libera_CpuSprite_MaterialValues`) still costs
 0.15 ms per frame on the game thread; its material read is part of `Read`. Not worth a step of its own now.
 
+#### Bounds
+
+The particles are simulated on the CPU, so the positions of the frame being drawn are known when it is uploaded; Auto
+bounds use them, not a box downloaded from the GPU (which lags a frame or two: an effect on a turning bone was culled
+around the wrong place, `engine_content_attach_smoke` and `Libera.Runtime.EngineContent.SocketAttach` found it).
+
+- The compiler marks how the Render Graph's Position output follows the particle (`positionSource` in `gpuRenderGraph`):
+  `particle` when it is the particle's Local Position, `drawnParticle` when it is exactly the Draw Matrix times the
+  particle position (the default sprite graph). Anything else (an offset, a computed point) carries `boundsFallback`
+  with the reason, and that draw has the scene-wide box unless its bounds are Fixed: culling and the #135 visibility
+  skip then only work with a Fixed box. 88 of the 91 shipped sample CPU sprites have CPU bounds.
+- Each frame Core (`cpuSpriteGpuPositionBox`) takes the box of the CPU positions through the engine's instance rows
+  (the Draw Matrix when drawn, then effect space to the instance: Godot's MultiMesh space, Unreal's host space around the
+  effect origin). No lag: an owner's moves and the particles' own motion apply in the frame they happen.
+- The sprites reach past their positions by their size, rotation and composition parts. That reach is measured from
+  an asynchronous download of the drawn instances (at most two in flight, never waited for) against the position box of
+  the frame they drew (`cpuSpriteGpuReach`); the margin is the larger of the last two, grown by 25 %
+  (`CpuSpriteGpuReachTracker`). Sizes change slowly, so a frame or two of lag there stays inside the margin.
+- Before the first download, the compiler's `sizeSource` stands in: when the Size output is exactly the particle size
+  times the Draw scale (Render Particle Size) or a constant (`sizeConstant`), and the sprite has one quad, the reach is
+  half the largest drawn diagonal times the largest axis scale into the instance's space (`cpuSpriteGpuSizeReach`). This
+  also covers runs that render no frame (Unreal automation), where the GPU never draws the sprites. Otherwise the
+  scene-wide box is used until a download arrives. `Libera.Runtime.Units` checks its camera-sized sprites on the CPU
+  path for that reason (the parity test covers the GPU quads).
+- A Fixed box works as before; the Auto padding is added on top (bounds.md).
+
 #### Godot
 
 `gpu_detail::CpuSpriteGpu` (`Gpu/LiberaFxGodotGpuCpuSprites.*`) owns one CPU sprite's RenderingDevice buffers (particles,
@@ -329,9 +355,7 @@ texture; when sorted, the material reads each instance's particle from the drawn
 
 - On the CPU path: sprites under a Render Texture target (slot or layer), a singular Draw Matrix, the Compatibility
   renderer and headless runs (no RenderingDevice), and `LIBERAFX_CPU_SPRITES_GPU=0`.
-- Bounds: a Fixed box as before; otherwise the written instances are downloaded (`buffer_get_data_async`, at most two in
-  flight) and measured as the CPU path measures them, so the box is a frame or two late. Until the first download
-  arrives the scene-wide box is used. The #135 visibility skip keeps working with that box.
+- Bounds: see "Bounds" below.
 - Settled on the way: without a timeline Godot's CPU path wrote the rect channels as 0; it now writes (0, 0, 1, 1) like
   Unreal, Unity and the kernel (materials draw both the same). The GPU procedural sprite shader named a variable
   `instance`, a Godot shading keyword, which failed to compile (render_target_smoke's distortion case logged it).

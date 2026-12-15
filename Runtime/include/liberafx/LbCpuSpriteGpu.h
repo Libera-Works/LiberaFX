@@ -32,4 +32,59 @@ LIBERA_RUNTIME_CORE_API auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuP
     const RenderParticle* particles, std::size_t count, const double* custom, std::size_t customSlots,
     std::uint32_t* particleWords, float* customWords, const float* randoms = nullptr) noexcept -> Result;
 
+// Auto bounds of a CPU sprite drawn on the GPU (docs/design/cpu-particle-speed.md, "Bounds"), when its program's
+// positionSource says the drawn Position is the particle position (through the Draw Matrix or not): the box of the
+// current frame's CPU positions, grown by how far the drawn sprites reach past them (their size, rotation and sprite
+// parts), which the engine measures from a download of the drawn instances a frame or two late.
+struct CpuSpriteGpuBox final {
+    double min[3]{};
+    double max[3]{};
+    bool valid = false;
+};
+
+// The box of the particles' positions through rows (3 x 4, row-major, column vectors: rows[r * 4 + 3] is the
+// translation): the engine's instance space. Non-finite positions are skipped; invalid without a finite one.
+LIBERA_RUNTIME_CORE_API auto cpuSpriteGpuPositionBox(const RenderParticle* particles, std::size_t count,
+    const double rows[12]) noexcept -> CpuSpriteGpuBox;
+
+// How far the drawn instances reach outside positions (the position box of the frame they were drawn from), the
+// largest distance along any axis: each instance is 16 floats, rows 0-2 of its matrix (axes X, Y, Z, then the origin,
+// in the space of positions) and its colour, and places the mesh box meshCentre +- meshExtent. All-zero (hidden)
+// instances are skipped. Negative when no instance is drawn or positions is invalid.
+LIBERA_RUNTIME_CORE_API auto cpuSpriteGpuReach(const float* instances, std::size_t count, const double meshCentre[3],
+    const double meshExtent[3], const CpuSpriteGpuBox& positions) noexcept -> double;
+
+// The reach of sprites with one quad each (no composition parts) whose Size output the CPU knows (program.sizeSource):
+// half the largest drawn diagonal (the particle size times |sizeScale|, or the constant) times lengthScale (the
+// largest axis scale from effect lengths to the instance's space; the engine passes a bound, so this never
+// under-reaches). Negative when the program's size is not known or no particle is finite.
+LIBERA_RUNTIME_CORE_API auto cpuSpriteGpuSizeReach(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles,
+    std::size_t count, double sizeScale, double lengthScale) noexcept -> double;
+
+// The reach added to the position box: the larger of the last two measured on the GPU, grown by 25 % (sizes change
+// slowly, so a frame or two of lag stays inside it). Before a measurement (or where the GPU never draws, as in tests
+// that render no frame) a CPU estimate (cpuSpriteGpuSizeReach), grown the same, stands in. Unknown without either;
+// the engine then uses the scene-wide box.
+class CpuSpriteGpuReachTracker final {
+public:
+    void estimate(double reach) noexcept { estimate_ = reach >= 0 ? reach : -1; }
+    void add(double reach) noexcept
+    {
+        if (!(reach >= 0)) return;
+        previous_ = latest_;
+        latest_ = reach;
+    }
+    [[nodiscard]] auto known() const noexcept -> bool { return latest_ >= 0 || estimate_ >= 0; }
+    [[nodiscard]] auto measured() const noexcept -> bool { return latest_ >= 0; }
+    [[nodiscard]] auto margin() const noexcept -> double
+    {
+        return 1.25 * (latest_ >= 0 ? (previous_ > latest_ ? previous_ : latest_) : estimate_);
+    }
+
+private:
+    double latest_ = -1;
+    double previous_ = -1;
+    double estimate_ = -1;
+};
+
 } // namespace liberafx

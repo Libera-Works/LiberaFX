@@ -341,6 +341,36 @@ auto cpuSpriteGpu(Reader& reader, const json::Value& item, const std::string& pa
         input.width = static_cast<std::uint32_t>(width);
         out.inputs.push_back(input);
     }
+    const auto& position = graph["positionSource"];
+    if (!position.isNull())
+    {
+        const auto source = position.isString() ? std::string(position.string()) : std::string();
+        if (source == "particle") out.positionSource = CpuSpriteGpuProgram::PositionSource::Particle;
+        else if (source == "drawnParticle") out.positionSource = CpuSpriteGpuProgram::PositionSource::DrawnParticle;
+        else return reader.fail(where + ".positionSource", "must be particle or drawnParticle");
+    }
+    const auto& boundsFallback = graph["boundsFallback"];
+    if (!boundsFallback.isNull())
+    {
+        if (!boundsFallback.isString()) return reader.fail(where + ".boundsFallback", "must be a string");
+        out.boundsFallback = std::string(boundsFallback.string());
+    }
+    const auto& size = graph["sizeSource"];
+    if (!size.isNull())
+    {
+        const auto source = size.isString() ? std::string(size.string()) : std::string();
+        if (source == "particle") out.sizeSource = CpuSpriteGpuProgram::SizeSource::Particle;
+        else if (source == "constant")
+        {
+            const auto& constant = graph["sizeConstant"];
+            if (!constant.isArray() || constant.size() != 2 || !constant.at(0).isNumber() || !constant.at(1).isNumber())
+                return reader.fail(where + ".sizeConstant", "must be two numbers");
+            out.sizeSource = CpuSpriteGpuProgram::SizeSource::Constant;
+            out.sizeConstant[0] = constant.at(0).number();
+            out.sizeConstant[1] = constant.at(1).number();
+        }
+        else return reader.fail(where + ".sizeSource", "must be particle or constant");
+    }
     out.program = std::move(program);
     draw.gpuRenderGraph = std::move(out);
     return true;

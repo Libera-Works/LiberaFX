@@ -347,9 +347,11 @@ the GPU in float, so positions and colours can differ in the last float digit.
 A sprite stays on the CPU path when its graph uses **Render Particle Tangent** (the
 compile reports why) or when it sits under a Render Texture target. Available in Unreal and
 Godot; Unity follows. In Godot the Compatibility renderer has no RenderingDevice, so sprites
-stay on the CPU path there. Without a Fixed bounds box, Godot measures the culling box from the
-quads the GPU wrote, read back a frame or two later; give fast effects a Fixed box or Auto
-padding. Setting the environment variable `LIBERAFX_CPU_SPRITES_GPU=0` keeps every CPU sprite
+stay on the CPU path there. Without a Fixed bounds box, the culling box is the box of the
+particles' positions in the frame being drawn, grown by how far the sprites reach past them
+(measured on the GPU a frame or two later, with room to spare). When the graph's Position is
+not the particle position (for example an offset added in the graph), the sprite has no culling
+box: it is never culled or skipped unless you give it Fixed bounds. Setting the environment variable `LIBERAFX_CPU_SPRITES_GPU=0` keeps every CPU sprite
 on the CPU path, for comparisons. Model, Decal, Metaball and Ribbon renderers of CPU particles
 are evaluated on the CPU.
 

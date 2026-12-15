@@ -72,8 +72,35 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
             frame->instanceRows[row * 4 + column] = static_cast<float>(effectToInstance.basis.rows[row][column]);
         frame->instanceRows[row * 4 + 3] = static_cast<float>(effectToInstance.origin[row]);
     }
+    // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
+    // Render Graph's Position is drawn (context), then effect world to the instance's space.
     const auto fixed = renderable.bounds.present && renderable.bounds.fixed;
-    frame->measureBounds = !fixed;
+    auto reachEstimate = -1.0;
+    using PositionSource = liberafx::draw::CpuSpriteGpuProgram::PositionSource;
+    if (!fixed && program.positionSource != PositionSource::None)
+    {
+        auto toInstance = effectToInstance;
+        if (program.positionSource == PositionSource::DrawnParticle)
+            toInstance = effectToInstance * godot::Transform3D(context[0], context[1], context[2], context[4], context[5], context[6],
+                context[8], context[9], context[10], context[3], context[7], context[11]);
+        double rows[12];
+        for (auto row = 0; row < 3; ++row)
+        {
+            for (auto column = 0; column < 3; ++column) rows[row * 4 + column] = toInstance.basis.rows[row][column];
+            rows[row * 4 + 3] = toInstance.origin[row];
+        }
+        frame->positions = liberafx::cpuSpriteGpuPositionBox(renderable.renderParticles.data(), sourceCount, rows);
+        // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it.
+        if (parts == 1)
+        {
+            const auto axes = [](const godot::Basis& basis) {
+                return std::max({basis.get_column(0).length(), basis.get_column(1).length(), basis.get_column(2).length()});
+            };
+            reachEstimate = liberafx::cpuSpriteGpuSizeReach(program, renderable.renderParticles.data(), sourceCount, draw.drawScale,
+                std::max(axes(effectToInstance.basis), axes(toInstance.basis)));
+        }
+    }
+    const auto positions = frame->positions;
     gpu.submit(renderable.multiMesh.get(), frame);
     renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", gpu.channelTexture());
     if (!draw.proceduralMaterial.empty())
@@ -85,12 +112,23 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     const auto instances = count * parts;
     renderable.activeCount = instances;
     renderable.mirrorCount = 0;
-    // Bounds (bounds.md): the package's Fixed box, else the written quads measured from a download (a frame or two
-    // late, as the CPU path's box grows by the Auto padding), else, before the first download, the scene-wide box.
+    // Bounds (bounds.md): the package's Fixed box; else this frame's CPU position box grown by how far the drawn
+    // sprites reach past it (measured from a download a frame or two late); else (a Position that is not the particle
+    // position, or before the first download) the scene-wide box.
     auto* server = godot::RenderingServer::get_singleton();
     auto measured = godot::AABB{};
     auto box = godot::AABB{};
-    if (fixed || gpu.measuredBounds(measured))
+    auto margin = 0.0;
+    const auto measuredValid = !fixed && positions.valid && gpu.reachMargin(reachEstimate, margin);
+    if (measuredValid)
+    {
+        const auto low = godot::Vector3(static_cast<godot::real_t>(positions.min[0] - margin),
+            static_cast<godot::real_t>(positions.min[1] - margin), static_cast<godot::real_t>(positions.min[2] - margin));
+        const auto high = godot::Vector3(static_cast<godot::real_t>(positions.max[0] + margin),
+            static_cast<godot::real_t>(positions.max[1] + margin), static_cast<godot::real_t>(positions.max[2] + margin));
+        measured = godot::AABB(low, high - low);
+    }
+    if (fixed || measuredValid)
     {
         if (!bounds::resolve(renderable.bounds, owner_, renderable.placed, measured, box)) return Result::NonFinite;
     }

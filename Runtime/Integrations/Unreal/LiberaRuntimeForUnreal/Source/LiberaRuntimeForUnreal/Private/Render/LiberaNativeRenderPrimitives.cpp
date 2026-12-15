@@ -616,7 +616,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
     extra.SetNumZeroed(capacity * extraStride);
     if (!CreateWithInstances(owner, mesh, materials, transforms, colors, FTransform::Identity, {}, extra, extraStride)) return false;
     // Without authored bounds (#133) they cover the world; a Fixed box replaces them.
-    const auto world = FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX * UE_SQRT_3);
+    const auto world = SceneWideBounds();
     WorldBounds = world;
     LiberaNativeRenderPrimitives::ApplyPlacement(Impl->SceneDesc, Placement, Impl->OwnerObject.Get(), world, world,
         Impl->SceneDesc.RenderMatrix);
@@ -633,6 +633,25 @@ void FLiberaNativeInstancedMeshPrimitive::RefreshBounds()
         bounds.BoxExtent.Equals(Impl->SceneDesc.Bounds.BoxExtent, 0.01)) return;
     Impl->SceneDesc.Bounds = bounds;
     Impl->SceneDesc.LocalBounds = bounds.TransformBy(Impl->SceneDesc.RenderMatrix.Inverse());
+    Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
+}
+
+FBoxSphereBounds FLiberaNativeInstancedMeshPrimitive::SceneWideBounds()
+{
+    return FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX * UE_SQRT_3);
+}
+
+void FLiberaNativeInstancedMeshPrimitive::SetComputeBounds(const FBoxSphereBounds& world)
+{
+    check(IsInGameThread());
+    if (!Impl || !Impl->bAdded || !Impl->Scene) return;
+    WorldBounds = world;
+    const auto previousOrigin = Impl->SceneDesc.Bounds.Origin;
+    const auto previousExtent = Impl->SceneDesc.Bounds.BoxExtent;
+    LiberaNativeRenderPrimitives::ApplyPlacement(Impl->SceneDesc, Placement, Impl->OwnerObject.Get(), world,
+        world.TransformBy(Impl->SceneDesc.RenderMatrix.Inverse()), Impl->SceneDesc.RenderMatrix);
+    if (Impl->SceneDesc.Bounds.Origin.Equals(previousOrigin, 0.01) && Impl->SceneDesc.Bounds.BoxExtent.Equals(previousExtent, 0.01))
+        return;
     Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
 }
 

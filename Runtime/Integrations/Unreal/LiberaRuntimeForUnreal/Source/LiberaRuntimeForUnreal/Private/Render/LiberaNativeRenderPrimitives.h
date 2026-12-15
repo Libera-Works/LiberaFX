@@ -68,6 +68,10 @@ public:
     // Re-resolves the scene bounds against the owner's current position (draws whose geometry the CPU does not
     // measure: GPU-written instances); updates the scene only when they changed.
     void RefreshBounds();
+    // GPU-written instances whose box the game thread knows (#151 CPU sprites on the GPU): the measured world box
+    // (WorldBounds), resolved by the placement (Fixed box, Auto padding); updates the scene only when it changed.
+    void SetComputeBounds(const FBoxSphereBounds& world);
+    static FBoxSphereBounds SceneWideBounds();
     bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
     void SetVisible(bool visible);
     void Remove();

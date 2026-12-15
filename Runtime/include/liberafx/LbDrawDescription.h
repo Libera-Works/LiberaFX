@@ -163,9 +163,22 @@ struct CpuSpriteGpuInput final {
 };
 
 struct CpuSpriteGpuProgram final {
+    // How the Render Graph's Position output follows the particle (the compiler's positionSource): Particle = the
+    // particle position (Local Position), DrawnParticle = the Draw Matrix times it (Position). With either, Auto bounds
+    // are the CPU positions of the current frame plus the drawn sprites' reach (liberafx/LbCpuSpriteGpu.h); None =
+    // the scene-wide box unless the bounds are Fixed (boundsFallback says why).
+    enum class PositionSource : std::uint8_t { None, Particle, DrawnParticle };
     std::shared_ptr<const gpu_payload::RenderProgram> program; // the packet, output stride and sprite slots
     std::uint32_t customStride = 0;                            // CustomData words per particle
     std::vector<CpuSpriteGpuInput> inputs;
+    PositionSource positionSource = PositionSource::None;
+    std::string boundsFallback;
+    // The Size output (the compiler's sizeSource): the particle size times the Draw scale (Particle) or sizeConstant
+    // (Constant); with either the sprites' reach is bounded on the CPU (cpuSpriteGpuSizeReach) before the GPU
+    // measures it.
+    enum class SizeSource : std::uint8_t { None, Particle, Constant };
+    SizeSource sizeSource = SizeSource::None;
+    double sizeConstant[2]{};
 };
 
 struct Draw final {

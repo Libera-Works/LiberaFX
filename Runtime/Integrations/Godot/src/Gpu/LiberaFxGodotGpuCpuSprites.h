@@ -6,6 +6,7 @@
 // thread only packs frames and reads the newest bounds.
 #pragma once
 
+#include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbRuntimeResult.h"
 
@@ -51,8 +52,9 @@ struct CpuSpriteGpuFrame final {
     std::uint32_t qualityTier = 0; // tier + 1, 0 when the game has not provided one
     // Effect world to the MultiMesh instance's space, affine rows.
     std::array<float, 12> instanceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
-    // Download the written instances to measure their box (the renderer has no Fixed box).
-    bool measureBounds = false;
+    // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in the instance's
+    // space; when valid, the written instances are downloaded to measure how far the sprites reach past it.
+    liberafx::CpuSpriteGpuBox positions;
 };
 
 class CpuSpriteGpu final {
@@ -72,8 +74,10 @@ public:
     // The channel texture (libera_sprite_data) and the drawn-slot texture (libera_slots) the material reads.
     auto channelTexture() const -> godot::Ref<godot::Texture2DRD>;
     auto slotTexture() const -> godot::Ref<godot::Texture2DRD>;
-    // The newest measured box of the written instances in the instance's space; false until one arrived.
-    auto measuredBounds(godot::AABB& out) const -> bool;
+    // How far the drawn sprites reach past the CPU position box (CpuSpriteGpuReachTracker::margin, instance space):
+    // measured from the downloads, else estimate (cpuSpriteGpuSizeReach; negative when there is none); false without
+    // either.
+    auto reachMargin(double estimate, double& out) const -> bool;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // Waits for the queued frames and reads count x parts instances (16 floats) and their channels (16 floats).
     auto readInstances(const godot::RID& multiMesh, std::uint32_t count, std::vector<float>& instances,

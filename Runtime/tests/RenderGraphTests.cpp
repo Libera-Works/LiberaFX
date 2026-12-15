@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -333,6 +334,8 @@ void verifyCpuSpriteGpuProgram(const std::filesystem::path& folder)
                 "The CPU sprite's GPU packet has the sprite output row.");
             for (auto slot = 0u; slot < 5; ++slot)
                 require(program.slots[slot] == item.renderSlots[slot], "GPU and CPU sprite slots match.");
+            require(item.gpuRenderGraph->positionSource != draw::CpuSpriteGpuProgram::PositionSource::None ||
+                    !item.gpuRenderGraph->boundsFallback.empty(), "A CPU sprite without CPU bounds says why.");
         }
     }
     require(sprites > 0, "CpuSpriteRenderGraph has a CPU sprite.");
@@ -378,6 +381,55 @@ void verifyCpuSpriteGpuPacking()
     program.inputs.push_back({Source::Custom, 2, 4, 1});
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) ==
         Result::InvalidArgument, "A custom slot past the evaluator's is rejected.");
+}
+
+// #151 fix 2b bounds: the CPU positions through the instance rows, and how far the drawn instances reach past them.
+void verifyCpuSpriteGpuBounds()
+{
+    auto particles = std::vector<RenderParticle>(3);
+    particles[0].position[0] = 1;
+    particles[1].position[1] = 2;
+    particles[2].position[0] = std::numeric_limits<double>::quiet_NaN(); // skipped
+    // Rows: scale 2, then x += 10.
+    const double rows[12]{2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0};
+    const auto box = cpuSpriteGpuPositionBox(particles.data(), particles.size(), rows);
+    require(box.valid && box.min[0] == 10 && box.max[0] == 12 && box.min[1] == 0 && box.max[1] == 4 && box.min[2] == 0 &&
+        box.max[2] == 0, "The CPU position box goes through the instance rows and skips non-finite positions.");
+    require(!cpuSpriteGpuPositionBox(particles.data(), 0, rows).valid, "No particles: no position box.");
+    // Two instances on the box corners: a unit quad (+-0.5 in X and Y) scaled 3 along X, and a hidden one.
+    float instances[32]{};
+    const float placed[16]{3, 0, 0, 12, 0, 1, 0, 4, 0, 0, 1, 0, 1, 1, 1, 1};
+    std::copy(placed, placed + 16, instances);
+    const double centre[3]{0, 0, 0};
+    const double extent[3]{0.5, 0.5, 0};
+    const auto reach = cpuSpriteGpuReach(instances, 2, centre, extent, box);
+    require(std::abs(reach - 1.5) < 1e-9, "The reach is how far the drawn quad passes the position box (1.5 along X).");
+    require(cpuSpriteGpuReach(instances + 16, 1, centre, extent, box) < 0, "Hidden instances reach nothing.");
+    auto tracker = CpuSpriteGpuReachTracker{};
+    require(!tracker.known(), "No reach is known before a download.");
+    tracker.add(2);
+    tracker.add(1);
+    require(tracker.known() && tracker.margin() == 2.5, "The margin is the larger of the last two reaches, grown by 25 %.");
+    tracker.add(1);
+    tracker.add(-1); // nothing drawn: kept
+    require(tracker.margin() == 1.25, "Older reaches drop out; an empty download keeps the margin.");
+    auto estimated = CpuSpriteGpuReachTracker{};
+    estimated.estimate(2);
+    require(estimated.known() && !estimated.measured() && estimated.margin() == 2.5, "A CPU estimate stands in before a download.");
+    estimated.add(1);
+    require(estimated.margin() == 1.25, "A measured reach replaces the estimate.");
+    particles[0].size[0] = 3;
+    particles[0].size[1] = 4;
+    auto program = draw::CpuSpriteGpuProgram{};
+    require(cpuSpriteGpuSizeReach(program, particles.data(), 2, 1, 1) < 0, "An unknown Size has no CPU reach.");
+    program.sizeSource = draw::CpuSpriteGpuProgram::SizeSource::Particle;
+    require(std::abs(cpuSpriteGpuSizeReach(program, particles.data(), 2, -2, 100) - 0.5 * 5 * 2 * 100) < 1e-9,
+        "The CPU size reach is half the largest diagonal times |Draw scale| times the length scale.");
+    program.sizeSource = draw::CpuSpriteGpuProgram::SizeSource::Constant;
+    program.sizeConstant[0] = 6;
+    program.sizeConstant[1] = 8;
+    require(std::abs(cpuSpriteGpuSizeReach(program, particles.data(), 2, -2, 100) - 0.5 * 10 * 100) < 1e-9,
+        "A constant Size's reach ignores the Draw scale and the particles.");
 }
 
 // #109: size = Scalability(0.5, 1, 2, 4, 8). Without a snapshot (or when the tier is not Known) the graph reads High.
@@ -586,6 +638,7 @@ auto main(int argc, char** argv) -> int
         verifyCpuRenderAttributes(folder);
         verifyCpuSpriteGpuProgram(folder);
         verifyCpuSpriteGpuPacking();
+        verifyCpuSpriteGpuBounds();
         verifyRibbonNormal(folder);
         verifyRibbonFacing(folder);
         verifyScalability(folder);
