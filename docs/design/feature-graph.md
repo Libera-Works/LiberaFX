@@ -1292,7 +1292,7 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 - Depends on: `decal`, `cpu-particles`, `ribbon`
 - Used by: nothing
-- Files: `Services/Samples/ParticleSamples.VisualChecks.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualScene.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp`
+- Files: `Services/Samples/ParticleSamples.VisualChecks.cs`, `Services/Samples/ParticleSamples.SortVisualCheck.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaVisualScene.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

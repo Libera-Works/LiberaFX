@@ -3123,6 +3123,7 @@
       "summary": "#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view); #223 a ribbon brighter than white is not clamped (top-down rings).",
       "paths": [
         "Services/Samples/ParticleSamples.VisualChecks.cs",
+        "Services/Samples/ParticleSamples.SortVisualCheck.cs",
         "Tests/VisualCheckFixtures.cs",
         "docs/design/visual-checks.md",
         "Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd",
