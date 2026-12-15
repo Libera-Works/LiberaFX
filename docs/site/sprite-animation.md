@@ -48,6 +48,20 @@ The large area edits cells, the right side previews a frame, and the bottom cont
 
 If applying is unavailable, select the intended compatible node again and check the texture binding. A running frame preview alone does not establish an engine resource binding.
 
+<a id="share-an-animation"></a>
+## Share an animation between effects
+
+A flame flap or a hit ring is often used by many effects. Save it once as a **library animation** and let every effect use it: when you change the library animation, every effect that uses it changes too.
+
+The bar above **Load selected node settings** shows whether the selected renderer has a **Local animation** (only this renderer) or uses a library animation (**Library: name (revision n)**):
+
+* **Save as library** saves the renderer's animation as a new library animation (named after the text box, or the node) and makes the renderer use it.
+* **Use library animation** makes the renderer use the animation chosen in the list. The renderer keeps a copy of it.
+* **Make local** stops using the library animation; the renderer keeps its copy as a local animation.
+* **Apply to selected node** on a renderer that uses a library animation saves the change as the next revision of the library animation, and every open effect that uses it follows at once. A locked library animation cannot be changed.
+
+Library animations are files in the **Group library directory** (**Settings → Projects**), next to the Graph Group library, so everybody who uses the same directory shares them. An effect keeps working without the directory: it builds with its copy. When the directory is there, builds always use the newest revision. The package stores each animation once, however many renderers or Effect nodes use it.
+
 ## Layer several parts
 
 Use **Arrange parts** when a frame needs multiple cells, such as a core and a halo. Add parts, arrange their transforms and keys, then preview the composition before applying it. This is different from a simple grid flipbook, which selects one regularly spaced atlas cell at a time.

@@ -412,6 +412,15 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `channel:<particles|fields|fluids|game|points>:<tag>`. It covers the open effects'
   folders and the group library, unopened files included; `incomplete: true`
   means some file was unreadable, so an empty answer is not proof.
+- Library animations (#227): a Sprite renderer (CPU Particle, GPU Particle,
+  Direct Draw) holds a local animation or a link to a Sprite Animation library
+  asset (`<id>.lfxsprite` in the Group library directory) plus a copy. Builds
+  use the newest revision (the copy when the library is missing), so editing
+  the asset changes every effect that links it; packages store each timeline
+  once. `libera_library_assets` (`kind=sprite`): `list` (with referencers),
+  `save` (nodeId, name: save and link), `link` (nodeId, id), `unlink` (keep the
+  copy), `lock` / `unlock`. Use a library animation when several effects share
+  one (flame flap, hit ring); a one-off stays local.
 - Shared Point Sets (#201): External Points with `source` = `shared` reads the
   points every publisher gives under a registered shared name (asset-rooted,
   `SM_Chandelier_A/Candles`; a group lists several), relative to the effect,

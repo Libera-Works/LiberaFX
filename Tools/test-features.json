@@ -2752,6 +2752,41 @@
       }
     },
     {
+      "id": "shared-libraries",
+      "title": "Shared Libraries (Sprite Animation, Point Set)",
+      "group": "render",
+      "summary": "#215/#227: library assets many effects reference (one form with Graph Group libraries), resolved to the latest revision at compile, stored once in the package's content-addressed library block and expanded by Core; library dependency edges.",
+      "paths": [
+        "Services/Assets/LibraryAssetStore.cs",
+        "Services/Sprite/SpriteAnimationLibrary.cs",
+        "Services/Sprite/ParticleSpriteAuthoring.Library.cs",
+        "Services/Compilation/SpawnableGroupPackageBinary.Libraries.cs",
+        "Services/Mcp/LibraryMcpTools.cs",
+        "ViewModels/Panels/SpriteEditorViewModel.Library.cs",
+        "Runtime/Core/LbPackageLibraries.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPackageLibraries.cpp",
+        "Runtime/tests/PackageLibraryTests.cpp",
+        "Tests/SharedLibraryTests.cs",
+        "docs/design/shared-libraries.md"
+      ],
+      "dependsOn": ["sprite-material", "spawnable-package", "dependency-graph", "graph-groups"],
+      "ui": ["--sprite-editor"],
+      "tests": {
+        "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor"],
+        "ctest": ["liberafx_package_library_tests"],
+        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation"],
+        "godot": ["sprite_smoke"],
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--shared-libraries"],
+        "ctest": ["liberafx_package_library_tests"],
+        "unreal": ["Libera.Runtime.ParticleSpriteAnimation"],
+        "godot": ["sprite_smoke"],
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
+      }
+    },
+    {
       "id": "model-renderers",
       "title": "Model Renderers",
       "group": "render",

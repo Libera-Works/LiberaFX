@@ -88,6 +88,7 @@ flowchart LR
     render_graph["Render Graph"]
     particle_material["Particle Materials"]
     sprite_material["Sprites, Flipbooks and Sprite Material"]
+    shared_libraries["Shared Libraries (Sprite Animation, Point Set)"]
     model_renderers["Model Renderers"]
     ribbon["Ribbon Renderer"]
     direct_draw["Direct Draw"]
@@ -223,6 +224,10 @@ flowchart LR
   sprite_material --> particle_material
   sprite_material --> cpu_particles
   sprite_material --> gpu_particles
+  shared_libraries --> sprite_material
+  shared_libraries --> spawnable_package
+  shared_libraries --> dependency_graph
+  shared_libraries --> graph_groups
   model_renderers --> render_graph
   model_renderers --> cpu_particles
   model_renderers --> particle_material
@@ -466,7 +471,7 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) into the binary .lfxp package and reads it natively.
 
 - Depends on: `vfx-program`, `format-versions`
-- Used by: `bake`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `live-preview`, `past-assets`, `runtime-host`
+- Used by: `bake`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `live-preview`, `past-assets`, `runtime-host`, `shared-libraries`
 - Files: `Services/Compilation/SpawnableGroupPackage.cs`, `Services/Compilation/SpawnableGroupPackageBinary.cs`, `Models/Graph/SpawnableGroupSchema.cs`, `Models/Graph/SequenceSchema.cs`, `Runtime/Core/LbSpawnablePackage.cpp`, `Runtime/include/liberafx/LbSpawnablePackage.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Runtime/tests/SpawnablePackageTests.cpp`, `Runtime/tests/NestedSpawnableTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxHierarchyVerification.cs`, `Runtime/Integrations/Godot/Tests/nested_cpu_render_smoke.gd`, `Assets/Nodes/Spawn*.json`, `Assets/Nodes/Sequence.json`, `Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |
@@ -547,7 +552,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 #203: project-wide dependency graph (ID edges reference/read/publish, hard/soft/copy), checks (dangling read, category mismatch, similar name, loop info), impact, the package dependency table (Core + C ABI), Dependencies window and libera_dependencies.
 
 - Depends on: `spawnable-package`, `effect-node`, `world-field`
-- Used by: nothing
+- Used by: `shared-libraries`
 - Files: `Models/Dependencies/**`, `Services/Dependencies/**`, `Services/Compilation/PackageDependency.cs`, `Services/Compilation/SpawnableGroupPackageBinary.Dependencies.cs`, `Services/Mcp/DependencyMcpTools.cs`, `ViewModels/Main/MainViewModel.Dependencies.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Dependencies.cs`, `Views/Windows/DependenciesWindow.cs`, `Tests/DependencyGraphTests.cs`, `Runtime/tests/PackageDependencyTests.cpp`, `docs/design/dependency-graph.md`
 - Translations: `Dependencies.*`
 
@@ -600,7 +605,7 @@ Where each node is usable (node JSON places): menus, paste red frames, wire type
 Inline groups, group assets/library, exposed group parameters and the standard module library.
 
 - Depends on: `graph-model`, `vfx-program`, `graph-editor`
-- Used by: `effect-node`
+- Used by: `effect-node`, `shared-libraries`
 - Files: `Models/Graph/GroupBoundaryLowering.cs`, `Models/Graph/GroupBoundarySchema.cs`, `Models/Graph/GroupExposedItem.cs`, `Services/Assets/GroupAsset*.cs`, `Services/Assets/GroupCompilationResolver.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Inline.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupAssets.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.GroupParameters.cs`, `ViewModels/Graph/GroupUpdateCandidate.cs`, `Views/Graph/InlineGraphHost.cs`, `Views/Windows/GroupExposedEditorWindow*`, `Views/Windows/GroupUpdatesWindow*`, `Tests/InlineGroupTests.cs`, `Tests/InlineGroupInterfaceTests.cs`, `Tests/GroupExposedSchemaTests.cs`, `Tests/GroupExposedInterfaceTests.cs`, `Tests/GroupLibraryTests.cs`, `Tests/GroupCompilationTests.cs`, `Tests/GroupBoundaryTests.cs`, `Tests/CommonModuleTests.cs`, `Assets/Nodes/Group*.json`, `Assets/Nodes/GraphGroup.json`
 - Translations: `Inline.*`, `Modules.*`
 
@@ -1149,7 +1154,7 @@ Material bindings, per-particle material parameters and Render Graph colour pass
 CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/next/blend) animation via the sprite material.
 
 - Depends on: `render-graph`, `particle-material`, `cpu-particles`, `gpu-particles`
-- Used by: `direct-draw`
+- Used by: `direct-draw`, `shared-libraries`
 - Files: `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*`, `Runtime/Core/LbInteropParticleSprite.cpp`, `Runtime/include/liberafx/LbInteropParticleSprite.h`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeParticleSprite.cs`, `Runtime/SPRITE-COMPOSITION.txt`, `Services/Sprite/**`, `Runtime/Core/LbParticleSprite.cpp`, `Runtime/Core/LbInteropSprite.cpp`, `Runtime/include/liberafx/LbParticleSprite.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealParticleSprite.cpp`, `Runtime/Shared/Shaders/ParticleSprite/**`, `Runtime/Shared/Shaders/SpriteMaterial/**`, `Runtime/Shared/Shaders/GpuSpriteInstances/**`, `Views/Sprite/**`, `ViewModels/Panels/Sprite*.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaSpriteMaterials.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuSprites.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaSpriteCompositionRender.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaParticleSprite.ush`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSpriteMaterial.ush`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuSpriteInstances.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaCpuSpriteAlphaCandidate.*`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotSprites.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuSprites.cpp`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaParticleSprite.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaSpriteMaterial.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuSpriteInstances.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/ParticleSprite.gdshader.inc`, `Runtime/Integrations/Godot/shaders/**`, `Runtime/Integrations/Unity/Runtime/LiberaParticleSprite.hlsl`, `Runtime/Integrations/Unity/Runtime/LiberaSprite.hlsl`, `Runtime/Integrations/Unity/Runtime/LiberaSpriteMaterial.hlsl`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxSpriteMaterial.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxParticleSpriteAnimation.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Sprite.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaSprite*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuSpriteInstances.compute`, `Tests/ParticleSpriteAnimationTests.cs`, `Tests/SpriteCompositionTests.cs`, `Tests/SpriteEditorTests.cs`, `Runtime/tests/ParticleSpriteTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuParticleSpriteTests.inl`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaParticleSpriteTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuSpriteAlphaCandidateTests.cpp`, `Runtime/Integrations/Godot/Tests/sprite_smoke.gd`, `Runtime/Integrations/Godot/Tests/sprite_flipbook_material_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxParticleSpriteCameraVerification.cs`, `Assets/Nodes/CpuParticleSpriteDraw.json`, `Assets/Nodes/GpuParticleSpriteRenderer.json`
 - Translations: `Sprite.*`
 
@@ -1160,6 +1165,23 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | Native | ctest | `liberafx_particle_sprite_tests` (smoke) |
 | Engine | Unreal | `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.Runtime.Scene.SpriteAtlasSampling`, `Libera.Runtime.Rendering.CpuSpriteNativePrimitive`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate` |
 | Engine | Godot | `sprite_smoke` (smoke), `sprite_flipbook_material_smoke` |
+| Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke) |
+
+#### Shared Libraries (Sprite Animation, Point Set) (`shared-libraries`)
+
+#215/#227: library assets many effects reference (one form with Graph Group libraries), resolved to the latest revision at compile, stored once in the package's content-addressed library block and expanded by Core; library dependency edges.
+
+- Depends on: `sprite-material`, `spawnable-package`, `dependency-graph`, `graph-groups`
+- Used by: nothing
+- Files: `Services/Assets/LibraryAssetStore.cs`, `Services/Sprite/SpriteAnimationLibrary.cs`, `Services/Sprite/ParticleSpriteAuthoring.Library.cs`, `Services/Compilation/SpawnableGroupPackageBinary.Libraries.cs`, `Services/Mcp/LibraryMcpTools.cs`, `ViewModels/Panels/SpriteEditorViewModel.Library.cs`, `Runtime/Core/LbPackageLibraries.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPackageLibraries.cpp`, `Runtime/tests/PackageLibraryTests.cpp`, `Tests/SharedLibraryTests.cs`, `docs/design/shared-libraries.md`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| UI | .NET | `--sprite-editor` |
+| Logic | .NET | `--shared-libraries` (smoke), `--particle-sprite`, `--dependency-graph` |
+| Native | ctest | `liberafx_package_library_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.GPU.Render.ParticleSpriteAnimation` |
+| Engine | Godot | `sprite_smoke` (smoke) |
 | Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke) |
 
 #### Model Renderers (`model-renderers`)

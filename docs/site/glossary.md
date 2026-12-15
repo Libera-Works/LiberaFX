@@ -57,6 +57,7 @@ For a worked example, see [Graph authoring](authoring.md).
 | --- | --- |
 | Root / child graph | The root graph is the top-level diagram. A child graph is a diagram inside a group. |
 | Graph Group | A reusable collection of nodes with selected pins exposed to the outside. It does not create independent running objects. |
+| Library animation | A sprite animation saved in the Group library directory that many effects use. Changing it changes every effect that uses it; see [Share an animation](sprite-animation.md#share-an-animation). |
 | Spawnable Group / instance | A Spawnable Group creates a running copy called an instance, with its own local time and lifetime. Several instances can run at once; a burst can start while another burst is still playing. |
 | Group asset / revision / lock | A Group asset stores a reusable definition. A revision is a saved version of that definition. Locking protects the shared structure without locking the exposed values you set on individual instances. |
 
