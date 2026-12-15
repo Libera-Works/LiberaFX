@@ -117,9 +117,11 @@ The C# twin (`LiberaGpu.Core.GpuParticleBucketSort`) computes the same order; th
 
 ## Progress
 
-- [ ] Design (this note)
-- [ ] Core CPU methods + C ABI + tests
-- [ ] Package / compiler / editor / node JSON / docs
-- [ ] Shader module + C# twin + gpu-core test
-- [ ] Unreal, Godot, Unity GPU dispatch + fixture checks
-- [ ] Visual check and timings
+- [x] Design (this note)
+- [x] Core CPU methods + C ABI + tests (`liberafx_particle_sort_tests`, `liberafx_interop_draw_rules_tests`; timings
+  10k / 100k / 1M: Exact 0.55 / 6.9 / 93 ms, Cells 8 0.10 / 1.2 / 16 ms, Buckets 512 0.04 / 0.47 / 16 ms, Release)
+- [x] Package / compiler / editor / node JSON / docs (`--particle-sort`; cpu-particles.md#sort-method, limits-and-costs.md)
+- [x] Shader module + C# twin + gpu-core test (`GpuParticleBucketSort`, `VerifyParticleBucketSort`; shader-sdk DXC)
+- [x] Unreal, Godot, Unity CPU method + GPU dispatch + fixture cases `viewDepthCells`, `distanceBuckets` (engine runs:
+  see the #226 report)
+- [ ] Visual check per method in the engines (not run: the fixture order checks compare every slot of both cases)
