@@ -17,6 +17,9 @@ internal static class VisualCheckFixtures
         File.WriteAllBytes(Path.Combine(directory, "visual-check.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "visual-check.txt"),
             [$"turn {ParticleSamples.VisualCheckTurn.ToString(System.Globalization.CultureInfo.InvariantCulture)}"]);
+        // #226 the sort row's GPU Particles, "Gpu <id>" (Unity binds each GPU program by node id).
+        File.WriteAllLines(Path.Combine(directory, "visual-check.nodes.txt"),
+            graph.Nodes.Where(node => node.Kind.Value == "GpuParticle").Select(node => $"Gpu {node.Id:D}"));
         // The twin sprites live (one particle each) on the native runtime.
         var library = System.Runtime.InteropServices.NativeLibrary.Load(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<T>(System.Runtime.InteropServices.NativeLibrary.GetExport(library, name));

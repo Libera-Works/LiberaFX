@@ -71,7 +71,13 @@ namespace LiberaFx.Unity.Editor
                 var owner = new GameObject("Visual check");
                 owner.SetActive(false);
                 effect = owner.AddComponent<LiberaFxSpawnableComponent>();
-                Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok, "Configure: " + effect.LastError);
+                // #226 the sort row's GPU Particles: one program binding each (visual-check.nodes.txt, "Gpu <id>").
+                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .SetValue(bindings, File.ReadAllLines(Path.Combine(directory, "visual-check.nodes.txt"))
+                        .Select(line => line.Trim().Split(' ')).Where(parts => parts.Length == 2 && parts[0] == "Gpu")
+                        .Select(parts => new LiberaFxUnityGpuProgramBinding { nodeId = parts[1], spawnRate = 0, sizeScale = 1 }).ToArray());
+                Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 startFrame = Time.frameCount;
