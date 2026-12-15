@@ -316,8 +316,8 @@ CPU の Render Graph との違い:
 CPU は倍精度、GPU は単精度で評価するので、位置や色が単精度の最後の桁で違うことがあります。
 
 グラフが **Render Particle Tangent** を使うとき（コンパイルが理由を出します）と、
-Render Texture のターゲットの下にあるときは、CPU の経路のままです。Unreal と Godot で使えます。Unity は後に続きます。
-Godot の Compatibility レンダラーには RenderingDevice がないので、そこでは CPU の経路のままです。
+Render Texture のターゲットの下にあるときは、CPU の経路のままです。Unreal、Godot、Unity で使えます。
+Godot の Compatibility レンダラーには RenderingDevice がなく、Unity でコンピュートシェーダーを使えないデバイスでは処理を流せないので、そこでは CPU の経路のままです。
 Bounds が Fixed でないとき、カリング用の箱は描くフレームのパーティクル位置の箱を、スプライトがそこからはみ出す分だけ広げたものです
 （はみ出す量は 1〜2 フレーム後に GPU で測り、余裕を持たせます）。グラフの Position がパーティクルの位置でないとき
 （たとえばグラフで足したオフセット）は、カリング用の箱がありません。Fixed のバウンズを付けない限り、カリングもスキップもされません。

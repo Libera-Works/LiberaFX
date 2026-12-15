@@ -2885,6 +2885,10 @@
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites.*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuSpritesGpu.cpp",
         "Runtime/Integrations/Godot/Tests/cpu_sprite_gpu_parity_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaCpuSpriteGpuParityVerification.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuSpriteGpu.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuParticleRenderInstance.Gpu.cs",
+        "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeCpuSpriteGpu.cs",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaParticleSprite.*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaSpriteMaterial.*",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuSpriteInstances.*",
@@ -2927,7 +2931,7 @@
           "Libera.Runtime.VisibilitySkip"
         ],
         "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "cpu_sprite_gpu_parity_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
+        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--particle-sprite"],

@@ -21,19 +21,19 @@ struct LiberaSpriteGpuParticle
 };
 StructuredBuffer<LiberaSpriteGpuParticle> _LiberaParticles;
 uint _LiberaSpriteParts;
-#if defined(LIBERA_GPU_SPRITE)
-// #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots); else instance / parts.
-StructuredBuffer<uint> _LiberaSpriteSlots;
-uint _LiberaSpriteSorted;
-#endif
 #include "LiberaGpuParticleCustom.hlsl"
 // A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
 #include "LiberaGpuSelectedFrame.hlsl"
 #else
-// Five float4 per instance: custom 0-15 and (particle index, 0, 0, 0).
+// Five float4 per instance: custom 0-15 and (particle index, 0, 0, 0); a CPU sprite sorted on the GPU (#151 fix 2b)
+// has them per particle and reads its particle's by the slot it draws.
 StructuredBuffer<float4> _LiberaSpriteMaterial;
 #include "LiberaParticleCustom.hlsl"
 #endif
+// #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots); else instance / parts (a GPU
+// sprite) or the instance's own values (a CPU sprite).
+StructuredBuffer<uint> _LiberaSpriteSlots;
+uint _LiberaSpriteSorted;
 #include "LiberaPixelProgram.hlsl"
 #include "LiberaSceneView.hlsl"
 // #219 the built-in default material's soft particles and camera fade (soft-particles.md), metres; 0 = off.
@@ -97,7 +97,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
         o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
         o.particleIndex = float(slot);
 #else
-        uint m = instance * 5u;
+        uint m = (_LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance) * 5u;
         o.custom0 = _LiberaSpriteMaterial[m];
         o.custom1 = _LiberaSpriteMaterial[m + 1u];
         o.custom2 = _LiberaSpriteMaterial[m + 2u];

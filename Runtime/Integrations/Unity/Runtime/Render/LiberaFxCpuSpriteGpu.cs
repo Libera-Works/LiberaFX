@@ -1,0 +1,362 @@
+using System;
+using Unity.Collections.LowLevel.Unsafe;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LiberaFx.Unity
+{
+    // #151 fix 2b (docs/design/cpu-particle-speed.md): a CPU Sprite Renderer's GPU program, read from Core's draw
+    // description (liberafx/LbInteropCpuSpriteGpu.h). Null when the sprite stays on the CPU path.
+    internal sealed class LiberaFxCpuSpriteGpuProgram
+    {
+        internal uint[] packet;
+        internal int stride, registers, customStride;
+        internal readonly int[] slots = new int[6];
+        internal NativeCpuSpriteGpuInput[] inputs;
+        internal uint positionSource, sizeSource;
+        internal readonly double[] sizeConstant = new double[2];
+        internal string boundsFallback;
+
+        internal static unsafe LiberaFxCpuSpriteGpuProgram Read(NativeRenderDescription description, uint draw)
+        {
+            var info = new NativeDrawCpuSpriteGpu { structSize = (uint)sizeof(NativeDrawCpuSpriteGpu) };
+            NativeCpuSpriteGpu.Require(NativeCpuSpriteGpu.libera_render_description_draw_cpu_sprite_gpu(description.Handle, draw,
+                ref info), "libera_render_description_draw_cpu_sprite_gpu");
+            if (info.hasProgram == 0) return null;
+            var bytes = description.Values<byte>(draw, NativeCpuSpriteGpu.ListPacket);
+            if (bytes.Length == 0 || bytes.Length % 16 != 0) throw new InvalidOperationException("Invalid CPU sprite GPU packet.");
+            var words = new uint[bytes.Length / 4];
+            Buffer.BlockCopy(bytes, 0, words, 0, bytes.Length);
+            var program = new LiberaFxCpuSpriteGpuProgram
+            {
+                packet = words, stride = (int)info.stride, registers = (int)info.registers, customStride = (int)info.customStride,
+                inputs = description.Values<NativeCpuSpriteGpuInput>(draw, NativeCpuSpriteGpu.ListInputs),
+                positionSource = info.positionSource, sizeSource = info.sizeSource,
+                boundsFallback = description.DrawString(draw, NativeCpuSpriteGpu.DrawStringBoundsFallback)
+            };
+            for (var slot = 0; slot < 6; ++slot) program.slots[slot] = info.slots[slot];
+            program.sizeConstant[0] = info.sizeConstant[0];
+            program.sizeConstant[1] = info.sizeConstant[1];
+            return program;
+        }
+    }
+
+    // #151 fix 2b: a CPU sprite drawn through the GPU sprite chain. Each frame the live CPU particles are packed by Core
+    // into the GPU particle layout, uploaded with the CPU evaluator's view, projection and draw context, and the shared
+    // GPU interpreter (Resources/LiberaGpuRenderGraph.compute), the sort (LiberaGpuParticleSort.compute) and the
+    // sprite-instances kernel with its CPU flag (LiberaGpuSpriteInstances.compute: part-major, channel 19 the CPU random)
+    // write the same instance buffers the CPU path uploads. Auto bounds: this frame's CPU position box grown by how far
+    // the drawn instances reach past it (an async download, at most two in flight, never waited for).
+    internal sealed unsafe class LiberaFxCpuSpriteGpu : IDisposable
+    {
+        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
+            InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
+            OutputsId = Shader.PropertyToID("_Outputs"), CapacityId = Shader.PropertyToID("_Capacity"),
+            OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
+            SizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
+            QualityTierId = Shader.PropertyToID("_QualityTier"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
+            InstancesId = Shader.PropertyToID("_Instances"), CustomId = Shader.PropertyToID("_Custom"),
+            DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"), TimelineId = Shader.PropertyToID("_Timeline"),
+            OrderId = Shader.PropertyToID("_Order"), SlotsId = Shader.PropertyToID("_Slots"),
+            MoreSlotsId = Shader.PropertyToID("_MoreSlots"), SpriteInfoId = Shader.PropertyToID("_SpriteInfo");
+        // The built-in unit quad's box (LiberaFxCpuParticleRenderInstance.CreateQuad).
+        static readonly double[] QuadCentre = { 0, 0, 0 }, QuadExtent = { 0.5, 0.5, 0 };
+
+        // LIBERAFX_CPU_SPRITES_GPU=0 keeps every CPU sprite on the CPU path (measurements and comparisons); tests may
+        // switch it.
+        internal static bool Enabled = Environment.GetEnvironmentVariable("LIBERAFX_CPU_SPRITES_GPU") != "0";
+
+        readonly LiberaFxCpuSpriteGpuProgram program;
+        readonly int parts;
+        readonly bool frameBlend, animated;
+        readonly uint sortMode, sortMethod, sortResolution;
+        readonly bool sortBox;
+        readonly double[] sortCenter = new double[3], sortExtent = new double[3];
+        ComputeShader render, sprite, sort;
+        readonly int renderKernel, spriteKernel;
+        ComputeBuffer particles, custom, instructions, registers, outputs, timeline, order, plan, digits, counts;
+        int capacity, sortSize, digitCount, generation, pending;
+        uint[] particleWords = Array.Empty<uint>();
+        float[] customWords = Array.Empty<float>();
+        readonly Vector4[] renderRows = new Vector4[8], spriteRows = new Vector4[6], sortCamera = new Vector4[2];
+        readonly uint[] planWords = new uint[LiberaGpuParticleRuntime.SortPlanWords];
+        readonly double[] viewValues = new double[16];
+        double latest = -1, previous = -1;
+
+        internal ComputeBuffer Instances { get; private set; }
+        internal ComputeBuffer Channels { get; private set; }
+        internal ComputeBuffer DrawnSlots { get; private set; }
+        internal bool Sorted { get; private set; }
+        internal int Parts => parts;
+
+        internal LiberaFxCpuSpriteGpu(LiberaFxCpuSpriteGpuProgram program, ParticleSpriteAnimation animation, bool frameBlend,
+            uint sortMode, uint sortMethod, uint sortResolution, bool sortBox, double[] sortCenter, double[] sortExtent)
+        {
+            this.program = program ?? throw new ArgumentNullException(nameof(program));
+            this.frameBlend = frameBlend;
+            this.sortMode = sortMode > 0 && sortMode < 5 ? sortMode : 0;
+            this.sortMethod = sortMethod;
+            this.sortResolution = sortResolution;
+            this.sortBox = sortBox && sortCenter != null && sortExtent != null;
+            if (this.sortBox)
+            {
+                Array.Copy(sortCenter, this.sortCenter, 3);
+                Array.Copy(sortExtent, this.sortExtent, 3);
+            }
+            animation?.ValidateGpuPrecision();
+            animated = animation != null;
+            parts = Math.Max(1, animation?.partCount ?? 1);
+            try
+            {
+                render = Load("LiberaGpuRenderGraph", "Render");
+                sprite = Load("LiberaGpuSpriteInstances", "Instances");
+                if (this.sortMode != 0) sort = Load("LiberaGpuParticleSort", "Keys");
+                renderKernel = render.FindKernel("Render");
+                spriteKernel = sprite.FindKernel("Instances");
+                instructions = new ComputeBuffer(program.packet.Length / 4, 16);
+                instructions.SetData(program.packet);
+                var values = animation?.values;
+                var data = new Vector4[Math.Max(1, (values?.Length ?? 0) / 4)];
+                for (var i = 0; i + 3 < (values?.Length ?? 0); i += 4)
+                    data[i / 4] = new Vector4((float)values[i], (float)values[i + 1], (float)values[i + 2], (float)values[i + 3]);
+                timeline = new ComputeBuffer(data.Length, 16);
+                timeline.SetData(data);
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        static ComputeShader Load(string name, string kernel)
+        {
+            var source = Resources.Load<ComputeShader>(name);
+            if (source == null || !source.HasKernel(kernel))
+                throw new InvalidOperationException("The shader " + name + " is missing from Resources.");
+            return UnityEngine.Object.Instantiate(source);
+        }
+
+        // Grows every buffer (powers of two) to hold count particles.
+        void Reserve(int count)
+        {
+            if (count <= capacity) return;
+            var next = Mathf.NextPowerOfTwo(Math.Max(64, count));
+            if ((ulong)next * (ulong)Math.Max(1, program.registers) * 16 > 512UL * 1024 * 1024)
+                throw new NotSupportedException("GPU Render Graph register budget exceeded.");
+            ReleaseFrameBuffers();
+            ++generation;
+            capacity = next;
+            particles = new ComputeBuffer(capacity, 80);
+            custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
+            registers = new ComputeBuffer(Math.Max(1, capacity * program.registers), 16);
+            outputs = new ComputeBuffer(capacity * Math.Max(1, program.stride), 4);
+            Instances = new ComputeBuffer(capacity * parts * 4, 16);
+            Channels = new ComputeBuffer(capacity * parts * 4, 16);
+            DrawnSlots = new ComputeBuffer(capacity * parts, 4);
+            sortSize = sortMode != 0 ? LiberaGpuParticleRuntime.TableSize(capacity) : 0;
+            order = new ComputeBuffer(Math.Max(1, sortSize), 8);
+            order.SetData(new uint[Math.Max(1, sortSize) * 2]);
+            digitCount = 0;
+            if (sortSize > 0 && sortMethod != 0 && sortBox)
+            {
+                var count3 = sortMethod == 1 ? sortResolution * sortResolution * sortResolution : sortResolution;
+                if (count3 > 0 && count3 <= 512)
+                {
+                    digitCount = (int)count3;
+                    plan = new ComputeBuffer(LiberaGpuParticleRuntime.SortPlanWords, 4);
+                    digits = new ComputeBuffer(capacity, 4);
+                    counts = new ComputeBuffer((digitCount + 1) * (LiberaGpuParticleRuntime.SortBlocks(capacity) + 2), 4);
+                }
+            }
+            particleWords = new uint[capacity * NativeCpuSpriteGpu.ParticleWords];
+            customWords = new float[Math.Max(1, capacity * program.customStride)];
+        }
+
+        // Draws count particles: view is the Render View camera in effect world (columns Right, Up, Forward, Position) with
+        // its projection, drawMatrix and drawScale the draw context, effectToWorld the instances' placement in Unity world.
+        // randoms (may be null): a Procedural Material sprite's instance random per particle (material standard.w).
+        internal void Draw(NativeRenderParticle[] source, int count, double[] customValues, int customSlots, float[] randoms,
+            Matrix4x4 view, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, Matrix4x4 effectToWorld)
+        {
+            Reserve(count);
+            fixed (NativeCpuSpriteGpuInput* inputs = program.inputs)
+            fixed (NativeRenderParticle* values = source)
+            fixed (double* customs = customValues)
+            fixed (uint* words = particleWords)
+            fixed (float* customOut = customWords)
+            fixed (float* random = randoms)
+                NativeCpuSpriteGpu.Require(NativeCpuSpriteGpu.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
+                    (uint)program.customStride, values, (ulong)count, customSlots > 0 ? customs : null, (uint)customSlots, words,
+                    program.customStride > 0 ? customOut : null, randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
+            particles.SetData(particleWords, 0, 0, count * NativeCpuSpriteGpu.ParticleWords);
+            if (program.customStride > 0) custom.SetData(customWords, 0, 0, count * program.customStride);
+            // The Render Graph over the uploaded particles; Time reads 0 as on the CPU.
+            for (var row = 0; row < 4; ++row)
+            {
+                renderRows[row] = view.GetRow(row);
+                renderRows[4 + row] = drawMatrix.GetRow(row);
+            }
+            render.SetBuffer(renderKernel, ParticlesId, particles);
+            render.SetBuffer(renderKernel, CustomDataId, custom);
+            render.SetBuffer(renderKernel, InstructionsId, instructions);
+            render.SetBuffer(renderKernel, RegistersId, registers);
+            render.SetBuffer(renderKernel, OutputsId, outputs);
+            render.SetInt(CapacityId, count);
+            render.SetInt(OutputStrideId, program.stride);
+            render.SetFloat(TimeId, 0f);
+            render.SetFloat(SizeScaleId, drawScale);
+            render.SetVectorArray(RowsId, renderRows);
+            render.SetInt(QualityTierId, qualityTier);
+            render.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2],
+                (float)projection[3]));
+            render.Dispatch(renderKernel, (count + 63) / 64, 1, 1);
+            // #168 the Sort Mode over this frame's particles (#226 Cells / Buckets over the Fixed box).
+            Sorted = sortSize > 0 && count > 1;
+            if (Sorted)
+            {
+                sortCamera[0] = view.GetColumn(3);
+                sortCamera[1] = view.GetColumn(2);
+                sortCamera[0].w = sortCamera[1].w = 0;
+                LiberaGpuParticleRuntime.RecordSort(sort, particles, outputs, order, count, program.stride,
+                    Math.Max(program.slots[0], 0), sortMode, LiberaGpuParticleRuntime.TableSize(count), sortCamera,
+                    Plan(view) ? digitCount : 0, plan, digits, counts);
+            }
+            // The quad instances, part-major, in Unity world (the quad keeps the Render Graph axes: model rows identity).
+            for (var row = 0; row < 3; ++row)
+            {
+                spriteRows[row] = effectToWorld.GetRow(row);
+                spriteRows[3 + row] = Matrix4x4.identity.GetRow(row);
+            }
+            sprite.SetBuffer(spriteKernel, OutputsId, outputs);
+            sprite.SetBuffer(spriteKernel, InstancesId, Instances);
+            sprite.SetBuffer(spriteKernel, CustomId, Channels);
+            sprite.SetBuffer(spriteKernel, DrawnSlotsId, DrawnSlots);
+            sprite.SetBuffer(spriteKernel, ParticlesId, particles);
+            sprite.SetBuffer(spriteKernel, TimelineId, timeline);
+            sprite.SetBuffer(spriteKernel, OrderId, order);
+            sprite.SetInt(CapacityId, count);
+            sprite.SetInt(OutputStrideId, program.stride);
+            sprite.SetInts(SlotsId, program.slots[0], program.slots[1], program.slots[2], 0);
+            sprite.SetInts(MoreSlotsId, program.slots[3], program.slots[4], 1, 0);
+            sprite.SetInts(SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
+            sprite.SetVectorArray(RowsId, spriteRows);
+            sprite.Dispatch(spriteKernel, (count * parts + 63) / 64, 1, 1);
+        }
+
+        // #226 Core's plan for this frame over the Fixed box (effect space), uploaded to plan.
+        bool Plan(Matrix4x4 view)
+        {
+            if (digitCount == 0) return false;
+            for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column) viewValues[row * 4 + column] = view[row, column];
+            fixed (double* camera = viewValues)
+            fixed (double* centre = sortCenter)
+            fixed (double* extent = sortExtent)
+            fixed (uint* words = planWords)
+                if (Native.libera_gpu_particle_sort_plan(sortMode, sortMethod, sortResolution, camera, centre, extent, words) !=
+                        NativeResult.Ok || words[1] != (uint)digitCount)
+                    return false;
+            plan.SetData(planWords);
+            return true;
+        }
+
+        // The box of this frame's positions through rows (3 x 4 of toWorld): effect world, or the Draw Matrix's space
+        // when the Render Graph's Position is drawn.
+        internal NativeCpuSpriteGpuBox PositionBox(NativeRenderParticle[] source, int count, Matrix4x4 toWorld)
+        {
+            var rows = stackalloc double[12];
+            for (var row = 0; row < 3; ++row)
+                for (var column = 0; column < 4; ++column) rows[row * 4 + column] = toWorld[row, column];
+            NativeCpuSpriteGpuBox box;
+            fixed (NativeRenderParticle* values = source)
+                NativeCpuSpriteGpu.Require(NativeCpuSpriteGpu.libera_cpu_sprite_gpu_position_box(values, (ulong)count, rows, out box),
+                    "libera_cpu_sprite_gpu_position_box");
+            return box;
+        }
+
+        // One quad per particle sized by its Size: its reach, known on the CPU until the GPU measures it (negative: unknown).
+        internal double SizeReach(NativeRenderParticle[] source, int count, double sizeScale, double lengthScale)
+        {
+            if (parts != 1) return -1;
+            double reach;
+            fixed (NativeRenderParticle* values = source)
+            fixed (double* constant = program.sizeConstant)
+                NativeCpuSpriteGpu.Require(NativeCpuSpriteGpu.libera_cpu_sprite_gpu_size_reach(program.sizeSource, constant, values,
+                    (ulong)count, sizeScale, lengthScale, out reach), "libera_cpu_sprite_gpu_size_reach");
+            return reach;
+        }
+
+        // After Draw: downloads the drawn instances (unless two downloads are in flight) to measure their reach past box.
+        internal void Measure(int count, NativeCpuSpriteGpuBox box)
+        {
+            if (pending >= 2 || box.valid == 0 || count <= 0 || !SystemInfo.supportsAsyncGPUReadback) return;
+            var instances = count * parts;
+            var owner = generation;
+            ++pending;
+            AsyncGPUReadback.Request(Instances, instances * 64, 0, request =>
+            {
+                --pending;
+                if (disposed || request.hasError || owner != generation) return;
+                var data = request.GetData<float>();
+                double reach;
+                var positions = box;
+                fixed (double* centre = QuadCentre)
+                fixed (double* extent = QuadExtent)
+                    if (NativeCpuSpriteGpu.libera_cpu_sprite_gpu_reach((float*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(data),
+                            (ulong)instances, centre, extent, ref positions, out reach) != 0)
+                        return;
+                if (!(reach >= 0)) return;
+                previous = latest;
+                latest = reach;
+            });
+        }
+
+        // The margin around the position box: 1.25 x the larger of the last two measured reaches, else of estimate
+        // (negative: unknown, false).
+        internal bool ReachMargin(double estimate, out double margin)
+        {
+            var reach = latest >= 0 ? Math.Max(latest, previous) : estimate;
+            margin = 1.25 * reach;
+            return reach >= 0;
+        }
+
+        // Explicit diagnostics only: count * parts instances (rows and colour) and their channels 4-19.
+        internal void ReadInstances(int count, out Vector4[] rows, out Vector4[] channels)
+        {
+            rows = new Vector4[count * parts * 4];
+            channels = new Vector4[count * parts * 4];
+            if (count == 0) return;
+            Instances.GetData(rows, 0, 0, rows.Length);
+            Channels.GetData(channels, 0, 0, channels.Length);
+        }
+
+        bool disposed;
+
+        void ReleaseFrameBuffers()
+        {
+            foreach (var buffer in new[] { particles, custom, registers, outputs, Instances, Channels, DrawnSlots, order, plan, digits, counts })
+                buffer?.Release();
+            particles = custom = registers = outputs = order = plan = digits = counts = null;
+            Instances = Channels = DrawnSlots = null;
+            capacity = 0;
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            ReleaseFrameBuffers();
+            instructions?.Release();
+            timeline?.Release();
+            instructions = timeline = null;
+            foreach (var shader in new[] { render, sprite, sort })
+                if (shader != null)
+                {
+                    if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
+                    else UnityEngine.Object.DestroyImmediate(shader);
+                }
+            render = sprite = sort = null;
+        }
+    }
+}

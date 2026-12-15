@@ -20,6 +20,9 @@ static_assert(sizeof(LiberaRenderParticle) == sizeof(RenderParticle) &&
     offsetof(LiberaRenderParticle, id) == offsetof(RenderParticle, id) &&
     offsetof(LiberaRenderParticle, tangent) == offsetof(RenderParticle, tangent), "LiberaRenderParticle is RenderParticle");
 static_assert(LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS == kLbCpuSpriteGpuParticleWords, "particle words match Core");
+// The managed adapters mirror these layouts (Unity: LiberaFxNativeCpuSpriteGpu.cs, checked by ValidateLayout).
+static_assert(sizeof(LiberaDrawCpuSpriteGpu) == 80 && sizeof(LiberaCpuSpriteGpuInput) == 16 && sizeof(LiberaCpuSpriteGpuBox) == 56,
+    "C ABI layouts of liberafx/LbInteropCpuSpriteGpu.h");
 static_assert(LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM == static_cast<int>(Source::Custom) &&
     LIBERA_CPU_SPRITE_GPU_INPUT_ORIENTATION == static_cast<int>(Source::Orientation), "input sources follow Core's");
 static_assert(LIBERA_CPU_SPRITE_GPU_POSITION_DRAWN_PARTICLE == static_cast<int>(CpuSpriteProgram::PositionSource::DrawnParticle) &&

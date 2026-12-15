@@ -345,9 +345,9 @@ parts are drawn part by part. Only the precision changes: the CPU evaluates in d
 the GPU in float, so positions and colours can differ in the last float digit.
 
 A sprite stays on the CPU path when its graph uses **Render Particle Tangent** (the
-compile reports why) or when it sits under a Render Texture target. Available in Unreal and
-Godot; Unity follows. In Godot the Compatibility renderer has no RenderingDevice, so sprites
-stay on the CPU path there. Without a Fixed bounds box, the culling box is the box of the
+compile reports why) or when it sits under a Render Texture target. Available in Unreal,
+Godot and Unity. In Godot the Compatibility renderer has no RenderingDevice, and in Unity a
+device without compute shaders cannot run the chain, so sprites stay on the CPU path there. Without a Fixed bounds box, the culling box is the box of the
 particles' positions in the frame being drawn, grown by how far the sprites reach past them
 (measured on the GPU a frame or two later, with room to spare). When the graph's Position is
 not the particle position (for example an offset added in the graph), the sprite has no culling

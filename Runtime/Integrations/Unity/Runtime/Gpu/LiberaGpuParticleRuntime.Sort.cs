@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
             OrderId = Shader.PropertyToID("_Order"), DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"),
             MaterialSlotsId = Shader.PropertyToID("_LiberaSpriteSlots"), MaterialSortedId = Shader.PropertyToID("_LiberaSpriteSorted"),
             SortPlanId = Shader.PropertyToID("_Plan"), SortDigitsId = Shader.PropertyToID("_Digits"), SortCountsId = Shader.PropertyToID("_Counts");
-        const int SortPlanWords = 528;
+        internal const int SortPlanWords = 528;
         ComputeShader sortKernel;
         ComputeBuffer sortOrder;
         int sortSize;
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        static void RecordSort(ComputeShader kernel, ComputeBuffer particles, ComputeBuffer outputs, ComputeBuffer order,
+        internal static void RecordSort(ComputeShader kernel, ComputeBuffer particles, ComputeBuffer outputs, ComputeBuffer order,
             int capacity, int stride, int positionOffset, uint mode, int size, Vector4[] camera, int digits = 0,
             ComputeBuffer plan = null, ComputeBuffer digitBuffer = null, ComputeBuffer counts = null)
         {

@@ -373,6 +373,31 @@ wall time per frame above an empty scene after a 10 s warm-up, 600 frames, `LIBE
 | Effect, no 3D view | 3.39 / 3.61 | 1.56 / 1.62 |
 | Effect, with the view | 3.48 / 3.85 | 1.55 / 1.63 |
 
+#### Unity
+
+Unity reads the program through the C ABI (`liberafx/LbInteropCpuSpriteGpu.h`): `libera_render_description_draw_cpu_sprite_gpu`
+(stride, instructions, registers, slots, customStride, positionSource, sizeSource, sizeConstant), the
+`LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET` / `_INPUTS` lists and the `boundsFallback` string; Core packs the particles
+(`libera_cpu_sprite_gpu_pack`) and computes the bounds (`libera_cpu_sprite_gpu_position_box`, `_reach`, `_size_reach`).
+`LiberaFxCpuSpriteGpu` (`Render/LiberaFxCpuSpriteGpu.cs`) owns one CPU sprite's compute buffers and runs the shared
+kernels of the GPU particle runtime: `LiberaGpuRenderGraph.compute`, `LiberaGpuParticleSort.compute` (through
+`LiberaGpuParticleRuntime.RecordSort`, #226 Cells / Buckets over a Fixed box) and `LiberaGpuSpriteInstances.compute`
+with the CPU flag, into the same `_LiberaSpriteInstances` / `_LiberaSpriteCustom` buffers the CPU path uploads, so the
+renderer's submission draws them unchanged. `LiberaFxCpuParticleRenderInstance` reads the particles as before and calls
+it when the draw has a program (`LiberaFxCpuParticleRenderInstance.Gpu.cs`). The instances are in Unity world (the
+kernel's rows are effect world to Unity world), as on the CPU path. Procedural Material sprites keep the CPU path's
+material values; sorted, they are per particle and the sprite pass reads each instance's by the drawn slot
+(`_LiberaSpriteSlots`, `_LiberaSpriteSorted`, now declared for CPU sprites too; the CPU path binds a one-entry stand-in).
+Bounds as in "Bounds": the position box in Unity world, the reach from `AsyncGPUReadback` of the instances (at most
+two in flight).
+
+- On the CPU path: sprites under a Render Texture target, devices without compute shaders, a timeline the GPU cannot
+  hold exactly (`ValidateGpuPrecision`), and `LIBERAFX_CPU_SPRITES_GPU=0` (`LiberaFxCpuSpriteGpu.Enabled`).
+
+Parity (`LiberaCpuSpriteGpuParityVerification`): the same particles drawn once on each path, every quad (axes,
+position, normal by direction, colour) and channels 4-19 compared, for the fountain, the CPU composition, the Direct
+Draw sprite and CameraDustAhead; TIMING lines give the renderer update per frame on both paths.
+
 ### Rerun
 
 ```powershell

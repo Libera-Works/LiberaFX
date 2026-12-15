@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
     // and the system custom-data channels 4-19 in _LiberaSpriteCustom: current rect, next rect,
     // (blend, frame position, frame count, phase), (age, normalized age, lifetime, random). A procedural
     // material also reads _LiberaSpriteMaterial (custom 0-15 and the particle index, channel 20).
-    internal sealed class LiberaFxCpuParticleRenderInstance : IDisposable
+    internal sealed partial class LiberaFxCpuParticleRenderInstance : IDisposable
     {
         internal static readonly int MaterialValuesId = Shader.PropertyToID("_LiberaSpriteMaterial");
         private static readonly int OperationsId = Shader.PropertyToID("_Operations");
@@ -137,6 +137,7 @@ namespace LiberaFx.Unity
                     parent.gameObject.layer, statistics);
                 if (!string.IsNullOrEmpty(definition.sort.slot) && !definition.spriteMaterial.engineMaterial)
                     instance.slotDraw = new LiberaFxRenderTargetSprites(definition.sort, parent, instance.spriteMaterial.procedural, false);
+                instance.CreateGpuSprites();
                 return instance;
             }
             catch
@@ -192,7 +193,6 @@ namespace LiberaFx.Unity
                 if (slotDraw != null) slotDraw.active = false;
                 return;
             }
-            var material = spriteMaterial.material;
             spriteMaterial.Refresh();
             var procedural = spriteMaterial.procedural != null;
             var extraCount = Math.Max(0, (definition.materialCustomSlots?.Length ?? 0) - 16);
@@ -252,6 +252,12 @@ namespace LiberaFx.Unity
             // #128: the camera that draws the scope's Render View (Game: the billboard camera, else Camera.main).
             var cam = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView,
                 definition.billboardCamera ? definition.billboardCamera : Camera.main);
+            drawnOnGpu = false;
+            if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)
+            {
+                UpdateOnGpu(host, total, parts, procedural, extraCount, cam, effectToWorld, drawMatrix);
+                return;
+            }
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
             renderGraph.SetQuality(host.HostQuality);
@@ -330,28 +336,7 @@ namespace LiberaFx.Unity
             }
             instanceBuffer.SetData(instances, 0, 0, written4);
             customBuffer.SetData(custom, 0, 0, written4);
-            var block = propertyState.block;
-            block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, instanceBuffer);
-            block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, customBuffer);
-            block.SetBuffer(MaterialValuesId, materialBuffer);
-            if (!procedural)
-            {
-                // The default sprite's fragment declares the pixel program's _Operations; a Procedural
-                // Material sets its own on the material, which a block value would override.
-                operationsStandIn ??= new ComputeBuffer(1, 64);
-                block.SetBuffer(OperationsId, operationsStandIn);
-            }
-            if (procedural)
-            {
-                materialBuffer.SetData(materialData, 0, 0, instanceCount * 5);
-                material.SetInt("_ParticleExtraCount", extraCount);
-                if (extraCount > 0)
-                {
-                    extraTexture.SetPixelData(extraPixels, 0); extraTexture.Apply(false, false);
-                    material.SetTexture("_ParticleExtraValues", extraTexture);
-                    material.SetInt("_ParticleExtraWidth", extraTexture.width);
-                }
-            }
+            BindInstances(instanceBuffer, customBuffer, null, procedural, extraCount, instanceCount * 5);
             var bounds = new Bounds();
             bounds.SetMinMax(minimum - Vector3.one * extent, maximum + Vector3.one * extent);
             submission.layer = parent.gameObject.layer;
@@ -378,6 +363,39 @@ namespace LiberaFx.Unity
                 slotDraw.active = true;
             }
             statistics?.GeometryUpload(instanceCount * 4);
+        }
+
+        // Binds the instance buffers (rows, channels), the slot each instance draws (null: its own values) and the
+        // Procedural Material's values (materialCount float4 of materialData) and extra custom data.
+        private void BindInstances(ComputeBuffer rows, ComputeBuffer channels, ComputeBuffer drawnSlots, bool procedural,
+            int extraCount, int materialCount)
+        {
+            var material = spriteMaterial.material;
+            var block = propertyState.block;
+            block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, rows);
+            block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, channels);
+            block.SetBuffer(MaterialValuesId, materialBuffer);
+            // #151 fix 2b: sorted on the GPU, an instance reads its particle's values by the slot it draws; D3D12 skips a
+            // draw whose declared buffer is unbound, so the CPU path binds a stand-in.
+            slotsStandIn ??= new ComputeBuffer(1, 4);
+            block.SetBuffer(SpriteSlotsId, drawnSlots ?? slotsStandIn);
+            block.SetInt(SpriteSortedId, drawnSlots != null ? 1 : 0);
+            if (!procedural)
+            {
+                // The default sprite's fragment declares the pixel program's _Operations; a Procedural
+                // Material sets its own on the material, which a block value would override.
+                operationsStandIn ??= new ComputeBuffer(1, 64);
+                block.SetBuffer(OperationsId, operationsStandIn);
+                return;
+            }
+            materialBuffer.SetData(materialData, 0, 0, materialCount);
+            material.SetInt("_ParticleExtraCount", extraCount);
+            if (extraCount > 0)
+            {
+                extraTexture.SetPixelData(extraPixels, 0); extraTexture.Apply(false, false);
+                material.SetTexture("_ParticleExtraValues", extraTexture);
+                material.SetInt("_ParticleExtraWidth", extraTexture.width);
+            }
         }
 
         // Grows the instance buffers (powers of two) to hold count instances.
@@ -428,6 +446,11 @@ namespace LiberaFx.Unity
         // Explicit diagnostics only: the last uploaded instances (rows and colour) and their channels 4-19.
         internal void ReadInstancesForDiagnostics(out Vector4[] rows, out Vector4[] channels)
         {
+            if (drawnOnGpu)
+            {
+                gpuSprites.ReadInstances(InstanceCount / gpuSprites.Parts, out rows, out channels);
+                return;
+            }
             var count = InstanceCount * 4;
             rows = new Vector4[count];
             channels = new Vector4[count];
@@ -451,6 +474,10 @@ namespace LiberaFx.Unity
             submission = null;
             renderGraph?.Dispose();
             renderGraph = null;
+            gpuSprites?.Dispose();
+            gpuSprites = null;
+            slotsStandIn?.Release();
+            slotsStandIn = null;
             instanceBuffer?.Release();
             customBuffer?.Release();
             materialBuffer?.Release();
