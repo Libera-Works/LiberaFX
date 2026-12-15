@@ -1,0 +1,16 @@
+# Native test registration for the "procedural-resources" feature (Tools/test-features.json).
+# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+add_executable(liberafx_procedural_tests tests/ProceduralResourceTests.cpp)
+target_link_libraries(liberafx_procedural_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_procedural_tests COMMAND liberafx_procedural_tests)
+if(LIBERAFX_BUILD_INTEROP)
+    add_executable(liberafx_interop_adapters_tests tests/InteropAdaptersTests.cpp)
+    target_link_libraries(liberafx_interop_adapters_tests PRIVATE liberafx_native)
+    target_compile_features(liberafx_interop_adapters_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_interop_adapters_tests COMMAND liberafx_interop_adapters_tests
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json")
+        set_tests_properties(liberafx_interop_adapters_tests PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endif()

@@ -1,0 +1,10 @@
+# Native test registration for the "shared-libraries" feature (Tools/test-features.json).
+# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+add_executable(liberafx_package_library_tests tests/PackageLibraryTests.cpp)
+target_link_libraries(liberafx_package_library_tests PRIVATE liberafx_runtime)
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests
+        "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/particle-sprite/cpu-sequence.lfxp")
+else()
+    add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests)
+endif()

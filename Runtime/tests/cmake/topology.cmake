@@ -1,0 +1,14 @@
+# Native test registration for the "topology" feature (Tools/test-features.json).
+# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+add_executable(liberafx_topology_tests tests/TopologyTests.cpp)
+target_link_libraries(liberafx_topology_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_topology_tests COMMAND liberafx_topology_tests)
+add_executable(liberafx_topology_paths_tests tests/TopologyPathsTests.cpp)
+target_link_libraries(liberafx_topology_paths_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_topology_paths_tests COMMAND liberafx_topology_paths_tests)
+add_executable(liberafx_topology_sequential_tests tests/TopologySequentialTests.cpp)
+target_link_libraries(liberafx_topology_sequential_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_topology_sequential_tests COMMAND liberafx_topology_sequential_tests)
+add_executable(liberafx_cpu_topology_events_tests tests/CpuTopologyEventsTests.cpp)
+target_link_libraries(liberafx_cpu_topology_events_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_cpu_topology_events_tests COMMAND liberafx_cpu_topology_events_tests)

@@ -1,0 +1,47 @@
+# Native test registration for the "live-game" feature (Tools/test-features.json).
+# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+if(LIBERAFX_BUILD_INTEROP)
+    add_executable(liberafx_interop_asset_override_tests tests/InteropAssetOverrideTests.cpp)
+    target_link_libraries(liberafx_interop_asset_override_tests PRIVATE liberafx_native)
+    target_compile_features(liberafx_interop_asset_override_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+    add_test(NAME liberafx_interop_asset_override_tests COMMAND liberafx_interop_asset_override_tests)
+    # #139: the engine-less reference adapter, in C against the C ABI only (examples/MinimalAdapter).
+    enable_language(C)
+    add_executable(liberafx_minimal_adapter examples/MinimalAdapter/MinimalAdapter.c)
+    target_link_libraries(liberafx_minimal_adapter PRIVATE liberafx_native)
+    set_target_properties(liberafx_minimal_adapter PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+    add_test(NAME liberafx_minimal_adapter_usage COMMAND liberafx_minimal_adapter)
+    set_tests_properties(liberafx_minimal_adapter_usage PROPERTIES WILL_FAIL ON)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        foreach(package samples/CpuFountain samples/CameraSnowFollow adapter/GameIo hier/nested-cpu-retention
+                samples/GpuFluidVelocity procedural/Slash)
+            get_filename_component(name "${package}" NAME)
+            if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp")
+                add_test(NAME liberafx_minimal_adapter_${name} COMMAND "${CMAKE_COMMAND}"
+                    -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
+                    -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp
+                    -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/${name}.log
+                    -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-${name}.log
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
+            endif()
+        endforeach()
+        # #141: a host created after the transfer plays the transferred package; one created before keeps the asset's.
+        if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp" AND
+                EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp")
+            add_test(NAME liberafx_minimal_adapter_AssetOverride COMMAND "${CMAKE_COMMAND}"
+                -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
+                -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp
+                -DTRANSFERRED=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp
+                -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/AssetOverride.log
+                -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-AssetOverride.log
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
+        endif()
+    endif()
+endif()
+add_executable(liberafx_live_game_tests tests/LiveGameTests.cpp)
+target_link_libraries(liberafx_live_game_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_live_game_tests COMMAND liberafx_live_game_tests)
+add_executable(liberafx_asset_override_tests tests/AssetOverrideTests.cpp)
+target_link_libraries(liberafx_asset_override_tests PRIVATE liberafx_runtime)
+# #141: with fixtures it also lists the engine assets of compiler packages (model-draw, samples).
+add_test(NAME liberafx_asset_override_tests COMMAND liberafx_asset_override_tests ${LIBERAFX_RUNTIME_FIXTURE_ROOT})

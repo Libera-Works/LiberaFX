@@ -76,11 +76,12 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature (#238)",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
-        { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] }
+        { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestSelection.ps1"] }
       ]
     },
     "docs-pages": {
@@ -263,6 +264,11 @@
       "suites": ["native-ctest"]
     },
     {
+      "name": "Native test registration per feature (Runtime/tests/cmake, #238)",
+      "globs": ["Runtime/tests/cmake/**"],
+      "suites": ["native-ctest", "docs-links"]
+    },
+    {
       "name": "Native examples (also linked into the .NET tests)",
       "globs": ["Runtime/examples/**"],
       "suites": ["native-ctest", "dotnet-smoke"]
@@ -370,7 +376,7 @@
     },
     {
       "name": "Test selection data, the feature graph and its page",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.ps1", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

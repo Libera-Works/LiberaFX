@@ -7,7 +7,7 @@
     "  ui     : only the UI tests that drive the changed view (no ctest, no engine tests, no downstream spread). Resolution order: sharedStyles, views[], translations[prefix] / views[] with a translation glob, then the owning feature's ui list.",
     "features[].paths: repo-relative globs (** spans folders, * stays inside one folder). A changed file selects every feature whose paths match it.",
     "features[].dependsOn: features this one builds on; an edge points to the dependency. When a feature changes in the full or editor layer, the smoke tests of every feature that (transitively) depends on it run.",
-    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Runtime/CMakeLists.txt; unreal = automation test path; godot = Runtime/Integrations/Godot/Tests/<name>.gd; unity = -executeMethod name. The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
+    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Runtime/tests/cmake/<feature>.cmake (#238: one registration file per feature, so a new test selects only its feature; shared.cmake holds tests no feature lists yet and runs every ctest); unreal = automation test path; godot = Runtime/Integrations/Godot/Tests/<name>.gd; unity = -executeMethod name. The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
     "features[].smoke: small subset of tests (1-2 per kind) run when an upstream feature changes.",
     "views[]: per window / pane / view: paths (globs, may include translation files), tests (the .NET switches that drive it), driven (false when no test constructs the view: the listed tests are the closest ones and the view appears in the 'without a UI test' list), note.",
     "translations: Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
@@ -31,6 +31,7 @@
     "required": ["Views/**", "ViewModels/**", "Models/**", "Services/**", "Assets/Translations/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Tags/**", "Assets/Polymorphism/**", "App.axaml", "App.axaml.cs", "Runtime/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**", "Gpu/**", "SDK/**", "Tools/Converter/**"],
     "everything": [
       "Runtime/CMakeLists.txt",
+      "Runtime/tests/cmake/shared.cmake",
       "Runtime/Core/UnityCheck.cmake",
       "Runtime/Core/LbJson.cpp",
       "Runtime/include/liberafx/detail/LbJson.h",
@@ -239,6 +240,7 @@
       "group": "core",
       "summary": "Version constants and compatibility contract shared by the editor, the package writer and every runtime reader.",
       "paths": [
+        "Runtime/tests/cmake/format-versions.cmake",
         "Models/FormatVersions.cs",
         "Runtime/include/liberafx/LbFormatVersions.h",
         "SDK/**",
@@ -343,6 +345,7 @@
       "group": "core",
       "summary": "Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes, groups) and runs it in the native instance VM.",
       "paths": [
+        "Runtime/tests/cmake/vfx-program.cmake",
         "Runtime/BYTECODE.md",
         "Services/Compilation/VfxProgram*.cs",
         "Services/Compilation/VmOperations.generated.cs",
@@ -408,6 +411,7 @@
       "group": "core",
       "summary": "Scalar, vector, integer, quaternion and random nodes with their native implementations.",
       "paths": [
+        "Runtime/tests/cmake/builtin-nodes.cmake",
         "Runtime/BuiltinMath.md",
         "Runtime/Core/LbBuiltinNodes.cpp",
         "Runtime/Core/LbBuiltinNodesInternal.h",
@@ -524,6 +528,7 @@
       "group": "core",
       "summary": "#144 float VM math: typed matrices and quaternions, the deterministic math library, the operation table and the golden bits every platform must reproduce.",
       "paths": [
+        "Runtime/tests/cmake/vm-typed-math.cmake",
         "Runtime/MATH-BACKEND-MEASUREMENTS.md",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealTypedMath.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealTypedRotation.cpp",
@@ -576,6 +581,7 @@
       "group": "core",
       "summary": "#144 stage 5: exact tick time, the instance origin O (far-origin equality), World Position Game I/O, the World Field origin F and camera-relative placement.",
       "paths": [
+        "Runtime/tests/cmake/large-worlds.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimeOrigin.cpp",
         "Runtime/include/liberafx/LbTicks.h",
         "Runtime/Core/LbTicks.cpp",
@@ -611,6 +617,7 @@
       "group": "core",
       "summary": "Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and world-space billboards.",
       "paths": [
+        "Runtime/tests/cmake/matrix-transforms.cmake",
         "Runtime/tests/UnitsBasisParityTests.cpp",
         "Models/Graph/WorldOriginLowering.cs",
         "Models/Graph/GraphMatrixLowering.cs",
@@ -716,6 +723,7 @@
       "group": "authoring",
       "summary": "#203: project-wide dependency graph (ID edges reference/read/publish, hard/soft/copy), checks (dangling read, category mismatch, similar name, loop info), impact, the package dependency table (Core + C ABI), Dependencies window and libera_dependencies.",
       "paths": [
+        "Runtime/tests/cmake/dependency-graph.cmake",
         "Models/Dependencies/**",
         "Services/Dependencies/**",
         "Services/Compilation/PackageDependency.cs",
@@ -781,6 +789,7 @@
       "group": "core",
       "summary": "Spawnable host, host pool, generator pool, instance sessions, scheduling and the C interop the engine components drive.",
       "paths": [
+        "Runtime/tests/cmake/runtime-host.cmake",
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerDiscontinuity.cpp",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Discontinuity.cs",
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.Discontinuity.cs",
@@ -906,6 +915,7 @@
       "group": "core",
       "summary": "Effect lifecycle phases, signals, logical/enum branches, delays, temporal values and the host signal context.",
       "paths": [
+        "Runtime/tests/cmake/lifecycle-signals.cmake",
         "Runtime/HOST-SIGNAL-CONTEXT.txt",
         "Runtime/SCOPED-LIFECYCLE.txt",
         "Models/Graph/GraphLogicalSchema.cs", "Models/Graph/FixedStepSettings.cs", "ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs", "Services/Mcp/FixedSeedMcpTools.cs", "ViewModels/Panels/NodePropertiesPaneViewModel.FixedSeed.cs",
@@ -997,6 +1007,7 @@
       "group": "core",
       "summary": "Named game inputs/outputs, instance properties and signals, scene bindings and skeletal pose sources exchanged with the game.",
       "paths": [
+        "Runtime/tests/cmake/game-io.cmake",
         "Runtime/INSTANCE-GAME-IO.txt",
         "Models/Graph/GameIoSchema.cs",
         "Models/Graph/SkeletalPoseSchema.cs",
@@ -1060,6 +1071,7 @@
       "group": "particles",
       "summary": "CPU particle emitters, update stages, custom attributes, modules and the native batch simulator.",
       "paths": [
+        "Runtime/tests/cmake/cpu-particles.cmake",
         "Models/Graph/CpuParticleNodeCatalog.cs",
         "Models/Graph/CpuParticleSchema.cs",
         "Models/Graph/ParticleEmission.cs",
@@ -1179,6 +1191,7 @@
       "group": "particles",
       "summary": "GPU particle compiler (LiberaGpu.Core), GPU editor workspace, program delivery and the per-engine compute runtimes.",
       "paths": [
+        "Runtime/tests/cmake/gpu-particles.cmake",
         "Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt",
         "Runtime/Integrations/Unity/GPU-USAGE.txt",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuFrameInputs.cpp",
@@ -1405,6 +1418,7 @@
       "group": "particles",
       "summary": "Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.",
       "paths": [
+        "Runtime/tests/cmake/particle-goal.cmake",
         "Services/Compilation/CpuParticleCompilation.Goal.cs",
         "Gpu/LiberaGpu.Core/GpuGoalLowering.cs",
         "Tests/ParticleGoalTests.cs",
@@ -1440,6 +1454,7 @@
       "group": "particles",
       "summary": "Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in every engine, and each frame then advances by its delta.",
       "paths": [
+        "Runtime/tests/cmake/spawn-timing.cmake",
         "Tests/SpawnTimingFixtures.cs",
         "Runtime/tests/SpawnTimingTests.cpp",
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayer.cpp",
@@ -1470,6 +1485,7 @@
       "group": "geometry",
       "summary": "#201: Point Sets that publishers put under an asset-rooted shared name in the shared effect world (stable slots, Alive, grace, schemas, per-effect origins), the Point Set table's Shared Points source (kind 12) and the C ABI.",
       "paths": [
+        "Runtime/tests/cmake/shared-point-sets.cmake",
         "Runtime/include/liberafx/LbSharedPointSets.h",
         "Runtime/Core/LbSharedPointSets.cpp",
         "Runtime/Core/LbSharedPointSetsInternal.h",
@@ -1528,6 +1544,7 @@
       "group": "particles",
       "summary": "Sort Points (order and strips of a Point Set), the Point Order topology rule with Closed (#186's strip flag), Point Set topologies drawn by Direct Ribbons with no particle system, built once and placed by the Draw Matrix, and the overview's Attribute → World Topology arrow (#183).",
       "paths": [
+        "Runtime/tests/cmake/point-set-ribbons.cmake",
         "Assets/Nodes/PointSetSort.json",
         "Assets/Nodes/TopologyPointOrder.json",
         "Runtime/Core/LbPointSetSort.cpp",
@@ -1558,6 +1575,7 @@
       "group": "particles",
       "summary": "Texture colour at a point's UV as a Point Attribute (Point Texture: procedural and engine textures), Source Color recorded like Home, and the Arrive Color blend on CPU and GPU (#102).",
       "paths": [
+        "Runtime/tests/cmake/morph-colors.cmake",
         "Assets/Nodes/PointSetTexture.json",
         "Runtime/Core/LbPointSetTexture.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetTexture.cpp",
@@ -1590,6 +1608,7 @@
       "group": "particles",
       "summary": "The Constraint pillar: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.",
       "paths": [
+        "Runtime/tests/cmake/constraints.cmake",
         "Services/Compilation/CpuParticleCompilation.Constraints.cs",
         "Runtime/Core/CpuParticles/LbCpuParticleConstraints.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleConstraints.cpp",
@@ -1646,6 +1665,7 @@
       "group": "particles",
       "summary": "Quality tiers, quality branches and authored scalability applied by the compiler and the engine quality context.",
       "paths": [
+        "Runtime/tests/cmake/scalability.cmake",
         "Gpu/LiberaGpu.Core/GpuScalabilityLowering.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h",
@@ -1707,6 +1727,7 @@
       "group": "fields",
       "summary": "World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.",
       "paths": [
+        "Runtime/tests/cmake/world-field.cmake",
         "Services/Compilation/WorldFieldTable*.cs",
         "Services/Gpu/GpuWorldFieldBinding.cs",
         "Gpu/LiberaGpu.Core/GpuWorldFields.cs",
@@ -1883,6 +1904,7 @@
       "group": "fields",
       "summary": "Fields made from one CPU or GPU particle system (density, velocity, custom attribute) gathered into a fixed-point grid, World or Local; GPU sources gathered by GpuFieldGather and read back (#120 phase 2).",
       "paths": [
+        "Runtime/tests/cmake/particle-field.cmake",
         "Runtime/Shared/Shaders/GpuFieldGather/**",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuFieldGather.*",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuFieldGather.compute",
@@ -1932,6 +1954,7 @@
       "group": "fields",
       "summary": "2D grid fluid simulation (forces, vorticity, wind) with draw and field consumers on every engine.",
       "paths": [
+        "Runtime/tests/cmake/fluid-2d.cmake",
         "Runtime/Core/LbInteropFluid.cpp",
         "Runtime/include/liberafx/LbInteropFluid.h",
         "Runtime/tests/InteropFluidTests.cpp",
@@ -2014,6 +2037,7 @@
       "group": "fields",
       "summary": "3D volumetric fluid simulation and volume rendering on every engine.",
       "paths": [
+        "Runtime/tests/cmake/fluid-3d.cmake",
         "Runtime/Core/LbInteropFluid.cpp",
         "Runtime/include/liberafx/LbInteropFluid.h",
         "Runtime/tests/InteropFluidTests.cpp",
@@ -2064,6 +2088,7 @@
       "group": "fields",
       "summary": "Size-keyed pool of Fluid 2D / 3D grid sets: package prewarm, reuse on play, idle limit and the profile fluidMemoryMiB cap (#123).",
       "paths": [
+        "Runtime/tests/cmake/fluid-grid-pool.cmake",
         "Runtime/include/liberafx/gpu/LbFluidGridPool.h",
         "Runtime/tests/FluidGridPoolTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidPool.cpp",
@@ -2099,6 +2124,7 @@
       "group": "fields",
       "summary": "Publishes 2D/3D fluid velocity into the world field so particles and other effects feel the fluid (lingering wind).",
       "paths": [
+        "Runtime/tests/cmake/fluid-field.cmake",
         "Runtime/Core/LbWorldFieldFluids.*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealWorldFieldFluids.cpp",
         "Runtime/include/liberafx/gpu/LbFluidField.h",
@@ -2137,6 +2163,7 @@
       "group": "fields",
       "summary": "Captures engine scene depth into a field and collides GPU particles against it (W7c).",
       "paths": [
+        "Runtime/tests/cmake/scene-depth.cmake",
         "Gpu/LiberaGpu.Core/GpuSceneDepth.cs",
         "Services/Gpu/GpuSdfCollide.cs",
         "Runtime/Shared/Shaders/SceneDepth/**",
@@ -2185,6 +2212,7 @@
       "group": "fields",
       "summary": "Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead of simulating.",
       "paths": [
+        "Runtime/tests/cmake/bake.cmake",
         "Services/Bake/**",
         "Runtime/Core/LbBake.cpp",
         "Runtime/include/liberafx/LbBake.h",
@@ -2207,6 +2235,7 @@
       "group": "geometry",
       "summary": "Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.",
       "paths": [
+        "Runtime/tests/cmake/point-sets.cmake",
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuPointSet*",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuPointSet*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuPointSet*",
@@ -2435,6 +2464,7 @@
       "group": "particles",
       "summary": "#212: GPU particles spawn K children per GPU event (death, Emit Event, Collide Hit) on the GPU with no readback: Events so far x K in a GPU Emission lowers to eventSpawn; SpawnState + PrepareSpawn own the ring; cap, dropped count, once a frame; the GpuFireworks sample matches the CPU semantics in every engine.",
       "paths": [
+        "Runtime/tests/cmake/gpu-event-spawn.cmake",
         "docs/design/gpu-event-spawn.md",
         "Runtime/include/liberafx/gpu/LbGpuEventSpawn.h",
         "Runtime/tests/GpuEventSpawnTests.cpp",
@@ -2472,6 +2502,7 @@
       "group": "particles",
       "summary": "Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).",
       "paths": [
+        "Runtime/tests/cmake/collide-shapes.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCollideNodes.cpp", "Runtime/Core/Collision/LbCollideNodes.cpp",
         "Runtime/Core/Collision/LbCollideNodes.h",
         "Runtime/tests/CollideNodeTests.cpp",
@@ -2513,6 +2544,7 @@
       "group": "geometry",
       "summary": "Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-LUT sampling and curve follow.",
       "paths": [
+        "Runtime/tests/cmake/splines-curves.cmake",
         "Services/Compilation/CurveNodeLowering.cs",
         "Services/Compilation/ProceduralSplineKnots.cs",
         "Services/PointSets/CurvePreviewTable.cs",
@@ -2556,6 +2588,7 @@
       "group": "geometry",
       "summary": "Topology graphs over points (chain, radial, spatial, shortest path, propagation, custom Link To) on CPU and GPU, plus topology events.",
       "paths": [
+        "Runtime/tests/cmake/topology.cmake",
         "Runtime/TOPOLOGY-PATHS.txt",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopologyRender.cs",
         "Models/Graph/ParticleTopology.cs",
@@ -2648,6 +2681,7 @@
       "group": "render",
       "summary": "Mandatory Render Graph between simulation and renderers: contract, compilation, native evaluator, render queue and generic engine submission.",
       "paths": [
+        "Runtime/tests/cmake/render-graph.cmake",
         "Models/Graph/RenderGraphContract.cs",
         "Models/Graph/RenderGraphSchema.cs",
         "Models/Graph/RenderNodeSchema.cs",
@@ -2788,6 +2822,7 @@
       "group": "render",
       "summary": "CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/next/blend) animation via the sprite material.",
       "paths": [
+        "Runtime/tests/cmake/sprite-material.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*",
         "Runtime/Core/LbInteropParticleSprite.cpp",
@@ -2868,6 +2903,7 @@
       "group": "render",
       "summary": "#215/#227: library assets many effects reference (one form with Graph Group libraries), resolved to the latest revision at compile, stored once in the package's content-addressed library block and expanded by Core; library dependency edges.",
       "paths": [
+        "Runtime/tests/cmake/shared-libraries.cmake",
         "Services/Assets/LibraryAssetStore.cs",
         "Services/Sprite/SpriteAnimationLibrary.cs",
         "Services/Sprite/ParticleSpriteAuthoring.Library.cs",
@@ -2971,6 +3007,7 @@
       "group": "render",
       "summary": "CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topologies: width profiles, frames, UVs and the engine ribbon renderers.",
       "paths": [
+        "Runtime/tests/cmake/ribbon.cmake",
         "Runtime/Core/LbRibbonTrail.h", "Runtime/Core/LbDrawDescriptionRibbon.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawDescriptionRibbon.cpp",
         "Runtime/RIBBON-PROFILE-PREPARATION.txt",
@@ -3054,6 +3091,7 @@
       "group": "geometry",
       "summary": "Runtime choice (Parent / ComputeOnly) of where CPU particle topologies are built: the GPU topology kernels run through each engine's compute executor with the same strips as the CPU.",
       "paths": [
+        "Runtime/tests/cmake/topology-backend.cmake",
         "Runtime/include/liberafx/LbInteropAdapters.h",
         "Runtime/tests/InteropAdaptersTests.cpp",
         "docs/design/topology-backend.md",
@@ -3125,6 +3163,7 @@
       "group": "render",
       "summary": "Metaball surface meshing of particles on CPU (native mesher) and GPU (compute marching).",
       "paths": [
+        "Runtime/tests/cmake/metaball.cmake",
         "Runtime/Core/LbMetaballMesher.cpp",
         "Runtime/Core/LbInteropMetaball.cpp",
         "Runtime/include/liberafx/LbMetaballMesher.h",
@@ -3225,6 +3264,7 @@
       "group": "render",
       "summary": "CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal); GPU rows are read back.",
       "paths": [
+        "Runtime/tests/cmake/decal.cmake",
         "Assets/Nodes/CpuParticleDecalRenderer.json",
         "Assets/Nodes/GpuParticleDecalRenderer.json",
         "Assets/Samples/GpuDecalSplats.lfxproj", "Services/Samples/ParticleSamples.GpuDecal.cs",
@@ -3262,6 +3302,7 @@
       "group": "render",
       "summary": "Procedural models, textures and materials: graph lowering, native pixel/model evaluation, caches and per-engine resources.",
       "paths": [
+        "Runtime/tests/cmake/procedural-resources.cmake",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs", "Runtime/Integrations/Unity/Runtime/Resources/LiberaSceneView.hlsl", "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaProceduralVerification.cs.meta",
         "Models/Graph/ProceduralResourceSchema.cs",
@@ -3323,6 +3364,7 @@
       "group": "render",
       "summary": "Screen-space Post Process nodes lowered to a native post-process program and composited by each engine's post-process pass.",
       "paths": [
+        "Runtime/tests/cmake/post-process.cmake",
         "Services/Compilation/PostProcessLowering.cs",
         "Services/Samples/ParticleSamples.PostProcess.cs",
         "Runtime/Core/LbPostProcess.cpp",
@@ -3494,6 +3536,7 @@
       "group": "render",
       "summary": "#128: a scope draws only into cameras that draw its Render View (untagged = Game; tagged or mapped cameras draw the views they name), view-dependent Render Graph inputs, facing and Camera bounds evaluate for the view's camera, VR faces the stereo centre. Core rules (LbRenderViews), Unreal view tokens in HiddenPrimitives, Unity per-camera filter, Godot view layers.",
       "paths": [
+        "Runtime/tests/cmake/render-views.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRenderViews.cpp",
         "Runtime/Core/LbInteropRenderViews.cpp",
         "Runtime/include/liberafx/LbInteropRenderViews.h",
@@ -3533,6 +3576,7 @@
       "group": "render",
       "summary": "#135: engines report per renderer card whether it was drawn last frame; the Core tracker (grace 2 frames, refresh 1 in 8) skips the card's render data build and upload while the simulation runs. Unreal last render time, Godot and Unity frustum tests of the culling box; per-engine switch and per-card state (drawn, unseen, skipped (not visible)).",
       "paths": [
+        "Runtime/tests/cmake/visibility-skip.cmake",
         "Runtime/include/liberafx/LbDrawVisibility.h",
         "Runtime/include/liberafx/LbInteropDrawVisibility.h",
         "Runtime/Core/LbDrawVisibility.cpp",
@@ -3607,6 +3651,7 @@
       "group": "render",
       "summary": "#168 Sort Mode on the CPU and GPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity), and the GPU sort (shader SDK gpu-particle-sort, dispatched by all three engines before the instance kernels) with its CPU twin and a shared fixture every engine must order identically (#175); #226 Sort method Exact / Cells / Buckets (sortMethod, sortResolution; Core plan libera_gpu_particle_sort_plan, counting-sort kernels and twin GpuParticleBucketSort).",
       "paths": [
+        "Runtime/tests/cmake/particle-sort.cmake",
         "Models/Graph/ParticleSort.cs",
         "Assets/Translations/ParticleSort.*.json",
         "Runtime/include/liberafx/LbParticleSort.h",
@@ -3680,6 +3725,7 @@
       "group": "live",
       "summary": "Editor-to-engine preview protocol, compiled package preview, viewer discovery, connection invitations and prepared playback.",
       "paths": [
+        "Runtime/tests/cmake/live-preview.cmake",
         "Runtime/Integrations/PREPARED-PLAYBACK-CONTRACT.txt",
         "Runtime/Core/LbInteropPreview.cpp",
         "Runtime/include/liberafx/LbInteropPreview.h",
@@ -3830,6 +3876,7 @@
       "group": "live",
       "summary": "Debug Model/Text nodes and the preview visibility filter drawn by each engine's debug-draw scope.",
       "paths": [
+        "Runtime/tests/cmake/debug-draw.cmake",
         "Services/Compilation/PreviewDebugDraw.cs",
         "Services/Compilation/PreviewVisibilityFilter.cs",
         "Services/Preview/PreviewVisibilityState.cs",
@@ -3870,6 +3917,7 @@
       "group": "live",
       "summary": "Breakpoints and step capture of package execution through a debug worker, shown in the editor's execution debug pane.",
       "paths": [
+        "Runtime/tests/cmake/execution-debugger.cmake",
         "Runtime/EXECUTION-DEBUGGER*.txt",
         "Runtime/Core/ExecutionDebugCapture.inl",
         "Runtime/include/liberafx/LbExecutionDebug*.h",
@@ -3917,6 +3965,7 @@
       "group": "live",
       "summary": "Attaches the editor to a running game: endpoint components, session spool and live graph recompilation.",
       "paths": [
+        "Runtime/tests/cmake/live-game.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealLiveGame.cpp",
         "Runtime/tests/LiveGameTests.cpp",
         "Runtime/tests/InteropLiveGameTests.cpp",
@@ -3963,7 +4012,7 @@
       "ui": ["--live-game-editor-ui"],
       "tests": {
         "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
-        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride"],
+        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage"],
         "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "godot": ["live_game_smoke", "live_game_asset_override_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch"]
@@ -3982,6 +4031,7 @@
       "group": "live",
       "summary": "Per-effect runtime profile recording, the preview profiler window and engine-side cost measurement.",
       "paths": [
+        "Runtime/tests/cmake/runtime-profiling.cmake",
         "Runtime/Core/LbRuntimeProfile.cpp",
         "Runtime/Core/LbInteropRuntimeProfile.cpp",
         "Runtime/include/liberafx/LbRuntimeProfile.h",
@@ -4016,6 +4066,7 @@
       "group": "tooling",
       "summary": "#128 / #94 section 6: one limit registry (Assets/Limits/Limits.json: temporary limit, feature not available yet, real constraint) cited by compile errors and runtime warnings; per-effect and per-system statistics (CPU time, particles, bytes, engine reports) and counters of every drop, truncation and skip through a C ABI; engine APIs, the editor's Preview card and MCP tools.",
       "paths": [
+        "Runtime/tests/cmake/limits-and-costs.cmake",
         "Assets/Limits/Limits.json",
         "Tools/Write-LimitsHeader.py",
         "Runtime/include/liberafx/LbLimits.generated.h",

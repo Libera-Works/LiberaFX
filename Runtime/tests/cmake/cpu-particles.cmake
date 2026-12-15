@@ -1,0 +1,24 @@
+# Native test registration for the "cpu-particles" feature (Tools/test-features.json).
+# Included by Runtime/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Runtime/tests/cmake/README.txt.
+add_executable(liberafx_cpu_particle_tests tests/CpuParticleTests.cpp)
+add_executable(liberafx_cpu_particle_batch_tests tests/CpuParticleBatchTests.cpp)
+target_link_libraries(liberafx_cpu_particle_batch_tests PRIVATE liberafx_runtime)
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    set(batch "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
+    add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests
+        --aot "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-aot-1000.lfxp"
+        --aot "${batch}/CpuFountain-retirement.lfxp" "${batch}/CpuFountain-aot-retirement.lfxp"
+        --fused "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-retirement.lfxp"
+        "${batch}/CpuMatrix-1000.lfxp" "${batch}/CpuFountain-move-1000.lfxp"
+        "${batch}/comparison/engine-fountain-visual.lfxp" "${batch}/comparison/engine-fountain-sim-1k.lfxp"
+        --moving "${batch}/comparison/engine-fountain-sim-1k.lfxp"
+        --unfused "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
+        --birth-divide "${batch}/CpuBirth-divide.lfxp" --birth-mixed "${batch}/CpuBirth-mixed.lfxp"
+        --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"
+        --mixed-error "${batch}/CpuBatch-error-order.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
+else()
+    add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests)
+endif()
+set_tests_properties(liberafx_cpu_particle_batch_tests PROPERTIES SKIP_RETURN_CODE 77)
+target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
