@@ -76,20 +76,36 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
     return {godot::Transform3D(relative.basis, anchor), relative.basis.inverse().xform(relative.origin)};
 }
 
-void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre)
+// #128 the Render View layer, #146/#185 the LOD view layers of a limited draw; 0 = leave the mask as it is.
+static auto layerMaskOf(const Key& key, std::uint64_t instanceKey, double unitsPerMetre, const godot::Vector3* anchor, int tier)
+    -> std::uint32_t
+{
+    if (!key.framebuffer) return 0u;
+    if (!anchor || !key.levels.table) return key.viewLayer;
+    return lod_views::layerMask(key.levels, instanceKey, *anchor, unitsPerMetre, tier, key.viewLayer != 0 ? key.viewLayer : 1u,
+        key.viewLayer);
+}
+
+void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor, int tier)
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance.is_valid()) return;
     server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
-    if (key.viewLayer != 0) server->instance_set_layer_mask(instance, key.viewLayer); // #128
+    const auto limited = anchor && key.framebuffer && key.levels.table;
+    if (const auto mask = layerMaskOf(key, static_cast<std::uint64_t>(instance.get_id()), unitsPerMetre, anchor, tier);
+        mask != 0 || limited)
+        server->instance_set_layer_mask(instance, mask);
 }
 
-void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre)
+void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre, const godot::Vector3* anchor, int tier)
 {
     const auto offset = static_cast<float>(stackOffset(key.order, unitsPerMetre));
     if (node.is_sorting_use_aabb_center()) node.set_sorting_use_aabb_center(false);
     if (node.get_sorting_offset() != offset) node.set_sorting_offset(offset);
-    if (key.viewLayer != 0 && node.get_layer_mask() != key.viewLayer) node.set_layer_mask(key.viewLayer); // #128
+    const auto limited = anchor && key.framebuffer && key.levels.table;
+    if (const auto mask = layerMaskOf(key, static_cast<std::uint64_t>(node.get_instance_id()), unitsPerMetre, anchor, tier);
+        (mask != 0 || limited) && node.get_layer_mask() != mask)
+        node.set_layer_mask(mask);
 }
 
 void prioritize(const godot::Ref<godot::Material>& material, const Key& key)

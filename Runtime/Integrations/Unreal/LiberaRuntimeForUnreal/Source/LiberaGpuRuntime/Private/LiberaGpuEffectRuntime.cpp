@@ -123,9 +123,20 @@ public:
         {
             // W6-2: Ribbon renderers of these particles, from the points the last step built.
             static const FLiberaGpuFlowStep topologyStep{};
+            auto lodTokens = TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe>{};
+            {
+                FScopeLock lock(&State->LodTokensLock);
+                lodTokens = State->LodTokens;
+            }
+            // #146/#185: a renderer whose quality / LOD entry this view hides draws nothing in it.
+            const auto lodDraws = [&](int32 entry) {
+                auto lod = FPrimitiveComponentId{};
+                if (lodTokens && lodTokens->IsValidIndex(entry)) lod.PrimIDValue = (*lodTokens)[entry];
+                return LiberaRenderViews::Draws(view, lod);
+            };
             for (const auto& topology : State->Topologies)
                 // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
-                if (!topology.Draw.bPublishOnly && !topology.Draw.bSurface)
+                if (!topology.Draw.bPublishOnly && !topology.Draw.bSurface && lodDraws(topology.Draw.LodEntry))
                     AddLiberaGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
                         output.Texture, output.ViewRect, *State->ProfileName);
         }
@@ -390,6 +401,14 @@ bool ULiberaGpuEffectRuntime::SetDynamicSpawnRate(double rate)
 void ULiberaGpuEffectRuntime::SetQualityTier(int32 tier)
 {
     QualityTier = tier < 0 ? 0u : uint32(FMath::Min(tier, 4)) + 1u;
+}
+
+void ULiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
+{
+    LodTokens = MoveTemp(tokens);
+    if (!State) return;
+    FScopeLock lock(&State->LodTokensLock);
+    State->LodTokens = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(LodTokens);
 }
 
 void ULiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
@@ -786,6 +805,11 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         State->ScopeEpoch->close();
     }
     state->ViewToken.store(RenderViewToken, std::memory_order_relaxed);
+    if (!LodTokens.IsEmpty())
+    {
+        FScopeLock lock(&state->LodTokensLock);
+        state->LodTokens = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(LodTokens);
+    }
     State = MoveTemp(state);
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)

@@ -100,6 +100,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         return read;
     }
     const auto view = draw_order::renderView(description.renderView); // #128: every draw's key carries the scope's view
+    const auto levels = lod_views::share(description.levels); // #146/#185: every draw's key names its quality / LOD entry
     auto draws = std::vector<Draw>{};
     auto particles = std::vector<CpuParticleDraw>{};
     for (const auto& described : description.draws)
@@ -109,6 +110,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         {
             draws.emplace_back();
             result = readRibbon(described, view, textureBindings, materialBindings, generated, draws.back());
+            draws.back().sort.levels = {levels, described.target.levels};
         }
         else if (described.kind == draw::Kind::Sprite || described.kind == draw::Kind::Model ||
             described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal)
@@ -128,6 +130,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             const auto layer = described.kind != draw::Kind::Sprite || particle.material.kind == sprites::MaterialKind::Engine;
             if (result == Result::Ok && !place(described, view, layer, particle.target, particle.sort, particle.bounds))
                 result = Result::InvalidBinary;
+            particle.sort.levels = {levels, described.target.levels};
         }
         // Debug draws are preview-only and described only on request: Godot playbacks keep none.
         if (result != Result::Ok) {

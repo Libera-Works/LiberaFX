@@ -920,7 +920,9 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return impl_->handOffFieldSources(host, error); // fluids alone can be World Field sources
     }
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
-    placeSortedDraws(impl_->emitters, root, host.coordinateBasis()); // sort-order.md, bounds.md: before any geometry
+    const auto quality = host.hostQuality();
+    placeSortedDraws(impl_->emitters, root, host.coordinateBasis(), // sort-order.md, bounds.md: before any geometry
+        lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     impl_->decideVisibility(root); // #135: which emitters build render data this frame
     for (auto& emitter : impl_->emitters)
     {

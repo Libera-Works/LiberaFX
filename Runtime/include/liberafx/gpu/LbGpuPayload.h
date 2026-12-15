@@ -355,6 +355,8 @@ struct ScopePayload final {
     std::vector<Id> containers; // the scope's GPU container snapshots
     std::string renderView = "Game";
     std::vector<std::int32_t> sortGroups;
+    // #146/#185 the scope's quality and LOD of draws ("drawLevels"); renderer targets name its entries.
+    levels::DrawLevels levels;
     std::vector<Program> programs; // in manifest order
     std::vector<Fluid2D> fluids2D;
     std::vector<Fluid3D> fluids3D;

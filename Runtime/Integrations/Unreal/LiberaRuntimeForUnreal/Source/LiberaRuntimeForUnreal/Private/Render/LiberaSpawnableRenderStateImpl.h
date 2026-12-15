@@ -15,6 +15,7 @@
 #include "LiberaProceduralGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaDrawPlacement.h"
+#include "LiberaLodViews.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "liberafx/LbDrawVisibility.h"
@@ -386,6 +387,8 @@ struct FDefinition
     // #128: the Render View this scope draws into ("renderView", Game by default) and its view token.
     FName RenderView = FName(TEXT("Game"));
     FPrimitiveComponentId RenderViewToken;
+    // #146/#185: the scope's quality / LOD entries and their per-view tokens (null when nothing is limited).
+    TSharedPtr<LiberaLodViews::FScope> Lod;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as FieldMappings rows 16-21.
@@ -476,6 +479,14 @@ struct FInstance
         }
     }
 };
+// #146/#185: the scope's quality / LOD tokens as the GPU runtime takes them (by entry).
+inline TArray<uint32> LodTokenValues(const FDefinition& definition)
+{
+    auto values = TArray<uint32>{};
+    if (definition.Lod)
+        for (const auto& token : definition.Lod->Tokens) values.Add(token.PrimIDValue);
+    return values;
+}
 }
 using namespace LiberaSpawnableRender;
 

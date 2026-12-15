@@ -908,4 +908,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandl
     return LIBERA_INVALID_ARGUMENT;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t kind, uint32_t index, int32_t* outEntry)
+{
+    if (!outEntry || kind > 1) return payload ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    if (kind == 0)
+    {
+        const auto* item = renderer(payload, owner, index);
+        if (!item) return missing(payload);
+        *outEntry = item->target.levels;
+        return LIBERA_OK;
+    }
+    const auto* draw = topology(payload, owner, index);
+    if (!draw) return missing(payload);
+    *outEntry = draw->target.levels;
+    return LIBERA_OK;
+}
+
 #endif

@@ -268,6 +268,9 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
             scope.sortGroups.push_back(static_cast<std::int32_t>(order));
         }
         reader.sortGroups = scope.sortGroups;
+        if (auto message = std::string{}; levels::parse(render["drawLevels"], scope.levels, message) != Result::Ok)
+            return reader.fail("drawLevels", message);
+        reader.levelEntries = scope.levels.entries.size();
         if (!renderBindings(reader, render, scope.containers.size(), bindings)) return false;
     }
     // Every row binding names a container of this scope.
@@ -407,6 +410,8 @@ auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program
     auto reader = Reader{};
     // Without a scope there are no Sort Groups: a target keeps its group and draws at Global Order 0.
     reader.sortGroups.assign(16, 0);
+    // Nor its drawLevels: a target may name any entry (the scope's payload checks them).
+    reader.levelEntries = levels::kLbMaxLevelEntries;
     auto program = Program{};
     auto ok = false;
     try

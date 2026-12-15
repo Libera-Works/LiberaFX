@@ -136,6 +136,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
         draw.RenderPacket = TArray<uint8>(source.renderGraph->packet.data(), static_cast<int32>(source.renderGraph->packet.size()));
     draw.bPublishOnly = source.publishOnly;
     draw.Links = source.links;
+    draw.LodEntry = source.target.levels;
     return draw;
 }
 }

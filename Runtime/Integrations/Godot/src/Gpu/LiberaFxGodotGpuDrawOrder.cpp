@@ -24,13 +24,13 @@ namespace {
 // A top-level draw node at the anchor (identity basis: the rows carry the coordinate basis) with its sort offset
 // and its package box.
 void placeNode(std::uint64_t visualId, const godot::Vector3& anchor, const draw_order::Key& key,
-    const bounds::Box& box, const bounds::Owner& owner)
+    const bounds::Box& box, const bounds::Owner& owner, int tier)
 {
     auto* node = godot::Object::cast_to<godot::GeometryInstance3D>(godot::ObjectDB::get_instance(visualId));
     if (!node) return;
     const auto transform = godot::Transform3D(godot::Basis(), anchor);
     if (node->get_transform() != transform) node->set_transform(transform);
-    draw_order::applyNode(*node, key, owner.coordinates.unitsPerMetre);
+    draw_order::applyNode(*node, key, owner.coordinates.unitsPerMetre, &anchor, tier); // #146/#185 LOD view layers
     // GPU positions never reach the CPU: only a Fixed box replaces the scene-wide one (Auto is a compile error).
     auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(node);
     const auto multiMesh = instance ? instance->get_multimesh() : godot::Ref<godot::MultiMesh>{};
@@ -61,7 +61,7 @@ void prioritizeModel(Emitter& emitter)
 
 } // namespace
 
-void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates)
+void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates, int tier)
 {
     const auto anchor = draw_order::anchorOf(root ? root->get_parent() : nullptr);
     const auto owner = bounds::ownerOf(root ? root->get_parent() : nullptr, coordinates);
@@ -71,7 +71,7 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
         auto& resources = emitter.particleResources();
         if (resources.visualId != 0)
         {
-            placeNode(resources.visualId, anchor, emitter.sort, emitter.bounds, owner);
+            placeNode(resources.visualId, anchor, emitter.sort, emitter.bounds, owner, tier);
             // #181: a Procedural Model draws with its own override material.
             if (emitter.model && emitter.proceduralModel.empty()) prioritizeModel(emitter);
             else draw_order::prioritize(resources.material, emitter.sort); // the emitter's own sprite / metaball material
@@ -80,7 +80,7 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
         {
             auto& topology = resources.topologies[index];
             if (topology.visualId == 0) continue;
-            placeNode(topology.visualId, anchor, emitter.topologyDraws[index].sort, emitter.topologyDraws[index].bounds, owner);
+            placeNode(topology.visualId, anchor, emitter.topologyDraws[index].sort, emitter.topologyDraws[index].bounds, owner, tier);
             draw_order::prioritize(topology.material, emitter.topologyDraws[index].sort);
         }
     }

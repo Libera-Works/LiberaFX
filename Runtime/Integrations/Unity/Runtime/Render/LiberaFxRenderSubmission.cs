@@ -471,6 +471,11 @@ namespace LiberaFx.Unity
             {
                 return false;
             }
+            // #146/#185: a card limited by quality / LOD draws only in the cameras whose band includes it.
+            if (!LiberaFxLodViews.Draws(camera, submission.sort, submission.owner))
+            {
+                return false;
+            }
             if (!ReferenceEquals(submission.owner, null) &&
                 (!submission.owner || !submission.owner.gameObject.activeInHierarchy))
             {

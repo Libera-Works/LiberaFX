@@ -336,7 +336,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     {
         // #112: under a Render Texture target the quads go to the slot, never to the scene. Engine Material
         // sprites take the primitive path below; their primitive draws into the slot (#132, Placement.Slot).
-        SubmitCpuSpriteTarget(instance, system, batch, drawWorld.GetOrigin(), visible);
+        SubmitCpuSpriteTarget(instance, system, batch, drawWorld.GetOrigin(),
+            visible && LiberaLodViews::DrawnAnywhere(instance.Definition->Lod, system.Placement.LodEntry)); // #146/#185: slots are not per view
         return true;
     }
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.

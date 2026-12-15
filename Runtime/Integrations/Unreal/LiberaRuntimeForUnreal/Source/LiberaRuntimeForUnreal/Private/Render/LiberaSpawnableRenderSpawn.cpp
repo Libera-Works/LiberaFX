@@ -77,6 +77,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
+        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(*instance->Definition)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(fluid.NodeId);
@@ -101,6 +102,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
+        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(*instance->Definition)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(volume.NodeId);
@@ -221,6 +223,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
+        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(*instance->Definition)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);

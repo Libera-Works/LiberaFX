@@ -1,0 +1,42 @@
+#pragma once
+
+#include "liberafx/LbDrawLevels.h"
+
+#include <godot_cpp/variant/vector3.hpp>
+
+#include <cstdint>
+#include <memory>
+
+namespace liberafx::godot_adapter::lod_views {
+
+// #146/#185 LOD per view in Godot (docs/design/quality-lod.md §3.5). Godot has no per-view hook for scene geometry, so
+// LOD views are visibility layers: every 3D camera that renders (the root viewport's and each SubViewport's current
+// camera) gets one bit of a reserved range of eight layers (project setting libera_fx/lod/first_view_layer, default 13:
+// layers 13..20) added to its cull mask. A Framebuffer draw limited by quality / LOD at the current tier carries only the
+// bits of the cameras whose band includes it (each camera keeps only its own bit of the range in its cull mask) (a draw of a non-Game Render View: only cameras that draw that view);
+// every other draw keeps its layers. More than eight cameras: the ninth and later see no limited draw (logged once).
+inline constexpr int kLbLodViewLayerCount = 8;
+inline constexpr int kLbDefaultFirstLodViewLayer = 13; // 1-based, as in the editor
+
+// A renderer's quality / LOD: the scope's table and its entry (-1 = every tier and band).
+struct Levels final {
+    std::shared_ptr<const levels::DrawLevels> table;
+    std::int32_t entry = levels::kLbNoLevels;
+};
+
+// The scope's table when any renderer is limited, else null (shared by its renderers).
+auto share(const levels::DrawLevels& levels) -> std::shared_ptr<const levels::DrawLevels>;
+
+// The layer mask of a Framebuffer draw this frame: base when it is not limited at tier (or tier < 0: High), else the
+// LOD bits of the cameras whose band at anchor (Godot units; unitsPerMetre converts) includes it. viewLayer: the
+// draw's Render View layer (#128), 0 for Game. instanceKey: the draw's hysteresis key (an instance or node id).
+auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
+    int tier, std::uint32_t base, std::uint32_t viewLayer) -> std::uint32_t;
+
+// The tier LOD uses for a host quality snapshot (Known: its tier, else High).
+auto tierOf(bool known, int tier) -> int;
+
+// Verification: the band a camera got last for instanceKey, or levels::kLbNoPreviousBand.
+auto lastBand(std::uint64_t instanceKey, std::uint64_t cameraId) -> std::int32_t;
+
+} // namespace liberafx::godot_adapter::lod_views

@@ -8,6 +8,7 @@
 #include "SceneView.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Components/LiberaRenderViewsComponent.h"
+#include "LiberaLodViews.h"
 
 #include "liberafx/LbPostProcess.h"
 
@@ -37,7 +38,12 @@ bool FLiberaPostProcessViewExtension::MergeView(const FSceneView& View, float Bl
 void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& View)
 {
     // #128: first hide every scope whose Render View this view does not draw; the merge below and the proxies read it.
-    if (const auto* owner = Owner.Get()) LiberaRenderViewSetup::Apply(owner->GetWorld(), View);
+    if (const auto* owner = Owner.Get())
+    {
+        LiberaRenderViewSetup::Apply(owner->GetWorld(), View);
+        // #146/#185: then hide every quality / LOD entry not drawn at this view's band.
+        LiberaLodViews::Apply(owner->GetWorld(), View);
+    }
     float block[16];
     const bool active = MergeView(View, block);
     if (active)

@@ -385,6 +385,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     uint32 QualityTier = 0;
     // #128: the Render View token of the scope this program draws for (LiberaRenderViewTokens.h); 0 = every view.
     std::atomic<uint32> ViewToken{0};
+    // #146/#185: the token of each quality / LOD entry of the scope (LiberaLodViews.h), by entry; set at spawn, before
+    // the program renders, and replaced whole (render thread reads a snapshot).
+    TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> LodTokens;
+    FCriticalSection LodTokensLock;
     FLiberaGpuRenderView RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const;
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.

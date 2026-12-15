@@ -143,6 +143,12 @@ auto ViewBandTracker::band(std::uint64_t instance, std::uint64_t view, const std
     return entry.band;
 }
 
+auto ViewBandTracker::lastBand(std::uint64_t instance, std::uint64_t view) const noexcept -> std::int32_t
+{
+    const auto found = entries_.find({instance, view});
+    return found == entries_.end() ? kLbNoPreviousBand : found->second.band;
+}
+
 void ViewBandTracker::endFrame(std::uint64_t frame)
 {
     for (auto it = entries_.begin(); it != entries_.end();)

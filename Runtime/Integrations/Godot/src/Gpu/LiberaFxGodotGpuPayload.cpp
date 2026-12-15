@@ -295,6 +295,7 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
         return fail(error, String::utf8(failure.message.c_str()), read);
     // #128: the scope's Render View; a name Godot cannot use draws into Game (logged once).
     const auto view = draw_order::renderView(scope.renderView);
+    const auto levels = lod_views::share(scope.levels); // #146/#185
     for (const auto& program : scope.programs)
     {
         out.emitters.emplace_back();
@@ -303,6 +304,10 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
             error = "GPU emitter " + String::utf8(program.programId.c_str()) + ": " + error;
             return read;
         }
+        auto& configured = out.emitters.back();
+        configured.sort.levels = {levels, program.renderers[0].target.levels};
+        for (auto index = std::size_t{}; index < configured.topologyDraws.size() && index < program.topologyDraws.size(); ++index)
+            configured.topologyDraws[index].sort.levels = {levels, program.topologyDraws[index].target.levels};
     }
     for (const auto& fluid : scope.fluids2D)
     {

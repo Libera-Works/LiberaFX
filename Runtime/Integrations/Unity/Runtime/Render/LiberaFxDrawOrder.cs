@@ -40,6 +40,21 @@ namespace LiberaFx.Unity
         /// <summary>#128: the Render View of the scope this renderer belongs to (set after Read).</summary>
         internal string renderView = LiberaFxRenderViewFilter.Game;
 
+        /// <summary>#146/#185: the scope's quality / LOD table and this renderer's entry in it (-1 = every tier and band).</summary>
+        internal LiberaFxLodLevels lod;
+        internal int lodEntry = -1;
+
+        /// <summary>This sort with the scope's LOD table and the renderer's entry.</summary>
+        internal LiberaFxDrawSort WithLevels(LiberaFxLodLevels levels, int entry)
+        {
+            if (!ReferenceEquals(this, None) && levels != null && entry >= 0)
+            {
+                lod = levels;
+                lodEntry = entry;
+            }
+            return this;
+        }
+
         /// <summary>This sort with the scope's Render View.</summary>
         internal LiberaFxDrawSort InView(string view)
         {

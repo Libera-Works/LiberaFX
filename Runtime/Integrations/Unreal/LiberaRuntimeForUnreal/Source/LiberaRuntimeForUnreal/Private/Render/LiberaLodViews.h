@@ -1,0 +1,51 @@
+// #146/#185 LOD per view (docs/design/quality-lod.md §3.4, §3.5). Each scope definition whose render configuration has
+// drawLevels registers one token per entry: a primitive id no primitive uses, like the Render View tokens
+// (LiberaRenderViewTokens.h). Before a view renders (game thread, SetupView) LiberaLodViews::Apply computes, per
+// registered scope, the band of the view's distance to the scope owner (hysteresis per view) at the current quality
+// tier and adds to FSceneView::HiddenPrimitives the token of every entry not drawn at that band. Proxies and GPU passes
+// whose placement carries such a token then skip the view, as they skip a Render View they do not draw.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "PrimitiveComponentId.h"
+#include "liberafx/LbDrawLevels.h"
+
+#include <memory>
+
+class FSceneView;
+class UWorld;
+class UObject;
+
+namespace LiberaLodViews
+{
+struct FScope
+{
+    // The scope owner (a ULiberaSpawnableComponent): its anchor is every instance's origin (LiberaDrawPlacement::OwnerFrame).
+    TWeakObjectPtr<const UObject> Owner;
+    // Owner units per metre (the component's coordinate basis).
+    double UnitsPerMetre = 100;
+    std::shared_ptr<const liberafx::levels::DrawLevels> Levels;
+    TArray<FPrimitiveComponentId> Tokens; // by entry
+    // The last frame some view drew each entry, and the last frame Apply decided for the scope (0 = never).
+    TArray<uint64> DrawnFrame;
+    uint64 AppliedFrame = 0;
+    uint64 Key = 0;
+};
+
+/// A scope's registration (game thread): null when the levels limit nothing. Kept alive by the definition; the
+/// registry drops it once released.
+TSharedPtr<FScope> Register(const UObject* owner, double unitsPerMetre, liberafx::levels::DrawLevels levels);
+/// The token of an entry (invalid for kLbNoLevels or without a scope).
+FPrimitiveComponentId Token(const TSharedPtr<FScope>& scope, int32 entry);
+/// Whether some view drew the entry in the last two frames (true before any view decided, and for kLbNoLevels).
+/// Engine objects that cannot be hidden per view (decals) draw when this holds.
+bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry);
+/// Hides from View the entries not drawn at its band (game thread, from SetupView).
+void Apply(const UWorld* world, FSceneView& view);
+/// The quality tier LOD uses: the game's (or the profile's default) tier, High when none is known.
+uint32 CurrentTier();
+/// The band a scope has in a view key after the last Apply (tests); kLbNoPreviousBand when unknown.
+int32 LastBand(const FScope& scope, uint64 viewKey);
+/// The view key LOD uses for a view (its view state key, else one from the player and stereo index).
+uint64 ViewKey(const FSceneView& view);
+}

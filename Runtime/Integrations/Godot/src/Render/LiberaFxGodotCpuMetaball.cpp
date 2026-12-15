@@ -162,7 +162,10 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         return placed;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
     server->instance_set_transform(renderable.instance.get(), surfacePlacement.instance);
-    draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
+    const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
+    draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+        &surfacePlacement.instance.origin,
+        lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     renderable.drawWorld = surfaceTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = surfacePlacement.instance;

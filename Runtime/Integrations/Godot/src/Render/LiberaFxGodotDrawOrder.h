@@ -2,6 +2,7 @@
 
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/host/LbDrawPlacement.h"
+#include "LiberaFxGodotLodViews.h"
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/ref.hpp>
@@ -43,6 +44,8 @@ struct Key final {
     bool framebuffer = true;
     godot::String view = "Game";
     std::uint32_t viewLayer = 0;
+    // #146/#185: the scope's quality / LOD table and this draw's entry (lod_views; set by the reader after fromCore).
+    lod_views::Levels levels;
 };
 
 // #127/#128: the Render View a scope draws into (Core's renderView); a name Godot cannot use reads Game, logged once.
@@ -67,8 +70,12 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
 auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement;
 
 // The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
-void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre);
-void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre);
+// #146/#185: with anchor (the instance origin, Godot units) a Framebuffer draw also gets its LOD view layers at tier
+// (lod_views::layerMask; -1 = High); call it every frame for limited draws.
+void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor = nullptr,
+    int tier = -1);
+void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre, const godot::Vector3* anchor = nullptr,
+    int tier = -1);
 
 // Global Order on a material this renderer owns (changed in place). Nothing changes for Global Order 0, so
 // materials keep their authored priority by default.

@@ -760,6 +760,7 @@ namespace LiberaFx.Unity
             {
                 return;
             }
+            if (!LiberaFxLodViews.Draws(camera, drawSort, transform)) return; // #146/#185 LOD per view
             if (!BuildForCamera(camera, emitterPosition)) return; // #135: skipped, and not in this camera's view
             using var consumer = resources.AcquireLegacyConsumer();
             var state = consumer.Owner;

@@ -83,7 +83,7 @@ int main()
     auto tracker = ViewBandTracker{};
     LIBERAFX_CHECK(tracker.band(7, 1, high, 5, 0.1, 1) == 0 && tracker.band(7, 2, high, 30, 0.1, 1) == 1);
     LIBERAFX_CHECK(tracker.band(7, 1, high, 21, 0.1, 2) == 0 && tracker.band(7, 2, high, 19, 0.1, 2) == 1);
-    LIBERAFX_CHECK(tracker.size() == 2);
+    LIBERAFX_CHECK(tracker.size() == 2 && tracker.lastBand(7, 2) == 1 && tracker.lastBand(7, 3) == kLbNoPreviousBand);
     tracker.endFrame(2 + kLbForgetViewFrames + 1);
     LIBERAFX_CHECK(tracker.size() == 0);
     LIBERAFX_CHECK(tracker.band(7, 1, high, 21, 0.1, 100) == 1); // forgotten: no hysteresis
@@ -127,6 +127,8 @@ int main()
     LIBERAFX_CHECK(libera_render_description_lod_bands(handle, 2, bands, 2, &count, nullptr) == LIBERA_OK &&
         bands[0] == 20 && bands[1] == 60);
     LIBERAFX_CHECK(libera_render_description_lod_bands(handle, 2, bands, 1, &count, nullptr) == LIBERA_INSUFFICIENT_WORK);
+    auto entries = std::uint32_t{};
+    LIBERAFX_CHECK(libera_render_description_level_count(handle, &entries) == LIBERA_OK && entries == 3);
     auto entry = std::int32_t{};
     LIBERAFX_CHECK(libera_render_description_draw_levels_entry(handle, 0, &entry) == LIBERA_OK && entry == 1);
     auto enabledFlag = std::uint8_t{}, limitedFlag = std::uint8_t{};

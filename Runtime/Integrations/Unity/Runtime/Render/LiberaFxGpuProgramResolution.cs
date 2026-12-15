@@ -109,7 +109,7 @@ namespace LiberaFx.Unity
             for (var draw = 0u; draw < topologyDraws.Length; ++draw)
             {
                 // A Ribbon renderer under a Render Texture target draws into its slot (LiberaGpuParticleRuntime.Topology.cs).
-                var topology = TopologyDraw(payload, index, draw, renderView);
+                var topology = TopologyDraw(payload, index, draw, renderView, scopeLevels);
                 topologyDraws[draw] = topology;
                 // #140: a publish-only topology is built for Topology Points and never drawn. #181: a ribbon takes its
                 // texture only through its Material pin: a Procedural Material's texture or an Engine Material's surface.
@@ -159,7 +159,8 @@ namespace LiberaFx.Unity
                 sort = Sort(renderer.targetKind, renderer.slotBlend, renderer.sortGroup, renderer.globalOrder, renderer.order,
                     payload.String(NativeDescriptions.StringRendererTargetSlot, index, 0),
                     (renderer.flags & NativeDescriptions.RendererHasBounds) != 0, renderer.boundsMode, renderer.boundsPadding,
-                    renderer.boundsCenter, renderer.boundsExtent).InView(renderView),
+                    renderer.boundsCenter, renderer.boundsExtent).InView(renderView)
+                    .WithLevels(scopeLevels, payload.LevelsEntry(index, 0, 0)), // #146/#185
                 topologyDraws = topologyDraws,
                 topologyMaterials = topologyMaterials,
                 nodeId = nodeId,
@@ -287,7 +288,7 @@ namespace LiberaFx.Unity
 
         // A Ribbon renderer of the program's particles (GpuProgramDelivery.topologyDraws), built and drawn on the GPU.
         private static unsafe LiberaGpuTopologyDrawPayload TopologyDraw(NativeGpuPayload payload, uint program, uint index,
-            string renderView)
+            string renderView, LiberaFxLodLevels levels)
         {
             var info = payload.Topology(program, index);
             var draw = new LiberaGpuTopologyDrawPayload
@@ -315,7 +316,7 @@ namespace LiberaFx.Unity
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
                     payload.String(NativeDescriptions.StringTopologyTargetSlot, program, index),
                     (info.flags & NativeDescriptions.TopologyHasBounds) != 0, info.boundsMode, info.boundsPadding, info.boundsCenter,
-                    info.boundsExtent).InView(renderView)
+                    info.boundsExtent).InView(renderView).WithLevels(levels, payload.LevelsEntry(program, 1, index)) // #146/#185
             };
             if ((info.flags & NativeDescriptions.TopologyHasCustom) != 0)
             {

@@ -97,7 +97,8 @@ public:
     virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
     {
         auto relevance = FInstancedStaticMeshSceneProxy::GetViewRelevance(view);
-        if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken))
+        if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
+            !LiberaRenderViews::Draws(*view, LodToken))
         {
             relevance.bDrawRelevance = false;
             relevance.bShadowRelevance = false;
@@ -112,6 +113,8 @@ public:
 
     // #128: the scope's Render View token, set before the proxy is added.
     FPrimitiveComponentId ViewToken;
+    // #146/#185: the renderer's quality / LOD token (LiberaLodViews.h), set before the proxy is added.
+    FPrimitiveComponentId LodToken;
 
 private:
     std::atomic<bool> bOwnerVisible = true;
@@ -128,7 +131,8 @@ public:
     virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
     {
         auto relevance = FStaticMeshSceneProxy::GetViewRelevance(view);
-        if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken))
+        if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
+            !LiberaRenderViews::Draws(*view, LodToken))
         {
             relevance.bDrawRelevance = false;
             relevance.bShadowRelevance = false;
@@ -142,6 +146,7 @@ public:
     }
 
     FPrimitiveComponentId ViewToken;
+    FPrimitiveComponentId LodToken; // #146/#185
 
 private:
     std::atomic<bool> bOwnerVisible = true;
@@ -220,7 +225,7 @@ public:
     {
         auto relevance = FPrimitiveViewRelevance{};
         relevance.bDrawRelevance = IsShown(view) && bOwnerVisible.load(std::memory_order_relaxed) &&
-            LiberaRenderViews::Draws(*view, ViewToken);
+            LiberaRenderViews::Draws(*view, ViewToken) && LiberaRenderViews::Draws(*view, LodToken);
         relevance.bDynamicRelevance = true;
         relevance.bRenderInMainPass = ShouldRenderInMainPass();
         relevance.bShadowRelevance = false;
@@ -249,6 +254,8 @@ public:
     bool bRenderTargetSlot = false;
     // #128: the scope's Render View token, set before the proxy is added.
     FPrimitiveComponentId ViewToken;
+    // #146/#185: the renderer's quality / LOD token (LiberaLodViews.h), set before the proxy is added.
+    FPrimitiveComponentId LodToken;
     mutable FLiberaRenderTargetCapture SlotCapture;
 
 private:
@@ -511,6 +518,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
     LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     auto* instancedProxy = new FLiberaInstancedStaticMeshSceneProxy(proxyDesc, world->Scene->GetFeatureLevel());
     instancedProxy->ViewToken = Placement.ViewToken;
+    instancedProxy->LodToken = Placement.LodToken;
     impl.SceneData.SceneProxy = instancedProxy;
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
@@ -756,6 +764,7 @@ bool FLiberaNativeMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStati
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     auto* meshProxy = new FLiberaStaticMeshSceneProxy(proxyDesc);
     meshProxy->ViewToken = Placement.ViewToken;
+    meshProxy->LodToken = Placement.LodToken;
     SceneData.SceneProxy = meshProxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;
@@ -874,6 +883,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
         MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
     proxy->bRenderTargetSlot = !Placement.Slot.IsNone();
     proxy->ViewToken = Placement.ViewToken;
+    proxy->LodToken = Placement.LodToken;
     SceneData.SceneProxy = proxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;

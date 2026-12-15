@@ -102,6 +102,9 @@ public:
     // #128: the Render View token of the scope this runtime draws for (LiberaRenderViewTokens.h). Views whose
     // HiddenPrimitives hold it skip this runtime's per-view passes (ribbons, fluid plane and volume). 0 = every view.
     void SetRenderViewToken(uint32 token);
+    // #146/#185: the tokens of the scope's quality / LOD entries (by entry, LiberaLodViews.h): a Ribbon Renderer drawn
+    // by this program skips views whose HiddenPrimitives hold its entry's token.
+    void SetLodTokens(TArray<uint32> tokens);
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
@@ -316,6 +319,7 @@ private:
     TArray<TObjectPtr<ULiberaFluidOutputTexture>> FluidOutputTextures;
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
     uint32 RenderViewToken = 0;
+    TArray<uint32> LodTokens;
     TSharedPtr<FLiberaGpuFluid2DConfiguration, ESPMode::ThreadSafe> FluidConfiguration;
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;

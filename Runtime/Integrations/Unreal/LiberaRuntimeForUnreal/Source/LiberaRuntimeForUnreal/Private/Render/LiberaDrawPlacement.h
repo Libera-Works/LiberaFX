@@ -51,6 +51,10 @@ struct FLiberaDrawPlacement
     // itself from views whose HiddenPrimitives hold the token.
     FName View = FName(TEXT("Game"));
     FPrimitiveComponentId ViewToken;
+    // #146/#185: the token of the renderer's quality / LOD entry (LiberaLodViews.h); invalid = every tier and band.
+    // The proxy hides itself from views whose HiddenPrimitives hold it.
+    FPrimitiveComponentId LodToken;
+    int32 LodEntry = -1;
 
     float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }

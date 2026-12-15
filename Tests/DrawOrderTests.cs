@@ -419,6 +419,7 @@ public static partial class DrawOrderTests
         Write("draw-order.lfxp", 0);
         Write("draw-order-front.lfxp", 1);
         WriteRenderViewFixtures(directory);
+        WriteQualityLodFixture(directory);
     }
 
     private static GraphSnapshot Pair(int globalOrder)

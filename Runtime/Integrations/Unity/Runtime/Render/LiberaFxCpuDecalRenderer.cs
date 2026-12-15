@@ -56,7 +56,8 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("A CPU Decal Renderer draws at most 65536 decals.");
             var total = (int)count;
             projectors.Begin();
-            if (total > 0 && LiberaFxDecalProjectors.Available)
+            // #146/#185: decals are scene objects, not per camera: placed while some camera's band draws them.
+            if (total > 0 && LiberaFxDecalProjectors.Available && LiberaFxLodViews.DrawnAnywhere(definition.sort, parent))
             {
                 var effectToWorld = host.EffectToHostMatrix();
                 var drawMatrix = definition.drawRows != null

@@ -75,7 +75,8 @@ namespace LiberaFx.Unity
             var stride = gpuProgram.renderStride;
             var rows = decalRows;
             decalProjectors.Begin();
-            if (LiberaFxDecalProjectors.Available)
+            // #146/#185: decals are scene objects, not per camera: placed while some camera's band draws them.
+            if (LiberaFxDecalProjectors.Available && LiberaFxLodViews.DrawnAnywhere(drawSort, transform))
                 for (var row = 0; row + stride <= rows.Length; row += stride)
                 {
                     var at = row;

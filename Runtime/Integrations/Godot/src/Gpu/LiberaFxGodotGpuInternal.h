@@ -440,7 +440,8 @@ struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
 // Draw order (sort-order.md, LiberaFxGodotGpuDrawOrder.cpp): once per frame before presentation, each emitter's
 // sort anchor (the owner's position), its nodes moved there with their sort offsets, and Global Order on materials.
 // Each draw node's custom AABB is its package box (bounds.md) in the scope owner's space, converted with coordinates.
-void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates);
+// #146/#185: tier (lod_views::tierOf) picks the LOD bands of limited draws; their nodes get the LOD view layers.
+void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates, int tier);
 // effectToHost x Translate(O) relative to the sort anchor (O - anchor taken in double, #144 stage 5): the rows the
 // instance, metaball and topology writers place geometry with.
 auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>;

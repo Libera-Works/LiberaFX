@@ -189,7 +189,12 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
             return placed;
         godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), placement.instance);
-        draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
+        {
+            const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
+            draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+                &placement.instance.origin,
+                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+        }
         if (renderable.mirrorInstance.isValid())
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
         renderable.drawWorld = drawTransform;

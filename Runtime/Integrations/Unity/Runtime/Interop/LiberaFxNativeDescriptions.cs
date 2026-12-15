@@ -380,6 +380,23 @@ namespace LiberaFx.Unity
             out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_draw(IntPtr description, uint draw, ref NativeDrawInfo info);
+        // #146/#185 quality and LOD of draws (LbInteropDrawDescription.h, LbInteropGpuPayload.h).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_level_count(IntPtr description, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_lod_bands(IntPtr description, uint tier, double* destination,
+            ulong capacity, out ulong count, out double hysteresis);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_level(IntPtr description, int entry, uint tier, int band,
+            out byte enabled, out byte limited);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_draw_levels_entry(IntPtr description, uint draw, out int entry);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_draw_levels_entry(IntPtr payload, uint program, uint kind, uint index,
+            out int entry);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_lod_band_for(double* bands, uint count, double distance, int previous,
+            double hysteresis, out int band);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_draw_string(IntPtr description, uint draw, uint which,
             byte* destination, ulong capacity, out ulong byteCount);
@@ -575,6 +592,14 @@ namespace LiberaFx.Unity
             return info;
         }
 
+        /// <summary>#146/#185 the quality / LOD entry of a renderer (kind 0) or topology draw (kind 1); -1 = none.</summary>
+        internal int LevelsEntry(uint program, uint kind, uint index)
+        {
+            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_draw_levels_entry(Handle, program, kind, index, out var entry),
+                "libera_gpu_payload_draw_levels_entry");
+            return entry;
+        }
+
         internal NativeGpuRendererInfo Renderer(uint program, uint renderer)
         {
             var info = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };
@@ -753,6 +778,50 @@ namespace LiberaFx.Unity
             return NativeDescriptions.ReadString((byte* destination, ulong capacity, out ulong count) =>
                 NativeDescriptions.libera_render_description_render_view(description, destination, capacity, out count),
                 "libera_render_description_render_view");
+        }
+
+        /// <summary>#146/#185 a draw's quality / LOD entry; -1 = every tier and band.</summary>
+        internal int LevelsEntry(uint draw)
+        {
+            NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_levels_entry(Handle, draw, out var entry),
+                "libera_render_description_draw_levels_entry");
+            return entry;
+        }
+
+        /// <summary>#146/#185 the scope's quality / LOD table, or null when no draw is limited.</summary>
+        internal LiberaFxLodLevels Levels()
+        {
+            NativeDescriptions.Require(NativeDescriptions.libera_render_description_level_count(Handle, out var entries),
+                "libera_render_description_level_count");
+            if (entries == 0) return null;
+            var bands = new double[LiberaFxLodLevels.TierCount][];
+            var hysteresis = 0.0;
+            for (var tier = 0u; tier < bands.Length; ++tier)
+            {
+                NativeDescriptions.Require(NativeDescriptions.libera_render_description_lod_bands(Handle, tier, null, 0,
+                    out var count, out hysteresis), "libera_render_description_lod_bands");
+                bands[tier] = new double[count];
+                if (count != 0)
+                    fixed (double* destination = bands[tier])
+                        NativeDescriptions.Require(NativeDescriptions.libera_render_description_lod_bands(Handle, tier, destination,
+                            count, out count, out hysteresis), "libera_render_description_lod_bands");
+            }
+            var all = new bool[entries, LiberaFxLodLevels.TierCount];
+            var masks = new ulong[entries, LiberaFxLodLevels.TierCount];
+            for (var entry = 0; entry < entries; ++entry)
+                for (var tier = 0u; tier < LiberaFxLodLevels.TierCount; ++tier)
+                {
+                    NativeDescriptions.Require(NativeDescriptions.libera_render_description_level(Handle, entry, tier, 0,
+                        out _, out var limited), "libera_render_description_level");
+                    all[entry, tier] = limited == 0;
+                    for (var band = 0; band < bands[tier].Length; ++band)
+                    {
+                        NativeDescriptions.Require(NativeDescriptions.libera_render_description_level(Handle, entry, tier, band,
+                            out var enabled, out _), "libera_render_description_level");
+                        if (enabled != 0) masks[entry, tier] |= 1ul << band;
+                    }
+                }
+            return new LiberaFxLodLevels(hysteresis, bands, all, masks);
         }
 
         internal NativeDrawInfo Draw(uint draw)

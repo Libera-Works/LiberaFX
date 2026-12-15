@@ -150,7 +150,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     if (count > 0 && evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok)
         return Fail(TEXT("CPU decal Render Graph evaluation failed."));
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    // #146/#185: engine decals cannot be hidden per view; they draw while some view draws their LOD entry.
+    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() &&
+        LiberaLodViews::DrawnAnywhere(instance.Definition->Lod, system.Placement.LodEntry);
     const auto* slots = system.DecalSlots;
     auto* material = batch.Material.Get();
     for (auto index = 0; index < count; ++index)

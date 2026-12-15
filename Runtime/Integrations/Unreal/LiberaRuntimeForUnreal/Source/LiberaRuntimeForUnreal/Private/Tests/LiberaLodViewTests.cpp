@@ -1,0 +1,223 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraComponent.h"
+#include "Components/LiberaRenderViewsComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Render/LiberaRenderViewTokens.h"
+#include "Render/LiberaLodViews.h"
+#include "Transport/LiberaQualityContext.h"
+#include "TextureResource.h"
+#include "RenderingThread.h"
+#include "ShaderCompiler.h"
+
+// #146/#185 LOD per view (docs/design/quality-lod.md §3.4, §3.5, §7) in Unreal.
+//  - Fixture (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests --draw-order-fixtures <dir>`): quality-lod.lfxp,
+//    red "All" (every tier and distance), green "High" (never on Low), blue "Near" (High and up, closer than 20 m).
+//  - The effect registers one LOD token per entry. With -LiberaDrawOrderPixels on a real RHI two scene captures look
+//    at it from 5 m and 30 m in the same frame: on High (game tier 2) the near view sees red, green and blue and the
+//    far view red and green; on Low (tier 0) both see red only. -LiberaLodViewOutput=<dir> saves the captures.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaLodViewTest
+{
+constexpr int32 Size = 128;
+
+// Pixels per reference colour (normalised: the tonemapper scales brightness), ignoring the dark background.
+TMap<FString, int32> Count(const TArray<FFloat16Color>& pixels)
+{
+    const TPair<const TCHAR*, FVector> colours[] = {{TEXT("red"), FVector(1, 0, 0)}, {TEXT("green"), FVector(0, 1, 0)},
+        {TEXT("blue"), FVector(0, 0, 1)}, {TEXT("yellow"), FVector(1, 1, 0)}};
+    auto counts = TMap<FString, int32>{};
+    for (const auto& pixel : pixels)
+    {
+        const auto value = FVector(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat());
+        if (value.GetMax() < 0.05) continue;
+        const auto unit = value / value.GetMax();
+        auto best = FString{};
+        auto distance = TNumericLimits<double>::Max();
+        for (const auto& colour : colours)
+            if (FVector::DistSquared(unit, colour.Value) < distance)
+            {
+                distance = FVector::DistSquared(unit, colour.Value);
+                best = colour.Key;
+            }
+        if (distance < 0.1) ++counts.FindOrAdd(best);
+    }
+    return counts;
+}
+
+void Save(const TArray<FFloat16Color>& pixels, const FString& name)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaLodViewOutput="), directory)) return;
+    auto copy = pixels;
+    for (auto& pixel : copy) pixel.A = FFloat16(1.0f);
+    FImageUtils::SaveImageByExtension(*FPaths::Combine(directory, name + TEXT(".png")),
+        FImageView(copy.GetData(), Size, Size, ERawImageFormat::RGBA16F));
+}
+}
+
+bool FLiberaLodViewTest::RunTest(const FString&)
+{
+    using namespace LiberaLodViewTest;
+    // Core's rule (the engine applies it per view): bands [20] with hysteresis 0.1.
+    const auto bands = std::vector<double>{20};
+    auto tracker = liberafx::levels::ViewBandTracker{};
+    TestEqual(TEXT("5 m is band 0"), tracker.band(1, 1, bands, 5, 0.1, 1), 0);
+    TestEqual(TEXT("30 m is past the last band"), tracker.band(1, 2, bands, 30, 0.1, 1), liberafx::levels::kLbBeyondBands);
+
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
+    {
+        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to check real packages."));
+        return !HasAnyErrors();
+    }
+    const auto previousTier = GetLiberaQualityTier();
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ULiberaSpawnableComponent* effect = nullptr;
+    ON_SCOPE_EXIT
+    {
+        SetLiberaQualityTier(previousTier);
+        if (effect) effect->Stop();
+        FlushRenderingCommands();
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read quality-lod.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("quality-lod.lfxp")))))
+        return false;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept quality-lod.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+
+    SetLiberaQualityTier(2);
+    const auto origin = FVector(200, 100, 50);
+    auto* cameraActor = world->SpawnActor<AActor>();
+    auto* camera = NewObject<UCameraComponent>(cameraActor);
+    cameraActor->SetRootComponent(camera);
+    camera->RegisterComponent();
+    camera->SetWorldLocationAndRotation(origin + FVector(-500, 0, 0), FRotator::ZeroRotator);
+    const auto tick = [&](int32 frames)
+    {
+        for (auto frame = 0; frame < frames; ++frame)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+            FlushRenderingCommands();
+        }
+        const auto deadline = FPlatformTime::Seconds() + 300;
+        while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
+        {
+            GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
+            FPlatformProcess::Sleep(0.01f);
+        }
+    };
+    // Both captures frame the same 4.4 m wide strip: the far one with a narrower field of view.
+    const auto capture = [&](double metres) -> USceneCaptureComponent2D*
+    {
+        auto* actor = world->SpawnActor<ASceneCapture2D>(origin + FVector(-metres * 100, 0, 0), FRotator::ZeroRotator);
+        auto* view = actor->GetCaptureComponent2D();
+        auto* target = NewObject<UTextureRenderTarget2D>(actor);
+        target->ClearColor = FLinearColor::Black;
+        target->InitCustomFormat(Size, Size, PF_FloatRGBA, true);
+        target->UpdateResourceImmediate();
+        view->TextureTarget = target;
+        view->bCaptureEveryFrame = false;
+        view->bCaptureOnMovement = false;
+        view->FOVAngle = static_cast<float>(FMath::RadiansToDegrees(2 * FMath::Atan(2.2 / metres)));
+        view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+        view->ShowFlags.SetTemporalAA(false);
+        view->ShowFlags.SetAntiAliasing(false);
+        view->ShowFlags.SetEyeAdaptation(false);
+        view->ShowFlags.SetMotionBlur(false);
+        view->ShowFlags.SetBloom(false);
+        view->ShowFlags.SetFog(false);
+        view->ShowFlags.SetAtmosphere(false);
+        view->ShowFlags.SetLensFlares(false);
+        view->ShowFlags.SetGrain(false);
+        return view;
+    };
+    auto* nearView = capture(5);
+    auto* farView = capture(30);
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    actor->SetActorLocation(origin);
+    effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->Package = package;
+    effect->EffectCameraOverride = camera;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+    tick(3);
+    TestEqual(TEXT("The game tier reaches LOD"), LiberaLodViews::CurrentTier(), 2u);
+
+    if (GUsingNullRHI || !FParse::Param(FCommandLine::Get(), TEXT("LiberaDrawOrderPixels")))
+    {
+        AddInfo(TEXT("Pixels not checked (-LiberaDrawOrderPixels on a real RHI)."));
+        return !HasAnyErrors();
+    }
+    const auto read = [&](USceneCaptureComponent2D* view, const FString& name)
+    {
+        tick(3);
+        world->SendAllEndOfFrameUpdates();
+        FlushRenderingCommands();
+        TArray<FFloat16Color> pixels;
+        for (auto frame = 0; frame < 6; ++frame)
+        {
+            view->CaptureScene();
+            FlushRenderingCommands();
+            if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+            {
+                GShaderCompilingManager->FinishAllCompilation();
+                GShaderCompilingManager->ProcessAsyncResults(false, true);
+                tick(1);
+            }
+        }
+        view->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+        Save(pixels, name);
+        const auto counts = Count(pixels);
+        AddInfo(FString::Printf(TEXT("%s: red %d, green %d, blue %d"), *name, counts.FindRef(TEXT("red")),
+            counts.FindRef(TEXT("green")), counts.FindRef(TEXT("blue"))));
+        return counts;
+    };
+    // High: the near view draws all three; the far view (past 20 m) not the blue "Near" card. Both views in one frame:
+    // read the far one right after the near one, without the effect changing in between.
+    const auto nearHigh = read(nearView, TEXT("near-high"));
+    const auto farHigh = read(farView, TEXT("far-high"));
+    TestTrue(TEXT("High, 5 m: red, green and blue"), nearHigh.FindRef(TEXT("red")) > 20 && nearHigh.FindRef(TEXT("green")) > 20 &&
+        nearHigh.FindRef(TEXT("blue")) > 20);
+    TestTrue(TEXT("High, 30 m: red and green"), farHigh.FindRef(TEXT("red")) > 20 && farHigh.FindRef(TEXT("green")) > 20);
+    TestEqual(TEXT("High, 30 m: no blue (band 0 only)"), farHigh.FindRef(TEXT("blue")), 0);
+    // Low: only red, in both views.
+    SetLiberaQualityTier(0);
+    const auto nearLow = read(nearView, TEXT("near-low"));
+    const auto farLow = read(farView, TEXT("far-low"));
+    TestTrue(TEXT("Low, 5 m: red"), nearLow.FindRef(TEXT("red")) > 20);
+    TestEqual(TEXT("Low, 5 m: no green or blue"), nearLow.FindRef(TEXT("green")) + nearLow.FindRef(TEXT("blue")), 0);
+    TestEqual(TEXT("Low, 30 m: no green or blue"), farLow.FindRef(TEXT("green")) + farLow.FindRef(TEXT("blue")), 0);
+    return !HasAnyErrors();
+}
+#endif

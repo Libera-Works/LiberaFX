@@ -497,6 +497,27 @@
       "timeoutSeconds": 180,
       "$comment": "#128 per-view drawing (docs/design/camera-views.md): two SubViewports of one World3D; an untagged camera shows only the Game scope, a camera in group libera_view_Minimap (cull mask 0) gets the Minimap layer and shows only the Minimap scope; set_camera_view maps a camera too."
     },
+    "lod_view_smoke": {
+      "files": [
+        {
+          "from": "draw-order/quality-lod.lfxp",
+          "to": "quality-lod.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#146/#185 quality and LOD per view: quality-lod.lfxp seen by SubViewport cameras at 5 m and 30 m; at High the near camera shows red, green, blue and the far one red, green; at Low both only red; each camera keeps one reserved LOD layer."
+    },
     "visibility_skip_smoke": {
       "files": [
         {

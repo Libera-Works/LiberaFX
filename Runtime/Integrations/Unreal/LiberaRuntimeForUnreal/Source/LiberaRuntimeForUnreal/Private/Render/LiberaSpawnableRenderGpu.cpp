@@ -756,12 +756,15 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             if (model.bDecal)
             {
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
-                    UpdateGpuDecals(*instance, index, *runtime, visible, inverseView, origin, projection, time);
+                    UpdateGpuDecals(*instance, index, *runtime, visible &&
+                        LiberaLodViews::DrawnAnywhere(instance->Definition->Lod, model.Placement.LodEntry), // #146/#185
+                        inverseView, origin, projection, time);
                 continue;
             }
             if (model.bSprite && !model.Sprite.TargetSlot.IsNone())
             {
-                SubmitGpuSpriteTarget(*instance, index, visible);
+                SubmitGpuSpriteTarget(*instance, index,
+                    visible && LiberaLodViews::DrawnAnywhere(instance->Definition->Lod, model.Placement.LodEntry)); // #146/#185
                 continue;
             }
             // #181: a Procedural Model whose triangles changed: its rebuilt mesh replaces the primitive.

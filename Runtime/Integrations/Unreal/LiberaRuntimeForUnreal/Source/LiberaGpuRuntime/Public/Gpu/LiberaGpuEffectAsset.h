@@ -313,6 +313,8 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() bool bCrossRibbon = false;
     // #186: the renderer's Loop (Build closes every strip of three or more points).
     UPROPERTY() bool bLoop = false;
+    // #146/#185: the renderer's quality / LOD entry in its scope's drawLevels (-1 = every tier and band).
+    UPROPERTY() int32 LodEntry = -1;
     UPROPERTY() FVector3f Up = FVector3f(0, 1, 0);
     // #89: LIBERA_RIBBON_UV_* and the shader's Uv constant (GpuShared/GpuRibbonUv.lsl).
     UPROPERTY() uint32 UvMode = 0;

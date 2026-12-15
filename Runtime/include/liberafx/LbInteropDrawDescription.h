@@ -173,6 +173,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(
     LiberaRenderDescriptionHandle description, uint32_t tier, double* destination, uint64_t capacity, uint64_t* outCount,
     double* outHysteresis);
+/* The number of quality / LOD entries of the description's drawLevels (0 = everything draws everywhere). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_count(
+    LiberaRenderDescriptionHandle description, uint32_t* outCount);
 /* A draw's levels entry (its target's "levels"; LIBERA_LOD_NO_LEVELS = draws everywhere). GPU renderer bindings carry
    the same "levels" in their target, read by the adapter. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(

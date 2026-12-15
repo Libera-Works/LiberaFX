@@ -89,6 +89,8 @@ public:
     // The band of (instance, view) this frame; the first ask for a pair takes the band without hysteresis.
     auto band(std::uint64_t instance, std::uint64_t view, const std::vector<double>& bands, double distance,
         double hysteresis, std::uint64_t frame) -> std::int32_t;
+    // The band last decided for (instance, view), or kLbNoPreviousBand.
+    auto lastBand(std::uint64_t instance, std::uint64_t view) const noexcept -> std::int32_t;
     // Forgets pairs not asked about for kLbForgetViewFrames frames (call once per frame).
     void endFrame(std::uint64_t frame);
     void forgetInstance(std::uint64_t instance);

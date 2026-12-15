@@ -113,6 +113,7 @@ namespace LiberaFx.Unity
                     ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * topology.OwnDraw * drawRows)
                     : new Bounds(emitterPosition, boundsSize);
                 var sort = topology.Sort;
+                if (!LiberaFxLodViews.Draws(camera, sort, transform)) continue; // #146/#185 LOD per view
                 topology.Draw(camera, effectToWorld, SortedBounds(sort, bounds, camera, topology.Material), gameObject.layer,
                     sort.Prioritized(topology.Material));
             }
