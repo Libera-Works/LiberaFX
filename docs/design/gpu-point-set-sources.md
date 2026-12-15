@@ -106,6 +106,7 @@ Per engine:
 - Native `liberafx_gpu_point_set_tests`: CPU capture ≡ reference GPU publish + decode (same particles, same order); the topology conversion ≡ the CPU strip conversion; region layout and limits; `packGpu` reservations and word 27; decode rejects bad regions.
 - .NET `--gpu-point-set-sources`: the node accepts GPU systems and GPU topologies, package kinds 9/10 and flags, `pointSetPublishes` and publish-only topology draws, errors (Weight, Point Attributes, another scope, too many), the card note, and a native host: the block reservation, word 27, a hand-over region read by a CPU particle system.
 - Engines: `gpu-point-set-source.lfxp` (a GPU system publishes 16 particles, a GPU reader copies point i, a CPU reader copies point i through the readback): Unreal `Libera.Runtime.GpuPointSetSource`, Godot `gpu_point_set_source_smoke.gd`, Unity `LiberaGpuPointSetSourceVerification`.
+  - Readback latency (#228): Godot and Unity run real frames, where the asynchronous readback arrives later when the machine is busy (Unity: frame 3–4 alone, 9 seen while other engines built). Their checks therefore wait until Swarm Points has been handed over at least twice and report the first frame, with a 240-frame budget that only catches a readback that never comes. Unreal blocks until the GPU is idle after each test frame, so its 6-frame bound does not depend on load and stays.
 
 ## 7. Progress
 

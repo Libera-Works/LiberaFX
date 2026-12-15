@@ -21,11 +21,16 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGpuPointSetSourceVerification
     {
         const string Key = "LiberaGpuPointSetSourceVerification.Active";
-        const int HandOffFrames = 8, CheckFrames = 10;
+        // #228: AsyncGPUReadback latency in frames grows when the machine is loaded (frame 3-4 alone, 9 seen while
+        // other engines built), so the check waits for the hand-off instead of counting it against a short budget.
+        // HandOffBudgetFrames / HandOffBudgetSeconds only stop a run whose readback never arrives.
+        const int CheckFrames = 10, HandOffBudgetFrames = 240;
+        const float HandOffBudgetSeconds = 20f;
         static LiberaFxSpawnableComponent effect;
         static string swarmId, copyId, echoId;
         static int startFrame, firstHandOffFrame = -1;
         static float startTime;
+        static double startRealtime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-point-set-source-verification.txt");
 
         static LiberaGpuPointSetSourceVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -72,8 +77,10 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                Time.captureFramerate = 60; // game time by frames: batchmode frames are far shorter than 1/60 s
                 startFrame = Time.frameCount;
                 startTime = Time.time;
+                startRealtime = EditorApplication.timeSinceStartup;
                 EditorApplication.update += Check;
             }
             catch (Exception error) { Finish(error); }
@@ -95,8 +102,13 @@ namespace LiberaFx.Unity.Editor
                 Require(swarm.PointSetPublishCount == 2, "Swarm publishes two Point Sets: " + swarm.PointSetPublishCount);
                 var points = Publish(swarm, false);
                 if (firstHandOffFrame < 0 && points.HandOffs > 0) firstHandOffFrame = Time.frameCount - startFrame;
-                // Batchmode frames are short: wait in frames and game time.
-                if (Time.frameCount - startFrame < CheckFrames || Time.time < startTime + 0.5f) return;
+                // Wait in frames and game time, then until the readback has been handed over
+                // at least twice (it keeps flowing, not a one-off), within a budget that only catches a readback that
+                // never arrives.
+                var frames = Time.frameCount - startFrame;
+                var waited = EditorApplication.timeSinceStartup - startRealtime;
+                var outOfBudget = frames >= HandOffBudgetFrames && waited >= HandOffBudgetSeconds;
+                if (!outOfBudget && (frames < CheckFrames || Time.time < startTime + 0.5f || points.HandOffs < 2)) return;
                 EditorApplication.update -= Check;
                 var report = Verify(swarm, points, Publish(swarm, true));
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Set sources match Core's reference\n");
@@ -158,11 +170,12 @@ namespace LiberaFx.Unity.Editor
             report += $"Copy: {followed} of {copied.Count(p => p.alive != 0)} live particles at Swarm point + (0, 0, 1), worst {worst:G3}\n";
             Require(followed == 16, "Copy particle i follows Swarm point i + (0, 0, 1): " + report);
 
-            // The readback: only Swarm Points (Echo reads it on the CPU), handed to the host within a few frames.
+            // The readback: only Swarm Points (Echo reads it on the CPU) is handed to the host, repeatedly. Its latency in
+            // frames is reported, not bounded (#228): it depends on how busy the GPU and the machine are.
             report += $"readback: Swarm Points {points.ReadbackRequests} requests, {points.HandOffs} hand-offs (first at frame {firstHandOffFrame}, last {points.LastHandOff}); " +
                 $"Swarm Lines {lines.ReadbackRequests} requests, {lines.HandOffs} hand-offs\n";
-            Require(points.HandOffs > 0 && points.LastHandOff == NativeResult.Ok && firstHandOffFrame >= 0 && firstHandOffFrame <= HandOffFrames,
-                "Swarm Points is read back and handed to the host within " + HandOffFrames + " frames: " + report);
+            Require(points.HandOffs >= 2 && points.LastHandOff == NativeResult.Ok && firstHandOffFrame >= 0,
+                "Swarm Points is read back and handed to the host, more than once: " + report);
             Require(lines.ReadbackRequests == 0 && lines.HandOffs == 0, "Swarm Lines has no CPU reader and is never read back: " + report);
             Require(effect.InspectCpuParticleCount(new NativeSignal(echoId).Id, out var echoes) == NativeResult.Ok, "Read Echo's particle count.");
             report += $"Echo: {echoes} CPU particles\n";
@@ -211,6 +224,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
+            Time.captureFramerate = 0;
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
