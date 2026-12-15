@@ -16,5 +16,16 @@
   "QualityLod.BandUpTo": "< {0} m",
   "QualityLod.Never": "not drawn",
   "QualityLod.Tab": "Quality and LOD",
-  "QualityLod.DrawOrderTab": "Draw order"
+  "QualityLod.DrawOrderTab": "Draw order",
+  "QualityLod.Settings.Title": "Quality and LOD",
+  "QualityLod.Settings.Help": "The project's five quality tier slots (the game passes 0 to 4), which ones the project uses, the default tier, and named LOD presets (band borders in metres) that effects can pick per tier. Effects pick up a changed preset the next time they compile. Saved in the project settings file.",
+  "QualityLod.Settings.Project": "Project: {0}",
+  "QualityLod.Settings.Used": "Used",
+  "QualityLod.Settings.Default": "Default",
+  "QualityLod.Settings.Presets": "LOD presets",
+  "QualityLod.Settings.PresetName": "Name",
+  "QualityLod.Settings.PresetBands": "Distances (m)",
+  "QualityLod.Settings.AddPreset": "Add preset",
+  "QualityLod.Settings.Remove": "Remove",
+  "QualityLod.Settings.Save": "Save"
 }

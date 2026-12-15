@@ -29,6 +29,7 @@ public static partial class QualityLodTests
             Edits();
             Screen();
             Mcp();
+            SettingsTab();
         }
         finally { QualityLevels.Presets = presets; }
         Console.WriteLine("Quality and LOD: parameters, stored forms, package entries, presets, Spawnable scopes, persistence, edits and the screen passed.");

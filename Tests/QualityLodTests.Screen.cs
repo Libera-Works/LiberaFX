@@ -132,5 +132,37 @@ public static partial class QualityLodTests
         Require(failed && graph.QualityLodLevels(null).Tiers[1].Bands.Count == 0, "Decreasing bands are an MCP error and change nothing.");
     }
 
+    // Settings ▸ Quality and LOD: rename a tier, add a preset, save into the project settings file and read back.
+    private static void SettingsTab()
+    {
+        var model = new LiberaFx.ViewModels.Main.MainViewModel();
+        var settings = new LiberaFx.Views.Windows.SettingsWindow { DataContext = model };
+        var before = model.TeamProfiles.Active.Settings;
+        try
+        {
+            settings.Show();
+            Dispatcher.UIThread.RunJobs();
+            var tierName = settings.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "QualityTierName0");
+            Require(tierName.Text == model.TeamProfiles.Active.Settings.EffectiveQualityTiers[0].Name, "The tab shows the project's tier names.");
+            tierName.Text = "Mobile";
+            settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "AddLodPresetButton")
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SaveQualityLevelsButton")
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var saved = model.TeamProfiles.Active.Settings;
+            Require(saved.EffectiveQualityTiers[0].Name == "Mobile" && saved.EffectiveLodPresets.Any(preset => preset.Bands.SequenceEqual([20.0, 60.0])),
+                "Save writes the tier names and the new preset: " + model.TeamProfiles.Status);
+            Require(QualityLevels.Tiers[0].Name == "Mobile", "The editor uses the saved tier names.");
+        }
+        finally
+        {
+            settings.Close();
+            model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, before.EffectiveQualityTiers, before.EffectiveDefaultQualityTier,
+                before.EffectiveLodPresets);
+            model.DisposeStorageFiles();
+        }
+    }
+
     private static void Pump(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
 }

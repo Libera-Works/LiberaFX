@@ -1,0 +1,89 @@
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Main;
+
+namespace LiberaFx.Views.Windows;
+
+// Settings ▸ Quality and LOD (#146/#185, docs/design/quality-lod.md §3.1, §3.2.1): the active project's five tier slots
+// (name, used, default) and its LOD presets (name, distances). Save validates everything and writes the project
+// settings file (TeamProfilesService.SaveQualityLevels).
+public partial class SettingsWindow
+{
+    private readonly List<(TextBox Name, CheckBox Used, RadioButton Default)> _qualityTierRows = [];
+    private readonly List<(Guid Id, TextBox Name, TextBox Bands, Control View)> _lodPresetRows = [];
+
+    private void LoadQualityLevels(TeamProfile profile)
+    {
+        var text = LocalizationService.Shared;
+        QualityLevelsProject.Text = text.Get("QualityLod.Settings.Project", profile.Name);
+        _qualityTierRows.Clear();
+        QualityTierRows.Children.Clear();
+        var tiers = profile.Settings.EffectiveQualityTiers;
+        for (var index = 0; index < tiers.Count; index++)
+        {
+            var name = new TextBox { Name = "QualityTierName" + index, Text = tiers[index].Name, Width = 160 };
+            var used = new CheckBox { Name = "QualityTierUsed" + index, Content = text.Get("QualityLod.Settings.Used"), IsChecked = tiers[index].Used };
+            var isDefault = new RadioButton
+            {
+                Name = "QualityTierDefault" + index, GroupName = "QualityDefaultTier", Content = text.Get("QualityLod.Settings.Default"),
+                IsChecked = index == profile.Settings.EffectiveDefaultQualityTier
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new TextBlock { Text = index.ToString(CultureInfo.InvariantCulture), Width = 16, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(name);
+            row.Children.Add(used);
+            row.Children.Add(isDefault);
+            _qualityTierRows.Add((name, used, isDefault));
+            QualityTierRows.Children.Add(row);
+        }
+        _lodPresetRows.Clear();
+        LodPresetRows.Children.Clear();
+        foreach (var preset in profile.Settings.EffectiveLodPresets) AddLodPresetRow(preset);
+    }
+
+    private void AddLodPresetRow(LodPreset preset)
+    {
+        var text = LocalizationService.Shared;
+        var name = new TextBox { Text = preset.Name, Width = 160, Watermark = text.Get("QualityLod.Settings.PresetName") };
+        var bands = new TextBox
+        {
+            Text = string.Join(", ", preset.Bands.Select(band => band.ToString("0.###", CultureInfo.InvariantCulture))),
+            Width = 220, Watermark = text.Get("QualityLod.Settings.PresetBands")
+        };
+        var remove = new Button { Content = text.Get("QualityLod.Settings.Remove") };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { name, bands, remove } };
+        var entry = (preset.Id, name, bands, (Control)row);
+        remove.Click += (_, _) =>
+        {
+            _lodPresetRows.Remove(entry);
+            LodPresetRows.Children.Remove(row);
+        };
+        _lodPresetRows.Add(entry);
+        LodPresetRows.Children.Add(row);
+    }
+
+    private void OnAddLodPresetClick(object? sender, RoutedEventArgs e)
+    {
+        var names = _lodPresetRows.Select(row => row.Name.Text?.Trim() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name = "LOD";
+        for (var suffix = 2; names.Contains(name); ++suffix) name = "LOD" + suffix;
+        AddLodPresetRow(new LodPreset(Guid.NewGuid(), name, [20, 60]));
+    }
+
+    private void OnSaveQualityLevelsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model) return;
+        var tiers = _qualityTierRows.Select(row => new QualityTierSlot(row.Name.Text?.Trim() ?? "", row.Used.IsChecked == true)).ToArray();
+        var defaultTier = Math.Max(0, _qualityTierRows.FindIndex(row => row.Default.IsChecked == true));
+        // A distance that does not parse reaches the validation as NaN, which the status names.
+        var presets = _lodPresetRows.Select(row => new LodPreset(row.Id, row.Name.Text?.Trim() ?? "",
+            (row.Bands.Text ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : double.NaN).ToArray())).ToArray();
+        if (model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, tiers, defaultTier, presets))
+            LoadQualityLevels(model.TeamProfiles.Active);
+    }
+}

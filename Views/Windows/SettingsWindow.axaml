@@ -380,6 +380,25 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem x:Name="QualityLevelsTab" Header="{DynamicResource Text.QualityLod.Settings.Title}">
+                <ScrollViewer>
+                <StackPanel Margin="10" Spacing="10">
+                    <TextBlock Classes="editor-title" Text="{DynamicResource Text.QualityLod.Settings.Title}" />
+                    <TextBlock Text="{DynamicResource Text.QualityLod.Settings.Help}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="QualityLevelsProject" Classes="editor-label" />
+                    <StackPanel x:Name="QualityTierRows" Spacing="4" />
+                    <TextBlock Classes="editor-label" Text="{DynamicResource Text.QualityLod.Settings.Presets}" />
+                    <StackPanel x:Name="LodPresetRows" Spacing="4" />
+                    <Border Classes="editor-toolbar-group" Padding="4,2" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="AddLodPresetButton" Content="{DynamicResource Text.QualityLod.Settings.AddPreset}" Click="OnAddLodPresetClick" />
+                            <Button x:Name="SaveQualityLevelsButton" Content="{DynamicResource Text.QualityLod.Settings.Save}" Click="OnSaveQualityLevelsClick" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Classes="editor-label" Text="{Binding TeamProfiles.Status}" TextWrapping="Wrap" />
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         <TabItem Classes="settings-group" IsEnabled="False" Focusable="False" Header="{DynamicResource Text.Extensions.Plugins}" />
                 <TabItem Classes="settings-child" Header="{DynamicResource Text.Editor.Inspectors}">
                 <ScrollViewer>

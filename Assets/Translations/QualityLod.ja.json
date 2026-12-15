@@ -16,5 +16,16 @@
   "QualityLod.BandUpTo": "< {0} m",
   "QualityLod.Never": "描画しない",
   "QualityLod.Tab": "品質とLOD",
-  "QualityLod.DrawOrderTab": "描画順"
+  "QualityLod.DrawOrderTab": "描画順",
+  "QualityLod.Settings.Title": "品質とLOD",
+  "QualityLod.Settings.Help": "プロジェクトの 5 つの品質ティア枠（ゲームが 0〜4 を渡します）、プロジェクトで使う枠、既定のティア、エフェクトがティアごとに選べる名前付きのLODプリセット（メートル単位の帯の境界）。プリセットを変えると、エフェクトは次のコンパイルで反映します。プロジェクト設定ファイルに保存されます。",
+  "QualityLod.Settings.Project": "プロジェクト: {0}",
+  "QualityLod.Settings.Used": "使う",
+  "QualityLod.Settings.Default": "既定",
+  "QualityLod.Settings.Presets": "LODプリセット",
+  "QualityLod.Settings.PresetName": "名前",
+  "QualityLod.Settings.PresetBands": "距離 (m)",
+  "QualityLod.Settings.AddPreset": "プリセットを追加",
+  "QualityLod.Settings.Remove": "削除",
+  "QualityLod.Settings.Save": "保存"
 }
