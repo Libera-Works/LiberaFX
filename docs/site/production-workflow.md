@@ -44,7 +44,7 @@ The [installation reference](engine-integration.md) and
 | --- | --- | --- | --- |
 | Browse an engine asset catalog in Content | Supported (`/Game/`, `/Engine/`) | Supported (`Assets/`, `Packages/`) | Supported (`res://`) |
 | Exact resource/property lookup through Resource Identity | Supported | Supported | Supported |
-| Desktop live preview | **LIBERA FX Preview** window | **LIBERA FX Preview** window (**Paste Connection**; rendering on by default) | **LIBERA FX** bottom-panel dock, or a script connection in a running scene |
+| Desktop live preview | **LIBERA FX Preview** window (**Connect to Libera**) | **LIBERA FX Preview** window (**Connect to LIBERA FX**; rendering on by default) | The Godot editor's 3D viewport (**LIBERA FX** bottom panel, **Connect to LIBERA FX**), or a script connection in a running scene |
 | Create a playable effect for the game | Import `.lfxp` as `ULiberaSpawnableAsset`; place a **Libera Effect** actor or component | Import `.lfxp` as `LiberaFxSpawnableAsset`; add `LiberaFxSpawnableComponent` | Import `.lfxp` as `LiberaFxPackage`; add a `LiberaFxEffect` node |
 
 <span id="engine-resources"></span>
@@ -104,6 +104,13 @@ use **Select Libera** to choose explicitly. Manual fallback: in LIBERA FX open
 **View → Preview connections**, click **Copy manual connection information**,
 then click **Paste Connection** in Unreal's preview header.
 Keep this temporary invitation private. Restarting LIBERA FX requires reconnecting.
+
+<span id="platform-scope"></span>
+**Platform scope.** One-button discovery (Unreal, Unity and Godot) finds LIBERA FX
+through a local Windows named pipe, served only to the same Windows user and
+only by `LiberaFx.exe`. On other platforms the connect button reports that
+discovery is Windows-only; use the manual fallback (paste the invitation, and for
+Godot also the certificate) there.
 
 ### 3. Obtain the engine's resources
 
@@ -184,13 +191,17 @@ first. Other OS/CPU targets need matching native binaries. See
 
 Start LIBERA FX and save your `.lfxproj`. In Unity choose
 **Tools → LiberaFx → Preview → Connect to LIBERA FX** (the same window is under
-**Tools → LiberaFx → Resources**). In LIBERA FX use
-**View → Preview connections → Copy manual connection information**, then click
-**Paste Connection** in Unity's **LIBERA FX Preview** window to fill the connection fields automatically.
-
-Leave **Render desktop preview in Unity** on (the default) if you want
-rendering; it cannot be changed while connected. Then click **Connect**. A
+**Tools → LiberaFx → Resources**). Leave **Render desktop preview in Unity** on
+(the default) if you want rendering; it cannot be changed while connected. A
 connection with rendering off only serves resources.
+
+Click **Connect to LIBERA FX** in the window. On Windows it finds LIBERA FX
+running on this PC and connects; with several LIBERA FX editors open, choose one
+with **Select LIBERA FX**. **Connect on startup** reconnects when the Unity
+editor starts. Manual fallback (and other platforms, see
+[platform scope](#platform-scope)): open **Advanced: Paste Connection**, use
+**View → Preview connections → Copy manual connection information** in LIBERA FX,
+click **Paste Connection**, then **Connect**.
 These are preview credentials, not MCP or debugger credentials; do not save
 the invitation in assets, scripts, logs or source control.
 
@@ -268,22 +279,31 @@ The supplied extension targets **Godot 4.7** with Windows x64, Linux x64 and
 macOS ARM64 binaries; other platforms need a matching build. Reopen Godot,
 enable **LIBERA FX** under **Project → Project Settings → Plugins**, and
 confirm that `LiberaEffectPlayer` and `LiberaFxEffect` are available. The
-plugin imports `.lfxp` files and adds the **LIBERA FX** preview dock.
+plugin imports `.lfxp` files and adds the **LIBERA FX** bottom panel for live preview.
 GPU particles and fluids need the Forward+ or Mobile renderer.
 
-### 2. Launch LIBERA FX and connect the preview dock
+### 2. Launch LIBERA FX and preview in the editor viewport
 
-Start LIBERA FX and open/save the effect's `.lfxproj`. In LIBERA FX open
-**View → Preview connections**, click **Copy manual connection information**,
-and in Godot's **LIBERA FX** bottom panel click **Paste Invitation**. Do the same
-with **Copy public TLS certificate for Godot** and **Paste Certificate**, then
-click **Connect to LIBERA FX**. The dock plays the effect in its own small 3D
-view with a camera and a light; it does not touch your scenes. Keep the
-invitation private; restarting LIBERA FX requires reconnecting.
+Start LIBERA FX and open/save the effect's `.lfxproj`. In Godot open the
+**LIBERA FX** bottom panel and click **Connect to LIBERA FX**. On Windows it
+finds LIBERA FX running on this PC and connects; with several LIBERA FX editors
+open, pick one in the list that appears. **Connect on startup** reconnects when
+the project opens.
 
-The dock's player has no resource bindings of its own. To preview an effect
-that uses Godot meshes, textures or materials, or to preview inside a running
-scene, use the script connection in step 4.
+The effect plays in the Godot editor's 3D viewport, among the scene you are
+editing, without running the game, and you look at it with the editor camera.
+It is not added to your scene and is not saved. **Place at** puts it at the
+world origin or on the selected Node3D (it follows the node as you move it).
+The package's `res://` meshes, textures and materials are bound as in the game.
+Restarting LIBERA FX requires reconnecting.
+
+Manual fallback (and other platforms, see [platform scope](#platform-scope)):
+click **Advanced**, use **View → Preview connections → Copy manual connection
+information** and **Copy public TLS certificate for Godot** in LIBERA FX, paste
+them with **Paste Invitation** and **Paste Certificate**, then click **Connect**.
+Keep the invitation private.
+
+To preview inside a running scene instead, use the script connection in step 4.
 
 ### 3. Bind resources in Godot
 
@@ -302,7 +322,7 @@ The strings are **example authored lookup keys**, not Godot paths or automatic
 Unreal imports. Replace them with the exact identities in your effect.
 Use `set_material_binding(identity, material)` for material overrides.
 A missing binding rejects playback; no placeholder is substituted.
-While connected through the script connection below, Godot also serves `res://` browsing to
+While connected (the **LIBERA FX** panel or the script connection below), Godot also serves `res://` browsing to
 **View → Content** and asset mapping to **View → Content → Resource identity**.
 
 ### 4. Preview in a running scene (script connection)

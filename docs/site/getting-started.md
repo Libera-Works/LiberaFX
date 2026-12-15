@@ -55,8 +55,8 @@ Follow [Connect and deliver](production-workflow.md) for your engine:
 | Engine | Start with |
 | --- | --- |
 | Unreal Engine | The dedicated **LIBERA FX Preview** window and **Connect to Libera**. |
-| Unity | The SDK's explicitly enabled editor preview and project-local asset bindings. |
-| Godot | The SDK player and scripted preview connection. |
+| Unity | The **LIBERA FX Preview** window and **Connect to LIBERA FX**. |
+| Godot | The **LIBERA FX** bottom panel and **Connect to LIBERA FX**; the effect plays in the editor's 3D viewport. |
 
 A connection badge means the editors can communicate. Confirm the image and movement
 in the engine viewport too. Textures, meshes and materials need their engine bindings.

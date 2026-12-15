@@ -56,8 +56,8 @@ title: 導入と最初の起動
 | エンジン | 最初に使うもの |
 | --- | --- |
 | Unreal Engine | 専用の **LIBERA FX Preview** ウィンドウと **Connect to Libera**。 |
-| Unity | SDKのエディタープレビューを有効にし、プロジェクトの素材を割り当てます。 |
-| Godot | SDKのPlayerと、スクリプトによるプレビュー接続を使います。 |
+| Unity | **LIBERA FX Preview** ウィンドウと **Connect to LIBERA FX**。 |
+| Godot | 下部パネル **LIBERA FX** と **Connect to LIBERA FX**。エディターの 3D ビューポートで再生されます。 |
 
 接続表示だけでなく、エンジン側の画面にエフェクトが表示され、動くことを確認してください。
 テクスチャ・メッシュ・マテリアルには、エンジン側での割り当ても必要です。

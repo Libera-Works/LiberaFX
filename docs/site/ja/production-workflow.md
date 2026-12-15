@@ -44,7 +44,7 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 | --- | --- | --- | --- |
 | 「コンテンツ」からエンジンリソースを一覧検索 | 対応（`/Game/`・`/Engine/`） | 対応（`Assets/`・`Packages/`） | 対応（`res://`） |
 | Resource Identity 経由の厳密なリソース・プロパティ照会 | 対応 | 対応 | 対応 |
-| デスクトップからのプレビュー | **LIBERA FX Preview** ウィンドウ | **LIBERA FX Preview** ウィンドウ（**Paste Connection** 対応、描画は既定でオン） | 下部パネルの **LIBERA FX** ドック、または実行中シーンでのスクリプト接続 |
+| デスクトップからのプレビュー | **LIBERA FX Preview** ウィンドウ（**Connect to Libera**） | **LIBERA FX Preview** ウィンドウ（**Connect to LIBERA FX**、描画は既定でオン） | Godot エディターの 3D ビューポート（下部パネル **LIBERA FX** の **Connect to LIBERA FX**）、または実行中シーンでのスクリプト接続 |
 | ゲーム内での通常再生 | `.lfxp` を `ULiberaSpawnableAsset` としてインポートし、**Libera Effect** のアクターかコンポーネントで再生 | `.lfxp` を `LiberaFxSpawnableAsset` としてインポートし、`LiberaFxSpawnableComponent` を追加 | `.lfxp` を `LiberaFxPackage` としてインポートし、`LiberaFxEffect` ノードを追加 |
 
 <span id="engine-resources"></span>
@@ -103,6 +103,12 @@ Windows では有効なローカル接続先が1つなら接続し、複数な�
 手動接続は LIBERA FX の **表示 → プレビュー接続** から
 **手動接続用の情報をコピー** を実行し、Unreal の **Paste Connection** へ渡します。
 一時招待情報は公開・保存しないでください。LIBERA FX を再起動したら再接続が必要です。
+
+<span id="platform-scope"></span>
+**対応プラットフォーム。** ボタン1つの接続（Unreal・Unity・Godot）は、Windows のローカル名前付きパイプで
+LIBERA FX を見つけます。応答するのは同じ Windows ユーザーの `LiberaFx.exe` だけです。
+ほかのプラットフォームでは接続ボタンが「検出は Windows のみ」と表示するので、
+手動接続（招待情報の貼り付け。Godot では証明書も）を使ってください。
 
 ### 3. エンジンからリソースを取得
 
@@ -178,11 +184,15 @@ Unity を開き直し、パッケージ・native 読込エラーを先に解消�
 LIBERA FX を起動して `.lfxproj` を保存します。
 Unity の **Tools → LiberaFx → Preview → Connect to LIBERA FX** を開きます
 （**Tools → LiberaFx → Resources** にも同じウィンドウがあります）。
-LIBERA FX の **表示 → プレビュー接続 → 手動接続用の情報をコピー** を実行し、
-Unity の **LIBERA FX Preview** ウィンドウで **Paste Connection** を押すと接続情報が自動で入力されます。
-
 描画する場合は **Render desktop preview in Unity** をオン（既定）のままにします。接続中は変更できません。
-その後 **Connect** を押します。描画をオフにした接続はリソースの照会だけを行います。
+描画をオフにした接続はリソースの照会だけを行います。
+
+ウィンドウの **Connect to LIBERA FX** を押します。Windows ではこの PC で動いている LIBERA FX を見つけて接続します。
+LIBERA FX を複数開いているときは **Select LIBERA FX** で選びます。
+**Connect on startup** をオンにすると、Unity エディターの起動時に接続し直します。
+手動接続（ほかのプラットフォームでも。[対応プラットフォーム](#platform-scope)を参照）は、
+**Advanced: Paste Connection** を開き、LIBERA FX の **表示 → プレビュー接続 → 手動接続用の情報をコピー** を実行してから、
+**Paste Connection**、**Connect** の順に押します。
 これは Preview 用で、MCP・デバッガーの認証情報とは別です。
 招待情報をアセット・スクリプト・ログ・リポジトリに保存しないでください。
 
@@ -258,21 +268,28 @@ Godot を終了し、`LiberaForGodot` の `liberafx` を `<Project>\addons\liber
 それ以外の環境では対応するビルドが必要です。Godot を開き直し、
 **プロジェクト → プロジェクト設定 → プラグイン** で **LIBERA FX** を有効にして、
 `LiberaEffectPlayer` と `LiberaFxEffect` が使えることを確認します。
-このプラグインが `.lfxp` をインポートし、プレビュー用の **LIBERA FX** ドックを追加します。
+このプラグインが `.lfxp` をインポートし、ライブプレビュー用の下部パネル **LIBERA FX** を追加します。
 GPU パーティクルと流体には Forward+ か Mobile のレンダラーが必要です。
 
-### 2. LIBERA FX を起動してプレビュードックに接続
+### 2. LIBERA FX を起動してエディターのビューポートでプレビュー
 
-LIBERA FX でエフェクトの `.lfxproj` を開いて保存します。LIBERA FX の **表示 → プレビュー接続** で
-**手動接続用の情報をコピー** を押し、Godot 下部の **LIBERA FX** パネルで **Paste Invitation** を押します。
-同じように **Godot 用の公開 TLS 証明書をコピー** と **Paste Certificate** を使い、
-**Connect to LIBERA FX** を押します。ドックはカメラとライト付きの小さな 3D ビューで
-エフェクトを再生し、あなたのシーンには触れません。招待情報は公開しないでください。
+LIBERA FX でエフェクトの `.lfxproj` を開いて保存します。Godot の下部パネル **LIBERA FX** を開き、
+**Connect to LIBERA FX** を押します。Windows ではこの PC で動いている LIBERA FX を見つけて接続します。
+LIBERA FX を複数開いているときは、表示される一覧から選びます。
+**Connect on startup** をオンにすると、プロジェクトを開いたときに接続し直します。
+
+エフェクトはゲームを実行せずに、Godot エディターの 3D ビューポートで編集中のシーンと一緒に再生され、
+エディターのカメラで確認できます。シーンには追加されず、保存もされません。
+**Place at** でワールド原点か、選択中の Node3D の位置を選べます（ノードを動かすと追従します）。
+パッケージが指す `res://` のメッシュ・テクスチャ・マテリアルは、ゲームと同じように割り当てられます。
 LIBERA FX を再起動したら再接続が必要です。
 
-ドックのプレイヤーは独自のリソース割り当てを持ちません。Godot のメッシュ・テクスチャ・
-マテリアルを使うエフェクトをプレビューするときや、実行中のシーンでプレビューするときは、
-手順4のスクリプト接続を使ってください。
+手動接続（ほかのプラットフォームでも。[対応プラットフォーム](#platform-scope)を参照）は、
+**Advanced** を押し、LIBERA FX の **表示 → プレビュー接続** で **手動接続用の情報をコピー** と
+**Godot 用の公開 TLS 証明書をコピー** を実行して、**Paste Invitation** と **Paste Certificate** で貼り付け、
+**Connect** を押します。招待情報は公開しないでください。
+
+実行中のシーンでプレビューしたいときは、手順4のスクリプト接続を使ってください。
 
 ### 3. Godot リソースを明示的にバインド
 
@@ -290,7 +307,7 @@ $LiberaEffectPlayer.set_texture_binding("/Game/FX/T_Atlas.T_Atlas", preload("res
 Unreal から自動読込する指定でもありません。エフェクト内の正確な識別子に合わせます。
 Material は `set_material_binding(identity, material)` を使います。
 未登録のリソースは代用品に置換せず、再生を拒否します。
-下のスクリプト接続で接続している間は、**表示 → コンテンツ** での `res://` ブラウズと、**表示 → コンテンツ → リソースID** での対応付けも利用できます。
+接続している間は（下部パネル **LIBERA FX** でも、下のスクリプト接続でも）、**表示 → コンテンツ** での `res://` ブラウズと、**表示 → コンテンツ → リソースID** での対応付けも利用できます。
 
 ### 4. 実行中のシーンでプレビューする（スクリプト接続）
 

@@ -65,6 +65,23 @@ Statistics: the Godot dock shows the player's statistics overlay, as before.
 - **Manual paste** (invitation + certificate): kept under "Advanced", as Unreal's "Paste Connection", for other
   platforms and for a remote editor.
 
+## 5a. Unity gets the same one-button connect
+
+So the three engines connect the same way, Unity's **LIBERA FX Preview** window
+(`LiberaFxUnityResourceIdentityConnection`) gets **Connect to LIBERA FX**:
+`Editor/Preview/LiberaFxPreviewDiscovery.cs` enumerates `\\.\pipe\LiberaFX.Preview.<pid>` with the rules
+Unreal uses (the server is the named process, the same Windows user by token SID, image `LiberaFx.exe`; 2 s per
+pipe; at most 32 peers; an override name from `LIBERAFX_PREVIEW_DISCOVERY_PIPE` or `-LiberaPreviewDiscoveryPipe=`
+skips only the image check). Discovery runs off the main thread; one result connects at once, several show
+**Select LIBERA FX**. **Connect on startup** (EditorPrefs) reconnects once per editor session. The paste fields
+move under the **Advanced: Paste Connection** foldout. Unity still draws in its window, not the Scene view
+(recorded in Engine differences).
+
+## 5b. Platform scope
+
+Discovery is Windows-only for now in all three engines (named pipes, token SIDs). On other platforms the connect
+button says so and points to Advanced ▸ Paste; nothing else changes. No issue is filed for other platforms.
+
 ## 6. Tests
 
 - .NET `--preview-discovery` (or the existing pipe test): the certificate request returns the PEM; the invitation
@@ -76,3 +93,11 @@ Statistics: the Godot dock shows the player's statistics overlay, as before.
   camera, and that the effect draws in the editor viewport (pixels differ from the empty viewport), then writes a
   result file and quits.
 - `--godot-package-preview` keeps checking the in-game path.
+- Unity `LiberaFxPreviewDiscoveryVerification.Run`: a test pipe with an override name answers like the LIBERA FX
+  editor; discovery finds it through the override variable, the window takes the invitation, a missing pipe and
+  a bad override name give no candidate, and pipe names parse as Unreal's.
+
+## Status
+
+Done: certificate request, Godot `LiberaPreviewDiscovery`, editor-viewport plugin, Unity discovery and window,
+docs EN/JA, tests above.

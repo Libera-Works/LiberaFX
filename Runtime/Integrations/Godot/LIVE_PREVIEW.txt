@@ -1,5 +1,16 @@
 # Godot package live preview
 
+In the Godot editor, the LIBERA FX plugin's bottom panel does all of this: click
+"Connect to LIBERA FX" (see USAGE.txt). The steps below are for a preview inside
+a running scene.
+
+Discovery (Windows): the LIBERA FX editor serves \\.\pipe\LiberaFX.Preview.<pid>
+to the same Windows user. The request line "liberafx_preview_connection" returns
+the invitation; "liberafx_preview_certificate" returns the public certificate PEM.
+LiberaPreviewDiscovery.discover("") lists the LIBERA FX editors found (server
+image LiberaFx.exe; a test may pass an override pipe name, which skips the image
+check) as [{pipe, invitation, certificate}].
+
 Use an idle, dedicated `LiberaEffectPlayer` in the running Godot scene. Configure
 its mesh, texture and material bindings before connecting. Add a Node with
 `liberafx_live_preview.gd`, and keep `liberafx_package_preview.gd` beside it.
@@ -33,3 +44,8 @@ To exercise the real local WSS connection and Editor Send on Windows, set
 LIBERAFX_DATA_ROOT to an isolated absolute directory, then run:
 
   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --godot-package-preview C:\Godot\godot_console.exe C:\LiberaBuild\bin\liberafx_godot.dll
+
+For the editor plugin (discovery, the editor 3D viewport, the editor camera,
+drawn pixels; opens a Godot editor window):
+
+  dotnet run --project Tests\CommentImageSmokeTests.csproj -- --godot-editor-preview C:\Godot\godot_console.exe C:\LiberaBuild\bin\liberafx_godot.dll

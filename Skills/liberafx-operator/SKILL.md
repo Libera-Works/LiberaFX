@@ -30,6 +30,13 @@ MCP is authenticated local editing access, not the engine Preview transport.
 Do not expose it on a public interface, bypass authentication or enable
 development/debug access just to operate an effect.
 
+To see the effect in an engine, ask the user to click **Connect to LIBERA FX**
+(Unreal: **Connect to Libera** in the LIBERA FX Preview tab; Unity: the LIBERA FX
+Preview window; Godot: the LIBERA FX bottom panel, which plays the effect in the
+editor's 3D viewport). On Windows it finds LIBERA FX on the same PC; elsewhere
+the user pastes the invitation from **View → Preview connections**. Never ask
+for the invitation or certificate text yourself.
+
 ## Explain features from the documentation
 
 The editor ships its user guides (English and Japanese) for exactly this

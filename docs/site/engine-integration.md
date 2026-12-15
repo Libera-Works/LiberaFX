@@ -34,7 +34,7 @@ Back up any existing installation before updating. For Unity, keep existing
 `.meta` files for unchanged assets and remove duplicate package or native
 plugin registrations. For Godot, preserve any generated `.gdextension.uid`, then
 enable **LIBERA FX** under **Project → Project Settings → Plugins** so that
-`.lfxp` files are imported and the preview dock appears.
+`.lfxp` files are imported and the **LIBERA FX** live preview panel appears.
 For Unreal, replace the installed folder rather than merging old and new files;
 do not delete through a development junction.
 

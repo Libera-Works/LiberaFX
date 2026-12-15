@@ -42,6 +42,8 @@ internal static class GodotEditorPreviewTests
         var repository = GodotPackagePreviewTests.FindRepositoryRoot();
         using var host = new PreviewHost(port);
         var model = new MainViewModel();
+        var sample = Path.Combine(repository, "Assets", "Samples", "CpuFountain.lfxproj");
+        model.SetStorageProvider(LiberaFx.Tests.AssetPickEndToEndTests.LocalPicker.Create(sample));
         await model.OpenProjectPathAsync(Path.Combine(repository, "Assets", "Samples", "CpuFountain.lfxproj"));
         model.Playback.Play();
 

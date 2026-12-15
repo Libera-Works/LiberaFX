@@ -92,9 +92,14 @@ Project Settings > Plugins. It adds a `.lfxp` importer (each package becomes a
 `res://` path are loaded and bound automatically), the `LiberaFxEffect` Node3D
 (assign the imported package, `autoplay`, `duration_seconds`, plus
 `mesh_bindings` / `texture_bindings` / `material_bindings` dictionaries for
-identities that are not `res://` paths), and the LIBERA FX bottom-panel dock,
-which connects to the editor's Preview Connections window and previews the
-effect in its own viewport, binding the package's `res://` resources the same way.
+identities that are not `res://` paths), and the LIBERA FX bottom panel.
+Its "Connect to LIBERA FX" button finds the LIBERA FX editor running on this PC
+(Windows; a picker when several run; "Connect on startup") and plays the effect
+in the Godot editor's 3D viewport, without running the game, binding the
+package's `res://` resources the same way. The preview is an internal node of
+the editor viewport: it is not part of the edited scene and is never saved.
+"Place at" puts it at the world origin or on the selected Node3D. Elsewhere
+than Windows use Advanced > Paste Invitation / Paste Certificate.
 
 Convert graphs offline using the authoring repository:
 
