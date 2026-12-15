@@ -172,10 +172,13 @@ function New-UnityTemplate([string] $UnityExe, [string] $Repo, [string] $NativeD
 }
 
 # Copies the whole template project into $Project (which has no Library), writable, and records where it came from in
-# <project>/.libera-template.json for the warm-up's broken-template check.
+# <project>/.libera-template.json for the warm-up's broken-template check. Library/Bee is left out: its build graph
+# (*.dag) holds absolute paths into the folder the template was built in (<stamp>.building), so a copy whose package
+# scripts changed failed with "Scripts have compiler errors" (DirectoryNotFoundException under .building, no CS errors).
+# Unity rebuilds Bee from the copied script assemblies; the imported assets and the shader cache are kept.
 function Copy-UnityTemplate($Template, [string] $Project) {
     [IO.Directory]::CreateDirectory($Project) | Out-Null
-    robocopy $Template.path $Project /E /A-:R /MT:16 /XF template.json /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy $Template.path $Project /E /A-:R /MT:16 /XF template.json /XD (Join-Path $Template.path 'Library\Bee') /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy of the template failed with exit code $LASTEXITCODE" }
     $global:LASTEXITCODE = 0
     [ordered]@{ template = $Template.path; editorVersion = $Template.editorVersion; seeded = (Get-Date).ToString('o') } |
