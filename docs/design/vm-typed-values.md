@@ -794,6 +794,89 @@ Signals, branches and phases keep their current semantics but use the same opera
 - Native `floatNxM` types and `mul()` are not used. HLSL and GLSL disagree on majorness, GLSL has no `float3x4` mapping (`Dialects.cs:117-121`), and the SDK already bans `mul()`. Row structs keep one layout everywhere.
 - `LIBERA_TRANSFORM(float4x4, v)` stays for engine-provided view matrices only.
 
+### #225: the concrete GPU format (2026-12-16)
+
+This fixes the open details of the two sections above. It is built in two parts that each land green:
+**part A** (instructions, constants, registers) and **part B** (the declared particle layout).
+
+**Part A: the LGPK packet**
+
+| Bytes | Header field |
+|---|---|
+| 0 | `"LGPK"` |
+| 4 | version 1 |
+| 8 | instruction bytes, 32 |
+| 12 | instruction count |
+| 16 | register **words** (at most 512, limit `gpu-registers`) |
+| 20 | stage (0 Spawn, 1 Update, 2 Render) |
+| 24 | particle stride in bytes (80 until part B; then the layout's stride) |
+| 28 | constant words |
+| 32 | kernel GUID (big-endian) |
+| 48, 52, 56, 60 | default-age flag, custom float stride, records-events flag, system Seed (unchanged) |
+
+- The instructions follow the 64-byte header. The constant pool follows the instructions, padded to 16 bytes, so it is
+  `Instructions[4 + 2 × count + k / 4][k % 4]` in the `uint4` view.
+- One instruction is two `uint4` (32 bytes):
+
+  | Word | Content |
+  |---|---|
+  | 0 | `op` (bits 0-15), result `type` (bits 16-23), flags (bits 24-31, zero) |
+  | 1 | destination register word; `0xffffffff` for stores (op 18) and Emit Event |
+  | 2-5 | operands a, b, c, d |
+  | 6 | aux (attribute or uniform slot, component, resource index, output offset) |
+  | 7 | integer immediate (selector or encoding). Flow Map: encoding in bits 0-15, axis u in 16-17, axis v in 18-19. |
+
+- **Operand word:** `0xffffffff` = none. Otherwise bits 0-23 = the word offset, bits 24-27 = the value's type (0 Float,
+  1 Int, 2 UInt, 3 Bool, 4..6 Float2..Float4), bit 31 = the offset is in the constant pool, not the register file.
+  The interpreter reads exactly `lanes(type)` words, and a Float operand of a vector op broadcasts. No instruction
+  reads the type of another instruction any more.
+- **Op 0 (Constant) is gone.** Every constant is a pool reference in the operand that uses it, so a Curve's 50
+  constant instructions disappear. Equal constants share pool words (exact bits).
+- **Float4 immediates** (Flow Map bounds, Field default value, Scene Depth thickness, Point Set stream and sweep
+  duration) are a Float4 constant in operand d of ops 41, 52, 53, 55, 56 and 57 (none of them reads a register d).
+- **Registers:** a `uint` buffer, word-major: `Registers[word × Capacity + particle]`, where `Capacity` is the
+  kernel's own thread bound, and the engines allocate `Capacity × max(register words of the kernels sharing it) × 4`
+  bytes. Neighbouring threads read neighbouring words.
+- **Allocation:** linear scan over the instruction order. A value's words are freed after its last reader; a result
+  may take the words of an operand it is the last reader of (the interpreter loads all operands before it stores).
+  Float2..4 start on a word multiple of their size up to 4 (no straddling of 16-byte rows, so the loads stay
+  aligned).
+- **The barrier goes.** Each thread reads only words it wrote itself, so program order suffices; the per-instruction
+  `DeviceMemoryBarrier()` is removed from all four interpreters (particle, Render Graph, Custom Topology, Topology
+  Render).
+- **Core validation** (`LbGpuPayloadPacket.cpp`) follows the words: it tags each register word with the type and
+  start of the value written there, and an operand must name a word whose tag has its type and start (so a stale,
+  partial or never-written read fails). Constant operands must fit the pool; Fbm/Turbulence/Curl octaves and gain
+  must be pool constants inside their ranges as before.
+- **Engines** change only the register buffer: element size 4 (UE `CreateStructuredDesc(4, …)`, Unity
+  `ComputeBuffer(n, 4)`, Godot bytes), count `capacity × words`.
+
+**Part B: the declared particle layout**
+
+- **What is in the record.** Position (Float3), Age (Float), Lifetime (Float), Seed (UInt) and Alive (UInt) always.
+  Velocity, Color, Size, Rotation and each named attribute only when a Spawn or Update stage of the system **writes**
+  it. An attribute that no stage writes keeps its spawn default for the whole life of the particle (Velocity 0,
+  Color 1, Size 1, Rotation 0, named 0), so a reader that finds it absent reads that default and gets the same value.
+  No whole-effect "who reads what" analysis is needed. Age stays a float on the GPU (the CPU keeps exact ticks).
+- **Custom0-2 go.** They become ordinary named attributes. The named attributes join the record, and the separate
+  `CustomData` buffer and its binding are removed.
+- **Packing:** largest first (Float4, Float3, Float2, Float, UInt), then attribute id; first fit into 4-word rows; a
+  value never straddles a row; the stride is rounded up to 4 words. Maximum 64 words (256 bytes, limit
+  `gpu-particle-stride`), which is the Custom slot limit carried over from #143: named attributes may use what the
+  built-ins leave.
+- **Where readers find it.** `Particles` becomes a `uint` buffer whose first 16 words are the **layout block**:
+  word 0 = stride in words, words 1-12 = the word offset of attribute slots 0..11 (`0xffffffff` = absent), word 13 =
+  the first named-attribute word, word 14 = named words. Particle `p` starts at word `16 + p × stride`. The engines
+  write the block when they create the buffer (they clear it today) and when the program changes; the `Events`
+  copies use the same block. Every shader (interpreter, sprite and model instances, metaball, topology, Field
+  gather and reduce, constraints, Point Set install, sort, the UE billboard) reads through
+  `LiberaParticleLoad*(particle, slot)` in `GpuShared/ParticleLayout.lsl`. No shader names a byte offset, and no
+  kernel gains a constant or a binding.
+- **Where the engines find it.** The program JSON carries `particleLayout` (stride, offsets); Core recomputes it from
+  the packets' stores and rejects a mismatch. The C ABI returns the 16-word block
+  (`libera_gpu_program_particle_layout`), which engines upload, and CPU-side readers (readbacks in engine tests,
+  Godot's alive check, `LbCpuSpriteGpu`, the GPU Point Set source) decode records with it.
+
 ### Custom node ABI v2 (C++ and C)
 
 ```c
