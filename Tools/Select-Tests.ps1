@@ -24,8 +24,13 @@ that no test drives. Use it in CI.
 
 With -Run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops at the first
 failure. Engine suites (L3) build and launch Unreal, Godot or Unity: they are listed but only run
-with -IncludeEngines, which needs the user's explicit go-ahead. The unity-7 suite (the unity suite's
-verifications on Unity 7.0, #241) is opt-in: add Unity7 to -Engines and pass -Unity7Exe and -Unity7Project.
+with -IncludeEngines, which needs the user's explicit go-ahead.
+
+Engine versions (#246): everyday runs use one version per engine (unreal = UE 5.9, godot = Godot 4.8,
+unity = Unity 6.3 LTS). -AllEngineVersions, for the pre-release run, adds every other supported version: unreal-5.8
+(UE 5.8, its own project with a copy of the plugin: -Unreal58Project), godot-4.7 (the same GDExtension build on
+Godot 4.7.2: -Godot47Exe) and unity-7 (Unity 7.0: -Unity7Exe, -Unity7Project). Each runs whenever its everyday
+suite is selected, with the same tests. Naming Unreal58, Godot47 or Unity7 in -Engines adds that one alone.
 
 .EXAMPLE
 pwsh Tools/Select-Tests.ps1
@@ -35,6 +40,7 @@ pwsh Tools/Select-Tests.ps1 -Check
 pwsh Tools/Select-Tests.ps1 -Run
 pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unreal -UnrealProject C:\UE\Test\Test.uproject
 pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unity,Unity7 -UnityExe <6.3 Unity.exe> -UnityProject <dir> -Unity7Exe <7.0 Unity.exe> -Unity7Project <dir>
+pwsh Tools/Select-Tests.ps1 -Base main -Run -IncludeEngines -AllEngineVersions <everyday engine arguments> -Unreal58Project <5.8 copy .uproject> -Godot47Exe <4.7.2 console exe> -Unity7Exe <7.0 Unity.exe> -Unity7Project <dir>
 #>
 [CmdletBinding()]
 param(
@@ -43,16 +49,20 @@ param(
     [switch] $Check,
     [string[]] $Paths,
     [switch] $NoUncommitted,
-    [ValidateSet('Unreal', 'Godot', 'Unity', 'Unity7', 'None')]
+    [ValidateSet('Unreal', 'Unreal58', 'Godot', 'Godot47', 'Unity', 'Unity7', 'None')]
     [string[]] $Engines = @('Unreal', 'Godot', 'Unity'),
     [switch] $IncludeEngines,
+    [switch] $AllEngineVersions,
     [switch] $Run,
     [switch] $ShowCommands,
     [string] $WorkRoot,
     [string] $Fixtures,
     [string] $UnrealEngineRoot = 'C:\Program Files\Epic Games\UE_5.9',
     [string] $UnrealProject,
+    [string] $Unreal58EngineRoot = 'C:\Program Files\Epic Games\UE_5.8',
+    [string] $Unreal58Project,
     [string] $GodotExe,
+    [string] $Godot47Exe,
     [string] $GodotBuildDir,
     [string] $UnityExe,
     [string] $UnityProject,
@@ -70,6 +80,13 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'CrashDialogs.psm1')
 Disable-CrashDialogs   # every child (dotnet, engines) inherits it: a crash fails its test at once, no Windows crash dialog
 $scriptParameters = @{} + $PSBoundParameters
+# #246: the suites of the other supported engine versions. Each follows its everyday suite (same reasons, same tests)
+# and runs only when its engine is in -Engines: -AllEngineVersions (the pre-release run) adds all of them.
+$engineVersionSuites = [ordered]@{ unreal = 'unreal-5.8'; godot = 'godot-4.7'; unity = 'unity-7' }
+if ($AllEngineVersions) {
+    $otherVersions = @{ Unreal = 'Unreal58'; Godot = 'Godot47'; Unity = 'Unity7' }
+    $Engines = @($Engines + @($Engines | ForEach-Object { $otherVersions[$_] } | Where-Object { $_ }) | Select-Object -Unique)
+}
 $scriptPath = $PSCommandPath
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $map = Get-Content -LiteralPath $MapPath -Raw | ConvertFrom-Json
@@ -280,12 +297,14 @@ else {
     }
 }
 
-# #241: the Unity 7.0 suite runs the same verifications as the unity suite whenever that one is selected. It is opt-in:
-# -Engines ...,Unity7 with -Unity7Exe and -Unity7Project (the default -Engines leaves it out).
-if ($reasons.Contains('unity') -and $map.suites.'unity-7') {
-    foreach ($reason in @($reasons['unity'].Keys)) {
-        Add-Reason 'unity-7' $reason
-        foreach ($file in @($reasons['unity'][$reason])) { Add-Reason 'unity-7' $reason $file }
+# #241, #246: the other engine versions' suites run the same tests as their everyday suite whenever that one is
+# selected. They are opt-in: -AllEngineVersions, or Unreal58 / Godot47 / Unity7 in -Engines (the default leaves them out).
+foreach ($everyday in $engineVersionSuites.Keys) {
+    $other = $engineVersionSuites[$everyday]
+    if (-not $reasons.Contains($everyday) -or -not $map.suites.$other) { continue }
+    foreach ($reason in @($reasons[$everyday].Keys)) {
+        Add-Reason $other $reason
+        foreach ($file in @($reasons[$everyday][$reason])) { Add-Reason $other $reason $file }
     }
 }
 
@@ -473,6 +492,8 @@ $placeholderParameters = @{
     ueProject = '-UnrealProject'; ueProjectName = '-UnrealProject'; ueEngineRoot = '-UnrealEngineRoot'
     godotExe = '-GodotExe'; godotBuildDir = '-GodotBuildDir'; unityExe = '-UnityExe'; unityProject = '-UnityProject'
     unitySevenExe = '-Unity7Exe'; unitySevenProject = '-Unity7Project'
+    ueFiveEightRoot = '-Unreal58EngineRoot'; ueFiveEightProject = '-Unreal58Project'; ueFiveEightProjectName = '-Unreal58Project'
+    godotFourSevenExe = '-Godot47Exe'
 }
 
 function New-Placeholders {
@@ -499,6 +520,9 @@ function New-Placeholders {
         ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
         godotExe = $GodotExe; godotBuildDir = $GodotBuildDir; unityExe = $UnityExe; unityProject = $UnityProject
         unitySevenExe = $Unity7Exe; unitySevenProject = $Unity7Project
+        ueFiveEightRoot = $Unreal58EngineRoot; ueFiveEightProject = $Unreal58Project
+        ueFiveEightProjectName = if ($Unreal58Project) { [IO.Path]::GetFileNameWithoutExtension($Unreal58Project) } else { $null }
+        godotFourSevenExe = $Godot47Exe
     }
     $result = @{}
     foreach ($key in $scopeValues.Keys) { $result[$key] = $scopeValues[$key] }
@@ -528,7 +552,10 @@ $display = @{ repo = '.'; work = '<work>'; bin = '<work>/bin'; nativeBuild = '<w
     ueProject = (ConvertTo-ForwardSlash $UnrealProject); ueProjectName = if ($UnrealProject) { [IO.Path]::GetFileNameWithoutExtension($UnrealProject) } else { $null }
     godotExe = (ConvertTo-ForwardSlash $GodotExe); godotBuildDir = (ConvertTo-ForwardSlash $GodotBuildDir)
     unityExe = (ConvertTo-ForwardSlash $UnityExe); unityProject = (ConvertTo-ForwardSlash $UnityProject)
-    unitySevenExe = (ConvertTo-ForwardSlash $Unity7Exe); unitySevenProject = (ConvertTo-ForwardSlash $Unity7Project) }
+    unitySevenExe = (ConvertTo-ForwardSlash $Unity7Exe); unitySevenProject = (ConvertTo-ForwardSlash $Unity7Project)
+    ueFiveEightRoot = (ConvertTo-ForwardSlash $Unreal58EngineRoot); ueFiveEightProject = (ConvertTo-ForwardSlash $Unreal58Project)
+    ueFiveEightProjectName = if ($Unreal58Project) { [IO.Path]::GetFileNameWithoutExtension($Unreal58Project) } else { $null }
+    godotFourSevenExe = (ConvertTo-ForwardSlash $Godot47Exe) }
 foreach ($key in $scopeValues.Keys) { $display[$key] = $scopeValues[$key] }
 
 function Format-Step($Step, [hashtable] $Values, [string] $Suite) {
@@ -792,8 +819,13 @@ foreach ($suite in $selected) {
         $skipReason[$suite] = "using existing fixtures at $Fixtures"
     }
 }
-foreach ($kind in $kindSuite.Keys) {
-    $suite = $kindSuite[$kind]
+# A suite whose kind of tests the changed features do not have is skipped; the other engine versions' suites follow
+# their everyday suite's kind.
+$suiteKinds = [ordered]@{}
+foreach ($kind in $kindSuite.Keys) { $suiteKinds[$kindSuite[$kind]] = $kind }
+foreach ($everyday in $engineVersionSuites.Keys) { $suiteKinds[$engineVersionSuites[$everyday]] = $suiteKinds[$everyday] }
+foreach ($suite in $suiteKinds.Keys) {
+    $kind = $suiteKinds[$suite]
     if ($willRun[$suite] -and -not $skipReason.ContainsKey($suite) -and $scope.ContainsKey($kind) -and -not $scope[$kind].Count) {
         $skipReason[$suite] = 'the changed features have no tests of this kind'
     }

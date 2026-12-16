@@ -147,6 +147,22 @@
         }
       ]
     },
+    "unreal-5.8": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Unreal58",
+      "title": "The unreal suite on UE 5.8, in its own project with a copy of the plugin (pre-release: -AllEngineVersions -Unreal58Project; #246)",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1", "-Repo", "{repo}", "-UnrealProject", "{ueFiveEightProject}"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "unreal", "-Purpose", "Unreal 5.8 plugin build (Select-Tests)", "-Run", "& '{ueFiveEightRoot}/Engine/Build/BatchFiles/Build.bat' {ueFiveEightProjectName}Editor Win64 Development '-Project={ueFiveEightProject}' -WaitMutex"] },
+        {
+          "run": ["{pwsh}", "-NoProfile", "-Command",
+                  "& '.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1' -Project '{ueFiveEightProject}' -Fixtures '{fixtures}' -Output '{work}/ue-out-5.8' -Engine '{ueFiveEightRoot}' -Filter '{ueFilter}' -Extra '-LiberaDebugTextFixture={fixtures}/preview/text-preview.lfxp'"],
+          "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
+        }
+      ]
+    },
     "godot": {
       "parallel": true,
       "tier": "L3",
@@ -154,11 +170,29 @@
       "title": "Godot GDExtension build, GPU canonical comparison and the fixture smokes",
       "requires": ["fixtures-regen"],
       "steps": [
-        { "run": ["cmake", "-S", "Runtime/Integrations/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests)", "-Run", "& cmake --build '{godotBuildDir}' --config Release"] },
+        {
+          "$comment": "Configure and build under the godot lock: the godot-4.7 suite (#246) builds the same folder.",
+          "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests)", "-Run", "& cmake -S 'Runtime/Integrations/Godot' -B '{godotBuildDir}' -DLIBERAFX_GODOT_TEST_HOOKS=ON; if ($LASTEXITCODE -eq 0) { & cmake --build '{godotBuildDir}' --config Release }"]
+        },
         { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-canonical') { Remove-Item -LiteralPath '{work}/godot-canonical' -Recurse -Force }"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
+      ]
+    },
+    "godot-4.7": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Godot47",
+      "title": "The godot suite on Godot 4.7.2: the same GDExtension build (API 4.7) in its own project (pre-release: -AllEngineVersions -Godot47Exe; #246)",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        {
+          "$comment": "The godot suite's build folder: a no-op when that suite built it first, a build when this suite runs alone.",
+          "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests, godot-4.7)", "-Run", "& cmake -S 'Runtime/Integrations/Godot' -B '{godotBuildDir}' -DLIBERAFX_GODOT_TEST_HOOKS=ON; if ($LASTEXITCODE -eq 0) { & cmake --build '{godotBuildDir}' --config Release }"]
+        },
+        { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-4.7-canonical') { Remove-Item -LiteralPath '{work}/godot-4.7-canonical' -Recurse -Force }"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-4.7-canonical", "-GodotExecutable", "{godotFourSevenExe}"] },
+        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotFourSevenExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot-4.7", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
       ]
     },
     "unity": {
@@ -177,7 +211,7 @@
       "parallel": true,
       "tier": "L3",
       "engine": "Unity7",
-      "title": "The unity suite's verifications on Unity 7.0 (opt-in: -Engines ...,Unity7 -Unity7Exe -Unity7Project; #241)",
+      "title": "The unity suite's verifications on Unity 7.0 (pre-release: -AllEngineVersions, or -Engines ...,Unity7; -Unity7Exe -Unity7Project; #241, #246)",
       "requires": ["fixtures-regen"],
       "setup": ["native-build"],
       "steps": [
@@ -381,7 +415,7 @@
     },
     {
       "name": "Unreal test runner",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.ps1", ".agents/skills/liberafx-local-test-suites/scripts/stage-ue-plugin.ps1"],
       "suites": ["unreal"]
     },
     {

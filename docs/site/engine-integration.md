@@ -42,9 +42,9 @@ do not delete through a development junction.
 
 | Engine | Release build | Checked before release |
 | --- | --- | --- |
-| Unreal Engine | UE 5.8 and UE 5.9 (prebuilt Win64 plugin per version, or the source plugin) | UE 5.9 on Windows with D3D12; the UE 5.8 plugin is compiled for the release |
-| Unity | Unity 6.3 LTS and Unity 7.0 (package minimum 6000.0) | Unity 6.3 on Windows |
-| Godot | Godot 4.7 | Godot 4.8 on Windows with Forward+ and Mobile |
+| Unreal Engine | UE 5.8 and UE 5.9 (prebuilt Win64 plugin per version, or the source plugin) | UE 5.9 and UE 5.8 on Windows with D3D12 |
+| Unity | Unity 6.3 LTS and Unity 7.0 (package minimum 6000.0) | Unity 6.3 and Unity 7.0 on Windows |
+| Godot | Godot 4.7 | Godot 4.8 and Godot 4.7.2 on Windows with Forward+ and Mobile |
 
 macOS and Linux rendering, packaged games, other
 graphics backends and console SDKs are not verified. LIBERA FX supports the two
@@ -59,8 +59,10 @@ compilation or import tests alone are not visual acceptance.
 
 - **Supported:** Unreal Engine 5.8 and 5.9 (the latest two), Unity 6.3 LTS and
   7.0, Godot 4.7 and later.
-- **Tested by the maintainers on real GPUs:** UE 5.9 with D3D12, Unity 6.3, and
-  Godot 4.8 with Forward+ and Mobile, all on Windows x64.
+- **Tested by the maintainers on real GPUs:** during development, UE 5.9 with
+  D3D12, Unity 6.3, and Godot 4.8 with Forward+ and Mobile. Before each release,
+  the same tests also run on UE 5.8, Unity 7.0 and Godot 4.7.2, so every supported
+  version is checked. All on Windows x64.
 - **Verified by CI:** builds and CPU/runtime tests. CI has no GPU, so it does not
   check rendering.
 - **Not yet verified:** exported players on non-Windows platforms, consoles and

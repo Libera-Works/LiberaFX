@@ -42,9 +42,9 @@ Unreal では上書きで混ぜず、インストール用フォルダーごと�
 
 | エンジン | リリースのビルド | リリース前に確認した環境 |
 | --- | --- | --- |
-| Unreal Engine | UE 5.8 と UE 5.9（バージョンごとの Win64 ビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.9、D3D12。UE 5.8 用プラグインはリリース時にビルドします |
-| Unity | Unity 6.3 LTS と Unity 7.0（パッケージの最小バージョンは 6000.0） | Windows の Unity 6.3 |
-| Godot | Godot 4.7 | Windows の Godot 4.8、Forward+ と Mobile |
+| Unreal Engine | UE 5.8 と UE 5.9（バージョンごとの Win64 ビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.9 と UE 5.8、D3D12 |
+| Unity | Unity 6.3 LTS と Unity 7.0（パッケージの最小バージョンは 6000.0） | Windows の Unity 6.3 と Unity 7.0 |
+| Godot | Godot 4.7 | Windows の Godot 4.8 と Godot 4.7.2、Forward+ と Mobile |
 
 macOS と Linux での描画、
 配布用のゲーム、その他の描画バックエンド、コンソール SDK は未検証です。
@@ -59,8 +59,9 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
 
 - **サポート:** Unreal Engine 5.8 と 5.9(最新 2 バージョン)、Unity 6.3 LTS と
   7.0、Godot 4.7 以降。
-- **メンテナーが実 GPU で確認:** UE 5.9(D3D12)、Unity 6.3、Godot 4.8
-  (Forward+ と Mobile)。いずれも Windows x64。
+- **メンテナーが実 GPU で確認:** 開発中は UE 5.9(D3D12)、Unity 6.3、Godot 4.8
+  (Forward+ と Mobile)。リリース前には同じテストを UE 5.8、Unity 7.0、Godot 4.7.2 でも回し、
+  サポートしているすべてのバージョンを確認します。いずれも Windows x64。
 - **CI で確認:** ビルドと CPU・ランタイムのテスト。CI には GPU がないため、描画は
   確認しません。
 - **未検証:** Windows 以外の書き出し済みプレイヤー、コンソール、モバイル。

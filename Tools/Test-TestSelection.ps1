@@ -10,7 +10,9 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - a test registered in a feature's file is missing from that feature's tests.ctest (shared.cmake is exempt);
 - a test a feature lists under tests.ctest is registered nowhere;
 - changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's tests;
-- changing Runtime/CMakeLists.txt itself stops selecting every suite.
+- changing Runtime/CMakeLists.txt itself stops selecting every suite;
+- the other engine versions' suites (unreal-5.8, godot-4.7, unity-7) run without -AllEngineVersions, or do not
+  follow their everyday suite with it (#246).
 #>
 [CmdletBinding()]
 param()
@@ -56,10 +58,10 @@ foreach ($feature in $features) {
     }
 }
 
-function Get-Selection([string] $Path) {
-    $output = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Select-Tests.ps1') -Paths $Path 2>&1 | Out-String
+function Get-Selection([string] $Path, [string[]] $Extra = @()) {
+    $output = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Select-Tests.ps1') -Paths $Path @Extra 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "Select-Tests.ps1 -Paths $Path failed:`n$output" }
-    $suites = @([regex]::Matches($output, '(?m)^  \[([a-z0-9-]+)\] ') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    $suites = @([regex]::Matches($output, '(?m)^  \[([a-z0-9.-]+)\] ') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
     $ctestLine = [regex]::Match($output, '(?m)^  ctest: (.+)$')
     $ctest = if ($ctestLine.Success) { @($ctestLine.Groups[1].Value -split '\s+') } else { @() }
     [pscustomobject]@{ Suites = $suites; Ctest = $ctest; Output = $output }
@@ -84,6 +86,19 @@ foreach ($id in 'bake', 'live-game', 'cpu-particles') {
 $global = Get-Selection 'Runtime/CMakeLists.txt'
 foreach ($suite in 'native-ctest', 'dotnet-smoke', 'unreal', 'godot', 'unity', 'packaging-verify') {
     if ($suite -notin $global.Suites) { $failures.Add("Runtime/CMakeLists.txt no longer selects $suite.") }
+}
+# #246: everyday runs use one version per engine; -AllEngineVersions adds the others, each following its everyday suite.
+$otherVersions = 'unreal-5.8', 'godot-4.7', 'unity-7'
+foreach ($suite in $otherVersions) {
+    if ($suite -in $global.Suites) { $failures.Add("$suite is selected without -AllEngineVersions.") }
+}
+$allVersions = Get-Selection 'Runtime/CMakeLists.txt' @('-AllEngineVersions')
+foreach ($suite in $otherVersions) {
+    if ($suite -notin $allVersions.Suites) { $failures.Add("Runtime/CMakeLists.txt with -AllEngineVersions does not select $suite.") }
+}
+$godotOnly = Get-Selection 'Runtime/Integrations/Godot/Tests/smokes.json' @('-AllEngineVersions')
+if ('godot-4.7' -notin $godotOnly.Suites -or @($godotOnly.Suites | Where-Object { $_ -in 'unreal-5.8', 'unity-7' }).Count) {
+    $failures.Add("A Godot-only change with -AllEngineVersions selects [$($godotOnly.Suites -join ', ')]; expected godot-4.7 and no other engine version.")
 }
 
 if ($failures.Count) {
