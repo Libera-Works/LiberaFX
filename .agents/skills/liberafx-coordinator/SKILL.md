@@ -101,6 +101,9 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - Tests that fail only under load (frame-count limits on readbacks) are bugs: file them as 今やる, do not re-run until green.
 - An agent's own engine copy can get into a broken state (importer errors in one copy only). Before blaming the code, the agent reruns in a fresh copy and reverts its change in the broken copy to compare.
 - A test that only checks positions or counts can pass while nothing is drawn: pixel/visual checks found real bugs (Unity decals, URP soft particles).
+- **Zero failing tests** (user, 2026-12-14). Never carry a "known failure" forward: fix the code, the test or its setup (missing arguments, stale fixtures) before the next batch lands.
+- **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243: whether to report the Godot bug upstream again is the user's call (they would file it themselves, by hand, with Godot's bug template).
+- An agent run of the editor can write its app data into the repo root (`LiberaFx/`, now ignored): look at `git show --stat` of each agent commit for files that are not source.
 
 ## 6. Talking to the user
 
