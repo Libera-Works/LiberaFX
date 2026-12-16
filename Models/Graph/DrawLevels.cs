@@ -24,11 +24,11 @@ public sealed record LodTierBands(
 }
 
 /// <summary>A scope's LOD settings: five tiers of bands, the hysteresis fraction and (#249) the transition window in
-/// seconds (quality-lod.md §8.2; absent in older files = the default).</summary>
+/// seconds (quality-lod.md §8.2; absent = the project's value, QualityLevels.CurrentTransition).</summary>
 public sealed record ScopeLodLevels(
     [property: JsonPropertyName("hysteresis")] double Hysteresis,
     [property: JsonPropertyName("tiers")] IReadOnlyList<LodTierBands> Tiers,
-    [property: JsonPropertyName("transition")] double Transition = DrawLevels.DefaultTransition)
+    [property: JsonPropertyName("transition")] double? Transition = null)
 {
     public static ScopeLodLevels Default { get; } =
         new(DrawLevels.DefaultHysteresis, Enumerable.Repeat(LodTierBands.None, QualityLevels.TierCount).ToArray());
@@ -53,6 +53,13 @@ public static class DrawLevels
     /// <summary>#249: the LOD transition window in seconds (0 = instant), as LbDrawLevels.h kLbDefaultLodTransition.</summary>
     public const double DefaultTransition = 0.5;
     public const double MaximumTransition = 10;
+
+    /// <summary>#249: a window length is 0..MaximumTransition seconds (null = not set).</summary>
+    public static void ValidateTransition(double? seconds)
+    {
+        if (seconds is { } value && (!double.IsFinite(value) || value < 0 || value > MaximumTransition))
+            throw new InvalidDataException($"LOD transition is 0..{MaximumTransition} seconds.");
+    }
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
     public static IReadOnlyList<TierMembership> AlwaysEverywhere { get; } =
@@ -64,8 +71,7 @@ public static class DrawLevels
     {
         if (!double.IsFinite(levels.Hysteresis) || levels.Hysteresis < 0 || levels.Hysteresis > MaximumHysteresis)
             throw new InvalidDataException($"LOD hysteresis is 0..{MaximumHysteresis}.");
-        if (!double.IsFinite(levels.Transition) || levels.Transition < 0 || levels.Transition > MaximumTransition)
-            throw new InvalidDataException($"LOD transition is 0..{MaximumTransition} seconds.");
+        ValidateTransition(levels.Transition);
         if (levels.Tiers is not { Count: QualityLevels.TierCount })
             throw new InvalidDataException($"LOD levels list {QualityLevels.TierCount} tiers.");
         foreach (var tier in levels.Tiers)
@@ -96,7 +102,7 @@ public static class DrawLevels
     }
 
     public static bool IsDefault(ScopeLodLevels levels) =>
-        levels.Hysteresis == DefaultHysteresis && levels.Transition == DefaultTransition && levels.Tiers.All(tier => tier.Preset is null && tier.Bands.Count == 0);
+        levels.Hysteresis == DefaultHysteresis && levels.Transition is null && levels.Tiers.All(tier => tier.Preset is null && tier.Bands.Count == 0);
 
     public static ScopeLodLevels Effective(ScopeLodLevels? levels) => levels ?? ScopeLodLevels.Default;
 

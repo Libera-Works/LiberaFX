@@ -1001,7 +1001,7 @@ and refreshes the graph context before the next shared message.
   Read/edit with `libera_quality_lod` (action read / hysteresis / transition / preset /
   bands / membership with `nodeId` / whenOff with `nodeId` + membership
   "stop"|"hide"; band edits keep each row on its distances); project
-  tier names, default tier and LOD presets with `libera_quality_settings`.
+  tier names, default tier, LOD presets and LOD transition (the window effects use unless they set their own; `transition` with seconds) with `libera_quality_settings`.
   Storage: hidden `drawLevels` (`""` or a 5-entry JSON array) on cards, draws
   and Spawnable Groups; root `LodLevels`; an Effect node copy's derived
   `lodLevels`.

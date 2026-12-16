@@ -80,7 +80,8 @@ public static class DrawLevelsLowering
                     ? DrawOrderEdits.With(entry.Renderer.Parameters, DrawLevels.RendererParameterId, "int", JsonSerializer.SerializeToElement(value))
                     : DrawOrderEdits.With(entry.Renderer.Parameters, DrawLevels.RendererParameterId, "string", JsonSerializer.SerializeToElement(""));
             }
-            var resolved = entries.Count == 0 ? null : new ScopeTable(levels.Hysteresis, bands, entries, levels.Transition);
+            var resolved = entries.Count == 0 ? null : new ScopeTable(levels.Hysteresis, bands, entries,
+                levels.Transition ?? QualityLevels.CurrentTransition);
             if (scope.GroupId is { } id) { if (resolved is not null) table.Spawnables[id] = resolved; }
             else table.Root = resolved;
         }

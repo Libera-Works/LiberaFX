@@ -64,5 +64,8 @@
   "QualityLod.Port.Progress": "Progress（進み具合）",
   "QualityLod.Port.Direction": "Direction（向き）",
   "QualityLod.Transition": "切り替え時間（秒）",
-  "QualityLod.TransitionTip": "カメラが LOD の境目をこえたとき、そこで消えたり出たりする描画を、この秒数のあいだ描きつづけます。LOD Fade ノードを使う Render Graph は、そのあいだにフェードできます。0 ですぐに切り替わります。0〜10。LOD Fade を使わない描画は、いつもすぐに切り替わります。"
+  "QualityLod.TransitionTip": "カメラが LOD の境目をこえたとき、そこで消えたり出たりする描画を、この秒数のあいだ描きつづけます。LOD Fade ノードを使う Render Graph は、そのあいだにフェードできます。0 ですぐに切り替わります。0〜10。LOD Fade を使わない描画は、いつもすぐに切り替わります。",
+  "QualityLod.TransitionProject": "空 = プロジェクト（{0} 秒）",
+  "QualityLod.Settings.Transition": "LOD の切り替え時間",
+  "QualityLod.Settings.TransitionTip": "エフェクトが自分で決めていないときに使う LOD の切り替え時間（秒、0〜10）。Render Graph が LOD Fade を読む描画は、LOD の境目でこの時間だけ描き続け、フェードできます。"
 }

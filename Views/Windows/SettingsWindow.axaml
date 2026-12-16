@@ -387,6 +387,11 @@
                     <TextBlock Text="{DynamicResource Text.QualityLod.Settings.Help}" TextWrapping="Wrap" />
                     <TextBlock x:Name="QualityLevelsProject" Classes="editor-label" />
                     <StackPanel x:Name="QualityTierRows" Spacing="4" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="editor-label" VerticalAlignment="Center" Text="{DynamicResource Text.QualityLod.Settings.Transition}" />
+                        <TextBox x:Name="ProjectLodTransition" Width="64" ToolTip.Tip="{DynamicResource Text.QualityLod.Settings.TransitionTip}" />
+                        <TextBlock VerticalAlignment="Center" Text="s" />
+                    </StackPanel>
                     <TextBlock Classes="editor-label" Text="{DynamicResource Text.QualityLod.Settings.Presets}" />
                     <StackPanel x:Name="LodPresetRows" Spacing="4" />
                     <Border Classes="editor-toolbar-group" Padding="4,2" HorizontalAlignment="Left">

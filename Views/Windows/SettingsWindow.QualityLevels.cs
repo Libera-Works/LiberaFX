@@ -40,6 +40,8 @@ public partial class SettingsWindow
             _qualityTierRows.Add((name, used, isDefault));
             QualityTierRows.Children.Add(row);
         }
+        // #249: the project's LOD transition window (effects without their own use it).
+        ProjectLodTransition.Text = profile.Settings.EffectiveLodTransition.ToString("0.##", CultureInfo.InvariantCulture);
         _lodPresetRows.Clear();
         LodPresetRows.Children.Clear();
         foreach (var preset in profile.Settings.EffectiveLodPresets) AddLodPresetRow(preset);
@@ -83,7 +85,10 @@ public partial class SettingsWindow
         var presets = _lodPresetRows.Select(row => new LodPreset(row.Id, row.Name.Text?.Trim() ?? "",
             (row.Bands.Text ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
                 .Select(part => double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : double.NaN).ToArray())).ToArray();
-        if (model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, tiers, defaultTier, presets))
+        // A window that does not parse reaches the validation as NaN, which the status names.
+        double? transition = string.IsNullOrWhiteSpace(ProjectLodTransition.Text) ? null
+            : double.TryParse(ProjectLodTransition.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) ? seconds : double.NaN;
+        if (model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, tiers, defaultTier, presets, transition))
             LoadQualityLevels(model.TeamProfiles.Active);
     }
 }

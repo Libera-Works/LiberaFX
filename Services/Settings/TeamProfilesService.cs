@@ -142,12 +142,14 @@ public sealed class TeamProfilesService : ObservableObject
     /// #146/#185: replaces a project's quality tier slots (names, used), default tier and LOD presets
     /// (QualityLevels.ValidateTiers / ValidatePresets). Effects referencing a preset pick up its bands on their next compile.
     /// </summary>
-    public bool SaveQualityLevels(Guid id, IReadOnlyList<QualityTierSlot> tiers, int defaultTier, IReadOnlyList<LodPreset> presets)
+    public bool SaveQualityLevels(Guid id, IReadOnlyList<QualityTierSlot> tiers, int defaultTier, IReadOnlyList<LodPreset> presets,
+        double? lodTransition)
     {
         try
         {
             QualityLevels.ValidateTiers(tiers, defaultTier);
             QualityLevels.ValidatePresets(presets);
+            DrawLevels.ValidateTransition(lodTransition);
         }
         catch (InvalidDataException ex)
         {
@@ -156,7 +158,8 @@ public sealed class TeamProfilesService : ObservableObject
         }
         return SaveProjectSettings(id, settings => settings with
         {
-            QualityTiers = tiers.ToArray(), DefaultQualityTier = defaultTier, LodPresets = presets.ToArray()
+            QualityTiers = tiers.ToArray(), DefaultQualityTier = defaultTier, LodPresets = presets.ToArray(),
+            LodTransition = lodTransition
         }, "Messages.QualityLevelsSaved");
     }
 
@@ -311,6 +314,7 @@ public sealed class TeamProfilesService : ObservableObject
         SharedPointNames.Current = Active.EffectiveSharedPointNames;
         QualityLevels.Tiers = Active.Settings.EffectiveQualityTiers;
         QualityLevels.CurrentDefaultTier = Active.Settings.EffectiveDefaultQualityTier;
+        QualityLevels.CurrentTransition = Active.Settings.EffectiveLodTransition;
         QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
     }
 

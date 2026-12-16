@@ -230,7 +230,7 @@ public static partial class QualityLodTests
         {
             settings.Close();
             model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, before.EffectiveQualityTiers, before.EffectiveDefaultQualityTier,
-                before.EffectiveLodPresets);
+                before.EffectiveLodPresets, before.LodTransition);
             model.DisposeStorageFiles();
         }
     }

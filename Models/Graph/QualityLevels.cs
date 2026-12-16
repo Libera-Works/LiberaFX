@@ -44,6 +44,9 @@ public static class QualityLevels
     /// <summary>The active project's default tier (0..4).</summary>
     public static int CurrentDefaultTier { get; set; } = DefaultTier;
 
+    /// <summary>#249: the active project's LOD transition window in seconds (effects without their own use it).</summary>
+    public static double CurrentTransition { get; set; } = DrawLevels.DefaultTransition;
+
     /// <summary>The active project's LOD presets.</summary>
     public static IReadOnlyList<LodPreset> Presets
     {

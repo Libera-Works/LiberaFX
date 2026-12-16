@@ -64,5 +64,8 @@
   "QualityLod.Port.Progress": "Progress",
   "QualityLod.Port.Direction": "Direction",
   "QualityLod.Transition": "Transition (s)",
-  "QualityLod.TransitionTip": "When a camera crosses a LOD border, draws that turn off or on there keep drawing for this many seconds, so a Render Graph with a LOD Fade node can fade them. 0 switches at once. 0 to 10. Draws without LOD Fade always switch at once."
+  "QualityLod.TransitionTip": "When a camera crosses a LOD border, draws that turn off or on there keep drawing for this many seconds, so a Render Graph with a LOD Fade node can fade them. 0 switches at once. 0 to 10. Draws without LOD Fade always switch at once.",
+  "QualityLod.TransitionProject": "empty = project ({0} s)",
+  "QualityLod.Settings.Transition": "LOD transition",
+  "QualityLod.Settings.TransitionTip": "The LOD transition window every effect uses unless it sets its own (seconds, 0 to 10). Draws whose Render Graph reads LOD Fade keep drawing this long at a LOD border so they can fade."
 }

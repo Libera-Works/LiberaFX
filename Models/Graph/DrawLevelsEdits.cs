@@ -23,8 +23,8 @@ public static class DrawLevelsEdits
     public static GraphSnapshot SetHysteresis(GraphSnapshot root, double hysteresis) =>
         SetLevels(root, Levels(root) with { Hysteresis = hysteresis });
 
-    /// <summary>#249: the LOD transition window in seconds (0 = instant).</summary>
-    public static GraphSnapshot SetTransition(GraphSnapshot root, double seconds) =>
+    /// <summary>#249: the effect's LOD transition window in seconds (0 = instant; null = the project's value).</summary>
+    public static GraphSnapshot SetTransition(GraphSnapshot root, double? seconds) =>
         SetLevels(root, Levels(root) with { Transition = seconds });
 
     /// <summary>A tier uses a project preset (its bands copied), or with null custom bands (the current bands kept).</summary>

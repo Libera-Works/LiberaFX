@@ -99,15 +99,29 @@ public sealed class QualityLodInspector : UserControl
         hysteresisRow.Children.Add(hysteresis);
         hysteresisRow.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center });
         _panel.Children.Add(Labeled(text.Get("QualityLod.Hysteresis"), hysteresisRow));
-        // #249: the transition window (seconds, the whole effect) for draws whose Render Graph reads LOD Fade.
-        var transition = NumberBox("LodTransition", levels.Transition.ToString("0.##", CultureInfo.InvariantCulture), 64, editable);
+        // #249: the transition window (seconds, the whole effect) for draws whose Render Graph reads LOD Fade; empty = the
+        // project's value (Settings ▸ Quality and LOD), shown beside the box.
+        var transition = NumberBox("LodTransition", levels.Transition?.ToString("0.##", CultureInfo.InvariantCulture) ?? "", 64, editable);
         ToolTip.SetTip(transition, text.Get("QualityLod.TransitionTip"));
         Commit(transition, value =>
         {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                graph.SetLodTransition(null);
+                return;
+            }
             if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)) return;
             graph.SetLodTransition(Math.Clamp(seconds, 0, DrawLevels.MaximumTransition));
         });
-        _panel.Children.Add(Labeled(text.Get("QualityLod.Transition"), transition));
+        var transitionRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        transitionRow.Children.Add(transition);
+        transitionRow.Children.Add(new TextBlock
+        {
+            Name = "LodTransitionProject", VerticalAlignment = VerticalAlignment.Center,
+            Text = text.Get("QualityLod.TransitionProject",
+                QualityLevels.CurrentTransition.ToString("0.##", CultureInfo.InvariantCulture))
+        });
+        _panel.Children.Add(Labeled(text.Get("QualityLod.Transition"), transitionRow));
 
         if (bands.Bands.Count == 0) return;
         // Per LOD, the rows on at this tier, then beyond the last LOD.

@@ -50,7 +50,7 @@ Select a card to edit its LODs in the **Inspector**:
 
 1. **Distances** — a project **LOD preset** or **Custom**. Each LOD runs from the previous distance to its own, for example LOD 0 `0 – 20 m`, LOD 1 `20 – 60 m`. Type a distance to move it, **×** removes an LOD, **+ LOD** adds one. Choosing Custom on a preset tier keeps its distances so you can change them.
 2. **Hysteresis** — how far past a border (percent of the border distance, 0 to 50) a camera must move before it changes LOD, so draws do not flicker at the border. Default 10 %, the same for every tier.
-   **Transition (s)** — how long a draw that turns off or on at a border keeps drawing, so it can fade instead of popping (see [Fade at a LOD border](#lod-fade)). Default 0.5 s, 0 to 10; 0 switches at once.
+   **Transition (s)** — how long a draw that turns off or on at a border keeps drawing, so it can fade instead of popping (see [Fade at a LOD border](#lod-fade)). 0 to 10; 0 switches at once. Leave it empty to use the project's value (Settings ▸ Quality and LOD ▸ LOD transition, 0.5 s unless the project changes it); a value here overrides it for this effect.
 3. **Per LOD** — the rows checked at this tier in Quality Profiles, each with a check: on = it draws in that LOD. The parent rule holds here too. **Beyond the last LOD** a row draws only while it is on in every LOD. A row stays on in at least one LOD; to stop it entirely, uncheck it in Quality Profiles.
 
 The distances are the same for the whole effect. Each Spawnable Group instance measures its distance from its own position, so a debris piece far from its owner can switch LOD on its own. An **Effect node** plays its own effect's LOD: its row is only on or off per tier, and the rows inside it are shown but edited in its effect file.
@@ -100,4 +100,4 @@ Where an engine differs: [Engine differences](engine-differences.md).
 
 ## For AI clients
 
-`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`). `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.
+`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`). `libera_quality_settings` reads and edits the project's tier names, default tier, LOD presets and LOD transition.

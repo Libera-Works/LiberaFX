@@ -92,8 +92,8 @@ public sealed partial class GraphWorkspaceViewModel
     public bool SetLodHysteresis(double hysteresis) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetHysteresis(root, hysteresis), "Messages.History.QualityLodEdit");
 
-    /// <summary>#249: the LOD transition window in seconds.</summary>
-    public bool SetLodTransition(double seconds) =>
+    /// <summary>#249: the effect's LOD transition window in seconds (null = the project's value).</summary>
+    public bool SetLodTransition(double? seconds) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetTransition(root, seconds), "Messages.History.QualityLodEdit");
 
     /// <summary>A tier uses a project preset, or (null) custom bands.</summary>
