@@ -79,6 +79,20 @@ runtime (`EditorNativeHostSession`) for N seconds at 60 fps and shows CPU time, 
 (`Services/Preview/EffectStatisticsMeasurement.cs`). The Limits expander lists the registry. MCP: `libera_limits`,
 `libera_statistics(seconds)`.
 
+#271 CPU cost on this machine (`Services/Preview/EffectCpuCostMeasurement.cs`): after the statistics run, the editor plays
+the package twice more inside a native effect world, on one thread and on min(8, logical cores) lanes (Form B worker
+threads the editor starts, docs/design/thread-provider.md), each with a 1 s warm-up that is not counted (an effect that
+ends within it is timed over its whole life). It times each frame's `libera_effect_world_advance` (mean, p95, max) and
+reads the host's cost timing (`Runtime/Core/LbCostTiming.h`, C ABI `libera_spawnable_host_set_cost_timing` /
+`libera_spawnable_host_cost_timing`). The timing is per host, opt-in and off by default (one thread-local read and a
+branch per scope; no clock reads in games). Sections are exclusive (a scope inside another counts in its own only):
+Particles (`CpuParticleWorld::advance` minus its Point Set part), Children (`spawnRoute`, `finishRetiredInstance`),
+Field/Topology (self World Field capture and settle, the effect world's shared capture and settle and shared Point
+Sets as this host's share, Point Sets, Constrain Points and Point Set topologies). The rest ("Spawn, Signals and the
+rest") is the frame's wall time minus the three. Field reads and writes inside particle stages count as Particles.
+The shared timeline is held (`EditorPlayback.Hold`) while it runs; one measurement at a time. Numbers are for
+before/after comparison on the same quiet machine; rendering, GPU and the engine hand-off are not included.
+
 ## Next
 
 - Count fluid drops per effect in Unreal and Unity.

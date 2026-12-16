@@ -130,6 +130,19 @@ GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の�
 3. フレームあたりの CPU 時間（最新・平均・最大）、システムごとの CPU パーティクル数・容量・メモリ、0 でないカウンターとその制限を確認します。システムのメモリーは生きているパーティクルの数に合わせて 64 個単位で容量まで増え、再生中は解放されません（準備済みの再生は最初から容量分を持ちます）。
 4. 各システムの Spawn と Update がどちらの経路で動いたかを確認します。CPU パーティクルの段階は通常 **まとめて実行する経路**（32 粒ずつ。インタープリターの約 10 倍速い）で動きます。乗れない段階には `Update: interpreter (reason: a Logical node)` のような行が出て、原因が 1 つのノードならそのノード名も出ます。理由は、Logical ノード、Enum Select、ブランチのガード、粒ごとの状態を持つノード（Phase Time・Current Phase・Branch Time）、状態を持つカスタムノード、まとめて実行する経路でまだ扱えないパーティクルのノード、分岐や合流のある Signal の流れ、Game I/O の出力、カスタムノードにつないだ Particle Input、そのステップに届いたイベントやシグナル、値のエラー（0 での割り算など）、そして Update がまとめて動くときだけまとめて動く Spawn です。速くするには、そのノードを置き換えるか別の段階に移します。
 5. 任意（バジェット）: **計測** の前に **予算プロファイル** にランタイムプロファイル（`.lfxprofile`）を入れると、そのバジェットの下で再生します。非表示や停止になるか、いつからか、どの上限（全体か予算グループ）を超えたかを、それぞれの使用量と上限と一緒に表示します（[品質と LOD](quality-lod.md#budget)）。バジェットは使うときだけです。プロファイルがなければ何も制限されません。
+6. 続けて、下の **このマシンでの CPU** を確認します。
+
+<a id="cpu-on-this-machine"></a>
+### このマシンでの CPU
+
+**計測** は上の数値のあとで、ゲームと同じランタイムのエフェクトワールドの中でエフェクトの CPU 側の時間を測ります。エンジンを開く必要はありません。
+
+- 最初の 1 秒はエフェクトを動かすだけで数えません（ウォームアップ）。そのあと、設定した秒数をフレームごとに測ります。ウォームアップの間に終わるエフェクトは、代わりに最初から最後までを測り、カードにそう表示します。
+- これを 2 回、並べて表示します。**1 スレッド**（エフェクトそのものの費用。忙しいゲームがスレッドを 1 つしか渡さないとき）と、**最大 8 スレッド**（エディターがゲームと同じようにスレッドをランタイムに渡します。[スレッド](custom-engine.md#threads) を参照）です。
+- それぞれ、1 フレームあたりのミリ秒（平均、95 パーセンタイル、最大）と、その内訳です。**Particles**（CPU パーティクルのシステムのステップ。その中の Field の読み書きも含みます）、**Spawn, Signals and the rest**（親のグラフ、Spawn と Signal の受け渡し、スケジュール）、**Spawnable children**（子インスタンスの開始と終了）、**Field/Topology**（World Field の収集と整定、Point Set とそのトポロジー）。
+- 1 フレームあたりの CPU パーティクル数、測った時間の隣に **コンパイル時の重み**（コンパイラーが見積もったエフェクトの費用。時間を測る前のエフェクトの順番に使います）、そしてマシン（CPU 名と論理コア数）。
+
+使い道は、同じマシンで変更の前と後を比べることです。描画、GPU、エンジンへの結果の受け渡しは含みません。コンソールや別の CPU では数値が変わります。重いプログラムは先に閉じてください。測っている間はタイムラインが一時停止します（接続したエンジンのプレビューは止まり、再生ボタンの横に **CPU コストを計測しています** と出ます）。終わると再生を続けます。
 
 準備済みの再生 1 つが、パーティクルのほかに持つもの:
 - スポーンやアップデートのグラフがパーティクルごとの状態を持つシステムは、パーティクルの枠ごとに小さなインタープリターの状態（数百バイトと、そのグラフの作業メモリー）も持ちます。このようなシステムの容量が大きいと、再生 1 つあたり数 MB になります。パーティクルごとの状態を持たないグラフは、枠ごとには何も持ちません。
@@ -154,4 +167,4 @@ GPU パーティクル、流体、描画のコストは、次のとおりエン�
 
 ## ツール向け: C ABI
 
-`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_statistics`、`libera_spawnable_host_counters`（カウンターだけをメモリ確保なしで返します。毎フレーム読んで、種類ごとの最初の取りこぼしを警告するためのもので、各エンジンもそうしています）、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。`LiberaSystemStatistics` には段階ごとの経路もあります（`spawnFallback`・`updateFallback`：まとめて実行する経路なら `LIBERA_CPU_BATCH_FALLBACK_NONE`、それ以外は理由。原因のノード。経路ごとの粒の評価回数）。`libera_cpu_batch_fallback_name` は理由の決まった名前を返します。準備済みプールは `liberafx/LbInteropPlayback.h` の `libera_prepared_cache_stats`（`LiberaPreparedCacheStats`、これも `structSize` 付き）と `liberafx/LbInterop.h` の `libera_spawnable_host_pool_stats` です。
+`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_set_cost_timing` と `libera_spawnable_host_cost_timing`（`LiberaCostTiming`: CPU コスト計測の内訳。既定はオフで、オフのときランタイムは時計を読みません）、`libera_spawnable_host_statistics`、`libera_spawnable_host_counters`（カウンターだけをメモリ確保なしで返します。毎フレーム読んで、種類ごとの最初の取りこぼしを警告するためのもので、各エンジンもそうしています）、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。`LiberaSystemStatistics` には段階ごとの経路もあります（`spawnFallback`・`updateFallback`：まとめて実行する経路なら `LIBERA_CPU_BATCH_FALLBACK_NONE`、それ以外は理由。原因のノード。経路ごとの粒の評価回数）。`libera_cpu_batch_fallback_name` は理由の決まった名前を返します。準備済みプールは `liberafx/LbInteropPlayback.h` の `libera_prepared_cache_stats`（`LiberaPreparedCacheStats`、これも `structSize` 付き）と `liberafx/LbInterop.h` の `libera_spawnable_host_pool_stats` です。

@@ -4416,7 +4416,7 @@
       "id": "limits-and-costs",
       "title": "Limits and Costs",
       "group": "tooling",
-      "summary": "#128 / #94 section 6: one limit registry (Assets/Limits/Limits.json: temporary limit, feature not available yet, real constraint) cited by compile errors and runtime warnings; per-effect and per-system statistics (CPU time, particles, bytes, engine reports) and counters of every drop, truncation and skip through a C ABI; engine APIs, the editor's Preview card and MCP tools.",
+      "summary": "#128 / #94 section 6: one limit registry (Assets/Limits/Limits.json: temporary limit, feature not available yet, real constraint) cited by compile errors and runtime warnings; per-effect and per-system statistics (CPU time, particles, bytes, engine reports) and counters of every drop, truncation and skip through a C ABI; engine APIs, the editor's Preview card and MCP tools; #271 the effect's CPU cost on this machine on 1 and N threads with its sections (opt-in host cost timing).",
       "paths": [
         "Runtime/tests/cmake/limits-and-costs.cmake",
         "Assets/Limits/Limits.json",
@@ -4432,6 +4432,11 @@
         "Services/Preview/CpuBatchFallback.cs",
         "Services/Preview/EffectStatisticsMeasurement.cs",
         "Services/Preview/EditorNativeHostSession.Statistics.cs",
+        "Runtime/Core/LbCostTiming.h",
+        "Services/Preview/EffectCpuCostMeasurement.cs",
+        "Services/Preview/EditorNativeHostSession.Cost.cs",
+        "Services/Preview/EditorPlayback.Hold.cs",
+        "Tests/CpuCostTests.cs",
         "ViewModels/Main/MainViewModel.Statistics.cs",
         "Services/Mcp/StatisticsMcpTools.cs",
         "Tests/StatisticsTests.cs",
@@ -4449,7 +4454,7 @@
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
         "dotnet": ["--limits", "--statistics"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_cpu_particle_tests"],
+        "ctest": ["liberafx_statistics_tests", "liberafx_cpu_particle_tests", "liberafx_emit_pattern_tests"],
         "godot": ["visibility_skip_smoke"]
       },
       "smoke": {

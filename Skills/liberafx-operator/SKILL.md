@@ -1333,6 +1333,16 @@ higher priority, `whenOver: never`, another group or a higher limit. A compile e
 (temporary: split the work; not available yet: use another node or engine;
 real constraint: lower the work or raise the capacity or profile limit).
 GPU, fluid and drawing costs are measured in the engines, not by this tool.
+CPU cost (#271, `cpuCost`, on by default): `libera_statistics` also times the
+effect's CPU side on this machine after a 1 s warm-up, on 1 thread (`single`)
+and on up to 8 threads (`parallel`): `meanMs` / `p95Ms` / `maxMs` a frame and
+`particlesMs`, `childrenMs`, `fieldTopologyMs`, `restMs` (Spawn, Signals and the
+rest), next to `compiledWeight`. When the user asks how heavy an effect is or
+whether a change made it faster, measure before and after on the same machine
+and compare these; name the largest section. Say that the numbers are for this
+machine only (consoles differ) and leave out rendering, GPU and the engine
+hand-off. It pauses the timeline (and connected engine previews) while it runs;
+pass `cpuCost: false` for a quick check of counters only.
 
 When Preview is blank, check: connection and capabilities, compile errors,
 Owner Matrix wiring (unconnected = world origin), camera framing, asset and
