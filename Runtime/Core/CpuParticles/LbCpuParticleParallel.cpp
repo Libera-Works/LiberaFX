@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <deque>
 #include <mutex>
 #include <thread>
@@ -87,23 +88,76 @@ struct Batch final {
     void* context = nullptr;
     std::uint32_t count = 0;
     std::atomic<std::uint32_t> next{0};
-    std::mutex mutex;
-    std::condition_variable done;
-    std::uint32_t helpers = 0; // enqueued helpers that have not finished
     void drain() noexcept
     {
         for (auto index = next.fetch_add(1, std::memory_order_relaxed); index < count;
              index = next.fetch_add(1, std::memory_order_relaxed))
             task(context, index);
     }
-    static void helper(void* data) noexcept
-    {
-        auto& batch = *static_cast<Batch*>(data);
-        batch.drain();
-        auto lock = std::lock_guard<std::mutex>(batch.mutex);
-        if (--batch.helpers == 0) batch.done.notify_all();
-    }
 };
+
+// A helper job's ticket. The job data is (generation, slot index), not a pointer into the caller's stack, so a job
+// that starts after its caller has already finished every task (and withdrawn the ticket) touches nothing but this
+// static table. The caller waits only for helpers that really started: a scheduler whose workers are all busy (or
+// waiting on this very caller) cannot block the step.
+inline constexpr std::uint32_t kLbTicketSlots = 256;
+inline constexpr std::uintptr_t kLbFree = 0, kLbReserved = 1, kLbPending = 2, kLbRunning = 3, kLbFinished = 4;
+struct Ticket final {
+    std::atomic<std::uintptr_t> state{0}; // generation << 3 | phase
+    Batch* batch = nullptr;
+};
+inline Ticket gTickets[kLbTicketSlots];
+inline std::atomic<std::uintptr_t> gGeneration{1};
+inline std::atomic<std::uint32_t> gTicketCursor{0};
+
+inline auto packState(std::uintptr_t generation, std::uintptr_t phase) noexcept -> std::uintptr_t { return generation << 3 | phase; }
+// Job data: generation and slot (8 bits).
+inline auto packData(std::uintptr_t generation, std::uint32_t slot) noexcept -> void*
+{
+    return reinterpret_cast<void*>(generation << 8 | slot);
+}
+
+inline auto reserveTicket(Batch& batch, std::uint32_t& slot, std::uintptr_t& generation) noexcept -> bool
+{
+    for (auto attempt = 0u; attempt < kLbTicketSlots; ++attempt)
+    {
+        slot = gTicketCursor.fetch_add(1, std::memory_order_relaxed) % kLbTicketSlots;
+        auto& ticket = gTickets[slot];
+        auto state = ticket.state.load(std::memory_order_acquire);
+        if ((state & 7u) != kLbFree) continue;
+        // Generations fit in the job data with the 8-bit slot, and in the state with the 3-bit phase.
+        generation = gGeneration.fetch_add(1, std::memory_order_relaxed) & (~std::uintptr_t{} >> 8);
+        if (!ticket.state.compare_exchange_strong(state, packState(generation, kLbReserved), std::memory_order_acq_rel)) continue;
+        ticket.batch = &batch;
+        ticket.state.store(packState(generation, kLbPending), std::memory_order_release);
+        return true;
+    }
+    return false;
+}
+
+inline void helper(void* data) noexcept
+{
+    const auto value = reinterpret_cast<std::uintptr_t>(data);
+    auto& ticket = gTickets[value & 0xffu];
+    const auto generation = value >> 8;
+    auto expected = packState(generation, kLbPending);
+    // Withdrawn (or a stale job): nothing to do.
+    if (!ticket.state.compare_exchange_strong(expected, packState(generation, kLbRunning), std::memory_order_acq_rel)) return;
+    ticket.batch->drain();
+    ticket.state.store(packState(generation, kLbFinished), std::memory_order_release);
+}
+
+// After the caller has run out of tasks: withdraw a helper that has not started, or wait for one that has.
+inline void releaseTicket(std::uint32_t slot, std::uintptr_t generation) noexcept
+{
+    auto& ticket = gTickets[slot];
+    auto expected = packState(generation, kLbPending);
+    if (!ticket.state.compare_exchange_strong(expected, packState(generation, kLbFree), std::memory_order_acq_rel))
+    {
+        while (ticket.state.load(std::memory_order_acquire) != packState(generation, kLbFinished)) std::this_thread::yield();
+        ticket.state.store(packState(generation, kLbFree), std::memory_order_release);
+    }
+}
 } // namespace detail
 
 auto currentLanes() noexcept -> const Lanes& { return detail::tlsLanes; }
@@ -139,18 +193,21 @@ void run(const Lanes& lanes, std::uint32_t count, Task task, void* context) noex
     batch.task = task;
     batch.context = context;
     batch.count = count;
-    batch.helpers = helpers;
-    for (auto helper = 0u; helper < helpers; ++helper)
+    std::uint32_t slots[kLbMaxLanes];
+    std::uintptr_t generations[kLbMaxLanes];
+    auto issued = 0u;
+    for (auto helper = 0u; helper < helpers && helper < kLbMaxLanes; ++helper)
     {
-        if (!scheduler.enqueue(scheduler.context, detail::Batch::helper, &batch))
+        if (!detail::reserveTicket(batch, slots[issued], generations[issued])) break;
+        if (!scheduler.enqueue(scheduler.context, detail::helper, detail::packData(generations[issued], slots[issued])))
         {
-            // Refused: that lane is not used. Account for it as finished.
-            auto lock = std::lock_guard<std::mutex>(batch.mutex);
-            --batch.helpers;
+            // Refused: that lane is not used.
+            detail::gTickets[slots[issued]].state.store(detail::kLbFree, std::memory_order_release);
+            continue;
         }
+        ++issued;
     }
     batch.drain();
-    auto lock = std::unique_lock<std::mutex>(batch.mutex);
-    batch.done.wait(lock, [&] { return batch.helpers == 0; });
+    for (auto index = 0u; index < issued; ++index) detail::releaseTicket(slots[index], generations[index]);
 }
 } // namespace liberafx::cpu_particle_parallel

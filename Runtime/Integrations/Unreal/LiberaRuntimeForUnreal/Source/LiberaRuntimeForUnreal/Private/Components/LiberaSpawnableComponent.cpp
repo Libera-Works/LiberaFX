@@ -264,6 +264,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
     ApplyLiberaRuntimeProfile(options);
     options.topologyBackend = HostTopologyBackend(TopologyBackend);
+    options.cpuParticleScheduler = FLiberaTaskScheduler::GetLaneScheduler(); // #151: large systems' Update on UE tasks
     auto host = liberafx::host::PlaybackHost{};
     const auto registry = LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();

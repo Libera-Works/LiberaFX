@@ -87,7 +87,7 @@ struct SpawnableHostOptions final {
     JobScheduler cpuParticleScheduler{};
     // Live particles a system needs per lane before it uses one more (below it, waking a lane costs more than it
     // saves; measured in docs/design/cpu-particle-speed.md, part 3). Tests lower it.
-    std::uint32_t cpuParticlesPerLane = 4096;
+    std::uint32_t cpuParticlesPerLane = 1024;
     std::vector<CustomNodePolicy> customNodePolicies;
     // Reserve this many lifecycle events for every CPU system in each
     // simulation world. Disabled by default; zero capacity is allowed and

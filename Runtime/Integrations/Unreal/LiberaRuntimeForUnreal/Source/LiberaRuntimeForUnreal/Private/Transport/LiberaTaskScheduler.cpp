@@ -33,3 +33,19 @@ auto FLiberaTaskScheduler::Enqueue(void* context, liberafx::Job job, void* data)
     });
     return true;
 }
+
+auto FLiberaTaskScheduler::GetLaneScheduler() -> liberafx::JobScheduler
+{
+    return {&EnqueueLane, nullptr};
+}
+
+auto FLiberaTaskScheduler::EnqueueLane(void*, liberafx::Job job, void* data) noexcept -> bool
+{
+    if (job == nullptr) return false;
+    UE::Tasks::Launch(UE_SOURCE_LOCATION, [job, data]
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuParticleLane);
+        job(data);
+    });
+    return true;
+}

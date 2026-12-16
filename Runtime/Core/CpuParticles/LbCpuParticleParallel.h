@@ -13,7 +13,7 @@ inline constexpr std::uint32_t kLbMaxLanes = 16;
 struct Lanes final {
     std::uint32_t count = 1;  // lanes including the calling thread; 1 = serial
     JobScheduler scheduler{}; // engine jobs; null enqueue = the process-wide pool
-    std::uint32_t particlesPerLane = 4096; // live particles a system needs per lane before it uses another one
+    std::uint32_t particlesPerLane = 1024; // live particles a system needs per lane before it uses another one
 };
 
 // The lanes of the calling thread (count 1 outside a LaneScope).

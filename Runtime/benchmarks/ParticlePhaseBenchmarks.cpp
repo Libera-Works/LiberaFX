@@ -34,14 +34,20 @@ int main(int argc, char** argv)
     using namespace liberafx;
     try
     {
-        if (argc < 4 || argc > 5) throw std::runtime_error("Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter]");
+        if (argc < 4)
+            throw std::runtime_error("Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter] "
+                                     "[--lanes N] [--per-lane N]");
         const auto warmup = std::stoi(argv[2]), frames = std::stoi(argv[3]);
         if (warmup < 0 || frames < 1) throw std::runtime_error("Invalid frame counts.");
         auto options = SpawnableHostOptions{};
-        if (argc == 5)
+        // #151 part 3: --lanes 1 is one thread; the default is automatic (at most 8).
+        for (auto index = 4; index < argc; ++index)
         {
-            if (std::string(argv[4]) != "--interpreter") throw std::runtime_error("Unknown option.");
-            options.cpuParticleBatching = false;
+            const auto option = std::string(argv[index]);
+            if (option == "--interpreter") options.cpuParticleBatching = false;
+            else if (option == "--lanes" && index + 1 < argc) options.cpuParticleWorkers = static_cast<std::uint32_t>(std::stoul(argv[++index]));
+            else if (option == "--per-lane" && index + 1 < argc) options.cpuParticlesPerLane = static_cast<std::uint32_t>(std::stoul(argv[++index]));
+            else throw std::runtime_error("Unknown option.");
         }
         auto stream = std::ifstream(argv[1], std::ios::binary);
         const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
@@ -69,7 +75,7 @@ int main(int argc, char** argv)
         auto live = std::size_t{};
         host->cpuParticleCount(system, live);
         std::cout << std::fixed << std::setprecision(4) << "# batching=" << (options.cpuParticleBatching ? "auto" : "disabled")
-                  << ",warmup_frames=" << warmup << ",frames=" << frames << ",live_particles=" << live
+                  << ",lanes=" << options.cpuParticleWorkers << ",per_lane=" << options.cpuParticlesPerLane << ",warmup_frames=" << warmup << ",frames=" << frames << ",live_particles=" << live
 #if defined(LIBERAFX_PHASE_TIMERS)
                   << ",phase_timers=on"
 #else

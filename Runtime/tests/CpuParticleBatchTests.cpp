@@ -87,7 +87,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     // #151 part 3: the batched Update split over lanes (one lane from 8 live particles on) must give the
     // interpreter's bits for any lane count.
     options.cpuParticleWorkers=lanes;
-    options.cpuParticlesPerLane=lanes==1 ? 4096 : 8;
+    options.cpuParticlesPerLane=lanes==1 ? 1024 : 8;
     check(SpawnableHost::create(package,options,automatic));
     options.cpuParticleBatching = false;
     options.cpuParticleWorkers = 1;
