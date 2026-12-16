@@ -52,8 +52,10 @@ internal static class ParticleBenchmarkFixtures
                     child with { Nodes = child.Nodes.Select(Transform).ToArray() } };
             }
             graph = graph with { Nodes = graph.Nodes.Select(Transform).ToArray() };
-            File.WriteAllBytes(Path.Combine(directory, "CpuFountain-" + count + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph, options: referenceOptions)));
+            var fountainPackage = SpawnableGroupPackage.Compile(graph, options: referenceOptions);
+            File.WriteAllBytes(Path.Combine(directory, "CpuFountain-" + count + ".lfxp"), SpawnableGroupPackageBinary.Serialize(fountainPackage));
+            // #251: the compiled cost weight, for liberafx_thread_provider_tests (thread-provider.md §6b).
+            File.WriteAllText(Path.Combine(directory, "CpuFountain-" + count + ".weight"), fountainPackage.CostWeight.ToString());
             File.WriteAllBytes(Path.Combine(directory, "CpuFountain-aot-" + count + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             if (count is 1000 or 10000)

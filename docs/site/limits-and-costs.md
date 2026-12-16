@@ -152,6 +152,8 @@ The same numbers come from the runtime in every engine, plus what only the engin
 - **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`, the profiler marker **LiberaFX.Advance**, and **Window → LIBERA FX → Statistics**. `LiberaFxLimits.All()` lists the limits.
 - **Godot:** `get_effect_statistics()` on a `LiberaEffectPlayer` returns a Dictionary. Add `liberafx_statistics_overlay.gd` (in the add-on folder) to a `CanvasLayer` for an on-screen overlay while you test.
 
+When many effects play over the game's threads, two more numbers say how the effect world orders this one: its **schedule weight**, the cost the compiler wrote into the package and used until the effect has been timed, and its **schedule time**, the measured advance time inside the world, smoothed over frames (Unreal `ScheduleWeight` / `ScheduleMs`, Unity `ScheduleWeight` / `ScheduleMs`, Godot `schedule_weight` / `schedule_ms`, MCP `libera_statistics` `schedule`). They only change the order, never the result; see [Threads](custom-engine.md#threads).
+
 Prepared playback pools (hosts, idle hosts, growth, refused acquires and bytes) are read per world: see [Prepare playback](engine-integration.md#prepared-playback). A refused acquire is counted as `exhausted` there; the effect then plays on an ordinary host.
 
 Per-effect GPU time is not measured in any engine (`gpu-time-per-effect`); use the engine's GPU profiler. See [Engine differences](engine-differences.md) for what each engine fills in.

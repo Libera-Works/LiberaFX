@@ -14,6 +14,7 @@ namespace LiberaFx.Unity
         public ulong gpuCapacity, gpuBytes, gpuTimeNs, vertices, renderBytes, instances;
         public uint gpuTimeValid, reserved;
         public fixed ulong counters[16];
+        public ulong scheduleWork, scheduleWeight, scheduleCostNs; // #251 §6a/§6b
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -72,6 +73,11 @@ namespace LiberaFx.Unity
         public double CpuMsLast { get; internal set; }
         public double CpuMsMax { get; internal set; }
         public double CpuMsAverage { get; internal set; }
+        /// <summary>#251: what the shared effect world orders this effect by over the worker threads: the compiled cost
+        /// weight from the package (first frames; 0 = none) and the measured advance time inside the world (smoothed ms;
+        /// 0 until measured).</summary>
+        public ulong ScheduleWeight { get; internal set; }
+        public double ScheduleMs { get; internal set; }
         public uint Systems { get; internal set; }
         public ulong CpuParticles { get; internal set; }
         public ulong CpuCapacity { get; internal set; }

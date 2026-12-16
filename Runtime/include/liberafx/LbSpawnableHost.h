@@ -332,6 +332,8 @@ public:
     // #251 (thread-provider.md §6a): one effect-world advance of this host, measured and smoothed (EWMA, seconds);
     // negative until an effect world has measured one. Only the order effects run in uses it, never their results.
     double measuredAdvanceSeconds() const noexcept;
+    // #251 §6b: the package's compiled cost weight (header flag kLbPackageHeaderCostWeight); 0 when it has none.
+    std::uint64_t costWeight() const noexcept;
 
     Result rootValue(const std::uint8_t nodeId[16], double out[4],
                      std::uint8_t& width) const;

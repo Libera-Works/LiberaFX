@@ -108,6 +108,9 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     result["cpu_ms_last"] = milliseconds(statistics.advanceLastNs);
     result["cpu_ms_max"] = milliseconds(statistics.advanceMaxNs);
     result["cpu_ms_average"] = statistics.advanceCount ? milliseconds(statistics.advanceTotalNs) / statistics.advanceCount : 0.0;
+    // #251: what the shared effect world orders this effect by (compiled weight, measured smoothed ms; 0 = none yet).
+    result["schedule_weight"] = static_cast<int64_t>(statistics.scheduleWeight);
+    result["schedule_ms"] = milliseconds(statistics.scheduleCostNs);
     result["cpu_particles"] = static_cast<int64_t>(statistics.cpuParticles);
     result["cpu_capacity"] = static_cast<int64_t>(statistics.cpuCapacity);
     result["cpu_bytes"] = static_cast<int64_t>(statistics.cpuBytes);

@@ -120,9 +120,9 @@ struct EffectStatistics final {
     std::uint64_t advanceLastNs = 0, advanceMaxNs = 0, advanceTotalNs = 0; // CPU time of SpawnableHost::advance
     EngineStatistics engine{};
     std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)> counters{};
-    // #251 (thread-provider.md §6a): what the effect world schedules this effect by: the work estimate, and the
-    // measured effect-world advance time (EWMA, ns; 0 until measured).
-    std::uint64_t scheduleWork = 0, scheduleCostNs = 0;
+    // #251 (thread-provider.md §6a/§6b): what the effect world schedules this effect by: the work estimate, the
+    // package's compiled cost weight (0 = none), and the measured effect-world advance time (EWMA, ns; 0 until measured).
+    std::uint64_t scheduleWork = 0, scheduleWeight = 0, scheduleCostNs = 0;
 };
 
 // The registry entry of a limit id (null when unknown).

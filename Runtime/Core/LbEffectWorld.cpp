@@ -31,10 +31,11 @@ struct EffectWorld::Impl final
     struct Scheduled
     {
         std::size_t index = 0, rank = 0;
-        double cost = 0; // seconds (measured or work x secondsPerWork), or work units before anything is measured
+        double cost = 0; // seconds (measured, weight x secondsPerWeight or work x secondsPerWork), or weight/work units
     };
-    // #251 §6a: seconds per work-estimate unit, learned from measured effects (EWMA); 0 until one is measured.
-    double secondsPerWork = 0;
+    // #251 §6a/§6b: seconds per work-estimate unit and per compiled-weight unit, learned from measured effects (EWMA);
+    // 0 until one (with a weight, for the second) is measured.
+    double secondsPerWork = 0, secondsPerWeight = 0;
     std::vector<Scheduled> order;
     std::vector<SpawnableHost *> unique;
     std::vector<std::size_t> ownerIndices, bigIndices;
@@ -262,11 +263,16 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     // Each worker-safe effect's cost (§6a): its measured advance time (EWMA) when the world has one, otherwise its work
     // estimate in the same unit (x seconds per work unit, learned from measured effects). Only the order uses it.
     const auto schedule = impl.options.schedule;
-    const auto perWork = schedule == EffectSchedule::Adaptive && impl.secondsPerWork > 0 ? impl.secondsPerWork : 0.0;
+    // Before anything is measured (and always with Static) the compiled weight (§6b) orders effects that have one.
+    const auto adaptive = schedule == EffectSchedule::Adaptive;
+    const auto perWork = adaptive && impl.secondsPerWork > 0 ? impl.secondsPerWork : 0.0;
+    const auto perWeight = adaptive ? impl.secondsPerWeight : 0.0;
     const auto costOf = [&](const SpawnableHost &host, std::size_t work) {
-        if (perWork <= 0) return static_cast<double>(work);
+        const auto weight = static_cast<double>(host.costWeight());
+        if (perWork <= 0) return weight > 0 ? weight : static_cast<double>(work);
         const auto measured = host.measuredAdvanceSeconds();
-        return measured >= 0 ? measured : static_cast<double>(work) * perWork;
+        if (measured >= 0) return measured;
+        return weight > 0 && perWeight > 0 ? weight * perWeight : static_cast<double>(work) * perWork;
     };
     auto totalWork = std::size_t{};
     auto safeCost = 0.0;
@@ -334,11 +340,24 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     // §6a: what a work unit cost this frame, over every worker-safe effect (EWMA), to place effects not measured yet.
     if (totalWork > 0)
     {
-        auto measured = 0.0;
+        auto measured = 0.0, weighted = 0.0, weight = 0.0;
         for (auto i = std::size_t{}; i < count; ++i)
-            if (frames[i].host->supportsWorkerExecution()) measured += std::max(0.0, frames[i].host->lastAdvanceSeconds());
+        {
+            const auto &host = *frames[i].host;
+            if (!host.supportsWorkerExecution()) continue;
+            const auto last = std::max(0.0, host.lastAdvanceSeconds());
+            measured += last;
+            if (host.costWeight() == 0) continue;
+            weighted += last;
+            weight += static_cast<double>(host.costWeight());
+        }
         const auto sample = measured / static_cast<double>(totalWork);
         impl.secondsPerWork = impl.secondsPerWork > 0 ? impl.secondsPerWork * 0.75 + sample * 0.25 : sample;
+        if (weight > 0)
+        {
+            const auto perUnit = weighted / weight;
+            impl.secondsPerWeight = impl.secondsPerWeight > 0 ? impl.secondsPerWeight * 0.75 + perUnit * 0.25 : perUnit;
+        }
     }
     const auto ownerStart = Clock::now();
     impl.lastSeconds[0] = seconds(phaseStart, bigStart);

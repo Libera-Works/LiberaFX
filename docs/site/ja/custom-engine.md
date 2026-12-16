@@ -239,7 +239,7 @@ LIBERA FX はシミュレーション用のスレッドを自分では作りま�
 - **parallel-for 関数を 1 つ渡す。** `LiberaEffectWorldOptions.lanes`（同時に動いてよいスレッド数。呼び出し元も含む）と `parallelFor(user, count, task, context)` を渡します。この関数は、0 から `count - 1` までのすべての `i` について `task(context, i)` を 1 回ずつ、どのスレッドで実行してもかまいません。すべて終わってから戻ります。Unreal の `ParallelFor` や Godot の WorkerThreadPool のグループタスクがこの形です。
 - **エンジンのスレッドを渡す。** `libera_worker_threads_create(workers, &threads)` を呼び、`workers` 本のスレッドを起動します。各スレッドは `libera_worker_threads_main(threads, index)` を呼びます。この呼び出しはブロックし、LIBERA FX の処理を実行します。ハンドルは `LiberaEffectWorldOptions.workerThreads`、`libera_effect_world_create(maximum, threads, &world)`、`LiberaSpawnableHostOptions.workerThreads` のどれかで渡します。終了するときは `libera_worker_threads_stop` を呼び、スレッドを join してから `libera_worker_threads_release` を呼びます。Unity のアダプターはマネージドスレッドでこれを行います。
 
-どちらも渡さなければ、すべて呼び出したスレッドで動きます。結果はスレッド数や実行順に関係なくビット単位で同じです。エフェクトワールドは、小さいエフェクトを 1 つずつタスクにして、計測した時間の長い順に実行します。大きなエフェクトは単独で動き、そのパーティクルシステムがスレッドをレーンとして使います。この 2 つが入れ子になることはありません。
+どちらも渡さなければ、すべて呼び出したスレッドで動きます。結果はスレッド数や実行順に関係なくビット単位で同じです。エフェクトワールドは、小さいエフェクトを 1 つずつタスクにして、重い順に実行します。まだ計測していないエフェクトは、コンパイラーがパッケージに書いたコストの重みで並べ、計測した後はその実測時間で並べます。`structSize` がそこまで含めば、`LiberaEffectStatistics` で両方（`scheduleWeight`、`scheduleCostNs`）を読めます。大きなエフェクトは単独で動き、そのパーティクルシステムがスレッドをレーンとして使います。この 2 つが入れ子になることはありません。
 
 ## アダプターを確かめる
 

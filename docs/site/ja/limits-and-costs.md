@@ -145,6 +145,8 @@ GPU パーティクル、流体、描画のコストは、次のとおりエン�
 - **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`、プロファイラーマーカー **LiberaFX.Advance**、**Window → LIBERA FX → Statistics**。制限の一覧は `LiberaFxLimits.All()`。
 - **Godot:** `LiberaEffectPlayer` の `get_effect_statistics()` が Dictionary を返します。テスト中に画面へ表示するには、アドオンフォルダーの `liberafx_statistics_overlay.gd` を `CanvasLayer` に付けてください。
 
+多くのエフェクトをゲームのスレッドで動かすときは、エフェクトワールドがこのエフェクトをどの順で動かすかを示す数値が 2 つ増えます。**スケジュールの重み** は、コンパイラーがパッケージに書いたコストで、エフェクトを計測するまで使います。**スケジュール時間** は、ワールドの中で計測した advance の時間を、フレームをまたいで平滑化したものです（Unreal `ScheduleWeight` / `ScheduleMs`、Unity `ScheduleWeight` / `ScheduleMs`、Godot `schedule_weight` / `schedule_ms`、MCP `libera_statistics` の `schedule`）。変わるのは順番だけで、結果は変わりません。[スレッド](custom-engine.md#threads) を参照してください。
+
 準備済みの再生プール（ホスト数、待機中のホスト数、拡張、拒否した取得、バイト数）はワールドごとに読みます。[再生領域の事前確保](engine-integration.md#prepared-playback) を参照してください。拒否した取得はそこで `exhausted` として数え、エフェクトは通常のホストで再生します。
 
 エフェクトごとの GPU 時間はどのエンジンでも測りません（`gpu-time-per-effect`）。エンジンの GPU プロファイラーを使ってください。エンジンごとに埋まる値は [エンジンごとの違い](engine-differences.md) を見てください。

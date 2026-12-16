@@ -1511,13 +1511,18 @@
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*",
         "Runtime/Integrations/Godot/Tests/thread_provider_smoke.gd",
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxWorkerThreads.cs",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaThreadProviderVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaThreadProviderVerification.cs",
+        "Services/Compilation/PackageCostWeight.cs",
+        "Tests/PackageCostWeightTests.cs"
       ],
       "dependsOn": [
         "runtime-host",
         "cpu-particles"
       ],
       "tests": {
+        "dotnet": [
+          "--package-cost-weight"
+        ],
         "ctest": [
           "liberafx_thread_provider_tests",
           "liberafx_effect_world_tests",
@@ -1535,6 +1540,9 @@
         ]
       },
       "smoke": {
+        "dotnet": [
+          "--package-cost-weight"
+        ],
         "ctest": [
           "liberafx_thread_provider_tests"
         ],

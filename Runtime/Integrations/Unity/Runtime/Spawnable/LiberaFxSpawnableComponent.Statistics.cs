@@ -69,6 +69,8 @@ namespace LiberaFx.Unity
                 CpuMsLast = statistics.advanceLastNs / 1e6,
                 CpuMsMax = statistics.advanceMaxNs / 1e6,
                 CpuMsAverage = statistics.advanceCount == 0 ? 0 : statistics.advanceTotalNs / 1e6 / statistics.advanceCount,
+                ScheduleWeight = statistics.scheduleWeight,
+                ScheduleMs = statistics.scheduleCostNs / 1e6,
                 Systems = statistics.systems,
                 CpuParticles = statistics.cpuParticles,
                 CpuCapacity = statistics.cpuCapacity,

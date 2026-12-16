@@ -39,6 +39,7 @@ void checkAt(Result value, int line)
 struct Effect final {
     SpawnablePackage package;
     std::array<std::uint8_t, 16> system{};
+    std::uint64_t weight = 0; // §6b: the compiler's weight from <fixture>.weight (0 = built in, none)
 };
 // A CPU system with empty Spawn/Update programs (the layout CpuParticleTests' payload() writes).
 auto built(std::uint32_t capacity, std::uint32_t burst, double rate, double life) -> Effect
@@ -101,6 +102,10 @@ auto load(const std::string& path) -> Effect
     check(loadSpawnablePackage(bytes.data(), bytes.size(), effect.package));
     require(effect.package.cpuPrograms.size() > 24, "Expected a CPU particle fixture: " + path);
     std::copy_n(effect.package.cpuPrograms.data() + 8, 16, effect.system.data());
+    // §6b: the weight the compiler wrote next to the fixture is the one the package carries.
+    auto weightFile = std::ifstream(path.substr(0, path.size() - 5) + ".weight");
+    require(weightFile >> effect.weight && effect.weight > 0, "Missing compiled weight for " + path);
+    require(effect.package.costWeight == effect.weight, "The package cost weight is not the compiled one: " + path);
     return effect;
 }
 
@@ -114,8 +119,8 @@ struct Config final {
 };
 struct Run final {
     std::vector<std::uint64_t> digests; // per effect
-    std::size_t big = 0, parallel = 0;
-    double milliseconds = 0;
+    std::size_t big = 0, parallel = 0, liveParticles = 0;
+    double frameMilliseconds = 0; // per frame, steady state (frames kWarmupFrames.. averaged)
 };
 
 inline void mix(std::uint64_t& hash, const void* data, std::size_t size)
@@ -148,9 +153,11 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
     auto frames = std::vector<EffectFrame>(kinds.size());
     auto result = Run{};
     auto time = 0.0;
-    const auto start = std::chrono::steady_clock::now();
+    constexpr auto kWarmupFrames = 20;
+    auto start = std::chrono::steady_clock::now();
     for (auto frame = 0; frame < 120; ++frame)
     {
+        if (frame == kWarmupFrames) start = std::chrono::steady_clock::now();
         const auto delta = frame == 0 ? 0.0 : frame % 7 == 0 ? .1 : 1.0 / 60;
         time += delta;
         if (config.order == Order::ShuffledEachFrame) std::shuffle(order.begin(), order.end(), random);
@@ -160,13 +167,18 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
         result.big = std::max(result.big, world->stats().lastBigEffects);
         result.parallel = std::max(result.parallel, world->stats().lastParallelEffects);
     }
-    result.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    // §6a: every effect was measured (its EWMA is in its statistics) and carries its work estimate.
-    for (const auto& host : hosts)
+    result.frameMilliseconds =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / (120 - kWarmupFrames);
+    // §6a/§6b: every effect was measured (its EWMA is in its statistics) and carries its work estimate and the
+    // compiled weight the scheduler ordered it by before that.
+    for (auto index = std::size_t{}; index < hosts.size(); ++index)
     {
         auto statistics = EffectStatistics{};
-        check(host->statistics(statistics, nullptr));
+        check(hosts[index]->statistics(statistics, nullptr));
         require(statistics.scheduleCostNs > 0 && statistics.scheduleWork > 0, "An effect's schedule cost was not measured.");
+        require(statistics.scheduleWeight == effects[kinds[index]].weight &&
+                    hosts[index]->costWeight() == effects[kinds[index]].weight,
+                "The compiled cost weight did not reach the scheduler.");
     }
     for (auto index = std::size_t{}; index < hosts.size(); ++index)
     {
@@ -174,6 +186,7 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
         auto count = std::size_t{};
         const auto& system = effects[kinds[index]].system;
         check(hosts[index]->cpuParticleCount(system.data(), count));
+        result.liveParticles += count;
         mix(hash, &count, sizeof(count));
         for (auto particle = std::size_t{}; particle < count; ++particle)
         {
@@ -267,7 +280,9 @@ int main(int argc, char** argv)
             {"form B, 7 workers, frame order", workers7.threads(), Order::InOrder, 2048, EffectSchedule::None},
             {"form B, 7 workers, adaptive schedule", workers7.threads(), Order::InOrder, 2048, EffectSchedule::Adaptive},
         };
-        std::cout << "one thread: " << reference.milliseconds << " ms\n";
+        // Timings: milliseconds per frame (steady state, after warm-up) for the whole world.
+        std::cout << kinds.size() << " effects, " << reference.liveParticles << " live particles at the last frame\n";
+        std::cout << "one thread (1 lane): " << reference.frameMilliseconds << " ms/frame\n";
         for (const auto& config : configs)
         {
             const auto other = run(effects, kinds, config);
@@ -278,7 +293,8 @@ int main(int argc, char** argv)
             if (config.threads.parallel() && config.bigEffectWork == 2048)
                 require(other.parallel > 0 && (config.threads.lanes < 8 || other.big >= 2),
                         std::string(config.name) + ": the big and parallel phases were not both used");
-            std::cout << config.name << ": " << other.milliseconds << " ms\n";
+            std::cout << config.name << " (" << (config.threads.parallel() ? config.threads.lanes : 1u) << " lanes): "
+                      << other.frameMilliseconds << " ms/frame\n";
         }
         require(spawn8.peak.load() > 1, "The 8-lane parallel-for never ran two tasks at once.");
         std::cout << "Thread provider: 120 " << (fixtures ? "fixture" : "built-in") <<

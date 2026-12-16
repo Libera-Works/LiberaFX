@@ -56,6 +56,12 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectStatistics {
     uint32_t gpuTimeValid;
     uint32_t reserved;
     uint64_t counters[LIBERA_STATISTICS_COUNTER_SLOTS];
+    /* #251 (thread-provider.md §6a/§6b), written when structSize reaches them: what a parallel effect world orders this
+       effect by: its work estimate, the compiled cost weight from the package (0 = none) and its measured effect-world
+       advance time (EWMA, ns; 0 until an effect world has measured it). */
+    uint64_t scheduleWork;
+    uint64_t scheduleWeight;
+    uint64_t scheduleCostNs;
 } LiberaEffectStatistics;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSystemStatistics {

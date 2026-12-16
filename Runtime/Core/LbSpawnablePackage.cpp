@@ -311,7 +311,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
             kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
-            kLbPackageHeaderLibraries)) != 0)
+            kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -495,6 +495,12 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (!reader.readU32(seed))
                 return Result::InvalidBinary;
             package.fixedSeed = seed;
+        }
+        // #251: the compiler's cost weight, present only with its header flag (never 0).
+        if (headerFlags & kLbPackageHeaderCostWeight)
+        {
+            if (!reader.readU64(package.costWeight) || package.costWeight == 0)
+                return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

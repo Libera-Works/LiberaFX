@@ -120,10 +120,8 @@ the engine thread.
 The user asked for a cost weight known at compile time in the package, used for the first frames, then replaced by
 the measured time of each effect.
 
-- **Static weight.** The compiler writes one cost weight per effect into the package (format version stays 1): per
-  CPU system, the VM instructions of its stages × the expected live particles (spawn rate × mean lifetime, plus
-  bursts, capped by capacity), plus a fixed amount per renderer, topology and Field; GPU systems count only their
-  dispatch. The formula is in this note's appendix once built.
+- **Static weight.** The compiler writes one cost weight per effect into the package (format version stays 1). The
+  formula as built is in §6b.
 - **Measured time.** Each host keeps a smoothed time of its own advance (EWMA). After the first frames it replaces
   the weight.
 - **Use.** Phase 1 hands out tasks longest-first from a shared counter (the lanes pull the next index), and the same
@@ -135,19 +133,39 @@ the measured time of each effect.
 **As built (2026-12-16).**
 - Before an effect is measured, its cost is the run-time work estimate `SpawnableHost::simulationWorkEstimate()`: the
   parent program's nodes, plus live CPU particles (reserved capacity before the first advance), plus each template's
-  nodes × instances and their particles. The package does not carry a compiled weight yet (see Leftovers).
+  nodes × instances and their particles. A package with a compiled weight (§6b) is ordered by that weight instead.
 - Each host keeps the EWMA (weight 1/4) of its effect-world advance time (`SpawnableHost::measuredAdvanceSeconds`).
-  The world learns seconds per work unit from the measured effects (EWMA). Every effect's cost is then in seconds:
-  its own EWMA, or its work × seconds per work unit when it is new. The parallel phase sorts by that cost (LPT; the
+  The world learns seconds per work unit and seconds per weight unit from the measured effects (EWMA). Every effect's
+  cost is then in seconds: its own EWMA, or, when it is new, its weight × seconds per weight unit (work × seconds per
+  work unit when the package has no weight). The parallel phase sorts by that cost (LPT; the
   lanes claim the next effect). An effect is big when its cost is at least `bigEffectWork` work units and more than
   one lane's share of the frame.
-- `EffectWorldOptions::schedule`: `Adaptive` (default), `Static` (work estimate only), or `None` (frame order). The
+- `EffectWorldOptions::schedule`: `Adaptive` (default), `Static` (the compiled weight, or the work estimate without
+  one; never measured time), or `None` (frame order). The
   native test runs all three and compares them bit for bit. On a loaded machine their timings were within noise
-  (120 fixture effects, 7 workers: 58 to 66 ms).
-- `EffectStatistics::scheduleWork` / `scheduleCostNs` (C++ only for now).
-- **Leftovers.** The compiled static weight in the LFXP (a header flag and a u64, written by
-  `SpawnableGroupPackageBinary`, with the formula above). Exposing the weight and measured time through the C ABI
-  statistics, the engines' statistics and MCP. A timing comparison on an idle machine.
+  (see §9 for ms per frame).
+- `EffectStatistics::scheduleWork` / `scheduleWeight` / `scheduleCostNs`, also at the end of the C ABI
+  `LiberaEffectStatistics` (written when `structSize` reaches them), in Unreal `FLiberaEffectStatistics`
+  (`ScheduleWeight`, `ScheduleMs`), Godot `get_statistics()` (`schedule_weight`, `schedule_ms`), Unity
+  `LiberaFxEffectStatistics` (`ScheduleWeight`, `ScheduleMs`) and MCP `libera_statistics` (`schedule.work`,
+  `schedule.weight`, `schedule.measuredMs`; measuredMs is 0 there, as the editor plays one effect without a world).
+- **Leftovers.** A timing comparison on an idle machine.
+
+## 6b. The compiled cost weight (as built)
+
+- Package: header flag `kLbPackageHeaderCostWeight` (128); a u64 follows the Fixed Seed, before the asset identity.
+  Never 0 when present (the reader rejects 0); a package without the flag has no weight. Written by
+  `SpawnableGroupPackageBinary`, read by it and by `loadSpawnablePackage` (`SpawnablePackage::costWeight`); the host
+  gives it as `SpawnableHost::costWeight()`.
+- Formula (`Services/Compilation/PackageCostWeight.cs`, over the lowered graph, every level): 1 per node, and per CPU
+  Particle system its capacity × ⌈stage nodes / 8⌉ (at least 1) plus its stage nodes. It is in the unit of the work
+  estimate (nodes + particles): a typical system weighs about its capacity. Rate and lifetime are graph-driven
+  (Emission stage, Update program), so the capacity, the most particles a system can hold, stands for them; GPU
+  systems count only their nodes, because their work is not on the CPU threads.
+- Only the order uses it, never a result. Tests: `--package-cost-weight` (.NET: formula, round trip, the flag left
+  out without a weight, and the native statistics and MCP report carry it); `liberafx_thread_provider_tests` with
+  fixtures reads `CpuFountain-N.weight` (written next to each fixture by the compiler) and checks that the loaded
+  package, the host and the scheduler's statistics carry that weight.
 
 ## 7. Shutdown
 
@@ -176,4 +194,8 @@ preparation onto `Threads` is a follow-up.
 - Done: Godot WorkerThreadPool (`libera_fx/threads/lanes`) and `thread_provider_smoke`. World advance 4.75 → 0.54 ms.
 - Done: Unity form B (`LiberaFxWorkerThreads`, used by the shared simulation, the preview world and host options)
   and `LiberaThreadProviderVerification`.
-- Done: §6a adaptive schedule (EWMA). Leftover: the compiled weight in the package (see §6a).
+- Done: §6a adaptive schedule (EWMA), §6b compiled weight in the package, weight and measured time in the C ABI,
+  engine statistics and MCP.
+- Native, 120 CpuFountain fixture effects (100 to 10000 particles, about 50 500 live at the last frame), ms per frame
+  after 20 warm-up frames, whole world: 1 lane 1.08; form A 2 lanes 0.56, 8 lanes 0.21 to 0.23; form B 7 workers
+  (8 lanes): adaptive 0.23, static weight 0.27, frame order 0.25 (a busy machine; the three are within noise).

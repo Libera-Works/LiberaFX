@@ -76,6 +76,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // instance its own (the game's seed for the root, the spawn's for spawned effects).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public uint? FixedSeed { get; init; }
+    // #251: the static cost weight (header flag 128, thread-provider.md §6b): orders the effect on its first frames
+    // in a parallel effect world, before measured time exists. 0 = none (not written).
+    public ulong CostWeight { get; init; }
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
         template.SignalInputs is { Count: > 0 } || template.SignalOutputs is { Count: > 0 });
@@ -399,7 +402,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             DynamicEmissionKeepAlive = rootBuild.EmissionKeepAlive || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = CollectGpu(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
-            PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? []
+            PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
+            CostWeight = PackageCostWeight.Of(graph)
         };
         return package;
     }

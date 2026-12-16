@@ -111,6 +111,8 @@ bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out
     Out.CpuMsLast = milliseconds(statistics.advanceLastNs);
     Out.CpuMsMax = milliseconds(statistics.advanceMaxNs);
     Out.CpuMsAverage = statistics.advanceCount ? milliseconds(statistics.advanceTotalNs) / double(statistics.advanceCount) : 0.0;
+    Out.ScheduleWeight = int64(statistics.scheduleWeight);
+    Out.ScheduleMs = milliseconds(statistics.scheduleCostNs);
     Out.Systems = int32(statistics.systems);
     Out.CpuParticles = int64(statistics.cpuParticles);
     Out.CpuCapacity = int64(statistics.cpuCapacity);

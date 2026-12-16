@@ -17,7 +17,8 @@ public sealed record NativeSystemStatistics(Guid SystemId, uint Scopes, ulong Pa
 public sealed record NativeEffectStatistics(uint Systems, uint Scopes, ulong CpuParticles, ulong CpuCapacity, ulong CpuBytes,
     ulong AdvanceCount, ulong AdvanceLastNs, ulong AdvanceMaxNs, ulong AdvanceTotalNs,
     ulong GpuCapacity, ulong GpuBytes, ulong GpuTimeNs, bool GpuTimeValid, ulong Vertices, ulong RenderBytes, ulong Instances,
-    IReadOnlyList<ulong> Counters, IReadOnlyList<NativeSystemStatistics> SystemList);
+    IReadOnlyList<ulong> Counters, IReadOnlyList<NativeSystemStatistics> SystemList,
+    ulong ScheduleWork = 0, ulong ScheduleWeight = 0, ulong ScheduleCostNs = 0);
 
 // #128 limits and costs: the statistics C ABI of the editor's native host (docs/design/limits-and-costs.md).
 public sealed partial class EditorNativeHostSession
@@ -48,7 +49,8 @@ public sealed partial class EditorNativeHostSession
         return new(effect.Systems, effect.Scopes, effect.CpuParticles, effect.CpuCapacity, effect.CpuBytes,
             effect.AdvanceCount, effect.AdvanceLastNs, effect.AdvanceMaxNs, effect.AdvanceTotalNs,
             effect.GpuCapacity, effect.GpuBytes, effect.GpuTimeNs, effect.GpuTimeValid != 0, effect.Vertices, effect.RenderBytes, effect.Instances,
-            effect.Counters.Take((int)Math.Min(effect.CounterCount, (uint)effect.Counters.Length)).ToArray(), list);
+            effect.Counters.Take((int)Math.Min(effect.CounterCount, (uint)effect.Counters.Length)).ToArray(), list,
+            effect.ScheduleWork, effect.ScheduleWeight, effect.ScheduleCostNs);
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -60,6 +62,7 @@ public sealed partial class EditorNativeHostSession
         public ulong GpuCapacity, GpuBytes, GpuTimeNs, Vertices, RenderBytes, Instances;
         public uint GpuTimeValid, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public ulong[] Counters;
+        public ulong ScheduleWork, ScheduleWeight, ScheduleCostNs; // #251 §6a/§6b
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

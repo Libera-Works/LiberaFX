@@ -12,7 +12,7 @@ using namespace liberafx::interop_detail;
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kLbCounterCount,
     "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
-static_assert(sizeof(LiberaEffectStatistics) == 256, "LiberaEffectStatistics layout is ABI");
+static_assert(sizeof(LiberaEffectStatistics) == 280, "LiberaEffectStatistics layout is ABI");
 static_assert(sizeof(LiberaSystemStatistics) == 144, "LiberaSystemStatistics layout is ABI");
 static_assert(LIBERA_CPU_BATCH_FALLBACK_COUNT == static_cast<int>(liberafx::CpuBatchFallback::Count), "CpuBatchFallback is ABI");
 static_assert(sizeof(LiberaEngineStatistics) == 56, "LiberaEngineStatistics layout is ABI");
@@ -45,6 +45,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
     out.instances = values.engine.instances;
     out.gpuTimeValid = values.engine.gpuTimeValid ? 1u : 0u;
     std::copy(values.counters.begin(), values.counters.end(), out.counters);
+    out.scheduleWork = values.scheduleWork;
+    out.scheduleWeight = values.scheduleWeight;
+    out.scheduleCostNs = values.scheduleCostNs;
     const auto bytes = std::min<uint32_t>(statistics->structSize, sizeof(out));
     out.structSize = bytes;
     std::memcpy(statistics, &out, bytes);

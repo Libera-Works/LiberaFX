@@ -1144,6 +1144,11 @@ internal static class Program
             EffectNodeTests.Run();
             return;
         }
+        if (args is ["--package-cost-weight"])
+        {
+            LiberaFx.Tests.PackageCostWeightTests.Run();
+            return;
+        }
         if (args is ["--fixed-step"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

@@ -230,6 +230,14 @@ struct FLiberaEffectStatistics
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     double CpuMsAverage = 0;
 
+    /** #251: what the shared effect world orders this effect by over the game's threads: the compiled cost weight from
+        the package (first frames, 0 = none) and the measured advance time inside the world (smoothed, ms; 0 until measured). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 ScheduleWeight = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    double ScheduleMs = 0;
+
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     int32 Systems = 0;
 

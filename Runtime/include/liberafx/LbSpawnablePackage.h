@@ -115,6 +115,9 @@ inline constexpr std::uint32_t kLbPackageHeaderFixedSeed = 32u;
 // the Fixed Seed. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; JSON blobs
 // refer to a sprite timeline as {"$library":"<32 hex>"}, and loading expands every reference in place.
 inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
+// #251: header flag: the compiler's cost weight (u64, docs/design/thread-provider.md §6b) follows the Fixed Seed,
+// before the asset identity. EffectWorld orders an effect it has not timed yet by it; never 0 when present.
+inline constexpr std::uint32_t kLbPackageHeaderCostWeight = 128u;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
@@ -186,6 +189,8 @@ struct SpawnablePackage final {
     std::uint8_t fixedStepMaxSteps = 0;
     // #213: the Fixed Seed: every instance's instance seed when set; unset, the game's seed (root) or the spawn's.
     std::optional<std::uint32_t> fixedSeed;
+    // #251: the compiler's static cost weight (0 = none): orders the first frames before measured time exists.
+    std::uint64_t costWeight = 0;
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;

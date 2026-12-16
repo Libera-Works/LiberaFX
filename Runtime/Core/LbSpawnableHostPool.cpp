@@ -49,6 +49,7 @@ bool SpawnableHost::supportsParallelPreparation() const noexcept
     return impl_->callbackPreparationSafe;
 }
 double SpawnableHost::measuredAdvanceSeconds() const noexcept { return impl_->measuredAdvanceSeconds; }
+std::uint64_t SpawnableHost::costWeight() const noexcept { return impl_->packageData.costWeight; }
 double SpawnableHost::lastAdvanceSeconds() const noexcept { return impl_->lastAdvanceSeconds; }
 void SpawnableHost::recordAdvanceSeconds(double seconds) noexcept
 {
