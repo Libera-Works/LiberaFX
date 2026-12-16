@@ -160,8 +160,9 @@ the measured time of each effect.
 
   With one heavy effect last in frame order, any cost order starts it first and the frame is 25 % shorter; the
   compiled weight alone is enough there. With many mixed effects only the measured time helps (8 % over frame
-  order); the weight alone is no better than frame order, because the time scales the test gives each effect
-  (0.5 to 1.5) change their cost and the weight does not see them. Adaptive stays the default.
+  order); the weight alone is no better than frame order there. A likely reason (not measured separately): the
+  test plays each effect at a time scale of 0.5 to 1.5, which changes its cost, and the weight does not see that.
+  Adaptive stays the default.
 
 ## 6b. The compiled cost weight (as built)
 
