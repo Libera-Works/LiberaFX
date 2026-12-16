@@ -52,6 +52,9 @@ struct StepTotals
 {
     std::uint64_t cycles[kLbStepKinds][kLbStepOps]{};
     std::uint64_t blocks[kLbStepKinds][kLbStepOps]{};
+    // #270: by the step's change class (cpu_particle_detail::ValueChange: constant, instance, frame, particle).
+    std::uint64_t classCycles[4]{};
+    std::uint64_t classBlocks[4]{};
 };
 
 inline auto cycleCounter() noexcept -> std::uint64_t

@@ -58,6 +58,25 @@ The costliest steps (TSC cycles per particle, about 3.4–4.2 cycles per ns):
 | `InverseM34`, `ComposeTransform`, `MatrixMultiplyM34`, `TransformPointM34` | — | 271, 211, 121, 67 |
 | column arithmetic (`MultiplyF3`, `DivideF1`, `Float3`) | 1.8 | 2.2 |
 
+### Value steps by change class (stage 1)
+
+The batch plan now gives every value step the class of its result (`ValueChange` in `LbCpuParticleBatchPlan.h`):
+constant, frame (from the step's bound inputs), or particle. A pure step takes the most frequent class of its inputs.
+Time, attributes, curves sampled by age and particle callbacks are particle; impure calls are treated as particle.
+The phase-timers build counts cycles and blocks per class (`step_changes` in `liberafx_particle_phase_benchmarks`).
+The instance class is defined but not yet given by the decoder.
+
+| Fixture | constant | frame | particle |
+| --- | --- | --- | --- |
+| Fountain template | 0.02 % of value cycles (6 blocks) | 4.2 % (36 blocks: Spawn-stage calls) | 95.7 % |
+| CpuMatrix-10000 | 0.4 % (313 blocks: the constant parent matrix, every block) | — | 99.6 % |
+| CpuFountain-10000 | — | — | 100 % |
+| CpuFountain-move-10000 | — | — | 100 % |
+
+In these particle stages almost all value time is per-particle work. Classes and segments (B) and folding (A) remove
+little of it. Their gain is in the root, Render Graph and Field programs and in idle effects (#257). The particle
+stages gain from C (column kernels for every op, commands and curves) and D (width).
+
 ## Where the time goes
 
 1. **Ops without a column kernel.** Only the arithmetic, move, broadcast, extend, truncate, conversion and matrix

@@ -25,8 +25,14 @@ enum class BatchStepKind : std::uint8_t {
     CallBatch      // a custom node's functionBatch entry over the block
 };
 
+// #270 (docs/design/vm-speed.md B): how often a step's result can change, from its inputs: a value made only from
+// constants never changes; from the step's bound inputs (Emitter Matrix rows, named Particle Inputs) once per step;
+// anything that reads the particle (or an impure call), per particle. A step's class is the most frequent of its inputs.
+enum class ValueChange : std::uint8_t { Constant, Instance, Frame, Particle, Count };
+
 struct BatchStep final {
     BatchStepKind kind = BatchStepKind::Table;
+    ValueChange changes = ValueChange::Particle;
     std::uint16_t op = 0;
     std::uint32_t node = 0;        // program node index
     std::uint32_t output = 0;      // first output column

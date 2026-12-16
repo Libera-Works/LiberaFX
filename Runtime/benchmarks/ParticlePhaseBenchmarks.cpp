@@ -106,6 +106,13 @@ int main(int argc, char** argv)
         std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.cycles > b.cycles; });
         if (!rows.empty()) std::cout << "step_kind,op,kcycles_per_frame,blocks_per_frame\n";
         for (const auto& row : rows) std::cout << row.kind << ',' << row.op << ',' << row.cycles / 1000 << ',' << row.blocks << '\n';
+        // #270: the value steps by how often their result can change (docs/design/vm-speed.md B).
+        if (!rows.empty()) std::cout << "step_changes,kcycles_per_frame,blocks_per_frame\n";
+        constexpr const char* kChanges[4] = {"constant", "instance", "frame", "particle"};
+        for (auto changes = 0u; changes < 4; ++changes)
+            if (steps.classBlocks[changes] != 0)
+                std::cout << kChanges[changes] << ',' << static_cast<double>(steps.classCycles[changes]) / frames / 1000 << ','
+                          << static_cast<double>(steps.classBlocks[changes]) / frames << '\n';
         return 0;
     }
     catch (const std::exception& error)

@@ -388,8 +388,12 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
                 ? plan.bindings[step.node].descriptor : nullptr;
             const auto op = called ? (called->typeId[15] | (called->typeId[14] & 3u) << 8)
                                    : static_cast<std::size_t>(step.op) % phase_timers::kLbStepOps;
-            steps.cycles[kind][op] += phase_timers::cycleCounter() - stepStart;
+            const auto cycles = phase_timers::cycleCounter() - stepStart;
+            steps.cycles[kind][op] += cycles;
             ++steps.blocks[kind][op];
+            const auto changes = static_cast<std::size_t>(step.changes) % 4;
+            steps.classCycles[changes] += cycles;
+            ++steps.classBlocks[changes];
         }
 #endif
         if (status != Result::Ok) return status;

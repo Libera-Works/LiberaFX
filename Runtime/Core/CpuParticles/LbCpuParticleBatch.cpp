@@ -106,6 +106,7 @@ auto fuseLifetimeColor(cpu_particle_detail::ParticleBatchPlan& plan, const std::
             continue;
         for (const auto* step : {subtract, clamp, divide, age, life}) removed[static_cast<std::size_t>(step - plan.values.data())] = true;
         compose.kind = BatchStepKind::LifetimeColor;
+        compose.changes = cpu_particle_detail::ValueChange::Particle;
         compose.op = 0x49;
         compose.inputCount = 3;
         ++fused;
@@ -177,8 +178,19 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     std::vector<std::uint32_t> signalNodes;
     auto entry = kLbNoInput;
     std::uint32_t operandWords[3 + kLbCustomMaxInputs];
+    // #270: each column's change class (columns no step defined read as per particle).
+    auto columnChanges = std::vector<ValueChange>{};
+    const auto changesOf = [&](std::uint32_t column) {
+        for (const auto& cached : map.constants)
+            if (cached.second == column)
+                return std::any_of(plan.uniforms.begin(), plan.uniforms.end(),
+                    [&](const BatchUniform& entry) { return entry.column == column; }) ? ValueChange::Frame : ValueChange::Constant;
+        return column < columnChanges.size() ? columnChanges[column] : ValueChange::Particle;
+    };
     for (auto index = 0u; index < view.nodeCount; ++index)
     {
+        auto outputCount = std::uint32_t{1}; // #270: the step's result words
+        auto pure = true;                    // #270: the result depends on the inputs only
         const auto node = view.node(index);
         if (node.guard != kLbNoInput) return fail(F::BranchGuard, index);
         if (node.kind == NodeKind::Alias) continue;
@@ -209,16 +221,19 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 if (!addInput(operandWords[1 + input], static_cast<std::uint8_t>(info.inputs[input]))) return columns();
             step.kind = BatchStepKind::Table;
             step.op = op;
+            outputCount = info.resultWords;
             if (!map.define(operandWords[0], info.resultWords, step.output)) return columns();
             break;
         }
         case NodeKind::Time:
+            pure = false;
             step.kind = BatchStepKind::Time;
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::Curve:
             if (count != 5) return fail(F::Operation, index);
             step.kind = BatchStepKind::Curve;
+            pure = operandWords[1] != kLbNoInput; // without an input it samples the particle's age
             if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return columns();
             step.aux = operandWords[3];
             step.auxCount = operandWords[4];
@@ -235,6 +250,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 return fail(F::CustomNodeState, index);
             const auto* callback = particleCallback(descriptor, *this);
             if (descriptor->function == System::invoke && callback == nullptr) return fail(F::CustomNodeState, index);
+            pure = callback == nullptr && isLatePureBuiltin(descriptor);
+            outputCount = outputWords(*descriptor);
             if (callback != nullptr)
             {
                 const auto operation = callback->operation;
@@ -278,6 +295,15 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             // Logical nodes, Enum Select, Phase Time, Current Phase and Branch Time keep per-instance state.
             return fail(F::StatefulNode, index);
         }
+        if (pure)
+        {
+            step.changes = ValueChange::Constant;
+            for (auto input = 0u; input < step.inputCount; ++input)
+                step.changes = std::max(step.changes, changesOf(plan.inputs[step.firstInput + input]));
+        }
+        if (columnChanges.size() < plan.columns) columnChanges.resize(plan.columns, ValueChange::Particle);
+        for (auto word = 0u; word < outputCount && step.output + word < columnChanges.size(); ++word)
+            columnChanges[step.output + word] = step.changes;
         plan.values.push_back(step);
     }
     if (entry == kLbNoInput) return F::SignalFlow;
