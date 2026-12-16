@@ -90,6 +90,8 @@ struct FScopedVariant
     ~FScopedVariant();
     int32 Previous;
 };
+/// #256: the variant being built (0 outside FScopedVariant). Game thread.
+int32 CurrentVariant();
 /// Hides from View the entries not drawn at its band (game thread, from SetupView).
 void Apply(const UWorld* world, FSceneView& view);
 /// #146/#185 editor preview: a fixed distance in metres every view uses instead of its own (negative = Auto, the view's

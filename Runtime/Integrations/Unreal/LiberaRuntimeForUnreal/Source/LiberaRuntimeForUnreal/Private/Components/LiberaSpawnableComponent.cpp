@@ -1,4 +1,5 @@
 #include "LiberaSpawnableComponent.h"
+#include "Transport/LiberaHandoffTimings.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "LiberaLibraryAsset.h"
@@ -683,6 +684,16 @@ bool ULiberaSpawnableComponent::SharedFrameIsCurrent(liberafx::SpawnableHost* ho
 {
     return NativeHost.Get()==host && HostGeneration==generation && bIsPlaying && !bForceTerminated && !DebugState;
 }
+void ULiberaSpawnableComponent::PrepareSharedRender(liberafx::SpawnableHost* host, uint64 generation)
+{
+    // Read on the game's threads while the game thread waits: nothing changes the component meanwhile.
+    if (!SharedFrameIsCurrent(host, generation) || !RenderState || DebugJobPending()) return;
+    RenderState->PrepareShared(*host);
+}
+liberafx::SpawnableHost* ULiberaSpawnableComponent::RenderHost() const
+{
+    return DebugJobPending() ? nullptr : NativeHost.Get();
+}
 ELiberaTopologyBackend ULiberaSpawnableComponent::GetTopologyBackendInUse() const
 {
     return NativeHost && NativeHost->topologyBackend() == liberafx::TopologyBackend::ComputeOnly
@@ -696,15 +707,27 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
 {
     if (!SharedFrameIsCurrent(current,generation)) { return; }
     // The public component mirrors this frame's clock and state, not the previous frame's.
-    ON_SCOPE_EXIT { OnSharedFrameCompleted.Broadcast(); };
+    ON_SCOPE_EXIT
+    {
+        const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Broadcast);
+        OnSharedFrameCompleted.Broadcast();
+    };
     LastSimulationBatchSize = batchSize;
     auto result=static_cast<liberafx::Result>(status);
     RealTimeSeconds = current->timeSnapshot().realTime;
     TimeSeconds = current->timeSnapshot().effectTime;
-    DrainEvents();
+    {
+        const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Events);
+        DrainEvents();
+    }
     if (HostGeneration != generation) return;
     if (bForceTerminated) return;
-    ReportStatistics(*current); // #128: engine costs, counted drops and the LiberaFX stat group
+    {
+        const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Statistics);
+        ReportStatistics(*current);
+    } // #128: engine costs, counted drops and the LiberaFX stat group
+    // #256: a frame the host advances again here was prepared for the previous advance.
+    if (result == liberafx::Result::QueueRejected && RenderState) RenderState->DiscardPrepared();
     for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
     {
         result = current->advance(RealTimeSeconds, deltaTime);

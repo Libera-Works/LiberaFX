@@ -416,6 +416,12 @@ public:
 
     bool SharedFrameIsCurrent(liberafx::SpawnableHost* host, uint64 generation) const;
     void CompleteSharedFrame(liberafx::SpawnableHost* host, uint64 generation, double delta, uint8 result, int32 batchSize = 1);
+    /** #256: after the shared advance and before CompleteSharedFrame, on any thread (the shared effect world runs every
+        component's at once on the game's threads): reads and packs the render data that needs no engine object. Touches
+        only this component's host and render state; does nothing when the frame is not current. */
+    void PrepareSharedRender(liberafx::SpawnableHost* host, uint64 generation);
+    /** #256: the host the render state reads (game thread, or the shared prepare above). */
+    liberafx::SpawnableHost* RenderHost() const;
     /** #112: appends this effect's Post Process Screens as seen by one camera (Unreal world, columns Right, Up,
         Forward, Position; Projection: the host projection of LiberaCameraProjection.h, #124). False when nothing plays. */
     /** #128: whether View draws the effect root's Render View (its post process takes part in that view). */

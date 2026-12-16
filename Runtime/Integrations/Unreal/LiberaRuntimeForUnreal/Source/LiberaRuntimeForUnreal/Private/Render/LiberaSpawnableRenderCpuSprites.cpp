@@ -14,6 +14,7 @@
 #include "Engine/GameViewportClient.h"
 #include "HAL/IConsoleManager.h"
 #include "liberafx/LbCpuSpriteGpu.h"
+#include "Transport/LiberaNativeState.h"
 
 namespace
 {
@@ -357,6 +358,218 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     return true;
 }
 
+namespace
+{
+// The basis: effect space to host (no translation), row-major, as convertCoordinates gives it.
+bool EffectToHostLanes(const liberafx::CoordinateBasis& basis, double lanes[16])
+{
+    static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    FMemory::Memcpy(lanes, identity, sizeof(identity));
+    return liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) ==
+        liberafx::Result::Ok;
+}
+// The CPU evaluator's draw context: simulation space to effect world through the Draw Matrix (drawWorld, host world),
+// back to the effect basis. The same arithmetic on the game thread and in the shared prepare (#256).
+void DrawContext(const FMatrix& drawWorld, const FMatrix& effectToWorld, double context[16])
+{
+    const auto effectDraw = drawWorld * effectToWorld.Inverse();
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
+}
+double LargestAxis(const double* m)
+{
+    auto most = 0.0;
+    for (auto column = 0; column < 3; ++column)
+        most = FMath::Max(most, FMath::Sqrt(m[column] * m[column] + m[4 + column] * m[4 + column] + m[8 + column] * m[8 + column]));
+    return most;
+}
+}
+
+// #151 fix 2b / #256: reads one CPU sprite draw's live particles from the host and packs them in the GPU particle
+// layout, with the procedural material values and (when `context` is given or the Position is the particle's own) the
+// auto-bounds position box and the CPU reach estimate. Touches no engine object: the shared effect world runs it on the
+// game's threads for every component at once (PrepareCpuSprites), and the game thread runs it for a draw nobody
+// prepared. The same arithmetic either way, so the render data does not depend on the thread count.
+bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance,
+    const FCpuParticleDraw& system, const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context,
+    FPreparedCpuSprite& out, FString& error) const
+{
+    const auto& program = *system.GpuProgram;
+    const auto customSlots = static_cast<int32>(batch.ModelEvaluator->program().customSlotCount());
+    const auto procedural = !system.ProceduralMaterial.IsEmpty();
+    const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
+    uint8 id[16]{};
+    LiberaNodeIdBytes(system.Id, id);
+    auto scope = liberafx::SpawnableScope{};
+    if (instance.Container.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(instance.Container, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instance.Id);
+    }
+    out.Count = count;
+    out.Materials.Reset();
+    out.Extras.Reset();
+    out.Randoms.Reset();
+    auto particles = TArray<liberafx::RenderParticle>{};
+    auto custom = TArray<double>{};
+    particles.SetNumUninitialized(count);
+    custom.SetNumZeroed(count * customSlots);
+    if (procedural)
+    {
+        out.Materials.SetNumUninitialized(count);
+        out.Extras.SetNumZeroed(count * extraCount);
+    }
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Read);
+        const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::SpriteRead);
+        for (auto offset = 0; offset < count; offset += 256)
+        {
+            const auto chunk = FMath::Min(256, count - offset);
+            auto written = std::size_t{};
+            if (host.cpuParticleReadRender(scope, id, offset, particles.GetData() + offset, chunk, written,
+                    customSlots ? custom.GetData() + offset * customSlots : nullptr, customSlots) != liberafx::Result::Ok ||
+                written != static_cast<std::size_t>(chunk))
+            {
+                error = TEXT("CPU Sprite Render Graph input read failed.");
+                return false;
+            }
+            if (!procedural) continue;
+            if (host.cpuParticleReadMaterial(scope, id, offset, out.Materials.GetData() + offset, chunk, written,
+                    system.MaterialCustomSlots.GetData()) != liberafx::Result::Ok || written != static_cast<std::size_t>(chunk))
+            {
+                error = TEXT("CPU Sprite material attribute read failed.");
+                return false;
+            }
+            if (extraCount && (host.cpuParticleReadMaterialCustom(scope, id, offset, system.MaterialCustomSlots.GetData() + 16,
+                    extraCount, out.Extras.GetData() + offset * extraCount, chunk, written) != liberafx::Result::Ok ||
+                    written != static_cast<std::size_t>(chunk)))
+            {
+                error = TEXT("CPU Sprite custom data read failed.");
+                return false;
+            }
+        }
+    }
+    const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::SpritePack);
+    if (procedural)
+    {
+        // Channel 19 is the material random (standard[3]); the Render Graph colour wins over the material's.
+        out.Randoms.SetNumUninitialized(count);
+        for (auto index = 0; index < count; ++index)
+        {
+            out.Randoms[index] = out.Materials[index].standard[3];
+            auto& values = out.Materials[index];
+            values.color[0] = values.color[1] = values.color[2] = values.color[3] = 1;
+        }
+        out.MaterialBytes.Reset();
+        out.MaterialRows = 0;
+        if (extraCount == 0 && count > 0)
+        {
+            // The texture's bytes, laid out here so the game thread only hands them to the render thread.
+            using namespace liberafx::procedural;
+            out.MaterialRows = static_cast<int32>(particleMaterialRows(count));
+            const auto bytes = static_cast<SIZE_T>(kLbParticleMaterialWidth) * out.MaterialRows * 16;
+            const auto used = static_cast<SIZE_T>(count) * sizeof(LiberaParticleMaterialValues);
+            out.MaterialBytes = TUniquePtr<uint8[]>(new uint8[bytes]); // only the rows' tail past the particles is zeroed
+            FMemory::Memcpy(out.MaterialBytes.Get(), out.Materials.GetData(), used);
+            FMemory::Memzero(out.MaterialBytes.Get() + used, bytes - used);
+            out.Materials.Empty();
+        }
+    }
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Pack);
+        out.Particles.SetNumUninitialized(count * static_cast<int32>(liberafx::kLbCpuSpriteGpuParticleWords));
+        out.Custom.SetNumUninitialized(count * static_cast<int32>(program.customStride));
+        if (liberafx::packCpuSpriteGpuParticles(program, particles.GetData(), static_cast<std::size_t>(count),
+                customSlots ? custom.GetData() : nullptr, static_cast<std::size_t>(customSlots), out.Particles.GetData(),
+                program.customStride ? out.Custom.GetData() : nullptr, procedural ? out.Randoms.GetData() : nullptr) !=
+                liberafx::Result::Ok)
+        {
+            error = TEXT("Could not pack the CPU Sprite particles for the GPU.");
+            return false;
+        }
+    }
+    // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
+    // Render Graph's Position is drawn (context), then effect space to host (relative to HostOrigin). A Fixed box
+    // (the placement) needs none.
+    using FPositionSource = liberafx::draw::CpuSpriteGpuProgram::PositionSource;
+    out.bBounds = false;
+    out.Positions = {};
+    out.Reach = -1;
+    if (system.Placement.BoundsMode == ELiberaBoundsMode::Fixed || program.positionSource == FPositionSource::None) return true;
+    if (program.positionSource != FPositionSource::Particle && !context) return true; // the game thread completes it
+    double lanes[16];
+    if (!EffectToHostLanes(host.coordinateBasis(), lanes))
+    {
+        error = TEXT("The CPU Sprite coordinate basis cannot convert effect space.");
+        return false;
+    }
+    double rows[12];
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 4; ++column)
+        {
+            if (program.positionSource == FPositionSource::Particle)
+            {
+                rows[row * 4 + column] = lanes[row * 4 + column];
+                continue;
+            }
+            auto sum = 0.0;
+            for (auto k = 0; k < 4; ++k) sum += lanes[row * 4 + k] * context[k * 4 + column];
+            rows[row * 4 + column] = sum;
+        }
+    out.Positions = liberafx::cpuSpriteGpuPositionBox(particles.GetData(), static_cast<std::size_t>(count), rows);
+    // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it (and in runs
+    // that render no frame, where the GPU never draws).
+    if (system.GpuSprites->Parts() == 1)
+        out.Reach = liberafx::cpuSpriteGpuSizeReach(program, particles.GetData(), static_cast<std::size_t>(count),
+            system.DrawScale, FMath::Max(LargestAxis(lanes), LargestAxis(rows)));
+    out.bBounds = true;
+    return true;
+}
+
+// #256: every CPU sprite draw of this effect that took the GPU sprite path at its last update and still has its
+// instance, read and packed now (any thread; nothing else touches this render state meanwhile). StageUpdate takes the
+// result for the first (or only) LOD Fade variant; anything it does not take is dropped when the update ends.
+void FLiberaSpawnableRenderState::FImpl::PrepareCpuSprites(liberafx::SpawnableHost& host)
+{
+    PreparedCpuSprites.Reset();
+    if (bGpuAdmissionClosed || CVarLiberaCpuSpritesGpu.GetValueOnAnyThread() == 0) return;
+    for (const auto& instance : Instances)
+    {
+        const auto& systems = instance->Definition->CpuParticles;
+        if (instance->CpuDraws.Num() != systems.Num()) continue;
+        for (auto index = 0; index < systems.Num(); ++index)
+        {
+            const auto& system = systems[index];
+            const auto& batch = instance->CpuDraws[index];
+            // A connected Draw Matrix is read from the host's values on the game thread: such a draw is not prepared.
+            if (!batch.bGpuSpritePrepared || !system.GpuSprites || !system.GpuProgram || !batch.ModelEvaluator ||
+                !system.DrawRows.IsEmpty() || !system.TargetSlot.IsNone())
+                continue;
+            uint8 id[16]{};
+            LiberaNodeIdBytes(system.Id, id);
+            auto scope = liberafx::SpawnableScope{};
+            if (instance->Container.IsValid())
+            {
+                scope.kind = liberafx::SpawnableScopeKind::Instance;
+                LiberaNodeIdBytes(instance->Container, scope.containerId);
+                scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instance->Id);
+            }
+            auto count = std::size_t{};
+            if (host.cpuParticleCount(scope, id, count) != liberafx::Result::Ok || count > 1000000) continue;
+            auto& prepared = PreparedCpuSprites.AddDefaulted_GetRef();
+            prepared.Instance = instance.Get();
+            prepared.System = index;
+            // Unconnected Draw Matrix: the effect's own placement (UpdateCpuSprite's drawWorld).
+            const auto effectToWorld = Owner.EffectToWorldMatrix();
+            double context[16];
+            DrawContext(effectToWorld, effectToWorld, context);
+            auto error = FString{};
+            prepared.bOk = PackCpuSprite(host, *instance, system, batch, static_cast<int32>(count), context, prepared, error);
+        }
+    }
+}
+
 // #151 fix 2b: the live CPU particles, packed in the GPU particle layout, through the GPU sprite chain (the draw's
 // lowered Render Graph, sort, sprite instances, scene writer) into a compute-written primitive.
 bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instance, const FCpuParticleDraw& system,
@@ -364,82 +577,73 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     const double projection[4], bool visible)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Gpu);
-    const auto& program = *system.GpuProgram;
-    const auto customSlots = static_cast<int32>(batch.ModelEvaluator->program().customSlotCount());
+    batch.bGpuSpritePrepared = true; // #256: prepared on the game's threads from the next shared frame on
     const auto procedural = !system.ProceduralMaterial.IsEmpty();
-    const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
-    auto particles = TArray<liberafx::RenderParticle>{};
-    auto custom = TArray<double>{};
-    auto materials = TArray<LiberaParticleMaterialValues>{};
-    auto extras = TArray<float>{};
-    auto randoms = TArray<float>{};
-    particles.SetNumUninitialized(count);
-    custom.SetNumZeroed(count * customSlots);
-    if (procedural)
+    // #256: the particles PrepareCpuSprites read and packed for this draw (variant 0 only; the LOD Fade variants of
+    // a transition read their own), else read and pack them here.
+    auto own = FPreparedCpuSprite{};
+    auto* packed = static_cast<FPreparedCpuSprite*>(nullptr);
+    if (LiberaLodViews::CurrentVariant() == 0)
     {
-        materials.SetNumUninitialized(count);
-        extras.SetNumZeroed(count * extraCount);
-    }
-    {
-        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Read);
-        for (auto offset = 0; offset < count; offset += 256)
+        const auto systemIndex = static_cast<int32>(&system - instance.Definition->CpuParticles.GetData());
+        packed = PreparedCpuSprites.FindByPredicate([&](const FPreparedCpuSprite& item)
         {
-            const auto chunk = FMath::Min(256, count - offset);
-            SIZE_T written = 0;
-            if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.Id, offset, particles.GetData() + offset,
-                    chunk, written, customSlots ? custom.GetData() + offset * customSlots : nullptr, customSlots) !=
-                    ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
-                return Fail(TEXT("CPU Sprite Render Graph input read failed."));
-            if (!procedural) continue;
-            if (Owner.ReadCpuParticleMaterialBatch(instance.Container, instance.Id, system.Id, offset,
-                    materials.GetData() + offset, chunk, written, system.MaterialCustomSlots.GetData()) != ELiberaRuntimeResult::Ok ||
-                written != static_cast<SIZE_T>(chunk))
-                return Fail(TEXT("CPU Sprite material attribute read failed."));
-            if (extraCount && (Owner.ReadCpuParticleMaterialCustom(instance.Container, instance.Id, system.Id, offset,
-                    system.MaterialCustomSlots.GetData() + 16, extraCount, extras.GetData() + offset * extraCount, chunk, written) !=
-                    ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk)))
-                return Fail(TEXT("CPU Sprite custom data read failed."));
-        }
+            return item.Instance == &instance && item.System == systemIndex && item.bOk && item.Count == count;
+        });
+    }
+    if (!packed)
+    {
+        auto* host = Owner.RenderHost();
+        auto error = FString{};
+        if (!host) return Fail(TEXT("CPU Sprite Render Graph input read failed."));
+        if (!PackCpuSprite(*host, instance, system, batch, count, context, own, error)) return Fail(error);
+        packed = &own;
+    }
+    else if (!packed->bBounds && system.Placement.BoundsMode != ELiberaBoundsMode::Fixed &&
+        system.GpuProgram->positionSource != liberafx::draw::CpuSpriteGpuProgram::PositionSource::None)
+    {
+        // Prepared without the Draw Matrix (its Position is not the particle's own): the box needs this frame's context.
+        auto* host = Owner.RenderHost();
+        auto error = FString{};
+        if (!host || !PackCpuSprite(*host, instance, system, batch, count, context, own, error))
+            return Fail(error.IsEmpty() ? FString(TEXT("CPU Sprite Render Graph input read failed.")) : error);
+        packed = &own;
     }
     if (procedural)
     {
         // As on the CPU path: the particle values texture (row = particle index, channel 20) and the material random.
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_MaterialValues);
-        batch.ParticleValues.Reset();
-        batch.ExtraValues.Reset();
-        randoms.SetNumUninitialized(count);
-        for (auto index = 0; index < count; ++index)
+        const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
+        if (packed->MaterialBytes)
         {
-            auto values = materials[index];
-            randoms[index] = values.standard[3];
-            values.color[0] = values.color[1] = values.color[2] = values.color[3] = 1; // the Render Graph colour wins
-            batch.ParticleValues.Add(values);
-            if (extraCount) batch.ExtraValues.Append(extras.GetData() + index * extraCount, extraCount);
+            batch.ParticleValues.Reset();
+            batch.ExtraValues.Reset();
+            batch.ExtraCount = 0;
+            if (!LiberaCpuParticleRendering::UploadParticleValueBytes(batch, packed->MaterialRows, MoveTemp(packed->MaterialBytes)))
+                return Fail(TEXT("Could not upload CPU Sprite material values."));
         }
-        batch.ExtraCount = extraCount;
-        if (!batch.ParticleValues.IsEmpty())
+        else
         {
+            batch.ParticleValues = MoveTemp(packed->Materials);
+            batch.ExtraValues = MoveTemp(packed->Extras);
+            batch.ExtraCount = extraCount;
+        }
+        if (!packed->MaterialRows && !batch.ParticleValues.IsEmpty())
+        {
+            batch.BoundValuesMaterial = nullptr; // UploadMaterialValues sets the parameters itself
             if (!LiberaCpuParticleRendering::UploadMaterialValues(batch))
                 return Fail(TEXT("Could not upload CPU Sprite material values."));
             batch.Material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), 1);
         }
     }
+    const LiberaHandoffTimings::FScope submitTiming(LiberaHandoffTimings::EStage::SpriteSubmit);
     auto frame = MakeShared<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>();
     frame->Count = count;
-    {
-        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Pack);
-        frame->Particles.SetNumUninitialized(count * static_cast<int32>(liberafx::kLbCpuSpriteGpuParticleWords));
-        frame->Custom.SetNumUninitialized(count * static_cast<int32>(program.customStride));
-        if (liberafx::packCpuSpriteGpuParticles(program, particles.GetData(), static_cast<std::size_t>(count),
-                customSlots ? custom.GetData() : nullptr, static_cast<std::size_t>(customSlots), frame->Particles.GetData(),
-                program.customStride ? frame->Custom.GetData() : nullptr, procedural ? randoms.GetData() : nullptr) !=
-                liberafx::Result::Ok)
-            return Fail(TEXT("Could not pack the CPU Sprite particles for the GPU."));
-    }
+    frame->Particles = MoveTemp(packed->Particles);
+    frame->Custom = MoveTemp(packed->Custom);
     // The CPU evaluator's view and draw context, and effect space to host (the basis) and the instance origin.
-    double lanes[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    if (liberafx::convertCoordinates(Owner.EffectCoordinateBasis(), liberafx::SpatialValueKind::CanonicalDrawTransform, true,
-            lanes, 16, lanes) != liberafx::Result::Ok)
+    double lanes[16];
+    if (!EffectToHostLanes(Owner.EffectCoordinateBasis(), lanes))
         return Fail(TEXT("The CPU Sprite coordinate basis cannot convert effect space."));
     for (auto row = 0; row < 4; ++row)
     {
@@ -451,41 +655,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         }
     }
     frame->HostOrigin = Owner.EffectOriginHost();
-    // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
-    // Render Graph's Position is drawn (context), then effect space to host (relative to HostOrigin). A Fixed box
-    // (the placement) needs none.
-    using FPositionSource = liberafx::draw::CpuSpriteGpuProgram::PositionSource;
-    auto reachEstimate = -1.0;
-    if (system.Placement.BoundsMode != ELiberaBoundsMode::Fixed && program.positionSource != FPositionSource::None)
+    const auto reachEstimate = packed->Reach;
+    if (packed->bBounds)
     {
-        double rows[12];
-        for (auto row = 0; row < 3; ++row)
-            for (auto column = 0; column < 4; ++column)
-            {
-                if (program.positionSource == FPositionSource::Particle)
-                {
-                    rows[row * 4 + column] = lanes[row * 4 + column];
-                    continue;
-                }
-                auto sum = 0.0;
-                for (auto k = 0; k < 4; ++k) sum += lanes[row * 4 + k] * context[k * 4 + column];
-                rows[row * 4 + column] = sum;
-            }
-        frame->Positions = liberafx::cpuSpriteGpuPositionBox(particles.GetData(), static_cast<std::size_t>(count), rows);
-        // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it (and in
-        // runs that render no frame, where the GPU never draws).
-        if (system.GpuSprites->Parts() == 1)
-        {
-            const auto axes = [](const double* m) {
-                auto most = 0.0;
-                for (auto column = 0; column < 3; ++column)
-                    most = FMath::Max(most, FMath::Sqrt(m[column] * m[column] + m[4 + column] * m[4 + column] +
-                        m[8 + column] * m[8 + column]));
-                return most;
-            };
-            reachEstimate = liberafx::cpuSpriteGpuSizeReach(program, particles.GetData(), static_cast<std::size_t>(count), system.DrawScale,
-                FMath::Max(axes(lanes), axes(rows)));
-        }
+        frame->Positions = packed->Positions;
         if (system.Mesh.IsValid())
         {
             const auto mesh = system.Mesh->GetBounds();
@@ -506,6 +679,14 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     LiberaLodViews::LodFade(instance.Definition->Lod, system.Placement.LodEntry, lodFade); // #249
     frame->LodFade = FVector4f(1 - static_cast<float>(lodFade[0]), 1 - static_cast<float>(lodFade[1]),
         static_cast<float>(lodFade[2]), 0);
+    // #256 tests: the render data handed to the GPU sprite chain, the same whether the game's threads prepared it.
+    LiberaHandoffTimings::MixDigest(frame->Particles.GetData(), frame->Particles.Num() * sizeof(uint32));
+    LiberaHandoffTimings::MixDigest(frame->Custom.GetData(), frame->Custom.Num() * sizeof(float));
+    LiberaHandoffTimings::MixDigest(frame->Positions.min, sizeof(frame->Positions.min));
+    LiberaHandoffTimings::MixDigest(frame->Positions.max, sizeof(frame->Positions.max));
+    LiberaHandoffTimings::MixDigest(&frame->Positions.valid, sizeof(bool));
+    LiberaHandoffTimings::MixDigest(&reachEstimate, sizeof(reachEstimate));
+    if (packed != &own) LiberaHandoffTimings::GPreparedTaken.fetch_add(1, std::memory_order_relaxed);
     auto& sprites = *system.GpuSprites;
     const auto needed = FMath::Max(sprites.InstanceCount(count), 1);
     if (!batch.GpuSpritePrimitive || batch.GpuSpriteCapacity < needed)

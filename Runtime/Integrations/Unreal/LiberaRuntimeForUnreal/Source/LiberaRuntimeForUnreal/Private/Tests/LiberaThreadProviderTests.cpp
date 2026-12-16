@@ -23,6 +23,7 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "Transport/LiberaSharedEffectWorld.h"
+#include "Transport/LiberaHandoffTimings.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaThreadProviderTest, "Libera.Runtime.ThreadProvider",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -43,6 +44,7 @@ struct FRun
     // gather, the effect world's advance (and its parallel / big / owner phases) and the per-component completion.
     double TickSeconds = 0, Gather = 0, Advance = 0, Complete = 0, Parallel = 0, Big = 0, Owner = 0;
     std::size_t ParallelEffects = 0, BigEffects = 0, OwnerEffects = 0;
+    double Stages[9]{}; // #256: the completion broken down (LiberaHandoffTimings::EStage)
     bool Ok = true;
 };
 
@@ -71,7 +73,7 @@ static void Mix(uint64& hash, const void* data, SIZE_T size)
 
 // One shared effect world (a new game world, so the effect world is created with the current lane setting).
 static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const TArray<int32>& kinds, int32 frames,
-                UMaterial* additive, UMaterial* alpha, bool digest)
+                UMaterial* additive, UMaterial* alpha, bool digest, int32 warmup = 0)
 {
     auto run = FRun{};
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
@@ -109,16 +111,18 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
         }
         components.Add(effect);
     }
-    for (auto frame = 0; frame < frames; ++frame)
+    for (auto frame = 0; frame < warmup + frames; ++frame)
     {
+        // #256: the first `warmup` frames fill the effects (steady state) and are not timed.
+        const auto timed = frame >= warmup;
         const auto tickStart = FPlatformTime::Seconds();
         for (auto* effect : components) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         const auto start = FPlatformTime::Seconds();
-        run.TickSeconds += start - tickStart;
+        if (timed) run.TickSeconds += start - tickStart;
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        run.AdvanceSeconds += FPlatformTime::Seconds() - start;
+        if (timed) run.AdvanceSeconds += FPlatformTime::Seconds() - start;
         auto timings = LiberaSharedEffects::FFrameTimings{};
-        if (LiberaSharedEffects::LastFrameTimings(world, timings))
+        if (timed && LiberaSharedEffects::LastFrameTimings(world, timings))
         {
             run.Gather += timings.Gather;
             run.Advance += timings.Advance;
@@ -129,6 +133,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
             run.ParallelEffects = timings.World.lastParallelEffects;
             run.BigEffects = timings.World.lastBigEffects;
             run.OwnerEffects = timings.World.lastOwnerEffects;
+            for (auto stage = 0; stage < 9; ++stage) run.Stages[stage] += timings.Stages[stage];
         }
     }
     for (auto index = 0; index < components.Num(); ++index)
@@ -195,29 +200,62 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
     TArray<int32> mixed;
     for (auto index = 0; index < 120; ++index)
         mixed.Add(index % 60 == 7 ? 3 : index % 15 == 3 ? 2 : index % 4 == 1 ? 1 : 0);
-    TArray<FRun> runs;
-    for (const auto count : {1, 2, 8})
+    auto* prepare = IConsoleManager::Get().FindConsoleVariable(TEXT("libera.Threads.PrepareRender"));
+    if (!TestNotNull(TEXT("libera.Threads.PrepareRender"), prepare)) return false;
+    ON_SCOPE_EXIT
     {
-        lanes->Set(count, ECVF_SetByCode);
-        runs.Add(Run(*this, effects, mixed, 120, additive, alpha, true));
+        prepare->Set(1, ECVF_SetByCode);
+        LiberaHandoffTimings::GDigestEnabled = false;
+    };
+    // #256: the render data handed to the GPU sprite chain (a digest over every frame and effect): one thread with the
+    // render data read on the game thread (the reference), then prepared on 1, 2 and 8 threads.
+    TArray<uint64> renderDigests;
+    TArray<uint64> taken;
+    TArray<FRun> runs;
+    for (const auto count : {0, 1, 2, 8})
+    {
+        lanes->Set(FMath::Max(count, 1), ECVF_SetByCode);
+        prepare->Set(count == 0 ? 0 : 1, ECVF_SetByCode);
+        LiberaHandoffTimings::GDigest = 1469598103934665603ull;
+        LiberaHandoffTimings::GPreparedTaken = 0;
+        LiberaHandoffTimings::GDigestEnabled = true;
+        const auto run = Run(*this, effects, mixed, 120, additive, alpha, true);
+        LiberaHandoffTimings::GDigestEnabled = false;
+        renderDigests.Add(LiberaHandoffTimings::GDigest.load());
+        taken.Add(LiberaHandoffTimings::GPreparedTaken.load());
+        if (count == 0)
+        {
+            TestTrue(TEXT("Reference run ran every effect"), run.Ok);
+            TestEqual(TEXT("Nothing prepared with libera.Threads.PrepareRender 0"), taken.Last(), uint64{0});
+            continue;
+        }
+        runs.Add(run);
         if (!TestTrue(FString::Printf(TEXT("%d thread(s) ran every effect"), count), runs.Last().Ok)) return false;
-        AddInfo(FString::Printf(TEXT("120 mixed effects x 120 frames on %d thread(s): %.1f ms advancing"), count,
-                                runs.Last().AdvanceSeconds * 1000));
+        AddInfo(FString::Printf(TEXT("120 mixed effects on %d thread(s): %.3f ms per frame advancing (120 frames from the start)"),
+                                count, runs.Last().AdvanceSeconds * 1000 / 120));
     }
+    for (auto index = 1; index < renderDigests.Num(); ++index)
+    {
+        TestTrue(FString::Printf(TEXT("Run %d took prepared render data"), index), taken[index] > 0);
+        TestEqual(FString::Printf(TEXT("Run %d: the render data equals the game thread's"), index), renderDigests[index], renderDigests[0]);
+    }
+    AddInfo(FString::Printf(TEXT("Render data digest %llx; prepared CPU sprite draws taken: %llu, %llu, %llu"), renderDigests[0],
+                            taken[1], taken[2], taken[3]));
     for (auto index = 0; index < mixed.Num(); ++index)
     {
         TestEqual(FString::Printf(TEXT("Effect %d: 2 threads equal one"), index), runs[1].Digests[index], runs[0].Digests[index]);
         TestEqual(FString::Printf(TEXT("Effect %d: 8 threads equal one"), index), runs[2].Digests[index], runs[0].Digests[index]);
     }
 
-    // Timing: 100 Fountain effects (1000 particles each): a 30-frame run to warm up, then 150 frames from the start, timed.
+    // Timing: 100 Fountain effects (1000 particles each), steady state: a 30-frame run to warm up the process, then a
+    // run whose first 180 frames (3 s, the fountain's lifetime) fill the effects and the next 150 are timed.
     TArray<int32> fountains;
     fountains.Init(2, 100);
     for (const auto count : {1, 0})
     {
         lanes->Set(count, ECVF_SetByCode);
         const auto warm = Run(*this, effects, fountains, 30, additive, alpha, false);
-        const auto timed = Run(*this, effects, fountains, 150, additive, alpha, false);
+        const auto timed = Run(*this, effects, fountains, 150, additive, alpha, false, 180);
         TestTrue(TEXT("Timing run"), warm.Ok && timed.Ok);
         const auto ms = [](double value) { return value * 1000 / 150; };
         AddInfo(FString::Printf(TEXT("Timing: 100 Fountain effects, %s, ms per frame: TickComponent %.3f, post-tick %.3f = ")
@@ -226,6 +264,10 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
                                 ms(timed.Gather), ms(timed.Advance), ms(timed.Parallel), static_cast<int32>(timed.ParallelEffects),
                                 ms(timed.Big), static_cast<int32>(timed.BigEffects), ms(timed.Owner), static_cast<int32>(timed.OwnerEffects),
                                 ms(timed.Complete)));
+        AddInfo(FString::Printf(TEXT("Timing: complete, ms per frame: events %.3f, statistics %.3f, stage %.3f (sprite read %.3f, pack %.3f, ")
+                                TEXT("submit %.3f), issue %.3f, broadcast %.3f, prepare %.3f"), ms(timed.Stages[0]), ms(timed.Stages[1]),
+                                ms(timed.Stages[2]), ms(timed.Stages[3]), ms(timed.Stages[4]), ms(timed.Stages[5]), ms(timed.Stages[6]),
+                                ms(timed.Stages[7]), ms(timed.Stages[8])));
     }
     return !HasAnyErrors();
 }

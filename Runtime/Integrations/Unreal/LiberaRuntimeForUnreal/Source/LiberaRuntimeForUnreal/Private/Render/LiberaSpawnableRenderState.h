@@ -38,6 +38,10 @@ public:
     bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
     void Stop(FGuid container, int64 instance);
     bool Update(double time, bool rootFinished);
+    // #256: reads and packs this frame's render data that needs no engine object (any thread; Update takes it, and drops
+    // what it does not take). DiscardPrepared drops it (the host advanced again).
+    void PrepareShared(liberafx::SpawnableHost& host);
+    void DiscardPrepared();
     ELiberaRuntimeResult FailureResult() const;
     void UpdateOwnerPresentation();
     int32 DrawCount() const;

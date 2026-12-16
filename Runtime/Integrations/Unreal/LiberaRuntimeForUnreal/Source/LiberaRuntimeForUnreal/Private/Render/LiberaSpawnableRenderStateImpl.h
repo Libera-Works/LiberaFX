@@ -3,6 +3,8 @@
 // LiberaSpawnableRenderDraws.cpp, LiberaSpawnableRenderGpu*.cpp, LiberaSpawnableRenderSpawn.cpp,
 // LiberaSpawnableRenderUpdate.cpp.
 #pragma once
+#include "Transport/LiberaHandoffTimings.h"
+#include "Misc/ScopeExit.h"
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaScopedGpuKey.h"
 #include "LiberaMixedGpuScene.h"
@@ -123,6 +125,11 @@ struct FBatch
     // the CPU path's Primitive is hidden meanwhile, and the other way round).
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
     int32 GpuSpriteCapacity = 0;
+    // #256: this draw took the GPU sprite path at its last update, so the shared effect world prepares its particles.
+    bool bGpuSpritePrepared = false;
+    // #256: the material and particle values texture the material parameters were last set to (set again only on change).
+    const UMaterialInstanceDynamic* BoundValuesMaterial = nullptr;
+    const UTexture2D* BoundValuesTexture = nullptr;
     // #249 (quality-lod.md §8.2.8): while views see different LOD Fades, the render data of variants 1.. (variant 0 is
     // this batch), each drawn only in its views; released once the views agree again.
     TArray<TUniquePtr<FBatch>> FadeVariants;
@@ -182,6 +189,39 @@ inline bool UploadMaterialValues(FBatch& batch)
         }
         batch.Material->SetTextureParameterValue(TEXT("ParticleExtraValues"), batch.ExtraTexture.Get());
         batch.Material->SetScalarParameterValue(TEXT("ParticleExtraWidth"), layout.width);
+    }
+    return true;
+}
+// #256: the GPU sprite path's particle values texture from bytes already laid out (prepared on any thread: rows of
+// kLbParticleMaterialWidth texels, zero past the particles). The material parameters are set only when the texture or
+// material changed. Game thread.
+inline bool UploadParticleValueBytes(FBatch& batch, int32 rows, TUniquePtr<uint8[]> bytes)
+{
+    using namespace liberafx::procedural;
+    if (rows <= 0 || !bytes) return true;
+    const auto byteCount = static_cast<SIZE_T>(kLbParticleMaterialWidth) * rows * 16;
+    if (!batch.ParticleValuesTexture.IsValid() || batch.ParticleValuesTexture->GetSizeY() != rows)
+    {
+        auto* texture = UTexture2D::CreateTransient(kLbParticleMaterialWidth, rows, PF_A32B32G32R32F);
+        if (!texture) return false;
+        texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
+        auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
+        FMemory::Memcpy(pixels, bytes.Get(), byteCount);
+        mip.BulkData.Unlock(); texture->UpdateResource(); batch.ParticleValuesTexture.Reset(texture);
+    }
+    else
+    {
+        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, kLbParticleMaterialWidth, rows);
+        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, kLbParticleMaterialWidth * 16, 16, bytes.Release(),
+            [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+    }
+    if (batch.BoundValuesMaterial != batch.Material.Get() || batch.BoundValuesTexture != batch.ParticleValuesTexture.Get())
+    {
+        batch.Material->SetTextureParameterValue(TEXT("ParticleValues"), batch.ParticleValuesTexture.Get());
+        batch.Material->SetScalarParameterValue(TEXT("ParticleExtraCount"), 0);
+        batch.Material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), 1);
+        batch.BoundValuesMaterial = batch.Material.Get();
+        batch.BoundValuesTexture = batch.ParticleValuesTexture.Get();
     }
     return true;
 }
@@ -651,6 +691,31 @@ struct FLiberaSpawnableRenderState::FImpl
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     bool UpdateCpuSpriteOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
+    // #256 (LiberaSpawnableRenderCpuSprites.cpp): a CPU sprite draw's particles read from the host and packed for the GPU
+    // sprite chain, on any thread (PackCpuSprite touches no engine object).
+    struct FPreparedCpuSprite
+    {
+        const FInstance* Instance = nullptr;
+        int32 System = -1;
+        int32 Count = 0;
+        bool bOk = false;
+        TArray<uint32> Particles;
+        TArray<float> Custom;
+        TArray<LiberaParticleMaterialValues> Materials;
+        TArray<float> Extras;
+        TArray<float> Randoms;
+        // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
+        TUniquePtr<uint8[]> MaterialBytes;
+        int32 MaterialRows = 0;
+        bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
+        liberafx::CpuSpriteGpuBox Positions;
+        double Reach = -1;
+    };
+    TArray<FPreparedCpuSprite> PreparedCpuSprites;
+    bool PackCpuSprite(liberafx::SpawnableHost& host, const FInstance& instance, const FCpuParticleDraw& system,
+        const LiberaCpuParticleRendering::FBatch& batch, int32 count, const double* context, FPreparedCpuSprite& out,
+        FString& error) const;
+    void PrepareCpuSprites(liberafx::SpawnableHost& host);
     // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
     // The camera that draws this effect: location, rotation and its host projection (#124, Unreal units).
     // #128: the camera of a scope's Render View (LiberaReadRenderCamera).
@@ -731,6 +796,12 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool Update(double time)
     {
-        return StageUpdate(time) && IssueGpuFrame();
+        {
+            const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Stage);
+            ON_SCOPE_EXIT { PreparedCpuSprites.Reset(); }; // #256: what the update did not take is stale
+            if (!StageUpdate(time)) return false;
+        }
+        const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Issue);
+        return IssueGpuFrame();
     }
 };

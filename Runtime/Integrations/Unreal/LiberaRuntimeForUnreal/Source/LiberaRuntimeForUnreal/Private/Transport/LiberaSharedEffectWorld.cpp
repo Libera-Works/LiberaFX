@@ -15,10 +15,17 @@
 #include "WorldCollision.h"
 #include "liberafx/LbEffectWorld.h"
 #include "Transport/LiberaSceneDepthForCpu.h"
+#include "Transport/LiberaHandoffTimings.h"
+#include "HAL/IConsoleManager.h"
 #include <array>
 
 namespace LiberaSharedEffects
 {
+// #256: off reads and packs every component's render data on the game thread while it completes the component (the
+// reference the thread provider test compares the prepared render data against).
+static TAutoConsoleVariable<int32> CVarLiberaPrepareRender(TEXT("libera.Threads.PrepareRender"), 1,
+    TEXT("#256: 1 (default) reads and packs the render data of every effect of a shared frame on the game's threads before ")
+    TEXT("the game thread completes them; 0 does it on the game thread, one effect after another."));
 struct FPending
 {
     TWeakObjectPtr<ULiberaSpawnableComponent> Component;
@@ -31,6 +38,14 @@ struct FState
     liberafx::host::PreparedPlaybackCache Prepared;
     std::unique_ptr<liberafx::EffectWorld> Executor;
     TArray<FPending> Pending, Ready;
+    // #256: the components whose render data the game's threads prepare after the advance (resolved on the game thread).
+    struct FPrepare
+    {
+        ULiberaSpawnableComponent* Component;
+        liberafx::SpawnableHost* Host;
+        uint64 Generation;
+    };
+    TArray<FPrepare> Prepares;
     std::array<liberafx::EffectFrame, 1024> Frames{};
     std::array<std::size_t, 1024> Indices{};
     // World Field glue: the effects' host coordinates (taken from the hosts that advance).
@@ -54,6 +69,7 @@ struct FState
     {
         Pending.Reserve(1024);
         Ready.Reserve(1024);
+        Prepares.Reserve(1024);
         auto options = liberafx::EffectWorldOptions{};
         options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
             static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
@@ -62,6 +78,7 @@ struct FState
     }
 };
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
+void PrepareRender(FState &state, std::size_t count);
 // #233 (quality-lod.md §8.3): the players' camera locations (host coordinates) the budget measures distances from.
 static void SetBudgetViews(UWorld *world, liberafx::EffectWorld &executor)
 {
@@ -173,6 +190,7 @@ class FWorlds
         const auto advanceStart = FPlatformTime::Seconds();
         const auto status = state->Executor->advance(state->Frames.data(), count);
         const auto completeStart = FPlatformTime::Seconds();
+        LiberaHandoffTimings::Reset();
         state->LastPhysics.Reset();
         if (status == liberafx::Result::Ok)
         {
@@ -185,6 +203,7 @@ class FWorlds
                 state->Executor->physicsEvents(state->LastPhysics.GetData(), state->LastPhysics.Num(), state->Basis);
                 ApplyPhysicsEvents(world, state->LastPhysics.GetData(), state->LastPhysics.Num());
             }
+            PrepareRender(*state, count);
         }
         for (auto i = 0; i < state->Ready.Num(); ++i)
         {
@@ -203,8 +222,32 @@ class FWorlds
         const auto end = FPlatformTime::Seconds();
         state->Timings = {advanceStart - gatherStart, completeStart - advanceStart, end - completeStart,
                           state->Executor->stats()};
+        for (auto stage = 0; stage < static_cast<int32>(LiberaHandoffTimings::EStage::Count); ++stage)
+            state->Timings.Stages[stage] = LiberaHandoffTimings::Seconds(static_cast<LiberaHandoffTimings::EStage>(stage));
     }
 };
+// #256: every advanced component's render data that needs no engine object (its CPU sprites' particles, read and
+// packed), on the game's threads (#251) at once; then the game thread completes the components one by one.
+void PrepareRender(FState& state, std::size_t count)
+{
+    const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Prepare);
+    state.Prepares.Reset();
+    if (CVarLiberaPrepareRender.GetValueOnGameThread() == 0) return;
+    for (auto i = 0; i < state.Ready.Num(); ++i)
+    {
+        const auto& next = state.Ready[i];
+        auto* component = next.Component.Get();
+        if (state.Indices[i] < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
+            state.Prepares.Add({component, next.Host, next.Generation});
+    }
+    liberafx::parallelFor(FLiberaTaskScheduler::GetGameThreads(), static_cast<uint32>(state.Prepares.Num()),
+        [](void* context, uint32 index) noexcept
+        {
+            const auto& item = static_cast<FState*>(context)->Prepares[static_cast<int32>(index)];
+            item.Component->PrepareSharedRender(item.Host, item.Generation);
+        }, &state);
+    state.Prepares.Reset();
+}
 // #203 stage C (dependency-graph.md §6): a shared Point Set name an effect reads that nothing has published for a
 // second is a dangling read: warned once (again after it was published and dangles anew). Checked twice a second.
 void ReportDanglingReads(UWorld *world, FState &state)

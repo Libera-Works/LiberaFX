@@ -259,6 +259,10 @@ bool FLiberaSpawnableRenderState::Update(double time, bool rootFinished)
 
 ELiberaRuntimeResult FLiberaSpawnableRenderState::FailureResult() const { return Impl->Failure; }
 
+void FLiberaSpawnableRenderState::PrepareShared(liberafx::SpawnableHost& host) { Impl->PrepareCpuSprites(host); }
+
+void FLiberaSpawnableRenderState::DiscardPrepared() { Impl->PreparedCpuSprites.Reset(); }
+
 void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
 {
     check(IsInGameThread());

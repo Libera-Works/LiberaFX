@@ -17,6 +17,8 @@ struct FFrameTimings
 {
     double Gather = 0, Advance = 0, Complete = 0;
     liberafx::EffectWorldStats World;
+    // #256: Complete broken down (LiberaHandoffTimings::EStage order), seconds summed over the frame's components.
+    double Stages[9]{};
 };
 bool LastFrameTimings(UWorld *world, FFrameTimings &out);
 // #153: the world's prepared pools summed (empty outside a game world).

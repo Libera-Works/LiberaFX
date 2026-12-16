@@ -181,6 +181,7 @@ void BeginBuild()
 
 FScopedVariant::FScopedVariant(int32 variant) : Previous(Registry::CurrentVariant()) { Registry::CurrentVariant() = variant; }
 FScopedVariant::~FScopedVariant() { Registry::CurrentVariant() = Previous; }
+int32 CurrentVariant() { return Registry::CurrentVariant(); }
 
 uint32 CurrentTier(uint32 projectDefault)
 {
