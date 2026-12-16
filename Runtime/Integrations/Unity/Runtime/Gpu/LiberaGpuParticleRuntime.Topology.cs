@@ -90,6 +90,8 @@ namespace LiberaFx.Unity
             return index >= 0 && index < topologies.Count && topologies[index].ReadForTest(maxPoints, out counters, out points);
         }
 
+        readonly List<Vector4> fadeScratch = new List<Vector4>(); // #258
+
         void BuildTopologies(LiberaGpuParticleResources state, float time, Camera camera)
         {
             if (topologies.Count == 0) return;
@@ -99,12 +101,18 @@ namespace LiberaFx.Unity
             // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
             {
-                // #249: a GPU ribbon is built once per step for every camera: the strongest camera's LOD Fade
-                // (quality-lod.md §8.2.8).
+                // #249/#258: a GPU ribbon is built once per step; while the cameras that draw it see different LOD Fades,
+                // group 0's value goes to its own points and each further group gets a copy (quality-lod.md §8.2.8).
                 if (topology.ReadsLodFade)
                 {
                     LiberaFxLodViews.MarkFades(topology.Sort);
-                    topology.LodFade = LiberaFxLodViews.LodFade(topology.Sort, transform);
+                    var groups = LiberaFxLodViews.FadeGroups(topology.Sort, transform);
+                    fadeScratch.Clear();
+                    using (LiberaFxLodViews.BuildGroup(groups > 1 ? 0 : -1))
+                        topology.LodFade = LiberaFxLodViews.LodFade(topology.Sort, transform);
+                    for (var group = 1; group < groups; ++group)
+                        using (LiberaFxLodViews.BuildGroup(group)) fadeScratch.Add(LiberaFxLodViews.LodFade(topology.Sort, transform));
+                    topology.SetFadeGroups(fadeScratch, transform);
                 }
                 topology.Build(state.particles, program.capacity, time, drawRows, view, effectToWorld, qualityTier);
             }

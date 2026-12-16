@@ -103,6 +103,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuPayload.cpp
     src/Gpu/LiberaFxGodotGpuWords.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
+    src/Gpu/LiberaFxGodotGpuTopologyFade.cpp
     src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
     src/Gpu/LiberaFxGodotGpuTopologySurface.cpp
     src/Gpu/LiberaFxGodotGpuRenderGraphs.cpp

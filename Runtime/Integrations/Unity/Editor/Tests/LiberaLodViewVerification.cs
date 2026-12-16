@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
     /// band rule (Core's libera_lod_band_for with hysteresis). #236: at Low green and blue are "off (quality/LOD)" and
     /// build nothing. #231: quality-stop-gpu.lfxp (a GPU Particle set to Stop, off on Low) has no particle alive on Low and
     /// resumes empty on High. #249: quality-lod-fade.lfxp seen by two cameras: the one that moves out fades it (yellow)
-    /// while the near one still shows it (red); #258 quality-lod-fade-ribbon.lfxp the same with a CPU ribbon. LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
+    /// while the near one still shows it (red); #258 quality-lod-fade-ribbon.lfxp and quality-lod-fade-gpu-ribbon.lfxp the same with a CPU and a GPU ribbon. LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaLodViewVerification
     {
@@ -137,6 +137,7 @@ namespace LiberaFx.Unity.Editor
             Object.DestroyImmediate(copy.gameObject);
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
             FadePerView(directory, near, far, "quality-lod-fade-ribbon.lfxp"); // #258 a CPU ribbon
+            FadePerView(directory, near, far, "quality-lod-fade-gpu-ribbon.lfxp"); // #258 a GPU ribbon
             GpuStop(directory);
         }
 

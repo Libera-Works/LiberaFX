@@ -105,6 +105,19 @@ struct GpuTopologyDraw {
     }
 };
 
+// #258 (quality-lod.md §8.2.8): one more group of cameras' copy of a ribbon whose Render Graph reads LOD Fade: the built
+// points copied before the Render Graph rewrites them, evaluated with that group's value and published into its own
+// image, drawn by its own node on that group's camera layers (LiberaFxGodotGpuTopologyFade.cpp).
+struct GpuTopologyFadeVariant {
+    std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
+    godot::RID points, output, publish, renderRegisters, renderOutputs;
+    std::array<godot::RID, 2> renderUniforms{};
+    godot::Ref<godot::Texture2DRD> texture;
+    godot::Ref<godot::ShaderMaterial> material;
+    godot::Ref<godot::MultiMesh> multiMesh;
+    std::uint64_t visualId = 0;
+};
+
 // The device objects of one built topology; released by releaseTopologies, never by the destructor.
 struct GpuTopologyResources {
     // #249: this frame's LOD Fade of the topology's node (fade, progress, direction, 0; gpu-topology-render LodFade).
@@ -138,6 +151,8 @@ struct GpuTopologyResources {
     // Host rows (relative to the sort anchor) and the camera in them, set each frame before the expansion.
     std::array<float, 12> surfaceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     std::array<float, 4> surfaceCamera{0, 0, 0, 1};
+    // #258: the other camera groups' copies (main thread adds and retires them; the render thread allocates and frees).
+    std::vector<GpuTopologyFadeVariant> fadeVariants, retiredFadeVariants;
 };
 
 // The shared compute pipelines: Trail, Neighbors, Seed, Relax, Build, Args (GpuTopology) and Publish (GpuTopologyPublish).
@@ -219,6 +234,18 @@ void setTopologyTransform(std::vector<GpuTopologyResources>& resources, const go
 
 // Frees the visuals (main thread) and, on the render thread when device is set, the device objects.
 void detachTopologies(std::vector<GpuTopologyResources>& resources);
+// #258 per-view LOD Fade of GPU ribbons (LiberaFxGodotGpuTopologyFade.cpp). Main thread: the ribbon's camera groups
+// (lod_views, keyed by its node), group 0's value on the topology, one node per further group on that group's layers.
+void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResources& topology);
+// Render thread, inside recordTopologies: allocates the copies' buffers and copies the built points (between compute
+// lists), then evaluates and publishes each copy after the topology's own publish.
+auto prepareTopologyFadeVariants(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines,
+    const GpuTopologyDraw& draw, GpuTopologyResources& topology) -> bool;
+auto recordTopologyFadeVariants(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines,
+    const GpuTopologyRenderFrame& frame, GpuTopologyResources& topology, const godot::PackedByteArray& publishPush,
+    std::uint32_t publishPushBytes) -> bool;
+void releaseTopologyFadeVariants(godot::RenderingDevice& device, GpuTopologyResources& topology, bool all);
+void detachTopologyFadeVariants(GpuTopologyResources& topology);
 void releaseTopologies(godot::RenderingDevice& device, std::vector<GpuTopologyResources>& resources);
 
 } // namespace liberafx::godot_adapter::gpu_detail

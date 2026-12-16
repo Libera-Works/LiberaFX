@@ -78,7 +78,7 @@ namespace LiberaFx.Unity
     /// points and segments with atomics and Args writes the draw arguments, copied into an indirect-arguments
     /// buffer. Per camera: one indirect draw after the billboards. The CPU reads nothing back (except tests).
     /// </summary>
-    internal sealed class LiberaGpuTopology : IDisposable
+    internal sealed partial class LiberaGpuTopology : IDisposable
     {
         static readonly int ParticlesId = Shader.PropertyToID("_Particles"), HistoryId = Shader.PropertyToID("_History"),
             MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
@@ -200,7 +200,8 @@ namespace LiberaFx.Unity
                 history = Structured(trail ? particleCapacity * (int)trailPoints * 3 : neighbours ? particleCapacity * 18 : 1, 16);
                 meta = Structured(trail || neighbours ? particleCapacity : 1, 16);
                 meta.SetData(new uint[meta.count * 4]);
-                points = Structured((int)pointCapacity * 3, 16);
+                points = new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopySource,
+                    Math.Max((int)pointCapacity * 3, 1), 16); // #258: copied for other camera groups
                 segments = Structured((int)pointCapacity, 4);
                 // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters;
                 // CopyBuffer needs the arguments buffer as large as the counters.
@@ -255,6 +256,7 @@ namespace LiberaFx.Unity
                 }
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (!draw.Custom) Dispatch(buildKernel, particles, groups);
+            RunFadeVariants(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #258
             renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity, LodFade);
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
@@ -353,7 +355,7 @@ namespace LiberaFx.Unity
 
         void Bind(Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection)
         {
-            properties.SetBuffer(PointsId, points);
+            properties.SetBuffer(PointsId, PointsFor(camera)); // #258: the camera's group's copy
             properties.SetBuffer(SegmentsId, segments);
             properties.SetBuffer(CountersId, counters);
             properties.SetTexture(TextureId, texture);
@@ -409,6 +411,7 @@ namespace LiberaFx.Unity
 
         void Release()
         {
+            ReleaseFadeVariants();
             history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
             instructions?.Release(); registers?.Release(); ranks?.Release(); outputs?.Release();
             history = meta = points = segments = counters = args = null;

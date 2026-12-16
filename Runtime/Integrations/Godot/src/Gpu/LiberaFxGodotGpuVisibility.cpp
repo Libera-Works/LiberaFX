@@ -29,17 +29,15 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
         // §8.2.8: per group of cameras that see different values (LiberaFxGodotGpuLodFade.cpp).
         if (node && emitter.readsLodFade) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
         updateFadeVariants(emitter, node);
-        // GPU ribbons: each topology node's own LOD Fade (shown to every camera that draws it with the strongest
-        // camera's value: quality-lod.md §8.2.8).
+        // GPU ribbons: each topology node's own LOD Fade; #258 one copy per further group of cameras (quality-lod.md
+        // §8.2.8, LiberaFxGodotGpuTopologyFade.cpp). Surfaces read the strongest camera's value.
         auto& topologies = emitter.particleResources().topologies;
         for (auto index = std::size_t{}; index < topologies.size() && index < emitter.topologyDraws.size(); ++index)
         {
             auto& topology = topologies[index];
             if (!emitter.topologyDraws[index].readsLodFade || topology.visualId == 0) continue;
             lod_views::markFades(topology.visualId);
-            double fade[4];
-            lod_views::lodFade(topology.visualId, fade);
-            for (auto lane = 0; lane < 4; ++lane) topology.lodFade[static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
+            gpu_detail::updateTopologyFadeVariants(emitter.topologyDraws[index], topology);
         }
         // #233: an effect the budget hides builds nothing either (the same Off path; it keeps simulating).
         const auto lodOff = budgetHidden || node && !emitter.decal && !emitter.target.renderTexture &&
