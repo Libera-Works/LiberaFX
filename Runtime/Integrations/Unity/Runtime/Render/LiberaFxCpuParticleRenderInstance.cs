@@ -101,6 +101,9 @@ namespace LiberaFx.Unity
             Func<string, uint, Texture> resolveGenerated = null, float metresPerUnit = 1f)
         {
             var instance = new LiberaFxCpuParticleRenderInstance(parent, definition, statistics);
+            instance.proceduralResources = proceduralResources; // #249: for the copies of other groups of cameras
+            instance.resolveGenerated = resolveGenerated;
+            instance.metresPerUnit = metresPerUnit;
             try
             {
                 if (definition.model != null)
@@ -161,8 +164,7 @@ namespace LiberaFx.Unity
             return mesh;
         }
 
-        public void Update(NativeInstance.NativeSpawnableHostBase host,
-            byte[] containerId = null, ulong instanceId = 0)
+        void UpdateCore(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent)
             {
@@ -474,6 +476,8 @@ namespace LiberaFx.Unity
             decalRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;
+            foreach (var copy in fadeCopies) copy.Dispose(); // #249
+            fadeCopies.Clear();
             renderGraph?.Dispose();
             renderGraph = null;
             gpuSprites?.Dispose();

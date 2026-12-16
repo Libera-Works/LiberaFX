@@ -98,7 +98,16 @@ namespace LiberaFx.Unity
             var view = LiberaFxRenderViewFilter.CameraFor(drawSort.renderView, camera ? camera : Camera.main);
             // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
+            {
+                // #249: a GPU ribbon is built once per step for every camera: the strongest camera's LOD Fade
+                // (quality-lod.md §8.2.8).
+                if (topology.ReadsLodFade)
+                {
+                    LiberaFxLodViews.MarkFades(topology.Sort);
+                    topology.LodFade = LiberaFxLodViews.LodFade(topology.Sort, transform);
+                }
                 topology.Build(state.particles, program.capacity, time, drawRows, view, effectToWorld, qualityTier);
+            }
         }
 
         void DrawTopologies(Camera camera, Vector3 emitterPosition)

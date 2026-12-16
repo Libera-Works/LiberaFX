@@ -128,6 +128,9 @@ namespace LiberaFx.Unity
 
         // Draw order and bounds of this Ribbon renderer (#130, #133) and the material it draws with.
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
+        /// <summary>#249: the Ribbon renderer's Render Graph reads LOD Fade; LodFade: the value its next build reads.</summary>
+        internal bool ReadsLodFade => renderPass?.ReadsLodFade ?? false;
+        internal Vector4 LodFade = new Vector4(1, 1, 0, 0);
         internal Material Material => surface?.Material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;
 
@@ -252,7 +255,7 @@ namespace LiberaFx.Unity
                 }
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (!draw.Custom) Dispatch(buildKernel, particles, groups);
-            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity);
+            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity, LodFade);
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);

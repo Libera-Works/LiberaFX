@@ -80,7 +80,9 @@ namespace LiberaFx.Unity
                 }
                 renderGraph.SetContext(drawMatrix, 1f);
                 renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld);
-                renderGraph.SetQualityAndLodFade(host.HostQuality, definition.sort, parent); // #249
+                // #249: decals do not fade in Unity: URP decal projectors are scene objects, not per camera, so a decal reads
+                // LOD Fade as fully shown and switches at once at a LOD border (quality-lod.md §8.2.8, engine differences).
+                renderGraph.SetQualityAndLodFade(host.HostQuality, null, parent);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;
                 for (var index = 0; index < total; ++index)

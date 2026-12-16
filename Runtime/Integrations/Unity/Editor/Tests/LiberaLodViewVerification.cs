@@ -17,7 +17,8 @@ namespace LiberaFx.Unity.Editor
     /// near camera shows red, green and blue and the far one red and green; at Low both show red only. Also checks the
     /// band rule (Core's libera_lod_band_for with hysteresis). #236: at Low green and blue are "off (quality/LOD)" and
     /// build nothing. #231: quality-stop-gpu.lfxp (a GPU Particle set to Stop, off on Low) has no particle alive on Low and
-    /// resumes empty on High. LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
+    /// resumes empty on High. #249: quality-lod-fade.lfxp seen by two cameras: the one that moves out fades it (yellow)
+    /// while the near one still shows it (red). LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaLodViewVerification
     {
@@ -134,6 +135,7 @@ namespace LiberaFx.Unity.Editor
             finally { LiberaFxLodViews.DistanceOverride = -1; }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
+            FadePerView(directory, near, far);
             GpuStop(directory);
         }
 
@@ -228,6 +230,61 @@ namespace LiberaFx.Unity.Editor
             for (var frame = 1; frame <= 3; ++frame)
                 Require(component.AdvancePreview(frame / 60d) == NativeResult.Ok, name + ": advance failed: " + component.LastError);
             return component;
+        }
+
+        // #249 (quality-lod.md §8.2.8) quality-lod-fade.lfxp: a sprite coloured (1, -LOD Fade direction, 0) with a 10 s
+        // window. Both cameras near see red; the other moves to 30 m and fades it out (yellow) while the near one still
+        // sees red.
+        static void FadePerView(string directory, Camera near, Camera other)
+        {
+            var path = Path.Combine(directory, "quality-lod-fade.lfxp");
+            Require(File.Exists(path), "Missing fixture " + path);
+            LiberaFxQuality.Tier = 2;
+            other.transform.position = new Vector3(0, 0, -6);
+            other.transform.LookAt(Vector3.zero);
+            LiberaFxLodViews.Redecide();
+            var copy = Play("LOD Fade", File.ReadAllBytes(path));
+            var time = 5 / 60d;
+            foreach (var step in new[] { "near", "fading" })
+            {
+                if (step == "fading")
+                {
+                    other.transform.position = new Vector3(0, 0, -30);
+                    other.fieldOfView = 2 * Mathf.Atan(2.2f / 30) * Mathf.Rad2Deg;
+                    LiberaFxLodViews.Redecide();
+                }
+                (int red, int yellow) nearCount = default, otherCount = default;
+                for (var frame = 0; frame < 3; ++frame) // decide the bands, then build each group's render data
+                {
+                    Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                    var nearImage = Capture(near);
+                    var otherImage = Capture(other);
+                    nearCount = RedYellow(nearImage);
+                    otherCount = RedYellow(otherImage);
+                    Object.DestroyImmediate(nearImage);
+                    Object.DestroyImmediate(otherImage);
+                    LiberaFxLodViews.Redecide();
+                }
+                Debug.Log($"OBS: LOD Fade {step}: near red {nearCount.red} yellow {nearCount.yellow}; other red {otherCount.red} yellow {otherCount.yellow}");
+                Check(nearCount.red > MinimumPixels && nearCount.yellow == 0, $"LOD Fade {step}: the 5 m camera shows the sprite fully (red): {nearCount}.");
+                if (step == "near")
+                    Check(otherCount.red > MinimumPixels && otherCount.yellow == 0, $"LOD Fade, both near: the other camera shows it fully too: {otherCount}.");
+                else
+                    Check(otherCount.yellow > MinimumPixels && otherCount.red == 0, $"LOD Fade: the 30 m camera inside the window fades it out (yellow): {otherCount}.");
+            }
+            copy.Stop();
+            Object.DestroyImmediate(copy.gameObject);
+        }
+
+        static (int red, int yellow) RedYellow(Texture2D image)
+        {
+            int red = 0, yellow = 0;
+            foreach (var pixel in image.GetPixels())
+            {
+                if (pixel.r > 0.5f && pixel.g > 0.5f && pixel.b < 0.25f) yellow++;
+                else if (pixel.r > 0.5f && pixel.g < 0.25f && pixel.b < 0.25f) red++;
+            }
+            return (red, yellow);
         }
 
         static (int red, int green, int blue) Count(Texture2D image)

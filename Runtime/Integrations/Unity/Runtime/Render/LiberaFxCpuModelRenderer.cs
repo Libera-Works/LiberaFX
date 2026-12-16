@@ -108,6 +108,10 @@ namespace LiberaFx.Unity
             }
         }
         public IReadOnlyList<LiberaFxRenderSubmission> Submissions => liveSubmissions;
+        internal bool ReadsLodFade => renderGraph.ReadsLodFade; // #249
+        // #249 (quality-lod.md §8.2.8): the group of cameras these submissions show to (-1 = every camera).
+        internal int FadeGroup { set { fadeGroup = value; foreach (var item in liveSubmissions) item.fadeGroup = value; } }
+        private int fadeGroup = -1;
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
@@ -185,6 +189,7 @@ namespace LiberaFx.Unity
                     submissions[slot].SetMatrix(effectToWorld * local * meshToEffect);
                     submissions[slot].effectToWorld = effectToWorld;
                     submissions[slot].enabled = true;
+                    submissions[slot].fadeGroup = fadeGroup;
                     liveSubmissions.Add(submissions[slot]);
                 }
             }

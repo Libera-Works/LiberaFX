@@ -831,6 +831,14 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             const auto& primitive = instance->GpuModels[index];
             if (model.bDecal)
             {
+                // #254 (quality-lod.md §8.1.5): no view draws the decals: no Render Graph, no read-back, none shown.
+                const auto id = instance->Definition->GpuNodeIds.IsValidIndex(model.GpuIndex)
+                    ? instance->Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
+                if (!ShouldBuildDraw(*instance, id, 7u | (uint32(index) << 8), -1000.0f, true, model.Placement.LodEntry))
+                {
+                    if (const auto* pool = instance->GpuDecals.Find(index); pool && *pool) (*pool)->Show(0, false);
+                    continue;
+                }
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
                     UpdateGpuDecals(*instance, index, *runtime, visible &&
                         LiberaLodViews::DrawnAnywhere(instance->Definition->Lod, model.Placement.LodEntry), // #146/#185
@@ -878,8 +886,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     ? instance->Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
                 if (!ShouldBuildDraw(*instance, id, (model.bRibbonSurface ? 6u : model.bMetaball ? 5u : 4u) | (uint32(index) << 8), last,
                         !model.Placement.Slot.IsNone() || (!drawn && !primitive),
-                        model.Placement.Slot.IsNone() && !model.bRibbonSurface ? model.Placement.LodEntry
-                            : liberafx::levels::kLbNoLevels)) // #236: slots follow LOD themselves; ribbons are left out
+                        model.Placement.Slot.IsNone() ? model.Placement.LodEntry
+                            : liberafx::levels::kLbNoLevels)) // #236/#254: slots follow LOD themselves
                     continue;
             }
             // #249 (quality-lod.md §8.2.8): one primitive per group of views that see the same LOD Fade (the entry's own

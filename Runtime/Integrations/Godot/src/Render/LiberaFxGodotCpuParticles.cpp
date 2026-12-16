@@ -140,6 +140,23 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         auto& renderable = renderables[index];
         if (draw.decal)
         {
+            // #254 (quality-lod.md §8.1.5): no camera's band draws the decals: nothing is built and none is shown.
+            if (draw.sort.levels.table && draw.sort.levels.entry >= 0 && renderable.decalKey != 0 && renderable.hasPlaced)
+            {
+                const auto quality = host.hostQuality();
+                const auto off = !draw_order::drawnAnywhere(draw.sort, renderable.decalKey, host.coordinateBasis().unitsPerMetre,
+                    renderable.placed.origin,
+                    lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+                if (off)
+                {
+                    buildCpuDraw(scope, draw, renderable, true); // marks it off (quality/LOD)
+                    renderable.activeCount = 0;
+                    for (auto& variant : renderable.fadeVariants)
+                        if (variant) variant->activeCount = 0;
+                    showCpuDecals(renderable, node, false, false);
+                    continue;
+                }
+            }
             // #171 engine decals: no batch instance; each particle places its own decal (LiberaFxGodotCpuDecals.cpp).
             const auto result = updateCpuDecals(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;

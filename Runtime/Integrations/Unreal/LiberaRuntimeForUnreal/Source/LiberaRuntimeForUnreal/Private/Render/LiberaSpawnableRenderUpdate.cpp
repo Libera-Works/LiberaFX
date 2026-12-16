@@ -230,9 +230,12 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             // #171 decals are engine components, not primitives the renderer stamps: always build them.
             if (!ShouldBuildDraw(*instance, system.Id, system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,
                     LastRenderTime(batch), !system.TargetSlot.IsNone() || !hasPrimitive || system.bDecal,
-                    // #236; decals (engine components) and slot draws follow LOD themselves (DrawnAnywhere).
-                    system.bDecal || !system.TargetSlot.IsNone() ? liberafx::levels::kLbNoLevels : system.Placement.LodEntry))
+                    // #236/#254: slot draws follow LOD themselves (DrawnAnywhere); a decal no view draws builds nothing.
+                    !system.TargetSlot.IsNone() ? liberafx::levels::kLbNoLevels : system.Placement.LodEntry))
+            {
+                if (system.bDecal && batch.Decals) batch.Decals->Show(0, false); // #254 its decals are not drawn either
                 continue;
+            }
             if (system.bDecal)
             {
                 if (!UpdateCpuDecal(*instance, system, batch, static_cast<int32>(particleCount))) return false;

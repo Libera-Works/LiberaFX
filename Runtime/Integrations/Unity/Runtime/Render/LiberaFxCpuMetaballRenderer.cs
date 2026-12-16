@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxDrawPropertyState propertyState;
         private readonly LiberaFxRenderSubmission submission;
         internal LiberaFxRenderSubmission Submission => submission;
+        internal bool ReadsLodFade => renderGraph.ReadsLodFade; // #249
         private Mesh mesh;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();

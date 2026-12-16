@@ -226,6 +226,8 @@ namespace LiberaFx.Unity
         internal int? drawOrder;
         internal ulong stableId { get; private set; }
         internal bool enabled;
+        /// <summary>#249: the group of cameras (by LOD Fade) this render data was built for; -1 = every camera.</summary>
+        internal int fadeGroup = -1;
         // #135: a camera's frustum held CullBoundsFor(camera) since the renderer last asked (TakeSeen).
         internal bool seen;
         internal Bounds worldBounds;
@@ -473,6 +475,11 @@ namespace LiberaFx.Unity
             }
             // #146/#185: a card limited by quality / LOD draws only in the cameras whose band includes it.
             if (!LiberaFxLodViews.Draws(camera, submission.sort, submission.owner))
+            {
+                return false;
+            }
+            // #249 (quality-lod.md §8.2.8): render data built for one group of cameras (one LOD Fade) shows to that group.
+            if (submission.fadeGroup >= 0 && LiberaFxLodViews.GroupOf(camera, submission.sort, submission.owner) != submission.fadeGroup)
             {
                 return false;
             }

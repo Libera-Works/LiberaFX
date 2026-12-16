@@ -741,9 +741,16 @@ namespace LiberaFx.Unity
             // #124: Render View Projection (render uniform 23), effect space.
             render.SetVector(ViewProjectionId, new Vector4((float)renderProjection[0], (float)renderProjection[1],
                 (float)renderProjection[2], (float)renderProjection[3]));
-            // #249: LOD Fade is not fed to GPU Render Graphs in Unity yet: zero (= fully shown) every dispatch, as the
-            // compute shader object is shared by every draw.
-            render.SetVector(LodFadeId, Vector4.zero);
+            // #249 (quality-lod.md §8.2.8): the Render Graph runs per camera, with this camera's LOD Fade, stored as
+            // (1 - fade, 1 - progress, direction, 0) so zero is fully shown. Decals do not fade (scene objects, not per
+            // camera: they switch at once).
+            var fade = new Vector4(1, 1, 0, 0);
+            if (gpuProgram.ReadsLodFade && !gpuProgram.IsDecal)
+            {
+                LiberaFxLodViews.MarkFades(drawSort);
+                fade = LiberaFxLodViews.FadeFor(camera, drawSort, transform);
+            }
+            render.SetVector(LodFadeId, new Vector4(1 - fade.x, 1 - fade.y, fade.z, 0));
             state.MarkSubmitted();
             render.Dispatch(renderKernel, (program.capacity + 63) / 64, 1, 1);
             return true;

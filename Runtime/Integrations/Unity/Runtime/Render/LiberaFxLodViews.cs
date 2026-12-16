@@ -124,6 +124,9 @@ namespace LiberaFx.Unity
             var result = new Vector4(1, 1, 0, 0);
             var levels = sort?.lod;
             if (levels == null || sort.lodEntry < 0 || !owner) return result;
+            // §8.2.8: render data built for one group of cameras reads that group's value.
+            if (buildGroup >= 0 && Groups(sort, owner) is { } grouped && buildGroup < grouped.values.Count)
+                return grouped.values[buildGroup];
             var tier = CurrentTier(levels);
             var any = false;
             foreach (var pair in states)
@@ -135,6 +138,86 @@ namespace LiberaFx.Unity
                     any = true;
                 }
             return result;
+        }
+
+        /// <summary>#249: the LOD Fade one camera sees for the renderer ((1, 1, 0, 0) when no window runs).</summary>
+        internal static Vector4 FadeFor(Camera camera, LiberaFxDrawSort sort, Transform owner)
+        {
+            var levels = sort?.lod;
+            if (levels == null || sort.lodEntry < 0 || !owner || !camera) return new Vector4(1, 1, 0, 0);
+            Transition(levels, sort.lodEntry, CurrentTier(levels), StateOf(camera, levels, owner), out var fade);
+            return fade;
+        }
+
+        /// <summary>
+        /// #249 (quality-lod.md §8.2.8): how many groups of cameras (by the LOD Fade they see; at most 4, a fifth value joins
+        /// the nearest) draw the renderer this frame, among those that decided a band in the last two frames. Decided once per
+        /// frame, so the render data built for a group and the cameras it shows to agree.
+        /// </summary>
+        internal static int FadeGroups(LiberaFxDrawSort sort, Transform owner) => Groups(sort, owner, true)?.values.Count ?? 1;
+
+        /// <summary>Verification: cameras decide their bands again (cameras moved within one editor frame).</summary>
+        internal static void Redecide() => overrideGeneration++;
+
+        /// <summary>#249: the group of camera for the renderer this frame (0 for a camera not grouped).</summary>
+        internal static int GroupOf(Camera camera, LiberaFxDrawSort sort, Transform owner) =>
+            camera && Groups(sort, owner) is { } grouped && grouped.cameras.TryGetValue(camera.GetHashCode(), out var group) ? group : 0;
+
+        /// <summary>#249: while it lives, LodFade gives that group's value (-1: the strongest camera's).</summary>
+        internal static GroupScope BuildGroup(int group) => new GroupScope(group);
+
+        internal readonly struct GroupScope : System.IDisposable
+        {
+            readonly int previous;
+            internal GroupScope(int group) { previous = buildGroup; buildGroup = group; }
+            public void Dispose() => buildGroup = previous;
+        }
+
+        sealed class FadeGrouping
+        {
+            internal int frame = -1;
+            internal readonly List<Vector4> values = new List<Vector4>();
+            internal readonly Dictionary<int, int> cameras = new Dictionary<int, int>();
+        }
+        const int MaxFadeGroups = 4; // kLbMaxLodFadeVariants
+        static int buildGroup = -1;
+        static readonly Dictionary<(int owner, LiberaFxLodLevels levels, int entry), FadeGrouping> groupings =
+            new Dictionary<(int, LiberaFxLodLevels, int), FadeGrouping>();
+
+        // regroup: the build asks (once per build); submissions and LodFade read what that build decided.
+        static FadeGrouping Groups(LiberaFxDrawSort sort, Transform owner, bool regroup = false)
+        {
+            var levels = sort?.lod;
+            if (levels == null || sort.lodEntry < 0 || !owner || !fading.Contains((levels, sort.lodEntry))) return null;
+            var key = (owner.GetHashCode(), levels, sort.lodEntry);
+            if (!groupings.TryGetValue(key, out var grouping)) groupings[key] = grouping = new FadeGrouping();
+            var frame = Time.frameCount;
+            if (grouping.frame == frame && !regroup) return grouping;
+            grouping.frame = frame;
+            grouping.values.Clear();
+            grouping.cameras.Clear();
+            var tier = CurrentTier(levels);
+            foreach (var pair in states)
+            {
+                if (pair.Key.owner != key.Item1 || !ReferenceEquals(pair.Key.levels, levels) || frame - pair.Value.frame > 2 ||
+                    !Transition(levels, sort.lodEntry, tier, pair.Value.view, out var fade))
+                    continue;
+                var group = grouping.values.IndexOf(fade);
+                if (group < 0 && grouping.values.Count < MaxFadeGroups)
+                {
+                    group = grouping.values.Count;
+                    grouping.values.Add(fade);
+                }
+                else if (group < 0)
+                {
+                    group = 0;
+                    for (var index = 1; index < grouping.values.Count; ++index)
+                        if (Mathf.Abs(grouping.values[index].x - fade.x) < Mathf.Abs(grouping.values[group].x - fade.x)) group = index;
+                }
+                grouping.cameras[pair.Key.camera] = group;
+            }
+            if (grouping.values.Count == 0) grouping.values.Add(new Vector4(1, 1, 0, 0));
+            return grouping;
         }
 
         // Core's transition rule (LbDrawLevels.h transition): drawn in the band, or going out inside the window.
@@ -265,13 +348,19 @@ namespace LiberaFx.Unity
             foreach (var pair in states)
                 if (frame - pair.Value.frame > ForgetFrames) stale.Add(pair.Key);
             foreach (var key in stale) states.Remove(key);
+            staleGroupings.Clear();
+            foreach (var pair in groupings)
+                if (frame - pair.Value.frame > ForgetFrames) staleGroupings.Add(pair.Key);
+            foreach (var key in staleGroupings) groupings.Remove(key);
         }
+        static readonly List<(int, LiberaFxLodLevels, int)> staleGroupings = new List<(int, LiberaFxLodLevels, int)>();
 
         /// <summary>Verification: forgets every camera.</summary>
         internal static void Reset()
         {
             states.Clear();
             fading.Clear();
+            groupings.Clear();
         }
     }
 }
