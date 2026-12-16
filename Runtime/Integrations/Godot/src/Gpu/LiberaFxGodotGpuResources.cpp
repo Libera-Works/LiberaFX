@@ -368,6 +368,16 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (!resourceOwner.particles.is_valid()) {
         return fail(error, "Could not allocate Godot particle storage buffer", Result::NotReady);
     }
+    // #250: a fixed-step effect's draws read their own copy (the mix of the last two steps); allocated before the
+    // draw-side uniform sets bind it.
+    if (emitter.renderBlend)
+    {
+        resourceOwner.previousParticles = device.storage_buffer_create(bytes, initial);
+        resourceOwner.drawnParticles = device.storage_buffer_create(bytes, initial);
+        resourceOwner.previousValid = false;
+        if (!resourceOwner.previousParticles.is_valid() || !resourceOwner.drawnParticles.is_valid())
+            return fail(error, "Could not allocate the GPU particles drawn between steps", Result::InsufficientWork);
+    }
     const auto customBytes = std::max(std::uint64_t{4}, std::uint64_t{emitter.capacity} * emitter.customFloatStride * sizeof(float));
     if (initial.resize(customBytes) != OK)
     {
@@ -495,8 +505,8 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         auto bindings = TypedArray<RDUniform>{};
         // gpu-render-graph@4: 0 Particles, 1 CustomData (#127, Render Particle Orientation), 2 Instructions,
-        // 3 Registers, 4 Outputs, 5 Parameters.
-        bindings.append(storageUniform(0, resourceOwner.particles));
+        // 3 Registers, 4 Outputs, 5 Parameters. #250: the particles drawn.
+        bindings.append(storageUniform(0, resourceOwner.drawParticles()));
         bindings.append(storageUniform(1, resourceOwner.customStorage));
         bindings.append(storageUniform(2, resourceOwner.renderStorage));
         bindings.append(storageUniform(3, resourceOwner.renderRegisters));
@@ -622,7 +632,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     }
     if (const auto sorted = setupParticleSort(device, emitter, error); sorted != Result::Ok) return sorted; // #168
     auto bindings = TypedArray<RDUniform>{};
-    bindings.append(storageUniform(0, resourceOwner.particles));
+    bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250: the presentation materials read
     bindings.append(imageUniform(1, resourceOwner.output));
     bindings.append(storageUniform(2, resourceOwner.customStorage));
     bindings.append(storageUniform(5, resourceOwner.renderOutputs));
@@ -972,7 +982,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
         resourceOwner.modelParameters = device.uniform_buffer_create(kLbModelParameterBytes);
         if (!instances.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
         auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, resourceOwner.particles));
+        bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250
         bindings.append(storageUniform(1, resourceOwner.renderOutputs));
         bindings.append(storageUniform(2, instances));
         bindings.append(storageUniform(3, resourceOwner.particleSort.order)); // #168 the draw order

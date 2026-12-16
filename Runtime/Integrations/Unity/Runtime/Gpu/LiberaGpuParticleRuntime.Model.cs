@@ -239,7 +239,7 @@ namespace LiberaFx.Unity
                 modelRows[row] = effectToWorld.GetRow(row);
                 modelRows[3 + row] = basisInverse.GetRow(row);
             }
-            modelKernel.SetBuffer(modelKernelIndex, ParticlesId, state.particles);
+            modelKernel.SetBuffer(modelKernelIndex, ParticlesId, DrawParticles(state)); // #250
             // #168: instance i draws slot Order[i].y when sorted (MoreSlots.z).
             modelKernel.SetBuffer(modelKernelIndex, OrderId, DispatchSort(state));
             modelKernel.SetInts(ModelMoreSlotsId, gpuProgram.modelSlots[4], gpuProgram.modelSlots[5], IsSorted ? 1 : 0, 0);

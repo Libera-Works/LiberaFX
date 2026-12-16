@@ -1,5 +1,5 @@
 // #147 (docs/design/time-determinism.md, "Fixed step"): per-step values for engines that dispatch the GPU programs of a
-// fixed-step effect once per step.
+// fixed-step effect once per step. #250: render interpolation between the last two steps.
 #include "LbSpawnableHostInternal.h"
 
 namespace liberafx {
@@ -63,5 +63,46 @@ auto SpawnableHost::fixedStepValue(const SpawnableScope &scope, const std::uint8
   }
   return root ? rootValue(nodeId, out, width) : childValue(scope.containerId, scope.instanceId, nodeId, out, width);
 }
+
+// #250: the alpha the CPU render readers mix by; 1 (the last step as it is) unless this fixed-step effect interpolates.
+auto SpawnableHost::Impl::renderBlend() const noexcept -> double {
+  if (!renderInterpolation || packageData.fixedStepRate == 0 || !fixedStarted) return 1;
+  const auto stepTicks = ticks::kLbTicksPerSecond / packageData.fixedStepRate;
+  return static_cast<double>(std::min(fixedPendingTicks, stepTicks - 1)) / static_cast<double>(stepTicks);
+}
+
+// Every CPU particle world of the host (root and live children). Out of memory drops the copy: those particles then
+// draw their last step, and the simulation is untouched.
+void SpawnableHost::Impl::captureRenderPrevious() noexcept {
+  if (cpuParticles) (void)cpuParticles->captureRenderPrevious();
+  for (auto &state : templates) {
+    if (!state) continue;
+    for (auto &instance : state->instances)
+      if (instance.cpuParticles) (void)instance.cpuParticles->captureRenderPrevious();
+  }
+}
+
+void SpawnableHost::Impl::dropRenderPrevious() noexcept {
+  if (cpuParticles) cpuParticles->dropRenderPrevious();
+  for (auto &state : templates) {
+    if (!state) continue;
+    for (auto &instance : state->instances)
+      if (instance.cpuParticles) instance.cpuParticles->dropRenderPrevious();
+    for (auto &world : state->idleCpuWorlds)
+      if (world) world->dropRenderPrevious();
+  }
+}
+
+auto SpawnableHost::setRenderInterpolation(bool on) noexcept -> Result {
+  if (impl_->operationActive) return Result::Busy;
+  if (impl_->renderInterpolation == on) return Result::Ok;
+  impl_->renderInterpolation = on;
+  if (!on) impl_->dropRenderPrevious();
+  return Result::Ok;
+}
+
+auto SpawnableHost::renderInterpolation() const noexcept -> bool { return impl_->renderInterpolation; }
+
+auto SpawnableHost::renderBlend() const noexcept -> double { return impl_->renderBlend(); }
 
 } // namespace liberafx

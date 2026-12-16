@@ -131,7 +131,7 @@ namespace LiberaFx.Unity
                 spriteRows[row] = worldMatrix.GetRow(row);
                 spriteRows[3 + row] = Matrix4x4.identity.GetRow(row);
             }
-            spriteKernel.SetBuffer(spriteKernelIndex, ParticlesId, state.particles);
+            spriteKernel.SetBuffer(spriteKernelIndex, ParticlesId, DrawParticles(state)); // #250
             spriteKernel.SetBuffer(spriteKernelIndex, SpriteTimelineId, presentation.sprite);
             // #168: rank r draws slot Order[r].y when sorted (SpriteInfo.w).
             spriteKernel.SetBuffer(spriteKernelIndex, OrderId, DispatchSort(state));
@@ -145,7 +145,7 @@ namespace LiberaFx.Unity
         {
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, spriteInstances);
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, spriteCustom);
-            properties.SetBuffer(DrawParticlesId, state.particles);
+            properties.SetBuffer(DrawParticlesId, DrawParticles(state));
             properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
             properties.SetInt(SpritePartsId, spriteParts);
             properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
@@ -188,7 +188,7 @@ namespace LiberaFx.Unity
                 if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
                 DispatchSprites(state, consumer.Draw, effectToWorld);
                 draw.SetBuffers(spriteInstances, spriteCustom);
-                draw.properties.SetBuffer(DrawParticlesId, state.particles);
+                draw.properties.SetBuffer(DrawParticlesId, DrawParticles(state));
                 draw.properties.SetBuffer("LiberaGpuCustomBuffer", state.custom);
                 draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);
                 draw.properties.SetInt(SpritePartsId, spriteParts);

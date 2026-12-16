@@ -298,6 +298,7 @@ namespace LiberaFx.Unity
                 render.SetInt(OutputStrideId, next.renderStride);
             }
             if (metadata.AuthoredSpawnRate) spawnRate = metadata.spawnRate;
+            ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
             properties = CreateProperties(resources);
             if (!next.IsModel) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
             ConfigureSpriteAnimation(null);
@@ -312,7 +313,7 @@ namespace LiberaFx.Unity
         MaterialPropertyBlock CreateProperties(LiberaGpuParticleResources state)
         {
             var block = new MaterialPropertyBlock();
-            block.SetBuffer(DrawParticlesId, state.particles);
+            block.SetBuffer(DrawParticlesId, DrawParticles(state)); // #250
             block.SetBuffer("LiberaGpuCustomBuffer", state.custom);
             block.SetInt("LiberaGpuCustomStride", program.customFloatStride);
             block.SetBuffer(RenderOutputsId, renderOutputs);
@@ -731,7 +732,7 @@ namespace LiberaFx.Unity
                 renderRows[row] = view.GetRow(row);
                 renderRows[4 + row] = rows.GetRow(row);
             }
-            render.SetBuffer(renderKernel, ParticlesId, state.particles);
+            render.SetBuffer(renderKernel, ParticlesId, DrawParticles(state)); // #250: the particles drawn
             render.SetBuffer(renderKernel, CustomDataId, state.custom); // #127: Render Particle Orientation (gpu-render-graph@3).
             render.SetFloat(TimeId, time);
             render.SetFloat(RenderSizeScaleId, sizeScale);
@@ -869,6 +870,7 @@ namespace LiberaFx.Unity
             constraintSpawnTotal = 0;
             ResetEventSpawn(); // #212
             cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
+            blendPreviousValid = false; // #250: nothing left to mix with
             ResetEmitterDelta(); // #182: the next step reads an identity delta
             effectValuesDirty = true;
         }
@@ -942,6 +944,7 @@ namespace LiberaFx.Unity
             ReleaseConstraints();
             ReleaseSprite();
             ReleaseSort();
+            ReleaseBlend(); // #250
             var previous = resources;
             resources = null; // No new consumer can acquire the retired scope.
             previous?.CloseScope();

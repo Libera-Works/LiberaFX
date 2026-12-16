@@ -155,12 +155,23 @@ public:
         double frameDelta = 0) noexcept;
     Result queueSignal(const std::uint8_t nodeId[16]) noexcept;
     Result count(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
-    Result at(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out) const noexcept;
-    Result timing(const std::uint8_t systemId[16], std::size_t index, CpuParticleTiming& out) const noexcept;
+    // #250 blend: the fixed-step clock's alpha (0 to <1) mixes each particle's previous step (captureRenderPrevious)
+    // with its current one: position, colour, size, age, Rotation (linear) and Orientation (normalised). 1 (the default)
+    // reads the current step as it is. A particle with no previous step (born in the last step, its slot reused, nothing
+    // captured) reads its current step. Velocity, life, id and custom channels are always the current step's.
+    Result at(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out,
+        double blend = 1) const noexcept;
+    Result timing(const std::uint8_t systemId[16], std::size_t index, CpuParticleTiming& out,
+        double blend = 1) const noexcept;
     // Copies a bounded range in the same stable order as at(). Timing is optional.
     Result read(const std::uint8_t systemId[16], std::size_t first,
         CpuParticleSnapshot* snapshots, CpuParticleTiming* timings,
-        std::size_t capacity, std::size_t& written) const noexcept;
+        std::size_t capacity, std::size_t& written, double blend = 1) const noexcept;
+    // #250: copies what every live particle draws now as its previous step (the host calls it just before the last
+    // step of a fixed-step advance). Render-side only: the simulation never reads it. InsufficientWork when memory runs
+    // out (the copy is then dropped, so readers read the current step). dropRenderPrevious frees it.
+    Result captureRenderPrevious() noexcept;
+    void dropRenderPrevious() noexcept;
     // Explicit, complete snapshot sorted by NodeRef. identity must contain a
     // nonzero scope/generation, this systemId and particle=0. The caller owns
     // the identity domain and must change it before IDs can restart. Nodes use
@@ -235,13 +246,13 @@ public:
         CpuParticleLifecycleEvent* events, std::size_t capacity, std::size_t& written) noexcept;
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
         LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
-        const std::uint32_t* customSlots = nullptr) const noexcept;
+        const std::uint32_t* customSlots = nullptr, double blend = 1) const noexcept;
     // Render Graph input boundary: copies a bounded range (same order as read())
     // in simulation space. When customStride > 0, custom receives slots
     // 0..customStride-1 per particle (missing slots read 0).
     Result readRender(const std::uint8_t systemId[16], std::size_t first,
         RenderParticle* particles, std::size_t capacity, std::size_t& written,
-        double* custom = nullptr, std::size_t customStride = 0) const noexcept;
+        double* custom = nullptr, std::size_t customStride = 0, double blend = 1) const noexcept;
     bool popEvent(CpuParticleEvent& out) noexcept;
     // Caller owns capacity * slotCount floats, in active-particle-major order.
     Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,

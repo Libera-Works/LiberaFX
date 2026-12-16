@@ -215,6 +215,11 @@ public:
     int32 GetPointSetHandOffs(int32 index) const;
     int32 GetPointSetReadbacksQueued(int32 index) const;
     void QueueBurst(uint32 count);
+    // #250 fixed-step render interpolation (docs/design/time-determinism.md, "Fixed step"): CaptureRenderPrevious copies
+    // the particles before the last step of the frame; SetRenderBlend mixes that copy with the last step by alpha for
+    // every draw of the frame (alpha < 0: draw the last step). Render-side only: the simulation is unchanged.
+    void CaptureRenderPrevious();
+    void SetRenderBlend(float alpha);
     void ClearPendingBursts();
     /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
     TArray<FString> GetModelSteps() const;
@@ -298,6 +303,9 @@ public:
     // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
     // color, size/rotation, seed/alive) of the live buffer to the CPU.
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
+    // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while
+    // blended, else the live buffer), the first `count` 80-byte particles of each.
+    bool ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn, bool& blended, FString& report);
     // Tests (#212): the 16 SpawnState words (LbGpuEventSpawn.h) of a program that spawns per GPU event.
     bool ReadSpawnStateForTest(TArray<uint32>& words, FString& report);
     // Tests (W7c): replaces the captured scene depth with `depth` (width x height linear view

@@ -235,7 +235,7 @@ auto recordParticleSort(RenderingDevice& device, const GpuParticleSortPipelines&
     auto& sort = resourceOwner.particleSort;
     if (sort.size == 0 || !sort.order.is_valid()) return true;
     if (!pipelines.ready() || !resourceOwner.renderOutputs.is_valid() ||
-        !createSortUniforms(device, pipelines, resourceOwner.particles, resourceOwner.renderOutputs, sort.order, sort,
+        !createSortUniforms(device, pipelines, resourceOwner.drawParticles(), resourceOwner.renderOutputs, sort.order, sort,
             sort.uniforms))
         return false;
     // The Render View (row-major, columns Right, Up, Forward, Position).

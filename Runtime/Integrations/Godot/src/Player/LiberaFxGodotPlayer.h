@@ -172,6 +172,12 @@ class LiberaEffectPlayer final : public Node {
 public:
     int set_time_scale(double ratio);
     double get_time_scale() const { return timeScale_; }
+    // #250: a fixed-step effect draws between its last two steps (one step behind, no stutter); off draws the last step.
+    // The simulation is the same either way. The default is kLbRenderInterpolationDefault.
+    int set_render_interpolation(bool on);
+    bool get_render_interpolation() const { return renderInterpolation_; }
+    // #250: the fraction between the last two steps this frame draws: 0 to < 1 while it interpolates, else 1.
+    double get_render_blend() const;
     // #213: this placed effect's instance seed (the same seed plays the same random values, CPU and GPU alike); the
     // effect's Fixed Seed, when it has one, wins (get_instance_seed). Set it before play: born particles keep theirs.
     int set_seed(std::int64_t seed);
@@ -547,6 +553,7 @@ private:
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
     godot::Transform3D previewTransform_{};
     double timeScale_ = 1;
+    bool renderInterpolation_ = liberafx::kLbRenderInterpolationDefault; // #250
     std::uint32_t seed_ = 0;
     bool paused_ = false;
     host::PlaybackHost completedCpuEventHost_;

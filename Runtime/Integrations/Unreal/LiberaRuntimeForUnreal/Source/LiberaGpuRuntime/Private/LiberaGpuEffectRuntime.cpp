@@ -1008,6 +1008,8 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
                 [resources = State->ParticleResources](FRHICommandListImmediate& commands)
                 {
                     if (!resources->Particles) return; // never dispatched: already empty
+                    resources->PreviousParticles = nullptr; // #250: nothing to mix with any more
+                    resources->bBlended = false;
                     FRDGBuilder graph(commands);
                     AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
                     graph.Execute();

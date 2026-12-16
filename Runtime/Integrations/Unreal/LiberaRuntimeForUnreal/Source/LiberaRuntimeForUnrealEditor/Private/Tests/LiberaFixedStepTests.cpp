@@ -20,6 +20,8 @@
 // has a 60 Hz fixed step and a CPU and a GPU system with the same emission: 30 per second, a burst in step 31 and one in
 // step 34 (the first and the second step of a 30 fps frame). Played for 1 s at 30, 60 and 144 fps, the CPU particles and
 // the whole GPU particle buffer are the same bit for bit: the GPU is dispatched once per step with that step's inputs.
+// Those runs read the simulation itself (render interpolation off). #250: a 144 fps run that interpolates simulates the
+// same buffer, and draws each live particle between its copy from before the last step and its last step by the alpha.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFixedStepTest, "Libera.Runtime.FixedStep",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -32,9 +34,14 @@ struct FFixedStepRun
     TArray<uint8> Gpu;           // the GPU particle buffer, whatever its layout
     TMap<uint64, FVector> Cpu;   // CPU particles by id (float positions, compared exactly)
     double EffectTime = -1;
+    // #250, interpolating runs only: the previous-step copy, the drawn particles and the alpha they were mixed by.
+    TArray<uint8> Previous, Drawn;
+    bool bBlended = false;
+    float Blend = -1;
 };
 
-bool PlayFixedStep(FAutomationTestBase &test, const TArray<uint8> &bytes, const FGuid &cpuSystem, int32 fps, FFixedStepRun &out)
+bool PlayFixedStep(FAutomationTestBase &test, const TArray<uint8> &bytes, const FGuid &cpuSystem, int32 fps, FFixedStepRun &out,
+    bool bInterpolate = false)
 {
     auto *package = NewObject<ULiberaSpawnableAsset>();
     auto copy = bytes;
@@ -74,6 +81,8 @@ bool PlayFixedStep(FAutomationTestBase &test, const TArray<uint8> &bytes, const 
         test.AddError(FString::Printf(TEXT("%d fps: prepare=%d play=%d: %s"), fps, int32(prepared), int32(played), *effect->LastError));
         return false;
     }
+    if (!test.TestEqual(TEXT("Set render interpolation"), effect->SetRenderInterpolation(bInterpolate), ELiberaRuntimeResult::Ok))
+        return false;
     TArray<UObject *> objects;
     GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
     ULiberaGpuEffectRuntime *gpu = nullptr;
@@ -99,6 +108,12 @@ bool PlayFixedStep(FAutomationTestBase &test, const TArray<uint8> &bytes, const 
     if (!gpu->ReadParticlesForTest(kLbFixedStepCapacity, out.Gpu, report))
     {
         test.AddError(FString::Printf(TEXT("%d fps: GPU particle readback: %s"), fps, *report));
+        return false;
+    }
+    out.Blend = effect->ReadRenderBlend();
+    if (bInterpolate && !gpu->ReadRenderBlendForTest(kLbFixedStepCapacity, out.Previous, out.Drawn, out.bBlended, report))
+    {
+        test.AddError(FString::Printf(TEXT("%d fps: render blend readback: %s"), fps, *report));
         return false;
     }
     uint32 total = 0;
@@ -177,6 +192,40 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
                  run.Gpu.Num() == reference.Gpu.Num() && FMemory::Memcmp(run.Gpu.GetData(), reference.Gpu.GetData(), run.Gpu.Num()) == 0);
     }
     TestEqual(TEXT("60 fps: effect time is 1 s"), reference.EffectTime, 1.0);
+    // #250: interpolating changes only what is drawn.
+    FFixedStepRun mixed;
+    if (!PlayFixedStep(*this, bytes, ids[TEXT("cpu")], 144, mixed, true)) return false;
+    TestTrue(TEXT("Interpolating, the GPU simulation matches 144 fps without it bit for bit"),
+             mixed.Gpu.Num() == runs[144].Gpu.Num() && FMemory::Memcmp(mixed.Gpu.GetData(), runs[144].Gpu.GetData(), mixed.Gpu.Num()) == 0);
+    TestEqual(TEXT("Not interpolating, the blend is -1 (draw the last step)"), runs[144].Blend, -1.0f);
+    AddInfo(FString::Printf(TEXT("Interpolating at 144 fps: alpha %.6f"), mixed.Blend));
+    TestTrue(TEXT("Interpolating, the alpha lies between 0 and 1 and the drawn buffer is the blend"),
+             mixed.Blend > 0 && mixed.Blend < 1 && mixed.bBlended);
+    auto mixedSlots = 0;
+    auto worst = 0.0f;
+    for (auto slot = 0; slot * 80 + 80 <= mixed.Gpu.Num(); ++slot)
+    {
+        const auto *current = reinterpret_cast<const float *>(mixed.Gpu.GetData() + slot * 80);
+        const auto *previous = reinterpret_cast<const float *>(mixed.Previous.GetData() + slot * 80);
+        const auto *drawn = reinterpret_cast<const float *>(mixed.Drawn.GetData() + slot * 80);
+        const auto *currentWords = reinterpret_cast<const uint32 *>(current);
+        const auto *previousWords = reinterpret_cast<const uint32 *>(previous);
+        // Words 16-19 are seed / alive / Custom1 / Custom2: the same particle is alive in both with the same seed.
+        const auto same = currentWords[17] != 0 && previousWords[17] != 0 && currentWords[16] == previousWords[16] &&
+                          previous[3] <= current[3];
+        // Mixed: position and age (0-3), colour (8-11), size and rotation (12-14); the rest is the last step's.
+        for (auto word = 0; word < 20; ++word)
+        {
+            const auto mixes = same && (word < 4 || (word >= 8 && word < 15));
+            const auto want = mixes ? previous[word] + (current[word] - previous[word]) * mixed.Blend : current[word];
+            const auto error = mixes ? FMath::Abs(drawn[word] - want) : (currentWords[word] == reinterpret_cast<const uint32 *>(drawn)[word] ? 0.0f : 1.0f);
+            worst = FMath::Max(worst, error);
+        }
+        mixedSlots += same && FMemory::Memcmp(previous, current, 12) != 0;
+    }
+    AddInfo(FString::Printf(TEXT("Interpolating: %d moving particles mixed, largest difference %g"), mixedSlots, worst));
+    TestTrue(TEXT("Interpolating, moving live particles are drawn between their two steps"), mixedSlots > 10);
+    TestTrue(TEXT("Interpolating, every drawn particle is its blend (1e-5)"), worst <= 1e-5f);
     return true;
 }
 #endif

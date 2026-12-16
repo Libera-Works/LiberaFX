@@ -51,7 +51,7 @@ Three habits change when you come to LIBERA FX:
 | Preprocess | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
 | Speed Scale | ↔ Different way | The game advances the effect with its own time (pause and slow motion follow it); no per-effect speed setting in the graph. |
 | Randomness / Seed | ✓ Same idea | **Seed** on the particle; same graph and seed give the same result ([Time and determinism](time-and-determinism.md)). |
-| Fixed FPS / Interpolate | ↔ Different way | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers CPU and GPU particles and fluids; drawing shows the last step (no interpolation). |
+| Fixed FPS / Interpolate | ↔ Different way | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers CPU and GPU particles and fluids; particles are drawn interpolated between the last two steps (one step behind; the game can turn it off), fluids at the last step. |
 | Visibility AABB | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |
 | Local Coords | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Emission Shape: Point, Sphere, Box, Ring | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
@@ -99,7 +99,6 @@ Three habits change when you come to LIBERA FX:
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
 * CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
-* Fixed Step does not interpolate drawing between steps yet (#147).
 * No light renderer yet (#150).
 * GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 * Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.

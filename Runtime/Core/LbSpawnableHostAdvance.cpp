@@ -382,6 +382,8 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
     if (result != Result::Ok) return result;
   }
   for (auto step = std::uint64_t{}; step < steps; ++step) {
+    // #250: what the particles draw before the last step is the "previous step" render readers mix from.
+    if (step + 1 == steps && host.renderInterpolation) host.captureRenderPrevious();
     const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks + stepTicks), stepSeconds, effectWorld);
     if (result == Result::Ok || result == Result::QueueRejected) {
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance

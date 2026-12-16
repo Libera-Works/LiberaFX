@@ -627,6 +627,12 @@ public:
     ELiberaRuntimeResult ReadFixedStepTime(int32 step, double& time) const;
     ELiberaRuntimeResult ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step, FVector4& value,
         int32& componentCount) const;
+    // #250: the alpha a fixed-step effect that interpolates draws its GPU particles by (between the step before the last
+    // and the last step), or -1: draw the last step (no fixed step, interpolation off, no host).
+    float ReadRenderBlend() const;
+    // #250: turns the host's render interpolation on or off (default kLbRenderInterpolationDefault); C++ only, for
+    // tests and games that want the last step drawn.
+    ELiberaRuntimeResult SetRenderInterpolation(bool bOn);
     // C++ only, read-only: the generation of the current Host (or private
     // CPU Ribbon Consumer). Render states pin it to reject stale boundaries.
     uint64 GetRenderHostGeneration() const { return HostGeneration; }

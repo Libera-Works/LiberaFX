@@ -349,7 +349,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
                         emitter.particles, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
-                        topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.particles, emitter.renderOutputs,
+                        topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     if (topologies == Result::Ok && emitter.constraints.enabled)
                         topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
@@ -483,7 +483,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return Result::Ok;
     }
     // #147: this call's inputs are the fixed step's; the host records them from the advance after the first watch.
-    const auto fixed = host.fixedStepInfo().stepSeconds > 0;
+    const auto fixedInfo = host.fixedStepInfo();
+    const auto fixed = fixedInfo.stepSeconds > 0;
+    // #250: the particles before the advance's last step are the previous step the draws mix from, by renderBlend.
+    const auto capturePrevious = fixed && host.renderInterpolation() && fixedStep >= 0 &&
+        static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
+    const auto renderBlend = host.renderBlend();
     for (auto& emitter : impl_->emitters)
     {
         emitter.inputStep = fixedStep;
@@ -607,9 +612,14 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     if (fieldSources != Result::Ok) return fieldSources;
     // Presentation: the Render Graph, then the model / sprite instance kernels that write the MultiMesh
     // buffers (sprite-materials.md), then the published particle texture.
-    const auto present = [this, &error](RenderingDevice& device) -> Result {
+    // #250: the draws of the advance's last step are the ones shown; earlier steps' are overwritten, so they skip the mix.
+    const auto drawnStep = fixedStep < 0 || static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
+    const auto present = [this, &error, drawnStep, renderBlend](RenderingDevice& device) -> Result {
         for (auto& emitter : impl_->emitters)
         {
+            // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
+            if (drawnStep && !recordRenderBlend(device, impl_->blendPipeline, emitter, renderBlend))
+                return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
             // #135: not in view: the simulation ran; skip the Render Graph and instance writes (the last instances
             // stay), but keep publishing the particle state that other consumers read.
             if (!emitter.buildRender)
@@ -730,11 +740,16 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (!emitter.qualityStopped || emitter.stopCleared) continue;
             if (device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * kLbParticleStride) != OK)
                 return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
+            emitter.particleResources().previousValid = false; // #250: nothing left to mix with
             emitter.remainder = 0;
             emitter.cursor = 0;
             emitter.constraintSpawnTotal = 0;
             emitter.stopCleared = true;
         }
+        if (capturePrevious)
+            for (auto& emitter : impl_->emitters)
+                if (!emitter.qualityStopped && !captureRenderPrevious(device, emitter))
+                    return fail(error, "Could not copy the GPU particles before the last step", Result::NotReady);
         const auto list = device.compute_list_begin();
         if (list < 0) {
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);

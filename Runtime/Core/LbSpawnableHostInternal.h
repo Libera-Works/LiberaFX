@@ -580,6 +580,12 @@ struct SpawnableHost::Impl final {
   std::vector<FixedStepValue> fixedStepValues;
   std::vector<double> fixedStepTimes; // effect time at the end of each step of the last advance
   void recordFixedStepValues(std::uint32_t step);
+  // #250 render interpolation (LbSpawnableHostFixedStep.cpp): on by kLbRenderInterpolationDefault; renderBlend is the
+  // alpha the render readers mix by (1 = read the current step), captureRenderPrevious runs before the last step.
+  bool renderInterpolation = kLbRenderInterpolationDefault;
+  double renderBlend() const noexcept;
+  void captureRenderPrevious() noexcept;
+  void dropRenderPrevious() noexcept;
   // #213 (docs/design/shared-random.md): the root instance's seed as the game set it (0 until then). The effect's
   // Fixed Seed replaces every instance's seed.
   std::uint32_t rootSeed = 0;

@@ -882,10 +882,11 @@ and refreshes the graph context before the next shared message.
   Field, effect graph, Signals, timeline, spawns; in the engines also GPU particles
   and fluids, once per step) runs whole steps of 1/rate s of effect time, so it
   looks the same at any frame rate; a frame needing more than maxSteps drops the
-  rest of its time. Drawing shows the last step (no interpolation). The timeline's
-  **Game FPS** previews the effect at a game frame rate (e.g. 30). Suggest it for
-  effects that must match across frame rates (gameplay-visible, cutscenes), with
-  a rate at or above the display rate. See time-and-determinism.md#fixed-step.
+  rest of its time. Drawing is interpolated between the last two steps (#250:
+  smooth at any display rate, one step of delay; the game can turn it off per
+  effect to draw the last step). The timeline's **Game FPS** previews the effect
+  at a game frame rate (e.g. 30). Suggest it for effects that must match across
+  frame rates (gameplay-visible, cutscenes). See time-and-determinism.md#fixed-step.
 - **Fixed Seed** (#213, effect root only, off by default): `libera_fixed_seed`
   reads it; `seed` (0-4294967295) turns it on with that value, `enabled=false`
   turns it off (undoable). Off: each instance mixes its own instance seed into

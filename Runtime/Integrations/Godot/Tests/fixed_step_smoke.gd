@@ -5,7 +5,9 @@ extends SceneTree
 # fixed-step.txt next to this script. The effect has a 60 Hz fixed step and a CPU and a GPU system with the same
 # emission: 30 per second, a burst in step 31 and one in step 34 (the first and the second step of a 30 fps frame).
 # Played for 1 s at 30, 60 and 144 fps (manual advances, whatever --fixed-fps says), the CPU particles and the whole GPU
-# particle state are the same bit for bit: the GPU runs once per step with that step's inputs.
+# particle state are the same bit for bit: the GPU runs once per step with that step's inputs. Those runs turn the
+# #250 render interpolation off (it changes only what is drawn); a fourth 144 fps run with it on simulates the same
+# particles bit for bit and draws each GPU particle between its last two steps by get_render_blend().
 # Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
 const CPU_PARTICLES := 38 # 30 per second for 1 s, plus bursts of 5 and 3
@@ -40,10 +42,13 @@ func run() -> void:
 	camera.make_current()
 	var runs := {}
 	for fps in [30, 60, 144]:
-		var run_result: Variant = play(bytes, ids["cpu"], fps)
+		var run_result: Variant = play(bytes, ids["cpu"], fps, false)
 		if run_result == null:
 			return
 		runs[fps] = run_result
+	var blended: Variant = play(bytes, ids["cpu"], 144, true)
+	if blended == null:
+		return
 	var reference: Dictionary = runs[60]
 	if not check(reference["cpu"].size() == CPU_PARTICLES, "60 fps: %d CPU particles (%d)" % [CPU_PARTICLES, reference["cpu"].size()]):
 		return
@@ -61,17 +66,22 @@ func run() -> void:
 			return
 		if not check(other["gpu"] == reference["gpu"], "%d fps: the GPU particle state matches 60 fps bit for bit" % fps):
 			return
-	print("PASS: Godot fixed step gives the same CPU and GPU particles at 30, 60 and 144 fps")
+	if not check_blend(runs[144], blended):
+		return
+	print("PASS: Godot fixed step gives the same CPU and GPU particles at 30, 60 and 144 fps; interpolation draws between steps")
 	quit(0)
 
 
 # 1 s of frames at fps, then a quarter step more (the frame deltas do not add up to exactly 1 s; the extra time, less
-# than a step, makes every frame rate run the same 60 steps). Returns {cpu: id -> position bits, gpu: state bytes}.
-func play(bytes: PackedByteArray, cpu_id: String, fps: int) -> Variant:
+# than a step, makes every frame rate run the same 60 steps). Returns {cpu: id -> position bits, gpu: state bytes,
+# blend, previous, previous_valid, drawn} (#250: the CPU particles are read with interpolation off).
+func play(bytes: PackedByteArray, cpu_id: String, fps: int, interpolate: bool) -> Variant:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	holder.add_child(player)
+	if not check(player.set_render_interpolation(interpolate) == 0, "%d fps: render interpolation %s" % [fps, interpolate]):
+		return null
 	if not check(player.play_package(bytes) == 0, "%d fps: play fixed-step: %s" % [fps, player.get_gpu_error()]):
 		return null
 	player.set_process(false)
@@ -80,18 +90,64 @@ func play(bytes: PackedByteArray, cpu_id: String, fps: int) -> Variant:
 			return null
 	if not check(player.advance(1.0 / 240.0) == 0, "%d fps last frame: %s" % [fps, player.get_gpu_error()]):
 		return null
+	var blend: float = player.get_render_blend()
+	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
+	if not check(gpu.get("result", -1) == 0, "%d fps: GPU particle readback: %s" % [fps, str(gpu.get("error", ""))]):
+		return null
+	if not check(player.set_render_interpolation(false) == 0, "%d fps: render interpolation off" % fps):
+		return null
 	var cpu_values: PackedFloat64Array = player.call("_test_read_cpu_particles", cpu_id)
 	var cpu := {}
 	for index in cpu_values.size() / 10:
 		var position := PackedFloat64Array([cpu_values[index * 10 + 1], cpu_values[index * 10 + 2], cpu_values[index * 10 + 3]])
 		cpu[cpu_values[index * 10]] = position.to_byte_array()
-	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
-	if not check(gpu.get("result", -1) == 0, "%d fps: GPU particle readback: %s" % [fps, str(gpu.get("error", ""))]):
-		return null
 	var state: PackedFloat32Array = gpu["state"]
 	player.stop()
 	holder.queue_free()
-	return {"cpu": cpu, "gpu": state.to_byte_array()}
+	return {"cpu": cpu, "gpu": state.to_byte_array(), "blend": blend, "previous": gpu.get("previous", PackedByteArray()),
+		"previous_valid": gpu.get("previous_valid", false), "drawn": gpu.get("drawn", PackedByteArray())}
+
+
+# #250: the interpolating run simulates the same particles as the plain 144 fps run, and draws each slot that holds the
+# same particle as before the last step (alive both times, same seed, not younger) mixed by the blend: position and age
+# (floats 0-3), colour (8-11), size and rotation (12-14); every other word, and every other slot, is the last step's.
+func check_blend(plain: Dictionary, blended: Dictionary) -> bool:
+	if not check(blended["cpu"] == plain["cpu"], "interpolating 144 fps: the same CPU particles"):
+		return false
+	if not check(blended["gpu"] == plain["gpu"], "interpolating 144 fps: the same GPU particle state bit for bit"):
+		return false
+	if not check(is_equal_approx(plain["blend"], 1.0), "144 fps without interpolation draws the last step (%f)" % plain["blend"]):
+		return false
+	var blend: float = blended["blend"]
+	if not check(blend > 0.0 and blend < 1.0, "interpolating 144 fps draws between steps (%f)" % blend):
+		return false
+	var particles: PackedByteArray = blended["gpu"]
+	var previous: PackedByteArray = blended["previous"]
+	var drawn: PackedByteArray = blended["drawn"]
+	if not check(blended["previous_valid"] and previous.size() == particles.size() and drawn.size() == particles.size(),
+			"interpolating 144 fps has the previous step and the drawn particles"):
+		return false
+	var mixed_slots := 0
+	for slot in particles.size() / 80:
+		var base := slot * 80
+		var same: bool = particles.decode_u32(base + 68) != 0 and previous.decode_u32(base + 68) != 0 and \
+			particles.decode_u32(base + 64) == previous.decode_u32(base + 64) and \
+			previous.decode_float(base + 12) <= particles.decode_float(base + 12)
+		if same:
+			mixed_slots += 1
+		for word in 20:
+			var at := base + word * 4
+			var mixes := same and (word < 4 or (word >= 8 and word < 15))
+			if mixes:
+				var p := previous.decode_float(at)
+				var want := p + (particles.decode_float(at) - p) * blend
+				if not check(absf(drawn.decode_float(at) - want) <= 1e-5 * maxf(1.0, absf(want)),
+						"slot %d word %d is drawn mixed (%f, want %f)" % [slot, word, drawn.decode_float(at), want]):
+					return false
+			elif not check(drawn.decode_u32(at) == particles.decode_u32(at), "slot %d word %d is drawn as the last step" % [slot, word]):
+				return false
+	print("OBS: interpolating 144 fps: blend %f, %d slots mixed" % [blend, mixed_slots])
+	return check(mixed_slots > 10, "interpolating 144 fps mixes the live particles (%d)" % mixed_slots)
 
 
 func check(condition: bool, label: String) -> bool:

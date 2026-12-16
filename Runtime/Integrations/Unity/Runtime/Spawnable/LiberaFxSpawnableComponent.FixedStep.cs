@@ -10,6 +10,30 @@ namespace LiberaFx.Unity
         // of every scope (the root's and each template's, whether an instance runs yet or not) is watched before the
         // first step, so Core records it from the first step of every instance.
         private LiberaFxPreparedScope rootDefinition;
+        private bool? renderInterpolation;
+
+        /// <summary>#250: a fixed-step effect draws between its last two steps (one step behind, no stutter); false draws
+        /// the last step. The simulation is the same either way. Null (the default) keeps the runtime's default.</summary>
+        public bool? RenderInterpolation
+        {
+            get => renderInterpolation;
+            set
+            {
+                UnityInstanceSession.RequireMainThread();
+                if (host != null && value is bool on && host.SetRenderInterpolation(on) != NativeResult.Ok)
+                    throw new InvalidOperationException("The render interpolation could not be changed.");
+                renderInterpolation = value;
+            }
+        }
+
+        /// <summary>#250: the fraction between the last two steps this frame draws: 0 to &lt; 1 while it interpolates,
+        /// else 1.</summary>
+        public double RenderBlend => host != null && host.GetRenderBlend(out var blend) == NativeResult.Ok ? blend : 1;
+
+        private void ApplyRenderInterpolation(NativeSpawnableHost current)
+        {
+            if (renderInterpolation is bool on) NativeInstance.Check(current.SetRenderInterpolation(on));
+        }
 
         private void WatchFixedStepInputs(NativeSpawnableHost current)
         {

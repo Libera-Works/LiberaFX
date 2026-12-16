@@ -303,6 +303,7 @@ namespace LiberaFx.Unity
                 StepFixed(host, oldLocalTime, stepSeconds);
                 fixedSteps = 0;
                 previousLocalTime = localTime;
+                BlendFixed(host, stepSeconds);
                 return;
             }
             var delta = localTime - oldLocalTime;
@@ -328,6 +329,18 @@ namespace LiberaFx.Unity
                 }
             }
             previousLocalTime = localTime;
+            BlendFixed(host, stepSeconds);
+        }
+
+        // #250: a fixed-step effect's GPU particles are drawn between their last two steps by the host's blend (a copy
+        // of the last step while it does not interpolate), every frame, stepped or not.
+        private void BlendFixed(NativeInstance.NativeSpawnableHostBase host, double stepSeconds)
+        {
+            if (stepSeconds <= 0 || gpuPrograms.Count == 0) return;
+            var result = host.GetRenderBlend(out var blend);
+            if (result != NativeResult.Ok) throw new InvalidOperationException("Could not read the render blend: " + result);
+            foreach (var gpu in gpuPrograms)
+                if (gpu && gpu.IsRunning) gpu.BlendRender(blend);
         }
 
         private void Apply(NativeInstance.NativeSpawnableHostBase host, double effectTime)
@@ -525,6 +538,8 @@ namespace LiberaFx.Unity
         private void StepFixed(NativeInstance.NativeSpawnableHostBase host, double oldLocalTime, double stepSeconds)
         {
             var origin = rootScope ? 0 : startTime;
+            // #250: the particles before the last step are the previous step the draws mix from.
+            if (host.GetRenderInterpolation(out var interpolate) != NativeResult.Ok) interpolate = false;
             for (var step = 0; step < fixedSteps; ++step)
             {
                 var result = host.GetFixedStepTime((uint)step, out var end);
@@ -559,6 +574,7 @@ namespace LiberaFx.Unity
                     }
                     if (gpuEmissionOpen && prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
                         ReadBurst(host, gpu, prep, step);
+                    if (interpolate && step + 1 == fixedSteps) gpu.CaptureRenderPrevious();
                     gpu.StepSpawnable((float)stepSeconds, Vector3.zero, extraBurst: ConsumeBurst(gpu),
                         emissionDelta: (float)gpuEmissionSeconds);
                 }

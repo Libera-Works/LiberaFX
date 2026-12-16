@@ -404,6 +404,15 @@ namespace LiberaFx.Unity
                 // time and the inputs Core recorded after it (watch each node once, then read step 0 .. steps - 1).
                 public NativeResult GetFixedStepInfo(out FixedStepInfo info) => Native.libera_spawnable_host_fixed_step_info(Alive, out info);
                 public NativeResult GetFixedStepTime(uint step, out double time) => Native.libera_spawnable_host_fixed_step_time(Alive, step, out time);
+                // #250: fixed-step render interpolation (draws between the last two steps) and this frame's blend.
+                public NativeResult SetRenderInterpolation(bool on) => Native.libera_spawnable_host_set_render_interpolation(Alive, on ? 1 : 0);
+                public NativeResult GetRenderInterpolation(out bool on)
+                {
+                    var result = Native.libera_spawnable_host_render_interpolation(Alive, out var value);
+                    on = value != 0;
+                    return result;
+                }
+                public NativeResult GetRenderBlend(out double blend) => Native.libera_spawnable_host_render_blend(Alive, out blend);
                 internal NativeResult WatchFixedStepValue(byte[] id)
                 {
                     if (id == null || id.Length != 16) return NativeResult.InvalidArgument;

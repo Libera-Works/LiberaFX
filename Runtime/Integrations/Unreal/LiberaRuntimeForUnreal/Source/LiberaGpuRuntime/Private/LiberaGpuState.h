@@ -191,6 +191,15 @@ struct FLiberaGpuParticleResources
     FLiberaGpuParticleResources(const FLiberaGpuParticleResources&) = delete;
     auto operator=(const FLiberaGpuParticleResources&) -> FLiberaGpuParticleResources& = delete;
     TRefCountPtr<FRDGPooledBuffer> Particles;
+    // #250 fixed-step render interpolation (render thread, LiberaGpuParticleBlend.cpp): the particles copied just before
+    // the last step of an advance, and the mix of that copy and Particles the draw-side passes read while bBlended.
+    TRefCountPtr<FRDGPooledBuffer> PreviousParticles, BlendedParticles;
+    bool bBlended = false;
+    // The particle buffer drawn: the blended one of a fixed-step effect that interpolates, else Particles.
+    auto DrawnParticles() const -> const TRefCountPtr<FRDGPooledBuffer>&
+    {
+        return bBlended && BlendedParticles ? BlendedParticles : Particles;
+    }
     TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
     TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
@@ -432,6 +441,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     void DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
+    // #250 (LiberaGpuParticleBlend.cpp): copy the particles as the previous step (just before the last step of an
+    // advance), and mix them with the last step by alpha for drawing (alpha < 0: draw the particles as they are).
+    void CaptureRenderPrevious(FRHICommandListImmediate& commandList);
+    void BlendRender(FRHICommandListImmediate& commandList, float alpha);
 
     // Private command-recording boundary, not a selectable playback mode.
     // Records a ParticleState receipt, NOT active-owner replacement, draw or CPU commit.

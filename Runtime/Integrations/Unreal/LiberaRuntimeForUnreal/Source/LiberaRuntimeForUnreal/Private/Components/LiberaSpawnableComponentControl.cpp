@@ -487,6 +487,24 @@ auto ULiberaSpawnableComponent::WatchFixedStepValue(FGuid nodeId) -> ELiberaRunt
     return ToLiberaResult(NativeHost->watchFixedStepValue(nodeBytes));
 }
 
+float ULiberaSpawnableComponent::ReadRenderBlend() const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread());
+    if (!NativeHost || DebugJobPending()) return -1;
+    const auto blend = NativeHost->renderBlend();
+    return blend < 1 ? static_cast<float>(blend) : -1.0f;
+}
+
+auto ULiberaSpawnableComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeResult
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    return ToLiberaResult(NativeHost->setRenderInterpolation(bOn));
+}
+
 auto ULiberaSpawnableComponent::ReadFixedStepTime(int32 step, double& time) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done

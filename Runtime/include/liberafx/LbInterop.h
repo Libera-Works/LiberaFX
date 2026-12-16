@@ -1230,6 +1230,19 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_
     LiberaSpawnableHostHandle host, LiberaFixedStepInfo* info);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_time(
     LiberaSpawnableHostHandle host, uint32_t step, double* time);
+/* #250: render interpolation of a fixed-step effect (on = nonzero; a new host starts on). On, the CPU particle
+   readers (cpu_particle_at, _timing, _read, _read_render, _read_material) return each particle mixed between the
+   step before the last and the last step by LiberaFixedStepInfo.alpha (one step behind the engine's time, smooth
+   at any frame rate); a GPU renderer mixes its own copy the same way. Off, they return the last step. The
+   simulation is the same either way. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_render_interpolation(
+    LiberaSpawnableHostHandle host, int32_t on);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_interpolation(
+    LiberaSpawnableHostHandle host, int32_t* on);
+/* #250: the alpha the CPU readers mix by now (0 to < 1 while a fixed-step effect interpolates, else exactly 1). A GPU
+   renderer copies its particles just before the last step of an advance and draws them mixed by it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(
+    LiberaSpawnableHostHandle host, double* blend);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_watch_fixed_step_value(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(

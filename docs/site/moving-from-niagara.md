@@ -113,7 +113,7 @@ Three habits change when you come to LIBERA FX:
 | User Parameters | ✓ Same idea | [Game I/O](game-io.md) inputs, **Spawn Input** of a Spawnable Group, and the **Owner Matrix** fed by the engine. |
 | Export particle data / Data Channels | ↔ Different way | [Game I/O](game-io.md) outputs and events; programmers can read CPU particles through the SDK. |
 | Effect Types and Scalability | ✓ Same idea | **Scalability** node and platform profiles ([Quality and platform limits](scalability.md)). |
-| Fixed tick delta | ✓ Same idea | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers CPU and GPU particles and fluids; drawing shows the last step (no interpolation). |
+| Fixed tick delta | ✓ Same idea | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers CPU and GPU particles and fluids; particles are drawn interpolated between the last two steps (one step behind; the game can turn it off), fluids at the last step. |
 
 ## Not there yet
 
@@ -121,7 +121,6 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 
 * CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No per-particle scene objects; call game code with Game I/O script actions.
-* Fixed Step does not interpolate drawing between steps yet (#147).
 * Not in the Effect Graph alone; [Fluid](fluid.md) and World Fields cover grid simulations (see Beyond).
 * No light renderer yet (#150).
 * Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).

@@ -128,6 +128,12 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.particles);
             emitter.particles = RID{};
         }
+        for (auto* blend : {&emitter.previousParticles, &emitter.drawnParticles}) // #250
+        {
+            if (blend->is_valid()) device->free_rid(*blend);
+            *blend = RID{};
+        }
+        emitter.previousValid = false;
         if (emitter.fieldMappingStorage.is_valid())
         {
             device->free_rid(emitter.fieldMappingStorage);
@@ -315,6 +321,7 @@ PackageGpuRenderer::Impl::~Impl()
         fieldGatherPipeline.release(*device);
         pointSetPipelines.release(*device);
         eventSpawnPipeline.release(*device); // #212
+        blendPipeline.release(*device); // #250
         release(renderPipeline);
         release(renderShader);
         release(modelPipeline);

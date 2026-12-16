@@ -97,6 +97,33 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_info(LiberaSpa
         return LIBERA_OK;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_render_interpolation(LiberaSpawnableHostHandle host,
+    int32_t on) {
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        return toLiberaResult(native->setRenderInterpolation(on != 0));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_interpolation(LiberaSpawnableHostHandle host,
+    int32_t* on) {
+    if (!on) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *on = native->renderInterpolation() ? 1 : 0;
+        return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(LiberaSpawnableHostHandle host, double* blend) {
+    if (!blend) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *blend = native->renderBlend();
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_time(LiberaSpawnableHostHandle host, uint32_t step,
     double* time) {
     if (!time) return LIBERA_INVALID_ARGUMENT;

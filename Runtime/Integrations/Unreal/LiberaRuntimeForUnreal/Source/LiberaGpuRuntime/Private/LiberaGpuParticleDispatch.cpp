@@ -141,6 +141,9 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
             resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
             resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
+            // #250: new particles have no previous step (seeds restart with them).
+            resourceOwner->PreviousParticles = nullptr;
+            resourceOwner->bBlended = false;
         }
         else
         {

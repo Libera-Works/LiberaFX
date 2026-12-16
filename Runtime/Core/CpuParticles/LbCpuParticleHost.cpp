@@ -109,13 +109,13 @@ auto SpawnableHost::cpuParticleAt(const SpawnableScope& scope,
     if (scope.kind == SpawnableScopeKind::Effect)
     {
         return impl_->cpuParticles
-                   ? impl_->cpuParticles->at(id, index, out)
+                   ? impl_->cpuParticles->at(id, index, out, impl_->renderBlend())
                    : Result::InvalidHandle;
     }
     auto state = impl_->findTemplate(scope.containerId);
     auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
     return instance && instance->cpuParticles
-               ? instance->cpuParticles->at(id, index, out)
+               ? instance->cpuParticles->at(id, index, out, impl_->renderBlend())
                : Result::InvalidHandle;
 }
 auto SpawnableHost::cpuParticleTiming(const SpawnableScope& scope, const std::uint8_t id[16],
@@ -128,10 +128,10 @@ auto SpawnableHost::cpuParticleTiming(const SpawnableScope& scope, const std::ui
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure != Result::Ok) return impl_->failure;
     if (scope.kind == SpawnableScopeKind::Effect)
-        return impl_->cpuParticles ? impl_->cpuParticles->timing(id,index,out) : Result::InvalidHandle;
+        return impl_->cpuParticles ? impl_->cpuParticles->timing(id,index,out,impl_->renderBlend()) : Result::InvalidHandle;
     const auto state = impl_->findTemplate(scope.containerId);
     const auto instance = state ? impl_->findInstance(*state,scope.instanceId) : nullptr;
-    return instance && instance->cpuParticles ? instance->cpuParticles->timing(id,index,out) : Result::InvalidHandle;
+    return instance && instance->cpuParticles ? instance->cpuParticles->timing(id,index,out,impl_->renderBlend()) : Result::InvalidHandle;
 }
 
 auto SpawnableHost::cpuParticleRead(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
@@ -144,10 +144,10 @@ auto SpawnableHost::cpuParticleRead(const SpawnableScope& scope, const std::uint
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure!=Result::Ok) return impl_->failure;
     if (scope.kind==SpawnableScopeKind::Effect)
-        return impl_->cpuParticles ? impl_->cpuParticles->read(id,first,snapshots,timings,capacity,written) : Result::InvalidHandle;
+        return impl_->cpuParticles ? impl_->cpuParticles->read(id,first,snapshots,timings,capacity,written,impl_->renderBlend()) : Result::InvalidHandle;
     const auto state=impl_->findTemplate(scope.containerId);
     const auto instance=state ? impl_->findInstance(*state,scope.instanceId) : nullptr;
-    return instance && instance->cpuParticles ? instance->cpuParticles->read(id,first,snapshots,timings,capacity,written) : Result::InvalidHandle;
+    return instance && instance->cpuParticles ? instance->cpuParticles->read(id,first,snapshots,timings,capacity,written,impl_->renderBlend()) : Result::InvalidHandle;
 }
 
 auto SpawnableHost::cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
@@ -749,11 +749,11 @@ auto SpawnableHost::cpuParticleReadMaterial(const SpawnableScope& scope, const s
     }
     if (scope.kind == SpawnableScopeKind::Effect)
     {
-        return impl_->cpuParticles ? impl_->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots) : Result::InvalidHandle;
+        return impl_->cpuParticles ? impl_->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots, impl_->renderBlend()) : Result::InvalidHandle;
     }
     const auto state = impl_->findTemplate(scope.containerId);
     const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
-    return instance && instance->cpuParticles ? instance->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots) : Result::InvalidHandle;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots, impl_->renderBlend()) : Result::InvalidHandle;
 }
 
 auto SpawnableHost::cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
@@ -784,10 +784,10 @@ auto SpawnableHost::cpuParticleReadRender(const SpawnableScope& scope, const std
     if (outputStatus != Result::Ok) return outputStatus;
     if (impl_->failure != Result::Ok) return impl_->failure;
     if (scope.kind == SpawnableScopeKind::Effect)
-        return impl_->cpuParticles ? impl_->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride) : Result::InvalidHandle;
+        return impl_->cpuParticles ? impl_->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride, impl_->renderBlend()) : Result::InvalidHandle;
     const auto state = impl_->findTemplate(scope.containerId);
     const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
-    return instance && instance->cpuParticles ? instance->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride) : Result::InvalidHandle;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readRender(id, first, particles, capacity, written, custom, customStride, impl_->renderBlend()) : Result::InvalidHandle;
 }
 
 auto SpawnableHost::popCpuParticleEvent(CpuParticleEvent& out) noexcept -> bool

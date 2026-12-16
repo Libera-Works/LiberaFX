@@ -961,7 +961,8 @@ auto CpuParticleWorld::count(const std::uint8_t systemId[16], std::size_t& out) 
     }
     return Result::InvalidHandle;
 }
-auto CpuParticleWorld::at(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out) const noexcept -> Result
+auto CpuParticleWorld::at(const std::uint8_t systemId[16], std::size_t index, CpuParticleSnapshot& out,
+    double blend) const noexcept -> Result
 {
     if (!systemId)
     {
@@ -977,12 +978,16 @@ auto CpuParticleWorld::at(const std::uint8_t systemId[16], std::size_t index, Cp
         {
             return Result::InvalidArgument;
         }
-        out = system->particleData.snapshot(system->activeIndices[index]);
+        const auto slot = system->activeIndices[index];
+        out = system->particleData.snapshot(slot);
+        if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
+            cpu_particle_detail::blendSnapshot(*previous, slot, blend, out);
         return Result::Ok;
     }
     return Result::InvalidHandle;
 }
-auto CpuParticleWorld::timing(const std::uint8_t systemId[16], std::size_t index, CpuParticleTiming& out) const noexcept -> Result
+auto CpuParticleWorld::timing(const std::uint8_t systemId[16], std::size_t index, CpuParticleTiming& out,
+    double blend) const noexcept -> Result
 {
     if (!systemId) return Result::InvalidArgument;
     for (const auto& system : impl_->systems) {
@@ -990,13 +995,16 @@ auto CpuParticleWorld::timing(const std::uint8_t systemId[16], std::size_t index
         if (index >= system->live) return Result::InvalidArgument;
         const auto slot = system->activeIndices[index];
         out = {system->particleData.age[slot], system->particleData.life[slot]};
+        if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
+            cpu_particle_detail::blendTiming(*previous, slot, blend, out);
         return Result::Ok;
     }
     return Result::InvalidHandle;
 }
 
 auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
-    CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept -> Result
+    CpuParticleSnapshot* snapshots, CpuParticleTiming* timings, std::size_t capacity, std::size_t& written,
+    double blend) const noexcept -> Result
 {
     written = 0;
     if (!systemId || !snapshots || capacity == 0) return Result::InvalidArgument;
@@ -1008,6 +1016,10 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
             const auto slot=system->activeIndices[first+index];
             snapshots[index]=system->particleData.snapshot(slot);
             if (timings) timings[index]={system->particleData.age[slot],system->particleData.life[slot]};
+            if (const auto* previous=cpu_particle_detail::renderPreviousFor(*system,slot,blend)) {
+                cpu_particle_detail::blendSnapshot(*previous,slot,blend,snapshots[index]);
+                if (timings) cpu_particle_detail::blendTiming(*previous,slot,blend,timings[index]);
+            }
         }
         written=count;
         return Result::Ok;
@@ -1017,7 +1029,7 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
 
 auto CpuParticleWorld::readRender(const std::uint8_t systemId[16], std::size_t first,
     RenderParticle* particles, std::size_t capacity, std::size_t& written,
-    double* custom, std::size_t customStride) const noexcept -> Result
+    double* custom, std::size_t customStride, double blend) const noexcept -> Result
 {
     written = 0;
     if (!systemId || !particles || capacity == 0 || (customStride && !custom)) return Result::InvalidArgument;
@@ -1046,6 +1058,8 @@ auto CpuParticleWorld::readRender(const std::uint8_t systemId[16], std::size_t f
                     data.custom[system->orientationChannel + lane][slot] : lane == 3 ? 1.0 : 0.0;
             for (auto lane = std::size_t{}; lane < customStride; ++lane)
                 custom[index * customStride + lane] = lane < data.custom.size() ? data.custom[lane][slot] : 0.0;
+            if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
+                cpu_particle_detail::blendRender(*system, *previous, slot, blend, particle);
         }
         written = count;
         return Result::Ok;
@@ -1119,7 +1133,8 @@ auto CpuParticleWorld::topologySnapshot(const std::uint8_t systemId[16],
 }
 
 auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t first,
-    LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots) const noexcept -> Result
+    LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots,
+    double blend) const noexcept -> Result
 {
     written = 0;
     if (!systemId || !values || capacity == 0)
@@ -1155,6 +1170,8 @@ auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t
                 const auto source = customSlots ? customSlots[c] : c;
                 if (source < data.custom.size()) out.custom[c] = static_cast<float>(data.custom[source][slot]);
             }
+            if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
+                cpu_particle_detail::blendMaterial(*system, *previous, slot, blend, out);
             for (const auto& block : {std::pair{out.standard, 4u}, std::pair{out.color, 4u}, std::pair{out.custom, 16u}})
             {
                 for (auto c = 0u; c < block.second; ++c)
@@ -1437,6 +1454,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
+        system.renderPrevious.reset(); // #250: ids restart, so a previous step could name a new particle
         system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;
         // Spawn IDs restart at 1, so the Break lineage must restart too.
         if (system.pathIndex) system.pathIndex->resetLineage();

@@ -85,7 +85,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
         resourceOwner.modelParameters = device.uniform_buffer_create(kLbSpriteParameterBytes);
         if (!buffer.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
         auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, resourceOwner.particles));
+        bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250
         bindings.append(storageUniform(1, resourceOwner.renderOutputs));
         bindings.append(storageUniform(2, resourceOwner.spriteTimeline));
         bindings.append(storageUniform(3, buffer));

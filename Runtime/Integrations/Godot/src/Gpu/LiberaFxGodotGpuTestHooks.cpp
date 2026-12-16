@@ -203,8 +203,11 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     const auto& resourceOwner = emitter.particleResources();
     auto bytes = PackedByteArray{};
     auto spawnState = PackedByteArray{}; // #212
+    auto previous = PackedByteArray{}, drawn = PackedByteArray{}; // #250
     const auto result = impl_->runOnRenderThread([&]() {
         bytes = impl_->device->buffer_get_data(resourceOwner.particles);
+        if (resourceOwner.previousParticles.is_valid()) previous = impl_->device->buffer_get_data(resourceOwner.previousParticles);
+        if (resourceOwner.drawnParticles.is_valid()) drawn = impl_->device->buffer_get_data(resourceOwner.drawnParticles);
         if (resourceOwner.spawnState.is_valid()) spawnState = impl_->device->buffer_get_data(resourceOwner.spawnState);
         return bytes.size() == emitter.capacity * kLbParticleStride ? Result::Ok : Result::NotReady;
     }, error);
@@ -221,6 +224,10 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     fields["capacity"] = static_cast<std::int64_t>(emitter.capacity);
     fields["state"] = values;
     fields["spawn_state"] = spawnState; // #212: SpawnState words (LbGpuEventSpawn.h), zero without an event spawn
+    // #250: the particles before the last step and the particles drawn (empty without a fixed step).
+    fields["previous"] = previous;
+    fields["previous_valid"] = resourceOwner.previousValid;
+    fields["drawn"] = drawn;
     fields["ownership_contract"] = verifyEmitterOwnership();
     // Test-hook-only GPU work: record the real adapter's inactive branch, then
     // observe it by readback. This is not a production completion receipt.

@@ -110,7 +110,10 @@ internal static class FixedStepTests
             var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             var time = Export<Time>("libera_spawnable_host_time_snapshot");
+            var interpolate = Export<SetInterpolation>("libera_spawnable_host_set_render_interpolation");
             Check(create(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
+            // #250: read the simulation itself, not the drawn mix between the last two steps.
+            Check(interpolate(host, 0), "render interpolation off");
             var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             var positions = new Dictionary<ulong, float[]>();
             try
@@ -140,5 +143,6 @@ internal static class FixedStepTests
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Time(ulong host, out TimeSnapshot snapshot);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetInterpolation(ulong host, int on);
     }
 }

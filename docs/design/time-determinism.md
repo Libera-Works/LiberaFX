@@ -52,9 +52,43 @@ Built 2026-12-14.
 - **Can't keep up.** More than max steps in one advance: run max steps, drop the rest of the time
   (`fixedStepInfo().droppedSeconds`). The effect falls behind instead of making the frame heavier. A step that ends
   QueueRejected has moved its clock; the queued work finishes at the same simulation time on the next advance.
-- **Drawing.** Not interpolated in this stage: renderers draw the last step. `fixedStepInfo().alpha` (time not yet
-  stepped / step) is exposed for a later interpolating stage. Interpolating needs the previous step's position,
-  rotation, colour and size per particle id; velocity is not a safe stand-in because graphs set positions freely.
+- **Drawing (#250, 2026-12-17).** Interpolated between the last two steps by `fixedStepInfo().alpha` (time not yet
+  stepped / step): drawn = previous + (last - previous) * alpha. A constant delay of exactly one step (33.3 ms at
+  30 Hz, 16.7 ms at 60 Hz, 8.3 ms at 120 Hz) instead of 0 to one step with stutter. Render-side only: the simulation
+  is bit-identical with it on or off. Switch per host: `SpawnableHost::setRenderInterpolation` (C:
+  `libera_spawnable_host_set_render_interpolation` / `..._render_interpolation`), default
+  `kLbRenderInterpolationDefault` (`LbSpawnableHost.h`, the one constant; a pooled host returns to it on reuse);
+  `renderBlend()` (C: `..._render_blend`) is alpha while it interpolates and the clock has started, else 1.
+  - *CPU particles.* The step loop copies each system's live slots (`RenderPrevious`: id, position, colour,
+    orientation, size, rotation, age) just before the last step of an advance (`captureRenderPrevious`,
+    `LbCpuParticleRenderBlend.cpp`). The render readers (`at`, `read`, `readRender`, `readMaterial`, `timing`) take
+    the blend: a slot whose copy has the same particle id mixes (orientation: normalised lerp on the shorter arc),
+    any other slot (born in the last step, pool reuse) reads its last step. The copy is dropped when interpolation
+    turns off and on pool reset.
+  - *CPU ribbons and topologies.* A Ribbon renderer on CPU particles builds its topology (every rule: Chain, Trail,
+    Spatial, Custom, ...) from `cpuParticleRead` (`ribbon_adapter::Geometry::updateParticles`), so its strip points
+    are the interpolated particle positions. Ribbons on a Field or a Point Set draw that data as the last step left it
+    (they are simulation data). GPU topologies draw the last step (#277).
+  - *GPU particles.* A fixed-step effect's emitters get two more particle buffers: *previous* (copied just before the
+    last step's dispatch) and *drawn*, which every draw-side kernel and material reads (Render Graph, sprite and
+    model instances, metaball, sort, decal rows). After the steps the shader SDK kernel `gpu-particle-blend` writes
+    drawn: a slot alive both times with the same seed and not younger mixes position, age, colour, size and rotation
+    (velocity, lifetime, Custom0 and the seed / alive words are the last step's); otherwise, or with a blend of 1, it
+    is the last step (Godot copies). Simulation-side readers (the simulation, constraints, topologies, Field
+    gather/reduce, Point Sets) read the particles. Unreal: `LiberaGpuParticleBlend.cpp`
+    (`FLiberaGpuParticleResources::DrawnParticles`), driven by `IssueGpuFrame`; Godot: `LiberaFxGodotGpuBlend.cpp`
+    (`EmitterResources::drawParticles`), in `PackageGpuRenderer::advance`; Unity: `LiberaGpuParticleRuntime.Blend.cs`
+    (`DrawParticles`), driven by `LiberaFxRenderScope.BlendFixed`. Effects without a fixed step allocate nothing.
+  - *Engine switch.* Unreal `ULiberaSpawnableComponent::SetRenderInterpolation` / `ReadRenderBlend` (C++), Unity
+    `LiberaFxSpawnableComponent.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
+    `LiberaEffectPlayer.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
+  - *Attached effects.* A local-space effect whose owner moves is drawn at the owner pose of its last step, so with
+    interpolation it trails the owner by up to a step on frames that run no step. Applying the current owner matrix
+    at draw time would remove that; not built (open decision).
+  - *Tests.* `liberafx_fixed_step_tests` (CPU readers mix at 144 fps, turning it off gives the never-interpolated
+    particles, capture is before the last step, `render_blend` equals alpha); the engine fixed-step checks run their
+    30/60/144 fps comparison with interpolation off and add a 144 fps run with it on that must simulate the same
+    particles bit for bit and draw each GPU slot as the mix of its previous and last step.
 - **Events, Signals, spawns.** They happen inside steps, at step times, exactly as in a step-per-frame effect with
   that delta. Signals sent by the engine between steps are handled at the next step (as between frames today).
 - **Parent / child.** The root's setting covers the whole host (root, Spawnable Groups, nested instances). A child
@@ -87,7 +121,7 @@ Built 2026-12-14.
 - **Editor preview at another frame rate.** Timeline **Game FPS** (`EditorPlayback.PreviewFrameRate`, 0 = the
   editor's own ticks, else 1-240): the editor plays real time in whole frames of 1/rate, one preview state per
   frame (at most 8 per editor tick; the rest of a hitch is dropped). The engines already follow the state's
-  `ForwardSeconds`, so no preview-protocol field is needed (`--signal-timeline`, PlaybackLoopTests).
+  `ForwardSeconds`, so no preview-protocol field is needed (`--signal-timeline`, PlaybackLoopTests). Godot's package preview (`liberafx_package_preview.gd`) queues each state's time and ends an advance at each one (#250), so two states that arrive in one engine frame (Game FPS above the editor's rate) are two advances, not one merged advance (`package_preview_smoke`).
 - **Not yet.** Render interpolation (`fixedStepInfo().alpha`; follow-up issue).
 
 ## Start step (#224)

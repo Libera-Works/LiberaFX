@@ -215,7 +215,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                 target->TriTable = graph.ConvertToExternalBuffer(triTable);
             }
 
-            const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
+            const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
             const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
             auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
             render.LodFade = state->LodFadeOfVariant(flowId, fadeVariant); // #249 this surface's group of views

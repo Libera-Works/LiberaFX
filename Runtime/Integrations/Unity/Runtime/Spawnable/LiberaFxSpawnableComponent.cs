@@ -671,6 +671,7 @@ namespace LiberaFx.Unity
                     LiberaFxRuntimeProfile.SignalValuesPerFrame, profileTier, 256UL), 1UL, 65536UL)));
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 NativeInstance.Check(candidate.SetSeed(seed)); // #213: before the first advance
+                ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
                 // #162: the shared world converts Fields with its effects' basis from the start, not after the first tick.
                 if (useSharedSimulation && Application.isPlaying) LiberaFxSharedSimulation.Adopt(coordinateBasis);

@@ -1,0 +1,33 @@
+{
+  // #250 fixed-step render interpolation (docs/design/time-determinism.md, "Fixed step"): the particles drawn between the
+  // step before the last (Previous, a copy taken just before the last step) and the last step (Particles), by the
+  // clock's alpha. Drawn feeds the draw-side kernels (Render Graph, sprite / model instances, sort, metaball) in place
+  // of Particles; the simulation never reads it.
+  "schemaVersion": 1,
+  "id": "gpu-particle-blend",
+  "version": 1,
+  "prefix": "LiberaGpuParticleBlend",
+  "source": "GpuParticleBlend.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaBlendParticle" },
+    { "name": "Previous", "kind": "buffer", "type": "LiberaBlendParticle" },
+    { "name": "Drawn", "kind": "rwBuffer", "type": "LiberaBlendParticle" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    // fixedStepInfo().alpha, 0 to < 1.
+    { "name": "Alpha", "type": "float" }
+  ],
+  "kernels": [
+    { "name": "Blend", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuParticleBlend.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuParticleBlend.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticleBlend.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticleBlend" }
+      }
+    }
+  }
+}

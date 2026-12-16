@@ -608,6 +608,17 @@ struct PointSetLibrary final {
     std::array<std::array<std::uint8_t, 16>, 4> placementRows{};
     std::array<double, 16> placement{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 };
+// #250 (docs/design/time-determinism.md, "Fixed step"): what each live slot drew at the step before the last one of
+// a fixed-step effect, copied just before that last step. Render readers mix it with the current step by the clock's
+// alpha; the simulation never reads it. id 0 = nothing to mix with (the slot was empty).
+struct RenderPrevious final {
+    std::vector<std::uint64_t> id;
+    std::array<std::vector<float>, 3> position;
+    std::array<std::vector<float>, 4> color, orientation;
+    std::array<std::vector<float>, 2> size;
+    std::vector<float> rotation;
+    std::vector<double> age;
+};
 struct System final {
     ~System()
     {
@@ -709,6 +720,8 @@ struct System final {
     std::unique_ptr<Instance> sharedUpdate;
     SignalHandle sharedUpdateEntry{};
     ParticleStorage particleData;
+    // #250: made by the first capture of a fixed-step effect that interpolates (LbCpuParticleRenderBlend.cpp).
+    std::unique_ptr<RenderPrevious> renderPrevious;
     // Per-slot VMs (null chunks list when both stages run on the batch plan's shared VMs).
     std::vector<std::unique_ptr<SlotChunk>> slotChunks;
     bool slotVms = false;
@@ -821,6 +834,15 @@ struct System final {
 // Particle Field (LbCpuParticleGather.cpp): the values this system's captured points give the Particle Fields it feeds.
 void captureGatherValues(const System& system, const std::vector<liberafx::world_field::Definition>& fields,
     liberafx::world_field::Frame& frame);
+// #250 render interpolation (LbCpuParticleRenderBlend.cpp). renderPreviousFor: the slot's previous step when blend < 1
+// and it holds the same particle as now, else null (read the current step). The blend functions mix it in.
+const RenderPrevious* renderPreviousFor(const System& system, std::uint32_t slot, double blend) noexcept;
+void blendSnapshot(const RenderPrevious& previous, std::uint32_t slot, double blend, CpuParticleSnapshot& out) noexcept;
+void blendTiming(const RenderPrevious& previous, std::uint32_t slot, double blend, CpuParticleTiming& out) noexcept;
+void blendRender(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
+    RenderParticle& out) noexcept;
+void blendMaterial(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
+    LiberaParticleMaterialValues& out) noexcept;
 Result parse(const std::uint8_t* bytes, std::size_t count,
     std::vector<std::unique_ptr<System>>& systems,
     std::vector<liberafx::world_field::Definition>* worldFields = nullptr,

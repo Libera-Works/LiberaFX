@@ -764,6 +764,42 @@
       ]
     },
     {
+      "module": "gpu-particle-blend",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuParticleBlend.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuParticleBlend.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Previous",
+          "engineName": "_Previous",
+          "slot": 1
+        },
+        {
+          "name": "Drawn",
+          "engineName": "_Drawn",
+          "slot": 2
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "Alpha",
+          "engineName": "pc.Alpha",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle-sort",
       "moduleVersion": 1,
       "profile": "compute",

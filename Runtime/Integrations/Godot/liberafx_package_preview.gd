@@ -18,6 +18,10 @@ var _has_program := false
 var _package := PackedByteArray()
 var _time := 0.0
 var _target := 0.0
+# #250: the times of the preview states not yet reached, oldest first. Each state ends its own advance, so two states
+# that arrive in one engine frame (Game FPS above the editor's rate) play as two frames, not one merged advance.
+var _frame_targets: Array[float] = []
+const MAX_FRAME_TARGETS := 64
 var _finished := false
 var _seeking := false
 # #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier before the preview set it.
@@ -65,6 +69,7 @@ func close() -> void:
 	_has_program = false
 	_time = 0.0
 	_target = 0.0
+	_frame_targets.clear()
 	_finished = false
 	_seeking = false
 
@@ -296,6 +301,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			_has_program = false
 			_time = 0.0
 			_target = 0.0
+			_frame_targets.clear()
 			_finished = false
 			_seeking = false
 			return {"result": 0, "resync": false, "reset": true}
@@ -349,13 +355,14 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		_player.set_process(false)
 		_package = package
 		_time = 0.0
+		_frame_targets.clear()
 		_finished = false
 		_signal_sequence = -1
 		result = _build_copies(resources)
 		if result != 0:
 			return _fail("Initial package evaluation failed (result %d)." % result, result)
 		_has_program = true
-	_target = time
+	_set_target(time)
 	_sequence = sequence
 	error = ""
 	return {"result": 0, "resync": false, "snapshot": kind == 1, "sequence": sequence}
@@ -406,7 +413,7 @@ func _consume_signals(payload: PackedByteArray) -> Dictionary:
 		return _fail("Godot failed to evaluate an Editor Send signal (result %d)." % advance_result,
 				advance_result)
 	_signal_sequence = expected
-	_target = time
+	_set_target(time)
 	# Control frames stand outside the frame sequence: the next Playback still builds on the last frame.
 	error = ""
 	return {"result": 0, "resync": false, "signals": requests, "sequence": sequence}
@@ -433,11 +440,15 @@ func tick() -> int:
 			return result
 	var start_usec := Time.get_ticks_usec()
 	for step_index in range(STEPS_PER_FRAME):
-		if _finished or _time + 0.000000001 >= _target:
+		# #250: the next preview state not yet reached ends this advance (steps of at most STEP up to it).
+		while not _frame_targets.is_empty() and _frame_targets[0] <= _time + 0.000000001:
+			_frame_targets.pop_front()
+		var goal := _target if _frame_targets.is_empty() else minf(_frame_targets[0], _target)
+		if _finished or _time + 0.000000001 >= goal:
 			break
 		if step_index > 0 and (Time.get_ticks_usec() - start_usec) >= MAX_CATCHUP_MS * 1000.0:
 			break
-		var delta: float = minf(STEP, _target - _time)
+		var delta: float = minf(STEP, goal - _time)
 		var step_result := _advance(delta)
 		if step_result != 0:
 			_seeking = false
@@ -446,6 +457,18 @@ func tick() -> int:
 		_time += delta
 	_seeking = not _finished and (_time + 0.000000001 < _target)
 	return 0
+
+
+# The time the preview plays to. A later time is queued as its own frame (#250); an earlier one (a seek back) drops
+# the queue, and tick() restarts the package.
+func _set_target(time: float) -> void:
+	if time + 0.000000001 < _target:
+		_frame_targets.clear()
+	elif time > _target + 0.000000001:
+		if _frame_targets.size() >= MAX_FRAME_TARGETS:
+			_frame_targets.pop_front()
+		_frame_targets.append(time)
+	_target = time
 
 
 # One preview step: the reserved player and every playing copy advance together in one frame of the tree's shared

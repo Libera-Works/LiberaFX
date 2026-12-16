@@ -204,7 +204,7 @@ auto PackageGpuRenderer::Impl::recordFadeVariants(godot::RenderingDevice& device
             if (!variant.metaballSurface.uniforms.back().is_valid())
             {
                 auto error = godot::String{};
-                if (setupMetaball(device, metaballPipelines, resources.particles, resources.renderOutputs,
+                if (setupMetaball(device, metaballPipelines, resources.drawParticles(), resources.renderOutputs,
                         emitter.metaballMaxGridResolution, variant.metaballSurface, error) != Result::Ok)
                     return false;
             }

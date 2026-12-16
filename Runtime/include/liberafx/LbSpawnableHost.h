@@ -150,6 +150,8 @@ struct SpawnableHostOptions final {
     // #88: chosen when the host is created; read by the engines' Ribbon renderers (topologyBackend()).
     TopologyBackend topologyBackend = TopologyBackend::Parent;
 };
+// #250: whether a new host interpolates the drawing of a fixed-step effect (SpawnableHost::setRenderInterpolation).
+inline constexpr bool kLbRenderInterpolationDefault = true;
 struct EffectTimeSnapshot final {
     double realTime = 0, effectTime = 0, realDelta = 0, effectDelta = 0, timeScale = 1;
 };
@@ -213,6 +215,18 @@ public:
     std::uint32_t instanceSeed() const noexcept;
     EffectTimeSnapshot timeSnapshot() const noexcept;
     FixedStepInfo fixedStepInfo() const noexcept;
+    // #250 (docs/design/time-determinism.md, "Fixed step"): render interpolation of a fixed-step effect. On, the CPU
+    // particle readers (cpuParticleAt, cpuParticleTiming, cpuParticleRead, cpuParticleReadRender,
+    // cpuParticleReadMaterial) return each particle mixed between the step before the last and the last step by
+    // fixedStepInfo().alpha: the drawn frame is exactly one step behind the engine's time and moves smoothly at any
+    // frame rate. Off, they return the last step (as before). The simulation is the same either way. No effect on an
+    // effect without a fixed step. Default kLbRenderInterpolationDefault; owner thread, between advances; turning it on
+    // takes effect from the next advance that steps.
+    Result setRenderInterpolation(bool on) noexcept;
+    bool renderInterpolation() const noexcept;
+    // #250: the alpha the CPU readers mix by now, for a GPU renderer that mixes its own copy the same way: 0 to < 1 while
+    // a fixed-step effect interpolates, else exactly 1 (draw the last step).
+    double renderBlend() const noexcept;
     // #147: an engine that runs GPU programs of a fixed-step effect dispatches them once per step of the last advance
     // (fixedStepInfo().stepsLastAdvance), each with stepSeconds. The inputs it reads for a dispatch (burst triggers,
     // spawn rate, Emitter Matrix rows) must be that step's: watch those nodes once after creating the host, then read

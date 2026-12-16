@@ -113,7 +113,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | User Parameters | ✓ あり | [ゲーム I/O](game-io.md) の入力、Spawnable Group の **Spawn Input**、エンジンが渡す **親の行列**。 |
 | Export particle data / Data Channels | ↔ 別のやり方 | [ゲーム I/O](game-io.md) の出力とイベント。プログラマーは SDK で CPU パーティクルを読める。 |
 | Effect Types and Scalability | ✓ あり | **スケーラビリティ** ノードとプラットフォームのプロファイル（[品質とプラットフォームの上限](scalability.md)）。 |
-| Fixed tick delta | ✓ あり | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、描画は最後のステップを表示する（補間なし）。 |
+| Fixed tick delta | ✓ あり | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、パーティクルは最後の 2 ステップの間を補間して描く（1 ステップ遅れ、ゲーム側で切れる）。流体は最後のステップを描く。 |
 
 ## まだないもの
 
@@ -121,7 +121,6 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 * CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。
-* 固定ステップには、まだステップの間の描画の補間がない（#147）。
 * Effect Graph だけではできない。グリッドのシミュレーションは [Fluid](fluid.md) と World Field（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
 * Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。

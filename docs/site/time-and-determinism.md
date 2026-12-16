@@ -67,9 +67,24 @@ with the MCP tool `libera_fixed_step`.
 * A frame that would need more steps than the maximum runs the maximum and
   **drops** the rest of its time: after a long hitch the effect falls behind
   instead of making the frame slower still.
-* Drawing shows the **last step**; it is not interpolated yet. With a step rate
-  below the display rate, motion moves in steps (a 30 Hz effect on a 144 Hz
-  display). Choose a rate at or above the frame rate you show.
+* Drawing is **interpolated** between the last two steps, so motion stays
+  smooth when the step rate is below the display rate (a 30 Hz effect on a
+  144 Hz display). The price is a constant delay of one step: what you see is
+  one step behind the simulation (33.3 ms at 30 Hz, 16.7 ms at 60 Hz, 8.3 ms at
+  120 Hz). Without interpolation the delay jumps between 0 and one step and
+  motion stutters. Positions, age, colour, size and rotation are mixed; a
+  particle born or reused in the last step is drawn as it is. Ribbons on CPU
+  particles follow the mixed positions; GPU ribbons and ribbons on a Field or a
+  Point Set still draw the last step. Only drawing
+  changes: the simulation is the same either way.
+* A game can turn interpolation off per effect, to draw the last step:
+  Unreal `ULiberaSpawnableComponent::SetRenderInterpolation(false)` (C++),
+  Unity `LiberaFxSpawnableComponent.RenderInterpolation = false`, Godot
+  `LiberaEffectPlayer.set_render_interpolation(false)`, custom engines
+  `libera_spawnable_host_set_render_interpolation(host, 0)`. An effect that
+  follows a moving owner in local space then follows it with no delay on the
+  frames that run a step. Without interpolation, choose a step rate at or above
+  the frame rate you show, or motion moves in steps.
 * Everything runs in fixed steps: CPU particles, CPU topologies and
   constraints, the World Field, the effect graph, Signals, the timeline, Delays,
   spawned instances, and on the GPU the **GPU particles**, their topologies and

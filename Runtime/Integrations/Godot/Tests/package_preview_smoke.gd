@@ -106,6 +106,17 @@ func run() -> void:
 	if not check(preview.consume(frame(2, 5, 4, 0.3))["result"] == 0 and preview.tick() == 0
 			and same_time(copies, player), "The copies follow the editor time"):
 		return
+	# #250: two preview states that arrive in one engine frame (Game FPS 120) play as two frames of 1/120 s each,
+	# not one merged advance of 1/60 s.
+	if not check(preview.consume(frame(2, 6, 5, 0.3 + 1.0 / 120.0))["result"] == 0
+			and preview.consume(frame(2, 7, 6, 0.3 + 2.0 / 120.0))["result"] == 0 and preview.tick() == 0,
+			"Two preview states in one engine frame"):
+		return
+	var played: Dictionary = player.get_effect_time()
+	if not check(is_equal_approx(float(played.get("real_time", 0.0)), 0.3 + 2.0 / 120.0)
+			and is_equal_approx(float(played.get("real_delta", 0.0)), 1.0 / 120.0),
+			"Each preview state is its own advance: %s" % played):
+		return
 	lanes = moved.duplicate()
 	if not check(preview.consume(control_frame(JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()))["result"] == 0
 			and preview.get_copies().is_empty(), "One matrix removes the copies"):

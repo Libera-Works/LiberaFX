@@ -80,7 +80,7 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
         FRDGBuilder graph(commandList);
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.DecalRows");
-            const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
+            const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
             const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
             const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
             if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,

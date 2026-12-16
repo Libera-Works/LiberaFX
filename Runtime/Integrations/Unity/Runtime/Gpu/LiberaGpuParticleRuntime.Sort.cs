@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
             sortCamera[1] = new Vector4(renderRows[0].z, renderRows[1].z, renderRows[2].z, 0);
             var digits = 0;
             if (sortDigitCount > 0 && TryPlan()) digits = sortDigitCount;
-            RecordSort(sortKernel, state.particles, renderOutputs, sortOrder, program.capacity, gpuProgram.renderStride, position,
+            RecordSort(sortKernel, DrawParticles(state), renderOutputs, sortOrder, program.capacity, gpuProgram.renderStride, position,
                 gpuProgram.SortMode, sortSize, sortCamera, digits, sortPlan, sortDigits, sortCounts);
             return sortOrder;
         }

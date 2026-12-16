@@ -27,6 +27,22 @@ int LiberaEffectPlayer::set_time_scale(double ratio)
     return code(Result::Ok);
 }
 
+int LiberaEffectPlayer::set_render_interpolation(bool on)
+{
+    if (!Thread::is_main_thread()) return code(Result::InvalidArgument);
+    if (playback_ && playback_->packageHost) {
+        const auto result = playback_->packageHost->setRenderInterpolation(on);
+        if (result != Result::Ok) return code(result);
+    }
+    renderInterpolation_ = on;
+    return code(Result::Ok);
+}
+
+double LiberaEffectPlayer::get_render_blend() const
+{
+    return Thread::is_main_thread() && playback_ && playback_->packageHost ? playback_->packageHost->renderBlend() : 1.0;
+}
+
 int LiberaEffectPlayer::set_seed(std::int64_t seed)
 {
     if (!Thread::is_main_thread() || seed < 0 || seed > 0xffffffffll) return code(Result::InvalidArgument);
@@ -170,6 +186,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
+    if (result == Result::Ok) result = candidate->packageHost->setRenderInterpolation(renderInterpolation_); // #250
     // #257: a prepared host keeps its pool's options; the profile's signalValuesPerFrame applies to it too.
     if (result == Result::Ok) result = candidate->packageHost->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
     if (result == Result::Ok) result = candidate->packageHost->setSeed(seed_); // #213: before the first advance

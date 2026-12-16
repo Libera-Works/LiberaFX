@@ -1,0 +1,119 @@
+// #250 fixed-step render interpolation of GPU particles (docs/design/time-determinism.md, "Fixed step"). Just before the
+// last step of a frame the particle buffer is copied (PreviousParticles); after the frame's steps
+// LiberaGpuParticleBlend.usf (shader SDK gpu-particle-blend) mixes that copy with the last step by the clock's alpha into
+// BlendedParticles, which every draw-side pass of the frame reads (FLiberaGpuParticleResources::DrawnParticles). The
+// simulation, topologies, Fields and Point Sets keep reading Particles.
+#include "LiberaGpuState.h"
+
+class FLiberaGpuParticleBlendCS : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FLiberaGpuParticleBlendCS);
+    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuParticleBlendCS, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        // Generated from Runtime/Shared/Shaders/GpuParticleBlend (gpu-particle-blend).
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaBlendParticle>, LiberaGpuParticleBlendParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaBlendParticle>, LiberaGpuParticleBlendPrevious)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaBlendParticle>, LiberaGpuParticleBlendDrawn)
+        SHADER_PARAMETER(uint32, LiberaGpuParticleBlendCapacity)
+        SHADER_PARAMETER(float, LiberaGpuParticleBlendAlpha)
+    END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuParticleBlendCS, "/LiberaGpu/Private/LiberaGpuParticleBlend.usf", "Blend", SF_Compute);
+
+void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandList)
+{
+    const auto& resources = ParticleResources;
+    if (bFluid2D || Volume || Capacity <= 0 || !resources->Particles) return;
+    FRDGBuilder graph(commandList);
+    const auto particles = graph.RegisterExternalBuffer(resources->Particles);
+    const auto previous = resources->PreviousParticles ? graph.RegisterExternalBuffer(resources->PreviousParticles)
+        : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, uint32(Capacity)), TEXT("LiberaGpu.PreviousParticles"));
+    AddCopyBufferPass(graph, previous, particles);
+    resources->PreviousParticles = graph.ConvertToExternalBuffer(previous);
+    graph.Execute();
+}
+
+void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float alpha)
+{
+    const auto& resources = ParticleResources;
+    resources->bBlended = false;
+    if (alpha < 0 || !FMath::IsFinite(alpha) || bFluid2D || Volume || Capacity <= 0 || !resources->Particles ||
+        !resources->PreviousParticles)
+        return;
+    FRDGBuilder graph(commandList);
+    const auto drawn = resources->BlendedParticles ? graph.RegisterExternalBuffer(resources->BlendedParticles)
+        : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, uint32(Capacity)), TEXT("LiberaGpu.BlendedParticles"));
+    auto* parameters = graph.AllocParameters<FLiberaGpuParticleBlendCS::FParameters>();
+    parameters->LiberaGpuParticleBlendParticles = graph.CreateSRV(graph.RegisterExternalBuffer(resources->Particles));
+    parameters->LiberaGpuParticleBlendPrevious = graph.CreateSRV(graph.RegisterExternalBuffer(resources->PreviousParticles));
+    parameters->LiberaGpuParticleBlendDrawn = graph.CreateUAV(drawn);
+    parameters->LiberaGpuParticleBlendCapacity = uint32(Capacity);
+    parameters->LiberaGpuParticleBlendAlpha = FMath::Min(alpha, 1.0f);
+    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ParticleBlend", *ProfileName),
+        TShaderMapRef<FLiberaGpuParticleBlendCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
+        FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
+    resources->BlendedParticles = graph.ConvertToExternalBuffer(drawn);
+    graph.Execute();
+    resources->bBlended = true;
+}
+
+void ULiberaGpuEffectRuntime::CaptureRenderPrevious()
+{
+    check(IsInGameThread());
+    if (!bIsPlaying || !State || State->bFluid2D || State->Volume) return;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuCaptureRenderPrevious)([state = State](FRHICommandListImmediate& commandList)
+    {
+        state->CaptureRenderPrevious(commandList);
+    });
+}
+
+void ULiberaGpuEffectRuntime::SetRenderBlend(float alpha)
+{
+    check(IsInGameThread());
+    if (!State || State->bFluid2D || State->Volume) return;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBlend)([state = State, alpha](FRHICommandListImmediate& commandList)
+    {
+        state->BlendRender(commandList, alpha);
+    });
+}
+
+bool ULiberaGpuEffectRuntime::ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
+    bool& blended, FString& report)
+{
+    blended = false;
+    if (!State || count <= 0 || count > State->Capacity)
+    {
+        report = TEXT("No GPU particles to read.");
+        return false;
+    }
+    previous.SetNumZeroed(count * 80);
+    drawn.SetNumZeroed(count * 80);
+    auto copied = false;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuRenderBlendReadback)(
+        [state = State, &previous, &drawn, &blended, &copied](FRHICommandListImmediate& commandList)
+        {
+            const auto& resources = state->ParticleResources;
+            blended = resources->bBlended;
+            if (!resources->PreviousParticles || !resources->DrawnParticles()) return;
+            const auto read = [&](const TRefCountPtr<FRDGPooledBuffer>& buffer, TArray<uint8>& bytes)
+            {
+                FRHIGPUBufferReadback readback(TEXT("LiberaGpu.RenderBlendTest"));
+                FRDGBuilder graph(commandList);
+                AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(buffer), bytes.Num());
+                graph.Execute();
+                if (!WaitForLiberaGpuReadback(commandList, readback)) return false;
+                const auto* data = readback.Lock(bytes.Num());
+                if (data) FMemory::Memcpy(bytes.GetData(), data, bytes.Num());
+                readback.Unlock();
+                return data != nullptr;
+            };
+            copied = read(resources->PreviousParticles, previous) && read(resources->DrawnParticles(), drawn);
+        });
+    FlushRenderingCommands();
+    if (!copied) report = TEXT("The previous or drawn particles could not be read back.");
+    return copied;
+}

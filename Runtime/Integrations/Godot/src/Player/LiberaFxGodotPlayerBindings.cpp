@@ -195,6 +195,9 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("copy_bindings_from", "source"), &LiberaEffectPlayer::copy_bindings_from);
     godot::ClassDB::bind_method(godot::D_METHOD("set_time_scale", "ratio"), &LiberaEffectPlayer::set_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_time_scale"), &LiberaEffectPlayer::get_time_scale);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_render_interpolation", "on"), &LiberaEffectPlayer::set_render_interpolation);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_render_interpolation"), &LiberaEffectPlayer::get_render_interpolation);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_render_blend"), &LiberaEffectPlayer::get_render_blend);
     godot::ClassDB::bind_method(godot::D_METHOD("set_seed", "seed"), &LiberaEffectPlayer::set_seed);
     godot::ClassDB::bind_method(godot::D_METHOD("get_seed"), &LiberaEffectPlayer::get_seed);
     godot::ClassDB::bind_method(godot::D_METHOD("get_instance_seed"), &LiberaEffectPlayer::get_instance_seed);

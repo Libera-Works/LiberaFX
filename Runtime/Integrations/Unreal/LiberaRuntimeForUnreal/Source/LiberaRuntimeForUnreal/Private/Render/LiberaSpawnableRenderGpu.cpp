@@ -548,6 +548,11 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
             if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch)) runtimes.Add(GpuScopes.FindChecked(dispatch.Key));
         ULiberaGpuEffectRuntime::RecordPointSetSnapshots(runtimes);
     }
+    // #250: a fixed-step effect that interpolates draws its GPU particles between the step before the last and the last
+    // step: the particles are copied just before the frame's last step and mixed by the clock's alpha after it.
+    auto fixedSteps = int32{};
+    const auto fixedStep = Owner.ReadFixedStep(fixedSteps) > 0;
+    const auto renderBlend = fixedStep ? Owner.ReadRenderBlend() : -1.0f;
     for (const auto& dispatch : PendingGpuDispatches)
     {
         const auto runtime = GpuScopes.FindChecked(dispatch.Key);
@@ -558,15 +563,18 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
         if (!dispatch.Steps.IsEmpty())
         {
             // #147: one simulation per fixed step, each with its own burst and spawn rate.
-            for (const auto& step : dispatch.Steps)
+            for (auto index = 0; index < dispatch.Steps.Num(); ++index)
             {
+                const auto& step = dispatch.Steps[index];
                 if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(step.Effect))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
                 if (step.Burst > 0) runtime->QueueBurst(step.Burst);
                 if (step.SpawnRate >= 0 && !runtime->SetDynamicSpawnRate(step.SpawnRate))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
+                if (renderBlend >= 0 && index + 1 == dispatch.Steps.Num()) runtime->CaptureRenderPrevious(); // #250
                 if (step.Delta > 0 || step.Burst > 0) runtime->Tick(step.Delta, step.EmissionDelta);
             }
+            runtime->SetRenderBlend(renderBlend);
             continue;
         }
         if (dispatch.Burst > 0)
@@ -577,6 +585,7 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
         {
             runtime->Tick(dispatch.Delta, dispatch.EmissionDelta);
         }
+        if (fixedStep) runtime->SetRenderBlend(renderBlend); // #250: a frame without a step mixes by the new alpha
     }
     bGpuFrameStaged = false;
     bGpuBoundaryOnlyStaged = false;

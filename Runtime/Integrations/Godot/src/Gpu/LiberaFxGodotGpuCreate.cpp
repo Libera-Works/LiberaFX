@@ -98,6 +98,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     }
     for (auto& config : rootEmitters)
     {
+        config.renderBlend = package.fixedStepRate != 0; // #250
         impl->emitters.push_back(impl->makeEmitter(std::move(config)));
     }
     if (package.autoDestroyWhenIdle && !package.dynamicEmissionKeepAlive &&
@@ -119,6 +120,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         if (result != Result::Ok) {
             return result;
         }
+        for (auto& config : definition.emitters) config.renderBlend = package.fixedStepRate != 0; // #250
         if (!definition.emitters.empty() || !definition.fluids.empty() || !definition.volumes.empty()) {
             impl->templates.push_back(std::move(definition));
         }
@@ -328,6 +330,8 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             impl->eventSpawnPipeline.standIns = &impl->standIns;
             result = prepareEventSpawnPipeline(*impl->device, impl->eventSpawnPipeline, impl->emitters, impl->templates, error);
             if (result != Result::Ok) return result;
+            if (package.fixedStepRate != 0) // #250: GPU particles drawn between their last two steps
+                if (result = impl->blendPipeline.create(*impl->device, error); result != Result::Ok) return result;
             if (impl->parameters.resize(kLbPushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
@@ -355,7 +359,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                         emitter.topologyDraws, emitter.topologies, error);
                 }
                 if (result == Result::Ok && emitter.metaball) {
-                    result = setupMetaball(*impl->device, impl->metaballPipelines, emitter.particles, emitter.renderOutputs,
+                    result = setupMetaball(*impl->device, impl->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
                         emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                 }
                 if (result == Result::Ok && emitter.constraints.enabled) {

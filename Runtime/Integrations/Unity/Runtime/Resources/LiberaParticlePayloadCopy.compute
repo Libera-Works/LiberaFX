@@ -1,4 +1,5 @@
-// Used only by the adapter's non-published inactive recording path.
+// Exact word copies: the adapter's non-published inactive recording path, and the previous / drawn particles of a
+// fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs, CopyParticles).
 #pragma kernel CopyParticles
 #pragma kernel CopyWords
 #pragma kernel CopyVectors

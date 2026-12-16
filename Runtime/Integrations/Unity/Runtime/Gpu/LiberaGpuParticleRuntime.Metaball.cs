@@ -43,7 +43,7 @@ namespace LiberaFx.Unity
         {
             if (metaballSurface == null) return;
             state.MarkSubmitted();
-            metaballSurface.Build(state.particles, renderOutputs, effectToWorld);
+            metaballSurface.Build(DrawParticles(state), renderOutputs, effectToWorld); // #250
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);

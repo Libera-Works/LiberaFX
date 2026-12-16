@@ -66,6 +66,8 @@ struct Kernel {
 // Copyable authored settings and borrowed asset references; never owns device RIDs.
 struct EmitterConfig {
     std::uint32_t customFloatStride = 0;
+    // #250: the package has a fixed step, so the draws read drawnParticles (LiberaFxGodotGpuBlend.cpp).
+    bool renderBlend = false;
     std::string proceduralMaterial;
     bool hasSpriteAnimation = false;
     ParticleSpriteAnimation spriteAnimation;
@@ -262,6 +264,9 @@ struct EmitterResources {
         swap(boundTrace, other.boundTrace);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
+        swap(previousParticles, other.previousParticles);
+        swap(drawnParticles, other.drawnParticles);
+        swap(previousValid, other.previousValid);
         swap(output, other.output);
         swap(publishUniforms, other.publishUniforms);
         swap(outputTexture, other.outputTexture);
@@ -345,6 +350,12 @@ struct EmitterResources {
     bool sceneDepthStale = false;
     bool boundTrace = false; // The kernels bind executionTrace (verification capture).
     godot::RID particles;
+    // #250 fixed-step render interpolation (EmitterConfig::renderBlend): the particles copied just before the last step
+    // of an advance (valid once copied) and the particles every draw-side kernel reads: their mix with the last step by
+    // the clock's alpha, or a copy of the last step. Not allocated without a fixed step: the draws read particles.
+    godot::RID previousParticles, drawnParticles;
+    bool previousValid = false;
+    auto drawParticles() const -> const godot::RID& { return drawnParticles.is_valid() ? drawnParticles : particles; }
     godot::RID output;
     godot::RID publishUniforms;
     godot::Ref<godot::Texture2DRD> outputTexture;
