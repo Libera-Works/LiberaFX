@@ -115,6 +115,9 @@ internal static class ParticleBenchmarkFixtures
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, divideByZero: true), options: referenceOptions)));
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-error-order.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, mixedError: true), options: referenceOptions)));
+                // #270 D: the first error falls on particle 40, inside a chunk but past its first 32-particle block.
+                File.WriteAllBytes(Path.Combine(directory, "CpuBatch-late-error.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, lateError: true), options: referenceOptions)));
                 foreach (var mode in new[] { "divide", "mixed", "zero-life", "unsupported", "neighbor" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuBirth-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BirthVariant(graph, mode), options: referenceOptions)));
@@ -266,7 +269,8 @@ internal static class ParticleBenchmarkFixtures
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
     }
 
-    private static GraphSnapshot MathVariant(GraphSnapshot graph, bool divideByZero = false, bool mixedError = false)
+    private static GraphSnapshot MathVariant(GraphSnapshot graph, bool divideByZero = false, bool mixedError = false,
+        bool lateError = false)
     {
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var update = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
@@ -310,6 +314,20 @@ internal static class ParticleBenchmarkFixtures
             var initialLife = Add("Add", ("b", "float", 1d)); Wire(id, initialLife, "a");
             var lifeLoss = Add("Multiply", ("b", "float", 10d)); edges.Add(new(attrsIn.Id, lifeLoss.Id, "a", "age"));
             shortened = Add("Subtract"); Wire(initialLife, shortened, "a"); Wire(lifeLoss, shortened, "b");
+        }
+        if (lateError)
+        {
+            // 1 / (4 age - 8 - |id - 40|): particle 40 divides by zero first (age 2); the others later.
+            var id = Add("CpuParticleId");
+            var fromForty = Add("Subtract", ("b", "float", 40d)); Wire(id, fromForty, "a");
+            var distance = Add("Abs"); Wire(fromForty, distance, "a");
+            var ageTimesFour = Add("Multiply", ("b", "float", 4d)); edges.Add(new(attrsIn.Id, ageTimesFour.Id, "a", "age"));
+            var shifted = Add("Subtract", ("b", "float", 8d)); Wire(ageTimesFour, shifted, "a");
+            var denominator = Add("Subtract"); Wire(shifted, denominator, "a"); Wire(distance, denominator, "b");
+            var division = Add("Divide", ("a", "float", 1d)); Wire(denominator, division, "b");
+            var lifeLoss = Add("Multiply", ("b", "float", 0d)); Wire(division, lifeLoss, "a");
+            var kept = Add("Add"); Wire(shortened, kept, "a"); Wire(lifeLoss, kept, "b");
+            shortened = kept;
         }
         var previous = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         foreach (var (kind, value) in new[] { ("CpuParticleSetPosition", moved), ("CpuParticleSetVelocity", accelerated),

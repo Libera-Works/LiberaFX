@@ -371,6 +371,18 @@ void System::buildBatch(std::uint32_t stageIndex)
         auto node = UINT32_MAX;
         const auto reason = decodeBatch(stageIndex, plan, node);
         if (reason != CpuBatchFallback::None) return noteFallback(reason, node);
+        // #270 D: Update may run chunks wider than 32 when its blocks are independent (the condition for lanes,
+        // too): up to the widest power of two whose columns fit in kLbBatchChunkBytes, no wider than the system's
+        // capacity, up to kLbBatchMaxWidth. The plan starts 32 wide (a prepared host holds no more) and widens
+        // with the live particles (updateBatches).
+        if (stageIndex == 1 && plan.threadSafe)
+        {
+            auto lanes = static_cast<std::uint32_t>(kLbBatchLanes);
+            while (lanes * 2 <= kLbBatchMaxWidth && lanes * 2 <= capacity &&
+                   std::size_t{plan.columns} * lanes * 2 * sizeof(float) <= kLbBatchChunkBytes)
+                lanes *= 2;
+            plan.maxWidth = lanes;
+        }
     }
     catch (const std::bad_alloc&)
     {
@@ -421,7 +433,7 @@ void System::refreshBatchInputs() noexcept
         }
         if (plan.uniformStatus != Result::Ok) continue;
         const auto* words = static_cast<const float*>((stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults).data);
-        for (const auto& uniform : plan.uniforms) std::fill_n(plan.column(uniform.column), ParticleBatchPlan::batchSize, words[uniform.word]);
+        for (const auto& uniform : plan.uniforms) std::fill_n(plan.column(uniform.column), plan.width, words[uniform.word]);
     }
 }
 

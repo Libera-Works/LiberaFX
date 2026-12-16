@@ -226,6 +226,11 @@ int runAll(int argc, char** argv)
                 if (++index >= argc-1) throw std::runtime_error("Supply the division-by-zero fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
                     mode=="--mixed-error" ? liberafx::Result::InvalidArgument : liberafx::Result::DivideByZero);
+            } else if (mode == "--late-error") {
+                // #270 D: the first error is on particle 40 (age 2, frame 8), past the first 32-particle block of a
+                // wider chunk: the blocks before it commit, and the error and state match the interpreter.
+                if (++index >= argc-1) throw std::runtime_error("Supply the late-error fixture.");
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,8);
             } else if (mode == "--moving") {
                 // A batched Spawn that reads the Emitter Matrix, with the owner moving every frame.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");

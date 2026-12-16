@@ -1,6 +1,6 @@
 #pragma once
 // CPU particle batch plan (#144 stage 4, docs/design/vm-typed-values.md "Batch (SoA)"). A stage whose program has
-// no per-particle state is decoded once into steps over SoA columns: `scratch[column * kLbBatchLanes + particle]`.
+// no per-particle state is decoded once into steps over SoA columns: `scratch[column * width + particle]`.
 // Every step computes the same float operations in the same order as the interpreter, so a block of particles gives
 // the interpreter's bits. Values run instruction by instruction for the block, then the Signal commands run per
 // particle in dispatch order. Any value error replays the block in the interpreter, which decides the first error.
@@ -12,6 +12,10 @@
 
 namespace liberafx::cpu_particle_detail {
 inline constexpr std::size_t kLbBatchLanes = 32;
+// #270 D: the widest chunk a plan runs at once. Commands and error replay still go by 32-particle blocks.
+inline constexpr std::uint32_t kLbBatchMaxWidth = 1024;
+// The chunk is the widest power of two whose columns fit in this many bytes (a share of L2).
+inline constexpr std::size_t kLbBatchChunkBytes = 256 * 1024;
 // Upper bound of the plan's columns (values, constants and call buffers): 4096 × 32 lanes × 4 bytes = 512 KiB.
 inline constexpr std::uint32_t kLbBatchMaxColumns = 4096;
 
@@ -80,15 +84,31 @@ struct ParticleBatchPlan final {
     // host's own custom node may not be thread-safe).
     bool threadSafe = true;
 
-    auto column(std::uint32_t index) noexcept -> float* { return scratch.data() + std::size_t{index} * batchSize; }
-    auto column(std::uint32_t index) const noexcept -> const float* { return scratch.data() + std::size_t{index} * batchSize; }
+    // Lanes per column: particles evaluated at once (kLbBatchLanes while decoding; setWidth widens it).
+    std::uint32_t width = kLbBatchLanes;
+    // The widest the plan may grow to (#270 D); it grows with the live particles, as the particle storage does.
+    std::uint32_t maxWidth = kLbBatchLanes;
+
+    auto column(std::uint32_t index) noexcept -> float* { return scratch.data() + std::size_t{index} * width; }
+    auto column(std::uint32_t index) const noexcept -> const float* { return scratch.data() + std::size_t{index} * width; }
+    // Re-lays the columns `lanes` wide. Every column's lane 0 is copied to all lanes: constant columns stay constant,
+    // the others are scratch. May throw std::bad_alloc.
+    void setWidth(std::uint32_t lanes)
+    {
+        if (lanes == width) return;
+        auto wider = std::vector<float>(std::size_t{columns} * lanes);
+        for (auto index = 0u; index < columns; ++index)
+            std::fill_n(wider.data() + std::size_t{index} * lanes, lanes, column(index)[0]);
+        scratch = std::move(wider);
+        width = lanes;
+    }
     // Allocates count columns; false past kLbBatchMaxColumns. May throw std::bad_alloc.
     auto allocate(std::uint32_t count, std::uint32_t& first) -> bool
     {
         if (count > kLbBatchMaxColumns - columns) return false;
         first = columns;
         columns += count;
-        scratch.resize(std::size_t{columns} * batchSize);
+        scratch.resize(std::size_t{columns} * width);
         return true;
     }
     // Columns that hold a constant in every lane. May throw std::bad_alloc.
@@ -96,7 +116,7 @@ struct ParticleBatchPlan final {
     {
         if (!allocate(count, first)) return false;
         for (auto word = 0u; word < count; ++word)
-            for (auto lane = std::size_t{}; lane < batchSize; ++lane) column(first + word)[lane] = words[word];
+            for (auto lane = std::size_t{}; lane < width; ++lane) column(first + word)[lane] = words[word];
         return true;
     }
     void addCommand(std::uint8_t operation, std::uint32_t node, std::uint32_t inputColumn, std::uint8_t type)

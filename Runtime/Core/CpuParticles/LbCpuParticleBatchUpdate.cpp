@@ -25,8 +25,8 @@ inline void runLane(void* context, std::uint32_t index) noexcept
 
 void System::runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double time, const HostQualitySnapshot& quality) noexcept
 {
-    constexpr auto lanes = ParticleBatchPlan::batchSize;
-    std::array<std::uint32_t, lanes> particles{};
+    const auto lanes = std::size_t{plan.width};
+    auto& particles = lane.block;
     auto cursor = lane.begin;
     while (cursor < lane.end)
     {
@@ -46,7 +46,8 @@ void System::runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double tim
         }
         if (size == 0) continue;
         auto commandsStarted = false;
-        const auto status = evaluateBatch(plan, particles.data(), size, time, quality, &commandsStarted, &lane.deaths);
+        auto failedAt = std::size_t{};
+        const auto status = evaluateBatch(plan, particles.data(), size, time, quality, &commandsStarted, &lane.deaths, &failedAt);
         if (status == Result::Ok)
         {
             lane.batched += size;
@@ -56,10 +57,13 @@ void System::runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double tim
         // interpreter); a command failure is final.
         lane.status = status;
         lane.commandsStarted = commandsStarted;
-        lane.failStart = start;
+        // A chunk fails from one of its 32-particle blocks: the blocks before it are done, and that block and the rest
+        // of the chunk (already aged and checked for retirement) are replayed.
+        lane.failStart = failedAt == 0 ? start : particles[failedAt - 1] + 1;
         lane.failEnd = cursor;
-        std::copy_n(particles.begin(), size, lane.failBlock.begin());
-        lane.failSize = size;
+        std::copy(particles.begin() + static_cast<std::ptrdiff_t>(failedAt), particles.begin() + static_cast<std::ptrdiff_t>(size),
+            lane.failBlock.begin());
+        lane.failSize = size - failedAt;
         return;
     }
 }
@@ -77,6 +81,19 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         laneCount = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min<std::size_t>(lanes.count(), useful)));
     }
 #endif
+    // #270 D: the chunk widens with the live particles, like the particle storage (never in a steady state). Out of
+    // memory keeps the current width.
+    if (updateBatch.width < updateBatch.maxWidth && live > updateBatch.width)
+    {
+        auto lanes = updateBatch.width;
+        while (lanes < updateBatch.maxWidth && lanes < live) lanes *= 2;
+        try
+        {
+            updateBatch.setWidth(lanes);
+            for (auto& lane : updateLanes) lane.planReady = false;
+        }
+        catch (const std::bad_alloc&) {}
+    }
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.
     try
     {
@@ -88,6 +105,11 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             lane.end = static_cast<std::uint32_t>(std::uint64_t{slots} * (index + 1) / laneCount);
             lane.deaths.clear();
             lane.deaths.reserve(lane.end - lane.begin);
+            if (lane.block.size() < updateBatch.width)
+            {
+                lane.block.resize(updateBatch.width);
+                lane.failBlock.resize(updateBatch.width);
+            }
             if (index != 0 && !lane.planReady)
             {
                 lane.plan = updateBatch;
@@ -101,7 +123,8 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         laneCount = 1;
         updateLanes[0].begin = 0;
         updateLanes[0].end = slots;
-        if (updateLanes[0].deaths.capacity() < slots) return Result::InsufficientWork;
+        if (updateLanes[0].deaths.capacity() < slots || updateLanes[0].block.size() < updateBatch.width)
+            return Result::InsufficientWork;
     }
     for (auto index = 0u; index < laneCount; ++index)
     {
@@ -114,7 +137,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         // This step's bound inputs (refreshBatchInputs wrote them into updateBatch).
         lane.plan.uniformStatus = updateBatch.uniformStatus;
         for (const auto& uniform : updateBatch.uniforms)
-            std::copy_n(updateBatch.column(uniform.column), ParticleBatchPlan::batchSize, lane.plan.column(uniform.column));
+            std::copy_n(updateBatch.column(uniform.column), updateBatch.width, lane.plan.column(uniform.column));
     }
     stages[1].path.lanes = laneCount;
     auto job = LaneJob{this, time, &quality};

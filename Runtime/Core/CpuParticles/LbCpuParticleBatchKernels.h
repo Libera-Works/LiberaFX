@@ -12,12 +12,12 @@ inline constexpr auto kLbLanes = cpu_particle_detail::kLbBatchLanes;
 
 // False when any of `words` columns holds an infinity or NaN in its first `size` lanes. Bit tests rather than
 // std::isfinite: some MSVC toolsets call out per element (#151).
-inline auto finiteWords(const float* first, unsigned words, std::size_t size) noexcept -> bool
+inline auto finiteWords(const float* first, unsigned words, std::size_t size, std::size_t stride = kLbLanes) noexcept -> bool
 {
     auto bad = 0u;
     for (auto word = 0u; word < words; ++word)
     {
-        const auto* column = first + std::size_t{word} * kLbLanes;
+        const auto* column = first + std::size_t{word} * stride;
         for (auto p = std::size_t{}; p < size; ++p)
         {
             auto bits = std::uint32_t{};
@@ -28,10 +28,10 @@ inline auto finiteWords(const float* first, unsigned words, std::size_t size) no
     return bad == 0;
 }
 
-inline void copyWords(float* out, const float* in, unsigned words, std::size_t size) noexcept
+inline void copyWords(float* out, const float* in, unsigned words, std::size_t size, std::size_t stride = kLbLanes) noexcept
 {
     for (auto word = 0u; word < words; ++word)
-        std::memcpy(out + std::size_t{word} * kLbLanes, in + std::size_t{word} * kLbLanes, size * sizeof(float));
+        std::memcpy(out + std::size_t{word} * stride, in + std::size_t{word} * stride, size * sizeof(float));
 }
 
 // A table step (step.kind == Table) over `size` lanes: the interpreter's operation, lane by lane.

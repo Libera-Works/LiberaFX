@@ -20,19 +20,19 @@ enum class Arith { Add, Subtract, Multiply, Divide };
 
 // The interpreter's arithmetic<op, width, bWidth>: divisors are checked first, then every result must be finite.
 template <Arith op, unsigned width, unsigned bWidth>
-auto arithmetic(float* out, const float* a, const float* b, std::size_t size) noexcept -> Result
+auto arithmetic(float* out, const float* a, const float* b, std::size_t size, std::size_t stride) noexcept -> Result
 {
     if constexpr (op == Arith::Divide)
     {
         for (auto word = 0u; word < bWidth; ++word)
             for (auto p = std::size_t{}; p < size; ++p)
-                if (b[word * kLbLanes + p] == 0.0f) return Result::DivideByZero;
+                if (b[word * stride + p] == 0.0f) return Result::DivideByZero;
     }
     for (auto word = 0u; word < width; ++word)
     {
-        float* __restrict o = out + word * kLbLanes;
-        const float* __restrict x = a + word * kLbLanes;
-        const float* __restrict y = b + (bWidth == 1 ? 0u : word) * kLbLanes;
+        float* __restrict o = out + word * stride;
+        const float* __restrict x = a + word * stride;
+        const float* __restrict y = b + (bWidth == 1 ? 0u : word) * stride;
         for (auto p = std::size_t{}; p < size; ++p)
         {
             if constexpr (op == Arith::Add) o[p] = x[p] + y[p];
@@ -41,7 +41,7 @@ auto arithmetic(float* out, const float* a, const float* b, std::size_t size) no
             if constexpr (op == Arith::Divide) o[p] = x[p] / y[p];
         }
     }
-    return finiteWords(out, width, size) ? Result::Ok : Result::NonFinite;
+    return finiteWords(out, width, size, stride) ? Result::Ok : Result::NonFinite;
 }
 
 auto integer(LbVmOp op, float* out, const float* a, const float* b, std::size_t size) noexcept -> Result
@@ -72,64 +72,65 @@ auto table(ParticleBatchPlan& plan, const BatchStep& step, std::size_t size) noe
 {
     const auto op = static_cast<LbVmOp>(step.op);
     if (step.op == 0 || step.op >= vm::kLbVmOpCount) return Result::UnsupportedBinary;
+    const std::size_t stride = plan.width;
     auto* out = plan.column(step.output);
     const float* in[vm::kLbVmMaxInputs]{};
     for (auto input = 0u; input < step.inputCount && input < vm::kLbVmMaxInputs; ++input)
         in[input] = plan.column(plan.inputs[step.firstInput + input]);
     switch (op)
     {
-    case LbVmOp::AddF1: return arithmetic<Arith::Add, 1, 1>(out, in[0], in[1], size);
-    case LbVmOp::AddF2: return arithmetic<Arith::Add, 2, 2>(out, in[0], in[1], size);
-    case LbVmOp::AddF3: return arithmetic<Arith::Add, 3, 3>(out, in[0], in[1], size);
-    case LbVmOp::AddF4: return arithmetic<Arith::Add, 4, 4>(out, in[0], in[1], size);
-    case LbVmOp::SubtractF1: return arithmetic<Arith::Subtract, 1, 1>(out, in[0], in[1], size);
-    case LbVmOp::SubtractF2: return arithmetic<Arith::Subtract, 2, 2>(out, in[0], in[1], size);
-    case LbVmOp::SubtractF3: return arithmetic<Arith::Subtract, 3, 3>(out, in[0], in[1], size);
-    case LbVmOp::SubtractF4: return arithmetic<Arith::Subtract, 4, 4>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF1: return arithmetic<Arith::Multiply, 1, 1>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF2: return arithmetic<Arith::Multiply, 2, 2>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF3: return arithmetic<Arith::Multiply, 3, 3>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF4: return arithmetic<Arith::Multiply, 4, 4>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF2F1: return arithmetic<Arith::Multiply, 2, 1>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF3F1: return arithmetic<Arith::Multiply, 3, 1>(out, in[0], in[1], size);
-    case LbVmOp::MultiplyF4F1: return arithmetic<Arith::Multiply, 4, 1>(out, in[0], in[1], size);
-    case LbVmOp::DivideF1: return arithmetic<Arith::Divide, 1, 1>(out, in[0], in[1], size);
-    case LbVmOp::DivideF2: return arithmetic<Arith::Divide, 2, 2>(out, in[0], in[1], size);
-    case LbVmOp::DivideF3: return arithmetic<Arith::Divide, 3, 3>(out, in[0], in[1], size);
-    case LbVmOp::DivideF4: return arithmetic<Arith::Divide, 4, 4>(out, in[0], in[1], size);
-    case LbVmOp::DivideF2F1: return arithmetic<Arith::Divide, 2, 1>(out, in[0], in[1], size);
-    case LbVmOp::DivideF3F1: return arithmetic<Arith::Divide, 3, 1>(out, in[0], in[1], size);
-    case LbVmOp::DivideF4F1: return arithmetic<Arith::Divide, 4, 1>(out, in[0], in[1], size);
+    case LbVmOp::AddF1: return arithmetic<Arith::Add, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF2: return arithmetic<Arith::Add, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF3: return arithmetic<Arith::Add, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF4: return arithmetic<Arith::Add, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF1: return arithmetic<Arith::Subtract, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF2: return arithmetic<Arith::Subtract, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF3: return arithmetic<Arith::Subtract, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF4: return arithmetic<Arith::Subtract, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF1: return arithmetic<Arith::Multiply, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF2: return arithmetic<Arith::Multiply, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF3: return arithmetic<Arith::Multiply, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF4: return arithmetic<Arith::Multiply, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF2F1: return arithmetic<Arith::Multiply, 2, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF3F1: return arithmetic<Arith::Multiply, 3, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF4F1: return arithmetic<Arith::Multiply, 4, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF1: return arithmetic<Arith::Divide, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF2: return arithmetic<Arith::Divide, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF3: return arithmetic<Arith::Divide, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF4: return arithmetic<Arith::Divide, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF2F1: return arithmetic<Arith::Divide, 2, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF3F1: return arithmetic<Arith::Divide, 3, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF4F1: return arithmetic<Arith::Divide, 4, 1>(out, in[0], in[1], size, stride);
     case LbVmOp::AddI32:
     case LbVmOp::SubtractI32:
     case LbVmOp::MultiplyI32:
     case LbVmOp::DivideI32: return integer(op, out, in[0], in[1], size);
     case LbVmOp::MoveF1:
-    case LbVmOp::MoveI32: copyWords(out, in[0], 1, size); return Result::Ok;
-    case LbVmOp::MoveF2: copyWords(out, in[0], 2, size); return Result::Ok;
-    case LbVmOp::MoveF3: copyWords(out, in[0], 3, size); return Result::Ok;
-    case LbVmOp::MoveF4: copyWords(out, in[0], 4, size); return Result::Ok;
-    case LbVmOp::MoveM33: copyWords(out, in[0], 9, size); return Result::Ok;
-    case LbVmOp::MoveM34: copyWords(out, in[0], 12, size); return Result::Ok;
-    case LbVmOp::MoveM44: copyWords(out, in[0], 16, size); return Result::Ok;
+    case LbVmOp::MoveI32: copyWords(out, in[0], 1, size, stride); return Result::Ok;
+    case LbVmOp::MoveF2: copyWords(out, in[0], 2, size, stride); return Result::Ok;
+    case LbVmOp::MoveF3: copyWords(out, in[0], 3, size, stride); return Result::Ok;
+    case LbVmOp::MoveF4: copyWords(out, in[0], 4, size, stride); return Result::Ok;
+    case LbVmOp::MoveM33: copyWords(out, in[0], 9, size, stride); return Result::Ok;
+    case LbVmOp::MoveM34: copyWords(out, in[0], 12, size, stride); return Result::Ok;
+    case LbVmOp::MoveM44: copyWords(out, in[0], 16, size, stride); return Result::Ok;
     case LbVmOp::BroadcastF2:
     case LbVmOp::BroadcastF3:
     case LbVmOp::BroadcastF4:
     {
         const auto words = op == LbVmOp::BroadcastF2 ? 2u : op == LbVmOp::BroadcastF3 ? 3u : 4u;
-        for (auto word = 0u; word < words; ++word) copyWords(out + word * kLbLanes, in[0], 1, size);
+        for (auto word = 0u; word < words; ++word) copyWords(out + word * stride, in[0], 1, size, stride);
         return Result::Ok;
     }
-    case LbVmOp::ExtendF2F3: copyWords(out, in[0], 2, size); copyWords(out + 2 * kLbLanes, in[1], 1, size); return Result::Ok;
+    case LbVmOp::ExtendF2F3: copyWords(out, in[0], 2, size, stride); copyWords(out + 2 * stride, in[1], 1, size, stride); return Result::Ok;
     case LbVmOp::ExtendF2F4:
-        copyWords(out, in[0], 2, size);
-        copyWords(out + 2 * kLbLanes, in[1], 1, size);
-        copyWords(out + 3 * kLbLanes, in[1], 1, size);
+        copyWords(out, in[0], 2, size, stride);
+        copyWords(out + 2 * stride, in[1], 1, size, stride);
+        copyWords(out + 3 * stride, in[1], 1, size, stride);
         return Result::Ok;
-    case LbVmOp::ExtendF3F4: copyWords(out, in[0], 3, size); copyWords(out + 3 * kLbLanes, in[1], 1, size); return Result::Ok;
+    case LbVmOp::ExtendF3F4: copyWords(out, in[0], 3, size, stride); copyWords(out + 3 * stride, in[1], 1, size, stride); return Result::Ok;
     case LbVmOp::TruncateF3F2:
-    case LbVmOp::TruncateF4F2: copyWords(out, in[0], 2, size); return Result::Ok;
-    case LbVmOp::TruncateF4F3: copyWords(out, in[0], 3, size); return Result::Ok;
+    case LbVmOp::TruncateF4F2: copyWords(out, in[0], 2, size, stride); return Result::Ok;
+    case LbVmOp::TruncateF4F3: copyWords(out, in[0], 3, size, stride); return Result::Ok;
     case LbVmOp::FloatToInt32:
         for (auto p = std::size_t{}; p < size; ++p)
         {
@@ -144,15 +145,15 @@ auto table(ParticleBatchPlan& plan, const BatchStep& step, std::size_t size) noe
         for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(wordToInt(in[0][p]));
         return Result::Ok;
     case LbVmOp::ComposeMatrixM34:
-        for (auto row = 0u; row < 3; ++row) copyWords(out + row * 4 * kLbLanes, in[row], 4, size);
-        return finiteWords(out, 12, size) ? Result::Ok : Result::NonFinite;
+        for (auto row = 0u; row < 3; ++row) copyWords(out + row * 4 * stride, in[row], 4, size, stride);
+        return finiteWords(out, 12, size, stride) ? Result::Ok : Result::NonFinite;
     case LbVmOp::ComposeMatrixM44:
-        for (auto row = 0u; row < 4; ++row) copyWords(out + row * 4 * kLbLanes, in[row], 4, size);
-        return finiteWords(out, 16, size) ? Result::Ok : Result::NonFinite;
+        for (auto row = 0u; row < 4; ++row) copyWords(out + row * 4 * stride, in[row], 4, size, stride);
+        return finiteWords(out, 16, size, stride) ? Result::Ok : Result::NonFinite;
     default:
     {
         // #270: every other op through its compile-time column kernel (the same results as reference(), lane by lane).
-        switch (vm::columnKernel(op)(out, in, size, kLbLanes))
+        switch (vm::columnKernel(op)(out, in, size, stride))
         {
         case vm::LbColumnStatus::Ok: return Result::Ok;
         case vm::LbColumnStatus::NonFinite: return Result::NonFinite;
@@ -263,7 +264,7 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
         {
             const auto* column = plan.column(plan.inputs[step.firstInput + input]);
             for (auto word = 0u; word < inputSlots[input].words; ++word)
-                std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * kLbLanes + p, sizeof(float));
+                std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * plan.width + p, sizeof(float));
         }
         setCurrent(slot);
         invocation.time = particleData.age[slot];
@@ -346,7 +347,7 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
         {
             const auto words = [&](const auto& columns, unsigned count) noexcept {
                 for (auto word = 0u; word < count; ++word)
-                    for (auto p = std::size_t{}; p < size; ++p) out[word * kLbLanes + p] = columns[word][particles[p]];
+                    for (auto p = std::size_t{}; p < size; ++p) out[word * plan.width + p] = columns[word][particles[p]];
             };
             switch (step.op)
             {
@@ -366,7 +367,7 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
             default: return Result::InvalidArgument;
             }
             const auto count = step.op <= 0x11 ? 3u : step.op == 0x12 ? 4u : step.op == 0x13 ? 2u : 1u;
-            if (!finiteWords(out, count, size)) return Result::NonFinite;
+            if (!finiteWords(out, count, size, plan.width)) return Result::NonFinite;
             break;
         }
         case BatchStepKind::LifetimeColor:
@@ -382,11 +383,11 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
                 const auto ratio = age / life;
                 if (!std::isfinite(ratio)) return Result::NonFinite;
                 out[p] = red[p];
-                out[kLbLanes + p] = green[p];
-                out[2 * kLbLanes + p] = blue[p];
-                out[3 * kLbLanes + p] = 1.0f - std::max(0.0f, std::min(ratio, 1.0f));
+                out[plan.width + p] = green[p];
+                out[2 * plan.width + p] = blue[p];
+                out[3 * plan.width + p] = 1.0f - std::max(0.0f, std::min(ratio, 1.0f));
             }
-            if (!finiteWords(out, 4, size)) return Result::NonFinite;
+            if (!finiteWords(out, 4, size, plan.width)) return Result::NonFinite;
             break;
         }
         case BatchStepKind::Call:
@@ -477,19 +478,20 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
 // changed, when a write would fail: the caller then runs the block particle by particle and reports the same error
 // at the same particle.
 auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
-    std::vector<std::uint32_t>* deaths) noexcept -> bool
+    std::size_t first, std::vector<std::uint32_t>* deaths) noexcept -> bool
 {
     auto& data = particleData;
+    const std::size_t stride = plan.width;
     auto move = false;
     for (const auto& command : plan.commands)
     {
         if (command.operation < 0x20 || command.operation > 0x26) return false;
-        const auto* in = plan.column(plan.inputs[command.firstInput]);
+        const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
         auto bad = 0u;
         switch (command.operation)
         {
         case 0x23:
-            for (auto p = std::size_t{}; p < size; ++p) bad |= (in[p] < 0 || in[kLbLanes + p] < 0) ? 1u : 0u;
+            for (auto p = std::size_t{}; p < size; ++p) bad |= (in[p] < 0 || in[stride + p] < 0) ? 1u : 0u;
             break;
         case 0x24: for (auto p = std::size_t{}; p < size; ++p) bad |= in[p] < 0 ? 1u : 0u; break;
         case 0x25: move = true; break;
@@ -521,12 +523,12 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
     auto bad = 0u;
     for (const auto& command : plan.commands)
     {
-        const auto* in = plan.column(plan.inputs[command.firstInput]);
+        const auto* in = plan.column(plan.inputs[command.firstInput]) + first;
         const auto write = [&](auto& columns, unsigned words) noexcept {
             for (auto word = 0u; word < words; ++word)
             {
                 auto* column = columns[word].data();
-                for (auto p = std::size_t{}; p < size; ++p) column[particles[p]] = in[word * kLbLanes + p];
+                for (auto p = std::size_t{}; p < size; ++p) column[particles[p]] = in[word * stride + p];
             }
         };
         switch (command.operation)
@@ -545,7 +547,7 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
                 for (auto p = std::size_t{}; p < size; ++p)
                 {
                     const auto slot = particles[p];
-                    const auto v = velocity[slot] + in[word * kLbLanes + p] * dt;
+                    const auto v = velocity[slot] + in[word * stride + p] * dt;
                     const auto x = position[slot] + v * dt;
                     velocity[slot] = v;
                     position[slot] = x;
@@ -580,20 +582,13 @@ auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* par
     return true;
 }
 
-auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
-    const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths) noexcept -> Result
+// The commands of particles[first, first + size) (at most one 32-particle block), whose values are in the plan's
+// columns at the same lanes.
+auto System::runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+    std::size_t size, std::vector<std::uint32_t>* deaths) noexcept -> Result
 {
-    if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
-    auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};
-    const auto status = runBatchValues(plan, particles, size, time, quality);
-    valuesPhase.stop();
-    if (status != Result::Ok) return status;
-    phase_timers::Scope commandsPhase{phase_timers::Phase::BatchCommands};
-    // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as
-    // well as the marker that distinguishes pure failures from already committed commands.
-    if (commandsStarted) *commandsStarted = true;
-    if (runColumnCommands(plan, particles, size, deaths)) return Result::Ok;
-    for (auto p = std::size_t{}; p < size; ++p)
+    if (runColumnCommands(plan, particles + first, size, first, deaths)) return Result::Ok;
+    for (auto p = first; p < first + size; ++p)
     {
         const auto slot = particles[p];
         for (const auto& command : plan.commands)
@@ -606,6 +601,55 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
         {
             particleData.active[slot] = false;
             deaths->push_back(slot);
+        }
+    }
+    return Result::Ok;
+}
+
+auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+    const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths,
+    std::size_t* failedAt) noexcept -> Result
+{
+    if (failedAt) *failedAt = 0;
+    if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
+    auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};
+    auto status = runBatchValues(plan, particles, size, time, quality);
+    valuesPhase.stop();
+    if (status != Result::Ok)
+    {
+        if (size <= kLbBatchLanes) return status;
+        // #270 D: a chunk wider than one block failed. Values are pure, so run it again block by block, values then
+        // commands, as 32-particle blocks always ran: the first failing block and everything before it end up as
+        // they would have. `failedAt` tells the caller where that block starts.
+        for (auto first = std::size_t{}; first < size; first += kLbBatchLanes)
+        {
+            const auto count = std::min<std::size_t>(kLbBatchLanes, size - first);
+            if (commandsStarted) *commandsStarted = false;
+            status = runBatchValues(plan, particles + first, count, time, quality);
+            if (status == Result::Ok)
+            {
+                if (commandsStarted) *commandsStarted = true;
+                status = runBatchCommands(plan, particles + first, 0, count, deaths);
+            }
+            if (status != Result::Ok)
+            {
+                if (failedAt) *failedAt = first;
+                return status;
+            }
+        }
+        return Result::Ok;
+    }
+    phase_timers::Scope commandsPhase{phase_timers::Phase::BatchCommands};
+    // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as
+    // well as the marker that distinguishes pure failures from already committed commands.
+    if (commandsStarted) *commandsStarted = true;
+    for (auto first = std::size_t{}; first < size; first += kLbBatchLanes)
+    {
+        status = runBatchCommands(plan, particles, first, std::min<std::size_t>(kLbBatchLanes, size - first), deaths);
+        if (status != Result::Ok)
+        {
+            if (failedAt) *failedAt = first;
+            return status;
         }
     }
     return Result::Ok;

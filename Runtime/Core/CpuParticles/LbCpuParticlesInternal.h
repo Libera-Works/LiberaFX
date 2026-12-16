@@ -790,7 +790,8 @@ struct System final {
     // ordered retirement and tells a value failure (replayable) from a command failure.
     // deaths (Update): retired particles are marked inactive and appended there (capacity reserved by the caller).
     Result evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
-        const HostQualitySnapshot& quality, bool* commandsStarted = nullptr, std::vector<std::uint32_t>* deaths = nullptr) noexcept;
+        const HostQualitySnapshot& quality, bool* commandsStarted = nullptr, std::vector<std::uint32_t>* deaths = nullptr,
+        std::size_t* failedAt = nullptr) noexcept;
     // #151 part 3 (LbCpuParticleBatchUpdate.cpp): one lane's slot range of the batched Update.
     struct UpdateLane final {
         ParticleBatchPlan plan;              // lanes after the first: a copy of updateBatch (own scratch columns)
@@ -801,7 +802,8 @@ struct System final {
         Result status = Result::Ok;          // the first failing block's status
         bool commandsStarted = false;        // ... after its commands began (not replayable)
         std::uint32_t failStart = 0, failEnd = 0; // slots scanned for the failing block
-        std::array<std::uint32_t, kLbBatchLanes> failBlock{};
+        std::vector<std::uint32_t> block;    // the chunk being formed (plan width), allocated with the lane
+        std::vector<std::uint32_t> failBlock; // the failing block's particles and the rest of its chunk
         std::size_t failSize = 0;
     };
     std::vector<UpdateLane> updateLanes;
@@ -818,7 +820,9 @@ struct System final {
     Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane) noexcept;
     bool runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
-        std::vector<std::uint32_t>* deaths) noexcept;
+        std::size_t first, std::vector<std::uint32_t>* deaths) noexcept;
+    Result runBatchCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t first,
+        std::size_t size, std::vector<std::uint32_t>* deaths) noexcept;
     Result callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
     // Writes this step's bound inputs into the plans' uniform columns (LbCpuParticleBatch.cpp); once per step, after
