@@ -115,6 +115,8 @@ host->advance(0.0, 0.0);                 // 最初のフレームで、ルート
 
 C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` と `libera_spawnable_host_advance(host, time, delta)` です。
 
+メモリの上限は Spawnable のテンプレートごとです（既定 4 MiB）。この上限から、まずテンプレートのイベントキューを取り、残りをインスタンスの枠に使います。枠 1 つは数 KiB です（エフェクトの値と入力の分）。そのため `eventCapacity` を大きくすると、持てるインスタンスが減ります。8192 イベントなら 4 MiB のうち約 1.3 MiB を使います。1 フレームで始まる数と終わる数から決めてください。たとえば、3 つのテンプレートで毎フレーム 64 ヒットなら、テンプレートごとに始まりが約 22、終わりが約 22 なので、1024 で足ります。メモリが足りずに生成できないときの結果は `InsufficientWork` です。
+
 ### フレームの流れ
 
 3 つのアダプターは毎フレーム同じ順番で動きます。この順番を守ってください。

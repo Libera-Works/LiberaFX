@@ -35,8 +35,8 @@ enum class Phase : std::uint8_t
     BatchValues,   // batch path: the value kernels of a block (inside Update or Spawn)
     BatchCommands, // batch path: the per-particle commands (stage output writes, Signal commands)
     // #276: the Spawnable instance loop (SpawnableHost::Impl::advanceInstanceLoop), per instance
-    InstanceSetup,    // quality, time context and live captures
-    InstanceCpuStep,  // its CPU world's prepare and signal delivery (the advance itself runs in the group)
+    InstanceSetup,    // quality, time context, live captures and the CPU world's prepare (one pool call)
+    InstanceCpuStep,  // its CPU world's signal delivery (the advance itself runs in the group)
     InstanceIdle,     // endInstanceIfIdle
     InstanceEvaluate, // GeneratorPool::evaluate: the instance's Effect Graph
     InstancePump,     // the pump after the instance
@@ -46,8 +46,6 @@ enum class Phase : std::uint8_t
     FrameDispatch,    // scheduled routes and deferred signals
     FramePump,        // the pump after the instance loop
     FrameEnd,         // auto-end, owner-destroy notices and finishing retired instances
-    InstanceQuality,  // inside InstanceSetup: the quality snapshot
-    InstanceTime,     // inside InstanceSetup: the time context
     InstanceCaptures, // inside InstanceSetup: the live inputs read from the owner and applied
     SpawnCaptures,    // a new instance's captured and live inputs, read from its owner at its Spawn event
     Count
@@ -111,7 +109,7 @@ inline auto phaseName(std::size_t phase) noexcept -> const char*
         "host_advance", "world_advance", "system_tick", "inputs", "update", "emission", "spawn", "finish",
         "batch_values", "batch_commands", "instance_setup", "instance_cpu_step", "instance_idle", "instance_evaluate",
         "instance_pump", "cpu_group", "frame_evaluate", "frame_dispatch", "frame_pump", "frame_end",
-        "instance_quality", "instance_time", "instance_captures", "spawn_captures"};
+        "instance_captures", "spawn_captures"};
     return phase < kLbPhaseCount ? names[phase] : "?";
 }
 
