@@ -38,7 +38,7 @@ enum class CpuBatchFallback : std::uint8_t {
     BranchGuard = 6,      // a branch guard (the node runs only on one branch)
     StatefulNode = 7,     // Phase Time, Current Phase, Branch Time or another node with per-particle state
     CustomNodeState = 8,  // a custom node with state, set-up or clean-up
-    ParticleRead = 9,     // a particle operation that reads other particles, Fields or the scene (nearby, Field, collide)
+    ParticleRead = 9,     // a particle operation the batch path does not take (one with shared state)
     Operation = 10,       // a VM operation without a block kernel
     SignalFlow = 11,      // the Signal flow branches, merges or reaches a node twice
     BoundCustomInput = 12,// a Particle Input bound to a custom node's input

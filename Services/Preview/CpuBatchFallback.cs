@@ -33,7 +33,7 @@ public static class CpuBatchFallbackText
         CpuBatchFallback.BranchGuard => "a node that runs on one branch only (branch guard)",
         CpuBatchFallback.StatefulNode => "a node with per-particle state (Phase Time, Current Phase, Branch Time)",
         CpuBatchFallback.CustomNodeState => "a custom node with state, set-up or clean-up",
-        CpuBatchFallback.ParticleRead => "the stage reads other particles, a Field or the scene",
+        CpuBatchFallback.ParticleRead => "a particle node the batch path does not take yet",
         CpuBatchFallback.Operation => "an operation without a batch kernel",
         CpuBatchFallback.SignalFlow => "the Signal flow branches, merges or reaches a node twice",
         CpuBatchFallback.BoundCustomInput => "a Particle Input is bound to a custom node's input",

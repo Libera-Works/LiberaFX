@@ -1,8 +1,10 @@
 # CPU particle VM speed (#151)
 
-Status: stage 0 (baseline) measured 2026-12-15; part 1 (why a stage runs on the interpreter) done 2026-12-16. Next: one
-system on several threads (part 3, design below), a wider batch path, interpreter blocks of 32 particles. Every stage
-reports against the baseline below.
+Status: stage 0 (baseline) measured 2026-12-15; on 2026-12-16 part 1 (why a stage runs on the interpreter), part 3 (one
+system on several threads) and the first step of part 2 (Spawn Index, World Field, Collide Scene Depth and Nearby
+Particles on the batch path) are done. Next: Logical nodes, Enum Select and branch guards on the batch path (per-particle
+masks), the constraint solver's Signal flow, interpreter blocks of 32 particles. Every stage reports against the
+baseline below.
 
 ## Stage 0: baseline against Niagara's Fountain template
 
@@ -419,7 +421,7 @@ it, that node's id; plus the particle evaluations on each path since the scope s
 
 - Plan-time reasons come from `System::decodeBatch` (which now returns the reason and node instead of `false`):
   `GameIo`, `EnumSelect`, `Logical`, `BranchGuard`, `StatefulNode`, `CustomNodeState`, `ParticleRead` (a particle
-  operation that is not pure: nearby particles, Fields, scene depth, Spawn Index), `Operation`, `SignalFlow`,
+  operation that is not pure; before part 2 also nearby particles, Fields, scene depth and Spawn Index), `Operation`, `SignalFlow`,
   `BoundCustomInput`, `Columns`, `OutOfMemory`, `SpawnNeedsUpdate`; `Disabled` when the host turned batching off.
 - Step-time reasons: `Events` (events or signals delivered into the system this step), `ValueError` (a block failed;
   the system stays on the interpreter), `TimeContext`.
@@ -509,3 +511,22 @@ Below about 1,000 particles per lane, waking a lane costs more than it saves (th
 particles per lane. What stays serial in the template fountain: Spawn (~167 births a step), emission and the death
 records, about 0.1 ms. Against the stage 0 table: 1.43 ms (batch, Unreal) → about 0.19 ms here in CMake Release;
 Niagara's 0.018 ms is still about 10× ahead on the simulation.
+
+In Unreal 5.9 (`LiberaComparison.Fountain.TemplateTiming`, the same fixture, measured while .NET suites loaded the
+machine): the host on the calling thread with the Core pool 0.38–0.63 ms per frame (stage 0: 1.43–1.47); the whole
+`ULiberaEffectComponent` (its lanes on UE tasks, `FLiberaTaskScheduler::GetLaneScheduler`) 0.56–0.67 ms of world time
+above an empty world. The 138 `Libera.*` automation tests pass with the UE task lanes.
+
+## Part 2, first step: more particle reads on the batch path
+
+`pureParticleOperation` (`LbCpuParticleBatch.cpp`) now also takes Spawn Index (0x29), World Field reads (0x70, 0x72,
+0x75), Collide Scene Depth (0x76) and Nearby Particles (0x67–0x69). Each reads only the particle, its inputs and what
+the step fixed before any particle ran (the Field view, the depth image, the start-of-step neighbour snapshot, this
+step's first spawned ID), so a block gives the interpreter's bits. Nearby Particles builds its grid lazily and caches the
+last query, so a plan with it runs on one lane (`ParticleBatchPlan::threadSafe`); the others may run on several.
+
+The birth fixtures changed with it: `CpuBirth-unsupported` now uses a Logical node (Compare) to keep Spawn on the
+interpreter, and `CpuBirth-neighbor` checks Nearby Particles in a batched Spawn.
+
+Still on the interpreter: Logical nodes, Enum Select, branch guards and branch clocks (need per-particle masks),
+Signal flows that branch or merge (the constraint samples), Game I/O, stateful custom nodes.
