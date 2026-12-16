@@ -86,6 +86,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostPool.cpp
     Core/LbSpawnableHostParticleFields.cpp
     Core/LbSpawnableHostStatistics.cpp
+    Core/LbSpawnableHostQualityStops.cpp
     Core/LbEffectWorld.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreparedPlayback.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbParticleSprite.cpp)

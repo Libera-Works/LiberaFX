@@ -96,6 +96,7 @@ Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size
                 return result;
             }
             world->usePointSetMeshes(&pointSetMeshes);
+            if (result = configureCpuStops(*world, state.data->containerId.data()); result != Result::Ok) return result; // #231
             if (options.cpuTopologyJournal)
             {
                 result = world->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);

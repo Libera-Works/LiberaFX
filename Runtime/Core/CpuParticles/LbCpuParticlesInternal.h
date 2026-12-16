@@ -643,6 +643,12 @@ struct System final {
     }
     bool customUpdateAge = false;
     bool usesReadById = false;
+    // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops); qualityStopped: stopped last advance.
+    std::uint8_t stoppedTiers = 0;
+    bool qualityStopped = false;
+    // Stops the system for its tier (LbCpuParticles.cpp): its particles end (journalled as deaths), its spawn state
+    // and pending work restart, and its time and emission total follow the effect so it resumes without a catch-up.
+    Result holdStopped(Instance& root, double time) noexcept;
     // #153: made only when the program reads them (initialize), so an ordinary system does not carry them.
     std::unique_ptr<ParticleSnapshot> readSnapshot;
     bool usesNeighbors = false;

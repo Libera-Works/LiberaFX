@@ -474,6 +474,8 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   if (host.rootStopped) {
     return Result::NotReady;
   }
+  // #231: Stop rows follow this boundary's quality tier.
+  if (const auto stops = host.applyQualityStops(); stops != Result::Ok) return stops;
   try {
     host.realElapsed = realAt;
     host.effectElapsed = scaledAt;

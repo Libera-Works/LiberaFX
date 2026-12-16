@@ -842,6 +842,9 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
         impl->quality = HostQualitySnapshot{HostQualityAvailability::Known, *impl->packageDefaultTier,
             HostQualitySource::PlatformPolicy, 0};
       }
+      // #231: the rows set to Stop.
+      if (root.isObject())
+        if (const auto stops = impl->loadQualityStops(root); stops != Result::Ok) return stops;
     }
     out.reset(new SpawnableHost(std::move(impl)));
     return Result::Ok;

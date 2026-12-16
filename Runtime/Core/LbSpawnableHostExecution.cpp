@@ -397,6 +397,10 @@ auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)
   if (!target) {
     return Result::InvalidBinary;
   }
+  if (target->qualityStopped) { // #231: stopped at this tier, the spawn is dropped
+    ++target->qualitySkippedSpawns;
+    return Result::Ok;
+  }
   auto captures = captured.captures;
   for (const auto &binding : captured.route->captures) {
     if (binding.sourceContainerId) {
@@ -487,6 +491,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                                               projectDescriptors.data(), projectDescriptors.size(),
                                               instance->cpuParticles, options.cpuParticleBatching);
             if (result == Result::Ok) instance->cpuParticles->usePointSetMeshes(&pointSetMeshes);
+            if (result == Result::Ok) result = configureCpuStops(*instance->cpuParticles, state.data->containerId.data()); // #231
             if (result == Result::Ok && options.cpuTopologyJournal)
             {
                 result = instance->cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);

@@ -266,6 +266,10 @@ public:
     bool canEmit() const noexcept;
     bool hasPendingRoutes() const noexcept;
     void clear() noexcept;
+    // #231 (docs/design/quality-lod.md §8.1): a CPU Particle row set to Stop. stoppedTiers: bit t = the system is
+    // stopped at quality tier t (not simulated, no particles; it starts empty when its tier draws it again).
+    // InvalidArgument for an unknown system.
+    Result setQualityStops(const std::uint8_t systemId[16], std::uint8_t stoppedTiers) noexcept;
     bool supportsPoolReuse() const noexcept;
     bool usesDescriptor(const CustomNodeDescriptor &) const noexcept;
     Result resetForPoolReuse() noexcept;

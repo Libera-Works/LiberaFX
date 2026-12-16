@@ -119,6 +119,11 @@ auto findSignalType(const std::vector<std::uint8_t> &bytes,
 
 auto enqueueSpawn(CustomNodeInvocation &call) noexcept -> Result {
   auto &context = *static_cast<SpawnCallbackContext *>(call.context);
+  // #231: a Spawnable Group stopped at this tier drops its spawns (nothing is replayed later).
+  if (context.stopped && *context.stopped) {
+    call.selectedBranch = 0;
+    return Result::Ok;
+  }
   auto captures = std::array<GeneratorCapture, 16>{};
   auto count = std::size_t{};
   for (auto input = 0u; input < context.inputCount; ++input) {

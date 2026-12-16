@@ -582,8 +582,21 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
             }
         }
     };
+    // #231: the quality tier a Stop row is decided by (not provided: High, as the Scalability nodes read it).
+    const auto tier = quality.availability == HostQualityAvailability::Known
+        ? std::min<std::uint32_t>(static_cast<std::uint32_t>(quality.tier), 4u) : 2u;
     for (auto& system : impl_->systems)
     {
+        if ((system->stoppedTiers >> tier) & 1u)
+        {
+            if (const auto held = system->holdStopped(root, time); held != Result::Ok)
+            {
+                system->failure = held;
+                return held;
+            }
+            continue;
+        }
+        system->qualityStopped = false;
         if (emitting && system->warmupRemaining > 0)
         {
             constexpr double kWarmupStep = 1.0 / 60.0;
@@ -1283,6 +1296,51 @@ void CpuParticleWorld::clear() noexcept
         system->eventPoints.clear();
     }
 }
+auto CpuParticleWorld::setQualityStops(const std::uint8_t systemId[16], std::uint8_t stoppedTiers) noexcept -> Result
+{
+    if (!systemId) return Result::InvalidArgument;
+    for (auto& system : impl_->systems)
+        if (std::memcmp(systemId, system->id.data(), 16) == 0)
+        {
+            system->stoppedTiers = static_cast<std::uint8_t>(stoppedTiers & 0x1fu);
+            return Result::Ok;
+        }
+    return Result::InvalidArgument;
+}
+
+auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexcept -> Result
+{
+    if (!std::isfinite(time) || time < 0 || time < lastTime) return Result::InvalidArgument;
+    if (!qualityStopped)
+    {
+        for (auto slot = 0u; slot < particleData.slots; ++slot)
+        {
+            if (!particleData.active[slot]) continue;
+            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+            particleData.active[slot] = false;
+        }
+        live = 0;
+        remainder = 0;
+        burst = triggeredBurst = 0;
+        warmupRemaining = 0;
+        incomingCount = pendingCount = deliveryCount = 0;
+        eventHead = eventCount = 0;
+        eventPoints.clear();
+        qualityStopped = true;
+    }
+    // The clock and the emission total move on, so the first step after the stop is one frame long, not the stop.
+    lastTime = time;
+    if (nonzero(emissionSource))
+    {
+        auto values = std::array<double, 4>{};
+        auto width = std::uint8_t{};
+        if (root.valueComponents(emissionSource.data(), values.data(), width) == Result::Ok && emissionComponent < width &&
+            std::isfinite(values[emissionComponent]) && values[emissionComponent] >= lastTotal)
+            lastTotal = values[emissionComponent];
+    }
+    return Result::Ok;
+}
+
 bool CpuParticleWorld::supportsPoolReuse() const noexcept
 {
     return true;
@@ -1351,7 +1409,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.prevEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         system.deltaEmitterMatrix={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         system.deltaEmitterPosition={};
-        system.remainder=system.lastTotal=0; system.lastTime=-1;
+        system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
         system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;

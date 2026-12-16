@@ -8,6 +8,7 @@
 #include "liberafx/LbTicks.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/math/LbRandomMath.h"
+namespace liberafx::json { class Value; }
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -161,6 +162,8 @@ struct CurveStore final {
 struct SpawnCallbackContext final {
   GeneratorPool *pool = nullptr;
   std::uint64_t *ownerTag = nullptr;
+  // #231: the target template's quality Stop (TemplateState::qualityStopped): spawns are dropped while it holds.
+  const bool *stopped = nullptr;
   std::array<std::array<std::uint8_t, 16>, 4> nodeIds{};
   std::array<std::uint8_t, 4> widths{};
   std::uint8_t inputCount = 0;
@@ -267,7 +270,30 @@ struct SpawnableHost::Impl final {
     };
     std::vector<ParameterOverride> parameterOverrides;
     spawnable_host_detail::CurveStore curveOverrides;
+    // #231 (docs/design/quality-lod.md §8.1): bit t = the Spawnable Group is stopped at quality tier t; qualityStopped:
+    // stopped since the last advance boundary (its instances were ended, spawns are dropped and counted).
+    std::uint8_t stoppedTiers = 0;
+    bool qualityStopped = false;
+    std::uint64_t qualitySkippedSpawns = 0;
   };
+  // #231: a row set to Stop, read from the root render configuration ("simulationStops").
+  struct QualityStop final {
+    std::uint8_t kind = 0; // 0 Spawnable Group, 1 CPU Particle, 2 GPU Particle
+    bool root = true;      // CPU / GPU: a system of the root scope (else of `container`)
+    std::array<std::uint8_t, 16> container{};
+    std::array<std::uint8_t, 16> system{};
+    std::uint8_t tiers = 0; // bit t = stopped at tier t
+  };
+  std::vector<QualityStop> qualityStops;
+  // Reads "simulationStops" (InvalidBinary when malformed or naming an unknown group) and configures the templates
+  // and the CPU worlds that exist (LbSpawnableHostQualityStops.cpp).
+  auto loadQualityStops(const json::Value &root) -> Result;
+  // The CPU Particle Stops of one scope's world (container null: the root's).
+  auto configureCpuStops(CpuParticleWorld &world, const std::uint8_t *container) noexcept -> Result;
+  // The tier Stop rows follow: the host's (the game's, else the package default), else High.
+  auto qualityStopTier() const noexcept -> std::uint32_t;
+  // At each advance boundary: groups whose tier stops them end their instances and drop spawns from now on.
+  auto applyQualityStops() -> Result;
   struct SignalInputContext final {
     std::array<std::uint8_t, 16> typeId{};
     spawnable_host_detail::SignalInputCallbackContext callback;
