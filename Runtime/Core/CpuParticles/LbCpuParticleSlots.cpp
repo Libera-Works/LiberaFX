@@ -34,6 +34,10 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         }
         particleData.grow(target);
         activeIndices.resize(target);
+        // The batched Update's death lists (#151): lane 0 always exists and every lane can hold all slots, so
+        // updateBatches never allocates in a steady state (a prepared pool host's frames stay allocation-free).
+        if (updateLanes.empty()) updateLanes.resize(1);
+        for (auto& lane : updateLanes) lane.deaths.reserve(target);
     }
     catch (const std::bad_alloc&)
     {
