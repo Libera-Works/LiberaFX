@@ -149,6 +149,54 @@ frame in a steady state, the same build with `_test_set_gpu_batching` off and on
 noise. 4 children are even (+0.01 ms): the copies cost about what the 3 saved dispatches did. From 16 up, batching
 wins. Unity: per instance until stage 2 (§5).
 
+## 8. Stage 2: the pool is the storage (#278) — design, to be decided
+
+### 8.1 Shape
+
+- Every batchable GPU system (Core `batchFallback` none) of a pool keeps no particle buffer of its own: its particles,
+  custom data and alive count live in slot `s` of the pool (§3). The system holds `(pool, slot)`.
+- **One addressing rule for every pass, all engines:** each kernel that reads or writes particles gets a
+  `ParticleBase` constant (the slot's first particle; custom data at `ParticleBase × customStride`). Unbatched systems
+  and fallback systems pass 0. It goes into the shader SDK modules that bind `Particles` (15 today: GpuParticle,
+  RenderGraph, Sort, ModelInstances, SpriteInstances, Topology, TopologyCustom, Metaball, ParticleBlend, FieldGather,
+  FieldReduce, PointSetParticles, PointSetInstall, Constraint, RecordedReceipt) and the engine materials that read
+  the particle buffer. A constant instead of Unreal's SRV offset keeps one shader path for the three engines (no
+  engine-only addressing).
+- Simulation: unchanged from stage 1 minus the copies (the Instances rows already carry the slot).
+- Draw, sort, readback, verification, quality stop, reset, live-asset transfer: per system as today, with its base
+  (#265 then draws several slots in one call through the row table).
+- Unity joins: no partial copies are needed any more.
+
+### 8.2 The open choice: pool scope (user, 2026-12-17)
+
+| | A: within one effect (today's scope) | B: across effects of one package |
+|---|---|---|
+| Pool key | (effect, template, system) | (world, package content, template, system) |
+| Dispatches per step | one per template per effect | one per template in the world |
+| Slot lifetime | instance in that effect | instance in any effect of the package |
+| Free slots | the effect's own; freed with the effect | shared free list (all slots of a pool have one size: no fragmentation); grow by doubling with one copy; shrink by moving tail slots into holes after a quiet period |
+| Memory budget | as now: per effect and template | slots charged to the effect that owns them; empty pool slots counted on a world line ("shared GPU pools") |
+| Statistics | per effect | per pool: slots used / allocated, effects sharing it, bytes; per effect: its slots |
+| Threading | inside one effect's render work | the pool is world-owned: effects must hand their steps to one place per frame (Unreal: one scope per world tick; Godot: a world-level registry; Unity: one scope per frame) |
+| Risk | none new | one effect's step can no longer run alone; quality tier / time scale per effect stay data; a pool shared by effects on different views must still draw per view |
+
+### 8.3 Measurement plan (before building stage 2)
+
+Question: how much does B save over A when many effects of one package play? On the GPU one dispatch costs more than
+one CPU world step did in #264, so the answer may differ.
+
+- **Prototype B on stage 1** (Unreal and Godot; cheap): the pool key drops the effect, and one batch scope covers every
+  effect of the world in the frame. The copies are the same in A and B (one per slot), so the difference is the
+  dispatch / render-graph / list overhead that B removes. Unity: no stage 1, so it gives the unbatched baseline (its
+  per-dispatch cost) and is measured again with stage 2.
+- **Fixture:** gpu-children with a small capacity (256 particles a child) so 500 effects × 16 children fit the budget;
+  the existing 4,096 fixture for effects 1 and 16.
+- **Matrix** (measure lock, ms per frame steady state, plus dispatches, uploads, render graphs / lists per frame):
+  effects 1 / 16 / 100 / 500 × children 1 / 4 / 16 × {unbatched, A, B} × {Unreal, Godot}; Unity unbatched.
+- **Equality:** B's particles equal A's and unbatched for 16 effects × 4 children (bit for bit, as now).
+- **Then** build stage 2 for the chosen scope (and Unity), and measure the same matrix again; no case may be slower
+  than stage 1.
+
 ## 7. Tests
 
 - Batched against unbatched (`disabled`): the same particles bit for bit for 1 / 4 / 16 instances, including
