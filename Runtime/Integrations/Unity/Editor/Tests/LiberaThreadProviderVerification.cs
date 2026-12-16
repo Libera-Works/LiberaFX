@@ -63,7 +63,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     Restart(workers);
                     var digests = Play(packages, systems, mixed, 120, true, out var ms);
-                    Debug.Log($"LiberaThreadProviderVerification: 120 mixed effects x 120 frames, {workers} worker(s): {ms:F1} ms advancing");
+                    Debug.Log($"LiberaThreadProviderVerification: 120 mixed effects, {workers} worker(s): {ms / 120:F3} ms per frame (effect world advance)");
                     if (reference == null) { reference = digests; continue; }
                     for (var i = 0; i < mixed.Length; ++i)
                         Require(digests[i] == reference[i], $"Effect {i} with {workers} workers equals one thread");

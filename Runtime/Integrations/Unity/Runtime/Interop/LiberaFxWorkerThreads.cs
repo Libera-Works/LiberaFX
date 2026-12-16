@@ -1,0 +1,92 @@
+using System;
+using System.Threading;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    /// <summary>
+    /// #251 (docs/design/thread-provider.md, form B): the threads LIBERA FX runs on in Unity. LIBERA FX never starts
+    /// threads itself; this class starts <see cref="WorkerCount"/> background threads named "LiberaFX Worker n", each
+    /// calling libera_worker_threads_main, and hands the handle to the shared effect world, the preview world and
+    /// hosts that advance on their own. Results are bit-identical for any count. Stopped and joined on quit and
+    /// before a domain reload.
+    /// </summary>
+    public static class LiberaFxWorkerThreads
+    {
+        /// <summary>Most workers (lanes = workers + 1, the caller included).</summary>
+        public const int MaximumWorkers = 15;
+
+        static readonly object Gate = new object();
+        static int workerCount = Math.Min(7, Math.Max(0, Environment.ProcessorCount - 1));
+        static ulong handle;
+        static Thread[] threads = Array.Empty<Thread>();
+        static bool hooked;
+
+        /// <summary>
+        /// Worker threads besides the caller (default: processor count - 1, at most 7; 0 = one thread). Set it before
+        /// the first effect plays: worlds keep the threads they were created with.
+        /// </summary>
+        public static int WorkerCount
+        {
+            get => workerCount;
+            set
+            {
+                if (value < 0 || value > MaximumWorkers)
+                    throw new ArgumentOutOfRangeException(nameof(value), $"0..{MaximumWorkers}");
+                workerCount = value;
+            }
+        }
+
+        /// <summary>The native WorkerThreads handle, started on first use; 0 with no workers (one thread).</summary>
+        internal static ulong Handle
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    if (handle != 0 || workerCount == 0) return handle;
+                    Hook();
+                    if (PreparedNative.libera_worker_threads_create((uint)workerCount, out var created) != NativeResult.Ok)
+                        return 0;
+                    handle = created;
+                    threads = new Thread[workerCount];
+                    for (var index = 0; index < threads.Length; ++index)
+                    {
+                        var lane = (uint)index;
+                        threads[index] = new Thread(() => PreparedNative.libera_worker_threads_main(created, lane))
+                        {
+                            IsBackground = true,
+                            Name = "LiberaFX Worker " + index
+                        };
+                        threads[index].Start();
+                    }
+                    return handle;
+                }
+            }
+        }
+
+        /// <summary>Stops and joins the workers. Worlds and hosts made with them run on one thread afterwards.</summary>
+        public static void Shutdown()
+        {
+            lock (Gate)
+            {
+                if (handle == 0) return;
+                PreparedNative.libera_worker_threads_stop(handle);
+                foreach (var thread in threads) thread.Join();
+                PreparedNative.libera_worker_threads_release(handle);
+                handle = 0;
+                threads = Array.Empty<Thread>();
+            }
+        }
+
+        static void Hook()
+        {
+            if (hooked) return;
+            hooked = true;
+            Application.quitting += Shutdown;
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Shutdown;
+#endif
+        }
+    }
+}
