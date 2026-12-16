@@ -93,6 +93,10 @@ LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_create(
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(
     LiberaEffectWorldHandle world, LiberaEffectFrame* frames, uint32_t count);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle world);
+/* #256 async advance: the calling thread becomes the world's owner (LIBERA_BUSY during an advance). Claim it on the task
+   that advances and back on the game thread after waiting for that task; advance on the game thread a frame with a host
+   that is not worker safe (libera_spawnable_host_worker_safe). */
+LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_claim_owner_thread(LiberaEffectWorldHandle world);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_worker_safe(uint64_t host, uint32_t* outSafe);
 /* Flags: shared batch=1, worker execution=2, pool reuse=4, parallel preparation=8. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_execution_capabilities(uint64_t host,

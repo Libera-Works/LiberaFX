@@ -117,6 +117,11 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
     Result budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept;
     EffectWorldStats stats() const noexcept;
+    // #256 async advance: the calling thread becomes the owner (Busy during an advance). An engine that advances on a
+    // task claims the world on the task before advance and back on its game thread before it touches the world again;
+    // the engine orders the two (the task's start and its wait). Hosts that do not support worker execution run their
+    // callbacks on the owner, so advance a frame with any of them on the game thread.
+    Result claimOwnerThread() noexcept;
     // Owner thread, between advances. Shapes stay until removed; the next advance
     // collects them. Tags use the hierarchical Libera tag form.
     Result setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,

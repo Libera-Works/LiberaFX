@@ -1,10 +1,12 @@
 // Game-facing control: signals, game and node properties, owner matrix, time scale, instance targets and values.
+#include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "liberafx/LbCoordinateBasis.h"
 
 auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (!nodeId.IsValid()) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -30,6 +32,7 @@ auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeRe
 
 auto ULiberaSpawnableComponent::FireGameSignal(const FString& name) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -55,6 +58,7 @@ auto ULiberaSpawnableComponent::FireGameSignal(const FString& name) -> ELiberaRu
 
 auto ULiberaSpawnableComponent::SetGameProperty(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty() || values.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -66,6 +70,7 @@ auto ULiberaSpawnableComponent::SetGameProperty(const FString& name, const TArra
 auto ULiberaSpawnableComponent::SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
     const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
@@ -78,12 +83,14 @@ auto ULiberaSpawnableComponent::SetGameSpatialProperty(const FString& name, ELib
 
 auto ULiberaSpawnableComponent::SetGameLocationProperty(const FString& name, FVector location) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SetGameSpatialProperty(name, ELiberaSpatialValueKind::Position, {location.X, location.Y, location.Z});
 }
 
 auto ULiberaSpawnableComponent::SetGameTransformProperty(const FString& name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
     const auto matrix = transform.ToMatrixWithScale();
     auto values = TArray<double>{};
@@ -96,6 +103,7 @@ auto ULiberaSpawnableComponent::SetGameTransformProperty(const FString& name, co
 auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
     TArray<double>& worldValues) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     worldValues.Reset();
     const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
     if (effectValues.Num() != width) return ELiberaRuntimeResult::InvalidArgument;
@@ -160,11 +168,13 @@ FVector ULiberaSpawnableComponent::EffectOrigin() const
 
 auto ULiberaSpawnableComponent::SetGameBoolProperty(const FString& name, bool value) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SetGameProperty(name, TArray<double>{value ? 1.0 : 0.0});
 }
 
 auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     // #144 stage 5: a 3x4 (12 lanes) or a 4x4 whose last row is (0, 0, 0, 1).
@@ -175,6 +185,7 @@ auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> 
 
 void ULiberaSpawnableComponent::SetEffectOrigin(FVector WorldPosition)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     bHasEffectOriginOverride = true;
     EffectOriginOverride = WorldPosition;
@@ -182,12 +193,14 @@ void ULiberaSpawnableComponent::SetEffectOrigin(FVector WorldPosition)
 
 void ULiberaSpawnableComponent::ClearEffectOrigin()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     bHasEffectOriginOverride = false;
 }
 
 auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > 1000000) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (NativeHost) {
@@ -200,6 +213,7 @@ auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResu
 
 auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (NewSeed < 0 || NewSeed > 0xffffffffll) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (NativeHost) {
@@ -212,12 +226,14 @@ auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
 
 auto ULiberaSpawnableComponent::GetInstanceSeed() const -> int64
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost ? static_cast<int64>(NativeHost->instanceSeed()) : Seed;
 }
 
 auto ULiberaSpawnableComponent::SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
     uint32 inputSlot, uint32 component, bool isInt32, int32 intValue, double floatValue) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!nodeId.IsValid()) return ELiberaRuntimeResult::InvalidArgument;
     auto update = liberafx::host::ParameterDeltaUpdate{};
     if (containerId.IsValid()) LiberaNodeIdBytes(containerId, update.containerId);
@@ -233,6 +249,7 @@ auto ULiberaSpawnableComponent::SetNodeParameter(const FGuid& containerId, const
 auto ULiberaSpawnableComponent::SetNodeParameters(
     const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!updates && updateCount != 0) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
@@ -257,6 +274,7 @@ auto ULiberaSpawnableComponent::SetNodeParameters(
 
 auto ULiberaSpawnableComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     generation = 0;
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
@@ -274,6 +292,7 @@ auto ULiberaSpawnableComponent::GetInstanceTarget(FGuid containerId, int64 insta
 auto ULiberaSpawnableComponent::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (name.Len() != FCString::Strlen(*name)) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
@@ -290,6 +309,7 @@ auto ULiberaSpawnableComponent::SetInstanceProperty(int64 generation, FGuid cont
 auto ULiberaSpawnableComponent::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     values.Reset();
     if (name.Len() != FCString::Strlen(*name)) return ELiberaRuntimeResult::InvalidArgument;
@@ -311,6 +331,7 @@ auto ULiberaSpawnableComponent::GetInstanceProperty(int64 generation, FGuid cont
 auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (name.Len() != FCString::Strlen(*name)) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
@@ -333,6 +354,7 @@ auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid conta
 
 int32 ULiberaSpawnableComponent::HostQualityTier() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost) return -1;
     const auto quality = NativeHost->hostQuality();
     return quality.availability == liberafx::HostQualityAvailability::Known ? int32(quality.tier) : -1;
@@ -341,6 +363,7 @@ int32 ULiberaSpawnableComponent::HostQualityTier() const
 auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,
     int32& componentCount) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     value = FVector4(0, 0, 0, 0);
     componentCount = 0;
@@ -361,6 +384,7 @@ auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,
 auto ULiberaSpawnableComponent::ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
     FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     value = FVector4(0, 0, 0, 0);
     componentCount = 0;
@@ -385,6 +409,7 @@ auto ULiberaSpawnableComponent::ReadChildValue(FGuid containerId, int64 instance
 auto ULiberaSpawnableComponent::ReadScopeEmissionEnd(FGuid containerId, int64 instanceId,
     double& endTime) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     endTime = 0;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
@@ -403,6 +428,7 @@ auto ULiberaSpawnableComponent::ReadScopeEmissionEnd(FGuid containerId, int64 in
 auto ULiberaSpawnableComponent::ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart,
     double scopeStart, double now, bool& bOpen, double& seconds) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     bOpen = false;
     seconds = 0;
@@ -425,6 +451,7 @@ auto ULiberaSpawnableComponent::ReadScopeEmissionWindow(FGuid containerId, int64
 
 double ULiberaSpawnableComponent::ReadFixedStep(int32& steps) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     steps = 0;
     if (!NativeHost || DebugJobPending()) return 0;
@@ -435,6 +462,7 @@ double ULiberaSpawnableComponent::ReadFixedStep(int32& steps) const
 
 auto ULiberaSpawnableComponent::WatchFixedStepValue(FGuid nodeId) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
@@ -446,6 +474,7 @@ auto ULiberaSpawnableComponent::WatchFixedStepValue(FGuid nodeId) -> ELiberaRunt
 
 auto ULiberaSpawnableComponent::ReadFixedStepTime(int32 step, double& time) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     time = 0;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
@@ -457,6 +486,7 @@ auto ULiberaSpawnableComponent::ReadFixedStepTime(int32 step, double& time) cons
 auto ULiberaSpawnableComponent::ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step,
     FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     value = FVector4(0, 0, 0, 0);
     componentCount = 0;
@@ -486,6 +516,7 @@ auto ULiberaSpawnableComponent::ReadFixedStepValue(FGuid containerId, int64 inst
 auto ULiberaSpawnableComponent::FireGameSignalValue(const FString& name, const TArray<double>& values, int32 kind)
     -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty() || values.IsEmpty() || values.Num() > 16) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -507,21 +538,25 @@ auto ULiberaSpawnableComponent::FireGameSignalValue(const FString& name, const T
 auto ULiberaSpawnableComponent::FireGameSignalWithValues(const FString& name, const TArray<double>& values)
     -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireGameSignalValue(name, values, -1);
 }
 
 auto ULiberaSpawnableComponent::FireGameSignalWithFloat(const FString& name, double value) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireGameSignalValue(name, {value}, -1);
 }
 
 auto ULiberaSpawnableComponent::FireGameSignalWithColor(const FString& name, FLinearColor color) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireGameSignalValue(name, {color.R, color.G, color.B, color.A}, -1);
 }
 
 auto ULiberaSpawnableComponent::FireGameSignalAtLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireGameSignalValue(name, {location.X, location.Y, location.Z},
         static_cast<int32>(ELiberaSpatialValueKind::Position));
 }
@@ -529,6 +564,7 @@ auto ULiberaSpawnableComponent::FireGameSignalAtLocation(const FString& name, FV
 auto ULiberaSpawnableComponent::FireGameSignalWithTransform(const FString& name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
     const auto matrix = transform.ToMatrixWithScale();
     auto values = TArray<double>{};
@@ -541,12 +577,14 @@ auto ULiberaSpawnableComponent::FireGameSignalWithTransform(const FString& name,
 auto ULiberaSpawnableComponent::FireGameSpatialSignal(const FString& name, ELiberaSpatialValueKind kind,
     const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireGameSignalValue(name, values, static_cast<int32>(kind));
 }
 
 auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, const TArray<double>& values, int32 kind) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (name.Len() != FCString::Strlen(*name) || values.IsEmpty() || values.Num() > 16)
         return ELiberaRuntimeResult::InvalidArgument;
@@ -572,11 +610,13 @@ auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid 
 auto ULiberaSpawnableComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireInstanceSignalValue(generation, containerId, instanceId, name, values, -1);
 }
 
 auto ULiberaSpawnableComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
     const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireInstanceSignalValue(generation, containerId, instanceId, name, values, static_cast<int32>(kind));
 }

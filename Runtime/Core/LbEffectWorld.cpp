@@ -606,6 +606,12 @@ std::size_t EffectWorld::physicsEvents(FieldPhysicsEvent *out, std::size_t capac
     }
     return events.size();
 }
+Result EffectWorld::claimOwnerThread() noexcept
+{
+    if (impl_->active) return Result::Busy;
+    impl_->owner = std::this_thread::get_id();
+    return Result::Ok;
+}
 Result EffectWorld::setSharedPoints(std::uint64_t publisher, const char *name, const double *positions, const std::uint64_t *ids,
                                     std::size_t count, const char *const *attributeNames, std::size_t attributeCount,
                                     const float *values, const CoordinateBasis &basis) noexcept

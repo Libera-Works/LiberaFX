@@ -1,4 +1,5 @@
 #include "Components/LiberaSpawnableComponent.h"
+#include "Transport/LiberaSharedEffectWorld.h"
 #include "Animation/MorphTarget.h"
 #include "Components/SkinnedMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -244,6 +245,7 @@ USkinnedMeshComponent* FindSkinnedComponent(const ULiberaSpawnableComponent& own
 
 bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, const std::string& name)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto* component = FindSkinnedComponent(*this, identity);
     auto* asset = component ? component->GetSkinnedAsset() : nullptr;
     auto* mesh = Cast<USkeletalMesh>(asset);
@@ -304,6 +306,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
 
 liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::SpawnableHost& host) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     for (const auto& skin : PointSetSkins)
     {
         const auto* component = skin.Mesh.Get();
@@ -343,6 +346,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::Spawn
 
 bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost) return false;
     PointSetSkins.Reset();
     // A new host has no splines or points yet: send them all at the first step.
@@ -407,6 +411,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
 
 bool ULiberaSpawnableComponent::SupplyPointSetTextures()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     for (const auto& name : NativeHost->pointSetTextureIdentities())
     {
         const auto identity = FString(UTF8_TO_TCHAR(name.c_str()));
@@ -448,6 +453,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
 #if WITH_EDITOR
 void ULiberaSpawnableComponent::BakePointSetMeshes()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     const auto playing = bIsPlaying;
     if (Play(true) == ELiberaRuntimeResult::Ok && !playing) Stop();
 }

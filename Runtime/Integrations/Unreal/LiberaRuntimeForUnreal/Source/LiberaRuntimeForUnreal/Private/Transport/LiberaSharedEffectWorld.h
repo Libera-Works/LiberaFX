@@ -19,6 +19,8 @@ struct FFrameTimings
     liberafx::EffectWorldStats World;
     // #256: Complete broken down (LiberaHandoffTimings::EStage order), seconds summed over the frame's components.
     double Stages[9]{};
+    // #256 async advance: how long the game thread waited for the advance (it ran on a task while the game went on).
+    double Wait = 0;
 };
 bool LastFrameTimings(UWorld *world, FFrameTimings &out);
 // #153: the world's prepared pools summed (empty outside a game world).
@@ -35,6 +37,9 @@ bool IsSharedWorld(UWorld *world);
 // #179: advances the frames queued in this world now, in one shared frame (the editor preview steps its instances
 // together, several times a tick while it catches up). Without queued frames it does nothing.
 void AdvanceNow(UWorld *world);
+// #256: waits for the world's advance in flight (libera.Threads.AsyncAdvance), so the game thread may touch effects and
+// the world's Fields; free while none is in flight. Every component call and world glue function above calls it.
+void JoinAdvance(UWorld *world);
 // #179: a world enabled by EnableSharedWorld starts over (the preview restarts its instances): what the last run left
 // in it, such as lingering wind, does not reach the replay. Game worlds are never reset.
 void ResetSharedWorld(UWorld *world);

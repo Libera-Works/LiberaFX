@@ -2,6 +2,7 @@
 // samples Unreal (cameras, the owner's transform and attachment) and Core decides (#139, liberafx/host/LbFrameInputs.h):
 // camera cuts, the Owner Matrix, and the reserved __LFX_DISCONTINUITY (1 on the frame of a report, else 0), _KIND,
 // _PREVIOUS and _NEXT properties. Detected kinds: -1 re-attached, -2 teleport, -3 camera cut.
+#include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponentPrivate.h"
 
 #include "Components/SceneComponent.h"
@@ -14,6 +15,7 @@ void FLiberaFrameInputsDeleter::operator()(liberafx::host::FrameInputs* value) c
 
 const USceneComponent* ULiberaSpawnableComponent::OwnerPlacement() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // #209: a Libera Effect placed in the actor's hierarchy (the root, or attached to a component, socket or bone) is the
     // owner; an unplaced one (created at runtime and never attached) leaves the owner to the actor's root, as before.
     const auto* owner = GetOwner();
@@ -27,6 +29,7 @@ const USceneComponent* ULiberaSpawnableComponent::OwnerPlacement() const
 
 FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // The same transform the Owner Matrix publishes.
     const auto* owner = GetOwner();
     if (!owner) return FTransform::Identity;
@@ -36,6 +39,7 @@ FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
 
 uint64 ULiberaSpawnableComponent::CurrentOwnerParentIdentity() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // The attach parent and socket: either changing is a re-attachment. With a placed Libera Effect (#209) both its
     // own attachment and the actor root's count.
     const auto* actor = GetOwner();
@@ -56,6 +60,7 @@ uint64 ULiberaSpawnableComponent::CurrentOwnerParentIdentity() const
 
 void ULiberaSpawnableComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});
     // Negative kinds belong to the glue's own detections.
@@ -65,6 +70,7 @@ void ULiberaSpawnableComponent::ReportOwnerDiscontinuity(const FTransform& Previ
 
 void ULiberaSpawnableComponent::ReportOwnerJump(int32 Kind)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});
     // From the owner last published to the owner at the next publish.
@@ -73,6 +79,7 @@ void ULiberaSpawnableComponent::ReportOwnerJump(int32 Kind)
 
 liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::SpawnableHost& host)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});
     auto& inputs = *FrameInputs;
     // A new host starts without history: its first frame only primes the detection.

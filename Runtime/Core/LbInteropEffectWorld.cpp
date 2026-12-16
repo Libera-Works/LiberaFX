@@ -168,6 +168,19 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle 
             return LIBERA_OK;
         });
 }
+int32_t LIBERA_INTEROP_CALL libera_effect_world_claim_owner_thread(LiberaEffectWorldHandle handle)
+{
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            const auto found = effectWorlds.find(handle);
+            if (found == effectWorlds.end()) return LIBERA_INVALID_HANDLE;
+            const auto result = found->second.world->claimOwnerThread();
+            if (result != liberafx::Result::Ok) return toLiberaResult(result);
+            found->second.owner = std::this_thread::get_id();
+            return LIBERA_OK;
+        });
+}
 int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle handle)
 {
     return guarded(

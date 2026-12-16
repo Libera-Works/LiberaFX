@@ -1,4 +1,5 @@
 #include "Components/LiberaSpawnableComponent.h"
+#include "Transport/LiberaSharedEffectWorld.h"
 #include "Components/SplineComponent.h"
 #include "GameFramework/Actor.h"
 #include "liberafx/LbSpawnableHost.h"
@@ -50,6 +51,7 @@ TArray<float> ReadSplineKnots(const USplineComponent& spline, const FTransform& 
 
 void ULiberaSpawnableComponent::SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto* entry = PointSetPoints.FindByPredicate([&](const FLiberaPointSetPointsSlot& item) { return item.Slot == Slot; });
     if (!entry)
     {
@@ -71,6 +73,7 @@ void ULiberaSpawnableComponent::SetPointSetPoints(const FString& Slot, const TAr
 
 liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::SpawnableHost& host) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     const auto slots = host.pointSetCurveSlots();
     if (!slots.empty())
     {

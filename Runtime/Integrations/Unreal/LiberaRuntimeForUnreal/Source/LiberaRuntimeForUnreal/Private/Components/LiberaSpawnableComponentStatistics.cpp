@@ -3,6 +3,7 @@
 // builds skipped as not visible, warns once per counter with the limit behind it, and feeds the LiberaFX stat group
 // ("stat LiberaFX"). GPU time is engine-wide ("stat gpu": LiberaFX GPU Simulate, Render Graph, Fluid 3D); per effect
 // GPU time is not measured (limit gpu-time-per-effect).
+#include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponentPrivate.h"
 
 #include "Stats/Stats.h"
@@ -26,6 +27,7 @@ DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared acquires refused"), STAT_LiberaFxPrepa
 
 void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto engine = liberafx::EngineStatistics{};
     auto visibilitySkips = uint64{};
     if (RenderState)
@@ -82,6 +84,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
 
 bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Out) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaPreparedPoolStatistics{};
     auto* world = GetWorld();
     if (!world || !world->IsGameWorld()) return false;
@@ -102,6 +105,7 @@ bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolSta
 
 bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaEffectStatistics{};
     if (!NativeHost) return false;
     auto statistics = liberafx::EffectStatistics{};

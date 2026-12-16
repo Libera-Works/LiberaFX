@@ -5,8 +5,11 @@
 //   /Game/LiberaComparison/NS_LiberaFountain_Sim10k   renderers disabled, Spawn Rate for ~10,000 live particles
 //   /Game/LiberaComparison/NS_LiberaFountain_Template renderers disabled, Spawn Rate 10000/s, everything else as
 //                                                     shipped (#151 stage 0: ~15,750 live with Lifetime 1.4-1.75 s)
+//   /Game/LiberaComparison/NS_LiberaFountain_Draw1    #256 scaling: the template with its sprite renderer, simulation
+//   /Game/LiberaComparison/NS_LiberaFountain_Draw1k   target CPU, Spawn Rate for ~1 / ~1,000 live particles
 // Spawn rates: -LiberaComparisonSpawnRates=<1k rate>,<10k rate> (particles per second). The LIBERA FX
-// fixtures (Tests/EngineComparisonFixtures.cs) use the same rates.
+// fixtures (Tests/EngineComparisonFixtures.cs) use the same rates. -LiberaComparisonDrawRates=<1 rate>,<1k rate>
+// (optional) adds the Draw systems: the live count over the template's own lifetime.
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "EdGraph/EdGraphPin.h"
@@ -72,7 +75,8 @@ bool SetFloatInput(UNiagaraGraph& graph, ENiagaraScriptUsage usage, const FStrin
     return true;
 }
 
-UNiagaraSystem* CreateSystem(UNiagaraEmitter& templateEmitter, const FString& name, TOptional<float> spawnRate, FString& error)
+UNiagaraSystem* CreateSystem(UNiagaraEmitter& templateEmitter, const FString& name, TOptional<float> spawnRate, FString& error,
+    bool keepRenderers = false)
 {
     const auto packageName = TEXT("/Game/LiberaComparison/") + name;
     auto* package = CreatePackage(*packageName);
@@ -87,7 +91,8 @@ UNiagaraSystem* CreateSystem(UNiagaraEmitter& templateEmitter, const FString& na
     auto* source = Cast<UNiagaraScriptSource>(data->GraphSource);
     if (spawnRate)
     {
-        for (auto* renderer : data->GetRenderers()) renderer->SetIsEnabled(false);
+        if (!keepRenderers)
+            for (auto* renderer : data->GetRenderers()) renderer->SetIsEnabled(false);
         if (!source || !SetFloatInput(*source->NodeGraph, ENiagaraScriptUsage::EmitterUpdateScript, TEXT("SpawnRate"),
             TEXT("SpawnRate"), *spawnRate, error))
             return nullptr;
@@ -132,5 +137,16 @@ bool FLiberaNiagaraComparisonAssetsTest::RunTest(const FString&)
     if (!TestNotNull(*(TEXT("1k system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Sim1k"), FCString::Atof(*parts[0]), error))) return false;
     if (!TestNotNull(*(TEXT("10k system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Sim10k"), FCString::Atof(*parts[1]), error))) return false;
     if (!TestNotNull(*(TEXT("Template system ") + error), CreateSystem(*emitter, TEXT("NS_LiberaFountain_Template"), 10000.0f, error))) return false;
+    auto drawRates = FString{};
+    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaComparisonDrawRates="), drawRates, false))
+    {
+        auto draw = TArray<FString>{};
+        drawRates.ParseIntoArray(draw, TEXT(","));
+        if (!TestEqual(TEXT("Two draw rates"), draw.Num(), 2)) return false;
+        if (!TestNotNull(*(TEXT("Draw 1 system ") + error),
+                         CreateSystem(*emitter, TEXT("NS_LiberaFountain_Draw1"), FCString::Atof(*draw[0]), error, true))) return false;
+        if (!TestNotNull(*(TEXT("Draw 1k system ") + error),
+                         CreateSystem(*emitter, TEXT("NS_LiberaFountain_Draw1k"), FCString::Atof(*draw[1]), error, true))) return false;
+    }
     return true;
 }

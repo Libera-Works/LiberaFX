@@ -4,6 +4,7 @@
 // every effect equal bit for bit. Also the WorkerThreads contract (every task once, stop, bad indices).
 // Without fixtures (the everyday native-ctest) the same comparison runs on 120 effects built here: CPU systems with
 // empty programs (emission, ids, ages, retirement and the scheduling of the three phases, no particle math).
+#include <thread>
 #include "ProgramFixture.h"
 #include "TestThreads.h"
 #include "liberafx/LbFormatVersions.h"
@@ -116,6 +117,7 @@ struct Config final {
     Order order;
     std::size_t bigEffectWork = 2048;
     EffectSchedule schedule = EffectSchedule::Adaptive;
+    bool async = false; // #256: every advance on another thread (claimOwnerThread there and back)
 };
 struct Run final {
     std::vector<std::uint64_t> digests; // per effect
@@ -162,7 +164,21 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
         time += delta;
         if (config.order == Order::ShuffledEachFrame) std::shuffle(order.begin(), order.end(), random);
         for (auto slot = std::size_t{}; slot < order.size(); ++slot) frames[slot] = {hosts[order[slot]].get(), time, delta};
-        check(world->advance(frames.data(), frames.size()));
+        if (config.async)
+        {
+            // #256: the advance on a task thread (the engine's game work would run here), then the world comes back.
+            require(world->setViews(nullptr, 0) == Result::Ok, "The owner sets views before the task claims the world.");
+            auto status = Result::NotReady;
+            auto task = std::thread([&] {
+                check(world->claimOwnerThread());
+                status = world->advance(frames.data(), frames.size());
+            });
+            task.join();
+            require(world->setViews(nullptr, 0) == Result::Busy, "The game thread used the world the task claimed.");
+            check(world->claimOwnerThread());
+            check(status);
+        }
+        else check(world->advance(frames.data(), frames.size()));
         for (const auto& entry : frames) check(entry.result);
         result.big = std::max(result.big, world->stats().lastBigEffects);
         result.parallel = std::max(result.parallel, world->stats().lastParallelEffects);
@@ -275,6 +291,8 @@ int main(int argc, char** argv)
             {"form B, 1 worker, shuffled", workers1.threads(), Order::Shuffled},
             {"form B, 7 workers, shuffled every frame", workers7.threads(), Order::ShuffledEachFrame},
             {"one thread, reversed", {}, Order::Reversed},
+            // #256 async advance: each frame advances on another thread that claims the world.
+            {"form B, 7 workers, advanced on another thread", workers7.threads(), Order::InOrder, 2048, EffectSchedule::Adaptive, true},
             // §6a: the schedule changes the order only; the comparison below also times them.
             {"form B, 7 workers, static schedule", workers7.threads(), Order::InOrder, 2048, EffectSchedule::Static},
             {"form B, 7 workers, frame order", workers7.threads(), Order::InOrder, 2048, EffectSchedule::None},

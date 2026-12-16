@@ -8,7 +8,10 @@ using LiberaFx.Services.Samples;
 // (Tools/Benchmarks/Unity, Tools/Benchmarks/Unreal). Every package is the bundled CpuFountain sample graph;
 // the simulation variants only change the container's rate and capacity, so the benchmark is the sample.
 //   engine-fountain-visual.lfxp      the sample as shipped
-//   engine-fountain-sim-10/1k/10k    the same graph emitting for ~10 / 1,000 / 10,000 live particles
+//   engine-fountain-sim-1/10/1k/10k  the same graph emitting for ~1 / 10 / 1,000 / 10,000 live particles
+//   engine-fountain-points-<N>x<1|1k>  #256: ONE effect drawing N fountains at the N points of the shared name
+//                                    LiberaComparison/Fountains (External Points, From = Shared name), each emitting
+//                                    for ~1 or ~1,000 live particles: the point-passing column of the scaling comparison
 //   engine-fountain-template.lfxp    #151 stage 0: the engine's Fountain template rebuilt at 10000/s
 //                                    (EngineComparisonTemplateFixture)
 //   engine-fountain-spec.json        the sample's values (lifetime, size, colour, velocity, gravity, curves, rates)
@@ -48,7 +51,7 @@ internal static class EngineComparisonFixtures
         File.WriteAllText(Path.Combine(directory, "engine-fountain-spec.json"), spec.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.WriteAllBytes(Path.Combine(directory, "engine-fountain-visual.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
-        foreach (var (label, live) in new[] { ("10", 10), ("1k", 1000), ("10k", 10000) })
+        foreach (var (label, live) in new[] { ("1", 1), ("10", 10), ("1k", 1000), ("10k", 10000) })
         {
             var variant = graph with { Nodes = graph.Nodes.Select(node => node.Id != container.Id ? node : node with { Parameters =
             [
@@ -59,8 +62,75 @@ internal static class EngineComparisonFixtures
             File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-sim-{label}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(variant)));
         }
+        var saved = SharedPointNames.Current;
+        SharedPointNames.Current = [new SharedPointName(PointsId, PointsName, [])];
+        try
+        {
+            foreach (var count in new[] { 10, 100, 500 })
+                foreach (var (label, live) in new[] { ("1", 1), ("1k", 1000) })
+                {
+                    var points = FromSharedPoints(graph, container.Id, count * live / lifetime, Math.Max(64, count * live * 2));
+                    GraphValidator.ValidateDocument(points);
+                    File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-points-{count}x{label}.lfxp"),
+                        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(points)));
+                }
+        }
+        finally { SharedPointNames.Current = saved; }
         File.WriteAllBytes(Path.Combine(directory, "engine-fountain-template.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineComparisonTemplateFixture.Create(graph))));
+    }
+
+    // #256: the shared name the point-passing fixtures read; the engine publishes N points under it.
+    internal const string PointsName = "LiberaComparison/Fountains";
+    internal static readonly Guid PointsId = new("25600000-0000-0000-0000-000000000001");
+    const string PointsSet = "Fountains";
+
+    // The sample with its particles born at a random point of the shared name instead of at the emitter (Spawn:
+    // Point Set Sample on the vertices → Point Set Read Position), the rate and capacity for every fountain.
+    static GraphSnapshot FromSharedPoints(GraphSnapshot graph, Guid container, double rate, int capacity)
+    {
+        GraphSnapshot Rewire(GraphSnapshot current)
+        {
+            var nodes = current.Nodes.Select(node => node with
+            {
+                ChildGraph = node.ChildGraph is { } child ? Rewire(child) : null,
+                Parameters = node.Id != container ? node.Parameters :
+                [
+                    .. node.Parameters!.Where(item => item.Id is not "rate" and not "capacity"),
+                    new("rate", "float", JsonSerializer.SerializeToElement(rate)),
+                    new("capacity", "int", JsonSerializer.SerializeToElement(capacity)),
+                ],
+            }).ToList();
+            var edges = current.Connections.ToList();
+            var emitter = nodes.SingleOrDefault(node => node.Name == "Emitter position");
+            if (emitter is null) return current with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+            var wire = edges.Single(edge => edge.SourceNodeId == emitter.Id && edge.TargetPortId == "position");
+            edges.Remove(wire);
+            var sample = Node("PointSetSample", "A fountain's point", ("pointSet", "string", PointsSet), ("domain", "string", "vertex"));
+            var read = Node("PointSetRead", "Its position");
+            nodes.Add(sample);
+            nodes.Add(read);
+            edges.Add(new(sample.Id, read.Id, "location", "location"));
+            edges.Add(new(read.Id, wire.TargetNodeId, "position", "Position"));
+            return current with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+        }
+        var rewired = Rewire(graph);
+        var external = Node(PointSetTable.ExternalPointsKind, "Every fountain", ("source", "string", "shared"),
+            ("shared", "string", PointsId.ToString("D")), ("sharedName", "string", PointsName));
+        var output = Node(PointSetTable.OutputKind, "Point Set", ("name", "string", PointsSet));
+        var layer = Node(GraphLayers.AttributeLayerKind, "Attribute Graph") with
+        {
+            ChildGraph = new([external, output], [new(external.Id, output.Id, "model", "points")]),
+        };
+        return rewired with { Nodes = [.. rewired.Nodes, layer] };
+    }
+
+    static GraphNodeSnapshot Node(string kind, string name, params (string Id, string Type, object Value)[] values)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == kind);
+        return RenderGraphSchema.WithDefault(new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType,
+            definition.PortCategory, Parameters: values.Select(value =>
+                new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value))).ToArray()));
     }
 
     static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>

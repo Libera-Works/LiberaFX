@@ -1,4 +1,5 @@
 #include "LiberaSpawnableComponent.h"
+#include "Transport/LiberaSharedEffectWorld.h"
 #include "Transport/LiberaHandoffTimings.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
@@ -87,6 +88,7 @@ ULiberaSpawnableComponent::~ULiberaSpawnableComponent() = default;
 
 int64 ULiberaSpawnableComponent::GetDebuggerGeneration() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     return NativeHost && !DebugJobPending() ? static_cast<int64>(NativeHost->debugGeneration()) : 0;
 }
@@ -107,6 +109,7 @@ liberafx::TopologyBackend HostTopologyBackend(ELiberaTopologyBackendChoice choic
 auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid containerId,
     int64 instanceId, const FString& invitation) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
 #if PLATFORM_WINDOWS
     if (!NativeHost) return ELiberaRuntimeResult::NotReady;
@@ -141,6 +144,7 @@ auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid 
 
 void ULiberaSpawnableComponent::AttachLocalDebugger()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
 #if WITH_EDITORONLY_DATA
     auto invitation = MoveTemp(LocalDebuggerInvitation);
     LocalDebuggerInvitation.Reset();
@@ -159,6 +163,7 @@ bool ULiberaSpawnableComponent::DebugJobPending() const
 
 void ULiberaSpawnableComponent::ReleaseDebugger()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
 #if PLATFORM_WINDOWS
     if (DebugJobPending() && DebugState->last.operation == liberafx::host::SpawnableDebugOperation::Advance)
         RealTimeSeconds = DebugState->last.time;
@@ -169,6 +174,7 @@ void ULiberaSpawnableComponent::ReleaseDebugger()
 
 void ULiberaSpawnableComponent::DetachExecutionDebugger()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!DebugState) return;
     auto generation = HostGeneration;
@@ -180,6 +186,7 @@ void ULiberaSpawnableComponent::DetachExecutionDebugger()
 
 void ULiberaSpawnableComponent::BeginPlay()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Super::BeginPlay();
     if (bUsePreparedHosts && Package)
     {
@@ -190,29 +197,34 @@ void ULiberaSpawnableComponent::BeginPlay()
 
 void ULiberaSpawnableComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Stop();
     Super::EndPlay(endPlayReason);
 }
 
 void ULiberaSpawnableComponent::BeginDestroy()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     ReleaseHost();
     Super::BeginDestroy();
 }
 
 void ULiberaSpawnableComponent::OnUnregister()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Super::OnUnregister();
 }
 
 void ULiberaSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     ReleaseHost();
     Super::OnComponentDestroyed(bDestroyingHierarchy);
 }
 
 auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     const auto coordinates = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
     if (!liberafx::validCoordinateBasis(coordinates)) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -375,6 +387,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
 
 void ULiberaSpawnableComponent::Pause()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     bIsPlaying = false;
     SetComponentTickEnabled(DebugJobPending());
@@ -382,11 +395,13 @@ void ULiberaSpawnableComponent::Pause()
 
 void ULiberaSpawnableComponent::Deactivate()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Super::Deactivate();
 }
 
 auto ULiberaSpawnableComponent::RequestNaturalEnd() -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
 #if PLATFORM_WINDOWS
@@ -408,11 +423,13 @@ auto ULiberaSpawnableComponent::RequestNaturalEnd() -> ELiberaRuntimeResult
 
 auto ULiberaSpawnableComponent::ForceTerminate() -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return ForceTerminateScope(FGuid{}, 0, true);
 }
 
 auto ULiberaSpawnableComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!containerId.IsValid() || instanceId == 0) return Report(ELiberaRuntimeResult::InvalidArgument);
     return ForceTerminateScope(containerId, instanceId, false);
@@ -421,6 +438,7 @@ auto ULiberaSpawnableComponent::ForceTerminateChild(FGuid containerId, int64 ins
 auto ULiberaSpawnableComponent::ForceTerminateScope(FGuid containerId, int64 instanceId,
     bool wholeEffect) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
@@ -464,12 +482,14 @@ auto ULiberaSpawnableComponent::ForceTerminateScope(FGuid containerId, int64 ins
 
 auto ULiberaSpawnableComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NotifyEndRequestScope(FGuid{}, 0, userSignalNodeId, true);
 }
 
 auto ULiberaSpawnableComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
     FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!containerId.IsValid() || instanceId == 0) return Report(ELiberaRuntimeResult::InvalidArgument);
     return NotifyEndRequestScope(containerId, instanceId, userSignalNodeId, false);
@@ -478,6 +498,7 @@ auto ULiberaSpawnableComponent::NotifyChildEndRequest(FGuid containerId, int64 i
 auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 instanceId,
     FGuid userSignalNodeId, bool wholeEffect) -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (!userSignalNodeId.IsValid()) return Report(ELiberaRuntimeResult::InvalidArgument);
@@ -511,6 +532,7 @@ auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 i
 
 auto ULiberaSpawnableComponent::Stop() -> ELiberaRuntimeResult
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost)
     {
@@ -551,6 +573,7 @@ auto ULiberaSpawnableComponent::Stop() -> ELiberaRuntimeResult
 
 void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
 #if PLATFORM_WINDOWS
     if (!DebugState || !NativeHost) return;
     auto generation = HostGeneration;
@@ -696,11 +719,13 @@ liberafx::SpawnableHost* ULiberaSpawnableComponent::RenderHost() const
 }
 ELiberaTopologyBackend ULiberaSpawnableComponent::GetTopologyBackendInUse() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost && NativeHost->topologyBackend() == liberafx::TopologyBackend::ComputeOnly
         ? ELiberaTopologyBackend::ComputeOnly : ELiberaTopologyBackend::Parent;
 }
 bool ULiberaSpawnableComponent::UsesPreparedStorage() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost && static_cast<bool>(NativeHost.GetDeleter().Pool);
 }
 void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* current,uint64 generation,double deltaTime,uint8 status,int32 batchSize)
@@ -757,6 +782,7 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
 
 ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!IsInGameThread() || !Package) { return ELiberaRuntimeResult::NotReady; }
     const auto registry=LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
@@ -796,6 +822,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
 ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
     TArray<uint8>& bound, bool bRestart)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto paths = TArray<FSoftObjectPath>{};
     auto error = FString{};
     const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error);
@@ -953,6 +980,7 @@ void ULiberaSpawnableComponent::DrainEvents()
 
 void ULiberaSpawnableComponent::ReleaseHost()
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     ++HostGeneration;
     ReleaseDebugger();
     if (SkeletalPoseState) SkeletalPoseState->RemoveTickPrerequisites(*this);
@@ -968,6 +996,7 @@ void ULiberaSpawnableComponent::ReleaseHost()
 
 void ULiberaSpawnableComponent::SetCameraView(const FString& View, UCameraComponent* Camera)
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // #94 named views: "Game" follows the player's camera and "Menu" uses MenuCamera; other names are set here.
     if (View.IsEmpty()) return;
     if (IsValid(Camera)) CameraViews.Add(View, Camera);

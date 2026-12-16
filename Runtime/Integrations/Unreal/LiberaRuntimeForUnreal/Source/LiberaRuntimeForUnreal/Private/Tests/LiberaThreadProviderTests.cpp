@@ -45,6 +45,7 @@ struct FRun
     double TickSeconds = 0, Gather = 0, Advance = 0, Complete = 0, Parallel = 0, Big = 0, Owner = 0;
     std::size_t ParallelEffects = 0, BigEffects = 0, OwnerEffects = 0;
     double Stages[9]{}; // #256: the completion broken down (LiberaHandoffTimings::EStage)
+    double KickSeconds = 0, Wait = 0; // #256 async: the post-actor-tick broadcast alone; the game thread's wait
     bool Ok = true;
 };
 
@@ -73,7 +74,7 @@ static void Mix(uint64& hash, const void* data, SIZE_T size)
 
 // One shared effect world (a new game world, so the effect world is created with the current lane setting).
 static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const TArray<int32>& kinds, int32 frames,
-                UMaterial* additive, UMaterial* alpha, bool digest, int32 warmup = 0)
+                UMaterial* additive, UMaterial* alpha, bool digest, int32 warmup = 0, bool async = false)
 {
     auto run = FRun{};
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
@@ -119,8 +120,18 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
         for (auto* effect : components) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         const auto start = FPlatformTime::Seconds();
         if (timed) run.TickSeconds += start - tickStart;
+        // #256 async: inside the world's tick the advance starts on a task at the post-actor-tick broadcast and the
+        // components complete at the end-of-frame updates (an engine frame's order; this world ticks no actors itself).
+        world->bInTick = async;
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        if (timed) run.AdvanceSeconds += FPlatformTime::Seconds() - start;
+        world->bInTick = false;
+        const auto kicked = FPlatformTime::Seconds();
+        if (async) FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.Broadcast(world);
+        if (timed)
+        {
+            run.AdvanceSeconds += FPlatformTime::Seconds() - start;
+            run.KickSeconds += kicked - start;
+        }
         auto timings = LiberaSharedEffects::FFrameTimings{};
         if (timed && LiberaSharedEffects::LastFrameTimings(world, timings))
         {
@@ -134,6 +145,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
             run.BigEffects = timings.World.lastBigEffects;
             run.OwnerEffects = timings.World.lastOwnerEffects;
             for (auto stage = 0; stage < 9; ++stage) run.Stages[stage] += timings.Stages[stage];
+            run.Wait += timings.Wait;
         }
     }
     for (auto index = 0; index < components.Num(); ++index)
@@ -241,6 +253,19 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
     }
     AddInfo(FString::Printf(TEXT("Render data digest %llx; prepared CPU sprite draws taken: %llu, %llu, %llu"), renderDigests[0],
                             taken[1], taken[2], taken[3]));
+    // #256: the advance on a task (libera.Threads.AsyncAdvance), completed at the end-of-frame updates: the same
+    // particles and the same render data as on the game thread.
+    {
+        LiberaHandoffTimings::GDigest = 1469598103934665603ull;
+        LiberaHandoffTimings::GDigestEnabled = true;
+        runs.Add(Run(*this, effects, mixed, 120, additive, alpha, true, 0, true));
+        LiberaHandoffTimings::GDigestEnabled = false;
+        TestTrue(TEXT("Async advance ran every effect"), runs.Last().Ok);
+        TestEqual(TEXT("Async advance: the render data equals the game thread's"), LiberaHandoffTimings::GDigest.load(), renderDigests[0]);
+        if (runs.Last().Digests.Num() == mixed.Num())
+            for (auto index = 0; index < mixed.Num(); ++index)
+                TestEqual(FString::Printf(TEXT("Effect %d: async equals one thread"), index), runs.Last().Digests[index], runs[0].Digests[index]);
+    }
     for (auto index = 0; index < mixed.Num(); ++index)
     {
         TestEqual(FString::Printf(TEXT("Effect %d: 2 threads equal one"), index), runs[1].Digests[index], runs[0].Digests[index]);
@@ -268,6 +293,20 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
                                 TEXT("submit %.3f), issue %.3f, broadcast %.3f, prepare %.3f"), ms(timed.Stages[0]), ms(timed.Stages[1]),
                                 ms(timed.Stages[2]), ms(timed.Stages[3]), ms(timed.Stages[4]), ms(timed.Stages[5]), ms(timed.Stages[6]),
                                 ms(timed.Stages[7]), ms(timed.Stages[8])));
+    }
+    // #256 async advance, automatic threads: the post-actor-tick broadcast only gathers and starts the task; the game
+    // thread waits at the end-of-frame updates (here right after: no game work in between, so the wait is the advance).
+    {
+        const auto timed = Run(*this, effects, fountains, 150, additive, alpha, false, 180, true);
+        TestTrue(TEXT("Async timing run"), timed.Ok);
+        const auto ms = [](double value) { return value * 1000 / 150; };
+        AddInfo(FString::Printf(TEXT("Timing: 100 Fountain effects, async, automatic threads, ms per frame: post-tick %.3f (gather and ")
+                                TEXT("start), end of frame %.3f = wait %.3f + complete %.3f"), ms(timed.KickSeconds),
+                                ms(timed.AdvanceSeconds - timed.KickSeconds), ms(timed.Wait), ms(timed.Complete)));
+        AddInfo(FString::Printf(TEXT("Timing: async: advance on the task %.3f; complete: events %.3f, statistics %.3f, stage %.3f (sprite read %.3f, ")
+                                TEXT("pack %.3f, submit %.3f), issue %.3f, broadcast %.3f, prepare %.3f"), ms(timed.Advance), ms(timed.Stages[0]),
+                                ms(timed.Stages[1]), ms(timed.Stages[2]), ms(timed.Stages[3]), ms(timed.Stages[4]), ms(timed.Stages[5]),
+                                ms(timed.Stages[6]), ms(timed.Stages[7]), ms(timed.Stages[8])));
     }
     return !HasAnyErrors();
 }

@@ -1,4 +1,5 @@
 #include "Components/LiberaSpawnableComponent.h"
+#include "Transport/LiberaSharedEffectWorld.h"
 
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaSpawnableRenderState.h"
@@ -11,11 +12,13 @@
 
 bool ULiberaSpawnableComponent::DrawsRootRenderView(const FSceneView& View) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return !RenderState || LiberaRenderViews::Draws(View, RenderState->GetRenderViewToken(FGuid()));
 }
 
 FName ULiberaSpawnableComponent::GetRootRenderView() const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return RenderState ? RenderState->GetRenderView(FGuid()) : FName(TEXT("Game"));
 }
 
@@ -23,6 +26,7 @@ FName ULiberaSpawnableComponent::GetRootRenderView() const
 bool ULiberaSpawnableComponent::CollectPostProcess(const double CameraToWorld[16], const double Projection[4],
     TArray<liberafx::post_process::Entry>& Out) const
 {
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost) return false;
     auto entries = std::array<liberafx::post_process::Entry, 16>{};
     auto count = std::size_t{};

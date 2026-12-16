@@ -139,6 +139,11 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
 auto PackageRenderRenderer::advance(SpawnableHost& host, double effectTime, PackageGpuRenderer* gpu,
     godot::String& gpuError) -> Result
 {
+    struct ClearPrepared final // #256: what prepareCpuReads read is for this update only
+    {
+        std::uint64_t& serial;
+        ~ClearPrepared() { serial = 0; }
+    } clearPrepared{preparedSerial_};
     if (!std::isfinite(effectTime) || effectTime < 0) {
         return Result::InvalidArgument;
     }
