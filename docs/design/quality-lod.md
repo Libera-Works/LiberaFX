@@ -479,16 +479,31 @@ every view (ribbons, see §8.2.8) read the value of the view that shows them mos
     instance pass once more per group, group 0 last). Draws that do not split read the strongest camera's value.
   - Unity: GPU Render Graphs run per camera already and read `FadeFor(camera)`; CPU sprites, models and metaballs build
     one copy per camera group (`LiberaFxLodViews.FadeGroups`), each submission filtered by `fadeGroup`.
+  - CPU ribbons (#258, every engine): the ribbon adapter (`ribbon_adapter::Geometry`) evaluates the strip's Render Graph
+    with group 0's value (`setLodFade`) and builds each further group's strip from the same points
+    (`buildVariant(fade, mesh)`: the cached render particles are evaluated once more, no Trail history or topology
+    step); C ABI `libera_ribbon_adapter_set_lod_fade` / `reads_lod_fade` / `build_variant` (slot 0..2, the adapter's
+    own buffer per slot) / `set_build_mesh`. Unreal: one more ribbon primitive per group with that group's token
+    (`FLiberaRibbonRenderer::UpdateVariants`); Godot: one more RenderingServer instance per group on that group's
+    layers (`LiberaFxGodotRibbonFade.cpp`); Unity: one more mesh + submission per group (`LiberaFxRibbon.Fade.cs`).
 - Not per view, by decision or by construction:
   - Decals in Unreal and Unity (engine decal components / URP projectors are not per view): they read 1 (fully shown)
     and switch at once — user decision 2026-12-16 (option b). Godot decals are instances with layers: per camera.
-  - Ribbons built once for every view (CPU ribbons in every engine read no LOD Fade yet; GPU ribbons in Godot and Unity)
+  - GPU ribbons built once for every view (Godot and Unity, and Unreal's built-in strip without an Engine Material)
     read the strongest view's value.
 - #254 build skip: decals (Unreal CPU/GPU, Godot CPU, Unity) and Unreal GPU ribbon surfaces build nothing while no view
-  draws them.
+  draws them. CPU ribbons (#258, every engine): `Geometry::setBuildMesh(false)` keeps the Trail history, the topology
+  and its Point Set publish running and builds no strip (counts 0) while no view draws the ribbon (Unreal
+  `ShouldBuildDraw`, Godot: its LOD layer mask is 0, Unity `DrawnAnywhere`).
+- Unreal GPU quality Stop (#231, #258): the first stopped frame clears the particle buffer in place
+  (`AddClearUAVPass`) and restarts the spawn cursor, carry and bursts; buffers, materials and view hooks stay (a fluid
+  still restarts from a fresh state).
 - Tests: Unreal `Libera.Runtime.LodViews` (two scene captures: one fading yellow, one red), Godot `lod_view_smoke`
   (CPU and GPU fixtures, two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras); fixtures
-  `quality-lod-fade.lfxp` and `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`).
+  `quality-lod-fade.lfxp`, `quality-lod-fade-gpu.lfxp` and (#258) `quality-lod-fade-ribbon.lfxp` (a camera-facing list
+  ribbon) (`--draw-order-fixtures`). Native: `liberafx_interop_adapters_tests` checks the ribbon C ABI with
+  `quality-lod-fade-ribbon.lfxp` and `quality-lod-fade-chain-ribbon.lfxp` (a particle topology): group 0's colour, a
+  variant's colour, the shared strip untouched, and a skipped build.
 
 ## 8.3 Budget and significance (#233)
 

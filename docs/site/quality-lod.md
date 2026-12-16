@@ -106,18 +106,19 @@ Next to the timeline's **Quality** selector, **LOD distance** previews the bands
 | Unity | Every rendering camera checks its band before it submits a limited card. |
 | Godot | A range of visual layers is reserved: project settings `libera_fx/lod/first_view_layer` (default 13) and `libera_fx/lod/view_layer_count` (default 8), so layers 13 to 20. The current camera of the root viewport and of each SubViewport keeps one of them in its cull mask; a limited card, ribbon or decal is on the layers of the cameras that draw it. One camera per reserved layer; the range must stay within layers 1 to 20, because LIBERA uses layers 21 to 32 for render targets and Render Views. |
 
-A sprite, model or metaball card (CPU or GPU) that is off at the current tier, or that no camera's band draws, is not built at all that frame; the engines list it as `off (quality/LOD)` (see [Draws the engine did not draw](engine-integration.md#unseen-draws)). Decals are skipped the same way (Unreal CPU and GPU decals, Godot CPU decals, Unity decals), and so are GPU ribbons drawn with an Engine Material in Unreal. Other ribbons, topologies and Render Texture slot draws are built as before.
+A sprite, model or metaball card (CPU or GPU) that is off at the current tier, or that no camera's band draws, is not built at all that frame; the engines list it as `off (quality/LOD)` (see [Draws the engine did not draw](engine-integration.md#unseen-draws)). Decals are skipped the same way (Unreal CPU and GPU decals, Godot CPU decals, Unity decals), and so are GPU ribbons drawn with an Engine Material in Unreal. A CPU ribbon that no camera draws builds no strip, but its Trail history and topology keep running, so it comes back with its trail intact. Other ribbons, GPU topologies and Render Texture slot draws are built as before.
 
 <a id="lod-fade-views"></a>
 **LOD Fade with several views (split screen).** Each view reads its own LOD Fade: a draw fading out in one view while fully shown in another fades in the first and stays solid in the second.
 
 - While every view that draws a card sees the same value (the normal case: no window running, or one view), the card is built once and shared, as before.
 - While views disagree, the card is built once more for each other group of views that see the same value (at most 4 groups), and each copy is shown only to its group. This costs one more Render Graph evaluation and instance upload per extra group, only while a window runs (at most Transition seconds per border crossing).
-- Unreal: CPU and GPU sprites, models, metaballs and GPU ribbons drawn with an Engine Material are built per group. Unreal tells views apart by their view state; a Scene Capture that renders on demand has none, so turn on its **Always Persist Rendering State** to give it its own LOD Fade.
-- Godot: CPU sprites, models, metaballs and decals and GPU sprites, models and metaballs are built per group of cameras (one copy per group of camera layers).
-- Unity: GPU Render Graphs already run per camera and read that camera's value; CPU sprites, models and metaballs are built per group of cameras.
+- Unreal: CPU and GPU sprites, models, metaballs, CPU ribbons and GPU ribbons drawn with an Engine Material are built per group. Unreal tells views apart by their view state; a Scene Capture that renders on demand has none, so turn on its **Always Persist Rendering State** to give it its own LOD Fade.
+- Godot: CPU sprites, models, metaballs, ribbons and decals and GPU sprites, models and metaballs are built per group of cameras (one copy per group of camera layers).
+- Unity: GPU Render Graphs already run per camera and read that camera's value; CPU sprites, models, metaballs and ribbons are built per group of cameras.
 - Decals in Unreal and Unity do not fade: engine decals cannot differ per view, so their Render Graph reads LOD Fade as 1 and they switch at once at the border. Godot decals fade per camera.
-- Ribbons (CPU ribbons in every engine; GPU ribbons in Godot and Unity) are built once for every view: they read the LOD Fade of the view that shows them most.
+- A CPU ribbon's extra copies reuse its points: the Trail history and topology run once, and only the strip is built again with the other group's value.
+- GPU ribbons (Godot and Unity, and Unreal's built-in strip) are built once for every view: they read the LOD Fade of the view that shows them most.
 
 In every engine, a card under a Render Texture target draws into the slot while any camera's band draws it: a slot is one texture for the whole scene, not one per camera.
 

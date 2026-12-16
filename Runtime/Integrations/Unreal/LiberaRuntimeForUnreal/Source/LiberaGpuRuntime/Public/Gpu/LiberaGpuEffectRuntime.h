@@ -285,7 +285,8 @@ public:
     bool ResetEffect();
 
     /// #231 (quality-lod.md §8.1): one frame of a GPU Particle stopped by its quality tier, in place of Tick. The first
-    /// clears every particle (a fresh state: spawn carry, cursor and bursts restart); each one moves the system's clock
+    /// clears every particle in place (#258: the particle buffer only; spawn carry, cursor and bursts restart; nothing is
+    /// allocated again); each one moves the system's clock
     /// on, so it resumes empty at the effect's age without a catch-up. IsQualityStopped() until the next Tick.
     bool HoldStopped(float deltaTime);
     bool IsQualityStopped() const { return bQualityStopped; }

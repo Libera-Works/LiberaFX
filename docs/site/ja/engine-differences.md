@@ -40,7 +40,7 @@ title: エンジンごとの違い
 
 ## 補足 {#notes}
 
-* **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。LOD Fade（切り替え時間、#249）は、ビューごとにそのビューの値になります（[複数のビューでの LOD Fade](quality-lod.md#lod-fade-views)）。Unreal と Unity のデカールはフェードしません。エンジンのデカールはビューごとに変えられないので、1 を読み、境目ですぐに切り替わります。Godot のデカールはカメラごとにフェードします。Unreal で必要なときだけ描く Scene Capture に自分の LOD Fade を持たせるには **Always Persist Rendering State** が要ります。リボンは、いちばん見えているビューの値を読みます（Unreal の Engine Material で描く GPU リボンはビューごと）。
+* **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。LOD Fade（切り替え時間、#249）は、ビューごとにそのビューの値になります（[複数のビューでの LOD Fade](quality-lod.md#lod-fade-views)）。Unreal と Unity のデカールはフェードしません。エンジンのデカールはビューごとに変えられないので、1 を読み、境目ですぐに切り替わります。Godot のデカールはカメラごとにフェードします。Unreal で必要なときだけ描く Scene Capture に自分の LOD Fade を持たせるには **Always Persist Rendering State** が要ります。CPU のリボンはどのエンジンでもビューごとです。GPU のリボンは、いちばん見えているビューの値を読みます（Unreal の Engine Material で描く GPU リボンはビューごと）。
 * **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
 * **インスタンス別ゲーム I/O（Godot）：** 呼び出しはありますが、専用のテストはまだありません。
 * **ライブプレビュー：** 3つのエンジンとも、Windows では **Connect to LIBERA FX** がこの PC の LIBERA FX を見つけます。

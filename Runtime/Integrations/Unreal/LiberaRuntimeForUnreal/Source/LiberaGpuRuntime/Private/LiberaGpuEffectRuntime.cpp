@@ -997,14 +997,35 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
     if (!FMath::IsFinite(deltaTime) || deltaTime < 0) return false;
     if (!bQualityStopped)
     {
-        // A fresh state is an empty one; the clock, frame index and spawn total carry on (same as Unity and Godot).
-        const auto elapsed = Elapsed;
-        const auto frameIndex = FrameIndex;
-        const auto spawnTotal = SpawnTotal;
-        if (bIsPlaying && !ResetEffect()) return false;
-        Elapsed = elapsed;
-        FrameIndex = frameIndex;
-        SpawnTotal = spawnTotal;
+        // #258: only the particles go: the particle buffer is cleared in place (every slot dead) and the spawn carry,
+        // cursor and bursts restart; buffers, materials, renderers and view hooks stay, so stopping and resuming
+        // allocates nothing. The clock, frame index and spawn total carry on (same as Unity and Godot). A fluid has no
+        // particle buffer: it still starts from a fresh state.
+        if (bIsPlaying && State && !State->bFluid2D && !State->Volume)
+        {
+            InvalidateParticleScope();
+            ENQUEUE_RENDER_COMMAND(LiberaGpuClearStoppedParticles)(
+                [resources = State->ParticleResources](FRHICommandListImmediate& commands)
+                {
+                    if (!resources->Particles) return; // never dispatched: already empty
+                    FRDGBuilder graph(commands);
+                    AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
+                    graph.Execute();
+                });
+            SpawnCursor = 0;
+            SpawnRemainder = 0;
+            PendingBurst = 0;
+        }
+        else
+        {
+            const auto elapsed = Elapsed;
+            const auto frameIndex = FrameIndex;
+            const auto spawnTotal = SpawnTotal;
+            if (bIsPlaying && !ResetEffect()) return false;
+            Elapsed = elapsed;
+            FrameIndex = frameIndex;
+            SpawnTotal = spawnTotal;
+        }
         bQualityStopped = true;
     }
     Elapsed += deltaTime;

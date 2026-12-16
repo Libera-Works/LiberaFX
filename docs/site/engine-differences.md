@@ -55,8 +55,9 @@ checked in all three engines.
   fade in Unreal and Unity: engine decals cannot differ per view, so they read
   1 and switch at once at the border; Godot decals fade per camera. In Unreal a
   Scene Capture that renders on demand needs **Always Persist Rendering State**
-  to get its own LOD Fade. Ribbons read the value of the view that shows them
-  most (GPU ribbons drawn with an Engine Material in Unreal are per view).
+  to get its own LOD Fade. CPU ribbons are per view in every engine; GPU
+  ribbons read the value of the view that shows them most (GPU ribbons drawn
+  with an Engine Material in Unreal are per view).
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation
