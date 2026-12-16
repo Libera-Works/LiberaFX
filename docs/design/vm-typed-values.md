@@ -1211,3 +1211,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Closed in #144 (2026-12-15): the GPU far-origin placement test (`Libera.Runtime.LargeWorld.GpuFarOriginPlacement`),
     the three-engine runs of the extended math probe (±1e30 included), the `Measure-VmBaseline.ps1` rerun ("After
     #144" above); no fixture or past-asset value moved, so nothing was re-frozen.
+  - #225 part A (2026-12-16, branch feat/225-gpu-layout): word-typed GPU registers (`uint` buffer, word-major, linear-scan reuse,
+    512 words per kernel), 32-byte instructions with typed operands and a constant pool (`GpuPacketEncoder.cs`), Core LGPK
+    validation per register word, all four interpreter `.lsl` modules and the three engines' register buffers; UE fixtures
+    regenerated; `gpu-registers` now counts words. Part B (declared particle layout, no Custom0-2) is designed above and left
+    for a later batch. GPU Fast ops 70-76 are still rejected by the Core LGPK validators (pre-existing gap).
