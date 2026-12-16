@@ -273,5 +273,13 @@ SPIR-V cache alone it took 2.36 s; with the shared procedural shader it takes 0.
 cache on or off, and no shader compiles. What remains is each instance's own procedural texture: its storage buffer,
 image and uniform set, plus a render-thread `force_sync` on creation. Creating the 1000 waiting players takes about
 1.05 s either way, and their first frame about 9 ms: no shader is compiled at creation. A second GPU player of a package
-compiled 6 compute shaders before and compiles none now. Unity clones its procedural ComputeShader per instance (`LiberaFxProceduralResources.cs`;
-in the editor a clone compiles on its own, #253); Unreal uses global shaders, compiled once.
+compiled 6 compute shaders before and compiles none now. Unity (#272) used to clone its procedural ComputeShader per texture (`LiberaFxProceduralResources.cs`), and in the
+editor each clone compiled on its own (#253). Now every procedural texture dispatches the one shipped ComputeShader and
+binds its buffer, output and inputs right before each dispatch; `Dispatch` takes them as they are at that moment.
+`LiberaFxProceduralCacheVerification.RunSharedShader` checks that later textures make no ComputeShader object and keep
+their own pixels, and the Slash, Shockwave and Beam captures are identical to before. Under the measuring lock, the frame
+in which 1000 ElementHits launchers take their first hit is 60 ms before and 59.5 ms after in the editor's play mode:
+unlike Godot, a Unity clone of a compiled ComputeShader cost little there. The gain is no per-texture shader object, and no
+per-clone compile in the editor (#253). Unreal uses global shaders, compiled once. Materials made per instance (Unity `new Material(shader)`,
+Unreal `UMaterialInstanceDynamic::Create`) compile nothing: they reuse the parent's compiled shader, and only the
+object is created.

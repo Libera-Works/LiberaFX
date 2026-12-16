@@ -11,7 +11,8 @@ namespace LiberaFx.Unity.Editor
     /// #257 (docs/site/emit-without-new-effects.md): launchers that wait for signals cost close to nothing. 0, 100 and
     /// 1000 components of ElementHits.lfxp (batch fixtures, CommentImageSmokeTests --particle-benchmark-fixtures DIR; set
     /// LIBERAFX_UNITY_EMIT_FIXTURES=DIR) wait with nothing alive; the main thread's player loop time is logged in ms per
-    /// frame (steady state). Checks: every launcher still plays after the measured frames, and one takes a hit.
+    /// frame (steady state). Checks: every launcher still plays after the measured frames, and all take a hit; #272 logs
+    /// the frame in which the 1000 launchers take their first hit (each builds a Spawnable instance with procedural textures).
     /// Run LiberaFx.Unity.Editor.LiberaEmitIdleVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -24,7 +25,8 @@ namespace LiberaFx.Unity.Editor
         static readonly List<string> lines = new List<string>();
         static LiberaFxSpawnableAsset asset;
         static Recorder loop;
-        static int stage, frame;
+        static int stage, frame, hitFrames = -1;
+        static double hitWorst;
         static double total, baseline;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "emit-idle-verification.txt");
 
@@ -62,6 +64,21 @@ namespace LiberaFx.Unity.Editor
         {
             try
             {
+                if (hitFrames >= 0)
+                {
+                    // #272: every launcher took its first hit (each makes a Spawnable instance with procedural textures);
+                    // the slowest of the next frames is the frame that built them.
+                    hitWorst = Math.Max(hitWorst, loop.elapsedNanoseconds / 1e6);
+                    if (++hitFrames < 4) return;
+                    lines.Add($"{effects.Count} launchers take their first hit in one frame: {hitWorst:F1} ms for that frame");
+                    hitFrames = -1;
+                    EditorApplication.update -= Step;
+                    foreach (var line in lines) Debug.Log("LIBERA FX emit idle: " + line);
+                    File.WriteAllText(ResultPath, "PASS\n" + string.Join("\n", lines) + "\n");
+                    Debug.Log("LIBERA FX emit idle verification: PASS");
+                    Finish(null);
+                    return;
+                }
                 if (frame++ < Warmup) return;
                 total += loop.elapsedNanoseconds / 1e6;
                 if (frame < Warmup + Frames) return;
@@ -82,12 +99,12 @@ namespace LiberaFx.Unity.Editor
                 var playing = 0;
                 foreach (var effect in effects) if (!effect.IsRootFinished && !effect.IsForceTerminated) ++playing;
                 Require(playing == effects.Count, $"Every launcher still waits ({playing} of {effects.Count} playing).");
-                Require(effects[0].FireGameSignalAt("HitFire", new Vector3(1, 0, 0)) == NativeResult.Ok,
-                    "A waiting launcher takes a hit: " + effects[0].LastError);
-                foreach (var line in lines) Debug.Log("LIBERA FX emit idle: " + line);
-                File.WriteAllText(ResultPath, "PASS\n" + string.Join("\n", lines) + "\n");
-                Debug.Log("LIBERA FX emit idle verification: PASS");
-                Finish(null);
+                foreach (var effect in effects)
+                    Require(effect.FireGameSignalAt("HitFire", effect.transform.position + Vector3.up) == NativeResult.Ok,
+                        "A waiting launcher takes a hit: " + effect.LastError);
+                EditorApplication.update += Step;
+                hitFrames = 0;
+                hitWorst = 0;
             }
             catch (Exception error) { EditorApplication.update -= Step; Finish(error); }
         }
@@ -109,6 +126,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Finish(Exception error)
         {
+            hitFrames = -1;
             SessionState.EraseBool(Key);
             if (loop != null) loop.enabled = false;
             foreach (var effect in effects) if (effect) UnityEngine.Object.DestroyImmediate(effect.gameObject);

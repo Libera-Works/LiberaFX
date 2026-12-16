@@ -70,12 +70,24 @@ namespace LiberaFx.Unity
         // #162: 1 / the basis' units per metre, for the soft-particle depths (LiberaSceneView.hlsl).
         private readonly float metresPerUnit = 1f;
         private ulong vertexRevision, indexRevision;
-        private ComputeShader compute;
+        // #272: one ComputeShader for every procedural texture (no per-instance clone, which the editor compiled on its own);
+        // each dispatch binds its own buffer, output and inputs right before it, and Dispatch takes them as they are then.
+        private static ComputeShader sharedCompute;
+        private static int sharedKernel;
+        internal static int ComputeShaderLoads { get; private set; }
+        private static ComputeShader SharedCompute()
+        {
+            if (sharedCompute) return sharedCompute;
+            sharedCompute = Resources.Load<ComputeShader>("LiberaProcedural");
+            if (!sharedCompute) throw new InvalidOperationException("Shipped procedural compute shader is missing.");
+            sharedKernel = sharedCompute.FindKernel("Generate");
+            ++ComputeShaderLoads;
+            return sharedCompute;
+        }
         private ComputeBuffer operationBuffer;
         private LiberaPixelOperation[] operations;
         private uint outputRegister;
         private double previousTime = double.NaN;
-        private readonly int kernel;
         private readonly bool model;
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private long reservedBytes;
@@ -120,19 +132,13 @@ namespace LiberaFx.Unity
                     ReadOperations();
                     if (!SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
                         throw new NotSupportedException("Procedural textures require compute shaders and RGBA16F output.");
-                    var source = Resources.Load<ComputeShader>("LiberaProcedural");
-                    if (!source) throw new InvalidOperationException("Shipped procedural compute shader is missing.");
-                    compute = UnityEngine.Object.Instantiate(source); kernel = compute.FindKernel("Generate");
+                    SharedCompute();
                     operationBuffer = new ComputeBuffer(operations.Length, 64, ComputeBufferType.Structured);
                     operationBuffer.SetData(operations);
                     texture = new RenderTexture(definition.resolution, definition.resolution, 0, RenderTextureFormat.ARGBHalf,
                         RenderTextureReadWrite.Linear) { name = "Libera FX " + definition.kind, enableRandomWrite = true,
                         wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, useMipMap = false };
                     if (!texture.Create()) throw new InvalidOperationException("Cannot allocate procedural output texture.");
-                    compute.SetBuffer(kernel, "_Operations", operationBuffer); compute.SetTexture(kernel, "_Output", texture);
-                    compute.SetInt("_OperationCount", operations.Length); compute.SetInt("_OutputRegister", (int)outputRegister);
-                    compute.SetInt("_Resolution", definition.resolution);
-                    for (var i = 0; i < 4; ++i) compute.SetTexture(kernel, "_Texture" + i, Texture2D.whiteTexture);
                 }
             }
             catch { Dispose(); throw; }
@@ -156,7 +162,6 @@ namespace LiberaFx.Unity
                 if (producer == null) continue;
                 if (model || !resources.TryGetValue(producer, out var source) || source.definition.kind != "ProceduralTexture")
                     throw new InvalidOperationException("Invalid procedural texture reference.");
-                compute.SetTexture(kernel, "_Texture" + slot, source.texture);
                 fragmentTextures[slot] = source.texture;
                 dependencies.Add(source); ++source.leases;
             }
@@ -193,13 +198,24 @@ namespace LiberaFx.Unity
             {
                 ReadOperations();
                 operationBuffer.SetData(operations);
-                compute.SetFloat("_LocalTime", (float)time);
-                compute.Dispatch(kernel, (texture.width + 7) / 8, (texture.height + 7) / 8, 1);
+                var compute = SharedCompute();
+                compute.SetBuffer(sharedKernel, OperationsId, operationBuffer); compute.SetTexture(sharedKernel, OutputId, texture);
+                compute.SetInt(OperationCountId, operations.Length); compute.SetInt(OutputRegisterId, (int)outputRegister);
+                compute.SetInt(ResolutionId, definition.resolution);
+                for (var slot = 0; slot < 4; ++slot)
+                    compute.SetTexture(sharedKernel, TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
+                compute.SetFloat(LocalTimeId, (float)time);
+                compute.Dispatch(sharedKernel, (texture.width + 7) / 8, (texture.height + 7) / 8, 1);
                 ++revision;
             }
             previousTime = time;
         }
         private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit");
+        private static readonly int OperationsId = Shader.PropertyToID("_Operations"), OutputId = Shader.PropertyToID("_Output"),
+            OperationCountId = Shader.PropertyToID("_OperationCount"), OutputRegisterId = Shader.PropertyToID("_OutputRegister"),
+            ResolutionId = Shader.PropertyToID("_Resolution"), LocalTimeId = Shader.PropertyToID("_LocalTime");
+        private static readonly int[] TextureIds = { Shader.PropertyToID("_Texture0"), Shader.PropertyToID("_Texture1"),
+            Shader.PropertyToID("_Texture2"), Shader.PropertyToID("_Texture3") };
         internal void BindFragment(Material material)
         {
             if (model || definition.kind != "ProceduralMaterial")
@@ -257,7 +273,6 @@ namespace LiberaFx.Unity
             if (adapter != IntPtr.Zero) { LiberaProceduralNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
             operationBuffer?.Dispose(); operationBuffer = null;
             if (texture) { texture.Release(); Destroy(texture); texture = null; }
-            if (compute) { Destroy(compute); compute = null; }
             if (mesh) { Destroy(mesh); mesh = null; }
             foreach (var dependency in dependencies) dependency.Dispose();
             dependencies.Clear();

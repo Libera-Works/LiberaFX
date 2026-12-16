@@ -65,6 +65,7 @@ namespace LiberaFx.Unity.Editor
                     Require(Capture(camera, target, image).All(c => c.r <= 2 && c.g <= 2 && c.b <= 2), "Stopped producer left visible draw pixels.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
+                LiberaFxProceduralCacheVerification.RunSharedShader(); // #272: after the captures (it adds textures)
                 File.WriteAllText(Path.Combine(output, "proof.txt"), "PASS: compiler-produced Slash/Shockwave/Beam packages; D3D11 compute, Model Draw, animated frames and stop disappearance.\n");
                 Debug.Log("LIBERAFX PROCEDURAL VERIFICATION PASS");
             }
