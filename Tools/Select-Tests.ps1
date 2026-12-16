@@ -81,6 +81,22 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'CrashDialogs.psm1')
 Disable-CrashDialogs   # every child (dotnet, engines) inherits it: a crash fails its test at once, no Windows crash dialog
 $scriptParameters = @{} + $PSBoundParameters
+# Machine-local defaults (#282): local-test-paths.json, outside every checkout so all worktrees share it
+# ($env:LIBERAFX_LOCAL_TEST_PATHS, else G:\libera_agent_test_work_space\local-test-paths.json). Its keys are parameter
+# names (GodotExe, Godot47Exe, UnityExe, Unity7Exe, UnrealProject, Unreal58Project, ...) and GodotCppDir; a parameter
+# given on the command line wins. GodotCppDir becomes GODOT_CPP_DIR for the Godot builds unless that is already set.
+$localPathsFile = if ($env:LIBERAFX_LOCAL_TEST_PATHS) { $env:LIBERAFX_LOCAL_TEST_PATHS } elseif ($IsWindows) { 'G:\libera_agent_test_work_space\local-test-paths.json' } else { '' }
+if ($localPathsFile -and (Test-Path -LiteralPath $localPathsFile -PathType Leaf)) {
+    $localPaths = Get-Content -LiteralPath $localPathsFile -Raw | ConvertFrom-Json
+    foreach ($entry in $localPaths.PSObject.Properties) {
+        if ($entry.Name -eq 'GodotCppDir') {
+            if (-not $env:GODOT_CPP_DIR) { $env:GODOT_CPP_DIR = $entry.Value }
+        }
+        elseif ($MyInvocation.MyCommand.Parameters.ContainsKey($entry.Name) -and -not $PSBoundParameters.ContainsKey($entry.Name)) {
+            Set-Variable -Name $entry.Name -Value $entry.Value
+        }
+    }
+}
 # #246: the suites of the other supported engine versions. Each follows its everyday suite (same reasons, same tests)
 # and runs only when its engine is in -Engines: -AllEngineVersions (the pre-release run) adds all of them.
 $engineVersionSuites = [ordered]@{ unreal = 'unreal-5.8'; godot = 'godot-4.7'; unity = 'unity-7' }
