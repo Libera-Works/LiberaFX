@@ -262,18 +262,78 @@ distance field sends `preview_lod_distance` (metres, −1 = Auto) before each pr
 (`LiberaFxQuality.set_lod_distance`, restored on close; `package_preview_smoke`) use it instead of each camera's
 distance.
 
+## 8.1 Simulation Stop and skipped builds (#231, #236; #232 not done)
+
+Status: design, 2026-12-16 (batch 5). Rule 3 of §2 ("quality and LOD act on drawing only") gets one opt-in exception:
+a row set to **Stop** also stops its simulation where it is off. Rule 1 still holds: the tier and the simulation LOD
+band are inputs, applied at frame boundaries, so the same level sequence gives bit-identical results.
+
+### 8.1.1 Spawn amount per tier is not a feature (#232, decided by the user 2026-12-16)
+
+No spawn multiplier per tier or LOD. The intended way to change the amount per tier is **one draw per tier**: separate
+Direct Draw / CPU Particle / GPU Particle nodes (each with its own spawn settings), switched by the Quality Profiles
+checks, with **Stop** (§8.1.2) on those rows so the draws off at a tier cost nothing, and #236 (§8.1.5) so no render
+data is built for them. Scalability nodes remain the way to scale a value inside one draw.
+
+### 8.1.2 Hide or Stop (#231)
+
+Spawnable Group rows and draw rows (CPU Particle, GPU Particle) get one setting, **When off**: **Hide** (default,
+today's behaviour: only drawing stops, the simulation runs) or **Stop**. Cards and Direct Draws only draw, so they have
+no setting. A Stop row is stopped where its **effective** membership (the row met with every row above it, §3.2) is off
+at the **simulation level** (§8.1.3):
+
+- **Spawnable Group, Stop:** at the frame boundary where the group turns off, its running instances are stopped
+  (ordinary stop: no Destroy, no Owner Destroy; their particles and children go with them). While off, spawn requests
+  for the group are dropped (counted in the statistics as `lodSkippedSpawns`). Nothing is replayed when it turns back
+  on: the next spawn request creates an instance as usual.
+- **CPU / GPU Particle, Stop:** while off the system is not simulated and has no particles (cleared at the boundary;
+  its spawn carry restarts at zero). When it turns back on it starts empty at the effect's current age and spawns from
+  there (a Burst at age 0 does not refire).
+- Signals, Fields, topology and readbacks that read a stopped row see it empty. A row set to Stop only makes sense when
+  nothing relies on its simulation while it is off; the default stays Hide.
+
+### 8.1.3 The simulation level
+
+- Tier: the host's quality tier (the game's, else the project default; the same tier the Scalability nodes read).
+- Band: **one per effect instance**, from the **nearest** view's distance to the effect's origin (root Owner Matrix),
+  with the effect's bands and hysteresis (§3.3). The nearest view is the one that needs the most detail, so a stopped
+  row is off in every view's draw too. Spawnable instances use the effect's band (not their own origin's).
+- The engine passes the distance once per frame before the advance (`libera_spawnable_host_set_simulation_distance`,
+  metres; negative = none). With none, the band is that of distance 0 (the nearest band): nothing stops for LOD alone.
+  The preview's LOD distance override (§5) is used when set.
+- The band is decided at the start of the advance with hysteresis against the previous frame's band; a change applies
+  from that frame on, like a tier change.
+
+### 8.1.4 Package and Core
+
+- The host package gains `"simulationLevels"`: the root `bands` per tier, `hysteresis`, `entries` (memberships as in
+  `drawLevels`) and the Stop rows: `{ "kind": "spawnable", "container": "<group id>", "levels": n }` and
+  `{ "kind": "cpu" | "gpu", "system": <index>, "levels": n }`. Written only when a row is set to Stop.
+- Core (`SpawnableHost`) decides the band each advance and applies Stop for Spawnable Groups and CPU systems itself.
+  GPU systems: engines ask `libera_spawnable_host_gpu_system_stopped(host, system)` before dispatching a GPU system and
+  skip (and clear) it while it is stopped.
+
+### 8.1.5 Skipping builds of draws no view draws (#236)
+
+- A draw whose entry is **never** drawn at the current tier builds nothing (no Render Graph evaluation, no instance
+  writes, no uploads) from the same frame.
+- A draw limited to bands builds only while some view's band drew it last frame (the same `DrawnAnywhere` the engines
+  keep for decals); otherwise its render data is **emptied** (not kept stale) and nothing is built. It comes back one
+  frame after a view's band includes it (the band border has hysteresis, so this does not flicker).
+- The engines report these frames to the visibility tracker as a new state, **Off (quality/LOD)**, separate from
+  "skipped (not visible)", so the debugger shows why nothing was built.
+
 ## 9. Not in this stage (follow-ups)
 
 From the #146 draft, filed as their own issues on top of this one (each changes the simulation or needs a priority
 model):
 
-- #231 per-tier/LOD **Stop/Hide of children** (simulation LOD);
-- #232 spawn-rate scale per level;
+- #231 per-tier/LOD **Stop/Hide of children** (simulation LOD): §8.1;
+- #232 spawn-rate scale per level: not a feature (§8.1.1);
 - #233 budgets by category with significance (importance/priority inputs);
 - #234 material swap per level;
 - #235 update-rate LOD;
-- #236 skip building cards that no view draws (§3.4: today a card disabled in every view is still built and only
-  hidden).
+- #236 skip building cards that no view draws: §8.1.5.
 
 ## 10. Choices for the user
 
