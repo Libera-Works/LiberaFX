@@ -200,6 +200,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
             return result;
         }
         slot->id = impl_->nextId++;
+        impl_->track(*slot);
         slot->ownerTag = ownerTag;
         slot->start = time;
         slot->lifetime = Lifetime::infinite();
@@ -262,7 +263,7 @@ auto GeneratorPool::stop(GeneratorInstanceId id) noexcept -> Result
         return Result::QueueRejected;
     }
     impl_->emit(GeneratorEventKind::Stop, *slot);
-    slot->id = 0;
+    impl_->untrack(*slot);
     --impl_->active;
     impl_->executing = true;
     impl_->rejectEnqueues = true;
@@ -296,7 +297,7 @@ auto GeneratorPool::forceTerminate(GeneratorInstanceId id) noexcept -> Result
     {
         return Result::Ok;
     }
-    slot->id = 0;
+    impl_->untrack(*slot);
     --impl_->active;
     impl_->executing = true;
     impl_->rejectEnqueues = true;
@@ -324,6 +325,7 @@ auto GeneratorPool::forceTerminateAll() noexcept -> Result
     {
         slot->id = 0;
     }
+    impl_->live.clear();
     lock.unlock();
     for (auto &slot : impl_->slots)
     {
@@ -495,6 +497,7 @@ auto GeneratorPool::resetForPoolReuse() noexcept -> Result
     {
         slot->id = 0;
     }
+    impl_->live.clear();
     lock.unlock();
     for (auto &slot : impl_->slots)
     {
@@ -532,6 +535,7 @@ auto GeneratorPool::reset() noexcept -> Result
             slot->id = 0;
         }
     }
+    impl_->live.clear();
     impl_->active = 0;
     impl_->commandCount = 0;
     impl_->commandHead = 0;

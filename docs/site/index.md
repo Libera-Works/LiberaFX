@@ -377,6 +377,15 @@ Send values and Signals between the game and an effect.
 </div>
 <div class="doc-card" markdown="1">
 
+[Emit without new effects](emit-without-new-effects.md)
+{: .doc-card-title}
+
+Place an effect once and emit hits, shots and moves with Signals or points.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [SDK & Runtime Reference](engine-integration.md)
 {: .doc-card-title}
 

@@ -54,23 +54,25 @@ public static partial class ParticleSamples
         spawn.Wire(spawn.Add("Float", "Life (until stopped)", ("value", "float", 1e6)), output, "life");
         spawn.Wire(spawn.Add("Color", "Bullet glow", ("value", "color", new[] { 2.4, .35, 1.6, 1 })), output, "color");
 
-        // Update: particle n sits on bullet n; a particle past the bullet count shrinks to nothing.
+        // Update: particle n (IDs start at 1) sits on bullet n − 1; a particle past the bullet count shrinks to nothing.
         var update = new Builder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updated, "signal", "then");
         var id = update.Add("CpuParticleId", "Particle ID");
+        var bullet = update.Add("Subtract", "Bullet index (ID − 1)", ("b", "float", 1d));
+        update.Wire(id, bullet, "a", "value");
         var sample = update.Add("PointSetSample", "Its bullet", ("pointSet", "string", BulletHellSlot), ("domain", "string", "vertex"),
             ("indexMode", "string", "clamp"));
-        update.Wire(id, sample, "index", "value");
+        update.Wire(bullet, sample, "index");
         var read = update.Add("PointSetRead", "Bullet position");
         update.Wire(sample, read, "location", "location");
         update.Wire(read, updated, "position", "Position");
         var count = update.Add("PointSetCount", "Bullets this frame", ("pointSet", "string", BulletHellSlot));
-        // Bullets − ID is 1 or more for a particle with a bullet and 0 or less past the count: Step at .5 gives 1 or 0.
-        var left = update.Add("Subtract", "Bullets − ID");
+        // Bullets − index is 1 or more for a particle with a bullet and 0 or less past the count: Step at .5 gives 1 or 0.
+        var left = update.Add("Subtract", "Bullets − index");
         update.Wire(count, left, "a", "value");
-        update.Wire(id, left, "b", "value");
+        update.Wire(bullet, left, "b");
         var live = update.Add("Step", "Has a bullet", ("b", "float", .5));
         update.Wire(left, live, "a");
         var scaled = update.Add("Multiply", "× bullet size", ("b", "float", .18));

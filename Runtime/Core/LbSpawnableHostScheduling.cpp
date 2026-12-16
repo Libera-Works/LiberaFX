@@ -648,23 +648,24 @@ auto SpawnableHost::Impl::applyAuthoredForce() -> Result {
     return forceTerminate({});
   }
   for (auto &state : templates) {
-    for (auto index = std::size_t{}; index < state->instances.size();) {
-      auto id = state->instances[index].id;
-      result = state->pool->pendingForceRequest(id, forceScope);
-      // Reset retires slots before queued Stop events clear host bookkeeping.
-      if (result == Result::InvalidHandle) {
-        ++index;
-        continue;
-      }
+    // #257: one pass under the pool's lock finds the next instance with a request (a launcher keeps hundreds of
+    // instances and pumps once per firing); in id order, which is the order of state->instances.
+    for (auto after = GeneratorInstanceId{};;) {
+      auto id = GeneratorInstanceId{};
+      result = state->pool->nextForceRequest(after, id, forceScope);
       if (result != Result::Ok) {
         return result;
       }
+      if (!id) {
+        break;
+      }
+      after = id;
+      // Reset retires slots before queued Stop events clear host bookkeeping: only the host's instances count.
+      if (!findInstance(*state, id)) {
+        continue;
+      }
       if (forceScope == 2) {
         return forceTerminate({});
-      }
-      if (forceScope == 0) {
-        ++index;
-        continue;
       }
       auto scope = SpawnableScope{};
       scope.kind = SpawnableScopeKind::Instance;

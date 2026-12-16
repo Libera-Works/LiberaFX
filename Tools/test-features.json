@@ -1571,7 +1571,9 @@
         "docs/site/emit-without-new-effects.md",
         "docs/site/ja/emit-without-new-effects.md",
         "Assets/Samples/ElementHits.lfxproj",
-        "Assets/Samples/BulletHell.lfxproj"
+        "Assets/Samples/BulletHell.lfxproj",
+        "Tests/EmitPatternEditorTests.cs",
+        "Views/Graph/EffectOverviewView.axaml"
       ],
       "dependsOn": [
         "runtime-host",
@@ -1581,7 +1583,9 @@
       "tests": {
         "dotnet": [
           "--particle-samples",
-          "--runtime-profile"
+          "--emit-patterns",
+          "--limits",
+          "--scalability"
         ],
         "ctest": [
           "liberafx_emit_pattern_fixture_tests",
@@ -1590,7 +1594,8 @@
       },
       "smoke": {
         "dotnet": [
-          "--particle-samples"
+          "--particle-samples",
+          "--emit-patterns"
         ],
         "ctest": [
           "liberafx_runtime_profile_tests"

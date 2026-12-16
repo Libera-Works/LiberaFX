@@ -2,6 +2,7 @@
 
 #include "liberafx/LbGeneratorPool.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -146,6 +147,18 @@ struct GeneratorPool::Impl final
     {
         std::memcpy(containerId, id, 16);
         slots.reserve(maximum);
+        live.reserve(maximum);
+    }
+    // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
+    // hundreds of live instances looks each one up several times a step. Reserved at maxActive: no allocation.
+    std::vector<std::pair<GeneratorInstanceId, Slot *>> live;
+    void track(Slot &slot) noexcept { live.emplace_back(slot.id, &slot); }
+    void untrack(Slot &slot) noexcept
+    {
+        const auto at = std::lower_bound(live.begin(), live.end(), slot.id,
+            [](const auto &item, GeneratorInstanceId id) { return item.first < id; });
+        if (at != live.end() && at->first == slot.id) live.erase(at);
+        slot.id = 0;
     }
     auto find(GeneratorInstanceId id) noexcept -> Slot *
     {
@@ -153,14 +166,9 @@ struct GeneratorPool::Impl final
         {
             return nullptr;
         }
-        for (auto &slot : slots)
-        {
-            if (slot->id == id)
-            {
-                return slot.get();
-            }
-        }
-        return nullptr;
+        const auto at = std::lower_bound(live.begin(), live.end(), id,
+            [](const auto &item, GeneratorInstanceId key) { return item.first < key; });
+        return at != live.end() && at->first == id ? at->second : nullptr;
     }
     void emit(GeneratorEventKind kind, const Slot &slot) noexcept
     {

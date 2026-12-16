@@ -34,6 +34,14 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 
 One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. GPU particles have the same modules as kernel texts ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
 
+## A different way of thinking {#mindset}
+
+Three habits change when you come to LIBERA FX:
+
+* **Place an effect once and emit with signals.** Instead of spawning a Niagara System at every hit, keep one effect in the level or on the actor and fire a signal with the hit's position; each firing starts its own Spawnable instance. Creating the effect costs nothing during play, and one effect can hold every variant (every element of a hit, every move of an enemy). See [Emit without new effects](emit-without-new-effects.md).
+* **Build by connecting domains.** Points (Point Sets), Fields, the effect's particles, Topology and Draw are separate graphs that pass data through explicit connections; the root page shows how they are wired. A World Field (wind, say) that one effect writes is read by every effect in the world, and shared points by every effect that reads their name.
+* **Author once for three engines.** The same `.lfxp` plays in Unreal Engine, Unity and Godot with the same simulation; the engine supplies the scene, the camera and the draw calls ([Engine differences](engine-differences.md)).
+
 ## Feature map
 
 ### Spawning

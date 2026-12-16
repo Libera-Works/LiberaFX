@@ -142,7 +142,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
-    [Description("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports; a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. The game fires such a signal with exactly that many values; each firing keeps its own value.")]
+    [Description("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports; a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. The game fires such a signal with exactly that many values; each firing keeps its own value. An effect accepts 256 valued firings a frame unless the platform profile's signalValuesPerFrame (1-65536) sets another limit; one more returns QueueRejected and is counted (counter signalValueRejects). Launchers (#257: place once, emit through valued signals into Spawnable Groups) need autoDestroyWhenIdle false, else the effect ends when nothing is alive; for hundreds of game objects a frame send points (External Points) instead; see docs emit-without-new-effects.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
     {
         var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCurrentSnapshot(), DocumentOptions(activeGraph.Graph)));

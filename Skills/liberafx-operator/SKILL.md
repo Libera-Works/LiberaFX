@@ -270,8 +270,22 @@ its value before Then runs, so wire Value into the Spawn Input of the Spawnable
 that Then spawns when every spawn needs its own value (two hits in one frame).
 A valued Output Signal gets a **value** input pin and its events carry it. Use
 a property when only the latest state matters. Preview keys use **previewValue**
-(Vector4). The game must fire with exactly the type's value count; at most 256
-valued firings per frame (limit game-signal-values-per-frame).
+(Vector4). The game must fire with exactly the type's value count; 256
+valued firings per frame unless the platform profile's `signalValuesPerFrame`
+(1-65536) sets another limit; one more returns QueueRejected and is counted
+(`signalValueRejects`, limit game-signal-values-per-frame).
+
+Emit without new effects (#257): for hits, shots and enemy moves build a
+*launcher*: one effect placed once, `AutoDestroyWhenIdle` false (the inspector's
+Effect lifetime card; the root page's Effect card then shows "Waits for
+signals"), one valued Input Signal per variant whose Then spawns a Spawnable
+Group and whose Value feeds that group's Spawn Input. Never suggest creating an
+effect per hit. Raise Max Active Per Template for many live instances. For
+hundreds of game-owned objects (bullets) send points to an External Points slot
+and let particle n follow point n − 1 (Particle IDs start at 1). Samples
+`ElementHits`, `BulletHell`; docs emit-without-new-effects. Spawnable instances
+use the effect owner's position for LOD, sort and bounds (no instance transform
+yet), so keep launchers near what they emit.
 Time is exact (ticks): Delay / timeline keys / Life Time of whole frames end on
 that frame after any play length; absolute effect time read as float coarsens
 (~8 ms a day in), so prefer age / phase time.

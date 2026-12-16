@@ -1,0 +1,84 @@
+---
+title: Emit without new effects
+---
+
+[Home](index.md) · [Game I/O](game-io.md) · [Signals and lifecycle](signals-and-lifecycle.md)
+
+# Emit without new effects
+
+> **For:** game programmers and effect artists who play an effect for every hit, shot or attack. You do not need to know LIBERA FX to follow this page.
+
+In many engines, playing an effect means creating it: every hit spawns a new effect component, and creating one costs time on the frame it happens (a hitch when many fire at once). In LIBERA FX creating an effect and emitting particles are two separate things. **Create the effect once, ahead of time, and make it emit with signals.** The effect can take time to create; it never does so while the game is busy.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## The launcher pattern {#launcher}
+
+A *launcher* is an effect that sits in the level, idle and cheap, and emits whenever the game sends it a signal.
+
+1. **Place the effect once**, when the level or the actor that owns it is created (or take it from a prepared pool: [Prepare playback](engine-integration.md#prepared-playback)).
+2. **Turn End automatically when idle off.** Click empty space in the root Effect Graph; in the inspector's **Effect lifetime** card, clear **End automatically when idle**. Without this, the effect ends as soon as nothing is alive, and the next signal finds no effect. With it off, the effect stays even when all its particles and instances are gone, and keeps taking signals until the game calls **Stop** or **Natural End**. The root page shows such an effect with the badge **Waits for signals (no auto end)** on its Effect card.
+3. **Add an Input Signal with a Value Type** for each thing that can happen, for example `HitFire` with Value Type **World Position** ([Signals with a value](game-io.md#signal-values)).
+4. **Put what one firing shows in a Spawnable Group.** Wire the signal's **Then** to the group's **Spawn**, and its **Value** to a **Spawn Input** of the group. Inside the group, use that Spawn Input where the particles start (for example as the emitter position). Every firing then starts its own instance with its own position, even several in one frame.
+5. **From the game, fire the signal** with the hit's position: Unity `FireGameSignalAt("HitFire", hit.point)`, Unreal **Fire Game Signal At Location**, Godot `fire_game_signal_at("HitFire", position)`.
+
+The effect never ends by itself; remove it with **Stop** when its owner goes away.
+
+## Examples {#examples}
+
+### Hits with every element in one effect
+
+Open the **ElementHits** sample. It has three signals, `HitFire`, `HitIce` and `HitThunder`, each with a World Position value, and one Spawnable Group per element with its own sparks. One effect holds every element: the game fires the signal of the element that hit. The sample shows the steps above, End automatically when idle off included.
+
+### Flamethrower
+
+A flamethrower is one effect on the weapon. Wire the weapon's transform to the effect (Owner Matrix) and keep the flame's CPU or GPU particles at the root with an emission rate driven by an Input Property (`Firing`, 0 or 1). The game sets the property while the trigger is held; there is nothing to create per shot. For projectiles that live on after they leave the nozzle, give each burst its own Spawnable instance through a valued signal, as for hits.
+
+### Bullet hell
+
+When the game owns hundreds of bullets (it moves them and tests collisions), do not fire a signal per bullet. Send their positions to the effect as **points** every frame and let one particle follow each point. Open the **BulletHell** sample:
+
+* The Attribute Graph has an **External Points** source on the slot `Bullets`, published as a Point Set.
+* One CPU Particle system with a capacity of 2048 keeps its particles alive. In Update, particle *n* reads point *n − 1* (**Point Set Sample**, index = Particle ID − 1) and moves there; a particle past **Point Set Count** shrinks to size 0.
+* The game sends the bullets' world positions each frame: Unity `SetPointSetPoints("Bullets", positions)`, Unreal **Set Point Set Points**, Godot `set_point_set_points("Bullets", positions, colors)` ([Points from the game](point-sets.md#points-from-the-game)).
+
+One effect and one draw then carry every bullet. Signals with a value are for events the effect owns (a muzzle flash, an impact); points are for objects the game owns.
+
+### Enemy-specific moves
+
+Do not spawn an effect when an enemy starts a move. When the enemy is created, create its effect too, with one Spawnable Group per move and one signal per move (`Slash`, `Roar`, `Charge`). The move's animation fires the signal at the right time, with a position or a transform as its value. The effect lives as long as the enemy and is stopped with it.
+
+## What it costs {#costs}
+
+Timings are CPU time per frame in a steady state, from the native test `liberafx_emit_pattern_tests --timings` (one Windows desktop, Release build, no worker threads). They show proportions, not a promise for your hardware.
+
+| Case | ms per frame |
+| --- | --- |
+| 100 waiting launchers, nothing alive | 0.1 |
+| 1000 waiting launchers, nothing alive | 1.4 |
+| 4 hits a frame, one launcher (≈140 live instances, 48 sparks each) | 0.9 |
+| 4 hits a frame, one prepared effect per hit (≈140 live effects) | 1.0 |
+| 16 hits a frame, one launcher (≈560 live instances) | 4.7 |
+| 16 hits a frame, one prepared effect per hit (≈560 live effects) | 5.2 |
+| BulletHell, 2048 bullets sent every frame | 0.28 |
+
+A waiting launcher costs about a microsecond and a half a frame. While hits play, a launcher costs about what the same hits cost as separate effects, and it never creates anything when a hit happens: the per-hit effects above were already created and only taken from a prepared pool, and creating them during play costs more. Most of the time goes into the sparks themselves.
+
+## Limits {#limits}
+
+* **Signal firings with a value per frame.** An effect accepts 256 firings with a value between two frames (root and instance signals together). Raise it in the platform profile with `signalValuesPerFrame` (1 to 65536; [Quality and platform limits](scalability.md)): firings are not queued, so a larger number costs no memory. A firing over the limit returns *QueueRejected*, runs nothing, is counted (`signalValueRejects` in the statistics) and the engine logs one warning. For hundreds of objects a frame, use points as in the bullet-hell example.
+* **Instances per Spawnable Group.** A group has at most **Max Active Per Template** live instances (32 by default; the component's setting or the profile's `maxActivePerTemplate`, up to 4096). A spawn over it is rejected. Raise it for launchers that fire often with long-lived instances.
+* **Where an instance is.** Today every Spawnable instance is placed, for culling, level of detail and draw order, at its effect's owner: an instance that the hit's position moves far from the owner still uses the owner's distance and bounds. Keep a launcher near what it emits (one launcher per area or per actor), not one launcher for the whole level.
+
+## Next steps
+
+* [Game I/O](game-io.md): signals, values and the engine calls.
+* [Signals and lifecycle](signals-and-lifecycle.md): how an effect ends, and End automatically when idle.
+* [Graph Groups and Spawnable Groups](groups.md): Spawn Inputs and instances.
+* [Limits and costs](limits-and-costs.md): every limit and counter.

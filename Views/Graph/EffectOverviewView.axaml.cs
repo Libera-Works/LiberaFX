@@ -69,7 +69,7 @@ public partial class EffectOverviewView : UserControl
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsRootOverview) or nameof(GraphWorkspaceViewModel.DocumentName) or
-            nameof(GraphWorkspaceViewModel.IsReadOnly))
+            nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.AutoDestroyWhenIdle))
             Refresh();
     }
 
@@ -104,6 +104,7 @@ public partial class EffectOverviewView : UserControl
         WorldEffectLines.Content = EffectLines("World", reads: flow.EffectReadsWorld, writes: flow.EffectWritesWorld, effectOnRight: true);
         LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
+        EffectWaitsBadge.IsVisible = !_graph.AutoDestroyWhenIdle; // #257: seen without opening the inspector
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();
         EditAttribute.IsEnabled = !_graph.IsReadOnly || _graph.HasLayer(GraphLayer.Attribute);

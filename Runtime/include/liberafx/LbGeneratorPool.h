@@ -102,6 +102,9 @@ public:
     // Also discards queued spawn commands. Other pools are not affected.
     Result forceTerminateAll() noexcept;
     Result pendingForceRequest(GeneratorInstanceId id, std::uint8_t& scope) const noexcept;
+    // #257: the first live instance with an id above `after` that holds a force request (id 0: none), checked under one
+    // lock in id order. Busy when an instance is running, as pendingForceRequest.
+    Result nextForceRequest(GeneratorInstanceId after, GeneratorInstanceId& id, std::uint8_t& scope) const noexcept;
     // Apply host-selected Live lanes to one instance before evaluate. CaptureAtSpawn
     // lanes must not be passed here; their values stay fixed from spawn.
     Result setLive(GeneratorInstanceId id, const GeneratorCapture* values,

@@ -51,10 +51,12 @@ auto package(const std::string& path) -> SpawnablePackage
     check(loadSpawnablePackage(data.data(), data.size(), out));
     return out;
 }
-auto host(const SpawnablePackage& package, std::size_t maxActive = 32) -> std::unique_ptr<SpawnableHost>
+auto host(const SpawnablePackage& package, std::size_t maxActive = 32, bool batching = true) -> std::unique_ptr<SpawnableHost>
 {
     auto options = SpawnableHostOptions{};
     options.maxActivePerTemplate = maxActive;
+    options.eventCapacity = 8192; // a launcher firing 64 hits a frame starts and ends 64 instances a frame
+    options.cpuParticleBatching = batching;
     auto out = std::unique_ptr<SpawnableHost>{};
     check(SpawnableHost::create(package, options, out));
     return out;
@@ -119,10 +121,11 @@ auto points(std::size_t count, double offset) -> std::vector<LiberaProceduralMod
     return out;
 }
 
-// Particle n follows the game's point n; the rest shrink to nothing.
-void bulletHell(const SpawnablePackage& package, const Id& system)
+// Particle n (IDs start at 1) follows the game's point n − 1; the rest shrink to nothing.
+// Point Set Count reads the published count in a particle stage too, batched and interpreted (#257).
+void bulletHell(const SpawnablePackage& package, const Id& system, bool batching)
 {
-    auto effect = host(package);
+    auto effect = host(package, 32, batching);
     auto bullets = points(100, 0);
     check(effect->setPointSetPoints("Bullets", bullets.data(), static_cast<std::uint32_t>(bullets.size())));
     for (auto frame = 0; frame < 3; ++frame)
@@ -139,9 +142,9 @@ void bulletHell(const SpawnablePackage& package, const Id& system)
     {
         auto particle = CpuParticleSnapshot{};
         check(effect->cpuParticleAt(system.data(), index, particle));
-        if (particle.id < 100)
+        if (particle.id >= 1 && particle.id <= 100)
         {
-            require(std::abs(particle.position[0] - particle.id * .1f) < 1e-4f && std::abs(particle.position[1] - 2) < 1e-4f &&
+            require(std::abs(particle.position[0] - (particle.id - 1) * .1f) < 1e-4f && std::abs(particle.position[1] - 2) < 1e-4f &&
                         particle.size[0] > 0,
                     "Particle " + std::to_string(particle.id) + " does not sit on its bullet: (" +
                         std::to_string(particle.position[0]) + ", " + std::to_string(particle.position[1]) + ", " +
@@ -154,7 +157,8 @@ void bulletHell(const SpawnablePackage& package, const Id& system)
             ++hidden;
         }
     }
-    require(following == 100 && hidden == 1948, "BulletHell's particles do not map one to one onto the bullets.");
+    require(following == 100 && hidden == 1948, "BulletHell's particles do not map one to one onto the bullets (" +
+        std::to_string(following) + " following, " + std::to_string(hidden) + " hidden).");
 }
 
 constexpr auto kWarmupFrames = 30, kFrames = 150;
@@ -197,27 +201,32 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
         std::printf("Idle launchers: %u effects, nothing alive: %.3f ms per frame (%.2f us per effect)\n", count, ms,
                     ms * 1000 / count);
     }
-    for (const auto shots : {4, 16, 64})
+    for (const auto shots : {4, 8, 16, 64})
     {
         // One launcher, `shots` hits a frame: each a Spawnable instance of 48 sparks living 0.6 s.
-        auto launcher = host(hits.package, 1024);
+        auto launcher = host(hits.package, 4096);
         auto effects = world(1);
         auto live = std::size_t{};
+        check(launcher->advance(0, 0)); // started: frame n below runs at (n + 1) / 60
+        auto fireSeconds = 0.0;
         const auto signal = millisecondsPerFrame([&](int frame) {
+            const auto fireStart = std::chrono::steady_clock::now();
             for (auto shot = 0; shot < shots; ++shot)
             {
                 const double at[3] = {hitPosition(frame, shot, 0), 0, hitPosition(frame, shot, 2)};
                 check(launcher->fireGameSignal(kElements[shot % 3], at, 3));
             }
-            auto entry = EffectFrame{launcher.get(), frame / 60.0, frame ? 1.0 / 60 : 0};
+            if (frame >= kWarmupFrames)
+                fireSeconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - fireStart).count();
+            auto entry = EffectFrame{launcher.get(), (frame + 1) / 60.0, 1.0 / 60};
             check(effects->advance(&entry, 1));
             check(entry.result);
             for (auto event = SpawnableHostEvent{}; launcher->popEvent(event);) {}
             live = launcher->activeCount();
         });
-        // One effect a shot: `shots` prepared hosts a frame from a pool, each ending by itself when its hit is over.
-        auto perShot = hits.package;
-        perShot.autoDestroyWhenIdle = true;
+        // One effect a shot: `shots` prepared hosts a frame from a pool, each given back when its hit is over (its
+        // only instance ended). The same package, so the two ways run the same sparks.
+        const auto& perShot = hits.package;
         auto poolOptions = SpawnableHostPoolOptions{};
         poolOptions.capacity = static_cast<std::size_t>(shots) * 48;
         poolOptions.maximumCapacity = poolOptions.capacity;
@@ -237,17 +246,17 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
                 auto item = Playing{};
                 check(pool->acquire(item.lease, item.host));
                 const double at[3] = {hitPosition(frame, shot, 0), 0, hitPosition(frame, shot, 2)};
-                check(item.host->advance(frame / 60.0, 0));
+                check(item.host->advance(frame / 60.0, 0)); // starts a frame before the world step below
                 check(item.host->fireGameSignal(kElements[shot % 3], at, 3));
                 playing.push_back(item);
             }
             frames.clear();
-            for (const auto& item : playing) frames.push_back({item.host, frame / 60.0, 1.0 / 60});
+            for (const auto& item : playing) frames.push_back({item.host, (frame + 1) / 60.0, 1.0 / 60});
             check(many->advance(frames.data(), frames.size()));
             for (auto index = playing.size(); index-- > 0;)
             {
                 for (auto event = SpawnableHostEvent{}; playing[index].host->popEvent(event);) {}
-                if (!playing[index].host->rootFinished()) continue;
+                if (playing[index].host->activeCount() != 0) continue;
                 check(pool->release(playing[index].lease));
                 playing.erase(playing.begin() + static_cast<std::ptrdiff_t>(index));
             }
@@ -256,6 +265,7 @@ void timings(const Hits& hits, const SpawnablePackage& bullets)
         std::printf("%d hits a frame: one launcher (signal -> instance, %zu instances live) %.3f ms per frame; "
                     "one pooled effect per hit (%zu effects live) %.3f ms per frame\n",
                     shots, live, signal, peak, perEffect);
+        std::printf("  (of the launcher's %.3f ms, firing the signals: %.3f ms)\n", signal, fireSeconds * 1000 / (kFrames - kWarmupFrames));
     }
     // BulletHell: one effect following P game points a frame.
     for (const auto count : {256u, 2048u})
@@ -323,7 +333,8 @@ int main(int argc, char** argv)
         std::copy_n(bulletId.begin(), 16, system.begin());
         elementHits(hits);
         signalLimit(hits);
-        bulletHell(bullets, system);
+        bulletHell(bullets, system, true);
+        bulletHell(bullets, system, false);
         if (argc >= 3 && std::string(argv[2]) == "--timings") timings(hits, bullets);
         std::cout << "Emit pattern checks passed.\n";
         return 0;

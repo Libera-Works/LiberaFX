@@ -62,6 +62,10 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         slotVm(slot, stageIndex);
     auto& stage = stages[stageIndex];
     auto result = instance.setHostQuality(quality);
+    // #257: Point Set Count in an interpreted particle stage reads the scope's published counts, as the batch does.
+    if (pointSets && !pointSets->counts.empty())
+        instance.setPointSetCounts(pointSets->counts.data(), static_cast<std::uint32_t>(pointSets->counts.size()),
+            pointSets->eventTotals.data());
     if (result == Result::Ok)
     {
         result = instance.setTimeContext(time, frameDelta, realTime, std::max(0.0, realTime - particleData.realStart[slot]), realDelta);

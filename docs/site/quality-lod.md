@@ -53,7 +53,7 @@ Select a card to edit its LODs in the **Inspector**:
    **Transition (s)** — how long a draw that turns off or on at a border keeps drawing, so it can fade instead of popping (see [Fade at a LOD border](#lod-fade)). 0 to 10; 0 switches at once. Leave it empty to use the project's value (Settings ▸ Quality and LOD ▸ LOD transition, 0.5 s unless the project changes it); a value here overrides it for this effect.
 3. **Per LOD** — the rows checked at this tier in Quality Profiles, each with a check: on = it draws in that LOD. The parent rule holds here too. **Beyond the last LOD** a row draws only while it is on in every LOD. A row stays on in at least one LOD; to stop it entirely, uncheck it in Quality Profiles.
 
-The distances are the same for the whole effect. Each Spawnable Group instance measures its distance from its own position, so a debris piece far from its owner can switch LOD on its own. An **Effect node** plays its own effect's LOD: its row is only on or off per tier, and the rows inside it are shown but edited in its effect file.
+The distances are the same for the whole effect. A Spawnable Group instance has no position of its own yet: it measures its distance from the effect's owner, like the effect, so a piece that flies far from its owner keeps the owner's LOD ([Where an instance is](emit-without-new-effects.md#limits)). An **Effect node** plays its own effect's LOD: its row is only on or off per tier, and the rows inside it are shown but edited in its effect file.
 
 Every change is one undo step. A new draw or card draws at every tier and distance.
 

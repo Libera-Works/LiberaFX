@@ -201,6 +201,11 @@
           "ja": "ゲーム I/O"
         },
         {
+          "path": "emit-without-new-effects.html",
+          "en": "Emit without new effects",
+          "ja": "エフェクトを増やさずに出す"
+        },
+        {
           "path": "engine-integration.html",
           "en": "SDK and runtime reference",
           "ja": "SDK・ランタイムの詳細"

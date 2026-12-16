@@ -35,6 +35,14 @@ title: Unity VFX Graph から移る
 
 1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。GPU パーティクルには、同じモジュールがカーネルの文としてあります（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
 
+## 考え方の違い {#mindset}
+
+LIBERA FX に来ると、3 つの習慣が変わります。
+
+* **エフェクトは 1 度置き、シグナルで出す。** ヒットのたびに Visual Effect をインスタンス化するのではなく、レベルやアクターにエフェクトを 1 つ置いておき、ヒットの位置を付けてシグナルを発火します。発火ごとに Spawnable のインスタンスが 1 つできます。プレイ中にエフェクトを作る時間はかからず、1 つのエフェクトにすべての種類（ヒットのすべての属性、敵のすべての技）を入れられます。[エフェクトを増やさずに出す](emit-without-new-effects.md) を参照してください。
+* **ドメインをつないで作る。** 点（Point Set）、Field、エフェクトのパーティクル、Topology、描画はそれぞれ別のグラフで、データは明示的なつながりで渡します。ルートの一覧でつながりが見えます。あるエフェクトが書いた World Field（たとえば風）はワールドのすべてのエフェクトが読み、共有の点はその名前を読むすべてのエフェクトが読みます。
+* **1 回作れば 3 エンジンで同じ。** 同じ `.lfxp` が Unreal Engine・Unity・Godot で同じシミュレーションで動きます。シーン、カメラ、描画の呼び出しはエンジンが受け持ちます（[エンジンごとの違い](engine-differences.md)）。
+
 ## 機能の対応表
 
 ### 放出と初期値

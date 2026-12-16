@@ -208,7 +208,7 @@ auto GeneratorPool::finalize(GeneratorInstanceId id) noexcept -> Result
         return Result::QueueRejected;
     }
     impl_->emit(GeneratorEventKind::Stop, *slot);
-    slot->id = 0;
+    impl_->untrack(*slot);
     slot->expiring = false;
     --impl_->active;
     impl_->executing = true;
@@ -236,6 +236,35 @@ auto GeneratorPool::pendingForceRequest(GeneratorInstanceId id,
         return Result::InvalidHandle;
     }
     return slot->instance->pendingForceRequest(scope);
+}
+
+auto GeneratorPool::nextForceRequest(GeneratorInstanceId after, GeneratorInstanceId &id,
+                                     std::uint8_t &scope) const noexcept -> Result
+{
+    id = 0;
+    scope = 0;
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto at = std::upper_bound(impl_->live.begin(), impl_->live.end(), after,
+        [](GeneratorInstanceId key, const auto &item) { return key < item.first; });
+    for (; at != impl_->live.end(); ++at)
+    {
+        auto pending = std::uint8_t{};
+        if (const auto result = at->second->instance->pendingForceRequest(pending); result != Result::Ok)
+        {
+            return result;
+        }
+        if (pending != 0)
+        {
+            id = at->first;
+            scope = pending;
+            return Result::Ok;
+        }
+    }
+    return Result::Ok;
 }
 
 auto GeneratorPool::setLive(GeneratorInstanceId id,

@@ -215,7 +215,7 @@ change of the Emitter Matrix since the previous step, as on CPU.
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.
-* An effect accepts at most 256 signal firings with a value per frame (root and instance signals together); the next one returns *QueueRejected* and runs nothing until the effect advances. See [Limits and costs](limits-and-costs.md).
+* An effect accepts 256 signal firings with a value per frame (root and instance signals together) unless the platform profile's `signalValuesPerFrame` ([Quality and platform limits](scalability.md)) sets another number, 1 to 65536. The next one returns *QueueRejected*, runs nothing until the effect advances and is counted in the statistics (`signalValueRejects`, with one warning in the engine's log). See [Limits and costs](limits-and-costs.md) and, for hundreds of game objects a frame, [Emit without new effects](emit-without-new-effects.md).
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 

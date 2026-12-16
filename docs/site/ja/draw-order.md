@@ -40,8 +40,7 @@ Draw Stack はドキュメント全体で 1 本のリストです。
 [![ReferenceExplosion サンプルの Draw Stack：Effect スコープの Framebuffer に Default の Sort Group と 6 つのレンダラー](../images/editor/draw-stack-ja.png)](../images/editor/draw-stack-ja.png)
 
 - **スコープ。** エフェクト本体と各 Spawnable Group は別のスコープです。
-  Spawnable のインスタンスはそれぞれ別の位置に置かれ、別々に並べ替えられる
-  からです。レンダラーは自分のスコープの中でだけ動かせます。
+  Spawnable のインスタンスはそれぞれ別々に並べ替えられるからです。レンダラーは自分のスコープの中でだけ動かせます。
 - **項目はレンダラーカード**で、ノードではありません。Sprite と Ribbon の
   レンダラーを持つパーティクルは 2 項目になり、離れた位置にも置けます。
   項目には、それを持つノード（CPU パーティクル、GPU パーティクル、

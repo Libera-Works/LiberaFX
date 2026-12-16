@@ -83,6 +83,12 @@
                         <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
                         <TextBlock x:Name="EffectSummary" />
+                        <!-- #257: End automatically when idle is off: the effect waits for signals until the game stops it. -->
+                        <Border x:Name="EffectWaitsBadge" Padding="6,1" CornerRadius="8" BorderThickness="1"
+                                HorizontalAlignment="Left" BorderBrush="{DynamicResource EffectMutedForegroundBrush}"
+                                ToolTip.Tip="{DynamicResource Text.Root.WaitsHelp}">
+                            <TextBlock Text="{DynamicResource Text.Root.Waits}" FontSize="11" />
+                        </Border>
                         <Button x:Name="EditEffect" Tag="Effect" Click="OnEditGraphClick"
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>

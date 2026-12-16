@@ -37,7 +37,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits �
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
 | `event-points-per-frame` | real constraint | 4096 events per CPU particle system each frame (Event Points); later ones are dropped and counted |
-| `game-signal-values-per-frame` | real constraint | 256 firings of [signals with a value](game-io.md#signal-values) per effect each frame; the next returns *QueueRejected* and runs nothing |
+| `game-signal-values-per-frame` | real constraint | 256 firings of [signals with a value](game-io.md#signal-values) per effect each frame unless the platform profile's `signalValuesPerFrame` sets another number (1 to 65536); the next returns *QueueRejected*, runs nothing and is counted (`signalValueRejects`) |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
 | `fields-per-effect` | real constraint | 256 Fields |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
@@ -123,6 +123,7 @@ project's shader cache (Unity's `Library` folder); deleting that folder pays it 
 | `fluidDrops` | fluids that did not run | `fluid-memory-cap` |
 | `visibilitySkips` | render data builds skipped because the draw was not visible | — (not a loss: [Draw order](draw-order.md#bounds)) |
 | `qualityStopSpawns` | spawns dropped while their Spawnable Group is stopped at the quality tier | — (as set: [When off](quality-lod.md#when-off)) |
+| `signalValueRejects` | signal firings with a value rejected over the per-frame limit | `game-signal-values-per-frame` |
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 

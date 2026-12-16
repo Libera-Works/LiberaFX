@@ -377,6 +377,15 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
+[エフェクトを増やさずに出す](emit-without-new-effects.md)
+{: .doc-card-title}
+
+エフェクトは 1 度置き、ヒット・弾・技を Signal や点で出します。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [SDK・ランタイムの詳細](engine-integration.md)
 {: .doc-card-title}
 

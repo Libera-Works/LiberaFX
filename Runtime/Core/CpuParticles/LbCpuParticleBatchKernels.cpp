@@ -227,6 +227,14 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
     invocation.realEffectTime = realTime;
     invocation.realFrameDelta = realDelta;
     invocation.quality = &quality;
+    // #257: Point Set Count in a particle stage reads the scope's published counts, as the root graph does.
+    if (pointSets && !pointSets->counts.empty())
+    {
+        invocation.pointSetCounts = pointSets->counts.data();
+        invocation.pointSetCountSize = static_cast<std::uint32_t>(pointSets->counts.size());
+        invocation.pointSetEventTotals = pointSets->eventTotals.data();
+        invocation.pointSetEventTotalSize = static_cast<std::uint32_t>(pointSets->eventTotals.size());
+    }
     // Bit tests rather than std::isfinite: some MSVC toolsets call out per element (#151).
     const auto finiteOutputs = [&](std::size_t count, auto&& word) noexcept {
         auto bad = 0u;

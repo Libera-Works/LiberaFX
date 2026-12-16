@@ -42,8 +42,8 @@ The Draw Stack is one list for the whole document:
 [![The Draw Stack of the ReferenceExplosion sample: the Effect scope, its Framebuffer with the Default Sort Group and six renderers](images/editor/draw-stack-en.png)](images/editor/draw-stack-en.png)
 
 - **Scopes.** The effect itself and each Spawnable Group are separate scopes,
-  because every Spawnable instance is placed and sorted on its own. A
-  renderer moves only inside its scope.
+  because every Spawnable instance is sorted on its own. A renderer moves
+  only inside its scope.
 - **Entries are renderer cards**, not nodes: a particle with a Sprite and a
   Ribbon renderer has two entries, and they can sit apart. Each entry shows
   the name of the node that holds it (the CPU Particle, GPU Particle or

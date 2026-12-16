@@ -652,6 +652,12 @@ struct SpawnableHost::Impl final {
 
   auto findInstance(TemplateState &state, GeneratorInstanceId id) noexcept
       -> InstanceInfo * {
+    // #257: instances are appended as their pool hands out growing ids and removed in order, so the list is sorted:
+    // a binary search keeps per-instance loops of a launcher with hundreds of live instances linear. The scan stays
+    // as the fallback for an id the search does not find.
+    const auto at = std::lower_bound(state.instances.begin(), state.instances.end(), id,
+        [](const InstanceInfo &item, GeneratorInstanceId key) { return item.id < key; });
+    if (at != state.instances.end() && at->id == id) return &*at;
     for (auto &instance : state.instances) {
       if (instance.id == id) {
         return &instance;
