@@ -119,6 +119,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - `cl : Command line error D8000` on every file: UE 5.9 puts the user-wide `PCHMemoryAllocationFactor` (`/Zm`, from `%APPDATA%\Unreal Engine\UnrealBuildTool\BuildConfiguration.xml`) into the shared response file, which MSVC rejects. Set `WindowsPlatform.PCHMemoryAllocationFactor = 0;` in the test project's `*.Target.cs` files rather than editing the user's configuration.
 - **Arguments.**
   - `FParse::Value` takes the first match, so a later duplicate argument does not override a mapped one.
+  - `-LiberaDrawOrderPixels` is always passed: `Libera.Runtime.DrawOrder`, `RenderViews` and `LodViews` check real pixels with it (LodViews also checks that #236 off cards build nothing and that a #231 Stop GPU system is empty on Low and resumes empty). Before 2026-12-16 the runner left it out, so those pixel parts never ran in a full run.
   - `Libera.Editor.DebugDraw.LiveDisconnect` reads text-preview.lfxp from `-LiberaDebugTextFixture=`; EngineAssetPreview reads engine-preview.lfxp from `-LiberaDebugFixture=`. Pass both, and one full run covers both tests.
   - The live-session test needs its `-LiberaLiveSessionRoot` folder to exist. The script creates it.
   - `Libera.GPU.CpuSprites.Parity` (#151) reads `-LiberaCpuSpriteParityPackage=<fixtures>/comparison/engine-fountain-sim-1k.lfxp`, which `regen-fixtures.sh` writes with `--engine-comparison-fixtures`.

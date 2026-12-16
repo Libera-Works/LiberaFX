@@ -1,6 +1,8 @@
 # Run Unreal automation for LIBERA FX with every fixture argument mapped.
 # Fixtures come from regen-fixtures.sh. Example:
 #   run-ue-tests.ps1 -Project C:\UE\Test\Test.uproject -Fixtures G:\libera_agent_test_work_space\fx -Output G:\libera_agent_test_work_space\fx-out -Filter StartsWith:Libera
+# -LiberaDrawOrderPixels: DrawOrder, RenderViews and LodViews (incl. #236 off cards, #231 GPU Stop) check real pixels
+# on the real RHI; without it they skip that part, so the runner always passes it.
 # LiveDisconnect reads -LiberaDebugTextFixture (text-preview.lfxp), so one run covers it and EngineAssetPreview.
 # The default filter "StartsWith:Libera" (Unreal appends the dot) is every product test, Libera.*. A plain filter is a
 # case-insensitive substring match, so a bare "Libera" also picked up the manual LiberaComparison.* benchmarks (when that plugin is junctioned in) and
@@ -37,7 +39,7 @@ $a = @(
  "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaGpuParticleSortFixture=$S\gpu-particle-sort.json", "-LiberaGpuProceduralModelFixture=$S\gpu-procedural-model.lfxp", "-LiberaDrivenModelMaterialFixture=$S\driven-gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp", "-LiberaCpuSpriteParityPackage=$S\comparison\engine-fountain-sim-1k.lfxp",
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
- "-LiberaWorldFieldFixtures=$S\wf", "-LiberaUnitsFixtures=$S\units", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaEmitterDeltaFixtures=$S\emitter-delta", "-LiberaGpuModulesFixtures=$S\gpu-modules", "-LiberaMovingHomeFixtures=$S\moving-home", "-LiberaSpawnTimingFixtures=$S\spawn-timing", "-LiberaSharedChandelierFixtures=$S\shared-chandelier", "-LiberaEngineContentFixtures=$S\engine-content", "-LiberaReferenceFixtures=$S\samples", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph", "-LiberaVisualCheckFixtures=$S\visual-check", "-LiberaVisualCheckOutput=$O\visual",
+ "-LiberaWorldFieldFixtures=$S\wf", "-LiberaUnitsFixtures=$S\units", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaDrawOrderPixels", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaEmitterDeltaFixtures=$S\emitter-delta", "-LiberaGpuModulesFixtures=$S\gpu-modules", "-LiberaMovingHomeFixtures=$S\moving-home", "-LiberaSpawnTimingFixtures=$S\spawn-timing", "-LiberaSharedChandelierFixtures=$S\shared-chandelier", "-LiberaEngineContentFixtures=$S\engine-content", "-LiberaReferenceFixtures=$S\samples", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph", "-LiberaVisualCheckFixtures=$S\visual-check", "-LiberaVisualCheckOutput=$O\visual",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""
