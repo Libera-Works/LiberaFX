@@ -307,6 +307,67 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
     return true;
 }
 
+// #274: a step's spawn range that wraps the ring is one range: Spawn Index runs 0..n-1 across the wrap, as in Godot and
+// Unity (one dispatch there too) and in the batched dispatch. Spawn: Position.x = Spawn Index; capacity 8, the range
+// starts at slot 5 with 5 particles (slots 5, 6, 7, 0, 1). Before, Unreal dispatched the wrapped part separately and
+// its Spawn Index restarted at 0 in slot 0.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuSpawnIndexWrapTest,
+    "Libera.GPU.Compute.SpawnIndexAcrossWrap",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuSpawnIndexWrapTest::RunTest(const FString& parameters)
+{
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+    {
+        AddError(TEXT("A real SM5 GPU is required for this test."));
+        return false;
+    }
+    constexpr auto Capacity = 8;
+    auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
+    state->Capacity = Capacity;
+    state->MaximumRegisters = 8;
+    FLiberaGpuKernelPacket spawn;
+    spawn.Bytes.SetNumZeroed(64 + 2 * 32);
+    TestHeader(spawn.Bytes, 2, 8, 0, 0);
+    TestInstruction(spawn.Bytes, 0, 2, 5, 0, MAX_uint32, MAX_uint32, 13, 0); // words 0-3 = (Spawn Index, 0, 0)
+    TestInstruction(spawn.Bytes, 1, 18, 5, MAX_uint32, 0u | TestFloat3, MAX_uint32, 0, 0); // Position = it
+    state->Kernels.Add(spawn);
+    FLiberaGpuFlowStep step;
+    step.Kind = TEXT("Spawn");
+    step.Index = 0;
+    state->Flow = {step};
+    FTestParticle result[Capacity]{};
+    ENQUEUE_RENDER_COMMAND(LiberaGpuSpawnIndexWrapTest)([state, &result](FRHICommandListImmediate& commandList)
+    {
+        FLiberaGpuFrame frame;
+        frame.SpawnStart = 5;
+        frame.SpawnCount = 5;
+        frame.Delta = 0.1f;
+        state->Dispatch(commandList, frame);
+        FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestReadback"));
+        FRDGBuilder graph(commandList);
+        AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(state->ParticleResources->Particles), sizeof(result));
+        graph.Execute();
+        if (!WaitForLiberaGpuReadback(commandList, readback)) return;
+        if (const auto* data = readback.Lock(sizeof(result)))
+        {
+            FMemory::Memcpy(result, data, sizeof(result));
+            readback.Unlock();
+        }
+    });
+    FlushRenderingCommands();
+    const int32 expected[Capacity] = {3, 4, -1, -1, -1, 0, 1, 2}; // -1: not spawned
+    for (auto slot = 0; slot < Capacity; ++slot)
+    {
+        if (expected[slot] < 0)
+            TestTrue(*FString::Printf(TEXT("Slot %d is not spawned"), slot), result[slot].SeedAlive.Y == 0);
+        else
+            TestTrue(*FString::Printf(TEXT("Slot %d: Spawn Index %d (read %f)"), slot, expected[slot], result[slot].PositionAge.X),
+                result[slot].SeedAlive.Y == 1 && result[slot].PositionAge.X == float(expected[slot]));
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuInactiveRecordingTest,
     "Libera.GPU.Compute.InactiveRecording",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

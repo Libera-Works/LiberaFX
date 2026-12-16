@@ -385,9 +385,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
         else if (step.Kind == TEXT("Spawn"))
         {
-            auto first = FMath::Min(frame.SpawnCount, uint32(Capacity) - frame.SpawnStart);
-            if (first) dispatch(frame.SpawnStart, first, frame.SpawnTotal);
-            if (frame.SpawnCount > first) dispatch(0, frame.SpawnCount - first, frame.SpawnTotal + first);
+            // One pass, as in Godot and Unity: the shader reads the range modulo the ring, so the Spawn Index and the
+            // ids run on across the wrap (before, the wrapped part was a second pass whose Spawn Index restarted at 0).
+            const auto count = FMath::Min(frame.SpawnCount, uint32(Capacity));
+            if (count) dispatch(frame.SpawnStart % uint32(Capacity), count, frame.SpawnTotal);
         }
         else
         {

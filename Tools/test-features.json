@@ -1374,6 +1374,7 @@
           "Libera.GPU.Assets.TransactionalPacketValidation",
           "Libera.GPU.Compute.InactiveRecording",
           "Libera.GPU.Compute.SpawnUpdateReadback",
+          "Libera.GPU.Compute.SpawnIndexAcrossWrap",
           "Libera.GPU.Compute.InterpreterShaderCompilation",
           "Libera.GPU.Render.AuthoredDefaultEmitterBuiltinWhite",
           "Libera.GPU.Render.BillboardFramebuffer",
