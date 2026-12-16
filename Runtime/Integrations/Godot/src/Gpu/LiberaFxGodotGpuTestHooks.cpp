@@ -6,6 +6,25 @@
 namespace liberafx::godot_adapter {
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+void PackageGpuRenderer::testBatchPoolMemory(godot::Dictionary& fields) const
+{
+    auto bytes = std::uint64_t{}, slots = std::uint64_t{}, used = std::uint64_t{}, pools = std::uint64_t{};
+    if (impl_)
+    {
+        for (const auto& pool : impl_->batchPools)
+        {
+            bytes += gpu_runtime_detail::gpuBatchPoolBytes(pool);
+            slots += pool.particles.is_valid() ? pool.slots : 0u;
+            pools += pool.particles.is_valid() ? 1u : 0u;
+        }
+        for (const auto& round : impl_->batchRounds) used += round.members.size();
+    }
+    fields["bytes"] = static_cast<std::int64_t>(bytes);
+    fields["pools"] = static_cast<std::int64_t>(pools);
+    fields["slots"] = static_cast<std::int64_t>(slots);
+    fields["used"] = static_cast<std::int64_t>(used);
+}
+
 auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t topologyIndex,
     godot::Dictionary& fields, godot::String& error) -> Result
 {

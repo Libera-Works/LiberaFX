@@ -18,6 +18,8 @@
 #include <vector>
 #include <memory>
 #include <string>
+
+namespace godot { class RenderingDevice; }
 #include <unordered_map>
 
 namespace liberafx::godot_adapter {
@@ -112,6 +114,8 @@ public:
     // #175 GPU decals of the emitter: active, queued, received and the active Decal nodes' global positions and sizes
     // (the box edges' lengths: X, Y = projection depth, Z).
     auto testReadDecals(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
+    // #278: this player's template pools (#274 stage 1): bytes, pools, slots allocated and slots stepped last advance.
+    void testBatchPoolMemory(godot::Dictionary& fields) const;
     // Private opaque offscreen scene. Returns CPU copies/statistics only, NEVER
     // native RIDs, nodes, materials or texture wrappers. Not authored playback.
     auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;
@@ -127,6 +131,10 @@ public:
 
 private:
     struct Impl;
+    // advance after the simulation's compute list (render thread): topologies, links, readbacks, then the presentation.
+    // #278 prototype B runs it after the world's pools (LiberaFxGodotGpuWorldBatch.h).
+    auto finishAdvanceOnRenderThread(double elapsed,
+        const std::function<Result(godot::RenderingDevice&, godot::String&)>& present, godot::String& error) -> Result;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     struct SpatialVerification;
     struct SpatialControl;

@@ -5,6 +5,7 @@
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/LbWorldFieldPack.h"
 #include "LiberaFxGodotCameraProjection.h"
+#include "LiberaFxGodotGpuWorldBatch.h"
 #include <array>
 
 namespace liberafx::godot_adapter {
@@ -614,7 +615,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     // buffers (sprite-materials.md), then the published particle texture.
     // #250: the draws of the advance's last step are the ones shown; earlier steps' are overwritten, so they skip the mix.
     const auto drawnStep = fixedStep < 0 || static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
-    const auto present = [this, &error, drawnStep, renderBlend](RenderingDevice& device) -> Result {
+    const auto present = [this, drawnStep, renderBlend](RenderingDevice& device, String& error) -> Result {
         for (auto& emitter : impl_->emitters)
         {
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
@@ -696,7 +697,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         {
             // No simulation, but the instances still follow the current state and Draw Matrix: quads are
             // written by kernels, not read from the particle state by the material as billboards were.
-            return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device); }, error);
+            return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device, error); }, error);
         }
     }
     for (auto& emitter : impl_->emitters) {
@@ -716,7 +717,24 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         }
         // #274: the systems of one template step in one pool (copied in here, back after the compute list). Stopped
         // systems never join, so the clears below do not touch a pool member.
-        if (!prepareGpuBatches(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, impl_->emitters,
+        // #278 prototype B: in a world scope the joining systems step in pools across players (endGpuWorldBatch).
+        const auto acrossPlayers = gpuWorldBatchOpen() && !fixed;
+        if (acrossPlayers)
+        {
+            impl_->batchRounds.clear();
+            auto* impl = impl_.get();
+            const auto context = GpuWorldBatchContext{impl_->device, impl_->shader, impl_->fieldSampler, impl_->emptyField,
+                impl_->pipeline, impl_->standIns, [impl](std::function<Result()> task) {
+                    auto ignored = String{};
+                    return impl->runOnRenderThread(std::move(task), ignored);
+                }};
+            addGpuWorldBatch(context, impl_->emitters, elapsed, delta, spawnPerSecond, impl_->batchedEmitters,
+                [this, elapsed, present]() -> Result {
+                    auto ignored = String{};
+                    return finishAdvanceOnRenderThread(elapsed, present, ignored);
+                });
+        }
+        else if (!prepareGpuBatches(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, impl_->emitters,
                 impl_->batchPools, elapsed, delta, spawnPerSecond, impl_->batchRounds, impl_->batchedEmitters))
             return fail(error, "Could not prepare the GPU template pools", Result::NotReady);
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
@@ -788,33 +806,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         device.compute_list_end();
         if (!finishGpuBatches(device, impl_->batchRounds))
             return fail(error, "Could not copy the GPU template pools back", Result::NotReady);
-        for (auto& emitter : impl_->emitters)
-        {
-            if (emitter.qualityStopped) continue; // #231
-            if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
-                    topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies))
-            {
-                return fail(error, "Could not build GPU topologies", Result::NotReady);
-            }
-            // #193: the link topologies just built become the link slots the next step solves with.
-            auto& owner = emitter.particleResources();
-            const auto linkStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal, 0.0f};
-            if (!recordConstraintLinks(device, impl_->constraintPipelines, emitter.constraints, owner.constraintSolver, linkStep,
-                    owner.particles, owner.customStorage, emitter.topologyDraws, owner.topologies))
-            {
-                return fail(error, "Could not gather GPU constraint links", Result::NotReady);
-            }
-            if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
-            {
-                return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
-            }
-            if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPipeline, emitter.capacity,
-                    emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
-            {
-                return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
-            }
-        }
-        return present(device);
+        if (acrossPlayers) return Result::Ok; // the rest runs after the world's pools (endGpuWorldBatch)
+        return finishAdvanceOnRenderThread(elapsed, present, error);
     }, error);
     if (dispatchResult != Result::Ok)
     {
@@ -823,6 +816,39 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     for (auto& emitter : impl_->emitters)
         if (emitter.decal) placeGpuDecals(emitter, *root); // #175: the newest rows that arrived
     return Result::Ok;
+}
+
+auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,
+    const std::function<Result(RenderingDevice&, String&)>& present, String& error) -> Result
+{
+    auto& device = *impl_->device;
+    for (auto& emitter : impl_->emitters)
+    {
+        if (emitter.qualityStopped) continue; // #231
+        if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
+                topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies))
+        {
+            return fail(error, "Could not build GPU topologies", Result::NotReady);
+        }
+        // #193: the link topologies just built become the link slots the next step solves with.
+        auto& owner = emitter.particleResources();
+        const auto linkStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal, 0.0f};
+        if (!recordConstraintLinks(device, impl_->constraintPipelines, emitter.constraints, owner.constraintSolver, linkStep,
+                owner.particles, owner.customStorage, emitter.topologyDraws, owner.topologies))
+        {
+            return fail(error, "Could not gather GPU constraint links", Result::NotReady);
+        }
+        if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
+        {
+            return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
+        }
+        if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPipeline, emitter.capacity,
+                emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
+        {
+            return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
+        }
+    }
+    return present(device, error);
 }
 
 auto PackageGpuRenderer::advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, String& error,

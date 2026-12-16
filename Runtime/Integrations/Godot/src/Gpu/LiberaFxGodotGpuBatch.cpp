@@ -178,6 +178,11 @@ auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool
         owner.kernelResources[0].storage.is_valid() && owner.kernelResources[1].storage.is_valid();
 }
 
+auto fitsGpuBatch(const Emitter& emitter) noexcept -> bool
+{
+    return canJoinGpuBatch(emitter) && kLbBatchMaximumThreads / std::max<std::uint64_t>(1, emitter.capacity) >= 2;
+}
+
 auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
     const std::array<RID, 3>& standIns, std::vector<Emitter>& emitters, std::deque<GpuBatchPool>& pools,
     double elapsed, double delta, double spawnPerSecond, std::vector<GpuBatchRound>& rounds,
@@ -187,20 +192,35 @@ auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fi
     batched.assign(emitters.size(), false);
     for (auto& pool : pools) pool.used = false;
     if (!gpuBatching()) return true;
-    // Candidate groups: emitters of one template and shape, in emitter order.
+    auto candidates = std::vector<GpuBatchCandidate>{};
+    candidates.reserve(emitters.size());
+    for (auto& emitter : emitters) candidates.push_back({&emitter, elapsed, delta, spawnPerSecond});
+    auto joined = std::vector<bool>{};
+    if (!prepareGpuBatchCandidates(device, shader, fieldSampler, emptyField, standIns, candidates, 2, pools, rounds, joined))
+        return false;
+    for (auto index = std::size_t{}; index < emitters.size(); ++index) batched[index] = joined[index];
+    return true;
+}
+
+auto prepareGpuBatchCandidates(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
+    const std::array<RID, 3>& standIns, const std::vector<GpuBatchCandidate>& candidates, std::size_t minimum,
+    std::deque<GpuBatchPool>& pools, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool
+{
+    batched.assign(candidates.size(), false);
+    // Candidate groups: emitters of one template and shape, in candidate order.
     auto groups = std::vector<std::vector<std::size_t>>{};
-    for (auto index = std::size_t{}; index < emitters.size(); ++index)
+    for (auto index = std::size_t{}; index < candidates.size(); ++index)
     {
-        if (!canJoinGpuBatch(emitters[index])) continue;
+        if (!canJoinGpuBatch(*candidates[index].emitter)) continue;
         auto found = std::find_if(groups.begin(), groups.end(),
-            [&](const auto& group) { return sameShape(emitters[group.front()], emitters[index]); });
+            [&](const auto& group) { return sameShape(*candidates[group.front()].emitter, *candidates[index].emitter); });
         if (found == groups.end()) groups.push_back({index});
         else found->push_back(index);
     }
     for (const auto& group : groups)
     {
-        if (group.size() < 2) continue;
-        const auto& leader = emitters[group.front()];
+        if (group.size() < minimum) continue;
+        const auto& leader = *candidates[group.front()].emitter;
         const auto capacity = std::uint64_t{leader.capacity};
         const auto bytesPerSlot = capacity * kLbParticleStride + std::max<std::uint64_t>(1, customWords(leader)) * 4u +
             capacity * registerCount(leader) * 4u;
@@ -210,7 +230,7 @@ auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fi
         for (auto first = std::size_t{}; first < group.size(); first += perPool)
         {
             const auto last = std::min(group.size(), first + perPool);
-            if (last - first < 2) break; // a lone remainder keeps its own dispatches
+            if (last - first < minimum) break; // a lone remainder keeps its own dispatches
             // The pool of this chunk: one per (template, node, chunk) in pool order.
             auto pool = std::find_if(pools.begin(), pools.end(), [&](const GpuBatchPool& candidate) {
                 return !candidate.used && candidate.container == leader.containerId && candidate.node == leader.nodeId &&
@@ -231,10 +251,11 @@ auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fi
             auto round = GpuBatchRound{&*pool, {}};
             for (auto at = first; at < last; ++at)
             {
-                auto& emitter = emitters[group[at]];
+                const auto& candidate = candidates[group[at]];
+                auto& emitter = *candidate.emitter;
                 auto step = GpuParticleStep{};
                 batched[group[at]] = true; // stepped here, or nothing to step this frame
-                if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, false, step)) continue;
+                if (!prepareParticleStep(emitter, candidate.elapsed, candidate.delta, candidate.spawnPerSecond, false, step)) continue;
                 round.members.push_back({&emitter, step});
             }
             if (round.members.empty()) continue;
@@ -321,6 +342,15 @@ auto finishGpuBatches(RenderingDevice& device, const std::vector<GpuBatchRound>&
         }
     }
     return true;
+}
+
+auto gpuBatchPoolBytes(const GpuBatchPool& pool) -> std::uint64_t
+{
+    if (!pool.particles.is_valid()) return 0;
+    const auto slots = std::uint64_t{pool.slots};
+    const auto capacity = std::uint64_t{pool.capacity};
+    return slots * (capacity * kLbParticleStride + std::max<std::uint64_t>(1, capacity * pool.customStride) * 4u +
+        capacity * pool.registerCount * 4u + kLbMappingRowBytes + kLbInstanceRowBytes);
 }
 
 void releaseGpuBatchPools(RenderingDevice& device, std::deque<GpuBatchPool>& pools)

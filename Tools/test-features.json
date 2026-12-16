@@ -1425,8 +1425,11 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuBatch.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuPoolScopeTests.cpp",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuBatch.*",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuWorldBatch.*",
         "Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/gpu_pool_scope_smoke.gd",
         "Services/Preview/GpuBatchReport.cs",
         "Tests/DrawOrderTests.GpuChildren.cs",
         "docs/design/gpu-children.md"

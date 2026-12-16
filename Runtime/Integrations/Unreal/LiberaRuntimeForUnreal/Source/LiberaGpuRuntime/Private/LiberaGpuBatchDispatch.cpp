@@ -10,6 +10,7 @@
 
 // The same counters as LiberaGpuParticleDispatch.cpp.
 void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads);
+void LiberaGpuCountPool(uint64 slots, uint64 bytes);
 
 namespace
 {
@@ -183,6 +184,8 @@ void DispatchPool(FRHICommandListImmediate& commandList, TArrayView<const FLbBat
     ++graphs;
     graph.Execute();
     LiberaGpuCountDispatch(graphs, passes, uploads);
+    LiberaGpuCountPool(count, uint64(count) * (uint64(capacity) * (80 + 4ull * maximumRegisters) + 4ull * customWords +
+        16ull * (2 * liberafx::gpu_batch::kLbInstanceRows + liberafx::gpu_batch::kLbFieldMappingRows)));
 }
 }
 

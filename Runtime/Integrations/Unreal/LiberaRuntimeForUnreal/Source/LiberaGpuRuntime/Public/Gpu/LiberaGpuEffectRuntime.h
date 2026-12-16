@@ -35,6 +35,9 @@ struct FLiberaGpuDispatchCounts
     uint64 Graphs = 0, Passes = 0, Uploads = 0;
     /// Particle resource sets alive now (not a running count): a stopped or destroyed effect's drop at once.
     uint64 LiveParticleResources = 0;
+    /// #278: the template pools stepped (#274 stage 1, transient per pass): pools, their slots and their bytes
+    /// (particles, custom data, registers, instance and field rows).
+    uint64 Pools = 0, PoolSlots = 0, PoolBytes = 0;
 };
 LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;
@@ -101,6 +104,9 @@ public:
     /// #274: batching on (default) or off (comparisons; the results are the same, bit for bit).
     static void SetGpuBatching(bool enabled);
     static bool IsGpuBatching();
+    /// #278 prototype B (measurement only): systems created after this joins pools across effects of one package (the
+    /// pool key is the program's content, not the effect); the caller opens one batch scope around every effect's frame.
+    static void SetGpuBatchAcrossEffects(bool enabled);
 
     UPROPERTY(Transient)
     TObjectPtr<ULiberaGpuEffectAsset> Effect;

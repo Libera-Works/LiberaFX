@@ -19,12 +19,16 @@ public static partial class DrawOrderTests
     public const string GpuChildrenFixture = "gpu-children.lfxp";
     /// <summary>gpu-children-sparse.lfxp: the same with 16,384 particles a child and 50 born a second (about 100 alive; 64 children stay within the 256 MiB a template the tests allow).</summary>
     public const string GpuChildrenSparseFixture = "gpu-children-sparse.lfxp";
+    /// <summary>gpu-children-small.lfxp (#278): 256 particles a child, 128 born a second (full at the 2 s life), so many
+    /// effects of one package (500 x 16 children) fit the GPU memory for the within-effect / across-effects comparison.</summary>
+    public const string GpuChildrenSmallFixture = "gpu-children-small.lfxp";
     public const string GpuChildrenSignal = "Child";
 
     private static void WriteGpuChildrenFixture(string directory)
     {
         WriteGpuChildrenFixture(directory, GpuChildrenFixture, null, null);
         WriteGpuChildrenFixture(directory, GpuChildrenSparseFixture, 16384u, 50.0);
+        WriteGpuChildrenFixture(directory, GpuChildrenSmallFixture, 256u, 128.0);
     }
 
     private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate)

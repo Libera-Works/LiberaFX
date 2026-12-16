@@ -825,6 +825,28 @@
       "timeoutSeconds": 600,
       "$comment": "#274 gpu-children.lfxp: 1, 4, 16 and 64 instances of one Spawnable template with a GPU Particle; compute lists, simulation dispatches and uploads per frame and ms per frame (timings only under the measure lock)."
     },
+    "gpu_pool_scope_smoke": {
+      "files": [
+        {
+          "from": "draw-order/gpu-children.lfxp",
+          "to": "gpu-children.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-small.lfxp",
+          "to": "gpu-children-small.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "realTime": true,
+      "args": [],
+      "timeoutSeconds": 1800,
+      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched, A (pools per player) and B (prototype: pools across players); 16 x 4 equal bytes in all three. LIBERAFX_POOL_SCOPE_TIMINGS=0 runs the equality only. Timings only under the measure lock."
+    },
     "lod_renderers_smoke": {
       "files": [
         {

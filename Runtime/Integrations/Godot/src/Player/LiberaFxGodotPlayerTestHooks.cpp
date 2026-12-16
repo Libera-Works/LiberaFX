@@ -5,6 +5,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
+#include "LiberaFxGodotGpuWorldBatch.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "../Render/LiberaFxGodotCpuSpriteBatches.h"
 
@@ -55,6 +56,42 @@ Dictionary LiberaEffectPlayer::_test_draw_batching()
     out["members"] = members;
     out["enabled"] = cpu_sprite_batches::enabled();
     out["members_detail"] = is_inside_tree() && shared_world() ? cpu_sprite_batches::describe(shared_world()) : godot::Array{};
+    return out;
+}
+
+void LiberaEffectPlayer::_test_set_gpu_batch_across(bool enabled)
+{
+    gpu_runtime_detail::setGpuBatchAcrossPlayers(enabled);
+}
+
+void LiberaEffectPlayer::_test_begin_gpu_world_batch()
+{
+    gpu_runtime_detail::beginGpuWorldBatch();
+}
+
+std::int64_t LiberaEffectPlayer::_test_end_gpu_world_batch()
+{
+    return code(gpu_runtime_detail::endGpuWorldBatch());
+}
+
+void LiberaEffectPlayer::_test_release_gpu_world_batch()
+{
+    gpu_runtime_detail::releaseGpuWorldBatch();
+}
+
+Dictionary LiberaEffectPlayer::_test_gpu_batch_memory(bool world)
+{
+    auto out = Dictionary{};
+    if (world)
+    {
+        const auto memory = gpu_runtime_detail::gpuWorldBatchMemory();
+        out["bytes"] = static_cast<std::int64_t>(memory.bytes);
+        out["pools"] = static_cast<std::int64_t>(memory.pools);
+        out["slots"] = static_cast<std::int64_t>(memory.slotsAllocated);
+        out["used"] = static_cast<std::int64_t>(memory.slotsUsed);
+    }
+    else if (playback_ && playback_->gpu)
+        playback_->gpu->testBatchPoolMemory(out);
     return out;
 }
 

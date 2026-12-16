@@ -1,4 +1,5 @@
 #include "LiberaGpuEffectRuntime.h"
+#include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuSceneDepth.h"
@@ -11,6 +12,7 @@ namespace
 // #274: the steps collected between BeginGpuBatch and EndGpuBatch (game thread only).
 int32 GLiberaGpuBatchDepth = 0;
 bool GLiberaGpuBatching = true;
+bool GLiberaGpuBatchAcrossEffects = false; // #278 prototype B: the pool key leaves out the effect
 TArray<FLiberaGpuBatchEntry> GLiberaGpuBatchQueue;
 }
 
@@ -791,7 +793,10 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Capacity = Effect->GetCapacity();
         state->CustomFloatStride = Effect->GetCustomFloatStride();
         state->BatchFallback = Effect->GetBatchFallback(); // #274
-        state->BatchKey = reinterpret_cast<uint64>(Effect.Get());
+        // #274: one pool per effect's program object; #278 prototype B: per program content (every effect of the package).
+        state->BatchKey = GLiberaGpuBatchAcrossEffects && !Effect->GetContentHash().IsEmpty()
+            ? (CityHash64(reinterpret_cast<const char*>(*Effect->GetContentHash()), Effect->GetContentHash().Len() * sizeof(TCHAR)) | 1ull)
+            : reinterpret_cast<uint64>(Effect.Get());
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
         state->Constraints = Effect->GetConstraints();
@@ -1176,6 +1181,12 @@ void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
 {
     check(IsInGameThread());
     GLiberaGpuBatching = enabled;
+}
+
+void ULiberaGpuEffectRuntime::SetGpuBatchAcrossEffects(bool enabled)
+{
+    check(IsInGameThread());
+    GLiberaGpuBatchAcrossEffects = enabled;
 }
 
 bool ULiberaGpuEffectRuntime::IsGpuBatching()

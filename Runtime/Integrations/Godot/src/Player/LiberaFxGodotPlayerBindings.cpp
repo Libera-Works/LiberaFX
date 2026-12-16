@@ -246,6 +246,11 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_shader_cache"), &LiberaEffectPlayer::_test_shader_cache);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_dispatch_counts"), &LiberaEffectPlayer::_test_gpu_dispatch_counts);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_gpu_batching", "enabled"), &LiberaEffectPlayer::_test_set_gpu_batching);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_set_gpu_batch_across", "enabled"), &LiberaEffectPlayer::_test_set_gpu_batch_across);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_begin_gpu_world_batch"), &LiberaEffectPlayer::_test_begin_gpu_world_batch);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_end_gpu_world_batch"), &LiberaEffectPlayer::_test_end_gpu_world_batch);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_release_gpu_world_batch"), &LiberaEffectPlayer::_test_release_gpu_world_batch);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_batch_memory", "world"), &LiberaEffectPlayer::_test_gpu_batch_memory);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_cpu_sprite_parity"), &LiberaEffectPlayer::_test_cpu_sprite_parity);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_draw_batching", "enabled"), &LiberaEffectPlayer::_test_set_draw_batching);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_draw_batching"), &LiberaEffectPlayer::_test_draw_batching);

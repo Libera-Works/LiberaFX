@@ -45,6 +45,15 @@ auto gpuBatching() noexcept -> bool;
 
 // Can this emitter share its template's pool this frame?
 auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool;
+// canJoinGpuBatch, and two of its systems fit one dispatch.
+auto fitsGpuBatch(const Emitter& emitter) noexcept -> bool;
+
+// One system that may join a pool, with its step's clock.
+struct GpuBatchCandidate
+{
+    Emitter* emitter = nullptr;
+    double elapsed = 0, delta = 0, spawnPerSecond = 0;
+};
 
 // Groups the joining emitters of `emitters` by template (2 or more), prepares their steps (advancing their spawn state)
 // and records the copies into the pools; `batched[i]` marks the emitters recorded here. Outside a compute list.
@@ -52,11 +61,18 @@ auto prepareGpuBatches(godot::RenderingDevice& device, const godot::RID& shader,
     const godot::RID& emptyField, const std::array<godot::RID, 3>& standIns, std::vector<Emitter>& emitters,
     std::deque<GpuBatchPool>& pools, double elapsed, double delta, double spawnPerSecond,
     std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
+// prepareGpuBatches over any systems (#278 prototype B: the systems of every player of a package), groups of at least
+// `minimum`; `batched[i]` marks the candidates recorded here. Appends to `rounds`.
+auto prepareGpuBatchCandidates(godot::RenderingDevice& device, const godot::RID& shader, const godot::RID& fieldSampler,
+    const godot::RID& emptyField, const std::array<godot::RID, 3>& standIns, const std::vector<GpuBatchCandidate>& candidates,
+    std::size_t minimum, std::deque<GpuBatchPool>& pools, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
 // Inside the compute list (interpreter pipeline bound): one spawn and one update dispatch per round.
 void recordGpuBatches(godot::RenderingDevice& device, std::int64_t list, godot::PackedByteArray& pushConstants,
     const std::vector<GpuBatchRound>& rounds);
 // After the compute list: the pool slices back into the members' buffers.
 auto finishGpuBatches(godot::RenderingDevice& device, const std::vector<GpuBatchRound>& rounds) -> bool;
+// A pool's allocated bytes (particles, custom data, registers, field and instance rows).
+auto gpuBatchPoolBytes(const GpuBatchPool& pool) -> std::uint64_t;
 // Frees the pools (render thread).
 void releaseGpuBatchPools(godot::RenderingDevice& device, std::deque<GpuBatchPool>& pools);
 
