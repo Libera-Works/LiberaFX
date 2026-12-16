@@ -243,6 +243,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxQuality.Tier = 2;
             other.transform.position = new Vector3(0, 0, -6);
             other.transform.LookAt(Vector3.zero);
+            other.fieldOfView = 2 * Mathf.Atan(2.2f / 6) * Mathf.Rad2Deg; // frames ±2.2 m like the near one (a 1 m ribbon fits)
             LiberaFxLodViews.Redecide();
             var copy = Play("LOD Fade", File.ReadAllBytes(path));
             var time = 5 / 60d;
