@@ -486,15 +486,28 @@ every view (ribbons, see §8.2.8) read the value of the view that shows them mos
     own buffer per slot) / `set_build_mesh`. Unreal: one more ribbon primitive per group with that group's token
     (`FLiberaRibbonRenderer::UpdateVariants`); Godot: one more RenderingServer instance per group on that group's
     layers (`LiberaFxGodotRibbonFade.cpp`); Unity: one more mesh + submission per group (`LiberaFxRibbon.Fade.cs`).
-- Not per view, by decision or by construction:
-  - Decals in Unreal and Unity (engine decal components / URP projectors are not per view): they read 1 (fully shown)
-    and switch at once — user decision 2026-12-16 (option b). Godot decals are instances with layers: per camera.
-  - GPU ribbons built once for every view (Godot and Unity, and Unreal's built-in strip without an Engine Material)
-    read the strongest view's value.
+  - GPU ribbons (#258): the Trail history and the topology build run once; the Ribbon renderer's Render Graph rewrites
+    the built points in place, so each further group gets a copy of the built points made before that rewrite and
+    evaluated with its own value. Unreal's built-in strip already runs its Render Graph per view
+    (`FLiberaGpuLodFades::For(viewKey)`). Godot (`LiberaFxGodotGpuTopologyFade.cpp`): per further group a points copy,
+    its own Render Graph registers and outputs, its own published image and a node (own MultiMesh and material) on
+    that group's layers; while split the ribbon's nodes are culled by their MultiMesh box, not `ignore_culling`
+    (Godot's ignore_culling also skips the cameras' layer test). Unity (`LiberaGpuTopology.Fade.cs`): per further group
+    a points copy evaluated with its value; each camera's draw binds its group's copy (`GroupOf`).
+  - Godot GPU decals (#258, `LiberaFxGodotGpuDecals.cpp`): one decal set per group of cameras; present runs the decal
+    Render Graph once more per further group with its value and reads its rows back into that group's ring; its
+    decals sit on that group's layers.
+- Not per view, by decision: decals in Unreal and Unity (engine decal components / URP projectors are not per view):
+  they read 1 (fully shown) and switch at once — user decision 2026-12-16 (option b). Godot decals are instances with
+  layers: per camera group (CPU and GPU).
 - #254 build skip: decals (Unreal CPU/GPU, Godot CPU, Unity) and Unreal GPU ribbon surfaces build nothing while no view
   draws them. CPU ribbons (#258, every engine): `Geometry::setBuildMesh(false)` keeps the Trail history, the topology
   and its Point Set publish running and builds no strip (counts 0) while no view draws the ribbon (Unreal
-  `ShouldBuildDraw`, Godot: its LOD layer mask is 0, Unity `DrawnAnywhere`).
+  `ShouldBuildDraw`, Godot: its LOD layer mask is 0, Unity `DrawnAnywhere`). GPU ribbons (#258, Godot and Unity): the
+  Trail history and the topology build keep running; the draw arguments, the published image and the per-group copies
+  are not made, and the Render Graph runs only while a link (constraints) reads the built points (Point Sets read
+  their own publish-only topologies). Unreal's built-in strip renders per view, so a view that does not draw it runs
+  none of its draw passes.
 - Unreal GPU quality Stop (#231, #258): the first stopped frame clears the particle buffer in place
   (`AddClearUAVPass`) and restarts the spawn cursor, carry and bursts; buffers, materials and view hooks stay (a fluid
   still restarts from a fresh state).

@@ -1821,6 +1821,8 @@
         "Tests/DrawOrderTests.QualityLodRibbon.cs",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuTopologyFade.cpp",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopology.Fade.cs",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp",
         "Runtime/Integrations/Godot/Tests/lod_view_smoke.gd",
         "Models/Graph/DrawLevelsEdits.cs",
         "Services/Mcp/QualityLodMcpTools.cs",
