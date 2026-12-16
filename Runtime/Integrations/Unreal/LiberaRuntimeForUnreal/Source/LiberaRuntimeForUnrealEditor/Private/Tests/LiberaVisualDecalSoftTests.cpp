@@ -135,6 +135,7 @@ float Luminance(const TArray<FFloat16Color>& image, const FIntPoint& at)
 
 void Save(const TArray<FFloat16Color>& pixels, const TCHAR* name)
 {
+    LiberaTestCapture::Save(name, Width, pixels);
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVisualCheckOutput="), directory)) return;
     auto copy = pixels;
@@ -287,9 +288,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
             FlushRenderingCommands();
             WaitForShaders();
         }
-        const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
-        LiberaTestCapture::Save(TEXT("top-down"), target, pixels);
-        return read && pixels.Num() == Width * Height;
+        return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) && pixels.Num() == Width * Height;
     };
 
     // Top-down, orthographic, 16 x 9 m; Base Color shows the decal without lights.

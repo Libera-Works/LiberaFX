@@ -106,7 +106,7 @@ namespace LiberaFx.Unity.Editor
                 var image = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 image.Apply();
-                LiberaTestCapture.Save(image, "image");
+                LiberaTestCapture.Save(image, label);
                 File.WriteAllBytes(Path.Combine(Directory.GetParent(Application.dataPath).FullName, label + ".png"), image.EncodeToPNG());
                 return image;
             }
@@ -134,7 +134,7 @@ namespace LiberaFx.Unity.Editor
                 var image = new Texture2D(width, height, TextureFormat.RGBAHalf, false, true);
                 image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 image.Apply();
-                LiberaTestCapture.Save(image, "image");
+                LiberaTestCapture.Save(image, label);
                 var pixels = image.GetPixels();
                 var preview = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 var scaled = new Color[pixels.Length];

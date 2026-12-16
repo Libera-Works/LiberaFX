@@ -212,7 +212,7 @@ func picture(label: String) -> Image:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
-	load("res://liberafx_test_capture.gd").save(image, "image")
+	load("res://liberafx_test_capture.gd").save(image, label)
 	image.save_png("res://" + label + ".png")
 	return image
 
