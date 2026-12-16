@@ -38,11 +38,11 @@ internal static class LiveGameAssetOverrideTests
     private static void PackageIdentity()
     {
         var plain = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(null).CreateSnapshot()));
-        Require(plain[20] == 0 && SpawnableGroupPackageBinary.Deserialize(plain).AssetId == Guid.Empty,
+        Require((plain[20] & 1) == 0 && SpawnableGroupPackageBinary.Deserialize(plain).AssetId == Guid.Empty,
             "A package without a saved asset gained an identity.");
         var id = Guid.Parse("141a0001-0000-4000-8000-000000000141");
         var stamped = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(id).CreateSnapshot()));
-        Require(stamped.Length == plain.Length + 16 && stamped[20] == 1 &&
+        Require(stamped.Length == plain.Length + 16 && stamped[20] == (plain[20] | 1) &&
             stamped.AsSpan(stamped.Length - 16).SequenceEqual(id.ToByteArray(bigEndian: true)),
             "The asset identity is not the header flag plus the closing 16 big-endian bytes.");
         Require(SpawnableGroupPackageBinary.Deserialize(stamped).AssetId == id, "The asset identity did not round-trip.");

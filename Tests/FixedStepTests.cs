@@ -42,7 +42,7 @@ internal static class FixedStepTests
         Require((BitConverter.ToUInt32(bytes, 20) & 2) != 0 && bytes.Length == off.Length + 3, "The fixed step sets header flag 2 and adds 3 bytes.");
         var read = SpawnableGroupPackageBinary.Deserialize(bytes);
         Require(read.FixedStepRate == 120 && read.FixedStepMaxSteps == 6, "The fixed step round-trips through the package.");
-        var bad = (byte[])bytes.Clone();
+        var bad = SpawnableGroupPackageBinary.Serialize(on with { CostWeight = 0 }); // the block closes it (#251)
         bad[^3] = 45; // rate 45 Hz
         Require(Throws(() => SpawnableGroupPackageBinary.Deserialize(bad)), "A package with an unknown rate is refused.");
     }
