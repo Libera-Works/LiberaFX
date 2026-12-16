@@ -50,6 +50,25 @@ bool SpawnableHost::supportsParallelPreparation() const noexcept
 }
 double SpawnableHost::measuredAdvanceSeconds() const noexcept { return impl_->measuredAdvanceSeconds; }
 std::uint64_t SpawnableHost::costWeight() const noexcept { return impl_->packageData.costWeight; }
+void SpawnableHost::setCostTiming(bool on)
+{
+    impl_->costTiming = on ? std::make_unique<cost_timing::Totals>() : nullptr;
+}
+SpawnableCostTiming SpawnableHost::costTiming() const noexcept
+{
+    auto out = SpawnableCostTiming{};
+    if (const auto* totals = impl_->costTiming.get())
+    {
+        using cost_timing::Section;
+        out.particlesNs = totals->sectionNs[static_cast<std::size_t>(Section::Particles)];
+        out.childrenNs = totals->sectionNs[static_cast<std::size_t>(Section::Children)];
+        out.fieldTopologyNs = totals->sectionNs[static_cast<std::size_t>(Section::FieldTopology)];
+        out.totalNs = totals->totalNs;
+        out.frames = totals->frames;
+    }
+    return out;
+}
+cost_timing::Totals* SpawnableHost::costTimingSink() const noexcept { return impl_->costTiming.get(); }
 double SpawnableHost::lastAdvanceSeconds() const noexcept { return impl_->lastAdvanceSeconds; }
 void SpawnableHost::recordAdvanceSeconds(double seconds) noexcept
 {

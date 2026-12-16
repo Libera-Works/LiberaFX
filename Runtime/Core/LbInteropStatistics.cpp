@@ -70,6 +70,35 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_cost_timing(LiberaSpawnableHostHandle host, uint32_t on) {
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    native->setCostTiming(on != 0);
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cost_timing(
+    LiberaSpawnableHostHandle host, LiberaCostTiming* costTiming) {
+  if (!costTiming || costTiming->structSize < 8) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    const auto values = native->costTiming();
+    auto out = LiberaCostTiming{};
+    out.frames = values.frames;
+    out.totalNs = values.totalNs;
+    out.particlesNs = values.particlesNs;
+    out.childrenNs = values.childrenNs;
+    out.fieldTopologyNs = values.fieldTopologyNs;
+    const auto bytes = std::min<uint32_t>(costTiming->structSize, sizeof(out));
+    out.structSize = bytes;
+    std::memcpy(costTiming, &out, bytes);
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
     LiberaSpawnableHostHandle host, void* systems, uint32_t stride, uint32_t capacity, uint32_t* count) {
   if (!count || (capacity && (!systems || stride < 24))) return LIBERA_INVALID_ARGUMENT;

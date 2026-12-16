@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LbCostTiming.h"
 #include "LbCpuTopologyContinuationInternal.h"
 #include "LbWorldField.h"
 #include "liberafx/LbBuiltinSignals.h"
@@ -206,6 +207,8 @@ namespace liberafx {
 struct SpawnableHost::Impl final {
   // #251: measured effect-world advance time (scheduling only): the last sample and its EWMA, negative until measured.
   double lastAdvanceSeconds = -1, measuredAdvanceSeconds = -1;
+  // #271: the editor's cost measurement (LbCostTiming.h); null while off.
+  std::unique_ptr<cost_timing::Totals> costTiming;
   enum class ExecutionReservation : std::uint8_t { None, DirectAdvance, EffectWorld };
   // EffectWorld and private CPU playback admission, plus the explicitly
   // guarded strict input methods. Not a general Host or renderer lock.

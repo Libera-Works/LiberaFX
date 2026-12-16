@@ -18,6 +18,17 @@
 #include <vector>
 
 namespace liberafx {
+namespace cost_timing { struct Totals; }
+
+// #271: where this host's CPU time went since setCostTiming(true), cumulative over advances (nanoseconds).
+struct SpawnableCostTiming
+{
+    std::uint64_t particlesNs = 0;     // CPU particle systems' steps
+    std::uint64_t childrenNs = 0;      // Spawnable children: spawn and retirement
+    std::uint64_t fieldTopologyNs = 0; // World Field capture and settle, Point Sets and their topologies
+    std::uint64_t totalNs = 0;         // the advances, whole (the rest: total minus the sections)
+    std::uint64_t frames = 0;          // advances counted
+};
 namespace world_field { class Frame; }
 
 namespace host { struct ParameterDeltaUpdate; }
@@ -179,6 +190,13 @@ public:
     Result setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept;
     // #263: the limit in use, for engines that show it next to SignalValueRejects (the editor preview warning).
     std::uint32_t valuedSignalFiringsPerFrame() const noexcept;
+    // #271 (Runtime/Core/LbCostTiming.h): the editor's CPU cost measurement. On starts counting from zero, off (the
+    // default) stops reading clocks. Owner thread, between advances.
+    void setCostTiming(bool on);
+    // Zeros while off.
+    SpawnableCostTiming costTiming() const noexcept;
+    // Core only: the sink an effect world binds while it does this host's share of shared work (null while off).
+    cost_timing::Totals* costTimingSink() const noexcept;
     // #213 (docs/design/shared-random.md): the root instance's seed, set by the game (default 0). With the effect's
     // Fixed Seed it changes nothing. Set it before the first advance: particles already born keep their Seeds.
     Result setSeed(std::uint32_t seed);

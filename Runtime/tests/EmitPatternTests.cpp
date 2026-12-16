@@ -367,6 +367,43 @@ void signalLimit(const Hits& hits)
     auto invalid = std::unique_ptr<SpawnableHost>{};
     require(SpawnableHost::create(hits.package, options, invalid) == Result::InvalidArgument, "A host took a limit of 0.");
 }
+// #271: the editor's cost timing. Off (the default) it counts nothing. On, over a launcher that fires hits every frame
+// (direct advances, then effect-world advances): every advance is counted, the particles and the children have time,
+// and the three sections never exceed the total. Turning it on again starts from zero; off gives zeros.
+void costTiming(const Hits& hits)
+{
+    auto launcher = host(hits.package);
+    const double at[3] = {1, 0, 0};
+    const auto fire = [&](int frame) {
+        check(launcher->fireGameSignal(kElements[frame % 3], at, 3));
+    };
+    check(launcher->advance(0, 0));
+    for (auto frame = 1; frame <= 10; ++frame) { fire(frame); check(launcher->advance(frame / 60.0, 1.0 / 60)); }
+    require(launcher->costTiming().frames == 0 && launcher->costTiming().totalNs == 0, "Cost timing counted while off.");
+    require(launcher->costTimingSink() == nullptr, "Cost timing has a sink while off.");
+    launcher->setCostTiming(true);
+    for (auto frame = 11; frame <= 40; ++frame) { fire(frame); check(launcher->advance(frame / 60.0, 1.0 / 60)); }
+    auto effects = world(1);
+    for (auto frame = 41; frame <= 70; ++frame)
+    {
+        fire(frame);
+        auto entry = EffectFrame{launcher.get(), frame / 60.0, 1.0 / 60};
+        check(effects->advance(&entry, 1));
+        check(entry.result);
+    }
+    const auto timing = launcher->costTiming();
+    require(timing.frames == 60, "Cost timing did not count 60 advances (" + std::to_string(timing.frames) + ").");
+    require(timing.particlesNs > 0, "Cost timing gave the hits' sparks no particle time.");
+    require(timing.childrenNs > 0, "Cost timing gave the hit instances no children time.");
+    require(timing.particlesNs + timing.childrenNs + timing.fieldTopologyNs <= timing.totalNs,
+        "The cost sections exceed the total.");
+    launcher->setCostTiming(true);
+    require(launcher->costTiming().frames == 0, "Turning cost timing on again did not start from zero.");
+    launcher->setCostTiming(false);
+    fire(71);
+    check(launcher->advance(71 / 60.0, 1.0 / 60));
+    require(launcher->costTiming().frames == 0, "Cost timing counted after it was turned off.");
+}
 // #257: a launcher keeps the CPU particle worlds of ended hits for the next ones, and skips captures that did not
 // change. 8 Fire hits a frame for 2.5 s (each lives 0.6 s, so worlds are reused many times): every live hit's sparks
 // match, bit for bit, a host that makes every world anew. Afterwards the steady frames (firing included) allocate
@@ -476,6 +513,7 @@ int main(int argc, char** argv)
         elementHits(hits);
         signalLimit(hits);
         recycledWorlds(hits);
+        costTiming(hits);
         bulletHell(bullets, system, true);
         bulletHell(bullets, system, false);
         if (argc >= 3 && std::string(argv[2]) == "--timings") timings(hits, bullets);

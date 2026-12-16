@@ -392,6 +392,7 @@ auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &
 
 auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)
     -> Result {
+  const auto costScope = cost_timing::Scope{cost_timing::Section::Children}; // #271
   if (!captured.route) {
     return Result::InvalidBinary;
   }

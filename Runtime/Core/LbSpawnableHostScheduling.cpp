@@ -467,6 +467,7 @@ auto SpawnableHost::Impl::finishRetiredInstance(
   if (!instance.retiring) {
     return Result::Ok;
   }
+  const auto costScope = cost_timing::Scope{cost_timing::Section::Children}; // #271
   auto hasDescendants = false;
   for (const auto &candidate : templates) {
     hasDescendants = hasDescendants ||

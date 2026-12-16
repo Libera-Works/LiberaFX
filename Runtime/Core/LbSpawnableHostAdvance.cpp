@@ -312,6 +312,7 @@ auto SpawnableHost::advanceForEffectWorld(double at, double delta, const Threads
 
 auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
   phase_timers::Scope advancePhase{phase_timers::Phase::HostAdvance};
+  const auto costAdvance = cost_timing::Advance{impl_->costTiming.get()}; // #271
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
   return impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
                                                 : advanceStepImpl(at, delta, effectWorld);
@@ -424,6 +425,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     ~SelfFields() { if (owner) owner->bindWorldFields(nullptr); }
   } selfFields;
   if (!effectWorld && usesWorldFields()) {
+    const auto costScope = cost_timing::Scope{cost_timing::Section::FieldTopology}; // #271
     try {
       if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
       if (!host.selfLinger) host.selfLinger = std::make_unique<world_field::LingerGrid>(1.0);

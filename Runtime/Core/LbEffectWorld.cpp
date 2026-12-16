@@ -1,4 +1,5 @@
 #include "liberafx/LbEffectWorld.h"
+#include "LbCostTiming.h"
 #include "LbWorldField.h"
 #include "LbSharedPointSetsInternal.h"
 #include "LbEffectWorldBudget.h"
@@ -224,6 +225,8 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         for (auto i = std::size_t{}; i < count; ++i)
         {
             auto *host = frames[i].host;
+            // #271: a timed host's share of the shared work counts as its Field/Topology.
+            const auto cost = cost_timing::SharedWork{host->costTimingSink()};
             for (const auto &read : host->sharedPointReads())
             {
                 double origin[3] = {};
@@ -235,11 +238,26 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             }
         }
         impl.sharedPoints.endAdvance();
-        for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
+        auto timedHosts = std::uint64_t{};
+        for (auto i = std::size_t{}; i < count; ++i)
+        {
+            const auto cost = cost_timing::SharedWork{frames[i].host->costTimingSink()};
+            frames[i].host->captureWorldFields(impl.fieldFrame);
+            if (frames[i].host->costTimingSink()) ++timedHosts;
+        }
         auto delta = 0.0;
         for (auto i = std::size_t{}; i < count; ++i)
             if (std::isfinite(frames[i].delta)) delta = std::max(delta, frames[i].delta);
+        const auto settleStart = timedHosts ? cost_timing::now() : 0;
         impl.fieldFrame.settle(&impl.linger, delta);
+        if (timedHosts)
+        {
+            // The settle is shared: each timed host counts an equal share.
+            const auto share = (cost_timing::now() - settleStart) / timedHosts;
+            for (auto i = std::size_t{}; i < count; ++i)
+                if (auto *sink = frames[i].host->costTimingSink())
+                    cost_timing::addShared(*sink, share);
+        }
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->bindWorldFields(&impl.fieldFrame);
     }
     catch (const std::bad_alloc &)

@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../LbCostTiming.h"
 #include "../LbPhaseTimers.h"
 #include "liberafx/math/LbRandomMath.h"
 #include "liberafx/LbGpuPointSetSource.h"
@@ -556,6 +557,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     double frameDelta) noexcept -> Result
 {
     phase_timers::Scope advancePhase{phase_timers::Phase::WorldAdvance};
+    const auto costScope = cost_timing::Scope{cost_timing::Section::Particles}; // #271
     if (!std::isfinite(frameDelta) || frameDelta < 0)
     {
         return Result::InvalidArgument;
@@ -630,6 +632,8 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
             return result;
         }
     }
+    // #271: the Point Set part counts as Field/Topology, not Particles.
+    const auto pointSetCost = cost_timing::Scope{cost_timing::Section::FieldTopology};
     // Tagged Point Sets publish through the Owner Matrix as of this advance (identity when unreadable).
     if (impl_->pointSets.placed)
     {
