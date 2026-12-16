@@ -304,7 +304,7 @@ internal static class BudgetTests
 
         public WorldHandle World(string profileText)
         {
-            Check(Export<CreateWorld>("libera_effect_world_create")(16, 1, out var world), "create world");
+            Check(Export<CreateWorld>("libera_effect_world_create")(16, 0, out var world), "create world");
             var text = Encoding.UTF8.GetBytes(profileText);
             var error = new byte[256];
             Check(Export<ParseProfile>("libera_runtime_profile_parse")(text, (uint)text.Length, out var profile, error, (uint)error.Length),
@@ -356,7 +356,7 @@ internal static class BudgetTests
         public void Check(int status, string step) => Require(status == 0, $"Native operation {step} failed: {status}");
         public void Dispose() => NativeLibrary.Free(_library);
 
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, ulong workerThreads, out ulong world);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ParseProfile(byte[] text, uint length, out ulong profile, byte[] error, uint capacity);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetProfileBudget(ulong world, ulong profile);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);

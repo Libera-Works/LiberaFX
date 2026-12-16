@@ -33,7 +33,7 @@ public sealed partial class EditorNativeHostSession
         if (parsed != 0)
             throw new InvalidDataException("The runtime profile is not valid: " + Encoding.UTF8.GetString(error).TrimEnd('\0'));
         _budgetProfile = profile;
-        Check(Fn<CreateWorld>("libera_effect_world_create")(16, 1, out var world));
+        Check(Fn<CreateWorld>("libera_effect_world_create")(16, 0, out var world));
         _budgetWorld = world;
         Check(Fn<SetProfileBudget>("libera_effect_world_set_profile_budget")(world, profile));
     }
@@ -119,7 +119,7 @@ public sealed partial class EditorNativeHostSession
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int ParseProfile(byte[] text, uint length, out ulong profile, byte[] error, uint errorCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int CreateWorld(uint maxHosts, uint workers, out ulong world);
+    private delegate int CreateWorld(uint maxHosts, ulong workerThreads, out ulong world); // #251: 0 = one thread
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetProfileBudget(ulong world, ulong profile);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
