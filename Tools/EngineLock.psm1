@@ -352,6 +352,7 @@ function Stop-EngineLockWaiters {
     param([Parameter(Mandatory)] [int[]] $ProcessId)
     $holders = @{}
     foreach ($file in Get-EngineLockFiles) {
+        if ($file -like '*.wait.lock') { continue }   # a queued -Exclusive job is still waiting
         $holder = Read-EngineLock $file
         if ($holder -and (Test-EngineLockHolderAlive $holder)) { $holders[[int]$holder.pid] = [IO.Path]::GetFileNameWithoutExtension($file) }
     }
