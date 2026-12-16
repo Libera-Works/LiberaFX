@@ -156,7 +156,16 @@ namespace LiberaFx.Unity.Editor
             var path = Path.Combine(directory, "quality-stop-gpu.lfxp");
             Require(File.Exists(path), "Missing fixture " + path);
             LiberaFxQuality.Tier = 2;
-            var copy = Play("Quality Stop GPU", File.ReadAllBytes(path));
+            // The GPU Particle's binding (its id is fresh per compile: read it from the package manifest); a Procedural
+            // Model needs no mesh binding.
+            var bytes = File.ReadAllBytes(path);
+            var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(bytes),
+                @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
+            Require(program.Success, "The GPU Stop fixture has no GPU program.");
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 } });
+            var copy = Play("Quality Stop GPU", bytes, bindings);
             var time = 3 / 60d;
             int Alive()
             {
@@ -206,14 +215,14 @@ namespace LiberaFx.Unity.Editor
             return camera;
         }
 
-        static LiberaFxSpawnableComponent Play(string name, byte[] package)
+        static LiberaFxSpawnableComponent Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
             asset.SetPackageBytes(package);
             var gameObject = new GameObject(name);
             gameObject.SetActive(false);
             var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
-            Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, name + ": configuration failed.");
+            Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed: " + component.LastError);
             gameObject.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);
             for (var frame = 1; frame <= 3; ++frame)
