@@ -50,6 +50,7 @@ Select a card to edit its LODs in the **Inspector**:
 
 1. **Distances** — a project **LOD preset** or **Custom**. Each LOD runs from the previous distance to its own, for example LOD 0 `0 – 20 m`, LOD 1 `20 – 60 m`. Type a distance to move it, **×** removes an LOD, **+ LOD** adds one. Choosing Custom on a preset tier keeps its distances so you can change them.
 2. **Hysteresis** — how far past a border (percent of the border distance, 0 to 50) a camera must move before it changes LOD, so draws do not flicker at the border. Default 10 %, the same for every tier.
+   **Transition (s)** — how long a draw that turns off or on at a border keeps drawing, so it can fade instead of popping (see [Fade at a LOD border](#lod-fade)). Default 0.5 s, 0 to 10; 0 switches at once.
 3. **Per LOD** — the rows checked at this tier in Quality Profiles, each with a check: on = it draws in that LOD. The parent rule holds here too. **Beyond the last LOD** a row draws only while it is on in every LOD. A row stays on in at least one LOD; to stop it entirely, uncheck it in Quality Profiles.
 
 The distances are the same for the whole effect. Each Spawnable Group instance measures its distance from its own position, so a debris piece far from its owner can switch LOD on its own. An **Effect node** plays its own effect's LOD: its row is only on or off per tier, and the rows inside it are shown but edited in its effect file.
@@ -57,6 +58,19 @@ The distances are the same for the whole effect. Each Spawnable Group instance m
 Every change is one undo step. A new draw or card draws at every tier and distance.
 
 Changing the distances keeps each row on the same distances: adding a nearer LOD shifts the others, removing an LOD removes it from the rows that used it, and a tier left with no LOD draws its checked rows at every distance again.
+
+### Fade at a LOD border {#lod-fade}
+
+When a camera crosses a LOD border, a draw that turns off or on there can fade instead of popping. Add a **LOD Fade** node to the draw's Render Graph and multiply your opacity (or size) by its **Fade**:
+
+- **Fade** is 1 when the draw is fully shown. Coming in it rises from 0 to 1 over the Transition time; going out it falls from 1 to 0, and the draw keeps drawing (and building) until it reaches 0.
+- **Progress** goes from 0 to 1 through the window, and is 1 outside one. **Direction** is +1 coming in, −1 going out, 0 when not switching.
+- Only draws that change at that border take part; draws on at both sides are untouched. Going back across the border inside the window reverses from where the fade is.
+- A Render Graph without LOD Fade switches at once, as before. A quality tier change always switches at once.
+- Only drawing changes: the simulation is the same, so a draw coming in already has its particles.
+- One value per draw and frame: with several cameras (split screen), the draw uses the camera that shows it most.
+
+The engines differ in how far this is done today: see [In the engines](#in-the-engines).
 
 ## Project presets {#project-presets}
 
@@ -68,7 +82,7 @@ There is no fixed number of bands; 64 per tier is only a check against broken fi
 
 Next to the timeline's **Quality** selector, **LOD distance** previews the bands at a fixed camera distance in metres in every connected engine (Unreal, Unity and Godot). **Auto** uses each camera's own distance to the effect. The engine goes back to Auto when the editor disconnects.
 
-## In the engines
+## In the engines {#in-the-engines}
 
 | Engine | How each view draws its own band |
 |---|---|
@@ -78,10 +92,12 @@ Next to the timeline's **Quality** selector, **LOD distance** previews the bands
 
 A sprite, model or metaball card (CPU or GPU) that is off at the current tier, or that no camera's band draws, is not built at all that frame; the engines list it as `off (quality/LOD)` (see [Draws the engine did not draw](engine-integration.md#unseen-draws)). Decals, ribbons, topologies and Render Texture slot draws are built as before.
 
+LOD Fade (the transition window) runs in Unreal. Unity and Godot accept effects that use it, but they still switch at once: LOD Fade reads 1 (fully shown) there.
+
 In every engine, a card under a Render Texture target draws into the slot while any camera's band draws it: a slot is one texture for the whole scene, not one per camera.
 
 Where an engine differs: [Engine differences](engine-differences.md).
 
 ## For AI clients
 
-`libera_quality_lod` reads and edits the effect's hysteresis, LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`). `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.
+`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`). `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.

@@ -50,6 +50,8 @@ checked in all three engines.
   draws it. Unreal and Unity place decals the same way; Godot draws decals per
   camera like other cards. Godot gives LOD bands to one camera per reserved
   layer (`libera_fx/lod/view_layer_count`, default 8, within layers 1 to 20).
+  LOD Fade (the transition window, #249) runs in Unreal only so far; Unity and
+  Godot switch at once and read LOD Fade as 1.
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation

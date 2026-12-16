@@ -994,7 +994,11 @@ and refreshes the graph context before the next shared message.
   catch-up; LOD distances never stop. No per-tier spawn amount (#232 closed):
   make one system per tier set to Stop instead. Cards off at the tier or in
   every camera's band are not built (#236, state `off (quality/LOD)`).
-  Read/edit with `libera_quality_lod` (action read / hysteresis / preset /
+  #249 LOD Fade: a Render Graph LOD Fade node (Fade, Progress, Direction)
+  makes a draw that turns off/on at a border keep drawing through the
+  effect's transition window (`transition` seconds, default 0.5, 0 = instant)
+  and fade; graphs without it switch at once (Unreal today; Unity/Godot read 1).
+  Read/edit with `libera_quality_lod` (action read / hysteresis / transition / preset /
   bands / membership with `nodeId` / whenOff with `nodeId` + membership
   "stop"|"hide"; band edits keep each row on its distances); project
   tier names, default tier and LOD presets with `libera_quality_settings`.

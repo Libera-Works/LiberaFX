@@ -423,6 +423,18 @@ while fully shown in another reads Fade 1 in both, so the fading view switches i
   during the window both the outgoing and incoming cards draw (pixel counts), after it only the incoming one; a card
   without LOD Fade switches instantly.
 
+### 8.2.6 What landed (2026-12-16)
+
+- Core: `LodViewState`, `stepView`, `transition`, `ViewBandTracker::band(..., seconds, window)` / `state`, drawLevels
+  `transition` (written only when not 0.5), the C ABI above and `libera_render_graph_reads_lod_fade`.
+- The GPU constant `LodFade` (gpu-render-graph and gpu-topology-render, render uniform 25) is stored as
+  (1 − fade, 1 − progress, direction, 0), so an engine that sets nothing reads "fully shown, not switching". The GPU
+  payload (`RenderProgram::readsLodFade`) says whether a GPU Render Graph reads it.
+- Unreal: `LiberaLodViews::Apply` runs the window on the world's real time; an entry takes part once a draw that reads
+  LOD Fade marks it (`MarkFades`); the value is the maximum Fade over the frame's views (`LodFade`), fed to CPU
+  evaluators, CPU sprites on the GPU, GPU steps (by flow id) and ribbons (by topology index).
+- Unity and Godot: not yet. They load such effects and switch at once (LOD Fade reads 1, 1, 0).
+
 ## 9. Not in this stage (follow-ups)
 
 From the #146 draft, filed as their own issues on top of this one (each changes the simulation or needs a priority

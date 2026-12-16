@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 401 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 402 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -68,7 +68,7 @@ title: 標準ノード図鑑
   - [Point Set (13)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
-  - [Render Graph (10)](#family-group-render-graph)
+  - [Render Graph (11)](#family-group-render-graph)
   - [Topology (13)](#family-group-topology)
 - [標準 Group モジュール (44)](#standard-modules)
 
@@ -4108,7 +4108,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
-- **使える場所:** World Field
+- **使える場所:** World Field、Local Field
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Nearby"`
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
@@ -4702,6 +4702,15 @@ title: 標準ノード図鑑
   - 向き `mode` (`RenderFacingMode`): カメラ (0) — 選択肢: カメラ / 速度 / 軸 / 対象
   - Axis `axis` (`vector3`): `[0, 1, 0]`
   - Target `target` (`vector3`): `[0, 0, 0]`
+
+<span id="node-renderlodfade"></span>
+#### LOD Fade（LOD フェード）
+
+`RenderLodFade` — この描画が、描いているビューの LOD 切り替えウィンドウのどこにいるかを出します。カメラが LOD の境目をこえて、この描画がそこで消えたり出たりするとき、すぐに切り替えずに、ウィンドウ（LOD 設定の Transition、秒）のあいだ描きつづけます。Fade はすべて見えているとき 1 です。出てくるときは 0 から 1 に上がり、消えていくときは 1 から 0 に下がります。不透明度やサイズに掛けて使います。Progress はウィンドウのあいだ 0 から 1 に進み、ウィンドウの外では 1 です。Direction は出てくるとき +1、消えていくとき -1、切り替わっていないとき 0 です。このノードを使わない Render Graph は、すぐに切り替わります。境目でも出たままの描画は変わりません。変わるのは描画だけで、シミュレーションは同じです。
+
+- **入力:** なし
+- **出力:** Fade（フェード） `fade`: `Float`, Progress（進み具合） `progress`: `Float`, Direction（向き） `direction`: `Float`
+- **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderorientaxes"></span>
 #### Orient Axes（軸の向き）
