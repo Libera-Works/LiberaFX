@@ -15,24 +15,24 @@ namespace LiberaFx.Unity.Editor
     /// Fixtures: the native ctest's batch folder (CpuFountain-*.lfxp, *.id); set LIBERAFX_UNITY_THREAD_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run with -batchmode -quit; it throws on failure.
     /// </summary>
-    public static unsafe class LiberaThreadProviderVerification
+    public static class LiberaThreadProviderVerification
     {
         const string Library = "liberafx_native";
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_create(byte* bytes, ulong count, uint maxActive, ulong memory, uint events,
+        static extern int libera_spawnable_host_create(byte[] bytes, ulong count, uint maxActive, ulong memory, uint events,
             uint instructions, out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int libera_spawnable_host_release(ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int libera_spawnable_host_set_time_scale(ulong host, double ratio);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_cpu_particle_count(ulong host, byte* system, out uint count);
+        static extern int libera_spawnable_host_cpu_particle_count(ulong host, byte[] system, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_cpu_particle_at(ulong host, byte* system, uint index, byte* snapshot);
+        static extern int libera_spawnable_host_cpu_particle_at(ulong host, byte[] system, uint index, [Out] byte[] snapshot);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int libera_effect_world_create(uint maximumEffects, ulong workerThreads, out ulong world);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_effect_world_advance(ulong world, Frame* frames, uint count);
+        static extern int libera_effect_world_advance(ulong world, [In, Out] Frame[] frames, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern int libera_effect_world_release(ulong world);
 
@@ -102,8 +102,7 @@ namespace LiberaFx.Unity.Editor
             {
                 for (var i = 0; i < kinds.Length; ++i)
                 {
-                    fixed (byte* bytes = packages[kinds[i]])
-                        Check(libera_spawnable_host_create(bytes, (ulong)packages[kinds[i]].LongLength, 32, 64ul << 20, 128, 10000, out hosts[i]));
+                    Check(libera_spawnable_host_create(packages[kinds[i]], (ulong)packages[kinds[i]].LongLength, 32, 64ul << 20, 128, 10000, out hosts[i]));
                     Check(libera_spawnable_host_set_time_scale(hosts[i], 0.5 + (i % 5) * 0.25));
                 }
                 Check(libera_effect_world_create((uint)kinds.Length, LiberaFxWorkerThreads.Handle, out world));
@@ -116,18 +115,18 @@ namespace LiberaFx.Unity.Editor
                     time += delta;
                     for (var i = 0; i < kinds.Length; ++i) batch[i] = new Frame { host = hosts[i], time = time, delta = delta };
                     watch.Start();
-                    fixed (Frame* pointer = batch) Check(libera_effect_world_advance(world, pointer, (uint)batch.Length));
+                    Check(libera_effect_world_advance(world, batch, (uint)batch.Length));
                     watch.Stop();
                     foreach (var entry in batch) Check(entry.result);
                 }
                 milliseconds = watch.Elapsed.TotalMilliseconds;
                 if (!digest) return null;
                 var digests = new ulong[kinds.Length];
-                var snapshot = stackalloc byte[48];
+                var snapshot = new byte[48];
                 for (var i = 0; i < kinds.Length; ++i)
                 {
                     var hash = 1469598103934665603ul;
-                    fixed (byte* system = systems[kinds[i]])
+                    var system = systems[kinds[i]];
                     {
                         Check(libera_spawnable_host_cpu_particle_count(hosts[i], system, out var count));
                         hash = (hash ^ count) * 1099511628211ul;
