@@ -104,6 +104,30 @@ inline auto validCurveKey(const std::uint8_t *key) noexcept -> bool {
   return true;
 }
 
+// The value between two neighbouring keys (left.time < time <= right.time).
+inline auto curveSegment(const std::uint8_t *left, const std::uint8_t *right,
+                         double time) noexcept -> double {
+  auto leftTime = readDouble(left);
+  auto rightTime = readDouble(right);
+  auto leftValue = readDouble(left + 8);
+  auto rightValue = readDouble(right + 8);
+  auto span = rightTime - leftTime;
+  auto t = (time - leftTime) / span;
+  switch (left[32]) {
+  case 0:
+    return leftValue;
+  case 1:
+    return leftValue + (rightValue - leftValue) * t;
+  case 2:
+    return (2 * t * t * t - 3 * t * t + 1) * leftValue +
+           (t * t * t - 2 * t * t + t) * span * readDouble(left + 24) +
+           (-2 * t * t * t + 3 * t * t) * rightValue +
+           (t * t * t - t * t) * span * readDouble(right + 16);
+  default:
+    return 0;
+  }
+}
+
 inline auto evaluateCurve(const std::uint8_t *keys, std::uint32_t count,
                           double time) noexcept -> double {
   if (count == 0) {
@@ -130,27 +154,7 @@ inline auto evaluateCurve(const std::uint8_t *keys, std::uint32_t count,
       low = middle;
     }
   }
-  auto left = keyAt(low);
-  auto right = keyAt(high);
-  auto leftTime = readDouble(left);
-  auto rightTime = readDouble(right);
-  auto leftValue = readDouble(left + 8);
-  auto rightValue = readDouble(right + 8);
-  auto span = rightTime - leftTime;
-  auto t = (time - leftTime) / span;
-  switch (left[32]) {
-  case 0:
-    return leftValue;
-  case 1:
-    return leftValue + (rightValue - leftValue) * t;
-  case 2:
-    return (2 * t * t * t - 3 * t * t + 1) * leftValue +
-           (t * t * t - 2 * t * t + t) * span * readDouble(left + 24) +
-           (-2 * t * t * t + 3 * t * t) * rightValue +
-           (t * t * t - t * t) * span * readDouble(right + 16);
-  default:
-    return 0;
-  }
+  return curveSegment(keyAt(low), keyAt(high), time);
 }
 
 inline auto evaluateCurve(const CurveKey *keys, std::size_t count,

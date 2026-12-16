@@ -298,6 +298,40 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
         {
             const auto* source = step.inputCount != 0 ? plan.column(plan.inputs[step.firstInput]) : nullptr;
             const auto* keys = plan.curves + std::size_t{step.aux} * kLbCurveKeySize;
+            // #270: keys in time order (as the editor writes them) find their segment by counting the keys before
+            // the sample time, the same pair the binary search finds, without its branches.
+            constexpr auto kLbCountedKeys = 64u;
+            const auto count = step.auxCount;
+            double times[kLbCountedKeys];
+            auto ordered = count >= 1 && count <= kLbCountedKeys;
+            for (auto key = 0u; ordered && key < count; ++key)
+            {
+                times[key] = readDouble(keys + std::size_t{key} * kLbCurveKeySize);
+                ordered = key == 0 || times[key - 1] <= times[key];
+            }
+            if (ordered)
+            {
+                const auto first = readDouble(keys + 8), last = readDouble(keys + std::size_t{count - 1} * kLbCurveKeySize + 8);
+                for (auto p = std::size_t{}; p < size; ++p)
+                {
+                    const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
+                    if (!std::isfinite(sampleTime)) return Result::NonFinite;
+                    auto curve = 0.0;
+                    if (sampleTime <= times[0]) curve = first;
+                    else if (sampleTime >= times[count - 1]) curve = last;
+                    else
+                    {
+                        auto high = 1u;
+                        for (auto key = 1u; key + 1 < count; ++key) high += times[key] < sampleTime ? 1u : 0u;
+                        curve = curveSegment(keys + std::size_t{high - 1} * kLbCurveKeySize,
+                            keys + std::size_t{high} * kLbCurveKeySize, sampleTime);
+                    }
+                    const auto value = static_cast<float>(curve);
+                    if (!std::isfinite(value)) return Result::NonFinite;
+                    out[p] = value;
+                }
+                break;
+            }
             for (auto p = std::size_t{}; p < size; ++p)
             {
                 const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
