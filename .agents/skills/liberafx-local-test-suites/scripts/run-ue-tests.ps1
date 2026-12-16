@@ -61,7 +61,7 @@ $a = @(
  "-LiberaSkeletalFixture=$S\skeletal\UnrealAnimatedSkeletalSpaces.lfxp",
  "-LiberaSkeletalMesh=/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP",
  "-LiberaSkeletalAnimation=/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Idle.Tutorial_Idle",
- "-LiberaSkeletalBone=Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r",
+ "-LiberaSkeletalBone=Root/pelvis/spine_01/spine_02/spine_03/clavicle_r",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 # #279: in a full engine run the tests' read-back images go to <captures>/unreal/<test path> (LiberaTestCapture.h adds the
