@@ -181,6 +181,17 @@ bool ULiberaSpawnableComponent::IsGpuFieldSourceCollected(uint32 source) const
     return NativeHost && NativeHost->gpuFieldSourceCollected(source);
 }
 
+bool ULiberaSpawnableComponent::IsGpuSystemStopped(FGuid containerId, FGuid nodeId) const
+{
+    check(IsInGameThread());
+    if (!NativeHost || !nodeId.IsValid()) return false;
+    uint8 containerBytes[16]{};
+    uint8 nodeBytes[16]{};
+    LiberaNodeIdBytes(nodeId, nodeBytes);
+    if (containerId.IsValid()) LiberaNodeIdBytes(containerId, containerBytes);
+    return NativeHost->gpuSystemStopped(containerId.IsValid() ? containerBytes : nullptr, nodeBytes);
+}
+
 auto ULiberaSpawnableComponent::SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,
     const double* boxMin, const double* boxSize, const uint32* dims, const float* cells) -> ELiberaRuntimeResult
 {

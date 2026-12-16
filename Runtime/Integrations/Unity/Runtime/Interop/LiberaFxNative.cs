@@ -109,6 +109,17 @@ namespace LiberaFx.Unity
                 public int QualityTier() =>
                     Native.libera_spawnable_host_quality_tier(Alive, out var tier) == NativeResult.Ok ? tier : -1;
 
+                /// <summary>#231: whether the GPU Particle system (its 16-byte node id) of a scope (container null: the root)
+                /// is set to Stop and off at the host's quality tier; the scope then skips and clears it.</summary>
+                internal bool GpuSystemStopped(byte[] containerId, byte[] system)
+                {
+                    byte stopped = 0;
+                    fixed (byte* container = containerId)
+                    fixed (byte* pointer = system)
+                        return Native.libera_spawnable_host_gpu_system_stopped(Alive, containerId == null ? null : container, pointer,
+                            out stopped) == NativeResult.Ok && stopped != 0;
+                }
+
                 public NativeResult DispatchSignal(string nodeGuid)
                 {
                     var id = new NativeSignal(nodeGuid).Id;

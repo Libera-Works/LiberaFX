@@ -127,16 +127,13 @@ public static class DrawLevels
 
     // ---- Hide or Stop (#231, quality-lod.md §8.1) -------------------------------------------------------------------
 
-    /// <summary>A Spawnable Group's or a CPU Particle's "When off" (hidden): "stop" or "" (Hide, the default).</summary>
+    /// <summary>A Spawnable Group's or a CPU / GPU Particle's "When off" (hidden): "stop" or "" (Hide, the default).</summary>
     public const string WhenOffParameterId = "whenOff";
     public const string StopValue = "stop";
 
-    /// <summary>
-    /// Whether the row kind has a When off setting: Spawnable Groups and CPU Particles (their simulation runs in Core,
-    /// the same in every engine). GPU Particles only hide for now (their Stop needs each engine's GPU step: a follow-up).
-    /// </summary>
+    /// <summary>Whether the row kind has a When off setting: Spawnable Groups and CPU / GPU Particles (they simulate).</summary>
     public static bool CanStop(GraphNodeSnapshot node) =>
-        node.Kind == GraphNodeKind.SpawnableGroup || node.Kind.Value is "CpuParticle";
+        node.Kind == GraphNodeKind.SpawnableGroup || node.Kind.Value is "CpuParticle" or "GpuParticle";
 
     /// <summary>The row stops its simulation where it is off (else it is only hidden).</summary>
     public static bool Stops(GraphNodeSnapshot node) =>

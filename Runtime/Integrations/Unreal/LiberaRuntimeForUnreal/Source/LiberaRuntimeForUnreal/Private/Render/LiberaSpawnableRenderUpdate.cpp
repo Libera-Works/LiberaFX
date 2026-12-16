@@ -443,6 +443,18 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 }
                 triggeredBurst = burstPlan.Burst;
             }
+            // #231 (quality-lod.md §8.1): a GPU Particle set to Stop and off at the tier is scheduled without simulation
+            // (no delta, no burst: its burst counter is consumed above and dropped); its particles are cleared once and
+            // it resumes empty.
+            if (!instance->GpuRuntimeIsFluid[gpuIndex] &&
+                Owner.IsGpuSystemStopped(instance->Container, instance->GpuRuntimeNodeIds[gpuIndex]))
+            {
+                if (!boundaryOnly && !gpu->HoldStopped(static_cast<float>(delta)))
+                    return Fail(gpu->LastError.IsEmpty() ? TEXT("A stopped GPU system could not be cleared.") : gpu->LastError);
+                PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{
+                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]}, 0.f, 0.f, 0u, !boundaryOnly});
+                continue;
+            }
             PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{
                 {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]},
                 static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)),

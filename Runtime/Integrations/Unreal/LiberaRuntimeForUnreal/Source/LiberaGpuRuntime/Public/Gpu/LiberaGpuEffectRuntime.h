@@ -257,6 +257,12 @@ public:
 
     bool ResetEffect();
 
+    /// #231 (quality-lod.md §8.1): one frame of a GPU Particle stopped by its quality tier, in place of Tick. The first
+    /// clears every particle (a fresh state: spawn carry, cursor and bursts restart); each one moves the system's clock
+    /// on, so it resumes empty at the effect's age without a catch-up. IsQualityStopped() until the next Tick.
+    bool HoldStopped(float deltaTime);
+    bool IsQualityStopped() const { return bQualityStopped; }
+
 #if !UE_BUILD_SHIPPING
     // Explicit development-only diagnostic; never used by gameplay rendering.
     bool VerifyGpuSmoke(FString& report);
@@ -300,6 +306,7 @@ public:
     virtual void BeginDestroy() override;
 
 private:
+    bool bQualityStopped = false; // #231
     void InvalidateParticleScope();
     bool RejectSelectedMutation();
 #if WITH_DEV_AUTOMATION_TESTS

@@ -880,6 +880,15 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         emitter.emissionSeconds = window.seconds;
         if (!emitter.emissionOpen) emitter.pendingBurst = 0;
     }
+    // #231 (quality-lod.md §8.1): GPU Particles set to Stop and off at the host's tier; the dispatch skips them.
+    auto stopping = false;
+    for (auto& emitter : impl_->emitters)
+    {
+        const auto stopped = host.gpuSystemStopped(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+            emitter.nodeId.data());
+        if (stopped && !emitter.qualityStopped) stopping = true;
+        emitter.qualityStopped = stopped;
+    }
     for (auto& emitter : impl_->emitters)
     {
         const auto inputs = updateGpuModelInputs(emitter, host);
@@ -1032,9 +1041,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         auto burst = false;
         for (auto& emitter : impl_->emitters) {
             readBurstInputs(emitter, host);
+            if (emitter.qualityStopped) emitter.pendingBurst = 0; // #231: dropped
             burst = burst || emitter.pendingBurst > 0;
         }
-        if (!burst)
+        if (!burst && !stopping)
         {
             // No simulation, but the instances still follow the current state and Draw Matrix: quads are
             // written by kernels, not read from the particle state by the material as billboards were.
@@ -1044,6 +1054,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     for (auto& emitter : impl_->emitters) {
         const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
         if (inputs != Result::Ok) return inputs;
+        if (emitter.qualityStopped) emitter.pendingBurst = 0; // #231: a stopped system's bursts are dropped
         // #128: the Owner Discontinuity rows travel in FieldMappings (rows 16-21), uploaded with the field rows below.
         if (!writeEffectValues(emitter))
             return fail(error, "GPU Owner Discontinuity rows are not allocated", Result::NotReady);
@@ -1074,6 +1085,18 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 device.buffer_clear(resourceOwner.events, 0, emitter.capacity * 2u * kLbParticleStride) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
         }
+        // #231 (quality-lod.md §8.1): a system's first stopped frame clears every particle and its spawn carry; the clock
+        // is the host's (elapsed), so it resumes empty at the effect's age without a catch-up.
+        for (auto& emitter : impl_->emitters)
+        {
+            if (!emitter.qualityStopped || emitter.stopCleared) continue;
+            if (device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * kLbParticleStride) != OK)
+                return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
+            emitter.remainder = 0;
+            emitter.cursor = 0;
+            emitter.constraintSpawnTotal = 0;
+            emitter.stopCleared = true;
+        }
         const auto list = device.compute_list_begin();
         if (list < 0) {
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
@@ -1082,6 +1105,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters) {
             auto& resourceOwner = emitter.particleResources();
             emitter.qualityTier = impl_->qualityTier;
+            if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
+            emitter.stopCleared = false;
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
                     nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
             {
@@ -1092,6 +1117,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         device.compute_list_end();
         for (auto& emitter : impl_->emitters)
         {
+            if (emitter.qualityStopped) continue; // #231
             if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
                     topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies))
             {

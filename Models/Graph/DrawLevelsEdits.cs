@@ -131,12 +131,12 @@ public static class DrawLevelsEdits
 
     /// <summary>
     /// #231 a row's When off: Stop (its simulation stops where the row is off at the quality tier) or Hide (only its
-    /// drawing stops). Spawnable Groups and CPU Particles only; refused inside an Effect node copy.
+    /// drawing stops). Spawnable Groups and CPU / GPU Particles only; refused inside an Effect node copy.
     /// </summary>
     public static GraphSnapshot SetStop(GraphSnapshot root, Guid nodeId, bool stop)
     {
         var place = DrawLevelsTree.Find(DrawLevelsTree.Build(root), nodeId)
-            ?? throw new InvalidOperationException("Only Spawnable Groups and CPU Particles can stop where they are off.");
+            ?? throw new InvalidOperationException("Only Spawnable Groups and CPU / GPU Particles can stop where they are off.");
         if (!DrawLevels.CanStop(place.Row.Node))
             throw new InvalidOperationException($"'{place.Row.Node.Name}' only draws: it has no simulation to stop.");
         if (place.Row.ReadOnly) throw new InvalidOperationException($"'{place.Row.Node.Name}' is inside an Effect node copy; edit its effect file.");

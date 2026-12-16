@@ -933,9 +933,29 @@ void ULiberaGpuEffectRuntime::Initialize(AActor* owner)
     }
 }
 
+bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
+{
+    if (!FMath::IsFinite(deltaTime) || deltaTime < 0) return false;
+    if (!bQualityStopped)
+    {
+        // A fresh state is an empty one; the clock, frame index and spawn total carry on (same as Unity and Godot).
+        const auto elapsed = Elapsed;
+        const auto frameIndex = FrameIndex;
+        const auto spawnTotal = SpawnTotal;
+        if (bIsPlaying && !ResetEffect()) return false;
+        Elapsed = elapsed;
+        FrameIndex = frameIndex;
+        SpawnTotal = spawnTotal;
+        bQualityStopped = true;
+    }
+    Elapsed += deltaTime;
+    return true;
+}
+
 void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SubmitFrame);
+    bQualityStopped = false;
     if (!bIsPlaying || !State || !FMath::IsFinite(deltaTime) || deltaTime < 0 ||
         !FMath::IsFinite(emissionDelta) || emissionDelta < 0)
     {

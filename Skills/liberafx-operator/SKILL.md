@@ -987,7 +987,7 @@ and refreshes the graph context before the next shared message.
   each Spawnable instance measures from its own position. An Effect node row
   plays its own effect's bands (all / never only; inner rows read-only). Each
   camera draws its own LOD; the simulation is untouched, except rows with
-  When off = Stop (#231: Spawnable Group and CPU Particle rows, hidden
+  When off = Stop (#231: Spawnable Group and CPU / GPU Particle rows, hidden
   `whenOff` "stop"): at the quality tiers where they are off their simulation
   stops (particles/instances end, spawns dropped) and resumes empty, no
   catch-up; LOD distances never stop. No per-tier spawn amount (#232 closed):

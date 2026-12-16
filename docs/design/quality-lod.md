@@ -282,10 +282,9 @@ The same rule binds §8.1: **nothing decided per view changes a simulation that 
 
 ### 8.1.2 Hide or Stop (#231)
 
-Spawnable Group rows and CPU Particle rows get one setting, **When off**: **Hide** (default, today's behaviour: only
-drawing stops, the simulation runs) or **Stop**. Cards and Direct Draws only draw, so they have no setting. GPU Particle
-rows only hide for now: their Stop needs each engine's GPU step to skip and clear the system (a follow-up issue). A
-Stop row is stopped where its **effective** membership (the row met with every row above it, §3.2) is never at the
+Spawnable Group, CPU Particle and GPU Particle rows get one setting, **When off**: **Hide** (default, today's
+behaviour: only drawing stops, the simulation runs) or **Stop**. Cards and Direct Draws only draw, so they have no
+setting. A Stop row is stopped where its **effective** membership (the row met with every row above it, §3.2) is never at the
 **current tier** (§8.1.3):
 
 - **Spawnable Group, Stop:** at the advance boundary where the group turns off, its running instances end (an ordinary
@@ -297,6 +296,11 @@ Stop row is stopped where its **effective** membership (the row met with every r
   journalled as deaths; its spawn carry, bursts and pending work restart). Its clock and emission total follow the
   effect while it is off, so when it turns back on it starts empty at the effect's current age and spawns from there
   without a catch-up (a Burst at age 0 does not refire).
+- **GPU Particle, Stop:** the same, done by each engine's GPU step: Core answers whether the system is stopped
+  (`SpawnableHost::gpuSystemStopped`, C `libera_spawnable_host_gpu_system_stopped`); while it is, the engine does not
+  simulate it, drops its bursts and, on the first stopped frame, clears its particles, spawn carry and cursor. Its clock
+  keeps following the effect (Unreal `ULiberaGpuEffectRuntime::HoldStopped`, Unity `LiberaFxRenderScope.HoldStopped`,
+  Godot `PackageGpuRenderer::advance`, which uses the host's time).
 - Signals, Fields, topology and readbacks that read a stopped row see it empty. A row set to Stop only makes sense when
   nothing relies on its simulation while it is off; the default stays Hide.
 
@@ -315,7 +319,8 @@ Stop row is stopped where its **effective** membership (the row met with every r
 
 - The root render configuration gains `"simulationStops"` (written only when a row set to Stop is off at some tier):
   `{ "kind": "spawnable", "container": "<group id>", "tiers": 2 }` and
-  `{ "kind": "cpu", "container": "<group id>" (absent: the root), "system": "<CPU Particle id>", "tiers": 3 }`;
+  `{ "kind": "cpu", "container": "<group id>" (absent: the root), "system": "<CPU Particle id>", "tiers": 3 }`,
+  `{ "kind": "gpu", ... }` likewise for a GPU Particle;
   `tiers` has bit t set where the row is off at tier t. A system inside an Effect node's shared body (#180) is named by
   the shared copy's id. Compiler: `DrawLevelsLowering` (`Stops`, `AddStops`).
 - Core (`LbSpawnableHostQualityStops.cpp`) reads it when the host is created (malformed data or an unknown group:
@@ -323,8 +328,9 @@ Stop row is stopped where its **effective** membership (the row met with every r
   package default, else High): a group turning off ends its instances (`forceTerminate`), and its spawn callbacks and
   destroy routes drop spawns while it is off. CPU worlds get each system's stopped tiers (`CpuParticleWorld::
   setQualityStops`) and stop the system inside `advance` from the same quality snapshot the Scalability nodes read.
-- No engine code: Stop runs in Core, so Unreal, Unity, Godot and custom engines (#139) behave the same.
-- Editor: the **When off** column (Hide / Stop) at the end of Quality Profiles for Spawnable Group and CPU Particle rows
+- Groups and CPU systems need no engine code: Stop runs in Core, so Unreal, Unity, Godot and custom engines (#139)
+  behave the same. GPU systems are the engines' (above); a custom engine with its own GPU step asks the same query.
+- Editor: the **When off** column (Hide / Stop) at the end of Quality Profiles for Spawnable Group, CPU and GPU Particle rows
   (hidden parameter `whenOff`, "stop" or ""), one undo step; MCP `libera_quality_lod` action `whenOff`. The editor's
   native preview plays at a tier with `EditorNativeHostSession.SetQualityTier`.
 - Tests: `--quality-lod` (stored setting, package, screen, MCP), `--quality-stop` (native: a stopped CPU system has no

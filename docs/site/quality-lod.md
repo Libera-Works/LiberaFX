@@ -31,12 +31,12 @@ A small **LOD** mark next to a check means the row draws in some LODs only at th
 
 #### When off: Hide or Stop {#when-off}
 
-Spawnable Group and CPU Particle rows have a **When off** choice at the end of the row:
+Spawnable Group, CPU Particle and GPU Particle rows have a **When off** choice at the end of the row:
 
 - **Hide** (default) — where the row is off, it is only not drawn. Its simulation keeps running, so it shows its current state as soon as it is on again.
 - **Stop** — at the quality tiers where the row is off (its own check, or a parent's), its simulation stops too: its particles and running Spawnable instances end, its spawns are dropped, and it costs nothing. When the tier turns it on again it starts **empty** at the effect's current age: nothing is replayed and nothing catches up (a group spawned once at the start does not come back; a burst at age 0 does not fire again). LOD distances never stop a simulation: cameras share it.
 
-Use Stop for a heavier version of a system kept for high tiers: make one CPU Particle per tier, check each at its own tiers, and set both to Stop, so only the one for the current tier runs. Anything that reads a stopped row (signals, fields, topology) sees it empty. GPU Particle rows only hide for now.
+Use Stop for a heavier version of a system kept for high tiers: make one CPU or GPU Particle per tier, check each at its own tiers, and set both to Stop, so only the one for the current tier runs. Anything that reads a stopped row (signals, fields, topology) sees it empty.
 
 LIBERA FX has no per-tier spawn amount: the amount would be decided before the cameras are known, and split screen or VR views share one simulation. Use one system per tier as above instead.
 

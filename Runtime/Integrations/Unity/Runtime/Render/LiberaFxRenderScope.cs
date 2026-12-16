@@ -255,7 +255,7 @@ namespace LiberaFx.Unity
                 foreach (var fluid in fluidPrograms) fluid.Step(localTime);
                 foreach (var volume in volumePrograms) volume.Step(localTime);
                 foreach (var gpu in gpuPrograms)
-                    if (gpu && gpu.IsRunning)
+                    if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)localTime))
                         gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu),
                             emissionDelta: (float)gpuEmissionSeconds);
             }
@@ -264,11 +264,29 @@ namespace LiberaFx.Unity
                 foreach (var gpu in gpuPrograms)
                 {
                     var burst = ConsumeBurst(gpu);
-                    if (gpu && gpu.IsRunning && burst != 0)
+                    if (gpu && gpu.IsRunning && burst != 0 && !HoldStopped(host, gpu, 0f))
                         gpu.StepSpawnable(0f, Vector3.zero, extraBurst: burst);
                 }
             }
             previousLocalTime = localTime;
+        }
+
+        // #231 (quality-lod.md §8.1): a GPU Particle set to Stop and off at the host's quality tier is not stepped; its
+        // particles are cleared once and its spawns dropped (its burst is consumed), so it starts empty when it is on again.
+        private readonly Dictionary<LiberaGpuParticleRuntime, byte[]> gpuSystemIds = new Dictionary<LiberaGpuParticleRuntime, byte[]>();
+        private bool HoldStopped(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu, float delta)
+        {
+            if (host == null || !gpuDrawTransforms.TryGetValue(gpu, out var prepared)) return false;
+            if (!gpuSystemIds.TryGetValue(gpu, out var system))
+                gpuSystemIds[gpu] = system = new NativeSignal(prepared.nodeId).Id;
+            if (!host.GpuSystemStopped(rootScope ? null : containerId, system))
+            {
+                gpu.QualityStopped = false;
+                return false;
+            }
+            ConsumeBurst(gpu);
+            gpu.HoldStopped(delta);
+            return true;
         }
 
         public void Update(NativeInstance.NativeSpawnableHostBase host, double effectTime)
@@ -286,7 +304,7 @@ namespace LiberaFx.Unity
                 foreach (var fluid in fluidPrograms) fluid.Step(delta);
                 foreach (var volume in volumePrograms) volume.Step(delta);
                 foreach (var gpu in gpuPrograms)
-                    if (gpu && gpu.IsRunning)
+                    if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)delta))
                         gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu),
                             emissionDelta: (float)gpuEmissionSeconds);
             }
@@ -295,7 +313,7 @@ namespace LiberaFx.Unity
                 foreach (var gpu in gpuPrograms)
                 {
                     var burst = ConsumeBurst(gpu);
-                    if (gpu && gpu.IsRunning && burst != 0)
+                    if (gpu && gpu.IsRunning && burst != 0 && !HoldStopped(host, gpu, 0f))
                         gpu.StepSpawnable(0f, Vector3.zero, extraBurst: burst);
                 }
             }

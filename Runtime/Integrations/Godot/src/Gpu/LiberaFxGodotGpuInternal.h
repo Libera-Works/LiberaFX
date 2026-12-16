@@ -371,6 +371,9 @@ struct EmitterResources {
 struct EmitterFrame {
     // #135: false = the emitter was not in view for 2 frames: present skips its Render Graph and instance writes.
     bool buildRender = true;
+    // #231 (quality-lod.md §8.1): set to Stop and off at the host's tier: not simulated; cleared once when it stops.
+    bool qualityStopped = false;
+    bool stopCleared = false;
     std::uint32_t presentationColumns = 64;
     std::uint32_t presentationStride = 5;
     NodeId containerId{};

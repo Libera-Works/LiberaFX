@@ -4,7 +4,8 @@
 // sequence gives bit-identical results.
 //
 //   "simulationStops": [ { "kind": "spawnable", "container": "<uuid>", "tiers": 4 },
-//                        { "kind": "cpu", "container": "<uuid>" (absent: the root), "system": "<uuid>", "tiers": 3 } ]
+//                        { "kind": "cpu", "container": "<uuid>" (absent: the root), "system": "<uuid>", "tiers": 3 },
+//                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 } ]
 //   tiers: bit t = stopped at quality tier t (0 Low .. 4 Cinematic).
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/detail/LbJson.h"
@@ -55,7 +56,7 @@ auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
     if (!item.isObject()) return Result::InvalidBinary;
     auto stop = QualityStop{};
     const auto kind = item["kind"].string();
-    stop.kind = kind == "spawnable" ? 0 : kind == "cpu" ? 1 : 255;
+    stop.kind = kind == "spawnable" ? 0 : kind == "cpu" ? 1 : kind == "gpu" ? 2 : 255;
     const auto tiers = item["tiers"].integer(-1);
     if (stop.kind == 255 || tiers < 0 || tiers > 31) return Result::InvalidBinary;
     stop.tiers = static_cast<std::uint8_t>(tiers);
@@ -123,6 +124,19 @@ auto SpawnableHost::Impl::applyQualityStops() -> Result
     }
   }
   return Result::Ok;
+}
+
+auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std::uint8_t systemId[16]) const noexcept
+    -> bool
+{
+  if (!systemId) return false;
+  const auto tier = impl_->qualityStopTier();
+  for (const auto &stop : impl_->qualityStops) {
+    if (stop.kind != 2 || stop.root != (containerId == nullptr)) continue;
+    if (containerId && std::memcmp(containerId, stop.container.data(), 16) != 0) continue;
+    if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((stop.tiers >> tier) & 1u) != 0;
+  }
+  return false;
 }
 
 } // namespace liberafx

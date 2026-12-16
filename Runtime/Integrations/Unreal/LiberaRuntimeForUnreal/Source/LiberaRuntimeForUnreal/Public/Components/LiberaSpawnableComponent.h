@@ -636,6 +636,9 @@ public:
     // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
     ELiberaRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);
     bool IsGpuFieldSourceCollected(uint32 source) const;
+    // #231 (quality-lod.md §8.1): whether GPU Particle `nodeId` of a scope (invalid container: the root) is set to Stop
+    // and off at the host's quality tier; the presentation then skips and clears it.
+    bool IsGpuSystemStopped(FGuid containerId, FGuid nodeId) const;
     // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid (see SpawnableHost::setFluidFieldSource);
     // empty tags remove the source.
     ELiberaRuntimeResult SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,

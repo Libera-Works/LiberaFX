@@ -37,7 +37,7 @@ public static class DrawLevelsLowering
     }
 
     /// <summary>
-    /// #231 a row set to Stop (quality-lod.md §8.1.4): its kind ("spawnable", "cpu"), the scope holding the
+    /// #231 a row set to Stop (quality-lod.md §8.1.4): its kind ("spawnable", "cpu", "gpu"), the scope holding the
     /// system (null: the root; a Spawnable Group's own id for kind spawnable), its node id and the tiers it is stopped at
     /// (bit t = off at tier t: its effective membership there is never).
     /// </summary>
@@ -112,7 +112,7 @@ public static class DrawLevelsLowering
         return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 
-    // The Stop rows (Spawnable Groups, CPU Particles) and the tiers their effective membership is never at.
+    // The Stop rows (Spawnable Groups, CPU / GPU Particles) and the tiers their effective membership is never at.
     private static IEnumerable<Stop> Stops(GraphSnapshot graph, IReadOnlyList<DrawOrderScope> scopes)
     {
         foreach (var place in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph, scopes)))
@@ -125,7 +125,7 @@ public static class DrawLevelsLowering
                 if (membership[tier].IsNever) tiers |= 1 << tier;
             if (tiers == 0) continue;
             var container = place.Ancestors.LastOrDefault(row => row.Kind == DrawLevelsRowKind.Group)?.Node.Id;
-            var kind = node.Kind == GraphNodeKind.SpawnableGroup ? "spawnable" : "cpu";
+            var kind = node.Kind == GraphNodeKind.SpawnableGroup ? "spawnable" : node.Kind.Value == "CpuParticle" ? "cpu" : "gpu";
             yield return new Stop(kind, kind == "spawnable" ? node.Id : container, node.Id, tiers);
         }
     }

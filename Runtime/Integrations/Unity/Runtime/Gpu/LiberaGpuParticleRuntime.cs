@@ -817,6 +817,32 @@ namespace LiberaFx.Unity
                 billboardSubmission?.Clear();
             }
         }
+        /// <summary>#231: stopped by its quality tier (LiberaFxRenderScope.HoldStopped); set false when it runs again.</summary>
+        internal bool QualityStopped { get; set; }
+
+        /// <summary>
+        /// #231 one stopped frame: the first clears every particle (and the spawn carry, event spawns and draws); each one
+        /// moves the system's clock on, so it resumes empty at the effect's age without a catch-up.
+        /// </summary>
+        internal void HoldStopped(float delta)
+        {
+            if (!IsConfigured || selectedFrame != null) return;
+            if (!QualityStopped)
+            {
+                var state = resources;
+                state.BeginMutation();
+                state.particles.SetData(new LiberaGpuParticle[program.capacity]);
+                billboardSubmission?.Clear();
+                constraintSpawnTotal = 0;
+                ResetEventSpawn();
+                cursor = 0;
+                spawnFraction = 0;
+                dynamicSpawnFraction = 0;
+                QualityStopped = true;
+            }
+            elapsed += delta;
+        }
+
         public void ResetSimulation()
         {
             if (selectedFrame != null)
