@@ -25,7 +25,10 @@
     "native-build": {
       "title": "Build Runtime/ with tests and the liberafx_native interop library",
       "steps": [
-        { "run": ["cmake", "-S", "Runtime", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
+        {
+          "$comment": "No fixture root (#255): native-fixture-ctest sets it for its own run, and this resets it, so native-ctest never registers a test against stale fixtures.",
+          "run": ["cmake", "-S", "Runtime", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT="]
+        },
         { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"] }
       ]
     }
@@ -100,10 +103,13 @@
     },
     "native-ctest": {
       "tier": "L1",
-      "title": "Native runtime ctest (Runtime/tests)",
+      "title": "Native runtime ctest (Runtime/tests) without fixtures: the tests labelled fixture run in native-fixture-ctest; a skipped test (exit 77) fails the suite",
       "setup": ["native-build"],
       "steps": [
-        { "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error", "-R", "{ctestRegex}"] }
+        {
+          "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error", "-R", "{ctestRegex}", "-LE", "fixture"],
+          "failPattern": "\\*\\*\\*Skipped|The following tests did not run"
+        }
       ]
     },
     "fixtures-regen": {
@@ -121,6 +127,20 @@
             "{fixtures}/samples", "{fixtures}/pm", "{fixtures}/preview", "{fixtures}/quality", "{fixtures}/live",
             "{fixtures}/lifecycle", "{fixtures}/hier", "{fixtures}/gameio"
           ]
+        }
+      ]
+    },
+    "native-fixture-ctest": {
+      "tier": "L2",
+      "title": "The native tests that read compiler fixtures (label fixture, #255): Runtime/ configured with LIBERAFX_RUNTIME_FIXTURE_ROOT = the regenerated fixtures; a skipped test (exit 77) fails the suite",
+      "requires": ["fixtures-regen"],
+      "setup": ["native-build"],
+      "steps": [
+        { "run": ["cmake", "-S", "Runtime", "-B", "{nativeBuild}", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT={fixtures}"] },
+        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"] },
+        {
+          "run": ["ctest", "--test-dir", "{nativeBuild}", "-C", "Release", "--output-on-failure", "--no-tests=error", "-R", "{ctestFixtureRegex}", "-L", "fixture"],
+          "failPattern": "\\*\\*\\*Skipped|The following tests did not run"
         }
       ]
     },
@@ -223,8 +243,8 @@
   },
   "groups": {
     "@engines": ["unreal", "godot", "unity"],
-    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "unreal", "godot", "unity"],
-    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "packaging-verify", "unreal", "godot", "unity"]
+    "@allButPackaging": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "unreal", "godot", "unity"],
+    "@all": ["dotnet-smoke", "shader-sdk", "gpu-core", "engine-parity", "docs-links", "docs-pages", "native-ctest", "fixtures-regen", "native-fixture-ctest", "packaging-verify", "unreal", "godot", "unity"]
   },
   "rules": [
     {

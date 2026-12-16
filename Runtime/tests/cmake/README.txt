@@ -20,3 +20,9 @@ lists the test.
 Files are included in alphabetical order inside the LIBERAFX_BUILD_TESTS block, with the same variables
 (LIBERAFX_RUNTIME_FIXTURE_ROOT, LIBERAFX_BUILD_INTEROP, LIBERAFX_CXX_STANDARD) and source directory as
 Runtime/CMakeLists.txt. Keep a test's add_test and set_tests_properties in the same file.
+
+A test that reads compiler fixtures (registered with LIBERAFX_RUNTIME_FIXTURE_ROOT, in an
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT) block, or exiting 77 without them) is listed in the file's
+liberafx_fixture_tests(...), which gives it the ctest label fixture (#255). Select-Tests runs those in
+native-fixture-ctest, configured with the regenerated fixtures, and native-ctest leaves them out; a skip
+fails either suite, and Tools/Test-TestSelection.ps1 fails on an unlabelled fixture test.

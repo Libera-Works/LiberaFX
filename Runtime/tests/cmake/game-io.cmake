@@ -15,3 +15,5 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         set_tests_properties(liberafx_instance_game_io_tests PROPERTIES ENVIRONMENT "LIBERAFX_INSTANCE_GAMEIO_FIXTURES=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio")
     endif()
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_instance_game_io_tests)

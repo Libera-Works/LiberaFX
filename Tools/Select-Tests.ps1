@@ -308,6 +308,15 @@ foreach ($everyday in $engineVersionSuites.Keys) {
     }
 }
 
+# #255: the native tests that read compiler fixtures (label fixture) run in native-fixture-ctest, after fixtures-regen
+# with the fixture root, whenever native-ctest is selected; native-ctest leaves them out (-LE fixture).
+if ($reasons.Contains('native-ctest') -and $map.suites.'native-fixture-ctest') {
+    foreach ($reason in @($reasons['native-ctest'].Keys)) {
+        Add-Reason 'native-fixture-ctest' $reason
+        foreach ($file in @($reasons['native-ctest'][$reason])) { Add-Reason 'native-fixture-ctest' $reason $file }
+    }
+}
+
 # Engine filter first, so engines that are filtered out do not pull in their fixtures.
 $filtered = [Collections.Generic.List[string]]::new()
 foreach ($suite in @($reasons.Keys)) {
@@ -456,11 +465,34 @@ if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
     }
 }
 
+# #255: the selected ctests split into those native-ctest runs and those labelled fixture (liberafx_fixture_tests(...)
+# in Runtime/tests/cmake/*.cmake; a ${...} in a name matches anything).
+$fixtureCtestPatterns = @(Get-ChildItem -LiteralPath (Join-Path $repository 'Runtime/tests/cmake') -Filter '*.cmake' -File | ForEach-Object {
+    [regex]::Matches([IO.File]::ReadAllText($_.FullName), 'liberafx_fixture_tests\(([^)]*)\)') | ForEach-Object { $_.Groups[1].Value -split '\s+' | Where-Object { $_ } }
+} | ForEach-Object { '^' + ([regex]::Escape($_) -replace '\\\$\\\{[^}]*}', '.*') + '$' })
+function Test-FixtureCtest([string] $Name) { [bool]($fixtureCtestPatterns | Where-Object { $Name -match $_ }) }
+function ConvertTo-CtestRegex([string[]] $Names) { '^(' + (($Names | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$' }
+$plainCtests = @(); $fixtureCtests = @()
+if ($scope.ContainsKey('ctest')) {
+    $plainCtests = @($scope.ctest | Where-Object { -not (Test-FixtureCtest $_) })
+    $fixtureCtests = @($scope.ctest | Where-Object { Test-FixtureCtest $_ })
+    # None of them reads fixtures: no native-fixture-ctest, and no fixtures-regen only for it.
+    if (-not $fixtureCtests.Count -and $reasons.Contains('native-fixture-ctest')) {
+        $reasons.Remove('native-fixture-ctest')
+        foreach ($needed in @($requiredBy.Keys)) {
+            [void]$requiredBy[$needed].Remove('native-fixture-ctest')
+            if (-not $requiredBy[$needed].Count -and $reasons.Contains($needed) -and -not $directlySelected[$needed]) { $reasons.Remove($needed) }
+        }
+        $selected = @($suiteIds | Where-Object { $reasons.Contains($_) })
+    }
+}
+
 # --- Placeholders --------------------------------------------------------------------------
 # Feature-scoped arguments: {dotnetSwitches...} splices one argument per switch (none = every suite).
 $scopeValues = @{
     dotnetSwitches = if ($scope.ContainsKey('dotnet')) { @($scope.dotnet) } else { @() }
-    ctestRegex     = if ($scope.ContainsKey('ctest') -and $scope.ctest.Count) { '^(' + (($scope.ctest | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$' } else { '.' }
+    ctestRegex     = if ($plainCtests.Count) { ConvertTo-CtestRegex $plainCtests } else { '.' }
+    ctestFixtureRegex = if ($fixtureCtests.Count) { ConvertTo-CtestRegex $fixtureCtests } else { '.' }
     ueFilter       = if ($scope.ContainsKey('unreal') -and $scope.unreal.Count) { $scope.unreal -join '+' } else { 'StartsWith:Libera' }
     godotSmokes    = if ($scope.ContainsKey('godot') -and $scope.godot.Count) { $scope.godot -join ',' } else { 'all' }
     unityMethods   = if ($scope.ContainsKey('unity') -and $scope.unity.Count) { $scope.unity -join ',' } else { 'all' }
@@ -807,20 +839,12 @@ foreach ($suite in $selected) {
     $engine = $map.suites.$suite.engine
     $willRun[$suite] = -not ($engine -and -not $IncludeEngines)
 }
-# Suites that are only required by others run when one of their consumers runs.
 $skipReason = @{}
 foreach ($suite in $selected) {
-    if (-not $willRun[$suite]) { $skipReason[$suite] = 'engine runs need the user''s go-ahead: pass -IncludeEngines'; continue }
-    if ($directlySelected[$suite]) { continue }
-    if (-not @($requiredBy[$suite] | Where-Object { $willRun[$_] }).Count) {
-        $skipReason[$suite] = 'only required by suites that will not run'
-    }
-    elseif ($Fixtures -and $suite -eq 'fixtures-regen' -and (Test-Path -LiteralPath $Fixtures)) {
-        $skipReason[$suite] = "using existing fixtures at $Fixtures"
-    }
+    if (-not $willRun[$suite]) { $skipReason[$suite] = 'engine runs need the user''s go-ahead: pass -IncludeEngines' }
 }
 # A suite whose kind of tests the changed features do not have is skipped; the other engine versions' suites follow
-# their everyday suite's kind.
+# their everyday suite's kind. Checked before the required suites below, so a skipped consumer does not pull in fixtures.
 $suiteKinds = [ordered]@{}
 foreach ($kind in $kindSuite.Keys) { $suiteKinds[$kindSuite[$kind]] = $kind }
 foreach ($everyday in $engineVersionSuites.Keys) { $suiteKinds[$engineVersionSuites[$everyday]] = $suiteKinds[$everyday] }
@@ -828,6 +852,29 @@ foreach ($suite in $suiteKinds.Keys) {
     $kind = $suiteKinds[$suite]
     if ($willRun[$suite] -and -not $skipReason.ContainsKey($suite) -and $scope.ContainsKey($kind) -and -not $scope[$kind].Count) {
         $skipReason[$suite] = 'the changed features have no tests of this kind'
+    }
+}
+# #255: native ctest split by the fixture label.
+if ($scope.ContainsKey('ctest') -and $scope.ctest.Count) {
+    if ($willRun['native-ctest'] -and -not $skipReason.ContainsKey('native-ctest') -and -not $plainCtests.Count) {
+        $skipReason['native-ctest'] = 'the changed features'' ctests all read fixtures (native-fixture-ctest runs them)'
+    }
+    if ($willRun['native-fixture-ctest'] -and -not $skipReason.ContainsKey('native-fixture-ctest') -and -not $fixtureCtests.Count) {
+        $skipReason['native-fixture-ctest'] = 'the changed features have no ctest that reads fixtures'
+    }
+}
+elseif ($scope.ContainsKey('ctest') -and $willRun['native-fixture-ctest'] -and -not $skipReason.ContainsKey('native-fixture-ctest')) {
+    $skipReason['native-fixture-ctest'] = 'the changed features have no tests of this kind'
+}
+foreach ($suite in @($skipReason.Keys)) { $willRun[$suite] = $false }
+# Suites that are only required by others run when one of their consumers runs.
+foreach ($suite in $selected) {
+    if (-not $willRun[$suite] -or $directlySelected[$suite]) { continue }
+    if (-not @($requiredBy[$suite] | Where-Object { $willRun[$_] }).Count) {
+        $skipReason[$suite] = 'only required by suites that will not run'
+    }
+    elseif ($Fixtures -and $suite -eq 'fixtures-regen' -and (Test-Path -LiteralPath $Fixtures)) {
+        $skipReason[$suite] = "using existing fixtures at $Fixtures"
     }
 }
 foreach ($suite in @($skipReason.Keys)) { $willRun[$suite] = $false }

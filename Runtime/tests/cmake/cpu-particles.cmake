@@ -23,3 +23,5 @@ endif()
 set_tests_properties(liberafx_cpu_particle_batch_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
 target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_cpu_particle_batch_tests)

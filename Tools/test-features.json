@@ -4188,7 +4188,7 @@
       "ui": ["--live-game-editor-ui"],
       "tests": {
         "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
-        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage"],
+        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage", "liberafx_minimal_adapter_CpuFountain", "liberafx_minimal_adapter_CameraSnowFollow", "liberafx_minimal_adapter_GameIo", "liberafx_minimal_adapter_nested-cpu-retention", "liberafx_minimal_adapter_GpuFluidVelocity", "liberafx_minimal_adapter_Slash"],
         "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "godot": ["live_game_smoke", "live_game_asset_override_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch"]

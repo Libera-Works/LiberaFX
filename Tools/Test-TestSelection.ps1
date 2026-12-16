@@ -9,6 +9,9 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - a registration file is not named after a feature of Tools/test-features.json, or that feature does not list it;
 - a test registered in a feature's file is missing from that feature's tests.ctest (shared.cmake is exempt);
 - a test a feature lists under tests.ctest is registered nowhere;
+- a test that reads compiler fixtures (registered inside an if(...LIBERAFX_RUNTIME_FIXTURE_ROOT...) block, with the
+  root in its command, or with LIBERAFX_RUNTIME_FIXTURE_ROOT or SKIP_RETURN_CODE 77 in its set_tests_properties) is not
+  in its file's liberafx_fixture_tests(...), so native-ctest would skip it silently (#255);
 - changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's tests;
 - changing Runtime/CMakeLists.txt itself stops selecting every suite;
 - the other engine versions' suites (unreal-5.8, godot-4.7, unity-7) run without -AllEngineVersions, or do not
@@ -58,6 +61,60 @@ foreach ($feature in $features) {
     }
 }
 
+# #255: the tests a registration file must label fixture, and the ones it labels.
+function Get-Calls([string] $Text, [string] $Name) {
+    foreach ($match in [regex]::Matches($Text, "\b$Name\s*\(")) {
+        $depth = 0; $i = $match.Index + $match.Length - 1
+        for (; $i -lt $Text.Length; $i++) {
+            if ($Text[$i] -eq '(') { $depth++ }
+            elseif ($Text[$i] -eq ')') { $depth--; if ($depth -eq 0) { break } }
+        }
+        [pscustomobject]@{ Start = $match.Index; Body = $Text.Substring($match.Index + $match.Length, $i - $match.Index - $match.Length) }
+    }
+}
+function Get-FixtureReaders([string] $Text) {
+    $ranges = [Collections.Generic.List[object]]::new()
+    $stack = [Collections.Generic.Stack[object]]::new()
+    foreach ($line in [regex]::Matches($Text, '(?m)^[ \t]*(if|endif)\s*\((.*)$')) {
+        if ($line.Groups[1].Value -eq 'if') { $stack.Push(@($line.Index, $line.Groups[2].Value.Contains('LIBERAFX_RUNTIME_FIXTURE_ROOT'))) }
+        elseif ($stack.Count) { $open = $stack.Pop(); if ($open[1]) { $ranges.Add(@($open[0], $line.Index)) } }
+    }
+    $names = [Collections.Generic.HashSet[string]]::new()
+    foreach ($call in Get-Calls $Text 'add_test') {
+        $name = [regex]::Match($call.Body, '^\s*NAME\s+(\S+)').Groups[1].Value
+        $inside = @($ranges | Where-Object { $_[0] -le $call.Start -and $call.Start -lt $_[1] }).Count
+        if ($call.Body.Contains('LIBERAFX_RUNTIME_FIXTURE_ROOT') -or $inside) { [void]$names.Add($name) }
+    }
+    foreach ($call in Get-Calls $Text 'set_tests_properties') {
+        if ($call.Body.Contains('LIBERAFX_RUNTIME_FIXTURE_ROOT') -or $call.Body -match 'SKIP_RETURN_CODE\s+77') {
+            foreach ($name in ($call.Body -split '\bPROPERTIES\b')[0] -split '\s+' | Where-Object { $_ }) { [void]$names.Add($name) }
+        }
+    }
+    $names
+}
+$fixtureLabelled = @{}
+foreach ($file in Get-ChildItem -LiteralPath $registrationRoot -Filter '*.cmake' -File) {
+    $text = [IO.File]::ReadAllText($file.FullName)
+    $labelled = @(Get-Calls $text 'liberafx_fixture_tests' | ForEach-Object { $_.Body -split '\s+' } | Where-Object { $_ })
+    foreach ($name in $labelled) { $fixtureLabelled[$name] = $file.BaseName }
+    foreach ($name in Get-FixtureReaders $text) {
+        # A generated name (a foreach over packages) is labelled by listing every name it makes.
+        if ($name.Contains('${')) {
+            $pattern = $name -replace '\$\{[^}]+\}', '*'
+            if (-not @($labelled | Where-Object { $_ -like $pattern }).Count) {
+                $failures.Add("Runtime/tests/cmake/$($file.Name): $name reads compiler fixtures but none of its names is in the file's liberafx_fixture_tests(...) (#255).")
+            }
+        }
+        elseif ($name -notin $labelled) {
+            $failures.Add("Runtime/tests/cmake/$($file.Name): $name reads compiler fixtures but is not in the file's liberafx_fixture_tests(...) (#255).")
+        }
+    }
+    foreach ($name in $labelled) {
+        $generated = $registered.Keys | Where-Object { $_.Contains('${') -and $name -like ($_ -replace '\$\{[^}]+\}', '*') }
+        if (-not $registered.ContainsKey($name) -and -not $generated) { $failures.Add("Runtime/tests/cmake/$($file.Name) labels $name fixture, but no file registers it.") }
+    }
+}
+
 function Get-Selection([string] $Path, [string[]] $Extra = @()) {
     $output = & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Select-Tests.ps1') -Paths $Path @Extra 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "Select-Tests.ps1 -Paths $Path failed:`n$output" }
@@ -72,12 +129,18 @@ foreach ($id in 'bake', 'live-game', 'cpu-particles') {
     $path = "Runtime/tests/cmake/$id.cmake"
     if (-not (Test-Path -LiteralPath (Join-Path $repository $path))) { $failures.Add("Missing $path."); continue }
     $selection = Get-Selection $path
-    # docs-links runs this check itself; nothing else (no engine, .NET or packaging suite) may come along.
-    $extra = @($selection.Suites | Where-Object { $_ -notin 'native-ctest', 'docs-links' })
-    if ($extra.Count -or 'native-ctest' -notin $selection.Suites) {
-        $failures.Add("$path selects [$($selection.Suites -join ', ')]; expected only native-ctest (and docs-links).")
-    }
+    # docs-links runs this check itself; nothing else (no engine, .NET or packaging suite) may come along, except the
+    # fixture-reading tests' suite and its fixtures when the feature has such tests (#255).
     $feature = $features | Where-Object id -eq $id
+    $readsFixtures = @($feature.tests.ctest | Where-Object { $fixtureLabelled.ContainsKey($_) }).Count -gt 0
+    $allowed = @('native-ctest', 'docs-links') + $(if ($readsFixtures) { @('fixtures-regen', 'native-fixture-ctest') } else { @() })
+    $extra = @($selection.Suites | Where-Object { $_ -notin $allowed })
+    if ($extra.Count -or 'native-ctest' -notin $selection.Suites) {
+        $failures.Add("$path selects [$($selection.Suites -join ', ')]; expected only $($allowed -join ', ').")
+    }
+    if ($readsFixtures -and 'native-fixture-ctest' -notin $selection.Suites) {
+        $failures.Add("$path has tests that read fixtures but does not select native-fixture-ctest.")
+    }
     foreach ($name in @($feature.tests.ctest)) {
         if ($name -and $name -notin $selection.Ctest) { $failures.Add("$path does not select its own test $name.") }
     }
@@ -105,4 +168,4 @@ if ($failures.Count) {
     $failures | ForEach-Object { Write-Host "FAIL: $_" }
     exit 1
 }
-Write-Host "OK: $($registered.Count) native tests registered per feature; one feature's registration selects only native ctest (and docs-links)."
+Write-Host "OK: $($registered.Count) native tests registered per feature ($($fixtureLabelled.Count) labelled fixture); one feature's registration selects only native ctest (and docs-links, and for fixture-reading tests native-fixture-ctest after fixtures-regen)."

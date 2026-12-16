@@ -8,3 +8,5 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
 else()
     add_test(NAME liberafx_package_library_tests COMMAND liberafx_package_library_tests)
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_package_library_tests)

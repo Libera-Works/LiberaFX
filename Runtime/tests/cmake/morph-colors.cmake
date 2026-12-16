@@ -9,3 +9,5 @@ else()
     add_test(NAME liberafx_morph_color_tests COMMAND liberafx_morph_color_tests)
 endif()
 set_tests_properties(liberafx_morph_color_tests PROPERTIES SKIP_RETURN_CODE 77)
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_morph_color_tests)

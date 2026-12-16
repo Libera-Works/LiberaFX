@@ -16,26 +16,22 @@ if(LIBERAFX_BUILD_INTEROP)
         foreach(package samples/CpuFountain samples/CameraSnowFollow adapter/GameIo hier/nested-cpu-retention
                 samples/GpuFluidVelocity procedural/Slash)
             get_filename_component(name "${package}" NAME)
-            if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp")
-                add_test(NAME liberafx_minimal_adapter_${name} COMMAND "${CMAKE_COMMAND}"
-                    -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
-                    -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp
-                    -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/${name}.log
-                    -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-${name}.log
-                    -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
-            endif()
+            # #255: registered whether or not the package exists, so a missing fixture fails instead of vanishing.
+            add_test(NAME liberafx_minimal_adapter_${name} COMMAND "${CMAKE_COMMAND}"
+                -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
+                -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp
+                -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/${name}.log
+                -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-${name}.log
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
         endforeach()
         # #141: a host created after the transfer plays the transferred package; one created before keeps the asset's.
-        if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp" AND
-                EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp")
-            add_test(NAME liberafx_minimal_adapter_AssetOverride COMMAND "${CMAKE_COMMAND}"
-                -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
-                -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp
-                -DTRANSFERRED=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp
-                -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/AssetOverride.log
-                -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-AssetOverride.log
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
-        endif()
+        add_test(NAME liberafx_minimal_adapter_AssetOverride COMMAND "${CMAKE_COMMAND}"
+            -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
+            -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp
+            -DTRANSFERRED=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp
+            -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/AssetOverride.log
+            -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-AssetOverride.log
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
     endif()
 endif()
 add_executable(liberafx_live_game_tests tests/LiveGameTests.cpp)
@@ -45,3 +41,14 @@ add_executable(liberafx_asset_override_tests tests/AssetOverrideTests.cpp)
 target_link_libraries(liberafx_asset_override_tests PRIVATE liberafx_runtime)
 # #141: with fixtures it also lists the engine assets of compiler packages (model-draw, samples).
 add_test(NAME liberafx_asset_override_tests COMMAND liberafx_asset_override_tests ${LIBERAFX_RUNTIME_FIXTURE_ROOT})
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(
+    liberafx_asset_override_tests
+    liberafx_minimal_adapter_AssetOverride
+    liberafx_minimal_adapter_CpuFountain
+    liberafx_minimal_adapter_CameraSnowFollow
+    liberafx_minimal_adapter_GameIo
+    liberafx_minimal_adapter_nested-cpu-retention
+    liberafx_minimal_adapter_GpuFluidVelocity
+    liberafx_minimal_adapter_Slash
+)

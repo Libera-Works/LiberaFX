@@ -244,6 +244,17 @@ if(LIBERAFX_BUILD_TESTS)
     # Without this option the corresponding tests report SKIP rather than success.
     set(LIBERAFX_RUNTIME_FIXTURE_ROOT "" CACHE PATH "Root of compiler-produced Runtime test fixtures")
     enable_testing()
+    # #255: a test that reads compiler fixtures carries the label "fixture". Select-Tests runs those in the
+    # native-fixture-ctest suite, configured with LIBERAFX_RUNTIME_FIXTURE_ROOT after fixtures-regen, and native-ctest
+    # (no fixture root) leaves them out, so none of them ends as a silent skip (77) or goes unregistered. Each
+    # registration file labels its own; a test this configuration does not register is passed over.
+    function(liberafx_fixture_tests)
+        foreach(liberafx_fixture_test IN LISTS ARGN)
+            if(TEST ${liberafx_fixture_test})
+                set_tests_properties(${liberafx_fixture_test} PROPERTIES LABELS fixture)
+            endif()
+        endforeach()
+    endfunction()
     # #238: each feature registers its native tests in Runtime/tests/cmake/<feature>.cmake, so a new or changed
     # test selects only that feature (Tools/test-features.json) instead of every suite.
     file(GLOB LIBERAFX_TEST_REGISTRATIONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/*.cmake")

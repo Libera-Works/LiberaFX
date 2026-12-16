@@ -1602,7 +1602,7 @@ Attaches the editor to a running game: endpoint components, session spool and li
 | --- | --- | --- |
 | UI | .NET | `--live-game-editor-ui` (smoke) |
 | Logic | .NET | `--live-game-asset-override` (smoke) |
-| Native | ctest | `liberafx_live_game_tests`, `liberafx_asset_override_tests` (smoke), `liberafx_interop_asset_override_tests`, `liberafx_minimal_adapter_AssetOverride`, `liberafx_minimal_adapter_usage` |
+| Native | ctest | `liberafx_live_game_tests`, `liberafx_asset_override_tests` (smoke), `liberafx_interop_asset_override_tests`, `liberafx_minimal_adapter_AssetOverride`, `liberafx_minimal_adapter_usage`, `liberafx_minimal_adapter_CpuFountain`, `liberafx_minimal_adapter_CameraSnowFollow`, `liberafx_minimal_adapter_GameIo`, `liberafx_minimal_adapter_nested-cpu-retention`, `liberafx_minimal_adapter_GpuFluidVelocity`, `liberafx_minimal_adapter_Slash` |
 | Engine | Unreal | `Libera.Runtime.LiveGame.ComponentSession` (smoke), `Libera.Runtime.LiveGame.AssetOverride` (smoke) |
 | Engine | Godot | `live_game_smoke`, `live_game_asset_override_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch`, `LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch` (smoke), `LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch`, `LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch` (smoke) |

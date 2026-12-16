@@ -16,3 +16,5 @@ if(LIBERAFX_BUILD_INTEROP)
     endif()
     set_tests_properties(liberafx_constraint_tests PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_constraint_tests)

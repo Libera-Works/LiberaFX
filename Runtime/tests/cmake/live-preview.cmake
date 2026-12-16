@@ -17,3 +17,5 @@ set_tests_properties(liberafx_live_package_tests PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(liberafx_preview_invitation_tests tests/PreviewInvitationTests.cpp)
 target_link_libraries(liberafx_preview_invitation_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_preview_invitation_tests COMMAND liberafx_preview_invitation_tests)
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_live_package_tests)

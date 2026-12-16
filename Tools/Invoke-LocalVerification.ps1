@@ -128,7 +128,9 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "CMake configure failed (exit $LASTEXITCODE)." }
             & cmake --build $rtBuild --config Release --parallel 4
             if ($LASTEXITCODE -ne 0) { throw "CMake build failed (exit $LASTEXITCODE)." }
-            & ctest --test-dir $rtBuild -C Release --output-on-failure --no-tests=error
+            # #255: no fixture root here; the tests that read compiler fixtures (label fixture) run in Select-Tests'
+            # native-fixture-ctest suite, after fixtures-regen.
+            & ctest --test-dir $rtBuild -C Release --output-on-failure --no-tests=error -LE fixture
             if ($LASTEXITCODE -ne 0) { throw "CTest failed (exit $LASTEXITCODE)." }
             'Runtime build and CTest passed'
         }

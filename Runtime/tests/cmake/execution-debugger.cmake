@@ -11,3 +11,5 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set_tests_properties(liberafx_execution_debugger_runtime_tests PROPERTIES ENVIRONMENT
         "LIBERAFX_INT32_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/int32;LIBERAFX_DEBUG_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/debugger")
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_execution_debugger_runtime_tests)

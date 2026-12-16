@@ -10,3 +10,5 @@ if(LIBERAFX_BUILD_INTEROP)
         add_test(NAME liberafx_large_world_tests COMMAND liberafx_large_world_tests)
     endif()
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_large_world_tests)

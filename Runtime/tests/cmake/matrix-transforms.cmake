@@ -26,3 +26,11 @@ endif()
 add_executable(liberafx_coordinate_time_tests tests/CoordinateTimeTests.cpp)
 target_link_libraries(liberafx_coordinate_time_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_coordinate_time_tests COMMAND liberafx_coordinate_time_tests)
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(
+    liberafx_matrix_rows_tests
+    liberafx_solar_system_spin_tests
+    liberafx_solar_system_tests
+    liberafx_two_point_transform_tests
+    liberafx_units_basis_parity_tests
+)

@@ -13,3 +13,5 @@ add_test(NAME liberafx_program_layout_validation_tests COMMAND liberafx_program_
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     set_tests_properties(liberafx_int32_tests PROPERTIES ENVIRONMENT "LIBERAFX_INT32_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/int32")
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_int32_tests)

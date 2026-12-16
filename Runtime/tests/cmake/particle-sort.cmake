@@ -14,3 +14,5 @@ if(LIBERAFX_BUILD_INTEROP)
         add_test(NAME liberafx_interop_draw_rules_tests COMMAND liberafx_interop_draw_rules_tests)
     endif()
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(liberafx_interop_draw_rules_tests)

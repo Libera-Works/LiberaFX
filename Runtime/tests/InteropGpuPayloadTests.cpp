@@ -2,6 +2,7 @@
 // directory) every getter on every GPU scope of every compiled package there, read through the spawnable host.
 #include "liberafx/LbInteropGpuPayload.h"
 #include "liberafx/LbInteropPackage.h"
+#include "liberafx/gpu/LbGpuParticleLayout.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -74,7 +75,11 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             kernel.structSize = sizeof(kernel);
             require(libera_gpu_payload_kernel(handle, p, stage, &kernel) == LIBERA_OK && kernel.threadsX == 64);
             const auto packet = values<std::uint8_t>(handle, LIBERA_GPU_VALUES_KERNEL_PACKET, p, stage);
-            require(packet.size() == kernel.packetBytes && packet.size() == (kernel.instructions + 1u) * 64u);
+            // #225: a 64-byte header, 32-byte instructions, then the constant pool (its word count at offset 28).
+            require(packet.size() >= liberafx::gpu::kLbGpuPacketHeaderBytes && packet.size() == kernel.packetBytes);
+            auto constantWords = std::uint32_t{};
+            std::memcpy(&constantWords, packet.data() + 28, sizeof(constantWords));
+            require(packet.size() == liberafx::gpu::gpuPacketBytes(kernel.instructions, constantWords));
             require(std::memcmp(packet.data(), "LGPK", 4) == 0 && !text(handle, LIBERA_GPU_STRING_KERNEL_ID, p, stage, 0).empty());
             for (auto entry = 0u; entry < kernel.flowMapResourceCount; ++entry)
                 require(!text(handle, LIBERA_GPU_STRING_KERNEL_FLOW_MAP_RESOURCE, p, stage, entry).empty());
@@ -92,8 +97,11 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             auto renderer = LiberaGpuRendererInfo{};
             renderer.structSize = sizeof(renderer);
             require(libera_gpu_payload_renderer(handle, p, r, &renderer) == LIBERA_OK && renderer.renderStride > 0);
-            require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH, p, r).size() ==
-                (renderer.renderInstructions + 1u) * 64u);
+            const auto graph = values<std::uint8_t>(handle, LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH, p, r);
+            auto graphConstants = std::uint32_t{};
+            require(graph.size() >= liberafx::gpu::kLbGpuPacketHeaderBytes);
+            std::memcpy(&graphConstants, graph.data() + 28, sizeof(graphConstants));
+            require(graph.size() == liberafx::gpu::gpuPacketBytes(renderer.renderInstructions, graphConstants));
             require(values<double>(handle, LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION, p, r).empty() ==
                 ((renderer.flags & LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION) == 0));
             require(text(handle, LIBERA_GPU_STRING_RENDERER_JSON, p, r, 0).front() == '{');

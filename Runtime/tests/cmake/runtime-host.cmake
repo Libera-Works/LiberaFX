@@ -52,3 +52,11 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         set_tests_properties(liberafx_interop_host_pool_tests PROPERTIES ENVIRONMENT "LIBERAFX_POOL_REUSE_FIXTURE_ROOT=${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
     endif()
 endif()
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(
+    liberafx_interop_host_pool_tests
+    liberafx_interop_package_cpu_tests
+    liberafx_interop_package_debug_tests
+    liberafx_interop_scoped_termination_tests
+    liberafx_prepared_pool_memory_tests
+)

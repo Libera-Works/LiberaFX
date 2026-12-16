@@ -82,3 +82,14 @@ add_executable(liberafx_spawnable_host_tests tests/SpawnableHostTests.cpp)
 target_link_libraries(liberafx_spawnable_host_tests PRIVATE liberafx_runtime)
 add_executable(liberafx_nested_spawnable_tests tests/NestedSpawnableTests.cpp)
 target_link_libraries(liberafx_nested_spawnable_tests PRIVATE liberafx_runtime)
+# #255: these read compiler fixtures (native-fixture-ctest).
+liberafx_fixture_tests(
+    liberafx_draw_description_fixture_tests
+    liberafx_frame_inputs_fixture_tests
+    liberafx_interop_custom_nodes_tests
+    liberafx_interop_draw_description_fixture_tests
+    liberafx_interop_frame_inputs_fixture_tests
+    liberafx_interop_hooks_tests
+    liberafx_interop_playback_tests
+    liberafx_interop_preview_tests
+)
