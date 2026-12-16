@@ -26,3 +26,4 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT) block, or exiting 77 without them) is listed i
 liberafx_fixture_tests(...), which gives it the ctest label fixture (#255). Select-Tests runs those in
 native-fixture-ctest, configured with the regenerated fixtures, and native-ctest leaves them out; a skip
 fails either suite, and Tools/Test-TestSelection.ps1 fails on an unlabelled fixture test.
+CI's ASan step runs ctest -L fixture too (#260), so the label also puts a test under AddressSanitizer.
