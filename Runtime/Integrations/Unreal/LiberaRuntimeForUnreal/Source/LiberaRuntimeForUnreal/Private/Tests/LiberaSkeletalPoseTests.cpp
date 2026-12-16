@@ -7,7 +7,6 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -122,7 +121,14 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
     {
         return false;
     }
-    auto tick = [&]() { effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick); };
+    // One game frame (#256): the component tick, the post-actor tick that advances the shared simulation and presents
+    // the draws, then the render thread.
+    auto tick = [&]()
+    {
+        effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        FlushRenderingCommands();
+    };
     auto* capture = world->SpawnActor<ASceneCapture2D>();
     auto* camera = capture->GetCaptureComponent2D();
     auto* target = NewObject<UTextureRenderTarget2D>(capture);
@@ -137,22 +143,24 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
     camera->ShowFlags.SetLighting(false);
     camera->ShowFlags.SetAtmosphere(false);
     camera->ShowFlags.SetFog(false);
-    camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+    // The marker is a Direct Draw model (a native draw of the effect, no component of its own): capture the scene
+    // without the two skeletal meshes.
+    camera->HideComponent(ownedPose);
+    camera->HideComponent(registeredPose);
     auto readMarker = [&](const TCHAR* label, const FVector& expected, bool visible)
     {
-        auto markers = TArray<UStaticMeshComponent*>{};
-        actor->GetComponents(markers);
-        if (!TestEqual(TEXT("One ordinary Model Draw marker"), markers.Num(), 1))
+        auto draws = TArray<FLiberaNativeDrawInfo>{};
+        effect->GetNativeDraws(draws);
+        if (visible && !TestEqual(TEXT("One Model Draw marker"), draws.Num(), 1))
         {
             return false;
         }
-        if (visible && !TestTrue(TEXT("Draw object's world position tracks the animated bone"),
-            markers[0]->GetComponentLocation().Equals(expected, 0.01)))
+        if (visible && !TestTrue(FString::Printf(TEXT("Draw object's world position tracks the animated bone (%s, expected %s)"),
+            *draws[0].WorldTransform.GetLocation().ToString(), *expected.ToString()),
+            draws[0].WorldTransform.GetLocation().Equals(expected, 0.01)))
         {
             return false;
         }
-        camera->ClearShowOnlyComponents();
-        camera->ShowOnlyComponent(markers[0]);
         world->SendAllEndOfFrameUpdates();
         camera->CaptureScene();
         FlushRenderingCommands();

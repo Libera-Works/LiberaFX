@@ -177,11 +177,26 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         world->DestroyWorld(false);
         return false;
     }
+    // AutoDestroyWhenIdle on a GPU root: only a root that keeps itself alive while it can emit (the compiler sets the
+    // keep-alive then) has a defined drain; without it the adapter refuses to play.
     automatic[28 + engineLength] = 1;
+    auto automaticMetadata = liberafx::SpawnablePackage{};
+    TestTrue(TEXT("Root auto-idle package loads in Core"), liberafx::loadSpawnablePackage(
+        automatic.GetData(), automatic.Num(), automaticMetadata) == liberafx::Result::Ok);
     TestEqual(TEXT("Root auto-idle package loads"), package->SetPackageBytes(automatic), ELiberaRuntimeResult::Ok);
-    TestEqual(TEXT("Root GPU rejects undefined auto-idle draining"), component->Play(), ELiberaRuntimeResult::UnsupportedBinary);
-    TestTrue(TEXT("Auto-idle rejection is actionable"), component->LastError.Contains(TEXT("AutoDestroyWhenIdle")));
-    TestEqual(TEXT("Rejected roots create no GPU scope"), component->GetGpuInstanceCount(), 0);
+    if (automaticMetadata.dynamicEmissionKeepAlive)
+    {
+        TestEqual(TEXT("Root GPU auto-idle with the emission keep-alive plays"), component->Play(), ELiberaRuntimeResult::Ok);
+        AdvanceFrame(world, component, 0.25f);
+        TestTrue(TEXT("The keep-alive holds the emitting root"), component->bIsPlaying && !component->bRootFinished);
+        component->Stop();
+    }
+    else
+    {
+        TestEqual(TEXT("Root GPU rejects undefined auto-idle draining"), component->Play(), ELiberaRuntimeResult::UnsupportedBinary);
+        TestTrue(TEXT("Auto-idle rejection is actionable"), component->LastError.Contains(TEXT("AutoDestroyWhenIdle")));
+    }
+    TestEqual(TEXT("No root GPU scope remains before the manual package"), component->GetGpuInstanceCount(), 0);
     TestEqual(TEXT("Manual root GPU package loads"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Manual root GPU starts"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root owns one GPU scope without children"), component->GetGpuInstanceCount(), 1);

@@ -24,7 +24,11 @@ public:
 
     ~FLiberaGpuSoftLoadCommand() override
     {
-        if (Runtime) Runtime->Stop();
+        if (Runtime)
+        {
+            Runtime->Stop();
+            Runtime->RemoveFromRoot();
+        }
         FlushRenderingCommands();
         if (World) World->DestroyWorld(false);
         FlushRenderingCommands();
@@ -128,7 +132,9 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
         AddError(TEXT("Could not construct isolated GPU gameplay actor."));
         return false;
     }
+    // An outer does not keep its inner objects alive: root the runtimes, or the GC below collects them.
     auto hard = NewObject<ULiberaGpuEffectRuntime>(actor);
+    hard->AddToRoot();
     hard->Initialize(actor);
     TestTrue(TEXT("Gameplay runtime accepts hard native asset reference"), hard->SetEffect(asset));
     TestTrue(TEXT("Native runtime plays in a real render world"), hard->Play());
@@ -139,9 +145,11 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
     CollectGarbage(RF_NoFlags);
     TestTrue(TEXT("Hard-bound GPU asset remains alive across GC"), IsValid(hard->Effect.Get()));
     hard->Stop();
+    hard->RemoveFromRoot();
     FlushRenderingCommands();
 
     auto soft = NewObject<ULiberaGpuEffectRuntime>(actor);
+    soft->AddToRoot();
     soft->Initialize(actor);
     soft->SoftEffect = TSoftObjectPtr<ULiberaGpuEffectAsset>(FSoftObjectPath(objectPath));
     soft->bAutoPlay = true;

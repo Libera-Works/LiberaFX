@@ -337,6 +337,9 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
             }
         }
 
+        // The truncated, malformed and missing sources below fail on purpose; the factory logs each failure.
+        AddExpectedError(TEXT("Cannot reimport LIBERA FX package"), EAutomationExpectedErrorFlags::Contains, 0);
+        AddExpectedError(TEXT("Cannot import LIBERA FX package:"), EAutomationExpectedErrorFlags::Contains, 0);
         auto truncated = bytes;
         truncated.SetNum(24); // Keep the correct LFXP magic but remove the payload.
         if (!TestTrue(TEXT("Truncated package source is written"),
@@ -355,8 +358,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
             return false;
         }
         TestFalse(TEXT("Package factory rejects corrupt content despite the suffix"), factory->FactoryCanImport(sourcePath));
-        AddExpectedError(TEXT("Cannot import invalid or unsupported LIBERA FX package"),
-            EAutomationExpectedErrorFlags::Contains, 1);
+        // A readable .lfxp with a broken header fails validation ("Cannot import LIBERA FX package:", expected above).
         auto invalidCanceled = false;
         TestNull(TEXT("Direct package factory call cannot bypass validation"), factory->FactoryCreateFile(
             ULiberaSpawnableAsset::StaticClass(), GetTransientPackage(), NAME_None, RF_Transient,

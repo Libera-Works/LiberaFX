@@ -57,11 +57,11 @@ $a = @(
  "-LiberaSpawnableFixture=$S\fireworks\Fireworks.lfxp", "-LiberaSpawnableGameIoFixture=$S\adapter\GameIo.lfxp",
  "-LiberaSpawnableGpuFixture=$S\spawnable\spawnable.gpu.lfxp", "-LiberaSpawnableRootGpuFixture=$S\adapter\RootGpu.lfxp",
  "-LiberaFluid3DSamples=$S\samples", "-LiberaSharedFixture=$S\cpu\cpu-particles-render.lfxp",
- # The engine's tutorial mannequin and its idle clip; regen-fixtures.sh binds the fixture to the same bone path.
+ # The engine's tutorial mannequin and its walk clip; regen-fixtures.sh binds the fixture to the same bone path.
  "-LiberaSkeletalFixture=$S\skeletal\UnrealAnimatedSkeletalSpaces.lfxp",
  "-LiberaSkeletalMesh=/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP",
- "-LiberaSkeletalAnimation=/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Idle.Tutorial_Idle",
- "-LiberaSkeletalBone=Root/pelvis/spine_01/spine_02/spine_03/clavicle_r",
+ "-LiberaSkeletalAnimation=/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Walk_Fwd.Tutorial_Walk_Fwd",
+ "-LiberaSkeletalBone=Root/pelvis/thigh_r/calf_r/foot_r",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 # #279: in a full engine run the tests' read-back images go to <captures>/unreal/<test path> (LiberaTestCapture.h adds the

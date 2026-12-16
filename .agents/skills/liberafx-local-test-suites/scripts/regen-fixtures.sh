@@ -90,7 +90,7 @@ run --fireworks-fixtures "$S/fireworks"
 # #280: the Unreal skeletal check reads UnrealAnimatedSkeletalSpaces.lfxp, bound to a bone of the engine's tutorial
 # mannequin (run-ue-tests.ps1 passes that mesh and clip), so it always runs.
 LIBERAFX_SKELETAL_FIXTURES="$S/skeletal" \
-LIBERAFX_UNREAL_TEST_BONE_PATH="${LIBERAFX_UNREAL_TEST_BONE_PATH:-Root/pelvis/spine_01/spine_02/spine_03/clavicle_r}" \
+LIBERAFX_UNREAL_TEST_BONE_PATH="${LIBERAFX_UNREAL_TEST_BONE_PATH:-Root/pelvis/thigh_r/calf_r/foot_r}" \
   run --source-batch-contracts
 # Native ctest fixtures (Runtime/CMakeLists.txt), as build.yml writes them.
 run --particle-benchmark-fixtures "$S/batch"
