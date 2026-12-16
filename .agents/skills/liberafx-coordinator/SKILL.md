@@ -102,6 +102,7 @@ Run every step joined with `&&`, never `;` — a rebase that stops on a conflict
 - Tests that fail only under load (frame-count limits on readbacks) are bugs: file them as 今やる, do not re-run until green.
 - An agent's own engine copy can get into a broken state (importer errors in one copy only). Before blaming the code, the agent reruns in a fresh copy and reverts its change in the broken copy to compare.
 - A test that only checks positions or counts can pass while nothing is drawn: pixel/visual checks found real bugs (Unity decals, URP soft particles).
+- **Watch CI after every landing** (batch 5, 2026-12-16): Linux GCC builds and the ASan / fixture-driven native steps of `.github/workflows/build.yml` run only in CI, so a green local full run can still fail there (a GCC-only nested-initializer error, a 90 s ctest timeout, a first-frame allocation). `gh run watch <id> --exit-status` after the push; fix on `main` at once and rebase the running batch branch.
 - **Zero failing tests** (user, 2026-12-14). Never carry a "known failure" forward: fix the code, the test or its setup (missing arguments, stale fixtures) before the next batch lands.
 - **Waiting on the user:** #199 (docs review) and #200 (screenshots, after #199) start only when the user says so. #243 is closed: the user decided not to report the Godot bug upstream (2026-12-16); keep the workaround.
 - An agent run of the editor can write its app data into the repo root (`LiberaFx/`, now ignored): look at `git show --stat` of each agent commit for files that are not source.
