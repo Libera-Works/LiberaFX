@@ -59,7 +59,7 @@ func exercise(name: String, frames: int) -> void:
 	player.set_process(false)
 	# Fill the effect for a while, one 1/60 s step per frame.
 	for step in range(frames):
-		if player.advance(step / 60.0) != 0:
+		if player.advance(1.0 / 60.0) != 0:
 			check(false, "%s: advances" % name)
 			player.queue_free()
 			return
