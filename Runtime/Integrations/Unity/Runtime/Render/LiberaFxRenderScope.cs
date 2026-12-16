@@ -339,7 +339,7 @@ namespace LiberaFx.Unity
                 // #262 (instance-matrix.md): a Spawnable instance's scope object stands at its Instance Matrix
                 // position (the effect's world origin when the pin is unconnected), never at the owner: its renderers
                 // measure LOD, sort and centre their bounds there. Its transform places no geometry.
-                if (!rootScope && host.ReadInstancePosition(containerId, instanceId, out var anchor) == NativeResult.Ok &&
+                if (!rootScope && host != null && host.ReadInstancePosition(containerId, instanceId, out var anchor) == NativeResult.Ok &&
                     scopeObject.transform.position != anchor)
                     scopeObject.transform.position = anchor;
             }
