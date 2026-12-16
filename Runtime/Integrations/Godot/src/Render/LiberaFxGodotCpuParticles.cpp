@@ -167,6 +167,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         // #144 stage 5 … the draw itself (updateCpuParticleDraw); #249 (quality-lod.md §8.2.8) one set of render data per
         // group of cameras that see the same LOD Fade (one while they agree), each shown to its group's cameras only.
         const auto key = lodKey(renderable);
+        if (!renderable.renderTarget && !renderable.layer) lod_views::splitsByFade(key);
         const auto groups = renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
         if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
             renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));

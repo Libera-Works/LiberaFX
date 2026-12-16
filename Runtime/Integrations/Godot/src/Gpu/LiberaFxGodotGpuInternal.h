@@ -170,6 +170,17 @@ struct KernelResources {
 // Scope-local ownership only. This is NOT a generation slot or GPU fence.
 // The renderer installs cleanup before allocation and drains it before its
 // device/queue/shared FlowMap resources are destroyed.
+// #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, a GPU sprite or model draw of one more group
+// of cameras: its node (shown to that group's camera layers), MultiMesh and instance resources. The Render Graph and
+// instance passes run once more per group with the group's value (LiberaFxGodotGpuLodFade.cpp).
+struct GpuFadeVariant {
+    std::uint64_t visualId = 0;
+    godot::Ref<godot::ShaderMaterial> material;
+    godot::Ref<godot::MultiMesh> multiMesh;
+    godot::RID modelParameters, modelUniforms, spriteCustom, spriteChannels, spriteChannelUniforms;
+    godot::Ref<godot::Texture2DRD> spriteChannelTexture;
+};
+
 struct EmitterResources {
     EmitterResources() : epoch(std::make_shared<gpu::GenerationEpoch>()),
         scopeEpoch(std::make_shared<gpu::GenerationEpoch>())
@@ -254,6 +265,8 @@ struct EmitterResources {
         swap(material, other.material);
         swap(multiMesh, other.multiMesh);
         swap(visualId, other.visualId);
+        swap(fadeVariants, other.fadeVariants);
+        swap(retiredFadeVariants, other.retiredFadeVariants);
         swap(executionTrace, other.executionTrace);
         swap(executionPasses, other.executionPasses);
         swap(epoch, other.epoch);
@@ -335,6 +348,8 @@ struct EmitterResources {
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
+    std::vector<GpuFadeVariant> fadeVariants;        // #249 groups 1.. of cameras (group 0 is the draw above)
+    std::vector<GpuFadeVariant> retiredFadeVariants; // their device resources are freed by the next present
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
     // A GPU Metaball Renderer's surface (EmitterConfig::metaball); released by releaseMetaball.
     GpuMetaballResources metaballSurface;
@@ -412,6 +427,8 @@ struct EmitterFrame {
     std::array<float, 4> renderProjection{0.0f, 1.5707964f, 1.0f, 0.1f};
     // #249: the draw's LOD Fade (fade, progress, direction, 0) from lod_views (gpu-render-graph LodFade).
     std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
+    // §8.2.8: each group of cameras' LOD Fade (one entry while they agree; entry 0 is lodFade).
+    std::vector<std::array<float, 4>> lodFadeGroups;
     float renderTime = 0;
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.

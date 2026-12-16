@@ -1,6 +1,8 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Views.Gpu;
 
 namespace LiberaFx.Tests;
 
@@ -31,48 +33,49 @@ public static partial class DrawOrderTests
     /// </summary>
     public const string QualityLodFadeFixture = "quality-lod-fade.lfxp";
 
-    private static void WriteQualityLodFadeFixture(string directory)
+    /// <summary>
+    /// #249 quality-lod-fade-gpu.lfxp: the same LOD Fade colour and window on the default GPU Particle's sprites (a
+    /// GPU Render Graph): red while no window runs, yellow while it fades out.
+    /// </summary>
+    public const string QualityLodFadeGpuFixture = "quality-lod-fade-gpu.lfxp";
+
+    private static GraphNodeSnapshot MakeFadeNode(string typeName, params NodeParameterSnapshot[] parameters)
     {
-        GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    private static NodeParameterSnapshot FadeValue<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
+
+    // A renderer whose colour is (1, −LOD Fade direction, 0, 1) and size 1 m, drawn only closer than 20 m.
+    private static GraphNodeSnapshot FadeColorRenderer(GraphNodeSnapshot renderer)
+    {
+        var graph = renderer.ChildGraph!;
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var fade = MakeFadeNode(RenderGraphSchema.LodFadeKind);
+        var negate = MakeFadeNode("Subtract");
+        var compose = MakeFadeNode("ComposeVector4", FadeValue("r", "float", 1.0), FadeValue("a", "float", 1.0));
+        var color = MakeFadeNode("Vector4ToColor");
+        var size = MakeFadeNode("FloatX2", FadeValue("value", "vector2", new[] { 1.0, 1.0 }));
+        return renderer with
         {
-            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
-            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
-                Parameters: parameters.Length == 0 ? null : parameters);
-        }
-        NodeParameterSnapshot Value<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
-        var owner = Make("OwnerMatrix");
-        var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = "Fading" };
-        GraphNodeSnapshot Renderer(GraphNodeSnapshot renderer)
-        {
-            var graph = renderer.ChildGraph!;
-            var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-            var fade = Make(RenderGraphSchema.LodFadeKind);
-            var negate = Make("Subtract");
-            var compose = Make("ComposeVector4", Value("r", "float", 1.0), Value("a", "float", 1.0));
-            var color = Make("Vector4ToColor");
-            var size = Make("FloatX2", Value("value", "vector2", new[] { 1.0, 1.0 }));
-            return renderer with
+            ChildGraph = graph with
             {
-                ChildGraph = graph with
-                {
-                    Nodes = [.. graph.Nodes, fade, negate, compose, color, size],
-                    Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
-                        (edge.TargetPortId != "color" && edge.TargetPortId != "size")),
-                        new(fade.Id, negate.Id, "b", "direction"), new(negate.Id, compose.Id, "g"),
-                        new(compose.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"), new(size.Id, output.Id, "size")]
-                },
-                Parameters = Set(renderer.Parameters, DrawLevels.RendererParameterId, "string", "[[0],[0],[0],[0],[0]]")
-            };
-        }
-        draw = draw with
-        {
-            ChildGraph = draw.ChildGraph! with
-            {
-                Nodes = draw.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? Renderer(node) : node).ToArray()
-            }
+                Nodes = [.. graph.Nodes, fade, negate, compose, color, size],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
+                    (edge.TargetPortId != "color" && edge.TargetPortId != "size")),
+                    new(fade.Id, negate.Id, "b", "direction"), new(negate.Id, compose.Id, "g"),
+                    new(compose.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"), new(size.Id, output.Id, "size")]
+            },
+            Parameters = Set(renderer.Parameters, DrawLevels.RendererParameterId, "string", "[[0],[0],[0],[0],[0]]")
         };
+    }
+
+    private static void WriteFadeFixture(string directory, string file, GraphSnapshot graph)
+    {
         var near = new LodTierBands(null, [20]);
-        var graph = new GraphSnapshot([owner, draw], [new(owner.Id, draw.Id, "drawMatrix", "value")])
+        graph = graph with
         {
             AutoDestroyWhenIdle = false,
             LodLevels = new ScopeLodLevels(DrawLevels.DefaultHysteresis, [near, near, near, near, near], DrawLevels.MaximumTransition)
@@ -80,8 +83,36 @@ public static partial class DrawOrderTests
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         Require(render.RootElement.GetProperty(DrawLevelsLowering.Property).GetProperty("transition").GetDouble() ==
-            DrawLevels.MaximumTransition, $"{QualityLodFadeFixture} has a 10 s LOD transition.");
-        File.WriteAllBytes(Path.Combine(directory, QualityLodFadeFixture), SpawnableGroupPackageBinary.Serialize(package));
+            DrawLevels.MaximumTransition, $"{file} has a 10 s LOD transition.");
+        File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+    }
+
+    private static void WriteQualityLodFadeFixture(string directory)
+    {
+        var owner = MakeFadeNode("OwnerMatrix");
+        var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = "Fading" };
+        draw = draw with
+        {
+            ChildGraph = draw.ChildGraph! with
+            {
+                Nodes = draw.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? FadeColorRenderer(node) : node).ToArray()
+            }
+        };
+        WriteFadeFixture(directory, QualityLodFadeFixture,
+            new GraphSnapshot([owner, draw], [new(owner.Id, draw.Id, "drawMatrix", "value")]));
+
+        var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80,
+            definition.PortType, definition.PortCategory));
+        var child = GpuRenderGraph.Synchronize(gpu.ChildGraph, GpuParticleEditorService.ReadState(gpu), gpu.Id);
+        gpu = gpu with
+        {
+            ChildGraph = child with
+            {
+                Nodes = child.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind) ? FadeColorRenderer(node) : node).ToArray()
+            }
+        };
+        WriteFadeFixture(directory, QualityLodFadeGpuFixture, new GraphSnapshot([gpu], []));
     }
 
     private static void WriteQualityStopGpuFixture(string directory)

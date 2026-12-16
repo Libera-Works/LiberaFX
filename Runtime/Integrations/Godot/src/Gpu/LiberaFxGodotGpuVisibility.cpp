@@ -26,13 +26,9 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root)
         // #236 (quality-lod.md §8.1.5): no camera's band draws the emitter this frame (the same key and anchor as the
         // layer mask placeSortedDraws just set, which hides it). Decals and slot draws follow LOD themselves.
         // #249: a Render Graph that reads LOD Fade takes part in the transition window and gets the draw's value.
-        if (node && emitter.readsLodFade)
-        {
-            lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
-            double fade[4];
-            lod_views::lodFade(static_cast<std::uint64_t>(node->get_instance_id()), fade);
-            for (auto lane = 0; lane < 4; ++lane) emitter.lodFade[static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
-        }
+        // §8.2.8: per group of cameras that see different values (LiberaFxGodotGpuLodFade.cpp).
+        if (node && emitter.readsLodFade) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
+        updateFadeVariants(emitter, node);
         const auto lodOff = node && !emitter.decal && !emitter.target.renderTexture &&
             !draw_order::drawnAnywhere(emitter.sort, static_cast<std::uint64_t>(node->get_instance_id()), emitter.lodUnitsPerMetre,
                 emitter.sortAnchor, emitter.lodTier);

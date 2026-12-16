@@ -45,6 +45,9 @@ struct FadeValue final {
 };
 int currentVariant = 0;
 std::unordered_set<std::uint64_t> fading;
+// §8.2.8: the draws that keep render data per group of cameras (splitsByFade); any other fading draw shows to every
+// camera that draws it with the LOD Fade of the camera that shows it most.
+std::unordered_set<std::uint64_t> splitting;
 std::unordered_map<std::uint64_t, FadeValue> fades;
 
 // The range from the project settings; a range outside layers 1..20 falls back to the defaults (logged once).
@@ -121,6 +124,7 @@ void collect()
         if (frame > it->second.frame && frame - it->second.frame > levels::kLbForgetViewFrames)
         {
             fading.erase(it->first);
+            splitting.erase(it->first);
             it = fades.erase(it);
         }
         else ++it;
@@ -186,7 +190,7 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     }
     // §8.2.8: while cameras see different LOD Fades this draw shows only to group 0's; the others get render data of
     // their own (variantMask).
-    return fade.variants.count() > 1 ? fade.masks[0] : mask;
+    return fade.variants.count() > 1 && splitting.count(instanceKey) != 0 ? fade.masks[0] : mask;
 }
 
 auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
@@ -212,14 +216,32 @@ void lodFade(std::uint64_t instanceKey, double out[4])
     const auto guard = std::lock_guard(lock);
     out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 0;
     const auto found = fades.find(instanceKey);
-    if (found != fades.end()) found->second.variants.value(static_cast<std::uint32_t>(std::max(0, currentVariant)), out);
+    if (found == fades.end()) return;
+    const auto& variants = found->second.variants;
+    if (splitting.count(instanceKey) != 0)
+    {
+        variants.value(static_cast<std::uint32_t>(std::max(0, currentVariant)), out);
+        return;
+    }
+    for (auto variant = 0u; variant < variants.count(); ++variant)
+    {
+        double value[4];
+        variants.value(variant, value);
+        if (variant == 0 || value[0] > out[0]) std::copy(value, value + 4, out);
+    }
+}
+
+void splitsByFade(std::uint64_t instanceKey)
+{
+    const auto guard = std::lock_guard(lock);
+    splitting.insert(instanceKey);
 }
 
 auto fadeVariants(std::uint64_t instanceKey) -> int
 {
     const auto guard = std::lock_guard(lock);
     const auto found = fades.find(instanceKey);
-    return found == fades.end() || fading.count(instanceKey) == 0 ? 1
+    return found == fades.end() || fading.count(instanceKey) == 0 || splitting.count(instanceKey) == 0 ? 1
         : std::max(1, static_cast<int>(found->second.variants.count()));
 }
 
@@ -238,6 +260,7 @@ void forget(std::uint64_t instanceKey)
 {
     const auto guard = std::lock_guard(lock);
     fading.erase(instanceKey);
+    splitting.erase(instanceKey);
     fades.erase(instanceKey);
     tracker.forgetInstance(instanceKey);
 }

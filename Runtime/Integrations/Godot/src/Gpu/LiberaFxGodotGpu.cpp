@@ -658,6 +658,9 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not write the GPU sprite instances", Result::NotReady);
             }
+            // #249 (§8.2.8) the other groups of cameras' LOD Fade, while cameras disagree.
+            if (!impl_->recordFadeVariants(device, emitter))
+                return fail(error, "Could not write a LOD Fade group of GPU instances", Result::NotReady);
             if (!publishParticleTexture(device, impl_->publishPipeline, emitter))
             {
                 return fail(error, "Could not publish GPU particle presentation", Result::NotReady);

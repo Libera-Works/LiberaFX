@@ -129,7 +129,9 @@ func run() -> void:
 		if not artifact_dir.is_empty():
 			image.save_png(artifact_dir.path_join("lod-view.override%s.png" % ("30" if distance > 0.0 else "-auto")))
 	player.stop()
-	await fade_per_view(near_view, far_view, near_camera, far_camera)
+	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
+	if RenderingServer.get_rendering_device() != null:
+		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 	if RenderingServer.get_rendering_device() != null:
 		await gpu_stop(near_view)
 	set_tier(-1)
@@ -163,10 +165,10 @@ func camera_in(viewport: SubViewport, distance: float) -> Camera3D:
 
 
 # #249 per-view LOD Fade: each camera sees the sprite with its own LOD Fade.
-func fade_per_view(near_view: SubViewport, far_view: SubViewport, near_camera: Camera3D, far_camera: Camera3D) -> void:
-	var package := FileAccess.get_file_as_bytes("res://quality-lod-fade.lfxp")
+func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String) -> void:
+	var package := FileAccess.get_file_as_bytes("res://" + file)
 	if package.is_empty():
-		fail("compiler fixture res://quality-lod-fade.lfxp is missing")
+		fail("compiler fixture res://%s is missing" % file)
 		return
 	var holder := Node3D.new()
 	near_view.add_child(holder)
@@ -175,7 +177,7 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, near_camera: C
 	set_tier(2)
 	place(far_camera, 6.0)
 	if player.play_package(package) != 0 or not player.is_playing():
-		fail("quality-lod-fade.lfxp does not play")
+		fail("%s does not play" % file)
 		return
 	player.set_process(false)
 	for step in ["near", "fading"]:
@@ -189,16 +191,16 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, near_camera: C
 		var far_image := far_view.get_texture().get_image()
 		var near := count(near_image)
 		var far := count(far_image)
-		print("OBS: LOD Fade %s: near %s, other %s" % [step, str(near), str(far)])
+		print("OBS: LOD Fade %s %s: near %s, other %s" % [file, step, str(near), str(far)])
 		if near.red <= MIN_PIXELS or near.yellow != 0:
-			fail("LOD Fade %s: the 5 m camera shows the sprite fully (red): %s" % [step, str(near)])
+			fail("%s %s: the 5 m camera shows the sprite fully (red): %s" % [file, step, str(near)])
 		if step == "near" and (far.red <= MIN_PIXELS or far.yellow != 0):
-			fail("LOD Fade, both near: the other camera shows it fully too (red): %s" % str(far))
+			fail("%s, both near: the other camera shows it fully too (red): %s" % [file, str(far)])
 		if step == "fading" and (far.yellow <= MIN_PIXELS or far.red != 0):
-			fail("LOD Fade: the 30 m camera inside the window fades it out (yellow): %s" % str(far))
+			fail("%s: the 30 m camera inside the window fades it out (yellow): %s" % [file, str(far)])
 		if not artifact_dir.is_empty():
-			near_image.save_png(artifact_dir.path_join("lod-fade.%s.near.png" % step))
-			far_image.save_png(artifact_dir.path_join("lod-fade.%s.other.png" % step))
+			near_image.save_png(artifact_dir.path_join("lod-fade.%s.%s.near.png" % [file.get_basename(), step]))
+			far_image.save_png(artifact_dir.path_join("lod-fade.%s.%s.other.png" % [file.get_basename(), step]))
 	player.stop()
 	holder.queue_free()
 	place(far_camera, 30.0)

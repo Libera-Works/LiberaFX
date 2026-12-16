@@ -55,6 +55,8 @@ auto tierOf(bool known, int tier) -> int;
 void markFades(std::uint64_t instanceKey);
 void lodFade(std::uint64_t instanceKey, double out[4]);
 auto fadeVariants(std::uint64_t instanceKey) -> int;
+// The draw keeps render data per group (else it shows to every camera with the strongest camera's value).
+void splitsByFade(std::uint64_t instanceKey);
 auto variantMask(std::uint64_t instanceKey, int variant) -> std::uint32_t;
 void forget(std::uint64_t instanceKey);
 // Builds one group's render data: lodFade gives that group's value while it lives (render thread of the scene: one).

@@ -67,6 +67,13 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     visibility::Tracker visibility;
     bool skipUnseen = true;
     void decideVisibility(godot::Node3D* root);
+    // #249 (§8.2.8, LiberaFxGodotGpuLodFade.cpp): main thread: each group of cameras' LOD Fade and node of a GPU
+    // sprite/model emitter; render thread: the Render Graph and instance passes of groups 1..; release: their nodes
+    // (main) then device resources (render).
+    void updateFadeVariants(Emitter& emitter, godot::GeometryInstance3D* node);
+    auto recordFadeVariants(godot::RenderingDevice& device, Emitter& emitter) -> bool;
+    void releaseFadeVariants(EmitterResources& resources);
+    void freeFadeVariants(godot::RenderingDevice& device, EmitterResources& resources);
 
     struct RecordedConsumerLease final {
         std::shared_ptr<const Emitter> owner;
