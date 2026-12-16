@@ -577,6 +577,47 @@ its sparks longer, so the mixed runs have more live sparks (131,328 against 79,8
 Not done here: one 32-lane block across several instances (instances with 48 sparks leave half-empty blocks), and
 groups across effects (the effect world already runs separate effects on separate threads).
 
+### The instance loop's own cost (#276, steps 1 and 2)
+
+What stays on one thread at 64 hits, measured with the phase timers (`LIBERAFX_PHASE_TIMERS`, which also run the
+groups one world after another) for one launcher, ms per frame. New phases: `instance_setup`, `instance_cpu_step`,
+`instance_idle`, `instance_evaluate`, `instance_pump`, `cpu_group`, `frame_evaluate` / `_dispatch` / `_pump` /
+`_end`, `instance_captures` and `spawn_captures`.
+
+| Phase | before | after |
+| --- | --- | --- |
+| quality, time context, live captures, CPU prepare | 2.418 | 1.184 |
+| of which the owner reads and live captures | 0.833 | 0.290 |
+| CPU signal delivery | (in the line above) | 0.164 |
+| Effect Graph evaluation (`instance_evaluate`) | 1.692 | 1.169 |
+| pump after each instance | 0.449 | 0.142 |
+| spawn-time captured and live inputs (`spawn_captures`) | not measured | 0.106 |
+
+- **One pool call per instance** (`GeneratorPool::prepareInstance`, `LbGeneratorPoolFrame.cpp`): quality, time
+  context, live captures (skipped when unchanged, as before) and the CPU world's prepare under one lock and one slot
+  lookup instead of four. The steps, their order and every result are those of `setHostQuality`, `setTimeContext`,
+  `setLive` and `withInstance`. The owner is read just before the call (`readCaptures`). A read error is returned
+  where `setLive` would have run.
+- **A pump only when something waits** (`pumpNeeded`): a pump with no retried pump, no root end request and no pool
+  holding queued spawns, events, signal events or an end request finds nothing in its first round. Most instances
+  queue nothing, so their pumps are skipped (`GeneratorPool::hasPendingWork`, one lock per template).
+- The loop moved to `LbSpawnableHostInstanceLoop.cpp` (with `LbSpawnableHostCpuStep.h`) to keep
+  `LbSpawnableHostExecution.cpp` under 1000 lines.
+- **Bit for bit:** `liberafx_instance_group_tests` prints a digest of every frame (events, sparks and timings of
+  every live hit; 120 frames, hits ending mid-frame, one force-terminated every 23 frames; plain, 30 Hz fixed step,
+  time scale changing every frame). The digests of this change and of the build before it are the same, and inside
+  each build groups off, one thread, 2 and 8 lanes match.
+- The before column is the phase-timer build before this change, on an earlier base (before #270 stage C), so only
+  the host rows compare. Release builds of the same base, the measure lock, ms per frame, two runs each: one launcher
+  at 64 hits, groups on with 8 lanes, 5.740 / 5.739 before and 5.338 / 5.044 after; the emit test's launcher (one
+  thread) 11.570 / 10.982 before and 11.398 / 10.382 after.
+- `spawn_captures` is about 1.7 us per spawn: ElementHits sends a matrix and the hit position (9 inputs, more than the
+  4 inputs of 4 lanes a spawn signal carries), so its inputs are read from the owner when the instance starts.
+- The world advance itself grows faster than the sparks: 101 ns per spark at 64 hits (8.1 ms for 79,872 sparks in
+  about 2,240 worlds, one thread), against 37.5 for one big fountain.
+
+Step 3, one VM run for the same template's instances, builds on #270's column kernels.
+
 ## Part 2, first step: more particle reads on the batch path
 
 `pureParticleOperation` (`LbCpuParticleBatch.cpp`) now also takes Spawn Index (0x29), World Field reads (0x70, 0x72,
