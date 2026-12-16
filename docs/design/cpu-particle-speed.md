@@ -1,7 +1,8 @@
 # CPU particle VM speed (#151)
 
-Status: stage 0 (baseline) measured 2026-12-15. Next: why a stage runs on the interpreter, interpreter blocks of 32
-particles, one system on several threads, a wider batch path. Every stage reports against the baseline below.
+Status: stage 0 (baseline) measured 2026-12-15; part 1 (why a stage runs on the interpreter) done 2026-12-16. Next: one
+system on several threads (part 3, design below), a wider batch path, interpreter blocks of 32 particles. Every stage
+reports against the baseline below.
 
 ## Stage 0: baseline against Niagara's Fountain template
 
@@ -409,3 +410,69 @@ cmake --build <dir> --config Release --target liberafx_particle_phase_benchmarks
 
 In Unreal, add `PublicDefinitions.Add("LIBERAFX_PHASE_TIMERS=1")` to `LiberaRuntimeCore.Build.cs` locally and read
 `liberafx::phase_timers::totals()` / `stepTotals()` after `RunLiberaHost`; never commit that definition.
+
+## Part 1: why a stage runs on the interpreter
+
+Each stage (Spawn, Update) of a CPU Particle system records what its last step ran on (`CpuStagePath` in
+`liberafx/LbStatistics.h`): `None` for the batch path, otherwise a `CpuBatchFallback` reason and, when one node causes
+it, that node's id; plus the particle evaluations on each path since the scope started.
+
+- Plan-time reasons come from `System::decodeBatch` (which now returns the reason and node instead of `false`):
+  `GameIo`, `EnumSelect`, `Logical`, `BranchGuard`, `StatefulNode`, `CustomNodeState`, `ParticleRead` (a particle
+  operation that is not pure: nearby particles, Fields, scene depth, Spawn Index), `Operation`, `SignalFlow`,
+  `BoundCustomInput`, `Columns`, `OutOfMemory`, `SpawnNeedsUpdate`; `Disabled` when the host turned batching off.
+- Step-time reasons: `Events` (events or signals delivered into the system this step), `ValueError` (a block failed;
+  the system stays on the interpreter), `TimeContext`.
+- Reported through `SystemStatistics::stages`, the C ABI (`LiberaSystemStatistics` grew from 72 to 144 bytes, fields
+  at the end; `LIBERA_CPU_BATCH_FALLBACK_*`, `libera_cpu_batch_fallback_name`), the editor's Statistics card (a line
+  per stage that left the batch path, with the node name) and `libera_statistics` (MCP: `spawn` / `update` with
+  `path`, `reason`, `reasonText`, `nodeId`, `nodeName`, run counts).
+- Not yet: a compile-time diagnostic (the compiler would have to repeat the runtime's decode; the statistics are the
+  single source for now) and a badge on the system card in the graph (UI phase).
+
+Shipped samples, 2 s each (2026-12-16):
+
+| Sample | Stage | Reason (node) |
+| --- | --- | --- |
+| CpuFountain and most CPU samples | Spawn, Update | batch path |
+| CpuCollideRain, CpuEventRainSplash | Update | Logical |
+| CpuCollideRain, CpuEventFireworks, CpuEventRainSplash, GpuStandardModules | Spawn | ParticleRead (Spawn Index) |
+| CpuCollideSceneDepth | Update | ParticleRead (Scene) |
+| CpuConstraintCloth, CpuConstraintRope | Update | SignalFlow (the solver node) |
+| CpuDriftHome, CpuPointSetField, CpuRibbonGlow, every Field* sample | Update | ParticleRead (Field reads) |
+| every sample whose Update is interpreted | Spawn | SpawnNeedsUpdate |
+
+So the wider batch path (part 2) should start with Field reads, Spawn Index and Logical nodes.
+
+## Part 3 design: one system on several threads
+
+Only the Update stage on the batch path runs in parallel; Spawn (about 1 % of the particles per step, IDs handed out
+in order) and the interpreter stay on the calling thread.
+
+- **Work split.** The slot range `[0, slots)` is cut into chunks of whole blocks (`kLbBatchLanes` slots per block
+  boundary not required: chunks are slot ranges, at least 2048 slots). Each chunk forms its own blocks of 32 live
+  particles, exactly as the serial loop does, and runs values and commands. A chunk writes only its own particles'
+  columns.
+- **Per-worker scratch.** Each lane has its own copy of the plan (`ParticleBatchPlan`, columns ≤ 512 KiB); the uniform
+  columns are copied in once per step after `refreshBatchInputs`. `System::current` (read by the particle callbacks of
+  Call steps) becomes per lane.
+- **Ordered side effects.** Deaths (lifecycle journal, Event Points, `live`) are not written by the chunks; each chunk
+  collects its retired slots and the caller applies them after the join, in slot order. This order is the
+  interpreter's (strict slot order), so the serial batch path uses the same deferral: the journal and Event Points
+  are then identical for any thread count, the interpreter and the batch path. The Update stage has no other
+  ordered output on the batch path (no events, signals or spawn requests: those stages are not batched).
+- **Errors.** A chunk stops at its first failing block. After the join the chunks are visited in order: a value
+  failure replays the rest of that chunk on the interpreter (as the serial path does from the failing block) and
+  turns the plan off; a command failure returns its status. The first error in particle order is the one reported.
+- **When.** Only when the system's active slots exceed a threshold (measured: below it the join costs more than it
+  saves) and every Call step is a particle callback or a Core built-in (host custom nodes may not be thread-safe).
+- **Who runs the lanes.** `SpawnableHostOptions::cpuParticleWorkers` (lanes including the caller; 1 = off) and an
+  optional engine `JobScheduler` (`cpuParticleScheduler`, e.g. Unreal's task graph through `FLiberaTaskScheduler`).
+  Without a scheduler Core uses one process-wide pool of threads (created on first use, never more than 15). Accepted
+  jobs are joined before the step returns; a refused enqueue runs on the caller.
+- **No nesting.** The lanes are set for the calling thread by `SpawnableHost::advance`; a host advanced by
+  `EffectWorld` workers (instance-level parallelism) runs its systems on its worker alone, so the total stays at the
+  EffectWorld's lanes.
+- **Determinism.** Values depend only on the particle and the step's start-of-step snapshots, so any chunking gives the
+  same bits; deaths are emitted in slot order. Tests: the batch fixtures with 1, 2 and 8 lanes against the
+  interpreter, every field and the journal bit for bit.
