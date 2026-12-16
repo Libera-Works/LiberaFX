@@ -146,6 +146,52 @@ All of them follow from the data flow (which values change, and how often), neve
   observable (events, emits) keep dispatch order per particle.
 - The F-Curve gets a column kernel: per-lane key search, and the same segment cache whichever input drives it.
 
+#### Stage C results (2026-12-17)
+
+What landed:
+
+- `vm::columnKernel(op)` (`LbVmReference.cpp`): one kernel per table op, instantiated from the op table at compile
+  time. Each kernel runs the same `evaluate()` code as `evaluateReference`, with the op, its word counts and its
+  Float outputs known at compile time, so the per-particle op switch and type lookups fold away. Every op the batch
+  path did not already have a hand-written column loop for now uses its kernel; the per-particle `reference()` gather
+  is gone from the batch path.
+- Commands: when every command of a stage is a built-in attribute write (position, velocity, colour, size,
+  lifetime, Move, age), a block runs each command over all its particles. Input checks run first; Move, whose failure
+  depends on state, runs on a snapshot. A block that would fail is replayed particle by particle from the same state,
+  so the error, its particle and the stored values are those of particle order. Any other command (custom, Signal)
+  keeps the per-particle path.
+- Curves: when a curve's keys are in time order, a lane finds its segment by counting the keys before its sample
+  time. This is the same segment the binary search finds (sorted keys leave exactly one pair with
+  `left.time < t <= right.time`), and the segment math is shared (`curveSegment`). Unordered keys keep the search.
+
+Bit identity: native ctest 141/141, including the batch tests at 1, 2 and 8 lanes against the interpreter (state,
+error code and error order).
+
+Timings, interleaved against stage 1 in one locked session (4 rounds each, median ms per frame). The machine was
+busier than the morning baseline (stage 1's fountain read 0.89 ms here against 0.59 ms then), so the ratios are the
+result, not the absolute values:
+
+| Fixture | Lanes | Stage 1 | Stage C | Change |
+| --- | --- | --- | --- | --- |
+| Fountain template (15,834) | 1 | 0.889 | 0.674 | −24 % |
+| Fountain template | 8 | 0.300 | 0.251 | −16 % |
+| CpuMatrix-10000 | 1 | 3.921 | 3.970 | noise (see timers) |
+| CpuMatrix-10000 | 8 | 0.703 | 0.638 | −9 % |
+
+Phase timers, same session (1 lane):
+
+| Part | Fountain stage 1 → C | CpuMatrix stage 1 → C |
+| --- | --- | --- |
+| Commands (ms) | 0.216 → 0.080 | 0.272 → 0.083 |
+| Values (ms) | 0.627 → 0.625 | 4.604 → 3.994 |
+| Curve (kcycles per frame) | 573 → 448 | — |
+| DecomposeM34 / InverseM34 / ComposeTransform (kcycles) | — | 7666 / 3727 / 3260 → 6993 / 3372 / 2875 |
+| TransformPointM34 / MatrixMultiplyM34 (kcycles) | — | 1939 / 1893 → 1477 / 1386 |
+
+What is left after C: the matrix ops' own arithmetic (decompose, inverse, compose) and the per-call setup of
+built-in calls (about 240 cycles per 32-particle block, 7–8 cycles per particle). The setup is divided by the chunk
+size in D.
+
 ### D. Column width (SIMD across particles)
 
 - The block width grows from 32 to a chunk of 256–1024 particles, chosen per stage at load so that the stage's live
@@ -161,6 +207,10 @@ All of them follow from the data flow (which values change, and how often), neve
 `LifetimeColor`. That is a superinstruction that only that wiring gets. Proposal: remove it once C/D make the generic
 path at least as fast, measured on `CpuMatrix-10000` and the fountain (it accounts for 7.5 cycles per particle
 there). The decision is the coordinator's.
+
+After C (2026-12-17, `CpuFountain-10000`, 1 lane, interleaved): fused 0.173 ms per frame, the same graph with the
+fusion off 0.188 ms (+9 %). The generic chain (Age, Lifetime, Divide, Clamp, Subtract, Compose) still pays the
+per-call setup of two built-in calls per block, so the fusion stays until D divides that setup by the chunk.
 
 ## Stages
 
