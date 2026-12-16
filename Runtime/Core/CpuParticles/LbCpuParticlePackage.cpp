@@ -819,6 +819,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // Decode before allocating per-slot VM storage: isolated stages only need
     // one shared reference VM for ordered replay, not capacity copies.
     if (enableBatching) buildBatches();
+    else for (auto& stage : stages) stage.planFallback = nonzero(stage.entry) ? CpuBatchFallback::Disabled : CpuBatchFallback::NotRun;
     // Slots (columns and per-slot VMs) are allocated as spawning needs them (reserveSlots).
     slotVms = !sharedSpawn || !sharedUpdate;
     particleData.initialize(0, customCount);

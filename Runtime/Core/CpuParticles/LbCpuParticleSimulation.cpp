@@ -57,6 +57,7 @@ auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) 
 auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     current = slot;
+    ++stages[stageIndex].path.interpretedRuns;
     auto& instance = stageIndex == 0 && sharedSpawn ? *sharedSpawn : stageIndex == 1 && sharedUpdate ? *sharedUpdate :
         slotVm(slot, stageIndex);
     auto& stage = stages[stageIndex];
@@ -276,9 +277,19 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     };
     // Bound inputs (Emitter Matrix rows, named Particle Inputs) are this step's constants for every block.
     if (updateBatch.enabled) refreshBatchInputs();
-    if (updateBatch.enabled && incomingCount == 0 && batchable(sharedUpdate.get()))
+    // #151: what this step's Update runs on, for the statistics.
+    const auto stageFallback = [&](std::uint32_t stageIndex, const ParticleBatchPlan& plan) {
+        if (!plan.enabled)
+            return stages[stageIndex].planFallback == CpuBatchFallback::None ? CpuBatchFallback::ValueError : stages[stageIndex].planFallback;
+        return incomingCount != 0 ? CpuBatchFallback::Events : CpuBatchFallback::None;
+    };
+    auto updateFallback = stageFallback(1, updateBatch);
+    if (updateFallback == CpuBatchFallback::None && !batchable(sharedUpdate.get())) updateFallback = CpuBatchFallback::TimeContext;
+    notePath(1, updateFallback);
+    if (updateFallback == CpuBatchFallback::None)
     {
         const auto result = updateBatches(time, quality);
+        if (!updateBatch.enabled) notePath(1, CpuBatchFallback::ValueError);
         if (result != Result::Ok) return result;
     }
     else for (auto index = 0u; index < slots; ++index)
@@ -366,12 +377,18 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     }
     emissionPhase.stop();
     phase_timers::Scope spawnPhase{phase_timers::Phase::Spawn};
-    if (spawnBatch.enabled && updateBatch.enabled && incomingCount==0 && remaining!=0 && batchable(sharedSpawn.get()))
+    auto spawnFallback = stageFallback(0, spawnBatch);
+    if (spawnFallback == CpuBatchFallback::None && !updateBatch.enabled) spawnFallback = CpuBatchFallback::SpawnNeedsUpdate;
+    if (remaining != 0 && spawnFallback == CpuBatchFallback::None && !batchable(sharedSpawn.get()))
+        spawnFallback = CpuBatchFallback::TimeContext;
+    if (remaining != 0) notePath(0, spawnFallback);
+    if (spawnFallback == CpuBatchFallback::None && remaining != 0)
     {
         const auto savedDelta=stepDelta;
         stepDelta=0;
         const auto result=spawnBatches(remaining,time,quality);
         stepDelta=savedDelta;
+        if (!spawnBatch.enabled) notePath(0, CpuBatchFallback::ValueError);
         if (result!=Result::Ok) return result;
         remaining=0;
     }

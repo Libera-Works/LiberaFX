@@ -25,6 +25,67 @@ enum class StatisticsCounter : std::uint32_t {
 static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
     "StatisticsCounter must follow the counters of Assets/Limits/Limits.json");
 
+// #151: why a CPU Particle stage (Spawn or Update) ran on the interpreter instead of the batch path (blocks of 32
+// particles over columns, docs/design/cpu-particle-speed.md). None: the last step ran on the batch path. The values
+// are the C ABI's LIBERA_CPU_BATCH_FALLBACK_* (liberafx/LbInteropStatistics.h); names: cpuBatchFallbackName.
+enum class CpuBatchFallback : std::uint8_t {
+    None = 0,             // batch path
+    NotRun = 1,           // the stage has not run yet (or has no Signal entry)
+    Disabled = 2,         // the host turned batching off (comparisons, LiberaSpawnableHostConfig.cpuParticleBatching = 0)
+    GameIo = 3,           // the stage publishes to the game (Game I/O outputs, Signal ports)
+    EnumSelect = 4,       // Enum Select
+    Logical = 5,          // Logical nodes (And, Or, compare-and-branch)
+    BranchGuard = 6,      // a branch guard (the node runs only on one branch)
+    StatefulNode = 7,     // Phase Time, Current Phase, Branch Time or another node with per-particle state
+    CustomNodeState = 8,  // a custom node with state, set-up or clean-up
+    ParticleRead = 9,     // a particle operation that reads other particles, Fields or the scene (nearby, Field, collide)
+    Operation = 10,       // a VM operation without a block kernel
+    SignalFlow = 11,      // the Signal flow branches, merges or reaches a node twice
+    BoundCustomInput = 12,// a Particle Input bound to a custom node's input
+    Columns = 13,         // the plan needs more than 4096 columns
+    OutOfMemory = 14,
+    SpawnNeedsUpdate = 15,// Spawn runs in blocks only when Update does
+    Events = 16,          // this step delivered particle events or signals into the system
+    ValueError = 17,      // a block failed (non-finite value, lane error): the system stays on the interpreter
+    TimeContext = 18,     // the step's time or quality was refused by the stage VM
+    Count = 19
+};
+
+inline const char* cpuBatchFallbackName(CpuBatchFallback value) noexcept
+{
+    switch (value) {
+    case CpuBatchFallback::None: return "batch";
+    case CpuBatchFallback::NotRun: return "notRun";
+    case CpuBatchFallback::Disabled: return "disabled";
+    case CpuBatchFallback::GameIo: return "gameIo";
+    case CpuBatchFallback::EnumSelect: return "enumSelect";
+    case CpuBatchFallback::Logical: return "logical";
+    case CpuBatchFallback::BranchGuard: return "branchGuard";
+    case CpuBatchFallback::StatefulNode: return "statefulNode";
+    case CpuBatchFallback::CustomNodeState: return "customNodeState";
+    case CpuBatchFallback::ParticleRead: return "particleRead";
+    case CpuBatchFallback::Operation: return "operation";
+    case CpuBatchFallback::SignalFlow: return "signalFlow";
+    case CpuBatchFallback::BoundCustomInput: return "boundCustomInput";
+    case CpuBatchFallback::Columns: return "columns";
+    case CpuBatchFallback::OutOfMemory: return "outOfMemory";
+    case CpuBatchFallback::SpawnNeedsUpdate: return "spawnNeedsUpdate";
+    case CpuBatchFallback::Events: return "events";
+    case CpuBatchFallback::ValueError: return "valueError";
+    case CpuBatchFallback::TimeContext: return "timeContext";
+    case CpuBatchFallback::Count: break;
+    }
+    return "unknown";
+}
+
+// One stage's path: the reason of its last step and the program node that caused it (zero when no single node does).
+struct CpuStagePath final {
+    CpuBatchFallback fallback = CpuBatchFallback::NotRun;
+    std::array<std::uint8_t, 16> node{};
+    std::uint64_t batchedRuns = 0;     // particle evaluations on the batch path since the scope started
+    std::uint64_t interpretedRuns = 0; // particle evaluations on the interpreter
+};
+
 // One CPU Particle system, summed over every live scope (effect root and Spawnable instances) that runs it.
 struct SystemStatistics final {
     std::array<std::uint8_t, 16> id{};
@@ -33,6 +94,9 @@ struct SystemStatistics final {
     std::uint64_t capacity = 0;        // allocated particle slots
     std::uint64_t bytes = 0;           // particle storage bytes
     std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0; // since the host started, ended scopes too
+    // #151: Spawn (0) and Update (1). The reason comes from the first live scope that ran the stage; the run counts
+    // are summed over live scopes.
+    std::array<CpuStagePath, 2> stages{};
 };
 
 // What only the engine knows, replaced by each report (gauges of the last frame).

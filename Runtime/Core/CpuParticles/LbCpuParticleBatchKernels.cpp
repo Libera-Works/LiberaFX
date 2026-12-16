@@ -475,6 +475,7 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
             --live;
         }
     }
+    stages[&plan == &updateBatch ? 1 : 0].path.batchedRuns += size;
     return Result::Ok;
 }
 } // namespace liberafx::cpu_particle_detail

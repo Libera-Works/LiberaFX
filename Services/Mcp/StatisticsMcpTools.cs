@@ -33,7 +33,7 @@ public sealed class StatisticsMcpTools
     }, JsonOptions);
 
     [McpServerTool(Name = "libera_statistics", ReadOnly = true, OpenWorld = false)]
-    [Description("Measure the active effect: compile it, play it from zero on the editor's native runtime for `seconds` (default 2, at most 60) at 60 frames a second, and return its costs. Effect: CPU time of advance (average and max ms a frame), CPU particles (last and peak), capacity and bytes (particle storage plus the systems' VMs; storage grows with the live particles in steps of 64 up to the capacity and is kept while playing). Per CPU Particle system: name, live scopes, particles, peak, capacity, bytes, dropped spawns, events and signals. Counters: every drop, truncation and skip with the limit id and class that caused it; nothing is thinned out silently. GPU time, GPU particles, vertices and the engine counters (fluid memory cap, visibility skip) are measured by the engines, not here (they read 0). The Preview panel's Statistics card shows the same numbers.")]
+    [Description("Measure the active effect: compile it, play it from zero on the editor's native runtime for `seconds` (default 2, at most 60) at 60 frames a second, and return its costs. Effect: CPU time of advance (average and max ms a frame), CPU particles (last and peak), capacity and bytes (particle storage plus the systems' VMs; storage grows with the live particles in steps of 64 up to the capacity and is kept while playing). Per CPU Particle system: name, live scopes, particles, peak, capacity, bytes, dropped spawns, events and signals, and per stage (spawn, update) the path its last step ran on: path 'batch' (blocks of 32 particles, fast) or 'interpreter' with reason (gameIo, enumSelect, logical, branchGuard, statefulNode, customNodeState, particleRead, operation, signalFlow, boundCustomInput, columns, outOfMemory, spawnNeedsUpdate, events, valueError, timeContext, disabled), a readable reasonText, the node that caused it (nodeId, nodeName) and the particle evaluations on each path (batchedRuns, interpretedRuns); the interpreter is far slower, so move or replace that node to speed the effect up. Counters: every drop, truncation and skip with the limit id and class that caused it; nothing is thinned out silently. GPU time, GPU particles, vertices and the engine counters (fluid memory cap, visibility skip) are measured by the engines, not here (they read 0). The Preview panel's Statistics card shows the same numbers.")]
     public static async Task<string> Measure(ActiveGraphProvider graphs,
         [Description("How long to play the effect, in seconds (0 < seconds <= 60).")] double seconds = 2)
     {
@@ -70,7 +70,8 @@ public sealed class StatisticsMcpTools
         {
             systemId = system.SystemId, name = system.Name, scopes = system.Scopes, particles = system.Particles,
             peakParticles = system.PeakParticles, capacity = system.Capacity, bytes = system.Bytes,
-            droppedSpawns = system.DroppedSpawns, droppedEvents = system.DroppedEvents, droppedSignals = system.DroppedSignals
+            droppedSpawns = system.DroppedSpawns, droppedEvents = system.DroppedEvents, droppedSignals = system.DroppedSignals,
+            spawn = DescribePath(system.Spawn), update = DescribePath(system.Update)
         }),
         counters = report.Counters.Select(counter => new
         {
@@ -78,5 +79,14 @@ public sealed class StatisticsMcpTools
             limit = counter.LimitId, limitClass = counter.LimitClass
         }),
         notMeasuredHere = new[] { "gpuTime", "gpuParticles", "vertices", "fluidDrops", "visibilitySkips" }
+    };
+
+    // #151: the stage's path (batch or interpreter) and why.
+    private static object? DescribePath(StatisticsStagePath? path) => path is null ? null : new
+    {
+        path = path.Fallback switch { CpuBatchFallback.None => "batch", CpuBatchFallback.NotRun => "notRun", _ => "interpreter" },
+        reason = path.Batched ? null : CpuBatchFallbackText.Id(path.Fallback),
+        reasonText = path.Batched ? null : CpuBatchFallbackText.Describe(path.Fallback),
+        nodeId = path.Node, nodeName = path.NodeName, batchedRuns = path.BatchedRuns, interpretedRuns = path.InterpretedRuns
     };
 }

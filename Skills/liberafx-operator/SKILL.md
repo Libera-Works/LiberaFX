@@ -1273,7 +1273,10 @@ constraint). `libera_statistics` (seconds, default 2) plays the open effect on
 the editor's native runtime and returns CPU time per frame, CPU particles,
 capacity and bytes per system (bytes grow with the live particles in steps of
 64 up to the capacity and are kept while playing), and every counter (drops,
-truncations, skips) with the limit that caused it. A compile error or warning that ends with
+truncations, skips) with the limit that caused it. Per system it also gives the
+path of each stage (`spawn`, `update`): `batch` (fast) or `interpreter` with a
+`reason`, `reasonText` and the node that caused it; when the user asks why an
+effect is slow, name that node and suggest replacing or moving it. A compile error or warning that ends with
 `[limit <id>: <class>]` names the same limit; explain the class to the user
 (temporary: split the work; not available yet: use another node or engine;
 real constraint: lower the work or raise the capacity or profile limit).

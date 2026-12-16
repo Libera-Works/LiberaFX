@@ -90,6 +90,24 @@ internal static class StatisticsTests
         Require(report.Systems.Sum(system => (long)system.Particles) == (long)report.Last.CpuParticles, "systems sum to the effect");
         Require(!report.HasDrops, "the fountain must not drop: " + string.Join("; ", report.Lines()));
 
+        // #151: every stage says which path it ran on; the fountain's stages run on the batch path.
+        Require(report.Systems.All(system => system.Update is { Fallback: CpuBatchFallback.None, BatchedRuns: > 0 } &&
+                                             system.Spawn is { Fallback: CpuBatchFallback.None }),
+            "the fountain runs on the batch path: " + string.Join("; ", report.Lines()));
+        Require(!report.Lines().Any(line => line.Contains("interpreter")), "a batched effect shows no interpreter line");
+        var fountainJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(report));
+        Require(fountainJson.Contains("\"update\":{\"path\":\"batch\""), "MCP reports the batch path: " + fountainJson);
+        // A sample on the interpreter names its reason in the panel and in MCP (Collide Rain: a Logical node in Update).
+        var events = EffectStatisticsMeasurement.Measure(LoadSample("CpuCollideRain"), library, 1);
+        var interpreted = events.Systems.SelectMany(system => new[] { system.Spawn, system.Update })
+            .Where(path => path is { Batched: false, Fallback: not CpuBatchFallback.NotRun }).ToArray();
+        Require(interpreted.Length > 0 && interpreted.All(path => path!.InterpretedRuns > 0 && CpuBatchFallbackText.Describe(path.Fallback).Length > 0),
+            "an interpreted stage reports its reason: " + string.Join("; ", events.Lines()));
+        Require(events.Lines().Any(line => line.Contains("Update: interpreter (reason: a Logical node")), "the panel names the reason");
+        var eventsJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(events));
+        Require(eventsJson.Contains("\"path\":\"interpreter\"") && eventsJson.Contains("\"reasonText\":\""), "MCP names the reason");
+        Console.WriteLine("Statistics paths: " + string.Join("; ", events.Lines().Where(line => line.Contains(": "))));
+
         // Capacity 8: the spawns that do not fit are dropped and counted, per system and per effect, and cite the limit.
         var small = SetCapacity(root, 8);
         var dropped = EffectStatisticsMeasurement.Measure(small, library, 1);

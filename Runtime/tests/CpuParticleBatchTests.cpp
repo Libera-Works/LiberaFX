@@ -57,6 +57,12 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             [](const auto& callback) { return callback.operation==0x36; });
         require(system->pending.empty()!=publishes && system->events.empty()!=publishes &&
             system->incoming.empty()!=receives, "Event queues were allocated for a system that cannot use them.");
+        // #151: the plan says why a stage needs the interpreter.
+        require((system->stages[1].planFallback == CpuBatchFallback::None) == system->updateBatch.enabled &&
+            (system->stages[0].planFallback == CpuBatchFallback::None) == system->spawnBatch.enabled,
+            "The batch plan's fallback reason does not match its selection.");
+        if (!system->updateBatch.enabled) require(system->stages[1].planFallback != CpuBatchFallback::NotRun,
+            "An Update stage on the interpreter has no fallback reason.");
         if (anySelection) continue; // --any: compare whichever stages the planner selects
         if (system->updateBatch.enabled != expectBatch)
         {
@@ -137,6 +143,24 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             if (!hasA) break;
             require(std::memcmp(&a,&b,sizeof(a))==0, "Batch changed event payload or ordering.");
         }
+    }
+    // #151: the statistics report the path each stage took and the reason; the reference host has batching off.
+    auto effect = EffectStatistics{};
+    auto automaticSystems = std::vector<SystemStatistics>{}, referenceSystems = std::vector<SystemStatistics>{};
+    check(automatic->statistics(effect, &automaticSystems));
+    check(reference->statistics(effect, &referenceSystems));
+    for (const auto& stats : referenceSystems)
+        for (const auto& stage : stats.stages)
+            require(stage.batchedRuns == 0 && (stage.fallback == CpuBatchFallback::Disabled || stage.fallback == CpuBatchFallback::NotRun),
+                "A host with batching off reported batch runs.");
+    for (const auto& stats : automaticSystems) {
+        const auto& update = stats.stages[1];
+        if (!anySelection && automaticBatching && expectBatch && update.fallback != CpuBatchFallback::Events)
+            if (update.fallback != CpuBatchFallback::None)
+                throw std::runtime_error(std::string(path) + ": the batched Update stage reported " +
+                    cpuBatchFallbackName(update.fallback) + " (" + std::to_string(update.batchedRuns) + " batch runs)");
+        if (!anySelection && !expectBatch)
+            require(update.fallback != CpuBatchFallback::None && update.interpretedRuns > 0, "The interpreted Update stage reported the batch path.");
     }
     check(automatic->stop()); check(reference->stop());
     for (const auto& system : systems) {

@@ -33,6 +33,19 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
         found->particles += system.live;
         found->capacity += system.capacity;
         found->bytes += bytes;
+        // #151: the first live scope that ran the stage gives the reason; run counts add up.
+        for (auto stage = 0u; stage < 2; ++stage)
+        {
+            const auto& path = system.stages[stage].path;
+            auto& out = found->stages[stage];
+            if (out.fallback == CpuBatchFallback::NotRun && path.fallback != CpuBatchFallback::NotRun)
+            {
+                out.fallback = path.fallback;
+                out.node = path.node;
+            }
+            out.batchedRuns += path.batchedRuns;
+            out.interpretedRuns += path.interpretedRuns;
+        }
     }
 }
 std::uint64_t CpuParticleWorld::reservedBytes() const noexcept

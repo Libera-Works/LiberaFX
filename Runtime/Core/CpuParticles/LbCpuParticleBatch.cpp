@@ -124,14 +124,23 @@ void System::buildBatches()
     buildBatch(1);
     // Births can be reordered only when both stages have no external effects.
     if (updateBatch.enabled) buildBatch(0);
+    else if (nonzero(stages[0].entry)) stages[0].planFallback = CpuBatchFallback::SpawnNeedsUpdate;
 }
 
-auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> bool
+auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& failNode) -> CpuBatchFallback
 {
+    using F = CpuBatchFallback;
     const auto& stage = stages[stageIndex];
-    if (!nonzero(stage.entry)) return false;
+    failNode = UINT32_MAX;
+    if (!nonzero(stage.entry)) return F::NotRun;
     const auto view = ProgramAccess::view(stage.program);
-    if (view.bindings == nullptr || view.enumSelectCount != 0 || view.logicalInstructionCount != 0) return false;
+    if (view.bindings == nullptr) return F::CustomNodeState;
+    if (view.enumSelectCount != 0) return F::EnumSelect;
+    if (view.logicalInstructionCount != 0) return F::Logical;
+    const auto fail = [&](CpuBatchFallback reason, std::uint32_t node) {
+        failNode = node;
+        return reason;
+    };
     plan.bindings = view.bindings;
     plan.curves = view.bytes + view.curves;
     auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}, {}};
@@ -141,14 +150,15 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
     std::vector<std::uint32_t> boundNodes;
     for (const auto& io : stage.io)
     {
-        if (io.kind != 0) return false;
+        if (io.kind != 0) return F::GameIo;
         if (!nonzero(io.root)) continue;
         auto index = 0u;
         while (index < view.nodeCount && std::memcmp(view.nodeId(index), io.node.data(), 16) != 0) ++index;
         auto parameter = ParameterRecord{};
-        if (index == view.nodeCount || !view.findParameter(index, 0, parameter)) return false;
+        if (index == view.nodeCount || !view.findParameter(index, 0, parameter)) return F::GameIo;
         const auto words = vmTypeWords(parameter.type);
-        if (io.width > words || parameter.offset > view.constantWords || words > view.constantWords - parameter.offset) return false;
+        if (io.width > words || parameter.offset > view.constantWords || words > view.constantWords - parameter.offset)
+            return fail(F::GameIo, index);
         map.uniformWords.emplace_back(parameter.offset, parameter.offset + words);
         boundNodes.push_back(index);
     }
@@ -158,7 +168,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
     for (auto index = 0u; index < view.nodeCount; ++index)
     {
         const auto node = view.node(index);
-        if (node.guard != kLbNoInput) return false;
+        if (node.guard != kLbNoInput) return fail(F::BranchGuard, index);
         if (node.kind == NodeKind::Alias) continue;
         auto count = std::uint8_t{};
         const auto op = operands(view, node, operandWords, count);
@@ -173,81 +183,84 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
             ++step.inputCount;
             return true;
         };
+        // A column map refusal: the column budget when it is nearly used up, else a value the plan cannot place.
+        const auto columns = [&] { return fail(plan.columns + 16 > kLbBatchMaxColumns ? F::Columns : F::Operation, index); };
         switch (node.kind)
         {
         case NodeKind::Operation:
         case NodeKind::EnumValue:
         {
-            if (op == 0 || op >= vm::kLbVmOpCount) return false;
+            if (op == 0 || op >= vm::kLbVmOpCount) return fail(F::Operation, index);
             const auto& info = vm::kLbVmOperations[op];
-            if (!info.batch || count != 1u + info.inputCount) return false;
+            if (!info.batch || count != 1u + info.inputCount) return fail(F::Operation, index);
             for (auto input = 0u; input < info.inputCount; ++input)
-                if (!addInput(operandWords[1 + input], static_cast<std::uint8_t>(info.inputs[input]))) return false;
+                if (!addInput(operandWords[1 + input], static_cast<std::uint8_t>(info.inputs[input]))) return columns();
             step.kind = BatchStepKind::Table;
             step.op = op;
-            if (!map.define(operandWords[0], info.resultWords, step.output)) return false;
+            if (!map.define(operandWords[0], info.resultWords, step.output)) return columns();
             break;
         }
         case NodeKind::Time:
             step.kind = BatchStepKind::Time;
-            if (count < 1 || !map.define(operandWords[0], 1, step.output)) return false;
+            if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::Curve:
-            if (count != 5) return false;
+            if (count != 5) return fail(F::Operation, index);
             step.kind = BatchStepKind::Curve;
-            if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return false;
+            if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return columns();
             step.aux = operandWords[3];
             step.auxCount = operandWords[4];
-            if (!map.define(operandWords[0], 1, step.output)) return false;
+            if (!map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::CustomParameter:
         {
             const auto* descriptor = view.bindings[index].descriptor;
             // A call packs its input defaults when the plan is built; a bound input on it would change per step.
-            if (std::find(boundNodes.begin(), boundNodes.end(), index) != boundNodes.end()) return false;
+            if (std::find(boundNodes.begin(), boundNodes.end(), index) != boundNodes.end()) return fail(F::BoundCustomInput, index);
             if (descriptor == nullptr || descriptor->execution != CustomExecution::Parameter || descriptor->stateBytes != 0 ||
                 descriptor->initialize != nullptr || descriptor->cleanup != nullptr || count < 3 ||
                 count != 3u + descriptor->inputCount)
-                return false;
+                return fail(F::CustomNodeState, index);
             const auto* callback = particleCallback(descriptor, *this);
-            if (descriptor->function == System::invoke && callback == nullptr) return false;
+            if (descriptor->function == System::invoke && callback == nullptr) return fail(F::CustomNodeState, index);
             if (callback != nullptr)
             {
                 const auto operation = callback->operation;
                 if (operation >= 0x10 && operation <= 0x18) step.kind = BatchStepKind::Attribute;
                 else if (operation == 0x49) step.kind = BatchStepKind::LifetimeColor;
                 else if (pureParticleOperation(operation)) step.kind = BatchStepKind::Call;
-                else return false;
+                else return fail(F::ParticleRead, index);
                 step.op = static_cast<std::uint16_t>(operation);
             }
             else step.kind = descriptor->functionBatch != nullptr ? BatchStepKind::CallBatch : BatchStepKind::Call;
             for (auto input = 0u; input < descriptor->inputCount; ++input)
-                if (!addInput(operandWords[3 + input], descriptor->inputTypes[input])) return false;
+                if (!addInput(operandWords[3 + input], descriptor->inputTypes[input])) return columns();
             step.aux = static_cast<std::uint32_t>(plan.callConstants.size());
             callConstants(view, index, *descriptor, operandWords + 3, plan.callConstants);
-            if (!map.define(operandWords[2], outputWords(*descriptor), step.output)) return false;
+            if (!map.define(operandWords[2], outputWords(*descriptor), step.output)) return columns();
             break;
         }
         case NodeKind::CustomSignal:
         {
             const auto* callback = particleCallback(view.bindings[index].descriptor, *this);
-            if (callback == nullptr) return false;
+            if (callback == nullptr) return fail(F::SignalFlow, index);
             if (callback->operation == 5)
             {
-                if (std::memcmp(view.nodeId(index), stage.entry.data(), 16) != 0 || entry != kLbNoInput) return false;
+                if (std::memcmp(view.nodeId(index), stage.entry.data(), 16) != 0 || entry != kLbNoInput) return fail(F::SignalFlow, index);
                 entry = index;
             }
-            else if (!commandOperation(callback->operation) || view.bindings[index].descriptor->branchCount != 1) return false;
+            else if (!commandOperation(callback->operation) || view.bindings[index].descriptor->branchCount != 1)
+                return fail(F::SignalFlow, index);
             signalNodes.push_back(index);
             continue;
         }
         default:
             // Logical nodes, Enum Select, Phase Time, Current Phase and Branch Time keep per-instance state.
-            return false;
+            return fail(F::StatefulNode, index);
         }
         plan.values.push_back(step);
     }
-    if (entry == kLbNoInput) return false;
+    if (entry == kLbNoInput) return F::SignalFlow;
     // The Signal chain, in the dispatcher's FIFO order. Commands read the values as the evaluation left them.
     std::vector<std::uint32_t> visited;
     std::deque<std::uint32_t> queue{entry};
@@ -256,8 +269,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
     {
         const auto index = queue.front();
         queue.pop_front();
-        if (std::find(visited.begin(), visited.end(), index) != visited.end()) return false;
-        if (std::find(signalNodes.begin(), signalNodes.end(), index) == signalNodes.end()) return false;
+        if (std::find(visited.begin(), visited.end(), index) != visited.end()) return fail(F::SignalFlow, index);
+        if (std::find(signalNodes.begin(), signalNodes.end(), index) == signalNodes.end()) return fail(F::SignalFlow, index);
         visited.push_back(index);
         if (index != entry)
         {
@@ -265,14 +278,14 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
             const auto* callback = particleCallback(descriptor, *this);
             auto count = std::uint8_t{};
             operands(view, view.node(index), operandWords, count);
-            if (callback == nullptr || count != 2u + descriptor->inputCount) return false;
+            if (callback == nullptr || count != 2u + descriptor->inputCount) return fail(F::SignalFlow, index);
             auto command = BatchCommand{static_cast<std::uint8_t>(callback->operation), index,
                 static_cast<std::uint32_t>(plan.inputs.size()), 0};
             for (auto input = 0u; input < descriptor->inputCount; ++input)
             {
                 auto column = std::uint32_t{};
                 const auto type = descriptor->inputTypes[input];
-                if (vmTypeWords(type) == 0 || !map.source(operandWords[2 + input], vmTypeWords(type), column)) return false;
+                if (vmTypeWords(type) == 0 || !map.source(operandWords[2 + input], vmTypeWords(type), column)) return fail(F::Columns, index);
                 plan.inputs.push_back(column);
                 plan.inputTypes.push_back(type);
                 ++command.inputCount;
@@ -282,10 +295,10 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
         targets.clear();
         routeTargets(view, index, targets);
         queue.insert(queue.end(), targets.begin(), targets.end());
-        if (visited.size() > view.nodeCount) return false;
+        if (visited.size() > view.nodeCount) return F::SignalFlow;
     }
     // A Signal node the entry does not reach could be dispatched some other way.
-    if (visited.size() != signalNodes.size()) return false;
+    if (visited.size() != signalNodes.size()) return F::SignalFlow;
     auto constantColumns = std::vector<std::uint32_t>{};
     for (const auto& cached : map.constants)
     {
@@ -294,21 +307,29 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
         if (!uniform) constantColumns.push_back(cached.second);
     }
     plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
-    return true;
+    return F::None;
 }
 
 void System::buildBatch(std::uint32_t stageIndex)
 {
     auto plan = ParticleBatchPlan{};
+    auto& stage = stages[stageIndex];
+    const auto noteFallback = [&](CpuBatchFallback reason, std::uint32_t node) {
+        stage.planFallback = reason;
+        stage.planNode = {};
+        const auto view = ProgramAccess::view(stage.program);
+        if (node < view.nodeCount) std::memcpy(stage.planNode.data(), view.nodeId(node), 16);
+    };
     try
     {
-        if (!decodeBatch(stageIndex, plan)) return;
+        auto node = UINT32_MAX;
+        const auto reason = decodeBatch(stageIndex, plan, node);
+        if (reason != CpuBatchFallback::None) return noteFallback(reason, node);
     }
     catch (const std::bad_alloc&)
     {
-        return;
+        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
-    const auto& stage = stages[stageIndex];
     // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM
     // serves unbatched births and the ordered replay after a value error; with bound inputs it owns the defaults
     // they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
@@ -322,16 +343,17 @@ void System::buildBatch(std::uint32_t stageIndex)
     }
     catch (const std::bad_alloc&)
     {
-        return;
+        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
     auto reference = std::make_unique<Instance>();
     if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double),
             static_cast<double*>(defaults.data), stage.defaultStride) != Result::Ok ||
         reference->bindSignal(stage.entry.data(), handle) != Result::Ok)
-        return;
+        return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     (stageIndex == 1 ? sharedUpdate : sharedSpawn) = std::move(reference);
     stages[stageIndex].work.reset();
     stages[stageIndex].defaults.reset();
+    stage.planFallback = CpuBatchFallback::None;
     plan.enabled = true;
     (stageIndex == 1 ? updateBatch : spawnBatch) = std::move(plan);
 }

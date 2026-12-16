@@ -7,6 +7,7 @@
 #include "liberafx/LbField.h"
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LbStatistics.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "LbCpuParticleBatchPlan.h"
 #include "liberafx/math/LbRandomMath.h"
@@ -68,6 +69,11 @@ struct Stage final {
     std::vector<Io> io;
     Buffer work, defaults;
     std::size_t workStride = 0, defaultStride = 0;
+    // #151: why the plan could not be built (None when it was), and the program node that caused it; `path` is what
+    // the last step did (statistics).
+    CpuBatchFallback planFallback = CpuBatchFallback::NotRun;
+    Id planNode{};
+    CpuStagePath path{};
 };
 // Canonical simulation storage (#144 stage 4: float columns). Every component is contiguous across particles;
 // rendering snapshots are assembled only at the read boundary. Stable slot indices retain ID, retirement and
@@ -735,8 +741,16 @@ struct System final {
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     void buildBatches();
     void buildBatch(std::uint32_t stageIndex);
-    // Decodes the stage program into `plan`; false when a node needs the interpreter (LbCpuParticleBatch.cpp).
-    bool decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan);
+    // Decodes the stage program into `plan`; the reason (and node index, or UINT32_MAX) when it needs the
+    // interpreter (LbCpuParticleBatch.cpp).
+    CpuBatchFallback decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& node);
+    // Records what this step of a stage ran on (statistics).
+    void notePath(std::uint32_t stageIndex, CpuBatchFallback fallback) noexcept
+    {
+        auto& path = stages[stageIndex].path;
+        path.fallback = fallback;
+        path.node = fallback == stages[stageIndex].planFallback ? stages[stageIndex].planNode : Id{};
+    }
     // Runs the plan over one block (LbCpuParticleBatchKernels.cpp). commandsStarted (Update only) asks for
     // ordered retirement and tells a value failure (replayable) from a command failure.
     Result evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,

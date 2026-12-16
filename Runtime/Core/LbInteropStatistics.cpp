@@ -13,7 +13,8 @@ static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kLbCounterCou
     "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
 static_assert(sizeof(LiberaEffectStatistics) == 256, "LiberaEffectStatistics layout is ABI");
-static_assert(sizeof(LiberaSystemStatistics) == 72, "LiberaSystemStatistics layout is ABI");
+static_assert(sizeof(LiberaSystemStatistics) == 144, "LiberaSystemStatistics layout is ABI");
+static_assert(LIBERA_CPU_BATCH_FALLBACK_COUNT == static_cast<int>(liberafx::CpuBatchFallback::Count), "CpuBatchFallback is ABI");
 static_assert(sizeof(LiberaEngineStatistics) == 56, "LiberaEngineStatistics layout is ABI");
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
@@ -75,10 +76,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
       out.droppedSpawns = system.droppedSpawns;
       out.droppedEvents = system.droppedEvents;
       out.droppedSignals = system.droppedSignals;
+      out.spawnFallback = static_cast<uint8_t>(system.stages[0].fallback);
+      out.updateFallback = static_cast<uint8_t>(system.stages[1].fallback);
+      std::copy(system.stages[0].node.begin(), system.stages[0].node.end(), out.spawnFallbackNode);
+      std::copy(system.stages[1].node.begin(), system.stages[1].node.end(), out.updateFallbackNode);
+      out.spawnBatchedRuns = system.stages[0].batchedRuns;
+      out.spawnInterpretedRuns = system.stages[0].interpretedRuns;
+      out.updateBatchedRuns = system.stages[1].batchedRuns;
+      out.updateInterpretedRuns = system.stages[1].interpretedRuns;
       std::memcpy(static_cast<uint8_t*>(systems) + static_cast<std::size_t>(index) * stride, &out, bytes);
     }
     return LIBERA_OK;
   });
+}
+
+const char* LIBERA_INTEROP_CALL libera_cpu_batch_fallback_name(uint32_t fallback) {
+  return fallback < static_cast<uint32_t>(liberafx::CpuBatchFallback::Count)
+             ? liberafx::cpuBatchFallbackName(static_cast<liberafx::CpuBatchFallback>(fallback))
+             : "unknown";
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(

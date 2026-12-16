@@ -4,9 +4,29 @@ using LiberaFx.Services.Compilation;
 
 namespace LiberaFx.Services.Preview;
 
+/// <summary>
+/// #151: one stage's path at the end of the measurement: batch or interpreter, the reason and the node that caused it
+/// (its name when the effect has it), and the particle evaluations on each path.
+/// </summary>
+public sealed record StatisticsStagePath(CpuBatchFallback Fallback, Guid? Node, string? NodeName, ulong BatchedRuns,
+    ulong InterpretedRuns)
+{
+    public bool Batched => Fallback == CpuBatchFallback.None;
+
+    /// <summary>"batch path" or "interpreter (reason: ...; node ...)".</summary>
+    public string Text() => Fallback switch
+    {
+        CpuBatchFallback.None => "batch path",
+        CpuBatchFallback.NotRun => "not run",
+        _ => "interpreter (reason: " + CpuBatchFallbackText.Describe(Fallback) +
+             (NodeName is { Length: > 0 } name ? $"; node {name}" : "") + ")"
+    };
+}
+
 /// <summary>One CPU Particle system's row: the node's name and its statistics at the end of the measurement.</summary>
 public sealed record StatisticsSystemRow(Guid SystemId, string Name, uint Scopes, ulong Particles, ulong PeakParticles,
-    ulong Capacity, ulong Bytes, ulong DroppedSpawns, ulong DroppedEvents, ulong DroppedSignals);
+    ulong Capacity, ulong Bytes, ulong DroppedSpawns, ulong DroppedEvents, ulong DroppedSignals,
+    StatisticsStagePath? Spawn = null, StatisticsStagePath? Update = null);
 
 /// <summary>A drop, truncation or skip counter, with the limit (and its class) that causes it.</summary>
 public sealed record StatisticsCounterRow(string Id, string Kind, string Title, string Source, ulong Value,
@@ -35,9 +55,15 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
             string.Format(CultureInfo.InvariantCulture, "CPU particles {0} (peak {1}) of {2}, {3}",
                 Last.CpuParticles, PeakCpuParticles, Last.CpuCapacity, Bytes(Last.CpuBytes)),
         };
-        lines.AddRange(Systems.Select(system => string.Format(CultureInfo.InvariantCulture,
-            "  {0}: {1} (peak {2}) of {3}, {4}{5}", system.Name, system.Particles, system.PeakParticles, system.Capacity,
-            Bytes(system.Bytes), system.DroppedSpawns > 0 ? $", dropped {system.DroppedSpawns} spawns" : "")));
+        foreach (var system in Systems)
+        {
+            lines.Add(string.Format(CultureInfo.InvariantCulture,
+                "  {0}: {1} (peak {2}) of {3}, {4}{5}", system.Name, system.Particles, system.PeakParticles, system.Capacity,
+                Bytes(system.Bytes), system.DroppedSpawns > 0 ? $", dropped {system.DroppedSpawns} spawns" : ""));
+            // #151: only stages that left the batch path get a line, so a fast effect stays short.
+            if (system.Spawn is { Batched: false, Fallback: not CpuBatchFallback.NotRun } spawn) lines.Add($"    Spawn: {spawn.Text()}");
+            if (system.Update is { Batched: false, Fallback: not CpuBatchFallback.NotRun } update) lines.Add($"    Update: {update.Text()}");
+        }
         lines.AddRange(Counters.Where(counter => counter.Value > 0).Select(counter =>
             $"{counter.Title}: {counter.Value}" + (counter.LimitId is { Length: > 0 } limit ? LimitRegistry.Cite(limit) : "")));
         return lines;
@@ -81,7 +107,7 @@ public static class EffectStatisticsMeasurement
         var systems = last.SystemList.Select(system => new StatisticsSystemRow(system.SystemId,
             names.GetValueOrDefault(system.SystemId) ?? system.SystemId.ToString("D"), system.Scopes, system.Particles,
             peaks.GetValueOrDefault(system.SystemId), system.Capacity, system.Bytes, system.DroppedSpawns,
-            system.DroppedEvents, system.DroppedSignals)).ToArray();
+            system.DroppedEvents, system.DroppedSignals, Path(system.Spawn, names), Path(system.Update, names))).ToArray();
         return new(time, played,
             last.AdvanceCount == 0 ? 0 : last.AdvanceTotalNs / (double)last.AdvanceCount / 1e6, last.AdvanceMaxNs / 1e6,
             peak, last, systems, Counters(last.Counters));
@@ -95,6 +121,10 @@ public static class EffectStatisticsMeasurement
             return new StatisticsCounterRow(counter.Id, counter.Kind, counter.Title, counter.Source,
                 counter.Index < values.Count ? values[counter.Index] : 0, limit?.Id, limit?.Class);
         }).ToArray();
+
+    private static StatisticsStagePath? Path(NativeStagePath? path, IReadOnlyDictionary<Guid, string> names) =>
+        path is null ? null : new(path.Fallback, path.Node == Guid.Empty ? null : path.Node,
+            path.Node == Guid.Empty ? null : names.GetValueOrDefault(path.Node), path.BatchedRuns, path.InterpretedRuns);
 
     private static void Collect(GraphSnapshot graph, Dictionary<Guid, string> names)
     {

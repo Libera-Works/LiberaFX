@@ -125,6 +125,7 @@ GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の�
 1. **プレビュー** ペインの **統計と制限** を開きます。
 2. 動かす秒数（既定 2 秒）を決めて **計測** を押します。
 3. フレームあたりの CPU 時間（最新・平均・最大）、システムごとの CPU パーティクル数・容量・メモリ、0 でないカウンターとその制限を確認します。システムのメモリーは生きているパーティクルの数に合わせて 64 個単位で容量まで増え、再生中は解放されません（準備済みの再生は最初から容量分を持ちます）。
+4. 各システムの Spawn と Update がどちらの経路で動いたかを確認します。CPU パーティクルの段階は通常 **まとめて実行する経路**（32 粒ずつ。インタープリターの約 10 倍速い）で動きます。乗れない段階には `Update: interpreter (reason: a Logical node)` のような行が出て、原因が 1 つのノードならそのノード名も出ます。理由は、Logical ノード、Enum Select、ブランチのガード、粒ごとの状態を持つノード（Phase Time・Current Phase・Branch Time）、状態を持つカスタムノード、ほかの粒・Field・シーンの読み取り、分岐や合流のある Signal の流れ、Game I/O の出力、カスタムノードにつないだ Particle Input、そのステップに届いたイベントやシグナル、値のエラー（0 での割り算など）、そして Update がまとめて動くときだけまとめて動く Spawn です。速くするには、そのノードを置き換えるか別の段階に移します。
 
 準備済みの再生 1 つが、パーティクルのほかに持つもの:
 - スポーンやアップデートのグラフがパーティクルごとの状態を持つシステムは、パーティクルの枠ごとに小さなインタープリターの状態（数百バイトと、そのグラフの作業メモリー）も持ちます。このようなシステムの容量が大きいと、再生 1 つあたり数 MB になります。パーティクルごとの状態を持たないグラフは、枠ごとには何も持ちません。
@@ -147,4 +148,4 @@ GPU パーティクル、流体、描画のコストは、次のとおりエン�
 
 ## ツール向け: C ABI
 
-`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_statistics`、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。準備済みプールは `liberafx/LbInteropPlayback.h` の `libera_prepared_cache_stats`（`LiberaPreparedCacheStats`、これも `structSize` 付き）と `liberafx/LbInterop.h` の `libera_spawnable_host_pool_stats` です。
+`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_statistics`、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。`LiberaSystemStatistics` には段階ごとの経路もあります（`spawnFallback`・`updateFallback`：まとめて実行する経路なら `LIBERA_CPU_BATCH_FALLBACK_NONE`、それ以外は理由。原因のノード。経路ごとの粒の評価回数）。`libera_cpu_batch_fallback_name` は理由の決まった名前を返します。準備済みプールは `liberafx/LbInteropPlayback.h` の `libera_prepared_cache_stats`（`LiberaPreparedCacheStats`、これも `structSize` 付き）と `liberafx/LbInterop.h` の `libera_spawnable_host_pool_stats` です。

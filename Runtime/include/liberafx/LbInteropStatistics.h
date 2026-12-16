@@ -67,7 +67,43 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSystemStatistics {
     uint64_t droppedSpawns;
     uint64_t droppedEvents;
     uint64_t droppedSignals;
+    /* #151: what each stage's last step ran on: LIBERA_CPU_BATCH_FALLBACK_NONE (the batch path) or why it ran on the
+       interpreter; the program node that caused it (zero when no single node does); particle evaluations on each path
+       since the scope started (summed over live scopes). */
+    uint8_t spawnFallback;
+    uint8_t updateFallback;
+    uint8_t reservedFallback[6];
+    uint8_t spawnFallbackNode[16];
+    uint8_t updateFallbackNode[16];
+    uint64_t spawnBatchedRuns;
+    uint64_t spawnInterpretedRuns;
+    uint64_t updateBatchedRuns;
+    uint64_t updateInterpretedRuns;
 } LiberaSystemStatistics;
+
+/* #151: LiberaSystemStatistics.spawnFallback / updateFallback (liberafx/LbStatistics.h CpuBatchFallback). */
+enum {
+    LIBERA_CPU_BATCH_FALLBACK_NONE = 0,               /* the batch path (blocks of 32 particles) */
+    LIBERA_CPU_BATCH_FALLBACK_NOT_RUN = 1,
+    LIBERA_CPU_BATCH_FALLBACK_DISABLED = 2,           /* the host turned batching off */
+    LIBERA_CPU_BATCH_FALLBACK_GAME_IO = 3,
+    LIBERA_CPU_BATCH_FALLBACK_ENUM_SELECT = 4,
+    LIBERA_CPU_BATCH_FALLBACK_LOGICAL = 5,
+    LIBERA_CPU_BATCH_FALLBACK_BRANCH_GUARD = 6,
+    LIBERA_CPU_BATCH_FALLBACK_STATEFUL_NODE = 7,
+    LIBERA_CPU_BATCH_FALLBACK_CUSTOM_NODE_STATE = 8,
+    LIBERA_CPU_BATCH_FALLBACK_PARTICLE_READ = 9,
+    LIBERA_CPU_BATCH_FALLBACK_OPERATION = 10,
+    LIBERA_CPU_BATCH_FALLBACK_SIGNAL_FLOW = 11,
+    LIBERA_CPU_BATCH_FALLBACK_BOUND_CUSTOM_INPUT = 12,
+    LIBERA_CPU_BATCH_FALLBACK_COLUMNS = 13,
+    LIBERA_CPU_BATCH_FALLBACK_OUT_OF_MEMORY = 14,
+    LIBERA_CPU_BATCH_FALLBACK_SPAWN_NEEDS_UPDATE = 15,
+    LIBERA_CPU_BATCH_FALLBACK_EVENTS = 16,
+    LIBERA_CPU_BATCH_FALLBACK_VALUE_ERROR = 17,
+    LIBERA_CPU_BATCH_FALLBACK_TIME_CONTEXT = 18,
+    LIBERA_CPU_BATCH_FALLBACK_COUNT = 19
+};
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEngineStatistics {
     uint32_t structSize;
@@ -87,6 +123,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statis
    least 24). Writes min(capacity, *count) elements; *count = all systems. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
     LiberaSpawnableHostHandle host, void* systems, uint32_t stride, uint32_t capacity, uint32_t* count);
+/* #151: the stable name of a LIBERA_CPU_BATCH_FALLBACK_* value ("batch", "enumSelect", ...; "unknown" past the end).
+   Static string. */
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_batch_fallback_name(uint32_t fallback);
 /* The engine's numbers of the last frame; replaces the previous report. values->structSize at least 8. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
     LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values);
