@@ -201,6 +201,40 @@ size in D.
 - Errors: a chunk that reports an error replays its first 32-particle block in the interpreter, as today. The first
   error and its code stay those of particle order.
 
+#### Stage D results (2026-12-17)
+
+What landed:
+
+- A plan's columns are `width` lanes wide (`ParticleBatchPlan::width`); every kernel takes the width as its stride.
+- Update may run chunks up to `kLbBatchMaxWidth` (1024) particles when its blocks are independent (`threadSafe`, the
+  condition for several lanes too). The widest power of two whose columns fit in `kLbBatchChunkBytes` (256 KiB) and
+  that the system's capacity reaches is the most it gets. A plan starts 32 wide, so a prepared host holds no more
+  than before, and widens with the live particles in `updateBatches`, as the particle storage grows (never in a
+  steady state). Small systems (capacity under 64) stay at 32.
+- Commands still run per 32-particle block after the chunk's values. If a chunk's values fail, the chunk runs again
+  block by block (values are pure), exactly as 32-particle blocks always ran; the caller gets the failing block's
+  offset and replays that block and the rest of the chunk on the interpreter. `CpuBatch-late-error` puts the first
+  error on particle 40 (past the first block) and is checked at 1, 2 and 8 lanes.
+- Built-in math columns (`evaluateColumns`) accepted at most 64 particles and sent wider chunks to their
+  per-particle path; they now take up to 1024.
+
+Timings, interleaved against stage C in one locked session (4 rounds, median ms per frame):
+
+| Fixture | Lanes | Stage C | Stage D | Change |
+| --- | --- | --- | --- | --- |
+| Fountain template (15,834) | 1 | 0.485 | 0.367 | −24 % |
+| Fountain template | 8 | 0.178 | 0.158 | −11 % |
+| CpuMatrix-10000 | 1 | 2.955 | 2.919 | −1 % |
+| CpuMatrix-10000 | 8 | 0.446 | 0.450 | ±0 |
+
+Against the stage-0 baseline (0.594 / 0.182 / 3.198 / 0.461 ms) the fountain is now 38 % faster on one lane. The
+matrix fixture is bound by the matrix ops' own arithmetic (decompose, inverse, compose: 80 % of its cycles).
+
+Phase timers (fountain, 1 lane): Update 0.490 → 0.290 ms; Compose calls 252 → 128 kcycles, Clamp 129 → 65.
+
+LifetimeColor after D (`CpuFountain-10000`, 1 lane, interleaved): fused 0.094 ms, fusion off 0.107 ms (+14 %). Not
+yet at least as fast; the fusion stays.
+
 ## Existing code these rules affect
 
 `VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,
