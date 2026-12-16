@@ -91,7 +91,7 @@ namespace LiberaFx.Unity
             {
                 if (world == 0)
                 {
-                    result = PreparedNative.libera_effect_world_create(MaximumEffects, 1, out world);
+                    result = PreparedNative.libera_effect_world_create(MaximumEffects, LiberaFxWorkerThreads.Handle, out world);
                     if (result != NativeResult.Ok) { world = 0; Clear(count); return true; }
                 }
                 NativeResult status;

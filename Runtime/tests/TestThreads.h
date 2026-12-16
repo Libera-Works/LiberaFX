@@ -1,7 +1,7 @@
 #pragma once
 // #251: the game's threads for the native tests (docs/design/thread-provider.md). Form B: TestWorkerThreads starts
 // std::threads that run WorkerThreads::workerMain. Form A: SpawnParallelFor is a parallel-for that starts its own
-// std::threads on every call and records how many ran at once.
+// fixed set of std::threads and records how many tasks ran at once.
 #include "liberafx/platform/LbThreads.h"
 
 #include <algorithm>
@@ -34,32 +34,37 @@ private:
     std::vector<std::thread> threads_;
 };
 
+// Form A as a game provides it: one parallel-for function. Behind it, threads this helper keeps (started on first
+// use, `lanes - 1` of them); it records how many tasks ran at once.
 struct SpawnParallelFor final {
     std::uint32_t lanes = 2;
     std::atomic<std::uint32_t> calls{0}, peak{0}, running{0};
+    std::unique_ptr<TestWorkerThreads> pool;
+    struct Call final {
+        SpawnParallelFor* self;
+        ParallelTask task;
+        void* context;
+    };
+    static void counted(void* context, std::uint32_t index) noexcept
+    {
+        auto& call = *static_cast<Call*>(context);
+        const auto now = call.self->running.fetch_add(1) + 1;
+        auto seen = call.self->peak.load();
+        while (seen < now && !call.self->peak.compare_exchange_weak(seen, now)) {}
+        call.task(call.context, index);
+        call.self->running.fetch_sub(1);
+    }
     static void run(void* user, std::uint32_t count, ParallelTask task, void* context) noexcept
     {
         auto& self = *static_cast<SpawnParallelFor*>(user);
         self.calls.fetch_add(1);
-        auto next = std::atomic<std::uint32_t>{0};
-        const auto body = [&] {
-            const auto now = self.running.fetch_add(1) + 1;
-            auto seen = self.peak.load();
-            while (seen < now && !self.peak.compare_exchange_weak(seen, now)) {}
-            for (auto index = next.fetch_add(1); index < count; index = next.fetch_add(1)) task(context, index);
-            self.running.fetch_sub(1);
-        };
-        auto helpers = std::vector<std::thread>{};
-        try
-        {
-            for (auto helper = 1u; helper < std::min(self.lanes, count); ++helper) helpers.emplace_back(body);
-        }
-        catch (...)
-        {
-        }
-        body();
-        for (auto& thread : helpers) thread.join();
+        auto call = Call{&self, task, context};
+        parallelFor(self.pool ? self.pool->threads() : Threads{}, count, &SpawnParallelFor::counted, &call);
     }
-    auto threads() -> Threads { return {lanes, &SpawnParallelFor::run, this}; }
+    auto threads() -> Threads
+    {
+        if (!pool && lanes > 1) pool = std::make_unique<TestWorkerThreads>(lanes - 1);
+        return {lanes, &SpawnParallelFor::run, this};
+    }
 };
 } // namespace liberafx::test_threads

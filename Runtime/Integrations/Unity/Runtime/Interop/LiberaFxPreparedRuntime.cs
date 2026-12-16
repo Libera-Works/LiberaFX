@@ -52,9 +52,13 @@ namespace LiberaFx.Unity
         public ulong cpuTopologyJournalCapacityPerSystem, cpuTopologyMaxStreamsPerEpoch;
         public uint cpuTopologyRequireCoordinator, topologyBackend; // #88: 0 Parent, 1 ComputeOnly
         public ulong cpuTopologyMaxCoordinators;
+        // #251: the threads a host advancing on its own may use for large systems' lanes (LiberaFxWorkerThreads).
+        public uint lanes, reserved;
+        public ulong parallelFor, parallelForUser, workerThreads;
         internal static SpawnableHostOptions From(PreparedHostOptions options) => new SpawnableHostOptions {
             structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>(), eventCapacity = options.eventCapacity,
-            instructionBudget = options.instructionBudget, cpuParticleBatching = 1, topologyBackend = options.topologyBackend };
+            instructionBudget = options.instructionBudget, cpuParticleBatching = 1, topologyBackend = options.topologyBackend,
+            workerThreads = LiberaFxWorkerThreads.Handle };
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct SharedEffectFrame
@@ -150,7 +154,16 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_execution_capabilities(ulong host, out uint flags);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_create(uint maximumEffects, uint workers, out ulong world);
+        internal static extern NativeResult libera_effect_world_create(uint maximumEffects, ulong workerThreads, out ulong world);
+        // #251 form B: LiberaFxWorkerThreads starts the threads that run libera_worker_threads_main.
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_worker_threads_create(uint workers, out ulong threads);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_worker_threads_main(ulong threads, uint index);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_worker_threads_stop(ulong threads);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_worker_threads_release(ulong threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

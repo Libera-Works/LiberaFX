@@ -2,7 +2,11 @@
 // advanced 120 frames by one effect world on one thread, on a parallel-for (form A, 2 and 8 lanes) and on the game's
 // own worker threads (form B, 1 and 7 workers), with the frames in order, reversed and shuffled: every particle of
 // every effect equal bit for bit. Also the WorkerThreads contract (every task once, stop, bad indices).
+// Without fixtures (the everyday native-ctest) the same comparison runs on 120 effects built here: CPU systems with
+// empty programs (emission, ids, ages, retirement and the scheduling of the three phases, no particle math).
+#include "ProgramFixture.h"
 #include "TestThreads.h"
+#include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHost.h"
 
@@ -35,6 +39,58 @@ struct Effect final {
     SpawnablePackage package;
     std::array<std::uint8_t, 16> system{};
 };
+// A CPU system with empty Spawn/Update programs (the layout CpuParticleTests' payload() writes).
+auto built(std::uint32_t capacity, std::uint32_t burst, double rate, double life) -> Effect
+{
+    using Bytes = std::vector<std::uint8_t>;
+    const auto u32 = [](Bytes& bytes, std::uint32_t value) {
+        for (auto index = 0u; index < 4; ++index) bytes.push_back(static_cast<std::uint8_t>(value >> (index * 8)));
+    };
+    const auto number = [](Bytes& bytes, double value) {
+        auto bits = std::uint64_t{};
+        std::memcpy(&bits, &value, sizeof(bits));
+        for (auto index = 0u; index < 8; ++index) bytes.push_back(static_cast<std::uint8_t>(bits >> (index * 8)));
+    };
+    const auto program = runtime_test_fixture::promoteSimpleProgram({'L', 'F', 'X', 'B', 2, 0, 1, 0, 0, 0, 0, 0, 96, 0, 0, 0});
+    auto bytes = Bytes{};
+    u32(bytes, formatVersions::kLbCpuParticlePackage);
+    u32(bytes, 1);
+    bytes.resize(24, 0);
+    bytes[8] = 1;
+    u32(bytes, capacity);
+    u32(bytes, 1234);
+    u32(bytes, 32);
+    number(bytes, rate);
+    u32(bytes, burst);
+    number(bytes, life);
+    bytes.resize(bytes.size() + 16, 0);
+    u32(bytes, 0);
+    u32(bytes, 0);
+    bytes.resize(bytes.size() + 16, 0);
+    u32(bytes, 0);
+    bytes.push_back(1);
+    for (auto stage = 0u; stage < 2; ++stage)
+    {
+        bytes.resize(bytes.size() + 16, 0);
+        u32(bytes, static_cast<std::uint32_t>(program.size()));
+        bytes.insert(bytes.end(), program.begin(), program.end());
+        u32(bytes, 0);
+    }
+    u32(bytes, 0);
+    bytes.push_back(0);
+    u32(bytes, 0xffffffffu);
+    u32(bytes, 0xffffffffu);
+    u32(bytes, 0);
+    u32(bytes, 0);
+    u32(bytes, 0);
+    auto effect = Effect{};
+    effect.package.parentBytecode = program;
+    effect.package.cpuPrograms = std::move(bytes);
+    effect.package.autoDestroyWhenIdle = false;
+    std::copy_n(effect.package.cpuPrograms.data() + 8, 16, effect.system.data());
+    return effect;
+}
+
 auto load(const std::string& path) -> Effect
 {
     auto stream = std::ifstream(path, std::ios::binary);
@@ -162,15 +218,22 @@ int main(int argc, char** argv)
     try
     {
         workerThreadsContract();
-        if (argc < 2)
-        {
-            std::cout << "Thread provider: worker threads checked; fixtures not supplied.\n";
-            return 77;
-        }
-        const auto root = std::string(argv[1]);
         auto effects = std::vector<Effect>{};
-        for (const auto* name : {"CpuFountain-100", "CpuFountain-512", "CpuFountain-1000", "CpuFountain-10000"})
-            effects.push_back(load(root + "/" + name + ".lfxp"));
+        const auto fixtures = argc >= 2;
+        if (fixtures)
+        {
+            const auto root = std::string(argv[1]);
+            for (const auto* name : {"CpuFountain-100", "CpuFountain-512", "CpuFountain-1000", "CpuFountain-10000"})
+                effects.push_back(load(root + "/" + name + ".lfxp"));
+        }
+        else
+        {
+            // Sizes like the fixtures': a steady stream, bursts, and two big systems.
+            effects.push_back(built(100, 10, 60, 1.5));
+            effects.push_back(built(512, 50, 300, 1.7));
+            effects.push_back(built(1000, 100, 600, 1.6));
+            effects.push_back(built(10000, 1000, 6000, 1.6));
+        }
         auto kinds = std::vector<std::size_t>(120, 0);
         for (auto index = std::size_t{}; index < kinds.size(); ++index)
             kinds[index] = index % 60 == 7 ? 3 : index % 15 == 3 ? 2 : index % 4 == 1 ? 1 : 0;
@@ -204,7 +267,8 @@ int main(int argc, char** argv)
             std::cout << config.name << ": " << other.milliseconds << " ms\n";
         }
         require(spawn8.peak.load() > 1, "The 8-lane parallel-for never ran two tasks at once.");
-        std::cout << "Thread provider: 120 effects x 120 frames bit-identical on one thread, forms A and B, any order.\n";
+        std::cout << "Thread provider: 120 " << (fixtures ? "fixture" : "built-in") <<
+            " effects x 120 frames bit-identical on one thread, forms A and B, any order.\n";
         return 0;
     }
     catch (const std::exception& error)

@@ -144,3 +144,18 @@ the measured time of each effect.
 The prepared-host pool's preparation threads and its grower / reaper (`LbSpawnableHostPool.cpp`, load time, not per
 frame) and the execution debugger's pipe thread (editor only) still use their own threads; moving the pool's
 preparation onto `Threads` is a follow-up.
+
+## 9. Progress (2026-12-16, branch feat/251-threads)
+
+- Done: Core (`LbThreads`, `WorkerThreads`, C ABI, EffectWorld phases). An effect is big when its work is ≥
+  `bigEffectWork` **and** more than one lane's share of the frame's worker-safe work. Many similar effects stay in the
+  parallel phase, because one effect per lane beats lanes inside each effect. `EffectWorldStats` gives the
+  time of each phase.
+- Done: native `liberafx_thread_provider_tests`. Without fixtures it runs 120 built-in effects; with the batch fixtures
+  it runs 120 CpuFountain effects. Each set is bit-identical on 1 thread, form A with 2 and 8 lanes, and form B with
+  1 and 7 workers, in order, reversed and shuffled.
+- Done: Unreal `ParallelFor` (`libera.Threads.Lanes`) and `Libera.Runtime.ThreadProvider`. 100 Fountain-1000 effects:
+  EffectWorld advance 3.6 → 1.07 ms. The serial per-component `RefreshRendering` hand-off (about 16 ms) is #256.
+- Done: Godot WorkerThreadPool (`libera_fx/threads/lanes`) and `thread_provider_smoke`. World advance 4.75 → 0.54 ms.
+- In progress: Unity form B (`LiberaFxWorkerThreads`).
+- Not started: §6a static weight in the package, EWMA measured time, and LPT by cost.

@@ -42,7 +42,7 @@ namespace LiberaFx.Unity.Tests
                 Assert(pool.Release() == NativeResult.Busy);
                 using (first) using (second)
                 {
-                    Assert(PreparedNative.libera_effect_world_create(2, 2, out var world) == NativeResult.Ok);
+                    Assert(PreparedNative.libera_effect_world_create(2, 0, out var world) == NativeResult.Ok);
                     try
                     {
                         var frames = new SharedEffectFrame[2];

@@ -47,7 +47,7 @@ namespace LiberaFx.Unity
         private bool sceneDepthTestDirty;
         private void Awake()
         {
-            NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out world));
+            NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out world));
         }
         private static LiberaFxSharedSimulation Ensure()
         {
@@ -140,7 +140,7 @@ namespace LiberaFx.Unity
             Adopt(host.CoordinateBasis);
             if (owner.running || owner.count == MaximumEffects) return false;
             if (owner.world == 0)
-                NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out owner.world));
+                NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out owner.world));
             for (var i = 0; i < owner.count; ++i)
                 if (ReferenceEquals(owner.pending[i].host, host)) return false;
             owner.pending[owner.count++] = new Pending { component = component, host = host, time = time, delta = delta };
