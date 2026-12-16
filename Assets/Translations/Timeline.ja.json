@@ -31,6 +31,8 @@
   "Timeline.MotionScatterSeed": "シード",
   "Timeline.TimeScale": "速度 ×",
   "Timeline.TimeScaleHelp": "エフェクトの再生速度。0で停止、0.25で4分の1、1で通常速度。FPSは変わりません。",
+  "Timeline.PreviewFrameRate": "ゲームFPS",
+  "Timeline.PreviewFrameRateHelp": "このゲームのフレームレート（1〜240）の1フレーム単位でプレビューを進めます。例: 30 で 30fps のゲームでの進み方を確認。空欄はエディタ自身の速さで再生。固定ステップのエフェクトはどのレートでも同じ結果になります。",
   "Timeline.PlayPause": "再生 / 一時停止",
   "Timeline.Stop": "停止して先頭に戻る",
   "Timeline.StepBack": "1 フレーム戻る",

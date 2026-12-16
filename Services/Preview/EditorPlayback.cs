@@ -51,6 +51,8 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     private bool _hasStarted;
     private bool _debugDrawStopped;
     private double _timeScale = 1;
+    private double _previewFrameRate;
+    private double _frameRemainder;
     // #109 tier preview; #146: option 0 = the game's tier (no override, sent as -1), then the project's used tiers by
     // their project names (docs/design/quality-lod.md §5). No engine quality setting is read any more.
     private int _quality;
@@ -120,6 +122,46 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     {
         get => TimeScale.ToString("G", CultureInfo.CurrentCulture);
         set { if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var ratio)) TimeScale = ratio; }
+    }
+
+    /// <summary>
+    /// #147 "play at another frame rate": 0 plays in the editor's own ticks; 1-240 plays in whole frames of that rate,
+    /// so the engines advance the effect in steps of 1/rate (a fixed-step effect then shows how it steps at that game
+    /// frame rate, and any other effect its frame-rate-dependent look). At most 8 frames are sent per editor tick; the
+    /// rest of a long hitch is dropped, as a game drops time it cannot catch up.
+    /// </summary>
+    public double PreviewFrameRate
+    {
+        get => _previewFrameRate;
+        set
+        {
+            if (!double.IsFinite(value) || (value != 0 && (value < 1 || value > 240)) ||
+                !SetProperty(ref _previewFrameRate, value)) return;
+            _frameRemainder = 0;
+            OnPropertyChanged(nameof(PreviewFrameRateText));
+        }
+    }
+    public string PreviewFrameRateText
+    {
+        get => PreviewFrameRate == 0 ? "" : PreviewFrameRate.ToString("G", CultureInfo.CurrentCulture);
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) PreviewFrameRate = 0;
+            else if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var rate)) PreviewFrameRate = rate;
+            OnPropertyChanged(nameof(PreviewFrameRateText));
+        }
+    }
+
+    /// <summary>Plays real time that passed in the editor: directly, or in whole frames of PreviewFrameRate.</summary>
+    public void AdvanceRealTime(double elapsed)
+    {
+        if (!_playing || !double.IsFinite(elapsed) || elapsed < 0) { _frameRemainder = 0; return; }
+        if (_previewFrameRate <= 0) { Advance(elapsed); return; }
+        var frame = 1 / _previewFrameRate;
+        _frameRemainder += elapsed;
+        var frames = Math.Floor(_frameRemainder / frame);
+        _frameRemainder -= frames * frame;
+        for (var index = 0; index < Math.Min(frames, 8) && _playing; ++index) Advance(frame);
     }
 
     public event EventHandler? StateChanged;
@@ -372,7 +414,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         var now = Stopwatch.GetTimestamp();
         var elapsed = (now - _lastTick) / (double)Stopwatch.Frequency;
         _lastTick = now;
-        Advance(elapsed);
+        AdvanceRealTime(elapsed);
     }
 
     private bool SetRange(double start, double end)

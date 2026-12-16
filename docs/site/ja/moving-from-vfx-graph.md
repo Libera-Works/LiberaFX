@@ -105,7 +105,7 @@ title: Unity VFX Graph から移る
 | Exposed properties | ✓ あり | [ゲーム I/O](game-io.md) の入力、Spawnable Group の **Spawn Input**、エンジンが渡す **親の行列**。 |
 | Output Event (to scripts) | ↔ 別のやり方 | [ゲーム I/O](game-io.md) の出力とイベント。プログラマーは SDK で CPU パーティクルを読める。 |
 | Quality settings / LOD | ✓ あり | **スケーラビリティ** ノードとプラットフォームのプロファイル（[品質とプラットフォームの上限](scalability.md)）。 |
-| Fixed delta time | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU のシミュレーションが対象で、GPU パーティクルと流体はフレームごとに進み、描画は最後のステップを表示する（補間なし）。 |
+| Fixed delta time | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、描画は最後のステップを表示する（補間なし）。 |
 | Instancing and batching | ✓ あり | レンダラーごとに全パーティクルをまとめて描く。パーティクルごとのシーンオブジェクトは作らない。 |
 
 ## まだないもの
@@ -114,7 +114,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 * CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。
-* 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
+* 固定ステップには、まだステップの間の描画の補間がない（#147）。
 * GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 * Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。

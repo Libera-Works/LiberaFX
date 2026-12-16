@@ -214,7 +214,7 @@ fluids and Direct Draw).
 2. **Breadcrumb:** shows where you are, here `CpuFountain.lfxproj › Effect Graph`. Select the document name to go back to the root cards; the arrows step back and forward through the graphs you visited.
 3. **Graph canvas:** CpuFountain wires a generated **Glow texture** into a **Glow material**, and the material into the **Fountain** CPU Particle's sprite renderer. **Owner Matrix** places the emitter at the actor that plays the effect. The zoom and framing controls under the canvas only change what you see.
 4. **Tool tabs:** use the right-side tabs to switch between the Inspector, Outliner and Node List, and below them Resources, History and Debug, without leaving the active document. Docking and resizing the panels do not change the graph.
-5. **Transport:** the bottom bar shows the current frame, preview range, FPS, speed and whether a preview viewer is connected. It is not a runtime lifetime editor.
+5. **Transport:** the bottom bar shows the current frame, preview range, FPS, speed, **Game FPS** (plays the preview in whole frames of a game's frame rate, for example 30; empty = the editor's own rate; see [Fixed step](time-and-determinism.md#fixed-step)) and whether a preview viewer is connected. It is not a runtime lifetime editor.
 
 ![The CpuFountain Effect Graph framed: Owner Matrix and Glow material feed the Fountain CPU Particle](images/editor/workspace-graph-en.png)
 

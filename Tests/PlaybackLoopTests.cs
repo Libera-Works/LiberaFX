@@ -35,6 +35,32 @@ internal static class PlaybackLoopTests
         playback.Loop = false;
         Require(playback.LoopProgressText == "", "No pass display when Loop is off.");
         Console.WriteLine("Playback loop count and forward effect time passed.");
+        PreviewFrameRate();
+    }
+
+    // #147: at a game frame rate the preview plays only whole frames of that rate, one state change per frame.
+    private static void PreviewFrameRate()
+    {
+        using var playback = new EditorPlayback();
+        playback.Loop = true;
+        playback.PreviewFrameRateText = "30";
+        Require(playback.PreviewFrameRate == 30 && playback.PreviewFrameRateText == "30", "Game FPS 30 is kept.");
+        playback.PreviewFrameRateText = "500";
+        Require(playback.PreviewFrameRate == 30, "A game FPS over 240 is refused.");
+        playback.Play();
+        var changes = 0;
+        playback.StateChanged += (_, _) => ++changes;
+        for (var tick = 0; tick < 10; ++tick) playback.AdvanceRealTime(0.01); // 0.1 s of editor ticks
+        Require(changes == 3 && Math.Abs(playback.ForwardSeconds - 3 / 30.0) < 1e-12,
+            $"0.1 s plays three whole 1/30 s frames: {changes} {playback.ForwardSeconds}");
+        playback.AdvanceRealTime(1);
+        Require(changes == 11, "A long hitch plays at most 8 frames: " + changes);
+        playback.PreviewFrameRateText = "";
+        Require(playback.PreviewFrameRate == 0, "An empty game FPS plays in editor ticks.");
+        var before = playback.ForwardSeconds;
+        playback.AdvanceRealTime(0.01);
+        Require(Math.Abs(playback.ForwardSeconds - before - 0.01) < 1e-12, "Editor ticks play directly.");
+        Console.WriteLine("Preview game frame rate passed.");
     }
 
     private static void Require(bool condition, string message)

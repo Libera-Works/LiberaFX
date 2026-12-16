@@ -56,6 +56,7 @@ flowchart LR
     gpu_emitter_delta["GPU Emitter Delta Matrix"]
     particle_goal["Particle Goal"]
     spawn_timing["Spawn timing (start step)"]
+    fixed_step_engines["Fixed step in the engines (GPU per step)"]
     point_set_ribbons["Point Set Ribbons"]
     morph_colors["Morph Colours"]
     constraints["Particle Constraints"]
@@ -162,6 +163,8 @@ flowchart LR
   particle_goal --> gpu_particles
   spawn_timing --> cpu_particles
   spawn_timing --> gpu_particles
+  fixed_step_engines --> spawn_timing
+  fixed_step_engines --> lifecycle_signals
   shared_point_sets --> point_sets
   shared_point_sets --> world_field
   point_set_ribbons --> point_sets
@@ -512,7 +515,7 @@ Spawnable host, host pool, generator pool, instance sessions, scheduling and the
 Effect lifecycle phases, signals, logical/enum branches, delays, temporal values and the host signal context.
 
 - Depends on: `runtime-host`, `vfx-program`
-- Used by: `signal-timeline`
+- Used by: `fixed-step-engines`, `signal-timeline`
 - Files: `Runtime/tests/cmake/lifecycle-signals.cmake`, `Runtime/HOST-SIGNAL-CONTEXT.txt`, `Runtime/SCOPED-LIFECYCLE.txt`, `Models/Graph/GraphLogicalSchema.cs`, `Models/Graph/FixedStepSettings.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs`, `Services/Mcp/FixedStepMcpTools.cs`, `Tests/FixedStepTests.cs`, `Services/Mcp/FixedSeedMcpTools.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.FixedSeed.cs`, `Models/Graph/GraphEnumBranchSchema.cs`, `Models/Graph/TemporalValueSchema.cs`, `Runtime/Core/LbBuiltinSignalNodes.cpp`, `Runtime/Core/LbBuiltinTimeNodes.cpp`, `Runtime/Core/LbLogicalNodes.*`, `Runtime/Core/LbTemporalNodes.h`, `Runtime/Core/LbDelayNode.*`, `Runtime/Core/LbEffectLifecycle.cpp`, `Runtime/Core/LbInteropEffectLifecycle.cpp`, `Runtime/Core/LbPhasePrimitives.cpp`, `Runtime/include/liberafx/LbEffectLifecycle.h`, `Runtime/include/liberafx/LbPhasePrimitives.h`, `Runtime/include/liberafx/LbLifetime.h`, `Runtime/include/liberafx/LbBuiltinSignals.h`, `Runtime/include/liberafx/LbHostSignalContext.h`, `Runtime/include/liberafx/LbScheduledEventQueue.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealBuiltinSignalNodes.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealBuiltinTimeNodes.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealEffectLifecycle.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPhasePrimitives.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LiberaDelayNodeNative.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LiberaLogicalNodesNative.cpp`, `Services/Samples/FireworksSample.cs`, `Tests/LogicalSignalTests.cs`, `Tests/RuntimeEnumBranchTests.cs`, `Tests/AuthoredLifecycleTests.cs`, `Tests/LifecycleAuthoringInterfaceTests.cs`, `Tests/FireworksLifecycleTests.cs`, `Tests/TemporalGraphTests.cs`, `Runtime/tests/EnumBranchTests.cpp`, `Runtime/tests/LogicalNodeTests.cpp`, `Runtime/tests/HostSignalContextTests.cpp`, `Runtime/tests/EffectLifecycleTests.cpp`, `Runtime/tests/PhasePrimitivesTests.cpp`, `Runtime/tests/LifetimeTests.cpp`, `Assets/Nodes/Enter*.json`, `Assets/Nodes/Real*.json`, `Assets/Nodes/Signal*.json`, `Assets/Nodes/Temporal*.json`, `Assets/Nodes/CurrentPhase.json`, `Assets/Nodes/Delay.json`, `Assets/Nodes/DeltaTime.json`, `Assets/Nodes/EffectAge.json`, `Assets/Nodes/ForceCurrent.json`, `Assets/Nodes/ForceEffect.json`, `Assets/Nodes/InstanceAge.json`, `Assets/Nodes/InstanceNormalizedAge.json`, `Assets/Nodes/InstanceRemaining.json`, `Assets/Nodes/InterpolationMode.json`, `Assets/Nodes/LifecycleRuntimeNormalizedAge.json`, `Assets/Nodes/LifecycleRuntimeRemaining.json`, `Assets/Nodes/LoopClock.json`, `Assets/Nodes/OnDestroy.json`, `Assets/Nodes/OnStart.json`, `Assets/Nodes/OwnerDestroy.json`, `Assets/Nodes/PhaseTime.json`, `Assets/Nodes/PreviousValue.json`, `Assets/Nodes/RuntimeEffectAge.json`, `Assets/Nodes/Time.json`
 - Translations: `EnumBranches.*`, `FixedSeed.*`, `FixedStep.*`, `Lifecycle.*`, `Logical.*`
 
@@ -757,7 +760,7 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in every engine, and each frame then advances by its delta.
 
 - Depends on: `cpu-particles`, `gpu-particles`
-- Used by: nothing
+- Used by: `fixed-step-engines`
 - Files: `Runtime/tests/cmake/spawn-timing.cmake`, `Tests/SpawnTimingFixtures.cs`, `Runtime/tests/SpawnTimingTests.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayer.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuFrameInputs.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSpawnTimingTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSpawnTimingVerification.cs`, `Runtime/Integrations/Godot/Tests/spawn_timing_smoke.gd`
 
 | Layer | Kind | Tests |
@@ -767,6 +770,21 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | Engine | Unreal | `Libera.Runtime.SpawnTiming` (smoke) |
 | Engine | Godot | `spawn_timing_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run` (smoke) |
+
+#### Fixed step in the engines (GPU per step) (`fixed-step-engines`)
+
+#147: Core records the GPU inputs after every fixed step (watchFixedStepValue / fixedStepValue / fixedStepTime, C ABI); the engines run each GPU program once per step with that step's inputs, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS.
+
+- Depends on: `spawn-timing`, `lifecycle-signals`
+- Used by: nothing
+- Files: `Runtime/Core/LbSpawnableHostFixedStep.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostFixedStep.cpp`, `Tests/FixedStepFixtures.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp`, `Runtime/Integrations/Godot/Tests/fixed_step_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.FixedStep.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFixedStepVerification.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--fixed-step`, `--fixed-step-gpu` (smoke), `--signal-timeline` |
+| Engine | Unreal | `Libera.Runtime.FixedStep` (smoke) |
+| Engine | Godot | `fixed_step_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run` (smoke) |
 
 #### Point Set Ribbons (`point-set-ribbons`)
 

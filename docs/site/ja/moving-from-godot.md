@@ -43,7 +43,7 @@ title: Godot のパーティクルから移る
 | Preprocess | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
 | Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
 | Randomness / Seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
-| Fixed FPS / Interpolate | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU のシミュレーションが対象で、GPU パーティクルと流体はフレームごとに進み、描画は最後のステップを表示する（補間なし）。 |
+| Fixed FPS / Interpolate | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU・GPU パーティクルと流体が対象で、描画は最後のステップを表示する（補間なし）。 |
 | Visibility AABB | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
 | Local Coords | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Emission Shape: Point, Sphere, Box, Ring | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
@@ -91,7 +91,7 @@ title: Godot のパーティクルから移る
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
 * CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
-* 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
+* 固定ステップには、まだステップの間の描画の補間がない（#147）。
 * ライトのレンダラーはまだない（#150）。
 * GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。

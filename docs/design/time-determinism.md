@@ -24,8 +24,8 @@ Status: decided 2026-12-10 (pillar batch). Public page: `docs/site/time-and-dete
 3. Worker count does not change results (EffectWorldTests).
 4. A timeline loop does not rewind effect time; N-pass loops end with the last pass (#113, `PlaybackLoopTests`).
 5. Time is monotonic inside one play (`--time-contract`).
-6. An effect with a fixed step gives the same CPU results at any frame rate for the same total time, when no time is
-   dropped (`--fixed-step`, #147).
+6. An effect with a fixed step gives the same CPU and GPU results at any frame rate for the same total time, when no
+   time is dropped (`--fixed-step`, `--fixed-step-gpu`, engines' fixed-step tests, #147).
 7. Play runs the start step, so the t = 0 burst is born at Play in every engine on CPU and GPU (#224, below).
 
 ## Not promised
@@ -83,11 +83,11 @@ Built 2026-12-14.
   `fixed_step_smoke`, Unity `LiberaFixedStepVerification` play 1 s at 30/60/144 fps and require bit-identical CPU
   particles and the whole GPU particle buffer. Native: `liberafx_spawnable_package_version_tests` covers the header
   flag.
-- **Progress (2026-12-16).** Done: Core per-step values + C ABI; Unreal (FixedStep passes), Godot (fixed_step_smoke
-  passes on Forward+ and Mobile); Unity code written, its verification not yet run. Next: run Unity, editor preview
-  at another frame rate, native ctest for the new C functions, site docs EN+JA, test-features.json.
-- **Not yet.** Render interpolation (`fixedStepInfo().alpha`; follow-up issue); an editor preview at another frame
-  rate.
+- **Editor preview at another frame rate.** Timeline **Game FPS** (`EditorPlayback.PreviewFrameRate`, 0 = the
+  editor's own ticks, else 1-240): the editor plays real time in whole frames of 1/rate, one preview state per
+  frame (at most 8 per editor tick; the rest of a hitch is dropped). The engines already follow the state's
+  `ForwardSeconds`, so no preview-protocol field is needed (`--signal-timeline`, PlaybackLoopTests).
+- **Not yet.** Render interpolation (`fixedStepInfo().alpha`; follow-up issue).
 
 ## Start step (#224)
 

@@ -70,11 +70,17 @@ with the MCP tool `libera_fixed_step`.
 * Drawing shows the **last step**; it is not interpolated yet. With a step rate
   below the display rate, motion moves in steps (a 30 Hz effect on a 144 Hz
   display). Choose a rate at or above the frame rate you show.
-* What runs in fixed steps: CPU particles, CPU topologies and constraints, the
-  World Field, the effect graph, Signals, the timeline, Delays and spawned
-  instances. Each step is an ordinary step of that length.
-* What still steps once per frame: **GPU particles** and **fluids**, which the
-  engine runs on the GPU with the frame's time.
+* Everything runs in fixed steps: CPU particles, CPU topologies and
+  constraints, the World Field, the effect graph, Signals, the timeline, Delays,
+  spawned instances, and on the GPU the **GPU particles**, their topologies and
+  Field reads and the **fluids**. The engine runs the GPU once per step with
+  that step's spawns, bursts and emitter position, so a burst in the middle of
+  a 30 fps frame is born in the same step as at 60 fps. The results (CPU
+  particles and the GPU particle buffer) are bit-identical at 30, 60 and
+  144 fps in Unreal, Unity and Godot.
+* To see an effect at a game's frame rate, type it in **Game FPS** on the
+  timeline (for example 30): the preview then plays in whole frames of that
+  rate. Leave it empty to play at the editor's own rate.
 * The effect root's setting covers the whole effect, its Spawnable Groups
   included.
 * Real Time nodes read the simulation's clock, which runs behind the engine's

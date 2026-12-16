@@ -1490,6 +1490,35 @@
       }
     },
     {
+      "id": "fixed-step-engines",
+      "title": "Fixed step in the engines (GPU per step)",
+      "group": "particles",
+      "summary": "#147: Core records the GPU inputs after every fixed step (watchFixedStepValue / fixedStepValue / fixedStepTime, C ABI); the engines run each GPU program once per step with that step's inputs, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS.",
+      "paths": [
+        "Runtime/Core/LbSpawnableHostFixedStep.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostFixedStep.cpp",
+        "Tests/FixedStepFixtures.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp",
+        "Runtime/Integrations/Godot/Tests/fixed_step_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.FixedStep.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFixedStepVerification.cs"
+      ],
+      "dependsOn": ["spawn-timing", "lifecycle-signals"],
+      "tests": {
+        "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"],
+        "unreal": ["Libera.Runtime.FixedStep"],
+        "godot": ["fixed_step_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--fixed-step-gpu"],
+        "unreal": ["Libera.Runtime.FixedStep"],
+        "godot": ["fixed_step_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run"]
+      }
+    },
+    {
       "id": "shared-point-sets",
       "title": "Shared Point Sets",
       "group": "geometry",
