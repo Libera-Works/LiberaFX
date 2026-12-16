@@ -3267,6 +3267,7 @@
         "Runtime/include/liberafx/LbRibbonUv.h",
         "Runtime/include/liberafx/LbTopologyRibbon.h",
         "Runtime/include/liberafx/host/LbRibbonAdapter.h",
+        "Runtime/include/liberafx/host/LbRibbonAdapterDefinition.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonDraw.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonProfile.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopology.cpp",

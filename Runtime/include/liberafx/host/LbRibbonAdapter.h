@@ -1,403 +1,8 @@
 #pragma once
 
-#include "liberafx/LbRenderGraph.h"
-#include "liberafx/LbRibbonDraw.h"
-#include "liberafx/LbRibbonUv.h"
-#include "liberafx/LbTopologyCompute.h"
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <functional>
-#include <limits>
-#include <map>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
+#include "liberafx/host/LbRibbonAdapterDefinition.h"
 
 namespace liberafx::ribbon_adapter {
-
-using Id = std::array<std::uint8_t, 16>;
-
-// The drawing camera in the ribbon's coordinate system (#124). Camera-facing strips turn toward position under a
-// perspective camera and along back (the unit direction toward the viewer, -Forward) under an orthographic one.
-// projection is the effect-space RenderProjection the ribbon's Render Graph reads.
-struct Camera {
-    float position[3]{};
-    float back[3]{0, 0, 1};
-    double projection[4]{kLbDefaultRenderProjection[0], kLbDefaultRenderProjection[1], kLbDefaultRenderProjection[2],
-        kLbDefaultRenderProjection[3]};
-    auto orthographic() const noexcept -> bool { return projection[0] == 1; }
-};
-
-// A perspective camera at a position (the default projection).
-inline auto cameraAt(float x, float y, float z) -> Camera
-{
-    auto camera = Camera{};
-    camera.position[0] = x;
-    camera.position[1] = y;
-    camera.position[2] = z;
-    return camera;
-}
-
-struct Input {
-    std::string id;
-    Id source{};
-    std::array<double, 4> defaults{};
-    std::uint32_t width = 0, component = 0;
-    bool connected = false;
-};
-
-struct Definition {
-    Id source{};
-    std::vector<Input> inputs;
-    std::vector<LiberaRibbonPoint> points;
-    std::uint32_t capacity = 0;
-    double maxAge = 0;
-    // #149 history: the tail is cut to maxLength (0 off); the newest point follows the source until it is
-    // minDistance from the point before it (0 off).
-    double maxLength = 0, minDistance = 0;
-    LiberaRibbonOptions options{};
-    bool history = false;
-    bool crossRibbon = false;
-    // #186 Loop: every strip this ribbon draws is closed (LIBERA_RIBBON_STRIP_CLOSED), on top of the strips a topology
-    // already marks closed. Strips of fewer than three distinct points stay open.
-    bool loop = false;
-    // Particle source (W3-2): source is the CPU particle system; the topology
-    // rule turns its live particles into strips (libera_ribbon_topology_*).
-    bool particles = false;
-    // #183 a Point Set topology (sourceKind "pointSet", field = kLbPointSetTopologySource + set): the rule runs on the
-    // set's points as they are (in the set's space) and only when they change; the Draw Matrix (drawRows x
-    // sourceDrawRows) then moves the finished strips every update.
-    bool pointSet = false;
-    LiberaRibbonTopologyDesc topology{};
-    // Custom rule: the rule graph (LFTP bytes, decoded from the payload's base64 "program").
-    std::vector<std::uint8_t> program;
-    // Field topology (W4): >= 0 reads what this Field (index in the effect's
-    // Field table) captured instead of a particle system (engines call
-    // SpawnableHost::cpuFieldRead); source is then only an identity.
-    std::int32_t field = -1;
-    // Render Graph: each list / history point, or each strip point of a particle / Field / Point Set topology
-    // (#127), is evaluated as a particle (position, size = (width, width), color) and its position, size.x and
-    // color outputs replace the point; a nonzero normal output twists the ribbon there (its surface normal).
-    // List / history points are evaluated in the ribbon's own space with the Draw Matrix rows (drawRows) as
-    // context; topology strip points are already in effect world (identity context).
-    std::shared_ptr<const RenderGraphProgram> renderGraph;
-    std::array<Id, 4> drawRows{};
-    bool hasDrawRows = false;
-    // #92 particle / Field topologies: the producer CPU system's Draw Matrix rows (sourceDrawRows, when
-    // connected) map its simulation space to effect world; the Ribbon renderer's own Draw Matrix (drawRows,
-    // when connected) applies on top. Positions go through drawRows x sourceDrawRows
-    // before the rule runs, so strips, distances and Trail history are in effect world.
-    std::array<Id, 4> sourceDrawRows{};
-    bool hasSourceDrawRows = false;
-};
-
-inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
-
-// Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
-// position (3), size (2) and color (4), optionally normal (3, #127), and reads no custom particle data.
-inline auto loadRenderGraph(const std::string& base64, Definition& definition) -> bool
-{
-    definition.renderGraph.reset();
-    if (base64.empty()) return true;
-    auto bytes = std::vector<std::uint8_t>{};
-    auto program = std::shared_ptr<const RenderGraphProgram>{};
-    if (!decodeBase64(base64, bytes) ||
-        RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok || program->customSlotCount() != 0)
-        return false;
-    const auto has = [&program](const char* id, std::uint8_t width) {
-        const auto index = program->find(id);
-        return index >= 0 && program->output(static_cast<std::size_t>(index))->width == width;
-    };
-    if (!has("position", 3) || !has("size", 2) || !has("color", 4) || program->find("normal") >= 0 && !has("normal", 3))
-        return false;
-    definition.renderGraph = std::move(program);
-    return true;
-}
-
-// The supplied read callback executes on the owning engine thread.
-using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
-// Reads live particles of the definition's system from first (any order); written < capacity ends the read.
-using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
-    std::uint32_t capacity, std::uint32_t& written)>;
-
-// #88 (docs/design/topology-backend.md): runs a prepared topology frame on the engine's GPU and fills the readback
-// (engine-owned memory, read during the call that follows). Synchronous, on the owner thread.
-using TopologyComputeRun = std::function<LiberaResult(const LiberaTopologyComputeFrame&, LiberaTopologyComputeReadback&)>;
-
-// Where a particle topology was built: the host's choice, what the last update used and why it fell back.
-struct TopologyStatus {
-    std::uint32_t backend = LIBERA_TOPOLOGY_BACKEND_PARENT; // the host's LIBERA_TOPOLOGY_BACKEND_*
-    bool lastOnCompute = false;
-    std::uint32_t fallback = LIBERA_TOPOLOGY_FALLBACK_NONE; // of the last update (ComputeOnly only)
-    std::uint64_t computeUpdates = 0, cpuUpdates = 0;
-};
-
-// Standard base64 (the payload's Custom Topology "program"); false on any invalid character or padding.
-inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool
-{
-    out.clear();
-    if (text.size() % 4 != 0) return false;
-    auto value = [](char c) -> int {
-        if (c >= 'A' && c <= 'Z') return c - 'A';
-        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
-        if (c >= '0' && c <= '9') return c - '0' + 52;
-        return c == '+' ? 62 : c == '/' ? 63 : -1;
-    };
-    out.reserve(text.size() / 4 * 3);
-    for (auto index = std::size_t{}; index < text.size(); index += 4)
-    {
-        int v[4]{};
-        auto padding = 0;
-        for (auto k = 0; k < 4; ++k)
-        {
-            const auto c = text[index + k];
-            if (c == '=' && index + 4 == text.size() && k >= 2) { ++padding; v[k] = 0; continue; }
-            if (padding || (v[k] = value(c)) < 0) return false;
-        }
-        const auto bits = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
-        out.push_back(static_cast<std::uint8_t>(bits >> 16));
-        if (padding < 2) out.push_back(static_cast<std::uint8_t>((bits >> 8) & 0xff));
-        if (padding < 1) out.push_back(static_cast<std::uint8_t>(bits & 0xff));
-    }
-    return true;
-}
-
-inline auto finiteFloat(double value) -> bool
-{
-    return std::isfinite(value) && std::abs(value) <= std::numeric_limits<float>::max();
-}
-
-inline auto input(const Definition& definition, const std::string& id) -> const Input*
-{
-    const auto found = std::find_if(definition.inputs.begin(), definition.inputs.end(),
-        [&id](const Input& item) { return item.id == id; });
-    return found == definition.inputs.end() ? nullptr : &*found;
-}
-
-inline auto validate(const Definition& definition) -> bool
-{
-    const auto has = [&definition](const std::string& id, std::uint32_t width) {
-        const auto* item = input(definition, id);
-        return item && item->width == width;
-    };
-    if (std::all_of(definition.source.begin(), definition.source.end(), [](auto value) { return value == 0; }) ||
-        !has("width", 1) || !has("tint", 4) || definition.options.facing > 1 ||
-        !liberafx::ribbon::validUvOptions(definition.options) || !finiteFloat(definition.options.upX) ||
-        !finiteFloat(definition.options.upY) || !finiteFloat(definition.options.upZ))
-    {
-        return false;
-    }
-    for (auto index = std::size_t{}; index < definition.inputs.size(); ++index)
-    {
-        const auto& item = definition.inputs[index];
-        if (item.id.empty() || item.width == 0 || item.width > 4 ||
-            item.component + item.width > 4 ||
-            (item.connected && std::all_of(item.source.begin(), item.source.end(),
-                [](auto value) { return value == 0; })) ||
-            std::count_if(definition.inputs.begin(), definition.inputs.end(),
-                [&item](const Input& other) { return item.id == other.id; }) != 1)
-        {
-            return false;
-        }
-        for (auto lane = 0u; lane < item.width; ++lane)
-        {
-            if (!finiteFloat(item.defaults[lane]))
-            {
-                return false;
-            }
-        }
-    }
-    if (definition.inputs.size() > 256)
-    {
-        return false;
-    }
-    if (!definition.particles && definition.hasSourceDrawRows) return false;
-    if (definition.particles)
-    {
-        const auto& topology = definition.topology;
-        return !definition.history && definition.points.empty() && definition.capacity == 0 &&
-            definition.maxAge == 0 && definition.maxLength == 0 && definition.minDistance == 0 &&
-            definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_POINT_ORDER &&
-            (topology.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM) == !definition.program.empty() &&
-            topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
-            input(definition, "width")->defaults[0] >= 0;
-    }
-    if (definition.history)
-    {
-        return definition.points.empty() && definition.capacity >= 2 && definition.capacity <= 4096 &&
-            finiteFloat(definition.maxAge) && definition.maxAge > 0 && definition.inputs.size() >= 5 &&
-            std::isfinite(definition.maxLength) && definition.maxLength >= 0 && definition.maxLength <= 1e15 &&
-            std::isfinite(definition.minDistance) && definition.minDistance >= 0 && definition.minDistance <= 1e6 &&
-            definition.options.uvOrigin == 0 &&
-            has("position", 3) && has("pointWidth", 1) && has("pointColor", 4) &&
-            input(definition, "width")->defaults[0] >= 0 &&
-            input(definition, "pointWidth")->defaults[0] >= 0;
-    }
-    if (definition.points.size() < 2 || definition.points.size() > 64 ||
-        definition.capacity != 0 || definition.maxAge != 0 || definition.maxLength != 0 || definition.minDistance != 0 ||
-        definition.options.uvOrigin != 0 ||
-        definition.inputs.size() < 2 + std::min<std::size_t>(4, definition.points.size()) ||
-        input(definition, "width")->defaults[0] < 0)
-    {
-        return false;
-    }
-    for (auto index = std::size_t{}; index < std::min<std::size_t>(4, definition.points.size()); ++index)
-    {
-        if (!has("position" + std::to_string(index), 3))
-        {
-            return false;
-        }
-    }
-    for (auto index = std::size_t{4}; index < definition.points.size(); ++index)
-    {
-        if (const auto* extra = input(definition, "position" + std::to_string(index)); extra && extra->width != 3)
-        {
-            return false;
-        }
-    }
-    for (const auto& p : definition.points)
-    {
-        if (!finiteFloat(p.x) || !finiteFloat(p.y) || !finiteFloat(p.z) ||
-            !finiteFloat(p.width) || p.width < 0 || !finiteFloat(p.r) ||
-            !finiteFloat(p.g) || !finiteFloat(p.b) || !finiteFloat(p.a))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-inline auto readInput(const Definition& definition, const char* name, const Read& read,
-                      std::array<double, 4>& output) -> LiberaResult
-{
-    const auto* item = input(definition, name);
-    if (!item)
-    {
-        return LIBERA_INVALID_BINARY;
-    }
-    output = item->defaults;
-    if (item->connected)
-    {
-        auto values = std::array<double, 4>{};
-        auto width = std::uint8_t{};
-        if (!read)
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        const auto result = read(item->source, values.data(), width);
-        if (result != LIBERA_OK)
-        {
-            return result;
-        }
-        if (width > 4 || item->component + item->width > width)
-        {
-            return LIBERA_INVALID_BINARY;
-        }
-        output = {};
-        for (auto lane = 0u; lane < item->width; ++lane)
-        {
-            output[lane] = values[item->component + lane];
-        }
-    }
-    for (auto lane = 0u; lane < item->width; ++lane)
-    {
-        if (!finiteFloat(output[lane]))
-        {
-            return LIBERA_NON_FINITE;
-        }
-    }
-    return LIBERA_OK;
-}
-
-// The distance between two strip points (#149 Render Particle Age along a ribbon).
-inline auto pointDistance(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> double
-{
-    const auto x = static_cast<double>(a.x) - b.x, y = static_cast<double>(a.y) - b.y, z = static_cast<double>(a.z) - b.z;
-    return std::sqrt(x * x + y * y + z * z);
-}
-
-inline auto sameInput(const Input& a, const Input& b) -> bool
-{
-    return a.id == b.id && a.source == b.source && a.defaults == b.defaults &&
-        a.width == b.width && a.component == b.component && a.connected == b.connected;
-}
-
-class HistoryScope final {
-    struct Entry {
-        LiberaRibbonHistory history{};
-        std::vector<LiberaRibbonTimedPoint> storage;
-        std::array<Input, 3> inputs;
-        LiberaRibbonHistoryLimits limits{};
-        double sampleTime = 0;
-        LiberaRibbonPoint sample{};
-        bool sampled = false;
-    };
-    std::map<Id, Entry> entries_;
-public:
-    void reset() { entries_.clear(); }
-    // Must be called exactly once before processing all draws in one scope update.
-    void beginUpdate()
-    {
-        for (auto& pair : entries_)
-        {
-            pair.second.sampled = false;
-        }
-    }
-    // emitted: the length the history has cut off its tail so far (#149 Tile (World) U origin).
-    auto sample(const Definition& definition, double time, const LiberaRibbonPoint& point,
-                std::vector<LiberaRibbonPoint>& output, std::uint32_t& count, double& emitted) -> LiberaResult
-    {
-        auto found = entries_.find(definition.source);
-        if (found == entries_.end())
-        {
-            auto entry = Entry{};
-            entry.storage.resize(definition.capacity);
-            entry.limits = {definition.maxAge, definition.maxLength, definition.minDistance};
-            entry.inputs = {*input(definition, "position"), *input(definition, "pointWidth"),
-                *input(definition, "pointColor")};
-            found = entries_.emplace(definition.source, std::move(entry)).first;
-        }
-        auto& entry = found->second;
-        if (entry.storage.size() != definition.capacity || entry.limits.maxAge != definition.maxAge ||
-            entry.limits.maxLength != definition.maxLength || entry.limits.minDistance != definition.minDistance ||
-            !sameInput(entry.inputs[0], *input(definition, "position")) ||
-            !sameInput(entry.inputs[1], *input(definition, "pointWidth")) ||
-            !sameInput(entry.inputs[2], *input(definition, "pointColor")))
-        {
-            return LIBERA_INVALID_BINARY;
-        }
-        if (entry.sampled)
-        {
-            const auto& prior = entry.sample;
-            if (entry.sampleTime != time || prior.x != point.x || prior.y != point.y ||
-                prior.z != point.z || prior.width != point.width || prior.r != point.r ||
-                prior.g != point.g || prior.b != point.b || prior.a != point.a)
-            {
-                return LIBERA_INVALID_ARGUMENT;
-            }
-        }
-        else
-        {
-            const auto result = libera_ribbon_history_update(&entry.history, entry.storage.data(),
-                static_cast<std::uint32_t>(entry.storage.size()), time, &entry.limits, &point);
-            if (result != LIBERA_OK)
-            {
-                return result;
-            }
-            entry.sampled = true;
-            entry.sampleTime = time;
-            entry.sample = point;
-        }
-        emitted = entry.history.emitted;
-        return libera_ribbon_history_copy(&entry.history, entry.storage.data(),
-            static_cast<std::uint32_t>(entry.storage.size()), output.data(),
-            static_cast<std::uint32_t>(output.size()), &count);
-    }
-};
 
 class Geometry final {
     struct TopologyDeleter {
@@ -423,6 +28,19 @@ class Geometry final {
     TopologyStatus topologyStatus_;
     std::vector<LiberaCpuParticleSnapshot> builtInput_; // #183: the Point Set points the topology was built from
     bool built_ = false;
+    // #258 (quality-lod.md §8.2.8): the LOD Fade the Render Graph reads, whether the next update builds the mesh
+    // (#254: false keeps Trail history and the topology running but builds and draws nothing), and what a per-view
+    // variant needs from the last built update: its strip options, the strips' layout and the evaluated count.
+    double lodFade_[4]{kLbDefaultLodFade[0], kLbDefaultLodFade[1], kLbDefaultLodFade[2], kLbDefaultLodFade[3]};
+    bool buildMesh_ = true;
+    struct LastMesh {
+        bool valid = false, topology = false;
+        LiberaRibbonOptions options{};
+        std::uint32_t mode = 0, loopFlags = 0, count = 0;
+    } last_;
+    std::vector<double> variantOutputs_;
+    std::vector<LiberaRibbonPoint> variantPoints_;
+    std::vector<float> variantNormals_;
 
     // #88: the host's backend picks the CPU rules or the compute kernels; the result is the same.
     auto updateTopology(double time, std::uint32_t count) -> LiberaResult
@@ -556,19 +174,28 @@ class Geometry final {
             particle.id = index;
             for (auto lane = 0u; lane < 3u; ++lane) particle.tangent[lane] = tangents_[static_cast<std::size_t>(index) * 3 + lane];
         }
-        const auto stride = program.stride();
-        renderOutputs_.resize(static_cast<std::size_t>(count) * stride);
-        if (evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data()) != Result::Ok)
+        renderOutputs_.resize(static_cast<std::size_t>(count) * program.stride());
+        if (evaluator_->setLodFade(lodFade_) != Result::Ok ||
+            evaluator_->evaluate(renderParticles_.data(), count, nullptr, 0, renderOutputs_.data()) != Result::Ok)
             return LIBERA_NON_FINITE;
+        return applyOutputs(program, renderOutputs_, points, count, normals_);
+    }
+
+    // The Render Graph's outputs (position, size, color, optional normal) replace each point; normals fills 3 per point
+    // when the graph writes a normal (else it is emptied).
+    static auto applyOutputs(const RenderGraphProgram& program, const std::vector<double>& outputs, LiberaRibbonPoint* points,
+                             std::uint32_t count, std::vector<float>& normals) -> LiberaResult
+    {
+        const auto stride = program.stride();
         const auto offset = [&program](const char* id) {
             return program.output(static_cast<std::size_t>(program.find(id)))->offset;
         };
         const auto position = offset("position"), size = offset("size"), color = offset("color");
         const auto normal = program.find("normal") >= 0 ? static_cast<int>(offset("normal")) : -1;
-        normals_.assign(normal >= 0 ? static_cast<std::size_t>(count) * 3 : 0, 0.0f);
+        normals.assign(normal >= 0 ? static_cast<std::size_t>(count) * 3 : 0, 0.0f);
         for (auto index = 0u; index < count; ++index)
         {
-            const auto* out = renderOutputs_.data() + static_cast<std::size_t>(index) * stride;
+            const auto* out = outputs.data() + static_cast<std::size_t>(index) * stride;
             const auto values = std::array<double, 8>{out[position], out[position + 1], out[position + 2], out[size],
                 out[color], out[color + 1], out[color + 2], out[color + 3]};
             if (!std::all_of(values.begin(), values.end(), finiteFloat)) return LIBERA_ARITHMETIC_OVERFLOW;
@@ -579,7 +206,7 @@ class Geometry final {
             for (auto lane = 0; normal >= 0 && lane < 3; ++lane)
             {
                 if (!finiteFloat(out[normal + lane])) return LIBERA_ARITHMETIC_OVERFLOW;
-                normals_[index * 3 + lane] = static_cast<float>(out[normal + lane]);
+                normals[index * 3 + lane] = static_cast<float>(out[normal + lane]);
             }
         }
         return LIBERA_OK;
@@ -732,6 +359,12 @@ class Geometry final {
         const LiberaRibbonPoint* points = nullptr;
         auto pointCount = 0u;
         normals_.clear();
+        last_.valid = false;
+        if (!buildMesh_)
+        {
+            counts_ = {};
+            return LIBERA_OK;
+        }
         if (definition.renderGraph)
         {
             const LiberaRibbonPoint* strips = nullptr;
@@ -779,6 +412,7 @@ class Geometry final {
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
         if (result != LIBERA_OK) counts_ = {};
+        else if (definition.renderGraph) last_ = {true, true, options, mode, loopFlags, pointCount};
         return result;
     }
 public:
@@ -805,6 +439,17 @@ public:
     // #109: the host quality the Render Graph's Scalability / Quality Tier nodes read from the next
     // update on (High until set, or when the tier is not Known).
     void setQuality(const HostQualitySnapshot& quality) noexcept { quality_ = quality; }
+    // #258: the LOD Fade (fade, progress, direction, 0) the Render Graph reads from the next update on (fully shown
+    // until set). Engines pass the value of the view that shows the ribbon most; other views get buildVariant.
+    void setLodFade(const double fade[4]) noexcept { std::copy(fade, fade + 4, lodFade_); }
+    // #254: false = the next updates keep Trail history and the topology running but build no mesh (counts are 0), for a
+    // ribbon no view draws at its quality tier and LOD band. True again builds from the next update on.
+    void setBuildMesh(bool build) noexcept { buildMesh_ = build; }
+    // Whether the ribbon's Render Graph reads LOD Fade (only then do views with different values need a variant).
+    static auto readsLodFade(const Definition& definition) noexcept -> bool
+    {
+        return definition.renderGraph && definition.renderGraph->readsLodFade();
+    }
     // #88: the host's topology backend (SpawnableHost::topologyBackend, LIBERA_TOPOLOGY_BACKEND_*) and the engine's
     // compute executor (empty when the engine cannot run compute: ComputeOnly then builds on the CPU with
     // TopologyStatus::fallback NO_COMPUTE). Applies from the next update; GPU particle topologies never come here.
@@ -919,6 +564,12 @@ public:
             p.a = static_cast<float>(values[4]);
         }
         normals_.clear();
+        last_.valid = false;
+        if (!buildMesh_)
+        {
+            counts_ = {};
+            return LIBERA_OK;
+        }
         const auto loopFlags = definition.loop ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED) : 0u;
         if (definition.renderGraph)
         {
@@ -928,10 +579,62 @@ public:
         }
         auto options = withCamera(definition.options, camera);
         options.uvOrigin = liberafx::ribbon::uvOriginOf(options, emitted);
-        return libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
-            &options, definition.crossRibbon ? 1u : 0u, loopFlags, vertices_.data(),
-            static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
+        const auto mode = definition.crossRibbon ? 1u : 0u;
+        result = libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
+            &options, mode, loopFlags, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
+        if (result == LIBERA_OK && definition.renderGraph) last_ = {true, false, options, mode, loopFlags, count};
+        return result;
+    }
+
+    // #258 per-view LOD Fade (quality-lod.md §8.2.8): the last built update's mesh again, with the Render Graph reading
+    // another LOD Fade (fade, progress, direction, 0), into out. Trail history and the topology do not move: the same
+    // points are evaluated once more. INVALID_ARGUMENT when the last update built no mesh or the ribbon has no Render
+    // Graph (its mesh does not depend on LOD Fade then: draw the shared one).
+    struct Mesh {
+        std::vector<LiberaSpriteVertex> vertices;
+        std::vector<std::uint32_t> indices;
+        LiberaRibbonCounts counts{};
+    };
+    auto buildVariant(const double fade[4], Mesh& out) -> LiberaResult
+    {
+        out.counts = {};
+        if (!last_.valid || !evaluator_ || renderParticles_.size() < last_.count) return LIBERA_INVALID_ARGUMENT;
+        for (auto lane = 0; lane < 4; ++lane)
+            if (!std::isfinite(fade[lane])) return LIBERA_INVALID_ARGUMENT;
+        const auto& program = evaluator_->program();
+        variantOutputs_.resize(static_cast<std::size_t>(last_.count) * program.stride());
+        const auto evaluated = evaluator_->setLodFade(fade) == Result::Ok &&
+            evaluator_->evaluate(renderParticles_.data(), last_.count, nullptr, 0, variantOutputs_.data()) == Result::Ok;
+        evaluator_->setLodFade(lodFade_);
+        if (!evaluated) return LIBERA_NON_FINITE;
+        variantPoints_.resize(last_.count);
+        auto result = applyOutputs(program, variantOutputs_, variantPoints_.data(), last_.count, variantNormals_);
+        if (result != LIBERA_OK) return result;
+        const auto* normals = variantNormals_.empty() ? nullptr : variantNormals_.data();
+        const float white[4] = {1, 1, 1, 1};
+        const auto generate = [&](LiberaSpriteVertex* vertices, std::uint32_t vertexCount, std::uint32_t* indices,
+                                  std::uint32_t indexCount) {
+            return last_.topology
+                ? libera_ribbon_topology_generate_strips(topology_.get(), variantPoints_.data(), last_.count, normals,
+                      &last_.options, last_.mode, last_.loopFlags, 1, white, vertices, vertexCount, indices, indexCount,
+                      &out.counts)
+                : libera_ribbon_generate_strip(variantPoints_.data(), last_.count, normals, &last_.options, last_.mode,
+                      last_.loopFlags, vertices, vertexCount, indices, indexCount, &out.counts);
+        };
+        out.vertices.resize(std::max(out.vertices.size(), vertices_.size()));
+        out.indices.resize(std::max(out.indices.size(), indices_.size()));
+        result = generate(out.vertices.data(), static_cast<std::uint32_t>(out.vertices.size()), out.indices.data(),
+            static_cast<std::uint32_t>(out.indices.size()));
+        if (result == LIBERA_INSUFFICIENT_WORK)
+        {
+            out.vertices.resize(out.counts.vertices);
+            out.indices.resize(out.counts.indices);
+            result = generate(out.vertices.data(), static_cast<std::uint32_t>(out.vertices.size()), out.indices.data(),
+                static_cast<std::uint32_t>(out.indices.size()));
+        }
+        if (result != LIBERA_OK) out.counts = {};
+        return result;
     }
 };
 }

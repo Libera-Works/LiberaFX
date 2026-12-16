@@ -50,6 +50,24 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_geometry(LiberaRibbonAdapterHandle adapter,
     const LiberaSpriteVertex** outVertices, const uint32_t** outIndices, LiberaRibbonCounts* outCounts);
 
+/* #258 (#249 per-view LOD Fade, quality-lod.md §8.2.8). set_lod_fade: the LOD Fade (fade, progress, direction, 0) the
+   ribbon's Render Graph reads from the next update on (fully shown until set); pass the value of the view that shows the
+   ribbon most. reads_lod_fade: whether the Render Graph reads it at all (only then do other views need a variant).
+   build_variant: the last update's strip again, its Render Graph reading another LOD Fade, for another group of views;
+   slot 0 .. LIBERA_LOD_MAX_FADE_VARIANTS - 2, valid until that slot is built again, the adapter is updated or destroyed.
+   INVALID_ARGUMENT when the last update built no strip or the ribbon has no Render Graph (draw the shared strip).
+   #254 set_build_mesh: 0 = the next updates keep Trail history and the topology running but build no strip (counts 0),
+   for a ribbon no view draws; 1 (the default) builds again. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_lod_fade(LiberaRibbonAdapterHandle adapter,
+    const double fade[4]);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_reads_lod_fade(LiberaRibbonAdapterHandle adapter,
+    uint8_t* outReads);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_variant(LiberaRibbonAdapterHandle adapter,
+    uint32_t slot, const double fade[4], const LiberaSpriteVertex** outVertices, const uint32_t** outIndices,
+    LiberaRibbonCounts* outCounts);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_build_mesh(LiberaRibbonAdapterHandle adapter,
+    uint8_t build);
+
 /* #88 Topology backend (docs/design/topology-backend.md). A particle (or Field) topology follows the host's
    LiberaSpawnableHostOptions::topologyBackend. With ComputeOnly the adapter runs the topology through the engine's
    executor (set it once after create; NULL removes it). Without an executor, or when compute cannot give the same

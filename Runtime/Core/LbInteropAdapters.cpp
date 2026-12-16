@@ -5,6 +5,7 @@
 #include "liberafx/LbInteropAdapters.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 struct LiberaRibbonAdapter final {
@@ -12,6 +13,8 @@ struct LiberaRibbonAdapter final {
     liberafx::ribbon_adapter::Definition definition;
     liberafx::ribbon_adapter::Geometry geometry;
     liberafx::ribbon_adapter::HistoryScope history;
+    // #258: one strip per further group of views (LIBERA_LOD_MAX_FADE_VARIANTS - 1).
+    std::array<liberafx::ribbon_adapter::Geometry::Mesh, LIBERA_LOD_MAX_FADE_VARIANTS - 1> variants;
     explicit LiberaRibbonAdapter(const liberafx::ribbon_adapter::Definition& source)
         : definition(source), geometry(definition) {}
 };
@@ -153,6 +156,47 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_geometry(LiberaRibbonAdap
     *outVertices = adapter->geometry.vertices().data();
     *outIndices = adapter->geometry.indices().data();
     *outCounts = adapter->geometry.counts();
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_lod_fade(LiberaRibbonAdapterHandle adapter, const double fade[4])
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    if (!fade || !std::all_of(fade, fade + 4, [](double lane) { return std::isfinite(lane); })) return LIBERA_INVALID_ARGUMENT;
+    adapter->geometry.setLodFade(fade);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_reads_lod_fade(LiberaRibbonAdapterHandle adapter, uint8_t* outReads)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outReads) return LIBERA_INVALID_ARGUMENT;
+    *outReads = liberafx::ribbon_adapter::Geometry::readsLodFade(adapter->definition) ? 1 : 0;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_build_variant(LiberaRibbonAdapterHandle adapter, uint32_t slot,
+    const double fade[4], const LiberaSpriteVertex** outVertices, const uint32_t** outIndices, LiberaRibbonCounts* outCounts)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    if (!fade || !outVertices || !outIndices || !outCounts || slot >= adapter->variants.size()) return LIBERA_INVALID_ARGUMENT;
+    return guardedAdapter([&]() -> LiberaResult {
+        auto& mesh = adapter->variants[slot];
+        const auto result = adapter->geometry.buildVariant(fade, mesh);
+        *outVertices = mesh.vertices.data();
+        *outIndices = mesh.indices.data();
+        *outCounts = mesh.counts;
+        return result;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_build_mesh(LiberaRibbonAdapterHandle adapter, uint8_t build)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    adapter->geometry.setBuildMesh(build != 0);
     return LIBERA_OK;
 }
 
