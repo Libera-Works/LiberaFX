@@ -303,6 +303,8 @@ LIBERA FX が自分でスレッドを作ることはありません。
 | Unity | `LiberaFxWorkerThreads.WorkerCount` 本のマネージドスレッド（名前は「LiberaFX Worker n」）を使います。既定はプロセッサ数 - 1（最大 7）で、0 なら 1 スレッドです。最初のエフェクトを再生する前に設定してください。スレッドは終了時とドメインのリロード前に止まります。 |
 | Godot | WorkerThreadPool を使います。プロジェクト設定 > Libera Fx > Threads > Lanes：0 で自動（プロセッサ数、最大 16）、1 で 1 スレッド。 |
 
+**Unreal：描画への受け渡しと非同期の advance（#256）。** 共有の advance のあと、エンジンのオブジェクトを使わない描画データ（CPU スプライトの描画ごとの粒を GPU スプライトの処理向けに詰めたもの、その範囲、Procedural Material の値）を、同じスレッドですべてのエフェクトの分まとめて読みます。ゲームスレッドは、それを描画に渡すだけです。`libera.Threads.PrepareRender 0` にすると、ゲームスレッドで 1 つずつ読みます。ゲームのワールドでは、advance そのものもタスクで動きます（`libera.Threads.AsyncAdvance`、既定 1）。すべてのエフェクトが `TG_PrePhysics` でティックするならそのあとに、そうでなければアクターのティックのあとに始まります。ゲームスレッドは、フレームを描画に渡す直前にだけその終わりを待つので、結果は同じフレームのうちにそろいます。その間に Libera のコンポーネント、Point Source、Field のコンポーネントを呼ぶと、先に advance の終わりを待ちます。advance が始まったあとにゲームが設定した値は、次のフレームから効きます。コールバックをゲームスレッドで動かす必要のあるエフェクトがあるフレームは、ゲームスレッドで進めます。Niagara との比較は [Niagara との計測比較](engine-comparison.md) を見てください。
+
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
 | Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `PrewarmEffect()` を呼びます。 | Spawnable コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |

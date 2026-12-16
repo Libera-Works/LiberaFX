@@ -319,6 +319,17 @@ Rendering and engine callbacks remain at their engine-thread boundaries.
 | Unity | `LiberaFxWorkerThreads.WorkerCount` managed threads, named "LiberaFX Worker n" (default: processor count - 1, at most 7; 0 one thread). Set it before the first effect plays. The threads stop on quit and before a domain reload. |
 | Godot | The WorkerThreadPool. Project Settings > Libera Fx > Threads > Lanes: 0 automatic (processor count, at most 16), 1 one thread. |
 
+**Unreal: the hand-off and the async advance (#256).** After the shared advance, the render data that needs no engine
+object (each CPU sprite draw's particles, packed for the GPU sprite chain, its bounds and its Procedural Material
+values) is read for every effect at once on the same threads. The game thread then only hands it to the renderer.
+`libera.Threads.PrepareRender 0` reads it on the game thread, one effect after another. In a game world the advance
+itself runs on a task (`libera.Threads.AsyncAdvance`, default 1). It starts after `TG_PrePhysics` when every effect ticks
+there, and otherwise after the actors' tick. The game thread waits for it just before the frame goes to the renderer,
+so the results arrive in the same frame. Any call on a Libera component, Point Source or Field component during that
+time waits for the advance first. Values the game sets after the advance started count from the next frame. An
+effect whose callbacks must run on the game thread keeps that frame on the game thread. Measured against Niagara:
+[Measured against Niagara](engine-comparison.md).
+
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |

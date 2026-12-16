@@ -240,6 +240,13 @@ The Unity adapter does the same through the C ABI alone (`Runtime/LiveGame/Liber
 LIBERA FX never starts simulation threads; your engine hands them over in one of two forms (`LbInteropPlayback.h`).
 
 - **A parallel-for function.** `LiberaEffectWorldOptions.lanes` (how many threads may run at once, yours included) and `parallelFor(user, count, task, context)`. It must run `task(context, i)` once for every `i` from 0 to `count - 1` on any threads and return when all have run. Unreal's `ParallelFor` and Godot's WorkerThreadPool group tasks work this way.
+- **Advance on a task (#256).** To overlap the advance with your game's work, call
+  `libera_effect_world_claim_owner_thread(world)` on the task, then `libera_effect_world_advance` there. The hosts stay
+  your game thread's. Wait for the task, then call `libera_effect_world_claim_owner_thread(world)` again on the game
+  thread before you touch the world or a host of that frame, and complete the effects there (events, render data). In
+  between, every other call on that world from the game thread returns `LIBERA_BUSY`. A host that is not worker safe
+  (`libera_spawnable_host_worker_safe`) runs its callbacks on the owner, so advance a frame with one of those on the
+  game thread. C++: `EffectWorld::claimOwnerThread()`.
 - **Your own threads.** `libera_worker_threads_create(workers, &threads)`, then start `workers` threads that each call `libera_worker_threads_main(threads, index)`. The call blocks and runs LIBERA FX work. Pass the handle as `LiberaEffectWorldOptions.workerThreads`, as `libera_effect_world_create(maximum, threads, &world)`, or in `LiberaSpawnableHostOptions.workerThreads`. To shut down, call `libera_worker_threads_stop`, join your threads, then call `libera_worker_threads_release`. Unity's adapter does this with managed threads.
 
 Give neither and everything runs on the calling thread. Results are bit-identical for any number of threads and any order. The effect world runs small effects as one task each, longest first. Until an effect has been timed, its order comes from the cost weight the compiler wrote into its package; after that, from its measured time. `LiberaEffectStatistics` gives both (`scheduleWeight`, `scheduleCostNs`) when your `structSize` includes them. A big effect runs alone, with the threads as its particle systems' lanes. The two never nest.

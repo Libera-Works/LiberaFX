@@ -472,7 +472,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   with the name's attributes and `Alive` as user columns. The card stores the
   registry id (`shared`) and the name it last saw (`sharedName`). Manage the
   registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
-  needs `confirm=true` while effects read the name). The registry and the
+  needs `confirm=true` while effects read the name). For the same effect at many
+  places with few particles each (torches, candles, pickups), prefer ONE effect
+  reading the places from a shared name over one effect per place: measured in
+  Unreal (#256, docs engine-comparison), 500 places cost about an empty scene as
+  one effect, against several times more as 500 effects (each effect is its own
+  draw on the render thread and the GPU). The registry and the
   render target slots are saved in the project's Project settings file (#216):
   a full path anywhere (team share, repository); everyone who points at the same
   file reads the same lists. Read or change it with

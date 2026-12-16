@@ -199,3 +199,41 @@ preparation onto `Threads` is a follow-up.
 - Native, 120 CpuFountain fixture effects (100 to 10000 particles, about 50 500 live at the last frame), ms per frame
   after 20 warm-up frames, whole world: 1 lane 1.08; form A 2 lanes 0.56, 8 lanes 0.21 to 0.23; form B 7 workers
   (8 lanes): adaptive 0.23, static weight 0.27, frame order 0.25 (a busy machine; the three are within noise).
+
+## 10. The render hand-off and the async advance (#256, as built)
+
+Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady state: 180 frames fill the effects, the next
+150 are timed). Times are ms per frame (`Libera.Runtime.ThreadProvider`, `LiberaHandoffTimings`):
+
+| | Post-tick | Advance | Complete (render hand-off) |
+| --- | --- | --- | --- |
+| Before, 1 thread | 14.9 | 2.6 | 12.3: stage 12.0 (sprite read 5.4, pack 1.8, Procedural Material upload 0.9, prelude 0.7, submit 0.26), statistics 0.2 |
+| Before, automatic threads (31 lanes) | 10.8 | 0.45 | 10.35 |
+| After, automatic threads | 2.8–4.1 | 0.42–0.49 | 2.4–3.6: prepare 1.2–2.0 on the game's threads, stage 1.0–1.4 on the game thread |
+| After, async advance | 0.02–0.04 (gather and start) | on a task | wait 0.44 (nothing else ran), complete 2.3, at the end of the frame |
+
+- **Prepare (Unreal).** `PrepareRender` runs `PackCpuSprite` for every advanced component in one flat parallel-for after the
+  advance: it reads the particles, packs them for the GPU sprite chain, lays out the Procedural Material texture's bytes, and
+  computes the auto-bounds box and reach with the unconnected draw context (the same arithmetic as the game thread). The
+  game thread takes the prepared data for LOD Fade variant 0 when instance, system and count match; other variants and
+  draws with a connected Draw Matrix row or a Render Texture slot pack on the game thread as before (#236/#249). Material
+  parameters are set only when the texture or material changes. `libera.Threads.PrepareRender 0` is the reference: the test
+  checks that the render data handed on is the same on 1, 2 and 8 threads.
+- **Async advance (Unreal).** `libera.Threads.AsyncAdvance` (default 1) in a game world's tick: a tick function in
+  `TG_StartPhysics` starts the advance on a task when every effect that queued lately ticks in `TG_PrePhysics`. Otherwise,
+  for effects with CPU programs or skeletal sources (`TG_PostUpdateWork`), it starts at the post-actor-tick broadcast. The
+  game thread waits at `OnWorldPreSendAllEndOfFrameUpdates` (or the next tick start) and completes the components there:
+  the same frame. `JoinAdvance` at the top of every component and world glue entry point waits first. Effects that queue
+  after an early start complete the started frame, then advance in a second shared advance (one frame; the next frames
+  start after the actors' tick). A frame with a host that is not worker safe advances on the game thread. Core:
+  `EffectWorld::claimOwnerThread()` / `libera_effect_world_claim_owner_thread` move the owner to the task and back; the C ABI
+  keeps checking hosts against the world's creating thread.
+- **Godot.** Steady state, 100 Fountain effects, Forward+: the whole `advance_together` call is 2.4–2.6 ms per frame on
+  automatic threads (world advance 0.36–0.38). A parallel particle read before the completions was tried and measured
+  2.40 → 2.59 ms (no gain), so it was not kept. An async advance gains nothing there either: the shared world completes
+  in the last `_process`, and nothing of the game runs between it and drawing.
+- **Unity.** Not changed. Reads go through the C ABI's registry lock, so a parallel read needs a batched native read first.
+  The shared world completes in `LateUpdate`, right before rendering, so an async advance has little game work to overlap.
+- **Against Niagara:** [Measured against Niagara](../site/engine-comparison.md). Many separate effects are bound by the
+  render thread and the GPU (each effect is its own draw with its own GPU sprite work); one effect plus points stays at the
+  cost of an empty scene up to 500 places.
