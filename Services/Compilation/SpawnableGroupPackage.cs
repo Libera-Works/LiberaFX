@@ -366,6 +366,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
 
         var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
         if (sharedIds.Count != 0) ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
+        // #231: the rows set to Stop, with system ids as the package names them (an Effect node's shared body).
+        rootBuild = rootBuild with
+        {
+            RenderConfiguration = DrawLevelsLowering.AddStops(rootBuild.RenderConfiguration, drawLevels.Stops,
+                (container, id) => container is { } key && sharedIds.TryGetValue(key, out var map) && map.TryGetValue(id, out var mapped) ? mapped : id)
+        };
         var starts = rootBuild.Graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");
         var destroys = graph.Nodes.Where(node => node.Kind.Value == "OnDestroy").ToArray();

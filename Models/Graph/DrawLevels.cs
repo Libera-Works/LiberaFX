@@ -125,6 +125,20 @@ public static class DrawLevels
     public static string Describe(IReadOnlyList<double> bands) =>
         bands.Count == 0 ? "no bands" : string.Join(" / ", bands.Select(band => band.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))) + " m";
 
+    // ---- Hide or Stop (#231, quality-lod.md §8.1) -------------------------------------------------------------------
+
+    /// <summary>A Spawnable Group's or a CPU / GPU Particle's "When off" (hidden): "stop" or "" (Hide, the default).</summary>
+    public const string WhenOffParameterId = "whenOff";
+    public const string StopValue = "stop";
+
+    /// <summary>Whether the row kind has a When off setting: Spawnable Groups and CPU / GPU Particles (they simulate).</summary>
+    public static bool CanStop(GraphNodeSnapshot node) =>
+        node.Kind == GraphNodeKind.SpawnableGroup || node.Kind.Value is "CpuParticle" or "GpuParticle";
+
+    /// <summary>The row stops its simulation where it is off (else it is only hidden).</summary>
+    public static bool Stops(GraphNodeSnapshot node) =>
+        CanStop(node) && DrawOrder.Text(node.Parameters, WhenOffParameterId) == StopValue;
+
     // ---- renderer ------------------------------------------------------------------------------------------------
 
     /// <summary>A row's membership (always five entries); every tier and distance when nothing is stored.</summary>
