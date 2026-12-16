@@ -763,6 +763,7 @@
         "Tests/SequenceNodeTests.cs",
         "Tests/ContainingSpawnableInspectorTests.cs",
         "Tests/RootLifecycleInspectorTests.cs",
+        "ViewModels/Panels/NodePropertiesPaneViewModel.Lifecycle.cs",
         "Tests/LifecycleNodePresentationTests.cs",
         "Tests/SpawnableAdapterFixtureTests.cs",
         "Runtime/tests/SpawnablePackageTests.cpp",
