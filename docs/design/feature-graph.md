@@ -562,7 +562,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--package-cost-weight` (smoke) |
-| Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_effect_world_tests`, `liberafx_interop_playback_tests` |
+| Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_thread_provider_fixture_tests`, `liberafx_effect_world_tests`, `liberafx_interop_playback_tests` |
 | Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.SharedSimulation` |
 | Engine | Godot | `thread_provider_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run` (smoke) |

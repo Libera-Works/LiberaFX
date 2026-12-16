@@ -1525,6 +1525,7 @@
         ],
         "ctest": [
           "liberafx_thread_provider_tests",
+          "liberafx_thread_provider_fixture_tests",
           "liberafx_effect_world_tests",
           "liberafx_interop_playback_tests"
         ],
