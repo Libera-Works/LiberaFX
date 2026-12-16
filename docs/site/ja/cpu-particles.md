@@ -328,7 +328,7 @@ CPU パーティクルの各ステップでは、Spawn と Update のグラフ�
 
 どちらでも結果はビットまで同じです。各システムがどちらで動いているか、インタープリターに落とした原因のノードはどれかは、エディターで測る（[エディターで測る](limits-and-costs.md#measure-in-the-editor)）か、AI クライアントに `libera_statistics` を実行してもらうと分かります。そのノードを別の段階に移すか置き換えると、たいていまとめて実行する経路に戻ります。
 
-粒の多いシステム（約 2,000 粒以上）は、Update を複数のスレッド（既定で最大 8）に分けて動かします。スレッドの数が違っても結果は同じなので、どのマシンでも同じ見た目になります。Unreal では Unreal のタスクで、Unity・Godot・カスタムエンジンでは LIBERA FX の小さなスレッドプールで動きます。カスタムエンジンは `LiberaSpawnableHostOptions` の `cpuParticleWorkers` でスレッド数を決められます（1 で無効）。
+粒の多いシステム（約 2,000 粒以上）は、Update を複数のスレッド（既定で最大 8）に分けて動かします。スレッドの数が違っても結果は同じなので、どのマシンでも同じ見た目になります。スレッドはゲームのものを使います。Unreal ではタスク（`libera.Threads.Lanes`）、Godot では WorkerThreadPool（プロジェクト設定 > Libera Fx > Threads > Lanes）、Unity では `LiberaFxWorkerThreads.WorkerCount` です。LIBERA FX が自分でスレッドを作ることはありません。カスタムエンジンでのスレッドの渡し方は [スレッド](custom-engine.md#threads) を見てください。
 
 ## 制限
 

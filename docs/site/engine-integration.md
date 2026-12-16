@@ -309,9 +309,15 @@ origin yourself, call `SetEffectOrigin` (Unreal, Unity) or `set_effect_origin`
 ## Prepare playback and share simulation work
 
 The SDK can reserve effect instances during loading and
-reuse them at playback. Independent effects share a bounded executor instead
-of each effect owning its own worker threads. Rendering and engine callbacks
-remain at their engine-thread boundaries.
+reuse them at playback. Independent effects advance together in one shared
+effect world on the game's threads (#251). LIBERA FX starts no threads of its own.
+Rendering and engine callbacks remain at their engine-thread boundaries.
+
+| Engine | Threads LIBERA FX uses |
+| --- | --- |
+| Unreal | The task graph via `ParallelFor`. Console variable `libera.Threads.Lanes`: 0 automatic (task graph workers + 1, at most 16), 1 one thread. |
+| Unity | `LiberaFxWorkerThreads.WorkerCount` managed threads, named "LiberaFX Worker n" (default: processor count - 1, at most 7; 0 one thread). Set it before the first effect plays. The threads stop on quit and before a domain reload. |
+| Godot | The WorkerThreadPool. Project Settings > Libera Fx > Threads > Lanes: 0 automatic (processor count, at most 16), 1 one thread. |
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |

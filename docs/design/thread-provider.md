@@ -132,6 +132,23 @@ the measured time of each effect.
   scheduling, never for anything that changes output (unlike #233's budget, which counts only).
 - Statistics and MCP show the weight and the measured time per effect.
 
+**As built (2026-12-16).**
+- Before an effect is measured, its cost is the run-time work estimate `SpawnableHost::simulationWorkEstimate()`: the
+  parent program's nodes, plus live CPU particles (reserved capacity before the first advance), plus each template's
+  nodes × instances and their particles. The package does not carry a compiled weight yet (see Leftovers).
+- Each host keeps the EWMA (weight 1/4) of its effect-world advance time (`SpawnableHost::measuredAdvanceSeconds`).
+  The world learns seconds per work unit from the measured effects (EWMA). Every effect's cost is then in seconds:
+  its own EWMA, or its work × seconds per work unit when it is new. The parallel phase sorts by that cost (LPT; the
+  lanes claim the next effect). An effect is big when its cost is at least `bigEffectWork` work units and more than
+  one lane's share of the frame.
+- `EffectWorldOptions::schedule`: `Adaptive` (default), `Static` (work estimate only), or `None` (frame order). The
+  native test runs all three and compares them bit for bit. On a loaded machine their timings were within noise
+  (120 fixture effects, 7 workers: 58 to 66 ms).
+- `EffectStatistics::scheduleWork` / `scheduleCostNs` (C++ only for now).
+- **Leftovers.** The compiled static weight in the LFXP (a header flag and a u64, written by
+  `SpawnableGroupPackageBinary`, with the formula above). Exposing the weight and measured time through the C ABI
+  statistics, the engines' statistics and MCP. A timing comparison on an idle machine.
+
 ## 7. Shutdown
 
 - Form A: nothing to stop; the world never calls the function after it is destroyed.
@@ -157,5 +174,6 @@ preparation onto `Threads` is a follow-up.
 - Done: Unreal `ParallelFor` (`libera.Threads.Lanes`) and `Libera.Runtime.ThreadProvider`. 100 Fountain-1000 effects:
   EffectWorld advance 3.6 → 1.07 ms. The serial per-component `RefreshRendering` hand-off (about 16 ms) is #256.
 - Done: Godot WorkerThreadPool (`libera_fx/threads/lanes`) and `thread_provider_smoke`. World advance 4.75 → 0.54 ms.
-- In progress: Unity form B (`LiberaFxWorkerThreads`).
-- Not started: §6a static weight in the package, EWMA measured time, and LPT by cost.
+- Done: Unity form B (`LiberaFxWorkerThreads`, used by the shared simulation, the preview world and host options)
+  and `LiberaThreadProviderVerification`.
+- Done: §6a adaptive schedule (EWMA). Leftover: the compiled weight in the package (see §6a).

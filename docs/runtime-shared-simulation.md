@@ -16,16 +16,18 @@ not export the new functions. Package and project formats are unchanged.
    resources on their required thread. Stop/restart/destruction invalidate a
    pending presentation through the engine adapter's playback identity.
 
-Core-owned executor threads are created once per world and sleep between frames.
-Small collections stay inline below an estimated-work threshold, avoiding worker
-wake/join overhead for a few ordinary low-count effects. Core callers can tune
-`minimumParallelWork`; worker limits always include the calling thread.
-Unreal supplies UE task jobs instead. Core can also accept a host `JobScheduler`;
-rejected jobs run on the caller and accepted jobs are joined. No delta, Signal or
-particle step is dropped to satisfy a frame budget.
+The threads are the game's (#251, [thread-provider.md](design/thread-provider.md)): either one parallel-for
+function (Unreal `ParallelFor`, Godot's WorkerThreadPool) or engine threads that run `libera_worker_threads_main`
+(Unity's `LiberaFxWorkerThreads`). Core starts no threads. A frame runs in three flat phases:
+1. Small effects run as one task each of one parallel-for, longest first.
+2. A big effect (more than one lane's share of the frame) runs alone, with the threads as its systems' lanes.
+3. Owner-affine effects run last, on the calling thread.
 
-Scheduling currently uses one job per host, prioritizing estimated smaller CPU
-work and rotating equal-cost entries. This is not preemption inside a large host,
+Small collections stay inline below an estimated-work threshold (`minimumParallelWork`). No delta, Signal or particle
+step is dropped to satisfy a frame budget.
+
+Scheduling uses one task per host. Hosts are ordered longest first by measured advance time (EWMA), or by the work
+estimate until a host is measured (`EffectSchedule`). Equal costs rotate. This is not preemption inside a large host,
 nor an asynchronous last-completed-frame presentation mode. One large system's
 internal 32-particle blocks still execute on its assigned lane. Engine rendering
 and custom callbacks are not made worker-safe by this scheduler.
@@ -186,7 +188,7 @@ Inspect actual playback, rather than assuming preparation implies pool use:
 Unity exposes `UsesPreparedStorage` and `LastSimulationBatchSize` on the
 component; Unreal exposes `UsesPreparedStorage()` and `LastSimulationBatchSize`.
 Godot `get_render_stats()` adds `prepared_host`,
-`simulation_shared_frame_effects` and `simulation_workers`.
+`simulation_shared_frame_effects`, `simulation_workers` and `simulation_world_advance_ms` (#251: the shared world's last advance).
 
 `liberafx_effect_world_tests` accepts compiler-produced CPU package paths. It
 checks reused/prepared hosts against the interpreter, external scheduler

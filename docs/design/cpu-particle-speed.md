@@ -468,13 +468,12 @@ in order) and the interpreter stay on the calling thread.
   turns the plan off; a command failure returns its status. The first error in particle order is the one reported.
 - **When.** Only when the system's active slots exceed a threshold (measured: below it the join costs more than it
   saves) and every Call step is a particle callback or a Core built-in (host custom nodes may not be thread-safe).
-- **Who runs the lanes.** `SpawnableHostOptions::cpuParticleWorkers` (lanes including the caller; 1 = off) and an
-  optional engine `JobScheduler` (`cpuParticleScheduler`, e.g. Unreal's task graph through `FLiberaTaskScheduler`).
-  Without a scheduler Core uses one process-wide pool of threads (created on first use, never more than 15). Accepted
-  jobs are joined before the step returns; a refused enqueue runs on the caller.
-- **No nesting.** The lanes are set for the calling thread by `SpawnableHost::advance`; a host advanced by
-  `EffectWorld` workers (instance-level parallelism) runs its systems on its worker alone, so the total stays at the
-  EffectWorld's lanes.
+- **Who runs the lanes.** The game's threads (#251, [thread-provider.md](thread-provider.md)):
+  `SpawnableHostOptions::threads`, or the effect world's threads when a host runs there as a big effect. Core starts
+  no threads. With no threads given the Update stays on the calling thread.
+- **No nesting.** The lanes are set for the calling thread by `SpawnableHost::advance`. A host that `EffectWorld` runs in
+  its parallel phase (one effect per task) runs its systems on that task alone. Only a big effect, run alone, gets
+  the lanes.
 - **Determinism.** Values depend only on the particle and the step's start-of-step snapshots, so any chunking gives the
   same bits; deaths are emitted in slot order. Tests: the batch fixtures with 1, 2 and 8 lanes against the
   interpreter, every field and the journal bit for bit.
@@ -488,11 +487,12 @@ in order) and the interpreter stay on the calling thread.
   whose workers are all busy, or blocked behind the caller, cannot stall the step.
 - `System::current` became per thread (`currentSlot()` / `setCurrent`), so particle callbacks of Call steps see their
   own lane's particle.
-- `SpawnableHostOptions::cpuParticleWorkers` (0 automatic = hardware threads up to 8), `cpuParticleScheduler`,
-  `cpuParticlesPerLane` (1024); C ABI `LiberaSpawnableHostOptions.cpuParticleWorkers` (read when `structSize` covers
-  it; the 64-byte struct of older callers still works). Unreal passes `FLiberaTaskScheduler::GetLaneScheduler()`
-  (UE tasks); Unity and Godot use the Core pool. Statistics: `CpuStagePath::lanes`, `LiberaSystemStatistics.updateLanes`,
-  `lanes` in `libera_statistics`.
+- #251 replaced `cpuParticleWorkers`, `cpuParticleScheduler`, the Core pool and its tickets with
+  `SpawnableHostOptions::threads` (form A or B in [thread-provider.md](thread-provider.md)) and
+  `cpuParticlesPerLane` (1024). C ABI: `LiberaSpawnableHostOptions.lanes` / `parallelFor` / `parallelForUser` /
+  `workerThreads`, read when `structSize` covers them (the 64-byte struct still works and means one thread).
+  Unreal uses `ParallelFor`, Godot the WorkerThreadPool and Unity `LiberaFxWorkerThreads`. Statistics:
+  `CpuStagePath::lanes`, `LiberaSystemStatistics.updateLanes`, and `lanes` in `libera_statistics`.
 - Phase-timer builds stay on one lane (the timers are not thread-safe).
 - `liberafx_cpu_particle_batch_tests` runs every fixture on 1, 2 and 8 lanes (8 particles per lane) against the
   interpreter, and checks that several lanes were used.

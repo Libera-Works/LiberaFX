@@ -326,7 +326,7 @@ Each step of a CPU particle runs its Spawn and Update graphs in one of two ways:
 
 The two give the same results bit for bit. To see which way each system runs, and the node that sends it to the interpreter, measure the effect in the editor ([Measure in the editor](limits-and-costs.md#measure-in-the-editor)) or ask an AI client to run `libera_statistics`. Moving that node to the other stage or replacing it usually brings the system back to the batch path.
 
-A system with many particles (about 2,000 and more) splits its Update over several threads, up to 8 by default. The result is the same for any number of threads, so an effect looks the same on every machine. In Unreal the threads are Unreal tasks; in Unity, Godot and a custom engine LIBERA FX uses its own small pool of threads. A custom engine sets the number with `cpuParticleWorkers` in `LiberaSpawnableHostOptions` (1 turns it off).
+A system with many particles (about 2,000 and more) splits its Update over several threads, up to 8 by default. The result is the same for any number of threads, so an effect looks the same on every machine. The threads are the game's: Unreal tasks (`libera.Threads.Lanes`), Godot's WorkerThreadPool (Project Settings > Libera Fx > Threads > Lanes) and Unity's `LiberaFxWorkerThreads.WorkerCount`. LIBERA FX starts no threads of its own. A custom engine hands its threads over as described in [Threads](custom-engine.md#threads).
 
 ## Limits
 

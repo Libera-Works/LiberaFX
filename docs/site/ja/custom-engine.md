@@ -43,7 +43,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 
 | ヘッダー | C ABI のアダプターで使えるもの |
 |---|---|
-| `LbInteropCustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）と、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります。`cpuParticleWorkers`（0 で自動・最大 8、1 で 1 スレッド）は、粒の多い CPU パーティクルのシステムが Update に使えるスレッド数です。ランタイムは自分のプールで動かし、`advance` から戻る前にすべて待ちます。`cpuParticleThreadPool`（0 でランタイムの既定、1 で許可、2 で使わない）は、そのプールがスレッドを起こしてよいかを決めます。2 なら Update は呼び出したスレッドだけで動きます。C++ のホストは、代わりに自分のジョブシステムを `SpawnableHost::Options::cpuParticleScheduler` に渡せます（[CPU パーティクル](cpu-particles.md#speed)） |
+| `LbInteropCustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）と、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります。`lanes` と `parallelFor` と `parallelForUser`、または `workerThreads` で、単独で進めるホストにゲームのスレッドを渡します。粒の多い CPU パーティクルのシステムが Update に使います（[スレッド](#threads) を参照） |
 | `LbInteropPlayback.h` | 準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）と、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計） |
 | `LbInteropAdapters.h` | 描画の記述とホストから作るリボンのジオメトリ（`libera_ribbon_adapter_*`）、プロシージャルのリソースと、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`） |
 | `LbInteropPreview.h` | ライブプレビューのプロトコル。フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定（`libera_preview_*`） |
@@ -231,6 +231,15 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 Godot の拡張機能が、完全な例です（`src/Player/LiberaFxGodotAssetOverride.cpp`）。`OS.is_debug_build()` が true のとき（エディターとデバッグ用のエクスポートテンプレート）だけ動きます。`LiberaEffectPlayer.play_package`、`prewarm_package`、`LiberaFxFluidPool.prewarm` は上書きのバイト列を再生します。`LiberaLiveGameEndpoint` はアセットの確認に、自分の `resource_bindings`、シーン内のいずれかの `LiberaEffectPlayer` のバインド、種類の合う `res://` リソースの順で答えます。シーンのルートに置くノードが印を出し、変わるたびにログに出力します。スモークテスト `Tests/live_game_asset_override_smoke.gd` が、本物の受け口を通してこれらをすべて確かめます。
 
 Unity のアダプターは、同じことを C ABI だけで行います（`Runtime/LiveGame/LiberaFxAssetOverride.cs`）。エディターと Development Build で動きます。`LiberaFxSpawnableComponent.Play`、`PrewarmEffect`、`LiberaFxFluidPool.Prewarm` は上書きのバイト列を再生します。セッションのエンジン表の末尾に足した `hasAsset` コールバックは、レンダラーと同じ方法で識別子を解決します。受け口のバインディング、読み込み済みのエフェクトアセットすべての解決済みバインディングとリソース上書き、読み込み済みのバインディングアセットすべて、そして（エディターでは）インポーターと同じ読み方の識別子、の順です。転送されたパッケージが、そのエフェクト自身のインポートで解決されなかったアセットを使っている場合は、Play がそのアセットをバインディングに足します。印は画面のラベルと、変わるたびのログ 1 行で、シーンを読み込み直しても残ります。`LiberaFxAssetOverrideVerification` が、本物の受け口を通してこれを確かめます。
+
+## スレッド {#threads}
+
+LIBERA FX はシミュレーション用のスレッドを自分では作りません。エンジンが次のどちらかの形で渡します（`LbInteropPlayback.h`）。
+
+- **parallel-for 関数を 1 つ渡す。** `LiberaEffectWorldOptions.lanes`（同時に動いてよいスレッド数。呼び出し元も含む）と `parallelFor(user, count, task, context)` を渡します。この関数は、0 から `count - 1` までのすべての `i` について `task(context, i)` を 1 回ずつ、どのスレッドで実行してもかまいません。すべて終わってから戻ります。Unreal の `ParallelFor` や Godot の WorkerThreadPool のグループタスクがこの形です。
+- **エンジンのスレッドを渡す。** `libera_worker_threads_create(workers, &threads)` を呼び、`workers` 本のスレッドを起動します。各スレッドは `libera_worker_threads_main(threads, index)` を呼びます。この呼び出しはブロックし、LIBERA FX の処理を実行します。ハンドルは `LiberaEffectWorldOptions.workerThreads`、`libera_effect_world_create(maximum, threads, &world)`、`LiberaSpawnableHostOptions.workerThreads` のどれかで渡します。終了するときは `libera_worker_threads_stop` を呼び、スレッドを join してから `libera_worker_threads_release` を呼びます。Unity のアダプターはマネージドスレッドでこれを行います。
+
+どちらも渡さなければ、すべて呼び出したスレッドで動きます。結果はスレッド数や実行順に関係なくビット単位で同じです。エフェクトワールドは、小さいエフェクトを 1 つずつタスクにして、計測した時間の長い順に実行します。大きなエフェクトは単独で動き、そのパーティクルシステムがスレッドをレーンとして使います。この 2 つが入れ子になることはありません。
 
 ## アダプターを確かめる
 
