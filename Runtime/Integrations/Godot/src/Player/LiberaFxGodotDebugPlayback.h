@@ -97,6 +97,7 @@ class LiberaFxDebugPlayer final : public Node {
         double requestedDelta = 0;
         // The frame delta of the step poll() just completed (0 for non-advancing work), for the GPU.
         double completedDelta = 0;
+        bool completedAdvance = false; // the last completed operation was an advance (its fixed steps are new)
         Result lastResult = Result::NotReady;
 
         ~Playback() { shutdown(); }
@@ -159,6 +160,7 @@ class LiberaFxDebugPlayer final : public Node {
             pending = false;
             lastResult = result;
             completedDelta = result == Result::Ok && pendingAdvance ? requestedDelta : 0;
+            completedAdvance = result == Result::Ok && pendingAdvance;
             if (result == Result::Ok && pendingAdvance) {
                 elapsed = requestedTime;
             }
@@ -741,9 +743,12 @@ private:
         if (result == Result::Ok && updateValues) {
             result = state.renderer->updateValues(owner, state.elapsed);
             if (result == Result::Ok && state.gpu) {
-                result = state.gpu->advance(owner, state.elapsed,
-                    state.completedDelta,
-                    state.gpuError, gpuSpawnPerSecond_);
+                // #147: after an advance, per fixed step as the game player (PackageGpuRenderer::advanceFrame);
+                // another operation (inspection, force) ran no step, so the GPU only follows the state.
+                result = state.completedAdvance
+                    ? state.gpu->advanceFrame(owner, state.elapsed, state.completedDelta, state.gpuError, gpuSpawnPerSecond_)
+                    : state.gpu->advance(owner, state.elapsed, 0, state.gpuError, gpuSpawnPerSecond_);
+                state.completedAdvance = false;
             }
         }
         state.renderResult = result;

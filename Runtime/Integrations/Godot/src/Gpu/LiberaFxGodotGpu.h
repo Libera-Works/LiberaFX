@@ -70,6 +70,11 @@ public:
     // recorded after that step. -1: one simulation for the frame, with the current values.
     auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error,
         double spawnPerSecond = 100.0, int fixedStep = -1) -> Result;
+    // #147: the frame's GPU simulation after host.advance: once per fixed step of that advance (each at the step's
+    // time with the step's inputs; nothing simulates on a frame without a step), else once with effectDelta. The game
+    // player and the execution debugger both call it, so they step alike.
+    auto advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, godot::String& error,
+        double spawnPerSecond = 100.0) -> Result;
     auto emitterCount() const noexcept -> std::size_t;
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next advance on.

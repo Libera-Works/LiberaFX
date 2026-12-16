@@ -1286,6 +1286,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectGpuPlayback.cpp",
         "Runtime/Integrations/Godot/src/Gpu/EMITTER_OWNERSHIP.txt",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpu.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuCreate.cpp",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpu.h",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDetail.h",
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuImpl.*",
@@ -1498,6 +1499,8 @@
         "Runtime/Core/LbSpawnableHostFixedStep.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostFixedStep.cpp",
         "Tests/FixedStepFixtures.cs",
+        "Runtime/tests/FixedStepTests.cpp",
+        "Runtime/tests/cmake/fixed-step.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp",
         "Runtime/Integrations/Godot/Tests/fixed_step_smoke.gd",
@@ -1507,12 +1510,14 @@
       "dependsOn": ["spawn-timing", "lifecycle-signals"],
       "tests": {
         "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"],
+        "ctest": ["liberafx_fixed_step_tests"],
         "unreal": ["Libera.Runtime.FixedStep"],
         "godot": ["fixed_step_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--fixed-step-gpu"],
+        "ctest": ["liberafx_fixed_step_tests"],
         "unreal": ["Libera.Runtime.FixedStep"],
         "godot": ["fixed_step_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run"]

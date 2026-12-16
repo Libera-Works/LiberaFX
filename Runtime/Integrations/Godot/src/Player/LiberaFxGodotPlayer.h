@@ -532,10 +532,6 @@ private:
     uint8_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
     void report_statistics(liberafx::SpawnableHost& host);
-    // #147: the frame's GPU simulation: once per fixed step of the advance (each at that step's time, with that
-    // step's inputs), else once with the effect delta.
-    liberafx::Result advanceGpu(liberafx::SpawnableHost& host, liberafx::godot_adapter::PackageGpuRenderer& gpu,
-        double effectTime, double effectDelta);
     std::uint64_t reportedVisibilitySkips_ = 0, reportedFluidDrops_ = 0;
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
