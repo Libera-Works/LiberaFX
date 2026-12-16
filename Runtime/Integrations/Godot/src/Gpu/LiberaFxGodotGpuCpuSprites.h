@@ -79,6 +79,9 @@ public:
     // measured from the downloads, else estimate (cpuSpriteGpuSizeReach; negative when there is none); false without
     // either.
     auto reachMargin(double estimate, double& out) const -> bool;
+    // #257: a frame to fill, reset like a new one: one the render thread has let go of when there is one (its arrays
+    // keep their storage), else a new one. Main thread.
+    auto takeFrame() -> std::shared_ptr<CpuSpriteGpuFrame>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // Waits for the queued frames and reads count x parts instances (16 floats) and their channels (16 floats).
     auto readInstances(const godot::RID& multiMesh, std::uint32_t count, std::vector<float>& instances,
@@ -86,9 +89,13 @@ public:
 #endif
 
     struct State;
+    // #257: what the material was last given (setting a shader parameter every frame costs a name lookup); the
+    // renderer sets the parameters again only when these change.
+    struct Bound final { godot::RID material, channel, slots; bool sorted = false, valid = false; } bound;
 
 private:
     std::shared_ptr<State> state_;
+    std::array<std::shared_ptr<CpuSpriteGpuFrame>, 3> frames_; // takeFrame's recycled frames
 };
 
 } // namespace liberafx::godot_adapter::gpu_detail

@@ -593,6 +593,25 @@ auto CpuSpriteGpu::slotTexture() const -> Ref<Texture2DRD>
     return state_->slotTexture;
 }
 
+auto CpuSpriteGpu::takeFrame() -> std::shared_ptr<CpuSpriteGpuFrame>
+{
+    for (auto& frame : frames_)
+    {
+        if (!frame || frame.use_count() != 1) continue;
+        // Reset like a new frame, keeping the arrays' storage (resized by the caller, mostly to the same size).
+        auto particles = std::move(frame->particles);
+        auto custom = std::move(frame->custom);
+        *frame = CpuSpriteGpuFrame{};
+        frame->particles = std::move(particles);
+        frame->custom = std::move(custom);
+        return frame;
+    }
+    auto made = std::make_shared<CpuSpriteGpuFrame>();
+    for (auto& frame : frames_)
+        if (!frame || frame.use_count() != 1) { if (!frame) { frame = made; break; } }
+    return made;
+}
+
 auto CpuSpriteGpu::reachMargin(double estimate, double& out) const -> bool
 {
     std::lock_guard<std::mutex> guard(state_->lock);

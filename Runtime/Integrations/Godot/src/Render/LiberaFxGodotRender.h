@@ -242,6 +242,7 @@ private:
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
+        std::vector<float> gpuSpriteRandoms; // #257: updateCpuSpriteOnGpu's per-frame randoms, kept
         // #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, the render data of groups 1.. (group 0
         // is this one), each shown to its group's cameras only; fadeKey: a group's copy keeps its draw's LOD key.
         std::vector<std::unique_ptr<CpuParticleRenderInstance>> fadeVariants;

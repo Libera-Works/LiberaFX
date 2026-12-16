@@ -39,12 +39,13 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
         renderable.gpuSprites.reset();
         return Result::Ok;
     }
-    auto frame = std::make_shared<gpu_detail::CpuSpriteGpuFrame>();
+    auto frame = gpu.takeFrame(); // #257: reused when the render thread is done with it
     frame->count = count;
     frame->particles.resize(static_cast<std::int64_t>(sourceCount * kLbCpuSpriteGpuParticleWords * 4));
     frame->custom.resize(static_cast<std::int64_t>(sourceCount * program.customStride * 4));
     // A Procedural Material sprite's random is its material value standard[3] (part 0's copy), as on the CPU path.
-    auto randoms = std::vector<float>{};
+    auto& randoms = renderable.gpuSpriteRandoms; // #257: kept with the renderable, no allocation per frame
+    randoms.clear();
     if (!draw.proceduralMaterial.empty())
     {
         const auto* values = reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr());
@@ -110,13 +111,32 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     }
     const auto positions = frame->positions;
     gpu.submit(renderable.multiMesh.get(), frame);
-    renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", gpu.channelTexture());
+    // #257: the parameters only when they change (each set looks the name up); the textures are replaced when the
+    // buffers grow.
+    static const auto spriteData = godot::StringName("libera_sprite_data");
+    static const auto slotsName = godot::StringName("libera_slots");
+    static const auto sortedName = godot::StringName("libera_sorted");
+    const auto materialRid = renderable.spriteMaterial->get_rid();
+    if (gpu.bound.material != materialRid) gpu.bound.valid = false; // another material: give it everything
+    gpu.bound.material = materialRid;
+    const auto channel = gpu.channelTexture();
+    const auto channelRid = channel.is_valid() ? channel->get_rid() : godot::RID{};
+    if (!gpu.bound.valid || gpu.bound.channel != channelRid)
+        renderable.spriteMaterial->set_shader_parameter(spriteData, channel);
     if (!draw.proceduralMaterial.empty())
     {
         // Sorted, an instance reads its particle's values by the slot it draws (the values are not permuted).
-        renderable.spriteMaterial->set_shader_parameter("libera_slots", gpu.slotTexture());
-        renderable.spriteMaterial->set_shader_parameter("libera_sorted", gpu.sorted());
+        const auto slots = gpu.slotTexture();
+        const auto slotsRid = slots.is_valid() ? slots->get_rid() : godot::RID{};
+        if (!gpu.bound.valid || gpu.bound.slots != slotsRid)
+            renderable.spriteMaterial->set_shader_parameter(slotsName, slots);
+        if (!gpu.bound.valid || gpu.bound.sorted != gpu.sorted())
+            renderable.spriteMaterial->set_shader_parameter(sortedName, gpu.sorted());
+        gpu.bound.slots = slotsRid;
+        gpu.bound.sorted = gpu.sorted();
     }
+    gpu.bound.channel = channelRid;
+    gpu.bound.valid = true;
     const auto instances = count * parts;
     renderable.activeCount = instances;
     renderable.mirrorCount = 0;
