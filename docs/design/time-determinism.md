@@ -60,15 +60,34 @@ Built 2026-12-14.
 - **Parent / child.** The root's setting covers the whole host (root, Spawnable Groups, nested instances). A child
   has no setting of its own.
 - **Per system.** CPU particles, CPU topologies and constraints, World Field (the self-field frame settles per step),
-  effect graph, timeline, Delays: fixed. GPU particles, GPU topologies and fluids: the engines dispatch them once
-  per frame with the frame delta, so they are not fixed yet (engine work: dispatch per step, or per frame with the
-  summed steps). In an EffectWorld the shared World Field frame is captured once per engine frame.
+  effect graph, timeline, Delays: fixed in Core. GPU particles (and the GPU topologies, GPU Field and fluids that run
+  with them): the engines run them once per step of the advance (below). In an EffectWorld the shared World Field
+  frame is captured once per engine frame.
+- **GPU per step (2026-12-16).** Core records the values the GPU glue reads (burst counter and burst value, spawn
+  rate, Emitter Matrix rows, Owner Discontinuity rows) after every fixed step: the glue registers them with
+  `SpawnableHost::watchFixedStepValue` (C: `libera_spawnable_host_watch_fixed_step_value`) before the first stepped
+  advance, for the root and every template, and reads them with `fixedStepValue(scope, node, step)` and
+  `fixedStepTime(step)` (C: `..._fixed_step_value`, `..._fixed_step_time`, `..._fixed_step_info`). An unrecorded value
+  falls back to the current one. The engine then dispatches each GPU program once per step with that step's delta,
+  emission window, burst triggers (counter difference) and spawn rate, so a burst or spawn-rate change inside a
+  30 fps frame lands in the step whose time window holds it, as at 60 fps. A frame with no step dispatches nothing
+  (draws the last step). Every step has the same delta at every frame rate (Godot: the step length; Unreal: step end
+  minus the previous step end, the same values at every rate). Unreal: `LiberaSpawnableRenderFixedStep.cpp`
+  (`FLiberaScopedGpuDispatch::Steps`); Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
+  `LiberaFxRenderScope.StepFixed` and `LiberaFxSpawnableComponent.FixedStep.cs`. Not changed: no GPU shader or
+  particle layout; Godot's execution-debugger playback still advances its GPU once per frame.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
-  (and different without the fixed step), a 1 s hitch runs 4 steps. Native: `liberafx_spawnable_package_version_tests`
-  covers the header flag.
-- **Not yet.** Render interpolation; GPU particles and fluids in fixed steps; an editor preview at another frame
-  rate (the preview runs in the engines, so it needs a preview-protocol frame-rate field); engine-side checks of
-  bit-identical results at different frame rates.
+  (and different without the fixed step), a 1 s hitch runs 4 steps. `--fixed-step-gpu`: the recorded per-step
+  emission counter of `--fixed-step-fixtures` (30/s plus bursts of 5 and 3 inside a 30 fps frame) is the exact
+  expected sequence at 30/60/144 fps. Engines (fixture `fixed-step`): Unreal `Libera.Runtime.FixedStep`, Godot
+  `fixed_step_smoke`, Unity `LiberaFixedStepVerification` play 1 s at 30/60/144 fps and require bit-identical CPU
+  particles and the whole GPU particle buffer. Native: `liberafx_spawnable_package_version_tests` covers the header
+  flag.
+- **Progress (2026-12-16).** Done: Core per-step values + C ABI; Unreal (FixedStep passes), Godot (fixed_step_smoke
+  passes on Forward+ and Mobile); Unity code written, its verification not yet run. Next: run Unity, editor preview
+  at another frame rate, native ctest for the new C functions, site docs EN+JA, test-features.json.
+- **Not yet.** Render interpolation (`fixedStepInfo().alpha`; follow-up issue); an editor preview at another frame
+  rate.
 
 ## Start step (#224)
 

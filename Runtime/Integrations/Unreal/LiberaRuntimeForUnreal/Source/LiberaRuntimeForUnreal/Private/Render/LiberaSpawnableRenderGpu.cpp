@@ -560,9 +560,7 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
             // #147: one simulation per fixed step, each with its own burst and spawn rate.
             for (const auto& step : dispatch.Steps)
             {
-                auto effect = FLiberaGpuEffectValues{};
-                for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row) effect.Rows[row] = step.EffectRows[row];
-                if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(effect))
+                if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(step.Effect))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
                 if (step.Burst > 0) runtime->QueueBurst(step.Burst);
                 if (step.SpawnRate >= 0 && !runtime->SetDynamicSpawnRate(step.SpawnRate))

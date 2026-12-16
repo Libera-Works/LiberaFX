@@ -139,6 +139,14 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FIXED_STEP_FIXTURES": "{fixtures}/fixed-step"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#147: a 60 Hz fixed-step effect gives bit-identical CPU particles and GPU particle buffer at 30, 60 and 144 fps."
+    },
     "LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_MOVING_HOME_FIXTURES": "{fixtures}/moving-home"

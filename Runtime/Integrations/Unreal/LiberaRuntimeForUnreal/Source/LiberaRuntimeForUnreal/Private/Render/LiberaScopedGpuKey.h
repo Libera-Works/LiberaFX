@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
 
 // Logical scheduling key inside ONE effect-owned render state/Host. Saved
 // system IDs select programs; they never replace GPU scope/nonce/birth IDs.
@@ -47,7 +48,7 @@ struct FLiberaScopedGpuDispatch
         uint32 Burst = 0;
         double SpawnRate = -1;
         FMatrix44f Emitter = FMatrix44f::Identity;   // the step's Emitter Matrix (identity when unconnected)
-        FVector4f EffectRows[6];                     // the step's Owner Discontinuity rows (FLiberaGpuEffectValues)
+        FLiberaGpuEffectValues Effect;               // the step's Owner Discontinuity rows
     };
     TArray<FStep, TInlineAllocator<4>> Steps;
 };

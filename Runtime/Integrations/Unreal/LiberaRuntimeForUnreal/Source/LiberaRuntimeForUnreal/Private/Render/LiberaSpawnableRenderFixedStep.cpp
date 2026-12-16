@@ -4,8 +4,6 @@
 // window of that step, so a burst is born in the step that holds its trigger at any frame rate.
 #include "LiberaSpawnableRenderStateImpl.h"
 
-static_assert(FLiberaGpuEffectValues::RowCount == sizeof(FLiberaScopedGpuDispatch::FStep::EffectRows) / sizeof(FVector4f));
-
 ELiberaRuntimeResult FLiberaSpawnableRenderState::FImpl::ReadScopeValue(FGuid container, int64 instance, FGuid node,
     int32 fixedStep, FVector4& value, int32& width) const
 {
@@ -63,14 +61,14 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
         if (Owner.ReadScopeEmissionWindow(instance.Container, instance.Id, start, instance.Started, end, open, seconds) !=
             ELiberaRuntimeResult::Ok)
             return Fail(TEXT("GPU scope emission end could not be read."));
-        auto next = FLiberaScopedGpuDispatch::FStep{static_cast<float>(end - start), static_cast<float>(FMath::Min(end - start, seconds))};
+        auto next = FLiberaScopedGpuDispatch::FStep{};
+        next.Delta = static_cast<float>(end - start);
+        next.EmissionDelta = static_cast<float>(FMath::Min(end - start, seconds));
         auto connected = false;
-        auto effect = FLiberaGpuEffectValues{};
         if (!ReadGpuDrawTransform(*instance.Definition, system, instance.Container, instance.Id, next.Emitter, connected, true,
                 false, index) ||
-            !ReadGpuEffectValues(*instance.Definition, system, instance.Container, instance.Id, effect, index))
+            !ReadGpuEffectValues(*instance.Definition, system, instance.Container, instance.Id, next.Effect, index))
             return false;
-        for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row) next.EffectRows[row] = effect.Rows[row];
         if (open && burstPair)
         {
             auto count = FVector4{}, value = FVector4{};
