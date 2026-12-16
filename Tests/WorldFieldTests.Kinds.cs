@@ -121,7 +121,7 @@ internal static partial class WorldFieldTests
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect));
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             prepare?.Invoke(library, host);
-            Check(createWorld(4, 1, out var world));
+            Check(createWorld(4, 0, out var world));
             try
             {
                 var step = new EffectFrame[1];

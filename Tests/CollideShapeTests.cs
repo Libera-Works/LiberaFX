@@ -111,7 +111,7 @@ internal static class CollideShapeTests
                 GraphValidator.ValidateDocument(graph);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                Check(createWorld(4, 1, out var world));
+                Check(createWorld(4, 0, out var world));
                 var pixels = Marshal.AllocHGlobal(64 * 64 * sizeof(float));
                 try
                 {
@@ -204,7 +204,7 @@ internal static class CollideShapeTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int UsesSceneDepth(ulong host, out uint uses);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, ulong workerThreads, out ulong world); // #251: 0 = one thread
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSceneDepth(ulong world, ref SceneDepthImage image, ref CoordinateBasis basis);

@@ -100,7 +100,7 @@ internal static partial class PointSetCompilationTests
         var publish = Export<SetSharedPoints>("libera_effect_world_set_shared_points");
         var stats = Export<SharedStats>("libera_effect_world_shared_point_stats");
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
-        Check(worldCreate(4, 1, out var world));
+        Check(worldCreate(4, 0, out var world));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
@@ -138,7 +138,7 @@ internal static partial class PointSetCompilationTests
         public uint StructSize, ExplicitSchema;
         public ulong Publishers, Points, RejectedPublishers, DroppedPoints, MissingAttributes, Readers;
     }
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, uint workers, out ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, ulong workerThreads, out ulong world); // #251: 0 = one thread
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] SharedFrame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldRelease(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSharedPoints(ulong world, ulong publisher,

@@ -379,6 +379,52 @@
       "timeoutSeconds": 300,
       "testHooks": false
     },
+    "thread_provider_smoke": {
+      "$comment": "#251 thread provider: 120 effects bit-identical on 1/2/8 WorkerThreadPool lanes; timing of 100 Fountain effects.",
+      "files": [
+        {
+          "from": "batch/CpuFountain-100.lfxp",
+          "to": "CpuFountain-100.lfxp"
+        },
+        {
+          "from": "batch/CpuFountain-100.id",
+          "to": "CpuFountain-100.id"
+        },
+        {
+          "from": "batch/CpuFountain-512.lfxp",
+          "to": "CpuFountain-512.lfxp"
+        },
+        {
+          "from": "batch/CpuFountain-512.id",
+          "to": "CpuFountain-512.id"
+        },
+        {
+          "from": "batch/CpuFountain-1000.lfxp",
+          "to": "CpuFountain-1000.lfxp"
+        },
+        {
+          "from": "batch/CpuFountain-1000.id",
+          "to": "CpuFountain-1000.id"
+        },
+        {
+          "from": "batch/CpuFountain-10000.lfxp",
+          "to": "CpuFountain-10000.lfxp"
+        },
+        {
+          "from": "batch/CpuFountain-10000.id",
+          "to": "CpuFountain-10000.id"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": true
+    },
     "shared_chandelier_smoke": {
       "files": [
         {

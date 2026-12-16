@@ -615,6 +615,7 @@ godot::Dictionary LiberaEffectPlayer::get_render_stats() const
         ? playback_->renderer->renderStats() : godot::Dictionary{};
     result["simulation_shared_frame_effects"] = sharedFrameEffects_;
     result["simulation_workers"] = sharedFrameWorkers_;
+    result["simulation_world_advance_ms"] = sharedFrameAdvanceMs_; // #251: the whole shared world's last advance
     result["prepared_host"] = playback_ && playback_->packageHost && static_cast<bool>(playback_->packageHost.get_deleter().pool);
     if (playback_ && playback_->gpu)
     {

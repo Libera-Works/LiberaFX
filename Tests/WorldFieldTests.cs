@@ -62,7 +62,7 @@ internal static partial class WorldFieldTests
             var auraBytes = SpawnableGroupPackageBinary.Serialize(auraPackage);
             Check(create(crystalBytes, (ulong)crystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var crystalHost));
             Check(create(auraBytes, (ulong)auraBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var auraHost));
-            Check(createWorld(8, 2, out var world));
+            Check(createWorld(8, 0, out var world));
             var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
@@ -108,7 +108,7 @@ internal static partial class WorldFieldTests
                 var farCrystalBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(crystal))));
                 Check(create(farCrystalBytes, (ulong)farCrystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farCrystal));
                 Check(create(auraBytes, (ulong)auraBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farAura));
-                Check(createWorld(8, 2, out var farWorld));
+                Check(createWorld(8, 0, out var farWorld));
                 try
                 {
                     const double distant = 1e6;
@@ -727,7 +727,7 @@ internal static partial class WorldFieldTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, ulong workerThreads, out ulong world); // #251: 0 = one thread
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);

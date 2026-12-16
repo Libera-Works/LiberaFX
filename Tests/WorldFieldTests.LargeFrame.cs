@@ -88,7 +88,7 @@ internal static partial class WorldFieldTests
             var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect));
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            Check(Export<CreateWorld>("libera_effect_world_create")(4, 1, out var world));
+            Check(Export<CreateWorld>("libera_effect_world_create")(4, 0, out var world));
             try
             {
                 var frames = new EffectFrame[1];

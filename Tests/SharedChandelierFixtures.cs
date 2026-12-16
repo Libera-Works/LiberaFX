@@ -203,7 +203,7 @@ internal static class SharedChandelierFixtures
             _api = api;
             _system = system;
             _reversed = reversed;
-            Check(api.WorldCreate(4, 1, out _world));
+            Check(api.WorldCreate(4, 0, out _world));
             for (var index = 0; index < _hosts.Length; ++index)
                 Check(api.Create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _hosts[index]));
         }
@@ -280,7 +280,7 @@ internal static class SharedChandelierFixtures
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, uint workers, out ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldCreate(uint effects, ulong workerThreads, out ulong world); // #251: 0 = one thread
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldAdvance(ulong world, [In, Out] Frame[] frames, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int WorldRelease(ulong world);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSharedPoints(ulong world, ulong publisher,

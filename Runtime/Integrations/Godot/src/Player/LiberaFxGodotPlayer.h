@@ -559,13 +559,15 @@ private:
 public:
     uint64_t shared_revision() const { return sharedRevision_; }
     const CoordinateBasis& coordinate_basis() const { return coordinateBasis_; }
-    void record_shared_frame(std::size_t effects, std::size_t workers)
+    void record_shared_frame(std::size_t effects, const EffectWorldStats& world)
     {
-        sharedFrameEffects_ = static_cast<int64_t>(effects); sharedFrameWorkers_ = static_cast<int64_t>(workers);
+        sharedFrameEffects_ = static_cast<int64_t>(effects); sharedFrameWorkers_ = static_cast<int64_t>(world.lastExecutingLanes);
+        sharedFrameAdvanceMs_ = (world.lastParallelSeconds + world.lastBigSeconds + world.lastOwnerSeconds) * 1000; // #251
     }
 private:
     uint64_t sharedRevision_ = 0;
     int64_t sharedFrameEffects_ = 0, sharedFrameWorkers_ = 0;
+    double sharedFrameAdvanceMs_ = 0;
 };
 
 } // namespace liberafx::godot_adapter

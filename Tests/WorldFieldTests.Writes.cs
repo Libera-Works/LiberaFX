@@ -97,7 +97,7 @@ internal static partial class WorldFieldTests
             var gustHost = Host(gust);
             var leafHost = Host(leaf);
             var pebbleHost = Host(pebble);
-            Check(createWorld(8, 2, out var world));
+            Check(createWorld(8, 0, out var world));
             var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
@@ -260,7 +260,7 @@ internal static partial class WorldFieldTests
         var hosts = new ulong[3];
         for (var index = 0; index < hosts.Length; ++index)
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out hosts[index]));
-        Check(createWorld(8, 2, out var world));
+        Check(createWorld(8, 0, out var world));
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {

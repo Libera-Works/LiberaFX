@@ -124,7 +124,7 @@ internal static partial class WorldFieldTests
 
             var host = Host(spinner);
             var other = Host(spinner);
-            Check(createWorld(4, 1, out var world));
+            Check(createWorld(4, 0, out var world));
             var unity = UnityBasis;
             try
             {
@@ -191,7 +191,7 @@ internal static partial class WorldFieldTests
                 swarms.Fields[swarms.Find(ParticleSamples.ActorSwarmCircle)].ForceMode == WorldFieldForceMode.Vortex,
                 "FieldActorSwarm collects the player three ways (Out, Out, Around).");
             var swarmHost = Host(sample);
-            Check(createWorld(2, 1, out var swarmWorld));
+            Check(createWorld(2, 0, out var swarmWorld));
             try
             {
                 var time = 0.0;

@@ -76,7 +76,7 @@ void LiberaSharedEffectWorld::_process(double)
         auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
         // Event handlers may stop/free/restart another player after the join.
         if (host && index < count && frames_[index].host == host) {
-            player->record_shared_frame(count, world_->stats().lastExecutingLanes);
+            player->record_shared_frame(count, world_->stats());
             const auto result = status == Result::Ok ? frames_[index].result : host->advance(next.time, next.delta);
             player->apply_budget_visibility(host->budgetHidden()); // #233
             player->complete_shared(next.generation, next.time, result);
@@ -123,7 +123,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));
         auto* host = player ? player->shared_host(entry.generation, entry.revision) : nullptr;
         if (!host || frames[entry.frame].host != host) { continue; }
-        player->record_shared_frame(frames.size(), world_->stats().lastExecutingLanes);
+        player->record_shared_frame(frames.size(), world_->stats());
         const auto result = status == Result::Ok ? frames[entry.frame].result : host->advance(entry.time, delta);
         player->apply_budget_visibility(host->budgetHidden()); // #233
         const auto completed = player->complete_shared(entry.generation, entry.time, result);

@@ -192,7 +192,7 @@ internal static partial class WorldFieldTests
                 // In a world: the Blast pushes the game's rigid bodies once, and a hand pulls the plasma.
                 (double MeanX, uint Held, uint Impulses) InWorld(bool withHand)
                 {
-                    Check(createWorld(8, 2, out var world));
+                    Check(createWorld(8, 0, out var world));
                     var plasmaHost = Host(plasma);
                     var explosionHost = Host(explosion);
                     try

@@ -1508,7 +1508,8 @@
         "Runtime/tests/TestThreads.h",
         "Runtime/tests/cmake/thread-provider.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaThreadProviderTests.cpp",
-        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*"
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*",
+        "Runtime/Integrations/Godot/Tests/thread_provider_smoke.gd"
       ],
       "dependsOn": [
         "runtime-host",
@@ -1523,6 +1524,9 @@
         "unreal": [
           "Libera.Runtime.ThreadProvider",
           "Libera.Runtime.SharedSimulation"
+        ],
+        "godot": [
+          "thread_provider_smoke"
         ]
       },
       "smoke": {
@@ -1531,6 +1535,9 @@
         ],
         "unreal": [
           "Libera.Runtime.ThreadProvider"
+        ],
+        "godot": [
+          "thread_provider_smoke"
         ]
       }
     },
