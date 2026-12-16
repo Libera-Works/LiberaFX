@@ -161,6 +161,12 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaEmitIdleVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_EMIT_FIXTURES": "{fixtures}/batch"
+      },
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_BUDGET_FIXTURES": "{fixtures}/draw-order"

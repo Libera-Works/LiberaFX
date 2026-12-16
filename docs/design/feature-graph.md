@@ -577,12 +577,15 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 - Depends on: `runtime-host`, `game-io`, `samples`
 - Used by: nothing
-- Files: `Services/Samples/ParticleSamples.EmitPatterns.cs`, `Runtime/tests/EmitPatternTests.cpp`, `Runtime/tests/cmake/emit-patterns.cmake`, `docs/site/emit-without-new-effects.md`, `docs/site/ja/emit-without-new-effects.md`, `Assets/Samples/ElementHits.lfxproj`, `Assets/Samples/BulletHell.lfxproj`, `Tests/EmitPatternEditorTests.cs`, `Views/Graph/EffectOverviewView.axaml`
+- Files: `Services/Samples/ParticleSamples.EmitPatterns.cs`, `Runtime/tests/EmitPatternTests.cpp`, `Runtime/tests/cmake/emit-patterns.cmake`, `docs/site/emit-without-new-effects.md`, `docs/site/ja/emit-without-new-effects.md`, `Assets/Samples/ElementHits.lfxproj`, `Assets/Samples/BulletHell.lfxproj`, `Tests/EmitPatternEditorTests.cs`, `Runtime/Integrations/Godot/Tests/emit_idle_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEmitIdleVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEmitIdleTests.cpp`, `Views/Graph/EffectOverviewView.axaml`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` (smoke), `--emit-patterns` (smoke), `--limits`, `--scalability` |
 | Native | ctest | `liberafx_emit_pattern_fixture_tests`, `liberafx_runtime_profile_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.EmitIdle` |
+| Engine | Godot | `emit_idle_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEmitIdleVerification.Run` |
 
 ### Editor and authoring
 

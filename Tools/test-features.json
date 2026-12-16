@@ -1573,6 +1573,9 @@
         "Assets/Samples/ElementHits.lfxproj",
         "Assets/Samples/BulletHell.lfxproj",
         "Tests/EmitPatternEditorTests.cs",
+        "Runtime/Integrations/Godot/Tests/emit_idle_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaEmitIdleVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEmitIdleTests.cpp",
         "Views/Graph/EffectOverviewView.axaml"
       ],
       "dependsOn": [
@@ -1590,6 +1593,15 @@
         "ctest": [
           "liberafx_emit_pattern_fixture_tests",
           "liberafx_runtime_profile_tests"
+        ],
+        "godot": [
+          "emit_idle_smoke"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaEmitIdleVerification.Run"
+        ],
+        "unreal": [
+          "Libera.Runtime.EmitIdle"
         ]
       },
       "smoke": {
