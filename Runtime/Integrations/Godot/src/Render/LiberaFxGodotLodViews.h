@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/LbDrawLevels.h"
+#include "liberafx/LbRenderGraph.h"
 
 #include <godot_cpp/variant/vector3.hpp>
 
@@ -45,6 +46,21 @@ auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot:
 // The tier LOD uses for a host quality snapshot (Known: its tier, else High).
 auto tierOf(bool known, int tier) -> int;
 
+// #249 (quality-lod.md §8.2): marks a draw (its instance key) whose Render Graph reads LOD Fade: it then keeps drawing
+// through the scope's transition window at a LOD border. lodFade: the draw's LOD Fade (fade, progress, direction, 0)
+// from its last layerMask (the camera that shows it most; 1, 1, 0, 0 when unknown). forget: drop a destroyed draw.
+void markFades(std::uint64_t instanceKey);
+void lodFade(std::uint64_t instanceKey, double out[4]);
+void forget(std::uint64_t instanceKey);
+// A CPU Render Graph's LOD Fade for the draw instanceKey (marks it when the graph reads LOD Fade).
+inline auto applyLodFade(RenderGraphEvaluator& evaluator, std::uint64_t instanceKey) -> Result
+{
+    if (!evaluator.program().readsLodFade()) return Result::Ok;
+    markFades(instanceKey);
+    double fade[4];
+    lodFade(instanceKey, fade);
+    return evaluator.setLodFade(fade);
+}
 // Verification: the band a camera got last for instanceKey, or levels::kLbNoPreviousBand.
 auto lastBand(std::uint64_t instanceKey, std::uint64_t cameraId) -> std::int32_t;
 

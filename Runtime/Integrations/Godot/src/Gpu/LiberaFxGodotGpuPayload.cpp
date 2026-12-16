@@ -212,6 +212,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     out.metaballMaxGridResolution = static_cast<std::int32_t>(renderer.metaball.maxGridResolution);
     out.renderPacket = bytes(renderer.renderGraph.packet);
     out.renderStride = renderer.renderGraph.stride;
+    out.readsLodFade = renderer.renderGraph.readsLodFade;
     for (auto lane = 0u; lane < out.renderSlots.size(); ++lane)
         out.renderSlots[lane] = static_cast<std::uint32_t>(std::max(renderer.renderGraph.slots[lane], 0));
     for (auto lane = 0u; lane < out.modelSlots.size(); ++lane)

@@ -399,6 +399,14 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_lod_band_for(double* bands, uint count, double distance, int previous,
             double hysteresis, out int band);
+        // #249 the LOD transition window: one view's state, stepped by Core's rule, and the scope's window.
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct NativeLodViewState { internal int band, fromBand; internal double elapsed; }
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_lod_view_step(double* bands, uint count, double distance, double hysteresis,
+            double deltaSeconds, double window, ref NativeLodViewState state, out int band);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_lod_transition(IntPtr description, out double seconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_draw_string(IntPtr description, uint draw, uint which,
             byte* destination, ulong capacity, out ulong byteCount);
@@ -826,7 +834,9 @@ namespace LiberaFx.Unity
                 }
             NativeDescriptions.Require(NativeDescriptions.libera_render_description_lod_default_tier(Handle, out var defaultTier),
                 "libera_render_description_lod_default_tier");
-            return new LiberaFxLodLevels(hysteresis, bands, all, masks, (int)defaultTier);
+            NativeDescriptions.Require(NativeDescriptions.libera_render_description_lod_transition(Handle, out var transition),
+                "libera_render_description_lod_transition");
+            return new LiberaFxLodLevels(hysteresis, bands, all, masks, (int)defaultTier, transition);
         }
 
         internal NativeDrawInfo Draw(uint draw)

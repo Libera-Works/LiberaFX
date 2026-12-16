@@ -3,6 +3,7 @@
 // main thread, before present, the box is tested against the current camera's frustum; an emitter the Core tracker
 // skips keeps its simulation and particle publication, and present skips its Render Graph and instance writes.
 #include "LiberaFxGodotGpuImpl.h"
+#include "../Render/LiberaFxGodotLodViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/core/object.hpp>
@@ -24,6 +25,14 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root)
         const auto* container = emitter.instanceId != 0 ? emitter.containerId.data() : nullptr;
         // #236 (quality-lod.md §8.1.5): no camera's band draws the emitter this frame (the same key and anchor as the
         // layer mask placeSortedDraws just set, which hides it). Decals and slot draws follow LOD themselves.
+        // #249: a Render Graph that reads LOD Fade takes part in the transition window and gets the draw's value.
+        if (node && emitter.readsLodFade)
+        {
+            lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
+            double fade[4];
+            lod_views::lodFade(static_cast<std::uint64_t>(node->get_instance_id()), fade);
+            for (auto lane = 0; lane < 4; ++lane) emitter.lodFade[static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
+        }
         const auto lodOff = node && !emitter.decal && !emitter.target.renderTexture &&
             !draw_order::drawnAnywhere(emitter.sort, static_cast<std::uint64_t>(node->get_instance_id()), emitter.lodUnitsPerMetre,
                 emitter.sortAnchor, emitter.lodTier);

@@ -12,8 +12,12 @@
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <godot_cpp/classes/time.hpp>
+
 #include <array>
 #include <mutex>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace liberafx::godot_adapter::lod_views {
 
@@ -33,6 +37,15 @@ int firstBit = kLbDefaultFirstLodViewLayer - 1;
 int layerCount = kLbDefaultLodViewLayerCount;
 bool reportedFull = false;
 levels::ViewBandTracker tracker;
+// #249: the draws (instance keys) whose Render Graph reads LOD Fade, and each draw's LOD Fade this frame (the camera
+// that shows it most).
+struct FadeValue final {
+    std::uint64_t frame = ~0ull;
+    bool any = false;
+    std::array<double, 4> values{1, 1, 0, 0};
+};
+std::unordered_set<std::uint64_t> fading;
+std::unordered_map<std::uint64_t, FadeValue> fades;
 
 // The range from the project settings; a range outside layers 1..20 falls back to the defaults (logged once).
 void readRange()
@@ -103,6 +116,14 @@ void collect()
     readRange();
     if (previous != std::make_pair(firstBit, layerCount)) slots = {}; // a changed range reassigns every camera
     tracker.endFrame(frame);
+    // #249: a draw not asked about for a while (destroyed, or no longer limited) is forgotten.
+    for (auto it = fades.begin(); it != fades.end();)
+        if (frame > it->second.frame && frame - it->second.frame > levels::kLbForgetViewFrames)
+        {
+            fading.erase(it->first);
+            it = fades.erase(it);
+        }
+        else ++it;
     auto seen = std::array<bool, kLbMaxLodViewLayers>{};
     auto* tree = godot::Object::cast_to<godot::SceneTree>(godot::Engine::get_singleton()->get_main_loop());
     auto* root = tree ? tree->get_root() : nullptr;
@@ -138,6 +159,11 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     const auto& bands = levels.table->bands[chosen];
     const auto metres = unitsPerMetre > 0 ? unitsPerMetre : 1.0;
     const auto frame = godot::Engine::get_singleton()->get_process_frames();
+    // #249: the window runs on the real clock; only a draw whose Render Graph reads LOD Fade keeps drawing through it.
+    const auto seconds = static_cast<double>(godot::Time::get_singleton()->get_ticks_usec()) / 1e6;
+    const auto window = fading.count(instanceKey) != 0 ? levels.table->transition : 0.0;
+    auto& fade = fades[instanceKey];
+    if (fade.frame != frame) fade = FadeValue{frame};
     auto mask = 0u;
     for (auto index = 0; index < layerCount; ++index)
     {
@@ -146,8 +172,15 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
         if (viewLayer != 0 && (slot.cullMask & viewLayer) == 0) continue; // that camera does not draw the draw's view
         const auto preview = lodDistanceOverride(); // #146/#185 editor LOD preview, else the camera's own distance
         const auto distance = preview >= 0 ? preview : static_cast<double>(slot.position.distance_to(anchor)) / metres;
-        const auto band = tracker.band(instanceKey, slot.camera, bands, distance, levels.table->hysteresis, frame);
-        if (levels::enabled(*levels.table, levels.entry, chosen, band)) mask |= 1u << (firstBit + index);
+        tracker.band(instanceKey, slot.camera, bands, distance, levels.table->hysteresis, frame, seconds,
+            levels.table->transition);
+        const auto transition = levels::transition(*levels.table, levels.entry, chosen,
+            tracker.state(instanceKey, slot.camera), window);
+        if (!transition.drawn) continue;
+        mask |= 1u << (firstBit + index);
+        if (!fade.any || transition.fade > fade.values[0])
+            fade.values = {transition.fade, transition.progress, transition.direction, 0};
+        fade.any = true;
     }
     return mask;
 }
@@ -159,6 +192,31 @@ auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot:
     const auto chosen = static_cast<std::uint32_t>(tier < 0 ? 2 : tier);
     if (!levels::limited(*levels.table, levels.entry, chosen)) return true;
     return layerMask(levels, instanceKey, anchor, unitsPerMetre, tier, 0u, 0u) != 0;
+}
+
+void markFades(std::uint64_t instanceKey)
+{
+    const auto guard = std::lock_guard(lock);
+    fading.insert(instanceKey);
+    // Kept with a fade entry so it is forgotten with it (a draw that is never limited has no other).
+    auto& fade = fades[instanceKey];
+    if (fade.frame == ~0ull) fade.frame = godot::Engine::get_singleton()->get_process_frames();
+}
+
+void lodFade(std::uint64_t instanceKey, double out[4])
+{
+    const auto guard = std::lock_guard(lock);
+    const auto found = fades.find(instanceKey);
+    const auto values = found != fades.end() && found->second.any ? found->second.values : std::array<double, 4>{1, 1, 0, 0};
+    std::copy(values.begin(), values.end(), out);
+}
+
+void forget(std::uint64_t instanceKey)
+{
+    const auto guard = std::lock_guard(lock);
+    fading.erase(instanceKey);
+    fades.erase(instanceKey);
+    tracker.forgetInstance(instanceKey);
 }
 
 auto lastBand(std::uint64_t instanceKey, std::uint64_t cameraId) -> std::int32_t

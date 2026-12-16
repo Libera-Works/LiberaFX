@@ -150,7 +150,7 @@ namespace LiberaFx.Unity
                 }
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld); // #128
-                renderGraph.SetQuality(host.HostQuality);
+                renderGraph.SetQualityAndLodFade(host.HostQuality, definition.sort, parent); // #249
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
             // #168 the draw order: pooled submissions are filled (and submitted) rank by rank.

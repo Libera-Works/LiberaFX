@@ -66,6 +66,14 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     frame->sizeScale = static_cast<float>(draw.drawScale);
     const auto quality = host.hostQuality();
     frame->qualityTier = quality.availability == HostQualityAvailability::Known ? static_cast<std::uint32_t>(quality.tier) + 1u : 0u;
+    if (renderable.renderEvaluator && renderable.renderEvaluator->program().readsLodFade()) // #249
+    {
+        const auto key = static_cast<std::uint64_t>(renderable.instance.get().get_id());
+        lod_views::markFades(key);
+        double fade[4];
+        lod_views::lodFade(key, fade);
+        for (auto lane = 0u; lane < 4u; ++lane) frame->lodFade[lane] = static_cast<float>(fade[lane]);
+    }
     for (auto row = 0; row < 3; ++row)
     {
         for (auto column = 0; column < 3; ++column)

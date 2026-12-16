@@ -48,6 +48,7 @@ struct CpuSpriteGpuFrame final {
     // gpu-render-graph Rows: the view (camera in effect world), then the draw context, row-major.
     std::array<float, 32> renderRows{};
     std::array<float, 4> projection{};
+    std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f}; // #249 fade, progress, direction, 0
     float sizeScale = 1;
     std::uint32_t qualityTier = 0; // tier + 1, 0 when the game has not provided one
     // Effect world to the MultiMesh instance's space, affine rows.

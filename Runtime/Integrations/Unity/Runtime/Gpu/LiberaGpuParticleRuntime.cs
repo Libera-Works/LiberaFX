@@ -123,6 +123,7 @@ namespace LiberaFx.Unity
             TracePassId = Shader.PropertyToID("_TracePass"), TraceCountId = Shader.PropertyToID("_TraceCount"),
             QualityTierId = Shader.PropertyToID("_QualityTier"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
+            LodFadeId = Shader.PropertyToID("_LodFade"), // #249
             PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
@@ -740,6 +741,9 @@ namespace LiberaFx.Unity
             // #124: Render View Projection (render uniform 23), effect space.
             render.SetVector(ViewProjectionId, new Vector4((float)renderProjection[0], (float)renderProjection[1],
                 (float)renderProjection[2], (float)renderProjection[3]));
+            // #249: LOD Fade is not fed to GPU Render Graphs in Unity yet: zero (= fully shown) every dispatch, as the
+            // compute shader object is shared by every draw.
+            render.SetVector(LodFadeId, Vector4.zero);
             state.MarkSubmitted();
             render.Dispatch(renderKernel, (program.capacity + 63) / 64, 1, 1);
             return true;

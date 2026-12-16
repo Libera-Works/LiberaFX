@@ -12,6 +12,8 @@ namespace LiberaFx.Unity
     {
         internal const int TierCount = 5;
         internal readonly double hysteresis;
+        /// <summary>#249: the LOD transition window in seconds (0 = instant).</summary>
+        internal readonly double transition;
         internal readonly double[][] bands;
         /// <summary>The project's default tier baked into the package: the tier while the game provides none.</summary>
         internal readonly int defaultTier;
@@ -19,8 +21,9 @@ namespace LiberaFx.Unity
         readonly ulong[,] masks;
 
         internal LiberaFxLodLevels(double hysteresis, double[][] bands, bool[,] all, ulong[,] masks,
-            int defaultTier = (int)HostQualityTier.High)
+            int defaultTier = (int)HostQualityTier.High, double transition = 0.5)
         {
+            this.transition = transition;
             this.defaultTier = Mathf.Clamp(defaultTier, 0, TierCount - 1);
             this.hysteresis = hysteresis;
             this.bands = bands;
@@ -55,7 +58,14 @@ namespace LiberaFx.Unity
     /// </summary>
     internal static class LiberaFxLodViews
     {
-        struct State { internal int band, frame, bandCount, overrideGeneration; }
+        struct State
+        {
+            internal int band, frame, bandCount, overrideGeneration;
+            internal NativeDescriptions.NativeLodViewState view; // #249 band, the band it left, seconds since
+            internal float time;
+        }
+        // #249: the entries (per scope) whose Render Graph reads LOD Fade: they keep drawing through the window.
+        static readonly HashSet<(LiberaFxLodLevels levels, int entry)> fading = new HashSet<(LiberaFxLodLevels, int)>();
         static readonly Dictionary<(int owner, LiberaFxLodLevels levels, int camera), State> states =
             new Dictionary<(int, LiberaFxLodLevels, int), State>();
         static readonly List<(int, LiberaFxLodLevels, int)> stale = new List<(int, LiberaFxLodLevels, int)>();
@@ -95,8 +105,58 @@ namespace LiberaFx.Unity
             if (levels == null || sort.lodEntry < 0 || !camera || !owner) return true;
             var tier = CurrentTier(levels);
             if (!levels.Limited(sort.lodEntry, tier)) return true;
-            return levels.Enabled(sort.lodEntry, tier, Band(camera, levels, owner, tier));
+            Band(camera, levels, owner, tier);
+            return Transition(levels, sort.lodEntry, tier, StateOf(camera, levels, owner), out _);
         }
+
+        /// <summary>#249: marks the renderer's entry as reading LOD Fade (it then takes part in transition windows).</summary>
+        internal static void MarkFades(LiberaFxDrawSort sort)
+        {
+            if (sort?.lod != null && sort.lodEntry >= 0) fading.Add((sort.lod, sort.lodEntry));
+        }
+
+        /// <summary>
+        /// #249: the renderer's LOD Fade (fade, progress, direction, 0) this frame: the camera that shows it most among
+        /// those that decided a band in the last two frames; (1, 1, 0, 0) when no window runs.
+        /// </summary>
+        internal static Vector4 LodFade(LiberaFxDrawSort sort, Transform owner)
+        {
+            var result = new Vector4(1, 1, 0, 0);
+            var levels = sort?.lod;
+            if (levels == null || sort.lodEntry < 0 || !owner) return result;
+            var tier = CurrentTier(levels);
+            var any = false;
+            foreach (var pair in states)
+                if (pair.Key.owner == owner.GetHashCode() && ReferenceEquals(pair.Key.levels, levels) &&
+                    Time.frameCount - pair.Value.frame <= 2 &&
+                    Transition(levels, sort.lodEntry, tier, pair.Value.view, out var fade) && (!any || fade.x > result.x))
+                {
+                    result = fade;
+                    any = true;
+                }
+            return result;
+        }
+
+        // Core's transition rule (LbDrawLevels.h transition): drawn in the band, or going out inside the window.
+        static bool Transition(LiberaFxLodLevels levels, int entry, int tier, NativeDescriptions.NativeLodViewState view,
+            out Vector4 fade)
+        {
+            var window = fading.Contains((levels, entry)) ? levels.transition : 0;
+            var now = levels.Enabled(entry, tier, view.band);
+            var before = levels.Enabled(entry, tier, view.fromBand);
+            if (!(window > 0) || view.elapsed >= window || now == before || view.fromBand == -2)
+            {
+                fade = new Vector4(now ? 1 : 0, 1, 0, 0);
+                return now;
+            }
+            var progress = (float)System.Math.Min(1.0, System.Math.Max(0.0, view.elapsed / window));
+            fade = new Vector4(now ? progress : 1 - progress, progress, now ? 1 : -1, 0);
+            return true;
+        }
+
+        static NativeDescriptions.NativeLodViewState StateOf(Camera camera, LiberaFxLodLevels levels, Transform owner) =>
+            states.TryGetValue((owner.GetHashCode(), levels, camera.GetHashCode()), out var state) ? state.view
+                : new NativeDescriptions.NativeLodViewState { band = -2, fromBand = -2, elapsed = 1e30 };
 
         /// <summary>Whether some camera drew the entry in the last two frames (engine objects that are not per camera).</summary>
         internal static bool DrawnAnywhere(LiberaFxDrawSort sort, Transform owner)
@@ -112,7 +172,7 @@ namespace LiberaFx.Unity
                     Time.frameCount - pair.Value.frame <= 2)
                 {
                     seen = true;
-                    any |= levels.Enabled(sort.lodEntry, tier, pair.Value.band);
+                    any |= Transition(levels, sort.lodEntry, tier, pair.Value.view, out _);
                 }
             return !seen || any;
         }
@@ -132,12 +192,15 @@ namespace LiberaFx.Unity
             if (levels.Never(sort.lodEntry, tier)) return false;
             var layer = 1 << owner.gameObject.layer;
             foreach (var camera in RenderingCameras())
-                if (camera && (camera.cullingMask & layer) != 0 && levels.Enabled(sort.lodEntry, tier, Band(camera, levels, owner, tier)))
-                    return true;
+                if (camera && (camera.cullingMask & layer) != 0)
+                {
+                    Band(camera, levels, owner, tier);
+                    if (Transition(levels, sort.lodEntry, tier, StateOf(camera, levels, owner), out _)) return true;
+                }
             var frame = Time.frameCount;
             foreach (var pair in states)
                 if (pair.Key.owner == owner.GetHashCode() && ReferenceEquals(pair.Key.levels, levels) && frame - pair.Value.frame <= 2 &&
-                    levels.Enabled(sort.lodEntry, tier, pair.Value.band))
+                    Transition(levels, sort.lodEntry, tier, pair.Value.view, out _))
                     return true;
             return false;
         }
@@ -169,7 +232,7 @@ namespace LiberaFx.Unity
             return band;
         }
 
-        internal static int Band(Camera camera, LiberaFxLodLevels levels, Transform owner, int tier)
+        internal static unsafe int Band(Camera camera, LiberaFxLodLevels levels, Transform owner, int tier)
         {
             var frame = Time.frameCount;
             Prune(frame);
@@ -178,10 +241,19 @@ namespace LiberaFx.Unity
             states.TryGetValue(key, out var state);
             var known = states.ContainsKey(key) && state.bandCount == bands.Length;
             if (known && state.frame == frame && state.overrideGeneration == overrideGeneration) return state.band;
-            var previous = known ? state.band : -2; // LIBERA_LOD_NO_PREVIOUS_BAND
             var distance = DistanceOverride >= 0 ? DistanceOverride : Vector3.Distance(camera.transform.position, owner.position);
-            var band = BandFor(bands, distance, previous, levels.hysteresis);
-            states[key] = new State { band = band, frame = frame, bandCount = bands.Length, overrideGeneration = overrideGeneration };
+            // #249: Core's step (hysteresis and the transition window) on the real clock; a new state starts no window.
+            var view = known ? state.view : new NativeDescriptions.NativeLodViewState { band = -2, fromBand = -2, elapsed = 1e30 };
+            var now = Time.unscaledTime;
+            var delta = known ? System.Math.Max(0.0, now - state.time) : 0.0;
+            int band;
+            fixed (double* values = bands)
+                NativeDescriptions.Require(NativeDescriptions.libera_lod_view_step(values, (uint)bands.Length, distance,
+                    levels.hysteresis, delta, levels.transition, ref view, out band), "libera_lod_view_step");
+            states[key] = new State
+            {
+                band = band, frame = frame, bandCount = bands.Length, overrideGeneration = overrideGeneration, view = view, time = now
+            };
             return band;
         }
 
@@ -196,6 +268,10 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Verification: forgets every camera.</summary>
-        internal static void Reset() => states.Clear();
+        internal static void Reset()
+        {
+            states.Clear();
+            fading.Clear();
+        }
     }
 }

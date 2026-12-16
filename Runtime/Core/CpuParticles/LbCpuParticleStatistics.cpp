@@ -37,15 +37,15 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
         for (auto stage = 0u; stage < 2; ++stage)
         {
             const auto& path = system.stages[stage].path;
-            auto& out = found->stages[stage];
-            if (out.fallback == CpuBatchFallback::NotRun && path.fallback != CpuBatchFallback::NotRun)
+            auto& stageOut = found->stages[stage];
+            if (stageOut.fallback == CpuBatchFallback::NotRun && path.fallback != CpuBatchFallback::NotRun)
             {
-                out.fallback = path.fallback;
-                out.node = path.node;
+                stageOut.fallback = path.fallback;
+                stageOut.node = path.node;
             }
-            out.batchedRuns += path.batchedRuns;
-            out.interpretedRuns += path.interpretedRuns;
-            out.lanes = std::max(out.lanes, path.lanes);
+            stageOut.batchedRuns += path.batchedRuns;
+            stageOut.interpretedRuns += path.interpretedRuns;
+            stageOut.lanes = std::max(stageOut.lanes, path.lanes);
         }
     }
 }

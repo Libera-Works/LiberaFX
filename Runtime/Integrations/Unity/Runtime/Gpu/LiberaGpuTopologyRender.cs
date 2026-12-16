@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
             OutputsId = Shader.PropertyToID("_Outputs"), PointCapacityId = Shader.PropertyToID("_PointCapacity"),
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
             QualityTierId = Shader.PropertyToID("_QualityTier"), ViewRowsId = Shader.PropertyToID("_ViewRows"),
-            ViewProjectionId = Shader.PropertyToID("_ViewProjection");
+            ViewProjectionId = Shader.PropertyToID("_ViewProjection"), LodFadeId = Shader.PropertyToID("_LodFade");
 
         readonly ComputeShader shader;
         readonly int evaluateKernel, frameKernel;
@@ -72,6 +72,7 @@ namespace LiberaFx.Unity
             shader.SetInt(QualityTierId, qualityTier);
             shader.SetVectorArray(ViewRowsId, viewRows);
             shader.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2], (float)projection[3]));
+            shader.SetVector(LodFadeId, Vector4.zero); // #249: not fed in Unity yet; zero = fully shown (shared shader object)
             var groups = Mathf.CeilToInt(pointCapacity / 64f);
             foreach (var kernel in new[] { evaluateKernel, frameKernel })
             {

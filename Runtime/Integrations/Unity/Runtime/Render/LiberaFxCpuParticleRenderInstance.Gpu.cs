@@ -67,6 +67,7 @@ namespace LiberaFx.Unity
                 estimate = gpuSprites.SizeReach(renderParticles, total, definition.drawScale, Math.Max(Axes(effectToWorld), Axes(toWorld)));
             }
             var customSlots = renderGraph.CustomSlotCount;
+            gpuSprites.LodFade = renderGraph.ReadsLodFade ? FadeFor() : new Vector4(1, 1, 0, 0); // #249
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, gpuProjection,
                 drawMatrix, definition.drawScale, tier, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions);
@@ -112,6 +113,13 @@ namespace LiberaFx.Unity
             submission.SetProceduralInstances(instanceCount, bounds);
             submission.enabled = true;
             statistics?.GeometryUpload(total);
+        }
+
+        // #249: this draw's LOD Fade (marks its entry as reading it).
+        private Vector4 FadeFor()
+        {
+            LiberaFxLodViews.MarkFades(definition.sort);
+            return LiberaFxLodViews.LodFade(definition.sort, parent);
         }
 
         private static float Axes(Matrix4x4 matrix) => Mathf.Max(((Vector3)matrix.GetColumn(0)).magnitude,

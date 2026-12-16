@@ -95,6 +95,7 @@ struct EmitterConfig {
     // stride in floats and the offsets of position, right, up, size and color.
     godot::PackedByteArray renderPacket;
     std::uint32_t renderStride = 0;
+    bool readsLodFade = false; // #249: the Render Graph reads LOD Fade (render uniform 25)
     std::array<std::uint32_t, 5> renderSlots{};
     // A GPU Model Renderer ("builtin:model") instead of the sprite: no texture of its own; its Render
     // Graph declares position, xAxis, yAxis, zAxis, scale and color (modelSlots). modelSource is its model as
@@ -409,6 +410,8 @@ struct EmitterFrame {
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     // #124: the Render View's projection in effect space (gpu-render-graph ViewProjection).
     std::array<float, 4> renderProjection{0.0f, 1.5707964f, 1.0f, 0.1f};
+    // #249: the draw's LOD Fade (fade, progress, direction, 0) from lod_views (gpu-render-graph LodFade).
+    std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
     float renderTime = 0;
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.

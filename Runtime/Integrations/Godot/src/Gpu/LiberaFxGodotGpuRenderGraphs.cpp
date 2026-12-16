@@ -36,6 +36,10 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
     // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
     putWord(data + 144, emitter.qualityTier);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
+    // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
+    putFloat(data + kLbRenderLodFadeOffset, 1.0f - emitter.lodFade[0]);
+    putFloat(data + kLbRenderLodFadeOffset + 4, 1.0f - emitter.lodFade[1]);
+    putFloat(data + kLbRenderLodFadeOffset + 8, emitter.lodFade[2]);
     if (device.buffer_update(resourceOwner.renderParameters, 0, kLbRenderParameterBytes, parameters) != OK)
     {
         return false;
