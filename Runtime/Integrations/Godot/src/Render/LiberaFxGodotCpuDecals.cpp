@@ -167,10 +167,50 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         result = renderable.renderEvaluator->setView(view.data(), projection.data());
         if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, 1);
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
-        if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
-            customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;
     }
+    // #249 (quality-lod.md §8.2.8): a Render Graph that reads LOD Fade marks the decal set (one LOD key for all its
+    // decals); while cameras see different values each group of cameras gets a decal set of its own.
+    if (renderable.decalKey == 0) renderable.decalKey = lod_views::nextDrawKey();
+    const auto key = renderable.decalKey;
+    const auto readsFade = renderable.renderEvaluator->program().readsLodFade() && draw.sort.levels.table;
+    if (readsFade)
+    {
+        lod_views::markFades(key);
+        lod_views::splitsByFade(key);
+    }
+    const auto groups = readsFade ? lod_views::fadeVariants(key) : 1;
+    renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));
+    for (auto group = 0; group < groups; ++group)
+    {
+        auto* pool = &renderable;
+        if (group > 0)
+        {
+            auto& slot = renderable.fadeVariants[static_cast<std::size_t>(group - 1)];
+            if (!slot) slot = std::make_unique<CpuParticleRenderInstance>();
+            pool = slot.get();
+        }
+        if (count > 0)
+        {
+            const lod_views::ScopedVariant scoped(group);
+            if (readsFade) result = lod_views::applyLodFade(*renderable.renderEvaluator, key);
+            if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
+                customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
+            if (result != Result::Ok) return result;
+        }
+        result = placeCpuDecals(host, draw, renderable, *pool, node, placement, evalInverse, count, stride,
+            group == 0 ? 0u : lod_views::variantMask(key, group));
+        if (result != Result::Ok) return result;
+    }
+    return Result::Ok;
+}
+
+auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticleDraw& draw, const CpuParticleRenderInstance& source,
+    CpuParticleRenderInstance& renderable, godot::Node3D& node, const draw_order::Placement& placement,
+    const godot::Transform3D& evalInverse, std::size_t count, std::size_t stride, std::uint32_t groupMask) -> Result
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!server) return Result::NotReady;
     auto world = worldOf(node);
     const auto scenario = world.is_valid() ? world->get_scenario() : godot::RID{};
     const auto fade = cpu_decals_detail::normalFade(draw.decalMaxAngle);
@@ -180,11 +220,11 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         auto instance = OwnedRenderingRid(server->instance_create());
         if (!decal.isValid() || !instance.isValid()) return Result::InsufficientWork;
         server->decal_set_size(decal.get(), godot::Vector3(1, 1, 1));
-        server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_ALBEDO, renderable.decalAlbedo->get_rid());
-        if (renderable.decalNormal.is_valid())
-            server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_NORMAL, renderable.decalNormal->get_rid());
-        if (renderable.decalEmission.is_valid())
-            server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_EMISSION, renderable.decalEmission->get_rid());
+        server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_ALBEDO, source.decalAlbedo->get_rid());
+        if (source.decalNormal.is_valid())
+            server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_NORMAL, source.decalNormal->get_rid());
+        if (source.decalEmission.is_valid())
+            server->decal_set_texture(decal.get(), godot::RenderingServer::DECAL_TEXTURE_EMISSION, source.decalEmission->get_rid());
         server->decal_set_normal_fade(decal.get(), fade);
         server->instance_set_base(instance.get(), decal.get());
         server->instance_set_scenario(instance.get(), scenario);
@@ -196,7 +236,7 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     auto shown = std::size_t{};
     for (auto index = std::size_t{}; index < count; ++index)
     {
-        const auto* row = renderable.renderOutputs.data() + index * stride;
+        const auto* row = source.renderOutputs.data() + index * stride;
         const auto axis = [&](std::size_t slot, std::size_t lane) {
             return godot::Vector3(row[slots[slot]], row[slots[slot] + 1], row[slots[slot] + 2]) * row[slots[4] + lane];
         };
@@ -208,14 +248,16 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
         if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12 || !center.is_finite()) continue;
         const auto& decal = renderable.decals[shown];
         const auto& instance = renderable.decalInstances[shown];
-        server->decal_set_modulate(decal.get(), color * renderable.decalTint);
+        server->decal_set_modulate(decal.get(), color * source.decalTint);
         server->instance_set_scenario(instance.get(), scenario);
         server->instance_set_transform(instance.get(), placement.instance * godot::Transform3D(basis, center));
-        if (draw.sort.levels.table) // #146/#185 LOD view layers (Godot culls decals by the camera's cull mask)
+        if (groupMask != 0) server->instance_set_layer_mask(instance.get(), groupMask); // #249 its group's cameras
+        else if (draw.sort.levels.table) // #146/#185 LOD view layers (Godot culls decals by the camera's cull mask)
         {
             const auto quality = host.hostQuality();
             draw_order::applyInstance(instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre, &placement.instance.origin,
-                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)),
+                source.decalKey);
         }
         ++shown;
     }

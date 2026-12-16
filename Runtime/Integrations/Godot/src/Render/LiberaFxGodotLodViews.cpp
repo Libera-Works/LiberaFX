@@ -13,6 +13,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <unordered_map>
@@ -229,6 +230,12 @@ void lodFade(std::uint64_t instanceKey, double out[4])
         variants.value(variant, value);
         if (variant == 0 || value[0] > out[0]) std::copy(value, value + 4, out);
     }
+}
+
+auto nextDrawKey() -> std::uint64_t
+{
+    static auto next = std::atomic<std::uint64_t>{std::uint64_t{1} << 62};
+    return next.fetch_add(1);
 }
 
 void splitsByFade(std::uint64_t instanceKey)

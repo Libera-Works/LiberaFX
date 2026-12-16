@@ -236,6 +236,7 @@ private:
         std::vector<OwnedRenderingRid> decalInstances;
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
+        std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
         // #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, the render data of groups 1.. (group 0
@@ -360,6 +361,11 @@ private:
                      ribbon_adapter::HistoryScope& ribbonHistory,
                      bool& ribbonHidden, bool& visibleBeforeRibbonFailure) -> Result;
     // One CPU particle draw's frame (not decals or metaballs) into one set of render data (#249: one group's).
+    // #249: one group's decal set (renderable) from source's Render Graph outputs; groupMask: its cameras (0 = group 0).
+    auto placeCpuDecals(SpawnableHost& host, const CpuParticleDraw& draw, const CpuParticleRenderInstance& source,
+                        CpuParticleRenderInstance& renderable, godot::Node3D& node, const draw_order::Placement& placement,
+                        const godot::Transform3D& evalInverse, std::size_t count, std::size_t stride,
+                        std::uint32_t groupMask) -> Result;
     auto updateCpuParticleDraw(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
                                CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     auto updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
