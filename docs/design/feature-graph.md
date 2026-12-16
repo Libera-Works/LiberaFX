@@ -561,13 +561,13 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 - Depends on: `runtime-host`, `cpu-particles`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/platform/LbThreads.h`, `Runtime/Core/LbThreads.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealThreads.cpp`, `Runtime/Core/LbInteropThreads.cpp`, `Runtime/Core/LbInteropThreads.h`, `Runtime/tests/ThreadProviderTests.cpp`, `Runtime/tests/TestThreads.h`, `Runtime/tests/cmake/thread-provider.cmake`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaThreadProviderTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaHandoffTimings.h`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*`, `Runtime/Integrations/Godot/Tests/thread_provider_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxWorkerThreads.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaThreadProviderVerification.cs`, `Services/Compilation/PackageCostWeight.cs`, `Tests/PackageCostWeightTests.cs`
+- Files: `Runtime/include/liberafx/platform/LbThreads.h`, `Runtime/Core/LbThreads.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealThreads.cpp`, `Runtime/Core/LbInteropThreads.cpp`, `Runtime/Core/LbInteropThreads.h`, `Runtime/tests/ThreadProviderTests.cpp`, `Runtime/tests/TestThreads.h`, `Runtime/tests/cmake/thread-provider.cmake`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaThreadProviderTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBigEffectTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaHandoffTimings.h`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*`, `Runtime/Integrations/Godot/Tests/thread_provider_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxWorkerThreads.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaThreadProviderVerification.cs`, `Services/Compilation/PackageCostWeight.cs`, `Tests/PackageCostWeightTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--package-cost-weight` (smoke) |
 | Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_thread_provider_fixture_tests`, `liberafx_effect_world_tests`, `liberafx_interop_playback_tests` |
-| Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.SharedSimulation` |
+| Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.SharedSimulation`, `Libera.Runtime.BigEffect` |
 | Engine | Godot | `thread_provider_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run` (smoke) |
 
