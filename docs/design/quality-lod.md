@@ -46,21 +46,30 @@ effective draw set of a scope instance =
   Shipped default: Low, Medium, High, Ultra, Cinematic; default High. *(Product choice Q1, §10.)*
 - The runtime only sees the index. Names never enter packages.
 
-### 3.2 LOD levels (per scope, per quality)
+### 3.2 LOD levels (per effect, per quality)
 
 A scope is the effect root or a Spawnable Group (each instance has its own origin, like Sort Groups, #130).
 
-For each quality tier a scope has an ordered list of **LOD bands** (`maxDistance` in metres, strictly increasing).
+Decided 2026-12-16 (#247): the effect has **one** set of bands per tier; every scope compiles with it and each scope
+instance still measures its distance from its own origin. (Before #247 each Spawnable Group had its own bands.) Only an
+Effect node copy keeps its own effect's bands, because the memberships inside the copy count them.
+
+For each quality tier the effect has an ordered list of **LOD bands** (`maxDistance` in metres, strictly increasing).
 There is **no design limit on the number of bands**; Core only rejects more than 64 per tier (a documented validation
 limit against corrupt data, `kLbMaxLodBands`).
 A band covers `[previous maxDistance, maxDistance)`; the first starts at 0. Distances beyond the last band are covered
 by no band.
 
-Membership of a draw node, per quality tier:
+Membership of a row of the Quality and LOD table (a renderer card, a draw holding cards, a Spawnable Group), per
+quality tier:
 
 - **All LODs** (default): draws at every distance.
 - **Bands**: draws only while the instance is inside one of the listed bands.
 - **Not listed** under a tier: never draws at that tier.
+
+A card draws where it **and every row above it** draw (the parent rule, #247): the compiler meets the memberships of
+the card, its draw and its Spawnable Groups. Rows above an Effect node copy (and the copy's own row) count only as on or
+off at a tier, because the rows inside count the copy's own bands.
 
 So "the bonfire draws its distortion only within 20 m on High and never on Low" is: Distortion card in High's band
 `~20 m`, removed from Low.
@@ -74,7 +83,7 @@ example "Small hit FX: 10 / 30 / 60 m" and "Big explosion: 50 / 150 / 400 m":
 "lodPresets": [ { "id": "<guid>", "name": "Small hit FX", "bands": [10, 30, 60] } ]
 ```
 
-- Per scope and tier, the bands are either **a preset** (`{ "preset": "<id>", "bands": [copy] }`) or **custom**
+- Per tier, the effect's bands are either **a preset** (`{ "preset": "<id>", "bands": [copy] }`) or **custom**
   (`{ "bands": [...] }`). The editor offers the preset picker plus "Custom".
 - Like a linked Graph Group: the effect keeps the preset's id **and a copy of its bands**. Compiling (editor, live
   preview, converter) uses the preset's **current** bands from the project settings, so an effect picks up a changed
@@ -88,7 +97,7 @@ example "Small hit FX: 10 / 30 / 60 m" and "Big explosion: 50 / 150 / 400 m":
 
 ### 3.3 Hysteresis
 
-One value per scope, **`lodHysteresis` (fraction, default 0.1)**: an instance moves to a farther band when its
+One value per effect (written into every scope; #247), **`lodHysteresis` (fraction, default 0.1)**: an instance moves to a farther band when its
 distance reaches `maxDistance × (1 + h)` and back to the nearer one when it falls below `maxDistance × (1 − h)`.
 The current band is per instance; a new instance takes the band of its first distance without hysteresis.
 
@@ -168,54 +177,46 @@ and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bind
 
 ### 4.2.1 Editor data (as stored)
 
-- Renderer cards: hidden parameter `drawLevels` (`""` = every tier and distance, else the five-entry JSON array as in
-  `entries`). The compiler's LOD pass (`DrawLevelsLowering`, after the draw order pass) rewrites it into the entry
+- Rows: hidden parameter `drawLevels` (`""` = every tier and distance, else the five-entry JSON array as in
+  `entries`) on renderer cards, on Spawnable Groups (declared) and on draws (CPU Particle, GPU Particle, Direct Draw:
+  written by the screen when first changed). The compiler's LOD pass (`DrawLevelsLowering`, after the draw order pass)
+  meets each card with the rows above it (`DrawLevelsTree.Effective`) and rewrites the card's parameter into the entry
   index the target writes.
-- Scope: `LodLevels` on the effect root (`{hysteresis, tiers: [{preset?, bands}] × 5}`), hidden parameter `lodLevels`
-  on a Spawnable Group (an Effect node's copy takes the effect's root settings, like its Sort Groups).
+- Bands: `LodLevels` on the effect root (`{hysteresis, tiers: [{preset?, bands}] × 5}`), written into every scope at
+  compile. An Effect node's copy carries its effect's root settings in the derived hidden `lodLevels` (refreshed with
+  the copy, like its Sort Groups); a `lodLevels` stored on an authored Spawnable Group before #247 is ignored (format
+  version 1, changed in place).
 - `DrawLevelsLowering.Notes` lists what a compile would note (a preset missing from the project, a membership in a
   removed band); the converter prints them, the editor screen shows them.
 
-### 4.3 Engines
-
-| | Quality tier from the game | LOD views |
-|---|---|---|
-| Unreal | `ULiberaQualityLibrary::SetLiberaQualityTier(int32)` (Blueprint; −1 = not provided) and console variable `libera.QualityTier`; no `sg.EffectsQuality` read | every scene view (§3.5) |
-| Unity | `LiberaFxQuality.Tier` (static, −1 = not provided); the component's quality mapping is removed | every rendering camera (§3.5) |
-| Godot | `LiberaFxQuality` singleton `quality_tier` (−1 = not provided); the per-player `quality_tier` stays as an override | the active viewports' cameras, through layers (§3.5) |
-
-Not provided → the runtime profile's `defaultTier` → the project's default tier → High. The project's default tier
-(project.lfxsettings `defaultQualityTier`) is baked at compile: the root render configuration carries
-`"defaultQualityTier"` and every scope's `drawLevels` carries `"defaultTier"`, both only when it is not High.
-- Core: `SpawnableHost` reads the root value; an Unprovided snapshot becomes Known(that tier, PlatformPolicy) before
-  it reaches the instances, so Quality Branch and Scalability read it and `hostQuality()` reports it. Without one,
-  `compareHostQuality` reads Unprovided as High (it returned NotReady before, so with the engine settings no longer
-  read an effect with a Quality Branch failed to play until the game set a tier).
-- GPU Scalability: Unreal `ULiberaSpawnableComponent::HostQualityTier`, Unity `libera_spawnable_host_quality_tier`,
-  Godot `hostQuality()` — the tier the host's nodes read.
-- LOD bands: Unreal `LiberaLodViews::CurrentTier(levels.defaultTier)` and Unity `CurrentTier(levels)` use the scope's
-  `drawLevels.defaultTier` (`libera_render_description_lod_default_tier`); Godot reads `hostQuality()`.
-- Tests: native host_signal_context (AuthoredQualityDefaultLow.lfxp: no tier → Low → whenFalse; Ultra → whenTrue),
-  draw_levels (parse + ABI), .NET `--quality-lod` / `--authored-quality`, Godot `quality_branch_smoke`.
-
-## 5. Editor (#185)
+## 5. Editor (#185, #247)
 
 - **Root card "Quality and LOD"** under the Draw Stack card (Effect → Draw Stack → Quality and LOD). Summary: tiers in
-  use, LOD bands, draws hidden somewhere. The screen and list parts do not depend on the root card (a future Draw card
+  use, LOD bands, rows limited somewhere. The screen and list parts do not depend on the root card (a future Draw card
   can host them, #185 comment).
-- **The screen**: one column per scope (like the Draw Stack). Under each quality tier: **All LODs**, then the bands
-  (`+ LOD` adds one; each band shows "up to N m" and can be edited or removed). Entries are the scope's draw nodes in
-  Draw Stack order (no reordering here), shared list parts with the Draw Stack (name, kind icon, owner). Dragging an
-  entry between All LODs and a band, or removing it from a tier, edits membership; one undo step per action. Selection
-  follows the Draw Stack and the graph.
+- **The screen (#247, decided 2026-12-16)**: one table for the whole effect, two parts.
+  - **Quality Profiles**: rows = draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards below, and
+    Spawnable Groups with their own rows below (Group ▶ draw ▶ card); one check per used tier (on = every distance,
+    off = never). The **parent rule**: a row off at a tier greys out the checks below it there. No "not drawn" text;
+    a small "LOD" mark shows a row limited to some LODs. Rows fold with ▼ / ▶.
+  - **LOD**: one card per used tier, side by side, with "+ LOD" (20 m first, then twice the last border). **No LOD by
+    default**: a tier without bands draws its checked rows at every distance. Selecting a card puts its editor in the
+    **Inspector** (the main window's Inspector through `ActiveGraphProvider.ActiveGpuInspector` with a heading; inline
+    under the cards without a main window): preset picker or Custom, each LOD's range with its far distance (edit,
+    remove), "+ LOD", hysteresis, then per LOD and "beyond the last LOD" the rows on at that tier with a check. The
+    parent rule holds per LOD; beyond the last LOD a row draws only while it is on in every LOD (stored as "every
+    distance"); a row keeps at least one LOD (turning it off entirely is the Quality Profiles check).
+  - Rows inside an Effect node copy are shown read-only; the copy's own row is on / off per tier.
+  - One undo step per action. Band edits keep rows on their distances; a tier left without bands turns limited rows
+    back to every distance.
 - **Bands per tier**: a picker with the project's LOD presets and "Custom". Custom bands are edited in place (add,
-  remove, distance); choosing a preset shows its distances read-only with "Make custom" (copies them). A small mark shows
-  when the effect's copy differs from the current preset (it updates on the next compile/save).
+  remove, distance); choosing a preset shows its distances read-only (choose Custom to copy them).
 - **Project settings**: a "LOD presets" list (name, distances) next to the render target slots and shared point names.
 - **Preview**: the timeline's Quality selector lists the project's tier names (the "Engine" entry is removed: no
   engine setting is read any more) and gets an **LOD distance** override (Auto = from the engine camera, or a fixed
   distance) sent to connected engines.
-- **MCP**: `libera_quality_lod` (read; set bands or a preset per scope and tier, hysteresis, membership) and
+- **MCP**: `libera_quality_lod` (read the bands and the table's rows; set bands or a preset per tier, hysteresis, a
+  row's membership by `nodeId`, refused under an off parent or inside an Effect node copy) and
   `libera_project_settings` gains the LOD preset list. Operator skill section.
 
 ## 6. Determinism

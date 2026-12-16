@@ -11,7 +11,10 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Gpu.Properties}"
-                           IsVisible="{Binding HasGpuInspector}"
+                           IsVisible="{Binding HasGpuInspectorDefaultTitle}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Classes="editor-heading" Text="{Binding ActiveInspectorTitle}"
+                           IsVisible="{Binding HasGpuInspectorOwnTitle}"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 <TextBlock Classes="editor-heading" Text="{Binding InspectorNodeType}"
                            IsVisible="{Binding HasInspectorTarget}"

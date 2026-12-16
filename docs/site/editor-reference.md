@@ -169,8 +169,9 @@ the effect's data lives and how it flows (screenshots of the new layout: #200):
 * **Draw** (bottom) holds the **Draw Stack**: the order in which the renderers
   draw, per scope, with Sort Groups that sort against other effects (see
   [Draw order](draw-order.md)); and **Quality and LOD**, the Draw Stack's
-  second page: which renderers draw at each quality tier and camera distance
-  (see [Quality and LOD](quality-lod.md)).
+  second page: one table of draws, renderer cards and Spawnable Groups with a
+  check per quality tier, and one card per tier for its LODs (camera
+  distances), edited in the Inspector (see [Quality and LOD](quality-lod.md)).
 
 A particle's own Topology Graph is opened from the particle, not from the root.
 

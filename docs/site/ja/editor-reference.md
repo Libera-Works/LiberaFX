@@ -139,7 +139,7 @@ MCP では `libera_graph_read` でノード ID と接続のピン ID を確認�
 * **World Graph**（左）：タグでワールド内のすべてのエフェクトと共有します。三角形に **Field**（上）、**Topology**（左下）、**Constraint**（右下。Constraint に World と Local の形ができるまでは空）が並びます。Field と Topology のマスには数と **編集** ボタンがあり、それぞれのグラフ（World Field、World Topology）を開きます。角と角の矢印は、エフェクトがそのつながりを使うと濃くなります（例：覚える Field を指定したトポロジーのソース）。順番の行は、何が先に動くかを示します。フレームの最初に Field、次にエフェクトのステップ、最後にトポロジーです。
 * **Effect Graph**（中央）：エフェクトの見た目です。パーティクル、レンダラー、Spawnable Group を置きます。ほとんどの作業はここで行います。World や Local との間の実線は読む（Field を読む、◆ 名前を描く）、破線は出す（タグ付きのパーティクルが Field に集められる、パーティクルがトポロジーのソースになる）を表します。ほかの矢印と同じく、使っているときだけ濃くなります。
 * **Local Graph**（右）：同じ三角形を、このエフェクトの中だけで、スコープ（ルートと各 Spawnable Group）ごとに持ちます。Field と Topology のマスの **編集** で、Local Field と Local Topology のグラフを開きます。Spawnable Group があるときは Local 画面が開きます。[Local Field](local-field.md) と [Local Topology](local-field.md#local-topology) を参照してください。
-* **Draw**（下）：**Draw Stack**（スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group。[描画順](draw-order.md)）と、Draw Stack の 2 ページ目の **品質とLOD**（品質ティアとカメラ距離ごとにどのレンダラーを描画するか。[品質とLOD](quality-lod.md)）を持ちます。
+* **Draw**（下）：**Draw Stack**（スコープごとのレンダラーの描画順と、ほかのエフェクトと前後させる Sort Group。[描画順](draw-order.md)）と、Draw Stack の 2 ページ目の **品質とLOD**（描画、レンダラーカード、Spawnable Group の 1 つの表に品質ティアごとのチェックと、ティアごとの LOD（カメラ距離）のカード。LOD はインスペクターで編集。[品質とLOD](quality-lod.md)）を持ちます。
 
 パーティクル自身の Topology Graph は、ルートではなくパーティクルから開きます。
 

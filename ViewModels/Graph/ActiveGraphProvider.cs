@@ -19,6 +19,14 @@ public sealed class ActiveGraphProvider : ObservableObject
         set => SetProperty(ref _activeGpuInspector, value);
     }
 
+    // #247 the heading above ActiveGpuInspector; null = "GPU properties" (a screen other than a GPU workspace names it).
+    private string? _activeInspectorTitle;
+    public string? ActiveInspectorTitle
+    {
+        get => _activeInspectorTitle;
+        set => SetProperty(ref _activeInspectorTitle, value);
+    }
+
     // The GPU Particle / Fluid node whose open workspace supplies ActiveGpuInspector.
     private Guid? _activeGpuContainerId;
     public Guid? ActiveGpuContainerId

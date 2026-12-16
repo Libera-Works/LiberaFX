@@ -7,9 +7,10 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
-// #146/#185 quality and LOD of draws (docs/design/quality-lod.md §3.2, §4.1): the hidden renderer "drawLevels" and
-// scope "lodLevels" parameters, the stored forms, presets baked at compile (the copy when the project lacks them), the
-// package's "drawLevels" with shared entries and each renderer's target "levels", Spawnable scopes and persistence.
+// #146/#185/#247 quality and LOD of draws (docs/design/quality-lod.md §3.2, §4.1, §5): the hidden "drawLevels" of
+// renderer cards and Spawnable Groups, the stored forms, presets baked at compile (the copy when the project lacks
+// them), the package's "drawLevels" with shared entries and each renderer's target "levels", the effect's bands in
+// every Spawnable scope, the parent rule (QualityLodTests.Rows) and persistence.
 public static partial class QualityLodTests
 {
     private static readonly Guid PresetId = Guid.Parse("6b1f3c62-5c1e-4b8e-9f3a-2d7c0e4a9b11");
@@ -25,6 +26,7 @@ public static partial class QualityLodTests
             Package();
             Presets();
             SpawnableScope();
+            Rows();
             Persistence();
             Edits();
             Screen();
@@ -32,7 +34,7 @@ public static partial class QualityLodTests
             SettingsTab();
         }
         finally { QualityLevels.Presets = presets; }
-        Console.WriteLine("Quality and LOD: parameters, stored forms, package entries, presets, Spawnable scopes, persistence, edits and the screen passed.");
+        Console.WriteLine("Quality and LOD: parameters, stored forms, package entries, presets, Spawnable scopes, the parent rule, persistence, edits and the screen passed.");
     }
 
     private static void Require(bool condition, string message)
@@ -53,8 +55,10 @@ public static partial class QualityLodTests
         foreach (var definition in GraphNodeDefinition.All.Where(item => item.RendererCards is { Count: > 0 }))
             Require(definition.Parameters.Single(p => p.Id == DrawLevels.RendererParameterId) is { Hidden: true, Type: "string" } levels &&
                 levels.DefaultValue.GetString() == "", $"{definition.TypeName} has the hidden drawLevels parameter (\"\" = everywhere).");
-        Require(GraphNodeDefinition.Find(GraphNodeKind.SpawnableGroup)!.Parameters.Single(p => p.Id == DrawLevels.ScopeParameterId)
-            is { Hidden: true, Type: "string" }, "A Spawnable Group has the hidden lodLevels parameter.");
+        var spawnable = GraphNodeDefinition.Find(GraphNodeKind.SpawnableGroup)!;
+        Require(spawnable.Parameters.Single(p => p.Id == DrawLevels.RendererParameterId) is { Hidden: true, Type: "string" } &&
+            spawnable.Parameters.All(p => p.Id != DrawLevels.ScopeParameterId),
+            "A Spawnable Group has the hidden drawLevels parameter (a row of the table) and no LOD bands of its own.");
     }
 
     private static LodTierBands Tier(Guid? preset, IReadOnlyList<double> bands) => new(preset, bands);
@@ -87,6 +91,10 @@ public static partial class QualityLodTests
         Rejected(() => DrawLevels.ParseMembership("[true,true]"), "5 tiers", "A short membership");
         Rejected(() => DrawLevels.ParseMembership("[true,true,[-1],true,true]"), "band index", "A negative band index");
         Rejected(() => DrawLevels.ParseMembership("[true,true,\"x\",true,true]"), "true, false", "A text entry");
+        Require(DrawLevels.Intersect(TierMembership.Always, new TierMembership(false, [1])).Bands.SequenceEqual([1]) &&
+            DrawLevels.Intersect(new TierMembership(false, [0, 1]), new TierMembership(false, [1, 2])).Bands.SequenceEqual([1]) &&
+            DrawLevels.Intersect(TierMembership.Always, TierMembership.Always).All &&
+            DrawLevels.Intersect(TierMembership.Never, TierMembership.Always).IsNever, "Rows meet: every distance only when both draw everywhere.");
     }
 
     private static GraphNodeSnapshot Particle(string name, string? membership = null)
@@ -202,13 +210,15 @@ public static partial class QualityLodTests
         return new(Guid.NewGuid(), kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: child, Parameters: []);
     }
 
+    // The effect: "Smoke" (not on Low) and a Spawnable Group "Debris" holding "Chunks"; LOD bands 100 m on Low, 20 / 60 m
+    // on High. A Debris membership (the group row) can be given.
     private static GraphSnapshot Document(out GraphNodeSnapshot debris, out GraphNodeSnapshot chunks, string? debrisLevels = null)
     {
-        chunks = Particle("Chunks", "[[0],[0],[0],[0],[0]]");
+        chunks = Particle("Chunks", "[[0],true,[1],true,true]");
         debris = Node(GraphNodeKind.SpawnableGroup, new GraphSnapshot([chunks], [])) with
         {
             Name = "Debris",
-            Parameters = debrisLevels is null ? [] : [new(DrawLevels.ScopeParameterId, "string", JsonSerializer.SerializeToElement(debrisLevels))]
+            Parameters = debrisLevels is null ? [] : [new(DrawLevels.RendererParameterId, "string", JsonSerializer.SerializeToElement(debrisLevels))]
         };
         var spawn = Node(GraphNodeKind.InputSignal, null) with
         {
@@ -217,42 +227,61 @@ public static partial class QualityLodTests
         return new GraphSnapshot([spawn, Particle("Smoke", "[false,true,true,true,true]"), debris], [new(spawn.Id, debris.Id, "spawn", "then")])
         {
             AutoDestroyWhenIdle = false,
-            LodLevels = Levels(Tier(null, [100]))
+            LodLevels = Levels(Tier(null, [100]), LodTierBands.None, Tier(null, [20, 60]))
         };
+    }
+
+    private static JsonElement ScopeLevels(SpawnableGroupPackage package, Guid? scope)
+    {
+        using var render = JsonDocument.Parse(scope is { } id ? package.Templates.Single(item => item.ContainerId == id).RenderConfiguration : package.RootRenderConfiguration);
+        return render.RootElement.Clone();
     }
 
     private static void SpawnableScope()
     {
         QualityLevels.Presets = [];
-        var scoped = DrawLevels.SerializeScope(Levels(Tier(null, [8]), Tier(null, [8]), Tier(null, [8]), Tier(null, [8]), Tier(null, [8])));
-        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out var debris, out var chunks, scoped)));
-        using var render = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == debris.Id).RenderConfiguration);
-        var levels = render.RootElement.GetProperty(DrawLevelsLowering.Property);
-        Require(levels.GetProperty("tiers").GetRawText() == "[[8],[8],[8],[8],[8]]" && LevelsOf(render.RootElement, chunks.Id) == 0,
-            "A Spawnable scope uses its own bands: " + levels.GetRawText());
-        using var root = JsonDocument.Parse(package.RootRenderConfiguration);
-        Require(root.RootElement.GetProperty(DrawLevelsLowering.Property).GetProperty("tiers").GetRawText() == "[[100],[],[],[],[]]",
-            "The root keeps its own bands.");
-        // Without its own bands, a Spawnable's band 0 does not exist: the membership is dropped to never.
-        var bare = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out var bareDebris, out _)));
-        using var bareRender = JsonDocument.Parse(bare.Templates.Single(item => item.ContainerId == bareDebris.Id).RenderConfiguration);
-        Require(bareRender.RootElement.GetProperty(DrawLevelsLowering.Property).GetProperty("entries").GetRawText() == "[[false,false,false,false,false]]",
-            "A Spawnable without bands does not borrow the root's.");
+        // Every scope compiles with the effect's bands; each Spawnable instance measures from its own origin (engines).
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out var debris, out var chunks)));
+        var levels = ScopeLevels(package, debris.Id).GetProperty(DrawLevelsLowering.Property);
+        Require(levels.GetProperty("tiers").GetRawText() == "[[100],[],[20,60],[],[]]" &&
+            levels.GetProperty("entries").GetRawText() == "[[[0],true,[1],true,true]]" && LevelsOf(ScopeLevels(package, debris.Id), chunks.Id) == 0,
+            "A Spawnable scope writes the effect's bands: " + levels.GetRawText());
+        Require(ScopeLevels(package, null).GetProperty(DrawLevelsLowering.Property).GetProperty("tiers").GetRawText() == "[[100],[],[20,60],[],[]]",
+            "The root writes the same bands.");
+
+        // The group row is the parent: off on Medium, near only on High; Chunks meets it.
+        package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out debris, out _, "[true,false,[0],true,true]")));
+        Require(ScopeLevels(package, debris.Id).GetProperty(DrawLevelsLowering.Property).GetProperty("entries").GetRawText() ==
+            "[[[0],false,false,true,true]]",
+            "A card under a group draws only where the group draws: " + ScopeLevels(package, debris.Id).GetRawText());
+
+        // LOD bands a Spawnable Group stored before #247 are not read any more: it uses the effect's.
+        var stale = Document(out debris, out _);
+        stale = DrawOrderEdits.Apply(stale, new Dictionary<Guid, IReadOnlyList<NodeParameterSnapshot>>
+        {
+            [debris.Id] = [new(DrawLevels.ScopeParameterId, "string", JsonSerializer.SerializeToElement(
+                DrawLevels.SerializeScope(Levels(Tier(null, [8]), Tier(null, [8]), Tier(null, [8]), Tier(null, [8]), Tier(null, [8])))))]
+        });
+        package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(stale));
+        Require(ScopeLevels(package, debris.Id).GetProperty(DrawLevelsLowering.Property).GetProperty("tiers").GetRawText() == "[[100],[],[20,60],[],[]]",
+            "A Spawnable Group's own lodLevels is ignored.");
         Rejected(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out _, out _, "not json"))), "Quality and LOD of 'Debris'",
-            "A broken lodLevels parameter");
+            "A broken group membership");
     }
 
     private static void Persistence()
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(Document(out var debris, out _, DrawLevels.SerializeScope(Levels(Tier(PresetId, [3, 9])))));
+        var document = Document(out var debris, out _, "[true,false,true,true,true]");
+        workspace.InitializeFromSnapshot(document with { LodLevels = Levels(Tier(PresetId, [3, 9])) });
         using var saved = new MemoryStream();
         new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
         saved.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult().Graph;
-        Require(loaded.LodLevels?.Tiers[0].Bands.SequenceEqual([100.0]) == true, "The root's LOD bands are saved with the document.");
-        Require(DrawLevels.Stored(loaded.Nodes.Single(node => node.Id == debris.Id))?.Tiers[0].Preset == PresetId,
-            "A Spawnable's LOD settings (preset id and copy) are saved.");
+        Require(loaded.LodLevels?.Tiers[0].Preset == PresetId && loaded.LodLevels.Tiers[0].Bands.SequenceEqual([3.0, 9.0]),
+            "The effect's LOD bands (preset id and copy) are saved with the document.");
+        Require(DrawLevels.Membership(loaded.Nodes.Single(node => node.Id == debris.Id))[1].IsNever,
+            "A Spawnable Group's row membership is saved.");
         Require(GraphSnapshot.ContentEquals(loaded, loaded with { LodLevels = DrawLevels.ParseScope(DrawLevels.SerializeScope(loaded.LodLevels)) }) &&
             !GraphSnapshot.ContentEquals(loaded, loaded with { LodLevels = null }), "Content equality compares the LOD bands.");
     }

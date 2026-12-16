@@ -4,13 +4,16 @@ using System.Text.Json.Serialization;
 
 namespace LiberaFx.Models.Graph;
 
-// #146/#185 quality and LOD of draws in the effect (docs/design/quality-lod.md §3.2, §3.3, §4.1).
-// A scope (the effect root or a Spawnable Group) stores its LOD bands per quality tier and its hysteresis as JSON: on
-// the root in GraphSnapshot.LodLevels, on a Spawnable Group in the hidden "lodLevels" parameter (like Sort Groups,
-// #130). Each tier's bands are a project preset (its id plus a copy of its bands) or custom bands.
-// Every renderer card stores its membership per tier in the hidden "drawLevels" parameter: "" = every tier, every
-// distance; otherwise a JSON array of five entries, each true (every distance), false (never) or a list of band
-// indices of that tier.
+// #146/#185/#247 quality and LOD of draws in the effect (docs/design/quality-lod.md §3.2, §3.3, §4.1, §5).
+// The effect has one set of LOD bands per quality tier and one hysteresis, stored as JSON in GraphSnapshot.LodLevels;
+// each tier's bands are a project preset (its id plus a copy of its bands) or custom bands. Every scope (the root, each
+// Spawnable Group instance) measures its distance from its own origin with these bands. Only an Effect node's copy
+// keeps the bands of its own effect (the derived hidden "lodLevels" parameter, written when the copy is refreshed),
+// because the memberships inside the copy count that effect's bands.
+// A membership per tier sits in the hidden "drawLevels" parameter of every row of the Quality and LOD table: a
+// Spawnable Group, a draw (the CPU Particle, GPU Particle or Direct Draw holding renderer cards) and a renderer card.
+// "" = every tier, every distance; otherwise a JSON array of five entries, each true (every distance), false (never)
+// or a list of band indices of that tier. A card draws where it and every row above it draw (DrawLevelsTree).
 
 /// <summary>One tier's LOD bands of a scope: a project preset (with a copy of its bands) or custom bands.</summary>
 public sealed record LodTierBands(
@@ -39,9 +42,9 @@ public sealed record TierMembership(bool All, IReadOnlyList<int> Bands)
 
 public static class DrawLevels
 {
-    /// <summary>A renderer card's membership (hidden, JSON).</summary>
+    /// <summary>A row's membership (hidden, JSON): renderer cards, draws and Spawnable Groups.</summary>
     public const string RendererParameterId = "drawLevels";
-    /// <summary>A Spawnable Group's LOD settings (hidden, JSON).</summary>
+    /// <summary>An Effect node copy's bands (hidden, JSON, derived from its effect file; never edited).</summary>
     public const string ScopeParameterId = "lodLevels";
     public const double DefaultHysteresis = 0.1;
     public const double MaximumHysteresis = 0.5;
@@ -98,7 +101,7 @@ public static class DrawLevels
         return IsDefault(levels) ? null : levels;
     }
 
-    /// <summary>The stored settings of a Spawnable Group (null = default).</summary>
+    /// <summary>The bands an Effect node copy carries from its effect (null = default).</summary>
     public static ScopeLodLevels? Stored(GraphNodeSnapshot spawnable) =>
         ParseScope(DrawOrder.Text(spawnable.Parameters, ScopeParameterId));
 
@@ -124,9 +127,17 @@ public static class DrawLevels
 
     // ---- renderer ------------------------------------------------------------------------------------------------
 
-    /// <summary>A renderer's membership (always five entries); every tier and distance when nothing is stored.</summary>
-    public static IReadOnlyList<TierMembership> Membership(GraphNodeSnapshot renderer) =>
-        ParseMembership(DrawOrder.Text(renderer.Parameters, RendererParameterId));
+    /// <summary>A row's membership (always five entries); every tier and distance when nothing is stored.</summary>
+    public static IReadOnlyList<TierMembership> Membership(GraphNodeSnapshot node) =>
+        ParseMembership(DrawOrder.Text(node.Parameters, RendererParameterId));
+
+    /// <summary>Where both draw: every distance only when both do; otherwise the bands both list.</summary>
+    public static TierMembership Intersect(TierMembership left, TierMembership right) =>
+        left.All ? right : right.All ? left : new TierMembership(false, left.Bands.Intersect(right.Bands).Order().ToArray());
+
+    /// <summary>The membership with band lists widened to every distance (a non-empty list) or kept never.</summary>
+    public static IReadOnlyList<TierMembership> TiersOnly(IReadOnlyList<TierMembership> membership) =>
+        membership.Select(tier => tier.IsNever ? TierMembership.Never : TierMembership.Always).ToArray();
 
     public static IReadOnlyList<TierMembership> ParseMembership(string? json)
     {

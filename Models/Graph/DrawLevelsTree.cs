@@ -1,0 +1,136 @@
+namespace LiberaFx.Models.Graph;
+
+// #247 the rows of the Quality and LOD table (docs/design/quality-lod.md §5): one table for the whole effect. Its top
+// rows are the root's draws (a CPU Particle, GPU Particle or Direct Draw, with its renderer cards below it; a card
+// without such an owner is a row of its own) and its Spawnable Groups, each with its own draws and nested groups below
+// it. Every row keeps a membership (DrawLevels): a card draws where it and every row above it draw. An Effect node
+// copy counts its own effect's bands, so rows above it count only as on or off at a tier, and the rows inside the copy
+// are shown but not edited (the copy is rebuilt from its file).
+
+public enum DrawLevelsRowKind
+{
+    Group,
+    Draw,
+    Card
+}
+
+/// <summary>One row of the Quality and LOD table.</summary>
+public sealed record DrawLevelsRow(GraphNodeSnapshot Node, DrawLevelsRowKind Kind, IReadOnlyList<DrawLevelsRow> Children)
+{
+    /// <summary>The card's Draw Stack entry (card rows).</summary>
+    public DrawOrderEntry? Entry { get; init; }
+    /// <summary>The scope a group row opens (group rows).</summary>
+    public DrawOrderScope? Scope { get; init; }
+    /// <summary>An Effect node copy: it counts its own effect's bands, so its row is on or off per tier only.</summary>
+    public bool OwnBands { get; init; }
+    /// <summary>A row inside an Effect node copy: shown, not edited.</summary>
+    public bool ReadOnly { get; init; }
+
+    public IReadOnlyList<TierMembership> Membership => DrawLevels.Membership(Node);
+}
+
+/// <summary>A row with the rows above it (outermost first).</summary>
+public sealed record DrawLevelsPlace(DrawLevelsRow Row, IReadOnlyList<DrawLevelsRow> Ancestors)
+{
+    /// <summary>Every row above it draws at this tier, so the row's own check counts (and can be edited).</summary>
+    public bool ParentsOn(int tier) => Ancestors.All(ancestor => !ancestor.Membership[tier].IsNever);
+
+    /// <summary>The nearest Effect node copy at or above the row (whose bands the row counts), or null for the effect's.</summary>
+    public DrawLevelsRow? BandSource => Row.OwnBands ? Row : Ancestors.LastOrDefault(ancestor => ancestor.OwnBands);
+}
+
+public static class DrawLevelsTree
+{
+    /// <summary>The table's top rows.</summary>
+    public static IReadOnlyList<DrawLevelsRow> Build(GraphSnapshot root) => Build(root, DrawOrder.Build(root));
+
+    public static IReadOnlyList<DrawLevelsRow> Build(GraphSnapshot root, IReadOnlyList<DrawOrderScope> scopes) =>
+        Rows(root, scopes, scopes[0], readOnly: false);
+
+    /// <summary>Every row, depth first, with the rows above it.</summary>
+    public static IEnumerable<DrawLevelsPlace> Walk(IReadOnlyList<DrawLevelsRow> rows)
+    {
+        var stack = new List<DrawLevelsRow>();
+        IEnumerable<DrawLevelsPlace> Visit(IReadOnlyList<DrawLevelsRow> level)
+        {
+            foreach (var row in level)
+            {
+                yield return new DrawLevelsPlace(row, stack.ToArray());
+                stack.Add(row);
+                foreach (var place in Visit(row.Children)) yield return place;
+                stack.RemoveAt(stack.Count - 1);
+            }
+        }
+        return Visit(rows);
+    }
+
+    public static DrawLevelsPlace? Find(IReadOnlyList<DrawLevelsRow> rows, Guid nodeId) =>
+        Walk(rows).FirstOrDefault(place => place.Row.Node.Id == nodeId);
+
+    /// <summary>
+    /// Where a card draws: its membership met with every row above it. Rows at or above the Effect node copy whose bands
+    /// the card counts only say on or off (their band lists count other bands).
+    /// </summary>
+    public static IReadOnlyList<TierMembership> Effective(DrawLevelsPlace place)
+    {
+        var source = place.BandSource;
+        var outside = source is null ? -1 : place.Row == source ? place.Ancestors.Count : IndexOf(place.Ancestors, source);
+        var result = place.Row == source ? DrawLevels.TiersOnly(place.Row.Membership) : place.Row.Membership;
+        for (var index = 0; index < place.Ancestors.Count; index++)
+        {
+            var membership = index <= outside ? DrawLevels.TiersOnly(place.Ancestors[index].Membership) : place.Ancestors[index].Membership;
+            result = result.Select((tier, slot) => DrawLevels.Intersect(membership[slot], tier)).ToArray();
+        }
+        return result;
+    }
+
+    private static int IndexOf(IReadOnlyList<DrawLevelsRow> rows, DrawLevelsRow row)
+    {
+        for (var index = 0; index < rows.Count; index++)
+            if (ReferenceEquals(rows[index], row)) return index;
+        return -1;
+    }
+
+    private static IReadOnlyList<DrawLevelsRow> Rows(GraphSnapshot root, IReadOnlyList<DrawOrderScope> scopes, DrawOrderScope scope, bool readOnly)
+    {
+        var rows = new List<DrawLevelsRow>();
+        var draws = new Dictionary<Guid, List<DrawOrderEntry>>();
+        var order = new List<(GraphNodeSnapshot? Owner, DrawOrderEntry Entry)>();
+        // Draw Stack order: a draw sits where its first card is.
+        foreach (var entry in scope.Entries.OrderBy(entry => entry.Sequence))
+        {
+            if (entry.Owner is not { } owner) { order.Add((null, entry)); continue; }
+            if (!draws.TryGetValue(owner.Id, out var cards))
+            {
+                draws[owner.Id] = cards = [];
+                order.Add((owner, entry));
+            }
+            cards.Add(entry);
+        }
+        foreach (var (owner, entry) in order)
+        {
+            if (owner is null)
+            {
+                rows.Add(new DrawLevelsRow(entry.Renderer, DrawLevelsRowKind.Card, []) { Entry = entry, ReadOnly = readOnly });
+                continue;
+            }
+            var cards = draws[owner.Id].Select(card =>
+                new DrawLevelsRow(card.Renderer, DrawLevelsRowKind.Card, []) { Entry = card, ReadOnly = readOnly }).ToArray();
+            rows.Add(new DrawLevelsRow(owner, DrawLevelsRowKind.Draw, cards) { ReadOnly = readOnly });
+        }
+        foreach (var child in scopes.Where(item => item.GroupId is not null && item != scope && Parent(scopes, item) == scope))
+        {
+            if (DrawOrderEdits.Find(root, child.GroupId!.Value) is not { } node) continue;
+            var copy = EffectNodeSchema.IsEffect(node);
+            rows.Add(new DrawLevelsRow(node, DrawLevelsRowKind.Group, Rows(root, scopes, child, readOnly || copy))
+            {
+                Scope = child, OwnBands = copy, ReadOnly = readOnly
+            });
+        }
+        return rows;
+    }
+
+    // The scope holding a Spawnable Group's node: the innermost other scope whose graph path starts its own.
+    private static DrawOrderScope Parent(IReadOnlyList<DrawOrderScope> scopes, DrawOrderScope scope) =>
+        DrawOrder.ScopeOfPath(scopes.Where(item => item != scope).ToArray(), scope.GraphPath.Take(scope.GraphPath.Count - 1).ToArray());
+}

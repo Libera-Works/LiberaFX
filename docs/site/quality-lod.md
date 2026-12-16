@@ -17,19 +17,39 @@ At the same tier and band, the result is identical every time.
 
 ## Edit it
 
-On the document's cards, open **Draw Order › Quality and LOD** (or the **Quality and LOD →** button on the Draw Order screen). The page has one block per scope: the effect, then each Spawnable Group.
+On the document's cards, open **Draw Order › Quality and LOD** (or the **Quality and LOD →** button on the Draw Order screen). The page is one table for the whole effect, in two parts.
 
-1. **Hysteresis** — how far past a border (percent of the border distance, 0 to 50) a camera must move before it changes band, so draws do not flicker at the border. Default 10 %.
-2. **Bands per tier** — for each tier the project uses, pick a project **LOD preset** or **Custom** and type the borders in metres, for example `20, 60`. Band 1 is nearer than 20 m, band 2 nearer than 60 m. Farther than the last border, only cards checked **All** draw. Choosing Custom on a preset tier keeps its distances so you can change them.
-3. **Cards** — one row per renderer card (Draw Stack order), one cell per tier. **All** = every distance. Check bands to draw only in them. Nothing checked = the card does not draw at that tier.
+[![The Quality and LOD page of the FieldParentExplosion sample: the draws Blast and Debris with their Glow cards and the Debris group in one table, a check per tier, and one LOD card per tier with High selected](images/editor/quality-lod-en.png)](images/editor/quality-lod-en.png)
 
-Every change is one undo step. A new card draws at every tier and distance.
+### Quality Profiles
 
-Changing the bands keeps each card on the same distances: adding a nearer band shifts the others, removing a band removes it from the cards that used it.
+One row per **draw** (a CPU Particle, GPU Particle or Direct Draw) with its **renderer cards** below it, and one row per **Spawnable Group** with its own draws and groups below it. One check per quality tier the project uses: checked = it draws at that tier.
+
+A row above is the **parent**. Uncheck a draw or a group at a tier and nothing below it draws at that tier; the checks below it are greyed out until you check the parent again. With the parent checked, each card can still be switched on its own. ▼ / ▶ fold a row's children away.
+
+A small **LOD** mark next to a check means the row draws in some LODs only at that tier (see below).
+
+### LOD
+
+One card per quality tier. By default a tier has **no LOD**: every row checked above draws at every distance. Add LODs only when a row should stop drawing far away: **+ LOD** on a card adds one (20 m first, then twice the last distance).
+
+Select a card to edit its LODs in the **Inspector**:
+
+[![The Inspector for High: Custom distances 0 – 20 m and 20 – 60 m, hysteresis 10 %, and per LOD the rows with a check](images/editor/quality-lod-inspector-en.png)](images/editor/quality-lod-inspector-en.png)
+
+1. **Distances** — a project **LOD preset** or **Custom**. Each LOD runs from the previous distance to its own, for example LOD 0 `0 – 20 m`, LOD 1 `20 – 60 m`. Type a distance to move it, **×** removes an LOD, **+ LOD** adds one. Choosing Custom on a preset tier keeps its distances so you can change them.
+2. **Hysteresis** — how far past a border (percent of the border distance, 0 to 50) a camera must move before it changes LOD, so draws do not flicker at the border. Default 10 %, the same for every tier.
+3. **Per LOD** — the rows checked at this tier in Quality Profiles, each with a check: on = it draws in that LOD. The parent rule holds here too. **Beyond the last LOD** a row draws only while it is on in every LOD. A row stays on in at least one LOD; to stop it entirely, uncheck it in Quality Profiles.
+
+The distances are the same for the whole effect. Each Spawnable Group instance measures its distance from its own position, so a debris piece far from its owner can switch LOD on its own. An **Effect node** plays its own effect's LOD: its row is only on or off per tier, and the rows inside it are shown but edited in its effect file.
+
+Every change is one undo step. A new draw or card draws at every tier and distance.
+
+Changing the distances keeps each row on the same distances: adding a nearer LOD shifts the others, removing an LOD removes it from the rows that used it, and a tier left with no LOD draws its checked rows at every distance again.
 
 ## Project presets {#project-presets}
 
-Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier (used while the game passes no tier and its profile names none; it is saved into each effect when it compiles) and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. Memberships in a band that no longer exists are dropped, also with a note.
+Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier (used while the game passes no tier and its profile names none; it is saved into each effect when it compiles) and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. A row in an LOD that no longer exists drops it, also with a note.
 
 There is no fixed number of bands; 64 per tier is only a check against broken files.
 
@@ -51,4 +71,4 @@ Where an engine differs: [Engine differences](engine-differences.md).
 
 ## For AI clients
 
-`libera_quality_lod` reads and edits a scope's hysteresis, bands, presets and each card's membership. `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.
+`libera_quality_lod` reads and edits the effect's hysteresis, LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups). `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.

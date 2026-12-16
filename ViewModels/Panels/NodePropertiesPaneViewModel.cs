@@ -32,6 +32,10 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public GraphWorkspaceViewModel Graph => _graph;
     public object? ActiveGpuInspector => _activeGraph.ActiveGpuInspector;
+    // #247 the heading of the supplied Inspector when its screen names one (else "GPU properties").
+    public string? ActiveInspectorTitle => _activeGraph.ActiveInspectorTitle;
+    public bool HasGpuInspectorDefaultTitle => HasGpuInspector && ActiveInspectorTitle is null;
+    public bool HasGpuInspectorOwnTitle => HasGpuInspector && ActiveInspectorTitle is not null;
     // The open GPU workspace owns the Inspector only while no other graph node is selected.
     public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null &&
         (_node is null || _node.Id == _activeGraph.ActiveGpuContainerId);
@@ -350,10 +354,14 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     private void OnActiveGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ActiveGraphProvider.ActiveGpuInspector) or nameof(ActiveGraphProvider.ActiveGpuContainerId))
+        if (e.PropertyName is nameof(ActiveGraphProvider.ActiveGpuInspector) or nameof(ActiveGraphProvider.ActiveGpuContainerId)
+            or nameof(ActiveGraphProvider.ActiveInspectorTitle))
         {
             OnPropertyChanged(nameof(ActiveGpuInspector));
             OnPropertyChanged(nameof(HasGpuInspector));
+            OnPropertyChanged(nameof(ActiveInspectorTitle));
+            OnPropertyChanged(nameof(HasGpuInspectorDefaultTitle));
+            OnPropertyChanged(nameof(HasGpuInspectorOwnTitle));
             return;
         }
         if (e.PropertyName != nameof(ActiveGraphProvider.Graph)) return;
@@ -692,6 +700,8 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(HasGpuInspector));
+        OnPropertyChanged(nameof(HasGpuInspectorDefaultTitle));
+        OnPropertyChanged(nameof(HasGpuInspectorOwnTitle));
         OnPropertyChanged(nameof(ShowRootEffectSettings));
         RaiseEffectTagsChanged();
         OnPropertyChanged(nameof(CanEditRootWarmup));

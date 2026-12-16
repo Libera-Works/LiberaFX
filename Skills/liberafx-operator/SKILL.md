@@ -973,19 +973,26 @@ and refreshes the graph context before the next shared message.
   their section). In the engine every scope sorts from the effect
   owner's position, 1 mm per stack place, Global Order = engine priority;
   engines that do not apply it yet are listed in docs `engine-differences.md`.
-- **Quality and LOD** (#146/#185, docs `quality-lod.md`): which renderer cards
-  draw at each quality tier (0..4, passed by the game; the engine's own setting
-  is never read) and camera distance. Per scope (root / Spawnable Group):
-  `hysteresis` (0..0.5) and per tier LOD bands (increasing metres; band i =
-  nearer than bands[i]) from a project preset (`presetId`, baked at compile,
-  missing preset → saved copy + note) or custom. Per renderer card and tier:
-  `all`, band indices, or `never` (new cards: all everywhere). Each camera
-  draws its own band; the simulation is untouched. Read/edit with
+- **Quality and LOD** (#146/#185/#247, docs `quality-lod.md`): which renderer
+  cards draw at each quality tier (0..4, passed by the game; the engine's own
+  setting is never read) and camera distance. One table for the whole effect:
+  rows are draws (CPU Particle / GPU Particle / Direct Draw) with their cards,
+  and Spawnable Groups with their rows. Per row and tier: `all`, LOD indices,
+  or `never` (new rows: all everywhere). A row draws only where every row
+  above it draws (parent rule; edits under an off parent are refused). One set
+  of LOD bands per tier for the effect (increasing metres; LOD i = nearer than
+  bands[i]; beyond the last only `all` rows draw) from a project preset
+  (`presetId`, baked at compile, missing preset → saved copy + note) or
+  custom, and one `hysteresis` (0..0.5); no bands (default) = every distance;
+  each Spawnable instance measures from its own position. An Effect node row
+  plays its own effect's bands (all / never only; inner rows read-only). Each
+  camera draws its own LOD; the simulation is untouched. Read/edit with
   `libera_quality_lod` (action read / hysteresis / preset / bands /
-  membership; band edits keep each card on its distances); project tier names,
-  default tier and LOD presets with `libera_quality_settings`. Storage:
-  renderer hidden `drawLevels` (`""` or a 5-entry JSON array), root
-  `LodLevels`, Spawnable hidden `lodLevels`.
+  membership with `nodeId`; band edits keep each row on its distances); project
+  tier names, default tier and LOD presets with `libera_quality_settings`.
+  Storage: hidden `drawLevels` (`""` or a 5-entry JSON array) on cards, draws
+  and Spawnable Groups; root `LodLevels`; an Effect node copy's derived
+  `lodLevels`.
   Cards under a Render Texture target draw into the slot while any camera's
   band draws them (slots are not per camera). The timeline's LOD distance
   field previews a fixed distance in every connected engine (Auto =

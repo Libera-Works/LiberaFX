@@ -5,13 +5,15 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Compilation;
 
 /// <summary>
-/// The compiler's quality and LOD pass (docs/design/quality-lod.md §3.2, §4.1, #146/#185). Like the draw order pass it
-/// runs on the authored document, before any lowering copies or moves renderers. Per scope it resolves the LOD bands of
-/// each tier (a preset's current bands from the project settings, else the saved copy: baked into the package) and
-/// rewrites every limited renderer's hidden "drawLevels" parameter into the index of its entry in the scope's
-/// "drawLevels" (equal memberships share one entry); RenderTargets.Resolve writes it as the target's "levels".
-/// A membership in a band its tier no longer has is dropped (Notes reports it). Renderers drawn at every tier and
-/// distance get no entry, and a scope without entries writes no drawLevels.
+/// The compiler's quality and LOD pass (docs/design/quality-lod.md §3.2, §4.1, §5, #146/#185/#247). Like the draw order
+/// pass it runs on the authored document, before any lowering copies or moves renderers. Every scope compiles with the
+/// effect's bands (an Effect node copy with its own effect's), each tier resolved from a preset's current bands in the
+/// project settings or the saved copy (baked into the package). Each card's membership is met with every row above it
+/// in the Quality and LOD table (its draw and Spawnable Groups, DrawLevelsTree.Effective), and every limited renderer's
+/// hidden "drawLevels" parameter is rewritten into the index of its entry in the scope's "drawLevels" (equal
+/// memberships share one entry); RenderTargets.Resolve writes it as the target's "levels". A membership in a band its
+/// tier no longer has is dropped (Notes reports it). Renderers drawn at every tier and distance get no entry, and a
+/// scope without entries writes no drawLevels.
 /// </summary>
 public static class DrawLevelsLowering
 {
@@ -39,15 +41,16 @@ public static class DrawLevelsLowering
         try { scopes = DrawOrder.Build(graph); }
         catch (InvalidDataException error) { throw new InvalidDataException("Quality and LOD: " + error.Message, error); }
         var changes = new Dictionary<Guid, IReadOnlyList<NodeParameterSnapshot>>();
+        var effective = Effective(graph, scopes, out var sources);
         foreach (var scope in scopes)
         {
-            var levels = ScopeLevels(graph, scope);
+            var levels = ScopeLevels(graph, scope, sources);
             var bands = levels.Tiers.Select(tier => DrawLevels.Resolve(tier, presets, out _)).ToArray();
             var entries = new List<IReadOnlyList<TierMembership>>();
             var keys = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var entry in scope.Entries)
             {
-                var membership = Fit(Membership(entry.Renderer), bands);
+                var membership = Fit(effective[entry.Renderer.Id], bands);
                 int? index = null;
                 if (!membership.All(tier => tier.All))
                 {
@@ -106,49 +109,89 @@ public static class DrawLevelsLowering
 
     /// <summary>
     /// What compiling this document with these presets would note: a preset missing from the project (its copy is
-    /// used) and memberships in bands a tier no longer has (dropped). Shown by the converter and the editor.
+    /// used) and rows (cards, draws, Spawnable Groups) in bands a tier no longer has (dropped). Shown by the converter
+    /// and the editor.
     /// </summary>
     public static IReadOnlyList<string> Notes(GraphSnapshot graph, IReadOnlyList<LodPreset>? presets = null)
     {
         presets ??= QualityLevels.Presets;
         var notes = new List<string>();
-        foreach (var scope in DrawOrder.Build(graph))
+        var tierNames = QualityLevels.Effective(QualityLevels.Tiers);
+        var scopes = DrawOrder.Build(graph);
+        var rows = DrawLevelsTree.Build(graph, scopes);
+        var resolved = new Dictionary<Guid, IReadOnlyList<double>[]>();
+        IReadOnlyList<double>[] Bands(DrawLevelsRow? source, string name)
         {
-            var levels = ScopeLevels(graph, scope);
+            var key = source?.Node.Id ?? Guid.Empty;
+            if (resolved.TryGetValue(key, out var known)) return known;
+            var levels = source is null ? Settings(graph.LodLevels, name) : Settings(DrawLevels.Stored(source.Node), name);
             var bands = new IReadOnlyList<double>[QualityLevels.TierCount];
             for (var tier = 0; tier < bands.Length; tier++)
             {
                 bands[tier] = DrawLevels.Resolve(levels.Tiers[tier], presets, out var note);
-                if (note is not null) notes.Add($"{scope.Name}, {QualityLevels.Effective(QualityLevels.Tiers)[tier].Name}: {note}");
+                if (note is not null) notes.Add($"{name}, {tierNames[tier].Name}: {note}");
             }
-            foreach (var entry in scope.Entries)
-            {
-                var membership = Membership(entry.Renderer);
-                for (var tier = 0; tier < bands.Length; tier++)
-                    foreach (var band in membership[tier].Bands.Where(band => band >= bands[tier].Count))
-                        notes.Add($"'{entry.Renderer.Name}' was drawn in band {band + 1} of {QualityLevels.Effective(QualityLevels.Tiers)[tier].Name} " +
-                            $"in {scope.Name}; that band no longer exists.");
-            }
+            return resolved[key] = bands;
+        }
+        Bands(null, scopes[0].Name);
+        foreach (var place in DrawLevelsTree.Walk(rows))
+        {
+            if (place.Row.OwnBands) continue;
+            var source = place.BandSource;
+            var bands = Bands(source, source?.Node.Name ?? scopes[0].Name);
+            var membership = Membership(place.Row.Node);
+            for (var tier = 0; tier < bands.Length; tier++)
+                foreach (var band in membership[tier].Bands.Where(band => band >= bands[tier].Count))
+                    notes.Add($"'{place.Row.Node.Name}' was drawn in band {band + 1} of {tierNames[tier].Name}; that band no longer exists.");
         }
         return notes;
     }
 
-    private static ScopeLodLevels ScopeLevels(GraphSnapshot root, DrawOrderScope scope)
+    // Each card's membership met with the rows above it, and for each Spawnable scope the Effect node copy whose bands
+    // it counts (absent: the effect's).
+    private static Dictionary<Guid, IReadOnlyList<TierMembership>> Effective(GraphSnapshot graph, IReadOnlyList<DrawOrderScope> scopes,
+        out Dictionary<Guid, GraphNodeSnapshot?> sources)
     {
-        try
+        var result = new Dictionary<Guid, IReadOnlyList<TierMembership>>();
+        sources = [];
+        IReadOnlyList<DrawLevelsRow> rows;
+        try { rows = DrawLevelsTree.Build(graph, scopes); }
+        catch (InvalidDataException error) { throw new InvalidDataException("Quality and LOD: " + error.Message, error); }
+        foreach (var place in DrawLevelsTree.Walk(rows))
         {
-            if (scope.GroupId is not { } id) return DrawLevels.Effective(DrawLevels.Normalize(root.LodLevels));
-            return DrawLevels.Effective(DrawOrderEdits.Find(root, id) is { } node ? DrawLevels.Stored(node) : null);
+            try
+            {
+                // Rows above are visited first, so a broken membership is reported on its own row.
+                _ = DrawLevels.Membership(place.Row.Node);
+                if (place.Row.Kind == DrawLevelsRowKind.Group) sources[place.Row.Node.Id] = place.BandSource?.Node;
+                if (place.Row.Kind == DrawLevelsRowKind.Card) result[place.Row.Node.Id] = DrawLevelsTree.Effective(place);
+            }
+            catch (InvalidDataException error)
+            {
+                throw new InvalidDataException($"Quality and LOD of '{place.Row.Node.Name}' (node {place.Row.Node.Id:D}): {error.Message}", error);
+            }
         }
-        catch (InvalidDataException error) { throw new InvalidDataException($"Quality and LOD of '{scope.Name}': {error.Message}", error); }
+        return result;
     }
 
-    private static IReadOnlyList<TierMembership> Membership(GraphNodeSnapshot renderer)
+    private static ScopeLodLevels ScopeLevels(GraphSnapshot root, DrawOrderScope scope, Dictionary<Guid, GraphNodeSnapshot?> sources)
     {
-        try { return DrawLevels.Membership(renderer); }
+        var source = scope.GroupId is { } id ? sources.GetValueOrDefault(id) : null;
+        return source is null ? Settings(root.LodLevels, scope.Name) : Settings(DrawLevels.Stored(source), source.Name);
+    }
+
+    private static ScopeLodLevels Settings(ScopeLodLevels? levels, string name)
+    {
+        try { return DrawLevels.Effective(DrawLevels.Normalize(levels)); }
+        catch (InvalidDataException error) { throw new InvalidDataException($"Quality and LOD of '{name}': {error.Message}", error); }
+    }
+
+    private static IReadOnlyList<TierMembership> Membership(GraphNodeSnapshot node)
+    {
+        try { return DrawLevels.Membership(node); }
         catch (InvalidDataException error)
         {
-            throw new InvalidDataException($"Renderer '{renderer.Name}' (node {renderer.Id:D}): {error.Message}", error);
+            throw new InvalidDataException($"Renderer '{node.Name}' (node {node.Id:D}): {error.Message}", error);
         }
     }
 

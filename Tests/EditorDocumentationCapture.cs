@@ -10,6 +10,7 @@ using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Graph;
+using LiberaFx.Views.Panels;
 using LiberaFx.Views.Windows;
 
 /// <summary>
@@ -104,6 +105,22 @@ internal static class EditorDocumentationCapture
             CaptureScreen("ReferenceExplosion", _ => { }, typeof(EffectOverviewView), "root-cards");
             CaptureScreen("ReferenceExplosion", graph => graph.ShowDrawOrderOverview(), typeof(DrawStackView), "draw-stack");
             CaptureScreen("FieldParentExplosion", graph => graph.ShowLocalFieldOverview(), typeof(LocalFieldView), "local-field");
+            // #247 Quality and LOD of FieldParentExplosion (the root's draws and the Debris Spawnable Group): High gets two
+            // LODs (20 / 60 m), the first card stops beyond 60 m, and High's card is selected, so the Inspector shows its
+            // LODs. The edits are undone afterwards.
+            var lodEdits = 0;
+            void OpenQualityLod(GraphWorkspaceViewModel graph)
+            {
+                graph.ShowQualityLodOverview();
+                if (graph.SetLodBands(2, [20, 60])) lodEdits++;
+                var first = graph.QualityLodRows().First(row => row.Children.Count > 0).Children[0].Node.Id;
+                if (graph.SetLodOn(first, 2, 2, false)) lodEdits++;
+                graph.SelectNode(null);
+                graph.SelectedQualityLodTier = 2;
+            }
+            CaptureScreen("FieldParentExplosion", OpenQualityLod, typeof(QualityLodView), "quality-lod");
+            CaptureScreen("FieldParentExplosion", OpenQualityLod, typeof(NodePropertiesView), "quality-lod-inspector");
+            for (var edited = main.RequireGraph(); lodEdits > 0 && edited.History.Undo(); lodEdits--) { }
             // The Shock wave CPU particle of DistortionShockwave: its Target cards (Framebuffer and the Distortion slot).
             CaptureScreen("DistortionShockwave", graph =>
             {

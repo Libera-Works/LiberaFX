@@ -8,51 +8,50 @@ using ModelContextProtocol.Server;
 
 namespace LiberaFx.Services.Mcp;
 
-// #146/#185 quality and LOD for AI clients (docs/design/quality-lod.md §5): read and edit the Quality and LOD page of
-// the active effect (one undo step per edit, like the screen) and the project's quality tier names and LOD presets.
+// #146/#185/#247 quality and LOD for AI clients (docs/design/quality-lod.md §5): read and edit the Quality and LOD page
+// of the active effect (one table of rows, one set of LOD bands; one undo step per edit, like the screen) and the
+// project's quality tier names and LOD presets.
 [McpServerToolType]
 public sealed class QualityLodMcpTools
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_quality_lod", Destructive = false, OpenWorld = false)]
-    [Description("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD band from its distance to the scope owner, and the simulation is never changed. Scopes: the effect root (scopeId omitted) and each Spawnable Group (its node GUID), each with hysteresis (0..0.5, a fraction of the border distance) and per tier its bands (increasing distances in metres; band i = nearer than bands[i]) from a project preset (presetId) or custom. Each renderer card has per tier a membership: all (every distance), bands (indices it draws in) or never. action: read (default), hysteresis (scopeId, value), preset (scopeId, tier, presetId; empty presetId = custom, keeping the distances), bands (scopeId, tier, bands as \"20, 60\"; memberships keep their distances, a removed distance drops out), membership (rendererId, tier, membership \"all\", \"never\" or band indices \"0,1\"). Presets are baked when the effect compiles. Returns the scopes, notes a compile would print, and the tiers.")]
+    [Description("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance, and the simulation is never changed. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"). Presets are baked when the effect compiles. Returns the tiers, the bands, the rows (nodeId, kind, membership, children) and notes a compile would print.")]
     public static Task<string> QualityLod(ActiveGraphProvider graphs,
         [Description("read, hysteresis, preset, bands or membership.")] string action = "read",
-        [Description("Spawnable Group node GUID; omit for the effect root.")] string? scopeId = null,
         [Description("Quality tier 0..4 (preset, bands, membership).")] int tier = 2,
         [Description("Hysteresis 0..0.5 (hysteresis).")] double value = 0.1,
         [Description("A project LOD preset id (preset); empty for custom bands.")] string? presetId = null,
         [Description("Band distances in metres, comma-separated (bands).")] string? bands = null,
-        [Description("Renderer node GUID (membership), rendererId from read.")] string? rendererId = null,
-        [Description("all, never, or band indices such as \"0,1\" (membership).")] string? membership = null) =>
+        [Description("Row node GUID (membership): a renderer card, a draw or a Spawnable Group, nodeId from read.")] string? nodeId = null,
+        [Description("all, never, or LOD indices such as \"0,1\" (membership).")] string? membership = null) =>
         Execute(() =>
         {
             var graph = graphs.Graph;
-            Guid? scope = scopeId is null or "" ? null : Guid.TryParse(scopeId, out var parsed) ? parsed : throw new ArgumentException("scopeId must be a GUID.");
             var root = graph.Document.CreateSnapshot();
             switch (action)
             {
                 case "read": break;
                 case "hysteresis":
-                    DrawLevelsEdits.SetHysteresis(root, scope, value);
-                    graph.SetLodHysteresis(scope, value);
+                    DrawLevelsEdits.SetHysteresis(root, value);
+                    graph.SetLodHysteresis(value);
                     break;
                 case "preset":
                     Guid? preset = presetId is null or "" ? null : Guid.TryParse(presetId, out var id) ? id : throw new ArgumentException("presetId must be a GUID.");
-                    DrawLevelsEdits.SetPreset(root, scope, tier, preset, QualityLevels.Presets);
-                    graph.SetLodPreset(scope, tier, preset);
+                    DrawLevelsEdits.SetPreset(root, tier, preset, QualityLevels.Presets);
+                    graph.SetLodPreset(tier, preset);
                     break;
                 case "bands":
                     var list = ParseBands(bands);
-                    DrawLevelsEdits.SetBands(root, scope, tier, list);
-                    graph.SetLodBands(scope, tier, list);
+                    DrawLevelsEdits.SetBands(root, tier, list);
+                    graph.SetLodBands(tier, list);
                     break;
                 case "membership":
-                    var renderer = Guid.TryParse(rendererId, out var rendererGuid) ? rendererGuid : throw new ArgumentException("rendererId must be a GUID.");
+                    var node = Guid.TryParse(nodeId, out var nodeGuid) ? nodeGuid : throw new ArgumentException("nodeId must be a GUID.");
                     var next = ParseMembership(membership);
-                    DrawLevelsEdits.SetMembership(root, renderer, tier, next);
-                    graph.SetDrawLevel(renderer, tier, next);
+                    DrawLevelsEdits.SetMembership(root, node, tier, next);
+                    graph.SetDrawLevel(node, tier, next);
                     break;
                 default: throw new ArgumentException("action is read, hysteresis, preset, bands or membership.");
             }
@@ -132,29 +131,23 @@ public sealed class QualityLodMcpTools
 
     private static object Describe(GraphWorkspaceViewModel graph)
     {
-        var root = graph.Document.CreateSnapshot();
+        var levels = graph.QualityLodLevels();
+        object Row(DrawLevelsRow row) => new
+        {
+            nodeId = row.Node.Id,
+            name = row.Node.Name,
+            kind = row.Kind switch { DrawLevelsRowKind.Group => row.OwnBands ? "effect" : "spawnableGroup", DrawLevelsRowKind.Draw => "draw", _ => "card" },
+            readOnly = row.ReadOnly ? true : (bool?)null,
+            membership = row.Membership.Select(item => item.All ? (object)"all" : item.IsNever ? "never" : item.Bands),
+            children = row.Children.Count == 0 ? null : row.Children.Select(Row).ToArray()
+        };
         return new
         {
             tiers = QualityLevels.Tiers.Select((tier, index) => new { index, tier.Name, tier.Used }),
+            hysteresis = levels.Hysteresis,
+            bands = levels.Tiers.Select((tier, index) => new { tier = index, presetId = tier.Preset, bands = tier.Bands }),
             notes = graph.QualityLodNotes(),
-            scopes = graph.DrawOrderScopes().Select(scope =>
-            {
-                var levels = DrawLevelsEdits.Levels(root, scope.GroupId);
-                return new
-                {
-                    scopeId = scope.GroupId,
-                    name = scope.Name,
-                    hysteresis = levels.Hysteresis,
-                    tiers = levels.Tiers.Select((tier, index) => new { tier = index, presetId = tier.Preset, bands = tier.Bands }),
-                    renderers = scope.Entries.Select(entry => new
-                    {
-                        rendererId = entry.Renderer.Id,
-                        renderer = entry.Renderer.Name,
-                        owner = entry.Owner?.Name,
-                        membership = DrawLevels.Membership(entry.Renderer).Select(item => item.All ? (object)"all" : item.IsNever ? "never" : item.Bands)
-                    })
-                };
-            })
+            rows = graph.QualityLodRows().Select(Row).ToArray()
         };
     }
 
