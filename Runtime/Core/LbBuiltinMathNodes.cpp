@@ -287,7 +287,8 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
     }
     else
     {
-        constexpr auto kMaxCount = std::size_t{64};
+        // The widest chunk a CPU particle batch passes (kLbBatchMaxWidth, #270 D); the zeros cover any count up to it.
+        constexpr auto kMaxCount = std::size_t{1024};
         if (count > kMaxCount || call.inputCount > 4) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
         alignas(16) static constexpr float zeros[kMaxCount]{};
         // words[input][lane]: the column of each input word, zeros past an input's width (the scalar path's zeros).
