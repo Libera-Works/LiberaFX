@@ -256,6 +256,11 @@
       "suites": ["dotnet-smoke", "engine-parity", "native-ctest", "fixtures-regen", "@engines"]
     },
     {
+      "name": "Limit registry (read by the .NET LimitRegistry; the native runtime and the engines read it only through LbLimits.generated.h, whose own change selects them)",
+      "globs": ["Assets/Limits/**"],
+      "suites": ["dotnet-smoke", "native-ctest"]
+    },
+    {
       "name": "Authoring samples (sample fixtures feed the engines)",
       "globs": ["Assets/Samples/**", "Services/Samples/**"],
       "suites": ["dotnet-smoke", "fixtures-regen", "@engines"]
