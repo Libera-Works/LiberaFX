@@ -125,6 +125,7 @@ project's shader cache (Unity's `Library` folder); deleting that folder pays it 
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 
+<a id="measure-in-the-editor"></a>
 ## Measure in the editor
 
 The editor has no renderer of its own, so it measures the CPU side by running the compiled effect in the editor's runtime:

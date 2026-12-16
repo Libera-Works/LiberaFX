@@ -316,6 +316,18 @@ often:
 No sort mode helps here. Instead use **Additive** blending (order does not matter), alpha test / cutout with depth
 writing (no blending), camera-facing sprites instead of crossed quads, or soft particles to hide the cut lines.
 
+<a id="speed"></a>
+## Keep CPU particles fast
+
+Each step of a CPU particle runs its Spawn and Update graphs in one of two ways:
+
+* **Batch path**: blocks of 32 particles at a time. This is the normal way and many times faster.
+* **Interpreter**: one particle at a time, for graphs the batch path cannot run yet: Logical nodes, Enum Select, nodes that run on one branch only, nodes with per-particle state (Phase Time, Current Phase, Branch Time), reads of other particles, Fields or the scene, Signal flows that branch or merge, Game I/O outputs, and custom nodes with state.
+
+The two give the same results bit for bit. To see which way each system runs, and the node that sends it to the interpreter, measure the effect in the editor ([Measure in the editor](limits-and-costs.md#measure-in-the-editor)) or ask an AI client to run `libera_statistics`. Moving that node to the other stage or replacing it usually brings the system back to the batch path.
+
+A system with many particles (about 2,000 and more) splits its Update over several threads, up to 8 by default. The result is the same for any number of threads, so an effect looks the same on every machine. In Unreal the threads are Unreal tasks; in Unity, Godot and a custom engine LIBERA FX uses its own small pool of threads. A custom engine sets the number with `cpuParticleWorkers` in `LiberaSpawnableHostOptions` (1 turns it off).
+
 ## Limits
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.

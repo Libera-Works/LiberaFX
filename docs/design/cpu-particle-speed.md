@@ -476,3 +476,36 @@ in order) and the interpreter stay on the calling thread.
 - **Determinism.** Values depend only on the particle and the step's start-of-step snapshots, so any chunking gives the
   same bits; deaths are emitted in slot order. Tests: the batch fixtures with 1, 2 and 8 lanes against the
   interpreter, every field and the journal bit for bit.
+
+### Part 3 as built (2026-12-16)
+
+- `LbCpuParticleBatchUpdate.cpp` (lanes, join, replay), `LbCpuParticleParallel.*` (lanes of the calling thread, the
+  pool, the join). One contiguous slot range per lane; lane 0 uses `updateBatch`, the others a copy made on first use.
+- The join does not wait for helpers that never started: a helper's job data is a ticket (slot and generation in a
+  static table), so the caller withdraws tickets nobody picked up and waits only for running helpers. A scheduler
+  whose workers are all busy, or blocked behind the caller, cannot stall the step.
+- `System::current` became per thread (`currentSlot()` / `setCurrent`), so particle callbacks of Call steps see their
+  own lane's particle.
+- `SpawnableHostOptions::cpuParticleWorkers` (0 automatic = hardware threads up to 8), `cpuParticleScheduler`,
+  `cpuParticlesPerLane` (1024); C ABI `LiberaSpawnableHostOptions.cpuParticleWorkers` (read when `structSize` covers
+  it; the 64-byte struct of older callers still works). Unreal passes `FLiberaTaskScheduler::GetLaneScheduler()`
+  (UE tasks); Unity and Godot use the Core pool. Statistics: `CpuStagePath::lanes`, `LiberaSystemStatistics.updateLanes`,
+  `lanes` in `libera_statistics`.
+- Phase-timer builds stay on one lane (the timers are not thread-safe).
+- `liberafx_cpu_particle_batch_tests` runs every fixture on 1, 2 and 8 lanes (8 particles per lane) against the
+  interpreter, and checks that several lanes were used.
+
+`liberafx_particle_phase_benchmarks` (CMake Release, MSVC 19.52, 16 cores / 32 threads), `advance` wall ms per frame,
+600 warm-up + 600 frames:
+
+| Fixture (live particles) | 1 lane | 2 lanes | 4 lanes | 8 lanes | automatic |
+| --- | --- | --- | --- | --- | --- |
+| engine-fountain-template (15,834) | 0.594–0.599 | 0.410–0.411 | 0.259–0.263 | 0.187–0.198 | 0.188–0.195 |
+| CpuFountain-10000 (burst, Update only) | 0.254 | 0.165 | 0.102 | 0.078 | |
+| CpuFountain-1000 | 0.029 | 0.034 | 0.032 | 0.033 | 0.020 (one lane) |
+| engine-fountain-template, interpreter only | 17.5 | | | | |
+
+Below about 1,000 particles per lane, waking a lane costs more than it saves (the 1,000-particle row), hence 1024
+particles per lane. What stays serial in the template fountain: Spawn (~167 births a step), emission and the death
+records, about 0.1 ms. Against the stage 0 table: 1.43 ms (batch, Unreal) → about 0.19 ms here in CMake Release;
+Niagara's 0.018 ms is still about 10× ahead on the simulation.
