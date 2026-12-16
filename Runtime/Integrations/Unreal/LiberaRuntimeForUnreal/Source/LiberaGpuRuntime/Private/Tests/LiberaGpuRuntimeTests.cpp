@@ -445,8 +445,11 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
             return;
         }
         unchanged = before == after && custom == afterCustom && registers == afterRegisters;
+        // #225: registers are word-major (word w of all 3 lanes at bytes w * 12); the Update packet writes words 0-2 and
+        // 4-6, so words 3 and 7 are never touched.
         preserved = custom == pendingCustom &&
-            FMemory::Memcmp(registers.GetData() + 6 * 16, pendingRegisters.GetData() + 6 * 16, 3 * 16) == 0;
+            FMemory::Memcmp(registers.GetData() + 3 * 12, pendingRegisters.GetData() + 3 * 12, 12) == 0 &&
+            FMemory::Memcmp(registers.GetData() + 7 * 12, pendingRegisters.GetData() + 7 * 12, 12) == 0;
         auto previous = FTestParticle{};
         auto updated = FTestParticle{};
         auto born = FTestParticle{};
