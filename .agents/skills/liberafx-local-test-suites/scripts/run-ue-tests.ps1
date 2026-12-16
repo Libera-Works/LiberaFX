@@ -20,6 +20,7 @@ param(
     [string]$Extra = "")
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
+Import-Module (Join-Path $PSScriptRoot 'UeAutomationLog.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
 if ($Filter -match 'Benchmark') { Enter-EngineLock -Engine measure -Purpose "Unreal benchmarks ($Filter)" }
@@ -46,6 +47,18 @@ $a = @(
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""
 # PowerShell 7 re-quotes native arguments; one joined string keeps them intact.
-Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") -ArgumentList ($a -join " ") -Wait -NoNewWindow | Out-Null
-"Success: " + (Select-String -Path $Log -Pattern "Result={Success}" -SimpleMatch).Count
-Select-String -Path $Log -Pattern "Result={Fail}" -SimpleMatch | ForEach-Object { $_.Line }
+$editor = Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") -ArgumentList ($a -join " ") -Wait -NoNewWindow -PassThru
+# The run passes only when the log shows every matched test completed, none failed and the editor did not crash
+# (UeAutomationLog.psm1); the exit code says so, so Select-Tests and batch runs cannot pass a crashed run.
+$lines = if (Test-Path -LiteralPath $Log) { @(Get-Content -LiteralPath $Log) } else { @() }
+$outcome = Read-UeAutomationLog -Lines $lines -EditorExitCode $editor.ExitCode
+$crashName = Format-CrashExitCode $editor.ExitCode
+"Success: $($outcome.Passed) of $(if ($outcome.Requested -ge 0) { $outcome.Requested } else { '?' })"
+Select-String -Path $Log -Pattern "Result={Fail}" -SimpleMatch -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+if ($outcome.Problems.Count -gt 0) {
+    if ($crashName) { "FAIL: the editor $crashName" }
+    $outcome.Problems | ForEach-Object { "FAIL: $_" }
+    "Log: $Log"
+    exit 1
+}
+exit 0
