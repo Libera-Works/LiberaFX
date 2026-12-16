@@ -350,6 +350,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
       host.fixedInputDelta = delta;
       host.fixedPendingTicks = 0;
       host.fixedStepsLast = 0;
+      host.fixedStepValues.clear();
     }
     return result;
   }
@@ -360,6 +361,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
   host.fixedInputDelta = delta;
   host.fixedPendingTicks += scaledTicks;
   host.fixedStepsLast = 0;
+  host.fixedStepValues.clear();
   auto steps = host.fixedPendingTicks / stepTicks;
   const auto maxSteps = static_cast<std::uint64_t>(host.packageData.fixedStepMaxSteps);
   if (steps > maxSteps) {
@@ -378,6 +380,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
     const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks + stepTicks), stepSeconds, effectWorld);
     if (result == Result::Ok || result == Result::QueueRejected) {
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
+      host.recordFixedStepValues(host.fixedStepsLast);
       ++host.fixedStepsLast;
     }
     if (result != Result::Ok) return result;

@@ -178,6 +178,15 @@ public:
     std::uint32_t instanceSeed() const noexcept;
     EffectTimeSnapshot timeSnapshot() const noexcept;
     FixedStepInfo fixedStepInfo() const noexcept;
+    // #147: an engine that runs GPU programs of a fixed-step effect dispatches them once per step of the last advance
+    // (fixedStepInfo().stepsLastAdvance), each with stepSeconds. The inputs it reads for a dispatch (burst triggers,
+    // spawn rate, Emitter Matrix rows) must be that step's: watch those nodes once after creating the host, then read
+    // fixedStepValue(scope, node, step) for step 0 .. stepsLastAdvance - 1. Values are recorded for the root and every
+    // live child that has the node; a scope or node with no record for that step (not watched, the child did not exist
+    // yet) reads its current value, as rootValue/childValue. step past the last advance's steps is InvalidArgument.
+    Result watchFixedStepValue(const std::uint8_t nodeId[16]);
+    Result fixedStepValue(const SpawnableScope& scope, const std::uint8_t nodeId[16], std::uint32_t step, double out[4],
+                          std::uint8_t& width) const;
     Result dispatchSignal(const std::uint8_t nodeId[16]);
     Result fireGameSignal(const char* name);
     // #196: fires an Input Signal that carries a value (width = its type's: 1, 2, 3, 4 or 16), in effect

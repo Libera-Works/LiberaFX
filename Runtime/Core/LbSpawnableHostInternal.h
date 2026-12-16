@@ -481,6 +481,18 @@ struct SpawnableHost::Impl final {
   double fixedInputDelta = 0;
   std::uint32_t fixedStepsLast = 0;
   bool fixedStarted = false;
+  // #147: values an engine reads for its GPU programs, recorded after every fixed step of the last advance, so the
+  // engine can dispatch each step with that step's inputs (burst triggers, spawn rate, Emitter Matrix).
+  struct FixedStepValue final {
+    std::array<std::uint8_t, 16> node{}, container{}; // container all zero: the root
+    GeneratorInstanceId instance = 0;
+    std::uint32_t step = 0;
+    std::array<double, 4> values{};
+    std::uint8_t width = 0;
+  };
+  std::vector<std::array<std::uint8_t, 16>> fixedStepWatches;
+  std::vector<FixedStepValue> fixedStepValues;
+  void recordFixedStepValues(std::uint32_t step);
   // #213 (docs/design/shared-random.md): the root instance's seed as the game set it (0 until then). The effect's
   // Fixed Seed replaces every instance's seed.
   std::uint32_t rootSeed = 0;

@@ -208,6 +208,7 @@ try {
         'LbSpawnableHostApi.cpp',
         'LbSpawnableHostAdvance.cpp',
         'LbSpawnableHostInputs.cpp',
+        'LbSpawnableHostFixedStep.cpp',
         'LbLogicalNodes.cpp',
         'LbInstanceSession.cpp',
         'LbPhasePrimitives.cpp'

@@ -70,3 +70,41 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property
             static_cast<liberafx::SpatialValueKind>(kind), values, width)) : LIBERA_INVALID_HANDLE;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_info(LiberaSpawnableHostHandle host, LiberaFixedStepInfo* info) {
+    if (!info) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        const auto value = native->fixedStepInfo();
+        *info = {value.stepSeconds, value.alpha, value.droppedSeconds, value.stepsLastAdvance, value.maxSteps};
+        return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_watch_fixed_step_value(LiberaSpawnableHostHandle host,
+    const uint8_t nodeId[16]) {
+    if (!nodeId) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        return native ? toLiberaResult(native->watchFixedStepValue(nodeId)) : LIBERA_INVALID_HANDLE;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(LiberaSpawnableHostHandle host,
+    const uint8_t* containerId, uint64_t instance, const uint8_t nodeId[16], uint32_t step, LiberaValue* outValue) {
+    if (!nodeId || !outValue) return LIBERA_INVALID_ARGUMENT;
+    *outValue = {};
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        auto scope = liberafx::SpawnableScope{};
+        if (containerId) {
+            scope.kind = liberafx::SpawnableScopeKind::Instance;
+            std::memcpy(scope.containerId, containerId, 16);
+            scope.instanceId = instance;
+        }
+        double values[4] = {};
+        auto width = std::uint8_t{};
+        const auto result = native->fixedStepValue(scope, nodeId, step, values, width);
+        if (result == liberafx::Result::Ok) *outValue = {values[0], values[1], values[2], values[3], width, 0};
+        return toLiberaResult(result);
+    });
+}

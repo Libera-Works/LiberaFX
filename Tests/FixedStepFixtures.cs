@@ -1,0 +1,225 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
+using LiberaGpu.Core;
+
+namespace LiberaFx.Tests;
+
+// #147 fixed step on the GPU (docs/design/time-determinism.md, "Fixed step"): an effect with a 60 Hz fixed step holds
+// a CPU and a GPU system with the same emission: 30 particles per second from the start, a burst of BurstA at
+// DelayA (inside step 31) and, BurstDelay later, a burst of BurstB (inside step 34). At 30 fps every frame runs two
+// steps, so step 31 is the first and step 34 the second of a frame: an engine that took the frame's inputs once (at
+// its first or last step) would move one of the bursts. Engines dispatch the GPU once per step with that step's
+// inputs (SpawnableHost::fixedStepValue), so the GPU particles are bit-identical at 30, 60 and 144 fps.
+// Engine checks (Unreal Libera.Runtime.FixedStep, Unity LiberaFixedStepVerification, Godot fixed_step_smoke) play the
+// fixture at each frame rate for Seconds and compare the CPU and GPU particles across frame rates.
+// --fixed-step-fixtures DIR writes fixed-step.lfxp and fixed-step.txt ("<role> <node id>" for cpu and gpu).
+internal static class FixedStepFixtures
+{
+    internal const int Rate = 60;
+    internal const double SpawnPerSecond = 30;
+    internal const int BurstA = 5, BurstB = 3;
+    internal const double DelayA = 0.5 + 1.0 / 120, BurstDelay = 0.05; // step 31 (0.5 .. 0.5167), step 34 (0.55 .. 0.5667)
+    internal const double Seconds = 1;
+    internal const int Capacity = 64;
+    internal static readonly int[] FramesPerSecond = [30, 60, 144];
+
+    internal static void Write(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var graph = Graph();
+        GraphValidator.ValidateDocument(graph);
+        File.WriteAllBytes(Path.Combine(directory, "fixed-step.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllLines(Path.Combine(directory, "fixed-step.txt"),
+            new[] { "cpu", "gpu" }.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}"));
+        Console.WriteLine($"Fixed step fixtures written to {directory}.");
+    }
+
+    /// <summary>.NET side: the host records each step's GPU inputs, so the burst counter rises in the step that
+    /// contains its trigger at every frame rate.</summary>
+    internal static void Run()
+    {
+        var graph = Graph();
+        GraphValidator.ValidateDocument(graph);
+        var compiled = SpawnableGroupPackage.Compile(graph);
+        Require(compiled.FixedStepRate == Rate, "The fixture has a 60 Hz fixed step.");
+        var bytes = SpawnableGroupPackageBinary.Serialize(compiled);
+        // The GPU counts the emission total (RenderProgramBindings: burstCounterNode is the emission's output).
+        var counterNode = ParticleEmission.DerivedId(graph.Nodes.Single(node => node.Name == "gpu").Id, "output");
+        using var native = new Native();
+        var sequences = new Dictionary<int, List<double>>();
+        foreach (var fps in FramesPerSecond)
+        {
+            sequences[fps] = native.StepCounters(bytes, counterNode, fps, Seconds, out var maxSteps);
+            Require(maxSteps == (fps == 30 ? 2u : 1u), $"At {fps} fps a frame runs at most {(fps == 30 ? 2 : 1)} steps ({maxSteps}).");
+        }
+        var steps = (int)(Seconds * Rate);
+        Require(sequences.Values.All(sequence => sequence.Count == steps), $"Every frame rate runs {steps} steps ({string.Join(", ", sequences.Values.Select(s => s.Count))}).");
+        Require(sequences[30].SequenceEqual(sequences[60]) && sequences[144].SequenceEqual(sequences[60]),
+            "The burst counter of each step is the same at 30, 60 and 144 fps.");
+        // Step n (from 1) ends at n / 60 s: the rate has asked for floor(n / 2) particles, burst A joins in step 31 and
+        // burst B in step 34.
+        for (var n = 1; n <= steps; ++n)
+        {
+            var expected = Math.Floor(n * SpawnPerSecond / Rate) + (n >= 31 ? BurstA : 0) + (n >= 34 ? BurstB : 0);
+            Require(sequences[60][n - 1] == expected, $"Step {n} counts {expected} spawn requests ({sequences[60][n - 1]}).");
+        }
+        Console.WriteLine("PASS fixed step GPU inputs (one counter per step, the same at 30, 60 and 144 fps)");
+    }
+
+    internal static GraphSnapshot Graph() =>
+        RibbonTestGraphs.Direct(new GraphSnapshot([Cpu(), Gpu()], [])) with { FixedStepRate = Rate };
+
+    // Emission: rate from the start, Delay → burst A → Delay → burst B; the total is what the GPU counts.
+    private static GraphNodeSnapshot Emission(Guid owner)
+    {
+        var stage = ParticleEmission.Create(owner, SpawnPerSecond, 0);
+        var contents = stage.ChildGraph!;
+        // The initial burst (0) passes Emission Start on through its Then: a Signal output has one destination.
+        var start = contents.Nodes.Single(node => node.Name == "Initial Burst");
+        var output = contents.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind));
+        var total = contents.Connections.Single(edge => edge.TargetNodeId == output.Id);
+        var delayA = ParticleEmission.Node("Delay", Guid.NewGuid(), 40, 900, ("seconds", DelayA));
+        var burstA = ParticleEmission.Node("EmissionBurst", Guid.NewGuid(), 520, 900, ("value", BurstA));
+        var delayB = ParticleEmission.Node("Delay", Guid.NewGuid(), 800, 900, ("seconds", BurstDelay));
+        var burstB = ParticleEmission.Node("EmissionBurst", Guid.NewGuid(), 1100, 900, ("value", BurstB));
+        var addA = ParticleEmission.Node("Add", Guid.NewGuid(), 1300, 600);
+        var addB = ParticleEmission.Node("Add", Guid.NewGuid(), 1400, 600);
+        return stage with
+        {
+            ChildGraph = contents with
+            {
+                Nodes = [.. contents.Nodes, delayA, burstA, delayB, burstB, addA, addB],
+                Connections = [.. contents.Connections.Where(edge => edge != total),
+                    new(start.Id, delayA.Id, "signal", "signal"), new(delayA.Id, burstA.Id, "signal", "then"),
+                    new(burstA.Id, delayB.Id, "signal", "signal"), new(delayB.Id, burstB.Id, "signal", "then"),
+                    new(total.SourceNodeId, addA.Id, "a", total.SourcePortId), new(burstA.Id, addA.Id, "b", "value"),
+                    new(addA.Id, addB.Id, "a"), new(burstB.Id, addB.Id, "b", "value"), new(addB.Id, output.Id)]
+            }
+        };
+    }
+
+    // ---- GPU: born at (0, 1, 0), moving +X at 1 m/s; the position tells the birth step apart. ----
+
+    private static GpuProgram GpuProgram()
+    {
+        var spawn = GpuDsl.Compile("""
+            @Position = float3(0, 1, 0);
+            @Velocity = float3(1, 0, 0);
+            @Lifetime = 1000;
+            @Size = float2(0.2, 0.2);
+            @Color = float4(1, 1, 1, 1);
+            """, "spawn", KernelStage.Spawn);
+        var update = GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update);
+        var program = new GpuEditorState().Program with { Capacity = Capacity, InitialBurst = 0, SpawnRate = SpawnPerSecond };
+        return program with { Kernels = [spawn, update] };
+    }
+
+    private static GraphNodeSnapshot Gpu()
+    {
+        var state = new GpuEditorState();
+        state = state with
+        {
+            Program = GpuProgram(),
+            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white")
+        };
+        var definition = Definition("GpuParticle");
+        var id = Guid.NewGuid();
+        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "gpu", 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph: new GraphSnapshot([Emission(id)], [])));
+    }
+
+    // ---- CPU: the same particles and emission (the CPU reference for the engines). ----
+
+    private static GraphNodeSnapshot Cpu()
+    {
+        var system = SpawnTimingFixtures.Cpu();
+        return system with
+        {
+            Name = "cpu",
+            Parameters = system.Parameters!.Select(parameter => parameter.Id switch
+            {
+                "burst" => parameter with { Value = JsonSerializer.SerializeToElement(0) },
+                "capacity" => parameter with { Value = JsonSerializer.SerializeToElement(Capacity) },
+                _ => parameter
+            }).ToArray(),
+            ChildGraph = system.ChildGraph! with { Nodes = [Emission(system.Id), .. system.ChildGraph.Nodes] }
+        };
+    }
+
+    private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+    private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FixedStepInfo
+    {
+        public double StepSeconds, Alpha, DroppedSeconds;
+        public uint StepsLastAdvance, MaxSteps;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Value
+    {
+        public double X, Y, Z, W;
+        public uint Width, Reserved;
+    }
+
+    private sealed class Native : IDisposable
+    {
+        private readonly IntPtr _library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path
+            ? path : PreviewNativeLibrary.ResolveLibraryPath());
+        private T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(_library, name));
+
+        /// <summary>Plays at fps for seconds and returns the burst counter after every step, in step order.</summary>
+        public List<double> StepCounters(byte[] package, Guid counterNode, int fps, double seconds, out uint maxSteps)
+        {
+            var create = Export<Create>("libera_spawnable_host_create");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var info = Export<Info>("libera_spawnable_host_fixed_step_info");
+            var watch = Export<Watch>("libera_spawnable_host_watch_fixed_step_value");
+            var value = Export<StepValue>("libera_spawnable_host_fixed_step_value");
+            Check(create(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
+            var node = counterNode.ToByteArray(true);
+            var counters = new List<double>();
+            maxSteps = 0;
+            try
+            {
+                Check(watch(host, node), "watch");
+                Check(advance(host, 0, 0), "start step");
+                Check(info(host, out var start), "start info");
+                Require(start.StepsLastAdvance == 0 && value(host, IntPtr.Zero, 0, node, 0, out _) != 0,
+                    "The start step runs no fixed step, and step 0 of it cannot be read.");
+                for (var frame = 1; frame <= (int)Math.Round(seconds * fps); ++frame)
+                {
+                    Check(advance(host, (double)frame / fps, 1.0 / fps), $"advance {frame}");
+                    Check(info(host, out var step), "info");
+                    Require(step.StepSeconds == 1.0 / Rate, "The step is 1/60 s.");
+                    maxSteps = Math.Max(maxSteps, step.StepsLastAdvance);
+                    for (var index = 0u; index < step.StepsLastAdvance; ++index)
+                    {
+                        Check(value(host, IntPtr.Zero, 0, node, index, out var counter), $"step value {index}");
+                        Require(counter.Width == 1, "The burst counter is a Float.");
+                        counters.Add(counter.X);
+                    }
+                    Require(value(host, IntPtr.Zero, 0, node, step.StepsLastAdvance, out _) != 0, "A step past the last advance is refused.");
+                }
+            }
+            finally { Check(release(host), "release"); }
+            return counters;
+        }
+
+        public void Dispose() => NativeLibrary.Free(_library);
+        private static void Check(int status, string step) => Require(status == 0, $"Native operation {step} failed: {status}");
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Info(ulong host, out FixedStepInfo info);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Watch(ulong host, byte[] node);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int StepValue(ulong host, IntPtr container, ulong instance, byte[] node, uint step, out Value value);
+    }
+}

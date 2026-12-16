@@ -630,6 +630,16 @@ internal static class Program
             LiberaFx.Tests.SpawnTimingFixtures.Write(spawnTimingDirectory);
             return;
         }
+        if (args is ["--fixed-step-fixtures", var fixedStepDirectory])
+        {
+            LiberaFx.Tests.FixedStepFixtures.Write(fixedStepDirectory);
+            return;
+        }
+        if (args is ["--fixed-step-gpu"])
+        {
+            LiberaFx.Tests.FixedStepFixtures.Run();
+            return;
+        }
         if (args is ["--spawn-timing"])
         {
             LiberaFx.Tests.SpawnTimingFixtures.Run();
