@@ -7,6 +7,8 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
+#include "UObject/UObjectHash.h"
 #include "GameFramework/Actor.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
@@ -31,6 +33,10 @@
 //  - The effect registers one LOD token per entry. With -LiberaDrawOrderPixels on a real RHI two scene captures look
 //    at it from 5 m and 30 m in the same frame: on High (game tier 2) the near view sees red, green and blue and the
 //    far view red and green; on Low (tier 0) both see red only. -LiberaLodViewOutput=<dir> saves the captures.
+//  - #236: on Low the green and blue cards are off (quality/LOD): their render data is not built (BuiltFrames stays);
+//    back on High green draws again.
+//  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
+//    frame back on High holds at most what one frame spawns.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -219,6 +225,29 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     TestTrue(TEXT("Low, 5 m: red"), nearLow.FindRef(TEXT("red")) > 20);
     TestEqual(TEXT("Low, 5 m: no green or blue"), nearLow.FindRef(TEXT("green")) + nearLow.FindRef(TEXT("blue")), 0);
     TestEqual(TEXT("Low, 30 m: no green or blue"), farLow.FindRef(TEXT("green")) + farLow.FindRef(TEXT("blue")), 0);
+    {
+        // #236: the cards off at Low build nothing (their built frame count stands still) and say why.
+        const auto built = [&]()
+        {
+            auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
+            effect->GetNativePrimitiveSortInfo(primitives);
+            auto off = 0;
+            auto total = int64{};
+            for (const auto& primitive : primitives)
+                if (primitive.Visibility == TEXT("off (quality/LOD)"))
+                {
+                    ++off;
+                    total += primitive.BuiltFrames;
+                }
+            return TPair<int32, int64>(off, total);
+        };
+        const auto before = built();
+        tick(5);
+        const auto after = built();
+        AddInfo(FString::Printf(TEXT("Low: %d cards off, built %lld then %lld"), after.Key, before.Value, after.Value));
+        TestTrue(TEXT("Low: green and blue are off (quality/LOD)"), after.Key >= 2);
+        TestEqual(TEXT("Low: an off card builds nothing"), after.Value, before.Value);
+    }
     // #146/#185 the editor's LOD distance preview: at 30 m the 5 m view draws like the far one; cleared, blue is back.
     SetLiberaQualityTier(2);
     LiberaLodViews::SetDistanceOverride(30);
@@ -230,6 +259,56 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     LiberaLodViews::SetDistanceOverride(-1);
     const auto nearAuto = read(nearView, TEXT("near-override-auto"));
     TestTrue(TEXT("High, 5 m view, LOD distance cleared: blue again"), nearAuto.FindRef(TEXT("blue")) > 20);
+
+    // #231 a GPU Particle set to Stop and off on Low.
+    TArray<uint8> stopBytes;
+    if (!TestTrue(TEXT("Read quality-stop-gpu.lfxp"),
+            FFileHelper::LoadFileToArray(stopBytes, *FPaths::Combine(directory, TEXT("quality-stop-gpu.lfxp")))))
+        return false;
+    auto* stopPackage = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept quality-stop-gpu.lfxp"), stopPackage->SetPackageBytes(stopBytes), ELiberaRuntimeResult::Ok))
+        return false;
+    effect->Stop();
+    effect->Package = stopPackage;
+    SetLiberaQualityTier(2);
+    if (!TestEqual(*FString::Printf(TEXT("Play the GPU Stop fixture: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+        return false;
+    const auto alive = [&]() -> int32
+    {
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        auto count = 0;
+        for (auto* object : objects)
+            if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && !runtime->IsFluid3D())
+            {
+                auto bytes = TArray<uint8>{};
+                auto report = FString{};
+                if (!runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), bytes, report))
+                {
+                    AddError(TEXT("GPU particle readback: ") + report);
+                    return -1;
+                }
+                for (auto index = 0; index * 80 < bytes.Num(); ++index)
+                {
+                    auto live = uint32{};
+                    FMemory::Memcpy(&live, bytes.GetData() + index * 80 + 68, sizeof(live));
+                    count += live != 0;
+                }
+            }
+        return count;
+    };
+    tick(60);
+    const auto high = alive();
+    SetLiberaQualityTier(0);
+    tick(5);
+    const auto low = alive();
+    SetLiberaQualityTier(2);
+    tick(1);
+    const auto back = alive();
+    AddInfo(FString::Printf(TEXT("GPU Stop: High %d, Low %d, first frame back %d"), high, low, back));
+    TestTrue(TEXT("High: the GPU system runs"), high > 0);
+    TestEqual(TEXT("Low: a stopped GPU system has no particles"), low, 0);
+    TestTrue(TEXT("Back on High it resumes empty, without a catch-up"), back >= 0 && back < high / 4 + 1);
     return !HasAnyErrors();
 }
 #endif

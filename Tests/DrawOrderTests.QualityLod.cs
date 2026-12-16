@@ -16,6 +16,26 @@ public static partial class DrawOrderTests
     /// </summary>
     public const string QualityLodFixture = "quality-lod.lfxp";
 
+    /// <summary>
+    /// #231 quality-stop-gpu.lfxp: the GPU Particle with Procedural Model boxes (steady spawn) set to Stop and off on Low. Engine
+    /// tests: at High it fills up; at Low no particle is alive; the first frame back at High holds at most what a frame
+    /// spawns (it resumes empty, no catch-up).
+    /// </summary>
+    public const string QualityStopGpuFixture = "quality-stop-gpu.lfxp";
+
+    private static void WriteQualityStopGpuFixture(string directory)
+    {
+        // Procedural boxes: no engine asset to bind in any engine.
+        var graph = GpuModelRendererTests.ProceduralSample(out var gpu);
+        graph = DrawLevelsEdits.SetTierOn(DrawLevelsEdits.SetStop(graph, gpu.Id, true), gpu.Id, 0, false);
+        var package = SpawnableGroupPackage.Compile(graph);
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        var stops = render.RootElement.GetProperty(DrawLevelsLowering.StopsProperty);
+        Require(stops.GetArrayLength() == 1 && stops[0].GetProperty("kind").GetString() == "gpu" && stops[0].GetProperty("tiers").GetInt32() == 1,
+            $"{QualityStopGpuFixture} stops its GPU Particle on Low: {stops}");
+        File.WriteAllBytes(Path.Combine(directory, QualityStopGpuFixture), SpawnableGroupPackageBinary.Serialize(package));
+    }
+
     private static void WriteQualityLodFixture(string directory)
     {
         GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)

@@ -6,7 +6,10 @@ extends SceneTree
 # One player, two SubViewports of one World3D whose cameras look at the owner from 5 m and 30 m:
 #   - at tier High the near camera shows red, green and blue, the far one red and green but no blue;
 #   - at tier Low both show red only;
-#   - each camera keeps one bit of the reserved LOD layers (default 13..20) in its cull mask.
+#   - each camera keeps one bit of the reserved LOD layers (default 13..20) in its cull mask;
+#   - #236: at Low green and blue are "off (quality/LOD)" and build nothing (their built count stands still);
+#   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
+#     alive on Low, and the first frame back on High holds at most what one frame spawns.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(320, 240)
 const MIN_PIXELS := 20
@@ -89,6 +92,18 @@ func run() -> void:
 				fail("Low, 5 m: only red draws: %s" % str(near))
 			if far.red <= MIN_PIXELS or far.green != 0 or far.blue != 0:
 				fail("Low, 30 m: only red draws: %s" % str(far))
+		if tier == 0:
+			# #236: the cards off at Low build nothing.
+			var before := off_draws(player)
+			for i in range(4):
+				player.advance(1.0 / 60.0)
+				await process_frame
+			var after := off_draws(player)
+			print("OBS: Low off cards ", after)
+			if after.count < 2:
+				fail("Low: green and blue are off (quality/LOD): %s" % str(after))
+			if after.built != before.built:
+				fail("Low: an off card builds nothing: built %d then %d" % [before.built, after.built])
 		if not artifact_dir.is_empty():
 			DirAccess.make_dir_recursive_absolute(artifact_dir)
 			var name := "high" if tier == 2 else "low"
@@ -111,8 +126,10 @@ func run() -> void:
 			fail("High, 5 m camera, LOD distance cleared: blue draws again: %s" % str(seen))
 		if not artifact_dir.is_empty():
 			image.save_png(artifact_dir.path_join("lod-view.override%s.png" % ("30" if distance > 0.0 else "-auto")))
-	set_tier(-1)
 	player.stop()
+	if RenderingServer.get_rendering_device() != null:
+		await gpu_stop(near_view)
+	set_tier(-1)
 	if failures == 0:
 		print("PASS: Godot draws each card only in the cameras whose quality tier and LOD band include it")
 		quit(0)
@@ -157,3 +174,60 @@ func count(image: Image) -> Dictionary:
 			elif low_r and low_g and c.b > 0.5:
 				counts.blue += 1
 	return counts
+
+
+# #236: the cards listed "off (quality/LOD)" and their built frames.
+func off_draws(player: Variant) -> Dictionary:
+	var result := {"count": 0, "built": 0}
+	for draw in player.get_draw_visibility():
+		if str(draw.get("state", "")) == "off (quality/LOD)":
+			result.count += 1
+			result.built += int(draw.get("built", 0))
+	return result
+
+
+# #231 a GPU Particle set to Stop and off on Low: alive particles on High, none on Low, few on the first frame back.
+func gpu_stop(parent: Node) -> void:
+	var package := FileAccess.get_file_as_bytes("res://quality-stop-gpu.lfxp")
+	if package.is_empty():
+		fail("compiler fixture res://quality-stop-gpu.lfxp is missing")
+		return
+	var holder := Node3D.new()
+	parent.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	set_tier(2)
+	if player.play_package(package) != 0 or not player.is_playing():
+		fail("quality-stop-gpu.lfxp does not play: " + player.get_gpu_error())
+		return
+	player.set_process(false)
+	var counts := []
+	for tier in [2, 0, 2]:
+		set_tier(tier)
+		var frames := 60 if counts.is_empty() else (5 if tier == 0 else 1)
+		for i in range(frames):
+			player.advance(1.0 / 60.0)
+			await process_frame
+		counts.append(alive(player))
+	print("OBS: GPU Stop alive High %d, Low %d, first frame back %d" % counts)
+	if counts[0] <= 0:
+		fail("High: the GPU system runs: %s" % str(counts))
+	if counts[1] != 0:
+		fail("Low: a stopped GPU system has no particles: %s" % str(counts))
+	if counts[2] < 0 or counts[2] >= counts[0] / 4 + 1:
+		fail("Back on High it resumes empty, without a catch-up: %s" % str(counts))
+	player.stop()
+	holder.queue_free()
+
+
+func alive(player: Variant) -> int:
+	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
+	if gpu.get("result", -1) != 0:
+		fail("GPU particle readback: " + str(gpu.get("error", "")))
+		return -1
+	var bytes: PackedByteArray = (gpu["state"] as PackedFloat32Array).to_byte_array()
+	var count := 0
+	for index in int(gpu["capacity"]):
+		if bytes.decode_u32(index * 80 + 68) != 0:
+			count += 1
+	return count

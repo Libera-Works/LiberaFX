@@ -421,6 +421,7 @@ public static partial class DrawOrderTests
         WriteRenderViewFixtures(directory);
         WriteQualityLodFixture(directory);
         WriteQualityLodViewFixtures(directory);
+        WriteQualityStopGpuFixture(directory);
     }
 
     private static GraphSnapshot Pair(int globalOrder)

@@ -15,8 +15,9 @@ namespace LiberaFx.Unity.Editor
     /// 1 m sprites: red "All" (every tier and distance), green "High" (Medium and up), blue "Near" (High and up, band 0,
     /// nearer than 20 m). Two cameras look at the owner from 5 m and 30 m in one scene, one shared simulation. At High the
     /// near camera shows red, green and blue and the far one red and green; at Low both show red only. Also checks the
-    /// band rule (Core's libera_lod_band_for with hysteresis). LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the
-    /// Editor (0 = pass).
+    /// band rule (Core's libera_lod_band_for with hysteresis). #236: at Low green and blue are "off (quality/LOD)" and
+    /// build nothing. #231: quality-stop-gpu.lfxp (a GPU Particle set to Stop, off on Low) has no particle alive on Low and
+    /// resumes empty on High. LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaLodViewVerification
     {
@@ -89,6 +90,17 @@ namespace LiberaFx.Unity.Editor
                         $"Low, 5 m: only red draws (red {red} green {green} blue {blue}).");
                     Check(farRed > MinimumPixels && farGreen == 0 && farBlue == 0,
                         $"Low, 30 m: only red draws (red {farRed} green {farGreen} blue {farBlue}).");
+                    // #236: the cards off at Low build nothing (their built count stands still).
+                    var (offBefore, builtBefore) = OffDraws(copy);
+                    for (var frame = 0; frame < 4; ++frame)
+                    {
+                        Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                        Object.DestroyImmediate(Capture(near));
+                    }
+                    var (offAfter, builtAfter) = OffDraws(copy);
+                    Debug.Log($"OBS: Low off cards {offAfter}, built {builtBefore} then {builtAfter}");
+                    Check(offAfter >= 2, $"Low: green and blue are off (quality/LOD) ({offAfter} off).");
+                    Check(builtAfter == builtBefore, $"Low: an off card builds nothing (built {builtBefore} then {builtAfter}).");
                 }
                 if (!string.IsNullOrEmpty(artifacts))
                 {
@@ -121,6 +133,62 @@ namespace LiberaFx.Unity.Editor
             }
             finally { LiberaFxLodViews.DistanceOverride = -1; }
             copy.Stop();
+            Object.DestroyImmediate(copy.gameObject);
+            GpuStop(directory);
+        }
+
+        static (int off, ulong built) OffDraws(LiberaFxSpawnableComponent component)
+        {
+            int off = 0;
+            ulong built = 0;
+            foreach (var entry in component.InspectDrawVisibility())
+                if (entry.state == LiberaFxDrawVisibility.State.Off)
+                {
+                    off++;
+                    built += entry.built;
+                }
+            return (off, built);
+        }
+
+        // #231 a GPU Particle set to Stop and off on Low: alive on High, none on Low, few on the first frame back.
+        static void GpuStop(string directory)
+        {
+            var path = Path.Combine(directory, "quality-stop-gpu.lfxp");
+            Require(File.Exists(path), "Missing fixture " + path);
+            LiberaFxQuality.Tier = 2;
+            var copy = Play("Quality Stop GPU", File.ReadAllBytes(path));
+            var time = 3 / 60d;
+            int Alive()
+            {
+                var count = 0;
+                foreach (var runtime in copy.GetComponentsInChildren<LiberaGpuParticleRuntime>(true))
+                {
+                    var particles = new LiberaGpuParticle[runtime.Capacity];
+                    runtime.ReadbackForDiagnostics(particles);
+                    foreach (var particle in particles) if (particle.alive != 0) count++;
+                }
+                return count;
+            }
+            void Advance(int frames)
+            {
+                for (var frame = 0; frame < frames; ++frame)
+                    Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+            }
+            Require(copy.GetComponentsInChildren<LiberaGpuParticleRuntime>(true).Length == 1, "The GPU Stop fixture runs one GPU system.");
+            Advance(60);
+            var high = Alive();
+            LiberaFxQuality.Tier = 0;
+            Advance(5);
+            var low = Alive();
+            LiberaFxQuality.Tier = 2;
+            Advance(1);
+            var back = Alive();
+            Debug.Log($"OBS: GPU Stop alive High {high}, Low {low}, first frame back {back}");
+            Check(high > 0, $"High: the GPU system runs ({high}).");
+            Check(low == 0, $"Low: a stopped GPU system has no particles ({low}).");
+            Check(back < high / 4 + 1, $"Back on High it resumes empty, without a catch-up ({back} vs {high}).");
+            copy.Stop();
+            Object.DestroyImmediate(copy.gameObject);
         }
 
         // A camera on the owner's -Z side at distance metres; the vertical field of view covers ±2.2 m at the owner.
