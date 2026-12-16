@@ -60,6 +60,8 @@ internal static class GodotEditorPreviewTests
             File.Copy(shader, Path.Combine(addon, "shaders", Path.GetFileName(shader)));
         File.Copy(Path.Combine(godotSource, "Tests", "liberafx_editor_preview_test.gd"),
             Path.Combine(addon, "liberafx_editor_preview_test.gd"));
+        // #279: the hook's viewport read-back goes through the capture helper at the project root (res://).
+        File.Copy(Path.Combine(godotSource, "Tests", "liberafx_test_capture.gd"), Path.Combine(projectRoot, "liberafx_test_capture.gd"));
         File.Copy(extensionDll, Path.Combine(addon, "bin", "liberafx_godot.dll"));
         File.WriteAllText(Path.Combine(projectRoot, "project.godot"),
             "config_version=5\n\n[application]\nconfig/name=\"LIBERA FX editor preview test\"\n" +
