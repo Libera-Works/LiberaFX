@@ -15,6 +15,9 @@ processes that take a lock, write a marker file once they hold it, and sleep:
   the measuring job takes the lock again once the machine is quiet.
 - An engine job that checked the measuring lock just before a measuring job took it (a test pause holds it in that
   window) does not run while the measuring job measures; it runs once the measuring lock is released.
+- After its last give-back (-MaxGiveBacks) a measuring job keeps the lock until the machine is quiet: a job that
+  arrives then waits, the measuring job measures once the running job ends.
+- A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
 Run by docs-links next to Test-EngineLockCancel.ps1.
 #>
 [CmdletBinding()]
@@ -135,6 +138,41 @@ try {
     Stop-Holder $quiet
     Wait-For { Test-Holds 'unrealRace' } 'the paused engine job after the measuring lock was released' 60
     Stop-Holder $racer
+
+    # 7. After its last give-back (one here) the measuring job keeps the lock until the machine is quiet: an engine job
+    #    that arrives after it took the lock again waits, even though the drain time has long passed.
+    $long = Start-Holder 'godotLonger' 'godot'
+    Wait-For { Test-Holds 'godotLonger' } 'a long Godot job to hold its slot'
+    $hold = Start-Holder 'measureHold' 'measure' '-DrainMinutes 0.05 -RetryMinutes 0.05 -MaxGiveBacks 1'
+    Start-Sleep -Seconds 25   # gave back once (3 s drain, 5 s polls), paused 3 s, holds again
+    $late = Start-Holder 'unrealLate' 'unreal'
+    Assert-Stays 'unrealLate' 'An Unreal job ran while the measuring job kept the lock after its last give-back.'
+    if (Test-Holds 'measureHold') { $failures.Add('The measuring job measured while a Godot job was still running.') }
+    Stop-Holder $long
+    Wait-For { Test-Holds 'measureHold' } 'the measuring job to measure once the Godot job ended' 30
+    Assert-Stays 'unrealLate' 'An Unreal job started while the machine was being measured.'
+    Stop-Holder $hold
+    Wait-For { Test-Holds 'unrealLate' } 'the waiting Unreal job after the measurement' 30
+    Stop-Holder $late
+
+    # 8. A step of a job that already holds a build lock (Select-Tests starting an engine run) takes its engine slot
+    #    while a measuring job waits for that job: otherwise each would wait for the other until the drain time.
+    $stepScript = New-HolderScript 'buildStep' 'godot'
+    $job = Start-Holder 'buildJob' 'build-0123456789abcdef' '' "Start-Sleep -Seconds 8; Start-Process -FilePath '$pwsh' -ArgumentList '-NoProfile','-File','$stepScript' -WindowStyle Hidden"
+    Wait-For { Test-Path -LiteralPath (Join-Path $lockDir 'build-0123456789abcdef.lock') } 'a job to hold its build lock'
+    $waits = Start-Holder 'measureWaits' 'measure' '-DrainMinutes 30'
+    Wait-For { Test-Path -LiteralPath (Join-Path $lockDir 'measure.lock') } 'the measuring job to take its lock and drain'
+    Wait-For { Test-Holds 'buildStep' } "the running job's own engine step during the measurement's drain" 40
+    if (Test-Holds 'measureWaits') { $failures.Add('The measuring job measured while a job held a build lock.') }
+    $steps = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($job.Id)" | ForEach-Object ProcessId)
+    Stop-Holder $job
+    foreach ($step in $steps) { Stop-Process -Id $step -Force -ErrorAction SilentlyContinue }
+    Wait-For { Test-Holds 'measureWaits' } 'the measuring job once the job and its step ended' 30
+    $fresh = Start-Holder 'godotFresh' 'godot'
+    Assert-Stays 'godotFresh' 'A new Godot job (not a step of a running job) started while the machine was being measured.'
+    Stop-Holder $waits
+    Wait-For { Test-Holds 'godotFresh' } 'the new Godot job after the measurement' 30
+    Stop-Holder $fresh
 }
 catch { $failures.Add($_.Exception.Message) }
 finally {
@@ -149,4 +187,4 @@ finally {
 }
 
 if ($failures.Count) { $failures | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
-Write-Host 'OK: Unity runs share two slots, -Exclusive waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains.'
+Write-Host 'OK: Unity runs share two slots, -Exclusive waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains, then keeps it until quiet; steps of running jobs are not held back.'

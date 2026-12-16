@@ -11,7 +11,11 @@
 # (Benchmark.*, Measure-VmBaseline, Tools/Benchmarks) runs under it. A measuring job that still waits for running jobs
 # after -DrainMinutes (default 5, $env:LIBERAFX_MEASURE_DRAIN_MINUTES) gives the lock back, so queued engine jobs can
 # run, and takes it again after -RetryMinutes (default 2, $env:LIBERAFX_MEASURE_RETRY_MINUTES, doubling up to 16): a
-# long suite cannot keep every engine waiting behind one measurement.
+# long suite cannot keep every engine waiting behind one measurement. Each give-back doubles the next drain time, and
+# after -MaxGiveBacks (default 3, $env:LIBERAFX_MEASURE_MAX_GIVEBACKS) the measuring job keeps the lock until the
+# machine is quiet: running jobs end (new ones wait), so a busy machine cannot starve a measurement. A step of a running
+# job (a process started by a holder of an engine slot or build lock) takes its slot even while a measurement waits,
+# since the measurement is waiting for that very job to end.
 #
 #   Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
 #   Enter-EngineLock -Engine unreal -Purpose 'UE 5.9 binary plugin packaging'
@@ -150,6 +154,19 @@ function Get-OtherMeasureHolder {
     return $holder
 }
 
+function Test-EngineLockInRunningJob {
+    <# This process was started by a process that holds an engine slot or a build lock (a step of a job that was already
+       running): the measuring lock waits for that job to end, so the job's steps must not wait for the measurement. #>
+    foreach ($file in Get-EngineLockFiles) {
+        $leaf = [IO.Path]::GetFileNameWithoutExtension($file)
+        $base = ($leaf -split '\.')[0]
+        if ($base -eq 'measure' -or $leaf -like '*.wait') { continue }
+        $holder = Read-EngineLock $file
+        if ($holder -and [int]$holder.pid -ne $PID -and (Test-EngineLockMine $holder (Get-EngineLockOwnerVariable $base))) { return $true }
+    }
+    return $false
+}
+
 function Get-OtherEngineHolders {
     <# Live holders of engine slots and build locks that are not this process or its starter (for the measuring lock). #>
     foreach ($file in Get-EngineLockFiles) {
@@ -176,7 +193,9 @@ function Enter-EngineLock {
         # measure only: how long to wait for running jobs before giving the lock back, and the first pause before
         # taking it again (doubled after each give-back, up to 16 minutes).
         [double] $DrainMinutes = $(if ($env:LIBERAFX_MEASURE_DRAIN_MINUTES) { [double]$env:LIBERAFX_MEASURE_DRAIN_MINUTES } else { 5 }),
-        [double] $RetryMinutes = $(if ($env:LIBERAFX_MEASURE_RETRY_MINUTES) { [double]$env:LIBERAFX_MEASURE_RETRY_MINUTES } else { 2 })
+        [double] $RetryMinutes = $(if ($env:LIBERAFX_MEASURE_RETRY_MINUTES) { [double]$env:LIBERAFX_MEASURE_RETRY_MINUTES } else { 2 }),
+        # measure only: give-backs before the lock is kept until the machine is quiet (each one doubles the drain time).
+        [int] $MaxGiveBacks = $(if ($env:LIBERAFX_MEASURE_MAX_GIVEBACKS) { [int]$env:LIBERAFX_MEASURE_MAX_GIVEBACKS } else { 3 })
     )
     $name = Resolve-EngineLockName $Engine
     if ($script:Depth[$name] -gt 0) { $script:Depth[$name]++; return }
@@ -198,6 +217,7 @@ function Enter-EngineLock {
     $lastReport = [datetime]::MinValue
     $legacyPath = Get-EngineLockPath 'engine'
     $taken = [Collections.Generic.List[int]]::new()
+    $giveBacks = 0
     $report = {
         param([string] $Text)
         if ((Get-Date) -gt $deadline) {
@@ -235,7 +255,9 @@ function Enter-EngineLock {
         # Nobody takes an engine slot or a build lock while another process measures.
         if ($name -ne 'measure') {
             $measuring = Get-OtherMeasureHolder
-            if ($measuring) {
+            # A step of a job that already holds a lock goes on: the measurement waits for that job to end anyway,
+            # and holding the step back would leave both waiting on each other until the drain time runs out.
+            if ($measuring -and -not (Test-EngineLockInRunningJob)) {
                 # An -Exclusive job gives back the slots it has so far: the measuring lock waits for every slot holder.
                 foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
                 $taken.Clear()
@@ -298,7 +320,8 @@ function Enter-EngineLock {
         # looks for engine slots; an engine job writes its slot first and then looks for the measuring lock. So at
         # least one of the two sees the other, and a measuring job that started in between never finds the machine
         # quiet while this job runs. The engine job is the one that steps back.
-        if ($done -and $name -ne 'measure' -and (Get-OtherMeasureHolder)) {
+        # A step of a running job does not step back (the measurement waits for its job; see above).
+        if ($done -and $name -ne 'measure' -and (Get-OtherMeasureHolder) -and -not (Test-EngineLockInRunningJob)) {
             foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
             $taken.Clear()
             continue
@@ -326,13 +349,16 @@ function Enter-EngineLock {
                     Exit-EngineLock -Engine measure
                     throw "The measuring lock waited $TimeoutMinutes minutes for: $whom."
                 }
-                if (((Get-Date) - $drainStart).TotalMinutes -ge $DrainMinutes) {
+                $drainLimit = $DrainMinutes * [Math]::Pow(2, $giveBacks)
+                if ($giveBacks -lt $MaxGiveBacks -and ((Get-Date) - $drainStart).TotalMinutes -ge $drainLimit) {
                     # Still draining: give the lock back so the jobs queued behind it run, and try again later.
                     Exit-EngineLock -Engine measure
                     Remove-Item -Path "Env:$ownerVariable" -ErrorAction SilentlyContinue
                     $taken.Clear()
                     $pause = [Math]::Min($RetryMinutes, 16)
-                    Write-Host "Measuring lock: still waiting for $whom after $DrainMinutes min; gave the lock back so queued jobs can run, trying again in $pause min."
+                    $giveBacks++
+                    $next = if ($giveBacks -ge $MaxGiveBacks) { 'then keeps it until the machine is quiet' } else { "then drains for up to $($DrainMinutes * [Math]::Pow(2, $giveBacks)) min" }
+                    Write-Host "Measuring lock: still waiting for $whom after $drainLimit min; gave the lock back so queued jobs can run, trying again in $pause min ($next)."
                     $resume = (Get-Date).AddMinutes($pause)
                     while ((Get-Date) -lt $resume) {
                         if ((Get-Date) -gt $deadline) { throw "The measuring lock waited $TimeoutMinutes minutes for: $whom." }
@@ -343,7 +369,8 @@ function Enter-EngineLock {
                     break
                 }
                 if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
-                    Write-Host "Measuring lock: waiting for $whom to end ..."
+                    $until = if ($giveBacks -ge $MaxGiveBacks) { ' (keeping the lock until the machine is quiet)' } else { '' }
+                    Write-Host "Measuring lock: waiting for $whom to end$until ..."
                     $lastReport = Get-Date
                 }
                 Start-Sleep -Seconds 5
