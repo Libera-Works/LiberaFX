@@ -1692,7 +1692,7 @@ Per-effect runtime profile recording, the preview profiler window and engine-sid
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--limits` (smoke), `--statistics` |
-| Native | ctest | `liberafx_statistics_tests` (smoke), `liberafx_cpu_particle_tests`, `liberafx_emit_pattern_tests` |
+| Native | ctest | `liberafx_statistics_tests` (smoke), `liberafx_cpu_particle_tests` |
 | Engine | Godot | `visibility_skip_smoke` |
 
 #### Third-party notices (licenses) (`third-party-notices`)

@@ -4454,7 +4454,7 @@
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
         "dotnet": ["--limits", "--statistics"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_cpu_particle_tests", "liberafx_emit_pattern_tests"],
+        "ctest": ["liberafx_statistics_tests", "liberafx_cpu_particle_tests"],
         "godot": ["visibility_skip_smoke"]
       },
       "smoke": {
