@@ -153,6 +153,11 @@ struct GpuTopologyResources {
     std::array<float, 4> surfaceCamera{0, 0, 0, 1};
     // #258: the other camera groups' copies (main thread adds and retires them; the render thread allocates and frees).
     std::vector<GpuTopologyFadeVariant> fadeVariants, retiredFadeVariants;
+    bool culledByBox = false; // #258 the node no longer ignores culling (a split once happened)
+    // #254 (quality-lod.md §8.2.8), main thread: no camera's band draws the ribbon: its Trail history and build keep
+    // running (Point Sets, links), its arguments, image and per-group copies are not made; renderSkipped: nothing reads
+    // the built points either, so its Render Graph is not run.
+    bool drawSkipped = false, renderSkipped = false;
 };
 
 // The shared compute pipelines: Trail, Neighbors, Seed, Relax, Build, Args (GpuTopology) and Publish (GpuTopologyPublish).

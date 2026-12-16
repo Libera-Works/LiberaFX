@@ -160,15 +160,9 @@ namespace LiberaFx.Unity.Editor
             var path = Path.Combine(directory, "quality-stop-gpu.lfxp");
             Require(File.Exists(path), "Missing fixture " + path);
             LiberaFxQuality.Tier = 2;
-            // The GPU Particle's binding (its id is fresh per compile: read it from the package manifest); a Procedural
-            // Model needs no mesh binding.
             var bytes = File.ReadAllBytes(path);
-            var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(bytes),
-                @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-            Require(program.Success, "The GPU Stop fixture has no GPU program.");
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 } });
+            var bindings = GpuBindings(bytes);
+            Require(bindings != null, "The GPU Stop fixture has no GPU program.");
             var copy = Play("Quality Stop GPU", bytes, bindings);
             var time = 3 / 60d;
             int Alive()
@@ -219,6 +213,22 @@ namespace LiberaFx.Unity.Editor
             return camera;
         }
 
+        // The GPU Particles' bindings (their ids are fresh per compile: read them from the package manifest), or null without one;
+        // a Procedural Model needs no mesh binding.
+        static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
+        {
+            var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(package),
+                @"\{""nodeId"":""([0-9a-f-]{36})"",""delivery""");
+            if (programs.Count == 0) return null;
+            var list = new System.Collections.Generic.List<LiberaFxUnityGpuProgramBinding>();
+            foreach (System.Text.RegularExpressions.Match program in programs)
+                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 });
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, list.ToArray());
+            return bindings;
+        }
+
         static LiberaFxSpawnableComponent Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
@@ -246,7 +256,8 @@ namespace LiberaFx.Unity.Editor
             other.transform.LookAt(Vector3.zero);
             other.fieldOfView = 2 * Mathf.Atan(2.2f / 6) * Mathf.Rad2Deg; // frames ±2.2 m like the near one (a 1 m ribbon fits)
             LiberaFxLodViews.Redecide();
-            var copy = Play("LOD Fade", File.ReadAllBytes(path));
+            var bytes = File.ReadAllBytes(path);
+            var copy = Play("LOD Fade", bytes, GpuBindings(bytes)); // #258 the GPU ribbon's program binding
             var time = 5 / 60d;
             foreach (var step in new[] { "near", "fading" })
             {
@@ -269,11 +280,13 @@ namespace LiberaFx.Unity.Editor
                     LiberaFxLodViews.Redecide();
                 }
                 Debug.Log($"OBS: LOD Fade {file} {step}: near red {nearCount.red} yellow {nearCount.yellow}; other red {otherCount.red} yellow {otherCount.yellow}");
-                Check(nearCount.red > MinimumPixels && nearCount.yellow == 0, $"LOD Fade {file} {step}: the 5 m camera shows the sprite fully (red): {nearCount}.");
+                // Under 1% of stray pixels of the other colour (the GPU glow trail's heads blend into orange edges).
+                bool Only(int wanted, int stray) => wanted > MinimumPixels && stray * 100 < wanted;
+                Check(Only(nearCount.red, nearCount.yellow), $"LOD Fade {file} {step}: the 5 m camera shows the sprite fully (red): {nearCount}.");
                 if (step == "near")
-                    Check(otherCount.red > MinimumPixels && otherCount.yellow == 0, $"LOD Fade {file}, both near: the other camera shows it fully too: {otherCount}.");
+                    Check(Only(otherCount.red, otherCount.yellow), $"LOD Fade {file}, both near: the other camera shows it fully too: {otherCount}.");
                 else
-                    Check(otherCount.yellow > MinimumPixels && otherCount.red == 0, $"LOD Fade {file}: the 30 m camera inside the window fades it out (yellow): {otherCount}.");
+                    Check(Only(otherCount.yellow, otherCount.red), $"LOD Fade {file}: the 30 m camera inside the window fades it out (yellow): {otherCount}.");
             }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);

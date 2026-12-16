@@ -114,6 +114,7 @@ namespace LiberaFx.Unity
                         using (LiberaFxLodViews.BuildGroup(group)) fadeScratch.Add(LiberaFxLodViews.LodFade(topology.Sort, transform));
                     topology.SetFadeGroups(fadeScratch, transform);
                 }
+                topology.DrawSkipped = !topologySlots.ContainsKey(topology) && !LiberaFxLodViews.DrawnAnywhere(topology.Sort, transform); // #254
                 topology.Build(state.particles, program.capacity, time, drawRows, view, effectToWorld, qualityTier);
             }
         }

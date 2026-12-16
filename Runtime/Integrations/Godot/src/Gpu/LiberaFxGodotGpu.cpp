@@ -618,6 +618,9 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
                 continue;
             }
+            // #258: a decal set's further camera groups first (their own LOD Fade), group 0 last.
+            if (emitter.decal && !recordGpuDecalGroups(device, impl_->renderPipeline, emitter))
+                return fail(error, "Could not read back the GPU decal rows", Result::NotReady);
             if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);

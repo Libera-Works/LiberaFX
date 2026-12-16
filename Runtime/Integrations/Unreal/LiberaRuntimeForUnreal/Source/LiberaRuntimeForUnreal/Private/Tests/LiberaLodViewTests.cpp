@@ -37,7 +37,7 @@
 //    back on High green draws again.
 //  - #249 quality-lod-fade.lfxp (§8.2.8): two views near the sprite both see red; one moves to 30 m and starts its
 //    LOD transition window (fading out: yellow) while the other still sees it fully (red): each view its own LOD Fade.
-//    #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon.
+//    #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon; quality-lod-fade-gpu-ribbon.lfxp with a GPU strip ribbon.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
 //    frame back on High holds at most what one frame spawns.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
@@ -266,8 +266,10 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     TestTrue(TEXT("High, 5 m view, LOD distance cleared: blue again"), nearAuto.FindRef(TEXT("blue")) > 20);
 
     // #249 (§8.2.8) per-view LOD Fade: one view fades the sprite out while the other shows it fully. #258: the same for a
-    // CPU ribbon (its strip is built once more for the other group of views).
-    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-ribbon.lfxp")})
+    // CPU ribbon (its strip is built once more for the other group of views) and a GPU strip ribbon (its Render Graph runs
+    // per view already).
+    for (const auto* fixture :
+        {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-ribbon.lfxp"), TEXT("quality-lod-fade-gpu-ribbon.lfxp")})
     {
         TArray<uint8> fadeBytes;
         if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),

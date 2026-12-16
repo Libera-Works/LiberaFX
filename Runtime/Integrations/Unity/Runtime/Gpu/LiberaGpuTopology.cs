@@ -256,12 +256,17 @@ namespace LiberaFx.Unity
                 }
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (!draw.Custom) Dispatch(buildKernel, particles, groups);
-            RunFadeVariants(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #258
+            built = true;
+            // #254 (quality-lod.md §8.2.8): no camera's band draws the ribbon: the build above keeps running (links),
+            // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
+            var skipped = DrawSkipped && !PublishOnly;
+            if (skipped && draw.links == 0) return;
+            if (!skipped) RunFadeVariants(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #258
             renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity, LodFade);
+            if (skipped) return;
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);
-            built = true;
         }
 
         // Custom Topology: rank by birth, run the rule graph per particle, then emit one strip per link.
@@ -330,6 +335,8 @@ namespace LiberaFx.Unity
         internal void SetTexture(Texture value) => texture = value ? value : Texture2D.whiteTexture;
         internal bool PublishOnly => draw.publishOnly;
         internal uint Links => draw.links;
+        /// <summary>#254: no camera's band draws this ribbon this step (set before Build).</summary>
+        internal bool DrawSkipped { get; set; }
         // #140: the last build's buffers, read by the Topology Points snapshot (LiberaGpuPointSetPublish).
         internal GraphicsBuffer PointsBuffer => points;
         internal GraphicsBuffer SegmentsBuffer => segments;

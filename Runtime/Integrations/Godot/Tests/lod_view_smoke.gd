@@ -12,6 +12,7 @@ extends SceneTree
 #     transition: both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red;
 #     #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon (a second instance of the strip for the other camera);
 #     quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons (RenderingDevice renderers: a second published image and node);
+#     quality-lod-fade-gpu-decal.lfxp with GPU decals projected on a lit wall (a second decal set read back);
 #   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
 #     alive on Low, and the first frame back on High holds at most what one frame spawns.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
@@ -136,6 +137,7 @@ func run() -> void:
 	if RenderingServer.get_rendering_device() != null:
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-ribbon.lfxp")
+		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-decal.lfxp", true)
 	if RenderingServer.get_rendering_device() != null:
 		await gpu_stop(near_view)
 	set_tier(-1)
@@ -169,13 +171,34 @@ func camera_in(viewport: SubViewport, distance: float) -> Camera3D:
 
 
 # #249 per-view LOD Fade: each camera sees the sprite with its own LOD Fade.
-func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String) -> void:
+# wall: decals project along the effect's -Y; the holder turns that toward -Z (away from the cameras) onto a lit black
+# wall without specular just behind the decals' row, made of 0.5 m tiles (Mobile projects at most 8 decals on a mesh,
+# and while the cameras disagree each spot has two decal sets).
+func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Camera3D, file: String, wall := false) -> void:
 	var package := FileAccess.get_file_as_bytes("res://" + file)
 	if package.is_empty():
 		fail("compiler fixture res://%s is missing" % file)
 		return
 	var holder := Node3D.new()
 	near_view.add_child(holder)
+	if wall:
+		holder.rotation = Vector3(PI / 2.0, 0, 0)
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2(0.5, 3) # tiles: Mobile projects at most 8 decals on one mesh instance
+		var surface := StandardMaterial3D.new()
+		surface.albedo_color = Color.BLACK # a decal's soft rim fades to dark red, not pink
+		surface.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		surface.roughness = 1.0
+		for tile in range(16):
+			var plane := MeshInstance3D.new()
+			plane.mesh = mesh
+			plane.material_override = surface
+			plane.position = Vector3(-3.75 + 0.5 * tile, -0.1, 0)
+			holder.add_child(plane)
+		var light := DirectionalLight3D.new()
+		light.light_energy = 1.0
+		holder.add_child(light)
+		light.global_transform = Transform3D(Basis(), Vector3.ZERO) # shines along -Z: straight onto the wall
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	holder.add_child(player)
 	set_tier(2)

@@ -3,7 +3,10 @@
 // (RenderingDevice::buffer_get_data_async, at most three in flight, a busy ring skips a frame and never waits, as the
 // #140 Point Set readback); on the main thread the newest rows become RenderingServer decals in the GPU root's world,
 // one per row with a box (the CPU Decal Renderer's placement: basis = axes times size, size (1, 1, 1)). Decals follow
-// the particles a few frames late.
+// the particles a few frames late. #258 (quality-lod.md §8.2.8): a decal Render Graph that reads LOD Fade marks the
+// decal set's LOD key; while the cameras that draw it see different values, each further group of cameras gets a state
+// of its own: present runs the Render Graph once more with its value and reads its rows back, and its decals sit on
+// that group's camera layers only (group 0: the set's own state).
 #pragma once
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -43,12 +46,20 @@ struct GpuDecalState {
     godot::Ref<godot::Texture2D> albedo, normal, emission;
     godot::Color tint{1, 1, 1, 1};
     float normalFade = 0;
+    // #258: the set's LOD key (lod_views) and the states of the further groups of cameras (main thread resizes them).
+    std::uint64_t lodKey = 0;
+    std::vector<std::shared_ptr<GpuDecalState>> groups;
 };
 
 // attachEmitter (main thread): the decal textures from the Engine Material (or the built-in soft disc) and Max angle.
 void attachGpuDecals(Emitter& emitter);
 // Render thread, after the Render Graph pass: queue one download of the output rows unless the ring is full.
 auto recordGpuDecalReadback(godot::RenderingDevice& device, Emitter& emitter) -> bool;
+// Main thread, after the visibility pass: the camera groups of a decal Render Graph that reads LOD Fade (#258); sets
+// the emitter's lodFade / lodFadeGroups and one state per further group.
+void updateGpuDecalGroups(Emitter& emitter);
+// Render thread, before group 0's Render Graph pass: each further group's Render Graph pass and download (#258).
+auto recordGpuDecalGroups(godot::RenderingDevice& device, const godot::RID& renderPipeline, Emitter& emitter) -> bool;
 // Main thread, after advance: the newest rows as decals in root's world.
 void placeGpuDecals(Emitter& emitter, godot::Node3D& root);
 // Main thread: frees the decals.

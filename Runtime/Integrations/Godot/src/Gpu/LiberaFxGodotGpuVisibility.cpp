@@ -8,6 +8,8 @@
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/core/object.hpp>
 
+#include <algorithm>
+
 namespace liberafx::godot_adapter {
 
 void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budgetHidden)
@@ -29,13 +31,22 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
         // §8.2.8: per group of cameras that see different values (LiberaFxGodotGpuLodFade.cpp).
         if (node && emitter.readsLodFade) lod_views::markFades(static_cast<std::uint64_t>(node->get_instance_id()));
         updateFadeVariants(emitter, node);
+        if (emitter.decal) gpu_detail::updateGpuDecalGroups(emitter); // #258 one decal set per group of cameras
         // GPU ribbons: each topology node's own LOD Fade; #258 one copy per further group of cameras (quality-lod.md
         // §8.2.8, LiberaFxGodotGpuTopologyFade.cpp). Surfaces read the strongest camera's value.
         auto& topologies = emitter.particleResources().topologies;
         for (auto index = std::size_t{}; index < topologies.size() && index < emitter.topologyDraws.size(); ++index)
         {
             auto& topology = topologies[index];
-            if (!emitter.topologyDraws[index].readsLodFade || topology.visualId == 0) continue;
+            const auto& draw = emitter.topologyDraws[index];
+            // #254: no camera's band draws the ribbon (its node's LOD layers are empty): no arguments, image or copies;
+            // its Render Graph only while a Point Set or a link reads the built points.
+            topology.drawSkipped = topology.visualId != 0 && !draw.surface() && !draw.target.renderTexture &&
+                draw.sort.levels.table && !draw_order::drawnAnywhere(draw.sort, topology.visualId, emitter.lodUnitsPerMetre,
+                    emitter.sortAnchor, emitter.lodTier);
+            topology.renderSkipped = draw.links == 0 && std::none_of(emitter.pointSetPublishes.begin(),
+                emitter.pointSetPublishes.end(), [index](const auto& publish) { return publish.topology == index; });
+            if (!draw.readsLodFade || topology.visualId == 0) continue;
             lod_views::markFades(topology.visualId);
             gpu_detail::updateTopologyFadeVariants(emitter.topologyDraws[index], topology);
         }

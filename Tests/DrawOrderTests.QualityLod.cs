@@ -48,8 +48,9 @@ public static partial class DrawOrderTests
 
     private static NodeParameterSnapshot FadeValue<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
-    // A renderer whose colour is (1, −LOD Fade direction, 0, 1) and size 1 m, drawn only closer than 20 m.
-    private static GraphNodeSnapshot FadeColorRenderer(GraphNodeSnapshot renderer)
+    // A renderer whose colour is (1, −LOD Fade direction, 0, 1) and size 1 m (setSize false: its own size), drawn only
+    // closer than 20 m.
+    private static GraphNodeSnapshot FadeColorRenderer(GraphNodeSnapshot renderer, bool setSize = true)
     {
         var graph = renderer.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
@@ -62,11 +63,12 @@ public static partial class DrawOrderTests
         {
             ChildGraph = graph with
             {
-                Nodes = [.. graph.Nodes, fade, negate, compose, color, size],
+                Nodes = [.. graph.Nodes, fade, negate, compose, color, .. setSize ? new[] { size } : []],
                 Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
-                    (edge.TargetPortId != "color" && edge.TargetPortId != "size")),
+                    (edge.TargetPortId != "color" && (!setSize || edge.TargetPortId != "size"))),
                     new(fade.Id, negate.Id, "b", "direction"), new(negate.Id, compose.Id, "g"),
-                    new(compose.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"), new(size.Id, output.Id, "size")]
+                    new(compose.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"),
+                    .. setSize ? new[] { new GraphConnectionSnapshot(size.Id, output.Id, "size") } : []]
             },
             Parameters = Set(renderer.Parameters, DrawLevels.RendererParameterId, "string", "[[0],[0],[0],[0],[0]]")
         };

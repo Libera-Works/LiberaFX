@@ -666,6 +666,10 @@
         {
           "from": "draw-order/quality-lod-fade-gpu-ribbon.lfxp",
           "to": "quality-lod-fade-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "draw-order/quality-lod-fade-gpu-decal.lfxp",
+          "to": "quality-lod-fade-gpu-decal.lfxp"
         }
       ],
       "repoFiles": [],
@@ -680,7 +684,7 @@
       },
       "args": [],
       "timeoutSeconds": 180,
-      "$comment": "#146/#185 quality and LOD per view: quality-lod.lfxp seen by SubViewport cameras at 5 m and 30 m; at High the near camera shows red, green, blue and the far one red, green; at Low both only red; each camera keeps one reserved LOD layer. #236: at Low green and blue are off (quality/LOD) and build nothing; #231 (RenderingDevice renderers): quality-stop-gpu.lfxp has no GPU particle alive on Low and resumes empty. #249 quality-lod-fade.lfxp: one camera moves out and fades the sprite out (yellow) while the other still shows it (red); quality-lod-fade-gpu.lfxp the same with GPU sprites (RenderingDevice renderers). #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon; quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons (RenderingDevice renderers).",
+      "$comment": "#146/#185 quality and LOD per view: quality-lod.lfxp seen by SubViewport cameras at 5 m and 30 m; at High the near camera shows red, green, blue and the far one red, green; at Low both only red; each camera keeps one reserved LOD layer. #236: at Low green and blue are off (quality/LOD) and build nothing; #231 (RenderingDevice renderers): quality-stop-gpu.lfxp has no GPU particle alive on Low and resumes empty. #249 quality-lod-fade.lfxp: one camera moves out and fades the sprite out (yellow) while the other still shows it (red); quality-lod-fade-gpu.lfxp the same with GPU sprites (RenderingDevice renderers). #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon; quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons and quality-lod-fade-gpu-decal.lfxp with GPU decals on a wall (RenderingDevice renderers).",
       "testHooks": true
     },
     "lod_renderers_smoke": {

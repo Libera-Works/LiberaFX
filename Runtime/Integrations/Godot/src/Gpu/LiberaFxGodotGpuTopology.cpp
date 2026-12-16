@@ -255,7 +255,8 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         publishPush.fill(0);
         putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointCapacity, topology.pointCapacity});
         if (!prepareTopologyFadeVariants(device, pipelines, draw, topology)) return false;
-        const auto fades = draw.rendered() && !topology.fadeVariants.empty();
+        const auto skipped = topology.drawSkipped && !draw.publishOnly; // #254
+        const auto fades = !skipped && draw.rendered() && !topology.fadeVariants.empty();
         auto list = device.compute_list_begin();
         if (list < 0) return false;
         const auto groups = (capacity + 63u) / 64u;
@@ -287,9 +288,9 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             if (list < 0) return false;
         }
         // #128: the Ribbon renderer's Render Graph rewrites the built points before the arguments and the image.
-        if (draw.rendered()) recordTopologyRender(device, list, pipelines, frame, topology);
-        dispatch(Args, 0);
-        if (!draw.publishOnly) // #140: a publish-only topology is never drawn, so its image is never read
+        if (draw.rendered() && !(skipped && topology.renderSkipped)) recordTopologyRender(device, list, pipelines, frame, topology);
+        if (!skipped) dispatch(Args, 0);
+        if (!draw.publishOnly && !skipped) // #140: a publish-only topology is never drawn, so its image is never read
         {
             device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
             device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);

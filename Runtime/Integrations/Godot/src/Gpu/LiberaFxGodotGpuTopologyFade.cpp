@@ -4,7 +4,7 @@
 // the built points are copied before the Render Graph rewrites them, the copy is evaluated with its group's value and
 // published into its own image, and its own node (the same strip mesh, a material reading that image) shows only on its
 // group's layers. Trail history and the topology build run once; the copies exist only while the cameras disagree.
-// While split, the nodes are culled by wide bounds instead of ignoring culling: Godot's ignore_culling also skips the
+// Split nodes are culled by their MultiMesh box instead of ignoring culling: Godot's ignore_culling also skips the
 // cameras' layer test, so every camera would draw every copy.
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuDetail.h"
@@ -22,9 +22,6 @@
 namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
-
-// Bounds every camera's frustum holds (a GPU ribbon's vertices are placed by its shader).
-const AABB kLbUnculledBounds{Vector3(-1.0e6f, -1.0e6f, -1.0e6f), Vector3(2.0e6f, 2.0e6f, 2.0e6f)};
 
 static void hideVariantNode(std::uint64_t visualId)
 {
@@ -51,12 +48,14 @@ void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResource
             static_cast<float>(fade[3])};
     };
     if (key != 0 && draw.readsLodFade) topology.lodFade = fadeOf(groups > 1 ? 0 : -1);
-    // The ribbon's own node ignores culling (its vertices are placed on the GPU), which also skips the cameras' layer
-    // test: while split it is culled by bounds every frustum holds instead, so its group's layer mask takes effect.
-    if (auto* server = RenderingServer::get_singleton(); server && source && source->get_instance().is_valid())
+    // The ribbon's own node ignores culling unless it has a Fixed box, which also skips the cameras' layer test: once
+    // split it is culled by its MultiMesh box (the scene-wide or Fixed one placeSortedDraws keeps), so its group's layer
+    // mask takes effect.
+    if (auto* server = RenderingServer::get_singleton();
+        server && groups > 1 && !topology.culledByBox && source && source->get_instance().is_valid())
     {
-        server->instance_set_ignore_culling(source->get_instance(), groups <= 1);
-        source->set_custom_aabb(groups > 1 ? kLbUnculledBounds : AABB{});
+        server->instance_set_ignore_culling(source->get_instance(), false);
+        topology.culledByBox = true;
     }
     while (topology.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
     {
@@ -94,9 +93,7 @@ void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResource
         multiMesh->set_custom_aabb(topology.multiMesh->get_custom_aabb());
         variant.multiMesh = multiMesh;
         node->set_multimesh(multiMesh);
-        node->set_material_override(variant.material);
-        // Not ignore_culling (that skips the cameras' layer test too): bounds that every camera's frustum holds.
-        node->set_custom_aabb(kLbUnculledBounds);
+        node->set_material_override(variant.material); // culled by its MultiMesh box: ignore_culling skips layers too
         if (auto* parent = source->get_parent()) parent->add_child(node);
         variant.visualId = node->get_instance_id();
         topology.fadeVariants.push_back(std::move(variant));

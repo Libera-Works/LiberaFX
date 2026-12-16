@@ -1,5 +1,7 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Views.Gpu;
 using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
@@ -22,6 +24,40 @@ public static partial class DrawOrderTests
     /// #258 quality-lod-fade-gpu-ribbon.lfxp: the GpuGlowTrails sample's GPU ribbons with the same LOD Fade colour.
     /// </summary>
     public const string QualityLodFadeGpuRibbonFixture = "quality-lod-fade-gpu-ribbon.lfxp";
+
+    /// <summary>
+    /// #258 quality-lod-fade-gpu-decal.lfxp: the GpuDecalSplats sample's GPU Decal Renderer with the same LOD Fade colour
+    /// (its own decal size): Godot projects one decal set per group of cameras (read back per group).
+    /// </summary>
+    public const string QualityLodFadeGpuDecalFixture = "quality-lod-fade-gpu-decal.lfxp";
+
+    private static void WriteQualityLodFadeGpuDecalFixture(string directory)
+    {
+        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalSplats);
+        var replaced = 0;
+        graph = graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node =>
+            {
+                if (node.Kind.Value != "GpuParticle") return node;
+                var gpu = node with { ChildGraph = GpuRenderGraph.Synchronize(node.ChildGraph, GpuParticleEditorService.ReadState(node)!, node.Id) };
+                return gpu with
+                {
+                    ChildGraph = gpu.ChildGraph! with
+                    {
+                        Nodes = gpu.ChildGraph.Nodes.Select(child =>
+                        {
+                            if (!GpuRenderGraph.IsRenderer(child.Kind)) return child;
+                            replaced++;
+                            return FadeColorRenderer(child, setSize: false);
+                        }).ToArray()
+                    }
+                };
+            })]
+        };
+        Require(replaced == 1, $"{QualityLodFadeGpuDecalFixture} has one GPU Decal Renderer.");
+        WriteFadeFixture(directory, QualityLodFadeGpuDecalFixture, graph);
+    }
 
     private static GraphSnapshot FadeRibbons(GraphSnapshot graph, ref int replaced)
     {
