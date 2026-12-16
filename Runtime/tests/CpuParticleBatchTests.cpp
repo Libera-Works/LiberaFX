@@ -232,6 +232,27 @@ int runAll(int argc, char** argv)
                 liberafx::cpu_particle_batch_tests::movingOwner = true;
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true);
                 liberafx::cpu_particle_batch_tests::movingOwner = false;
+            } else if (mode == "--capacity") {
+                // #267: a batched system's memory check counts only what it allocates. A 1,000,000-capacity
+                // fountain whose Spawn and Update both batch keeps one shared VM per stage, so it starts; the
+                // estimate used to charge every slot a VM and refused it (InsufficientWork) at any memory budget.
+                if (++index >= argc-1) throw std::runtime_error("Supply the large package.");
+                auto stream = std::ifstream(argv[index], std::ios::binary);
+                liberafx::cpu_particle_batch_tests::require(stream.good(), "Could not read the large package.");
+                const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
+                auto package = liberafx::SpawnablePackage{};
+                liberafx::cpu_particle_batch_tests::check(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package));
+                std::vector<std::unique_ptr<liberafx::cpu_particle_detail::System>> systems;
+                liberafx::cpu_particle_batch_tests::check(liberafx::cpu_particle_detail::parse(
+                    package.cpuPrograms.data(), package.cpuPrograms.size(), systems));
+                for (auto& system : systems) {
+                    liberafx::cpu_particle_batch_tests::require(system->capacity >= 1000000, "The large package is not 1,000,000 particles.");
+                    liberafx::cpu_particle_batch_tests::check(system->initialize(nullptr, 0, true));
+                    liberafx::cpu_particle_batch_tests::require(!system->slotVms, "The large fountain should batch both stages.");
+                }
+                auto options = liberafx::SpawnableHostOptions{};
+                auto host = std::unique_ptr<liberafx::SpawnableHost>{};
+                liberafx::cpu_particle_batch_tests::check(liberafx::SpawnableHost::create(std::move(package), options, host));
             } else if (mode == "--any") {
                 // Any package (the samples): automatic and interpreter agree whether or not a stage is batched.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");

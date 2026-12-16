@@ -194,6 +194,8 @@ struct EventPoint final {
 };
 // Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
 inline constexpr std::uint32_t kLbSlotChunk = 64;
+// The most one CPU particle system may hold at full capacity (columns, per-slot VMs, neighbour/path/constraint data).
+inline constexpr std::size_t kLbMaxCpuSystemBytes = std::size_t{512} * 1024 * 1024;
 
 // #172/#213: a particle's Seed, the same number a GPU particle of the same birth order gets (LbRandomMath.h).
 inline auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t

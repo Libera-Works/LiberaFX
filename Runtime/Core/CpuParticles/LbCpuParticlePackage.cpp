@@ -683,9 +683,12 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         descriptors.push_back(registry[index]);
     }
     // The most this system may hold at full capacity: float columns (position, velocity, colour, size, life and the
-    // custom channels), double age and start time, id, active flag, active index and the per-slot VMs.
-    auto totalMemory = (std::size_t{(13 + static_cast<std::size_t>(customCount)) * sizeof(float) + 2 * sizeof(double) +
-        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} + 2 * sizeof(Instance)) * capacity;
+    // custom channels), double age and start time, id, active flag and active index. The per-slot VMs are added once
+    // the batches are decoded (#267): a stage the batch path runs keeps one shared VM, not one per slot.
+    auto totalMemory = std::size_t{(13 + static_cast<std::size_t>(customCount)) * sizeof(float) + 2 * sizeof(double) +
+        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} * capacity;
+    std::size_t perSlotVm[2]{};
+    if (totalMemory > kLbMaxCpuSystemBytes) return Result::InsufficientWork;
     customUpdateAge = false;
     usesReadById = false;
     usesNeighbors = false;
@@ -772,13 +775,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
             return io.kind == 0 && nonzero(io.root);
         });
         stage.defaultStride = hasBoundInputs ? stage.program.parameterValueCount() : 0;
-        auto perSlot = stage.workStride + stage.defaultStride * sizeof(double);
-        if (totalMemory > 512 * 1024 * 1024 || perSlot > 512 * 1024 * 1024 ||
-            perSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
-        {
-            return Result::InsufficientWork;
-        }
-        totalMemory += perSlot * capacity;
+        perSlotVm[stageIndex] = stage.workStride + stage.defaultStride * sizeof(double) + sizeof(Instance);
+        if (perSlotVm[stageIndex] > kLbMaxCpuSystemBytes) return Result::InsufficientWork;
     }
     compactBindings();
     // Nearby Particles snapshot: four position/id lanes plus up to four lazily
@@ -786,7 +784,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     constexpr std::size_t neighborBytesPerSlot = 4 * sizeof(double) + sizeof(std::uint32_t) * (4 + NeighborIndex::maximumLevels * 5);
     if (usesNeighbors)
     {
-        if (totalMemory > 512 * 1024 * 1024 || neighborBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
+        if (totalMemory > kLbMaxCpuSystemBytes || neighborBytesPerSlot > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
         {
             return Result::InsufficientWork;
         }
@@ -797,7 +795,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     constexpr std::size_t pathBytesPerSlot = 4 * sizeof(std::uint32_t) + 2 * sizeof(std::uint64_t) + sizeof(double);
     if (usesPath)
     {
-        if (totalMemory > 512 * 1024 * 1024 || pathBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
+        if (totalMemory > kLbMaxCpuSystemBytes || pathBytesPerSlot > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
         {
             return Result::InsufficientWork;
         }
@@ -810,7 +808,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         8 * (sizeof(ConstraintLink) + 2 * sizeof(ConstraintLinkState) + 2 * (2 * sizeof(std::uint32_t) + sizeof(double)));
     if (constraints.used)
     {
-        if (totalMemory > 512 * 1024 * 1024 || constraintBytesPerSlot > (512 * 1024 * 1024 - totalMemory) / capacity)
+        if (totalMemory > kLbMaxCpuSystemBytes || constraintBytesPerSlot > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
         {
             return Result::InsufficientWork;
         }
@@ -822,6 +820,16 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     else for (auto& stage : stages) stage.planFallback = nonzero(stage.entry) ? CpuBatchFallback::Disabled : CpuBatchFallback::NotRun;
     // Slots (columns and per-slot VMs) are allocated as spawning needs them (reserveSlots).
     slotVms = !sharedSpawn || !sharedUpdate;
+    // #267: only the stages that keep a VM per slot (not batched) cost memory per slot.
+    for (auto stageIndex = 0u; stageIndex < 2 && slotVms; ++stageIndex)
+    {
+        if ((stageIndex == 0 && sharedSpawn) || (stageIndex == 1 && sharedUpdate)) continue;
+        if (totalMemory > kLbMaxCpuSystemBytes || perSlotVm[stageIndex] > (kLbMaxCpuSystemBytes - totalMemory) / capacity)
+        {
+            return Result::InsufficientWork;
+        }
+        totalMemory += perSlotVm[stageIndex] * capacity;
+    }
     particleData.initialize(0, customCount);
     // #127: a new particle's Orientation is the identity quaternion (w = 1).
     if (orientationChannel != kNoRenderChannel) particleData.customDefaults[orientationChannel + 3] = 1;

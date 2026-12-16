@@ -12,6 +12,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         "${batch}/CpuMatrix-1000.lfxp" "${batch}/CpuFountain-move-1000.lfxp"
         "${batch}/comparison/engine-fountain-visual.lfxp" "${batch}/comparison/engine-fountain-sim-1k.lfxp"
         --moving "${batch}/comparison/engine-fountain-sim-1k.lfxp"
+        --capacity "${batch}/comparison/engine-fountain-points-500x1k.lfxp"
         --unfused "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
         --birth-divide "${batch}/CpuBirth-divide.lfxp" --birth-mixed "${batch}/CpuBirth-mixed.lfxp"
         "${batch}/CpuBirth-neighbor.lfxp" --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"
