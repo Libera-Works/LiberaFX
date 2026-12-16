@@ -185,6 +185,8 @@ public:
     // live child that has the node; a scope or node with no record for that step (not watched, the child did not exist
     // yet) reads its current value, as rootValue/childValue. step past the last advance's steps is InvalidArgument.
     Result watchFixedStepValue(const std::uint8_t nodeId[16]);
+    // The effect time at the end of step (0 .. stepsLastAdvance - 1): the elapsed time of that step's GPU dispatch.
+    Result fixedStepTime(std::uint32_t step, double& time) const;
     Result fixedStepValue(const SpawnableScope& scope, const std::uint8_t nodeId[16], std::uint32_t step, double out[4],
                           std::uint8_t& width) const;
     Result dispatchSignal(const std::uint8_t nodeId[16]);

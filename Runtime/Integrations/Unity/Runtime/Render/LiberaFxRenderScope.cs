@@ -293,8 +293,17 @@ namespace LiberaFx.Unity
         {
             if (disposed || !owner) return;
             var oldLocalTime = previousLocalTime;
+            // #147: a fixed-step effect runs its GPU programs once per step of the advance, with that step's inputs.
+            fixedSteps = FixedSteps(host, out var stepSeconds);
             Apply(host, effectTime);
             var localTime = LocalTime(effectTime);
+            if (fixedSteps > 0)
+            {
+                StepFixed(host, oldLocalTime, stepSeconds);
+                fixedSteps = 0;
+                previousLocalTime = localTime;
+                return;
+            }
             var delta = localTime - oldLocalTime;
             if (delta < 0 || double.IsNaN(delta) || double.IsInfinity(delta) || delta > float.MaxValue)
                 throw new InvalidOperationException("GPU scope local time delta is invalid.");
@@ -361,7 +370,7 @@ namespace LiberaFx.Unity
             }
             if (gpuPrograms.Count != 0)
             {
-                RefreshGpuEmissionWindow(host, localTime);
+                if (fixedSteps == 0) RefreshGpuEmissionWindow(host, localTime);
                 // #109: the live tier GPU Scalability reads (set by the owning component before each update).
                 foreach (var gpu in gpuPrograms) gpu.SetQualityTier(QualityTier);
                 // W6-1/W8: the World Fields this scope's GPU particles read, as of this frame's advance
@@ -414,7 +423,9 @@ namespace LiberaFx.Unity
                 for (var index = 0; prep.topologyDraws != null && index < prep.topologyDraws.Length; ++index)
                     gpu.SetTopologyDrawMatrix(index, ReadDrawTransform(host, rootScope, containerId, instanceId,
                         prep.topologyDraws[index].DrawRowBytes));
-                // A stopped scope never samples or validates emission inputs again.
+                // A stopped scope never samples or validates emission inputs again. A fixed-step frame reads them per
+                // step (StepFixed).
+                if (fixedSteps > 0) continue;
                 if (prep.spawnRateNodeBytes != null && gpuEmissionOpen)
                 {
                     var result = rootScope ? host.ReadRootValue(prep.spawnRateNodeBytes, out var value)
@@ -426,22 +437,7 @@ namespace LiberaFx.Unity
                     gpu.SetDynamicSpawnRate(rate);
                 }
                 if (prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null && gpuEmissionOpen)
-                {
-                    var countResult = rootScope ? host.ReadRootValue(prep.burstCountNodeBytes, out var countVal)
-                        : host.ReadChildValue(containerId, instanceId, prep.burstCountNodeBytes, out countVal);
-                    var valResult = rootScope ? host.ReadRootValue(prep.burstValueNodeBytes, out var burstVal)
-                        : host.ReadChildValue(containerId, instanceId, prep.burstValueNodeBytes, out burstVal);
-                    if (countResult == NativeResult.Ok && valResult == NativeResult.Ok && countVal.ComponentCount >= 1 && burstVal.ComponentCount >= 1)
-                    {
-                        var total = Math.Floor(countVal.X);
-                        var prev = gpuBurstCounters.TryGetValue(gpu, out var saved) ? saved : 0d;
-                        var deltaTriggers = Math.Max(0d, total - prev);
-                        gpuBurstCounters[gpu] = total;
-                        var perTrigger = double.IsFinite(burstVal.X) && burstVal.X > 0 ? Math.Floor(burstVal.X) : 0d;
-                        var add = (uint)Math.Min((double)gpu.Capacity, deltaTriggers * perTrigger);
-                        if (add > 0) gpuPendingBursts[gpu] = (gpuPendingBursts.TryGetValue(gpu, out var cur) ? cur : 0u) + add;
-                    }
-                }
+                    ReadBurst(host, gpu, prep, -1);
             }
             // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
             // without a host (standalone fluid checks) keeps the fluid at the host world origin.
@@ -501,6 +497,88 @@ namespace LiberaFx.Unity
             }
         }
 
+        private int fixedSteps;
+
+        // #147: the steps a fixed-step effect's last advance ran (0: no fixed step, or no step this frame).
+        private static int FixedSteps(NativeInstance.NativeSpawnableHostBase host, out double stepSeconds)
+        {
+            stepSeconds = 0;
+            if (host == null || host.GetFixedStepInfo(out var info) != NativeResult.Ok || info.stepSeconds <= 0) return 0;
+            stepSeconds = info.stepSeconds;
+            return (int)info.stepsLastAdvance;
+        }
+
+        // One simulation per fixed step, each at the step's time with the inputs Core recorded after it (burst counter,
+        // spawn rate, Emitter Matrix, Owner Discontinuity) and the step's emission window. Every step has the same delta,
+        // so a step does not depend on how steps fall into frames.
+        private void StepFixed(NativeInstance.NativeSpawnableHostBase host, double oldLocalTime, double stepSeconds)
+        {
+            var origin = rootScope ? 0 : startTime;
+            for (var step = 0; step < fixedSteps; ++step)
+            {
+                var result = host.GetFixedStepTime((uint)step, out var end);
+                if (result != NativeResult.Ok) throw new InvalidOperationException("Could not read the fixed step time: " + result);
+                var localEnd = LocalTime(end);
+                if (localEnd <= oldLocalTime) continue; // the scope began after this step
+                if (gpuPrograms.Count != 0)
+                {
+                    result = NativeFrameInputs.EmissionWindow(host, rootScope ? null : containerId, instanceId,
+                        origin + localEnd - stepSeconds, origin, origin + localEnd, out gpuEmissionOpen, out gpuEmissionSeconds);
+                    if (result != NativeResult.Ok) throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
+                    if (!gpuEmissionOpen) gpuPendingBursts.Clear();
+                }
+                foreach (var fluid in fluidPrograms) fluid.Step(stepSeconds);
+                foreach (var volume in volumePrograms) volume.Step(stepSeconds);
+                foreach (var gpu in gpuPrograms)
+                {
+                    if (!gpu || !gpu.IsRunning) continue;
+                    var prep = gpuDrawTransforms[gpu];
+                    gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
+                        prep.emitterMatrixRowNodeBytes, step));
+                    if (prep.discontinuityRowNodeBytes is { } discontinuityRows)
+                        gpu.SetDiscontinuityValues(ReadEffectRows(host, rootScope, containerId, instanceId, discontinuityRows,
+                            discontinuityValues ??= new Vector4[LiberaGpuParticleRuntime.EffectValueRowCount], step));
+                    if (gpuEmissionOpen && prep.spawnRateNodeBytes != null)
+                    {
+                        if (ReadValue(host, prep.spawnRateNodeBytes, step, out var value) != NativeResult.Ok || value.ComponentCount > 4 ||
+                            prep.spawnRateComponent >= value.ComponentCount)
+                            throw new InvalidOperationException("GPU spawn rate source could not be read.");
+                        gpu.SetDynamicSpawnRate(prep.spawnRateComponent == 0 ? value.X : prep.spawnRateComponent == 1 ? value.Y :
+                            prep.spawnRateComponent == 2 ? value.Z : value.W);
+                    }
+                    if (gpuEmissionOpen && prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
+                        ReadBurst(host, gpu, prep, step);
+                    gpu.StepSpawnable((float)stepSeconds, Vector3.zero, extraBurst: ConsumeBurst(gpu),
+                        emissionDelta: (float)gpuEmissionSeconds);
+                }
+            }
+        }
+
+        // A scope value: of a fixed step (step >= 0, #147) or the current one.
+        private NativeResult ReadValue(NativeInstance.NativeSpawnableHostBase host, byte[] node, int step, out NativeValue value) =>
+            ReadScopeValue(host, rootScope, containerId, instanceId, node, step, out value);
+
+        internal static NativeResult ReadScopeValue(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
+            ulong instance, byte[] node, int step, out NativeValue value) =>
+            step >= 0 ? host.ReadFixedStepValue(root ? null : container, root ? 0 : instance, node, (uint)step, out value)
+            : root ? host.ReadRootValue(node, out value) : host.ReadChildValue(container, instance, node, out value);
+
+        // Burst triggers counted since the last read become pending particles for the next step.
+        private void ReadBurst(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu, LiberaFxPreparedGpuProgram prep, int step)
+        {
+            var countResult = ReadValue(host, prep.burstCountNodeBytes, step, out var countVal);
+            var valResult = ReadValue(host, prep.burstValueNodeBytes, step, out var burstVal);
+            if (countResult != NativeResult.Ok || valResult != NativeResult.Ok || countVal.ComponentCount < 1 || burstVal.ComponentCount < 1)
+                return;
+            var total = Math.Floor(countVal.X);
+            var prev = gpuBurstCounters.TryGetValue(gpu, out var saved) ? saved : 0d;
+            var deltaTriggers = Math.Max(0d, total - prev);
+            gpuBurstCounters[gpu] = total;
+            var perTrigger = double.IsFinite(burstVal.X) && burstVal.X > 0 ? Math.Floor(burstVal.X) : 0d;
+            var add = (uint)Math.Min((double)gpu.Capacity, deltaTriggers * perTrigger);
+            if (add > 0) gpuPendingBursts[gpu] = (gpuPendingBursts.TryGetValue(gpu, out var cur) ? cur : 0u) + add;
+        }
+
         private uint ConsumeBurst(LiberaGpuParticleRuntime gpu)
         {
             if (!gpuPendingBursts.TryGetValue(gpu, out var burst)) return 0;
@@ -512,14 +590,13 @@ namespace LiberaFx.Unity
 
         // #128: FloatX4 effect values (each finite) read into rows, as ReadDrawTransform reads a Matrix row.
         static Vector4[] ReadEffectRows(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container, ulong instance,
-            byte[][] nodes, Vector4[] rows)
+            byte[][] nodes, Vector4[] rows, int step = -1)
         {
             if (host == null || nodes.Length != rows.Length)
                 throw new InvalidOperationException("GPU Owner Discontinuity binding is incomplete.");
             for (var row = 0; row < nodes.Length; ++row)
             {
-                var result = root ? host.ReadRootValue(nodes[row], out var value)
-                    : host.ReadChildValue(container, instance, nodes[row], out value);
+                var result = ReadScopeValue(host, root, container, instance, nodes[row], step, out var value);
                 if (result != NativeResult.Ok || value.ComponentCount != 4)
                     throw new InvalidOperationException("GPU Owner Discontinuity row " + row + " could not be read as FloatX4: " + result);
                 if (!LiberaFxUnityBindingLookup.IsFiniteFloat(value.X) || !LiberaFxUnityBindingLookup.IsFiniteFloat(value.Y) ||
@@ -531,7 +608,7 @@ namespace LiberaFx.Unity
         }
 
         internal static Matrix4x4 ReadDrawTransform(NativeInstance.NativeSpawnableHostBase host,
-            bool root, byte[] container, ulong instance, byte[][] rows)
+            bool root, byte[] container, ulong instance, byte[][] rows, int step = -1)
         {
             if (rows == null) return Matrix4x4.identity;
             if (host == null || rows.Length != 4)
@@ -541,9 +618,7 @@ namespace LiberaFx.Unity
             {
                 NativeValue value;
                 NativeResult result;
-                if (root) result = host.ReadRootValue(rows[row], out value);
-                else result = host.ReadChildValue(container, instance,
-                    rows[row], out value);
+                result = ReadScopeValue(host, root, container, instance, rows[row], step, out value);
                 if (result != NativeResult.Ok || value.ComponentCount != 4)
                     throw new InvalidOperationException("GPU draw Matrix row " + row + " could not be read as FloatX4: " + result);
                 if (!LiberaFxUnityBindingLookup.IsFiniteFloat(value.X) ||

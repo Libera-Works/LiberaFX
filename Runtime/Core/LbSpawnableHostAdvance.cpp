@@ -351,6 +351,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
       host.fixedPendingTicks = 0;
       host.fixedStepsLast = 0;
       host.fixedStepValues.clear();
+  host.fixedStepTimes.clear();
     }
     return result;
   }
@@ -362,6 +363,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
   host.fixedPendingTicks += scaledTicks;
   host.fixedStepsLast = 0;
   host.fixedStepValues.clear();
+  host.fixedStepTimes.clear();
   auto steps = host.fixedPendingTicks / stepTicks;
   const auto maxSteps = static_cast<std::uint64_t>(host.packageData.fixedStepMaxSteps);
   if (steps > maxSteps) {

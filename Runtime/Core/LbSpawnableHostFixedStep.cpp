@@ -7,6 +7,7 @@ namespace liberafx {
 using spawnable_host_detail::sameId;
 
 void SpawnableHost::Impl::recordFixedStepValues(std::uint32_t step) {
+  fixedStepTimes.push_back(rootAge);
   if (fixedStepWatches.empty()) return;
   auto record = FixedStepValue{};
   record.step = step;
@@ -37,6 +38,12 @@ auto SpawnableHost::watchFixedStepValue(const std::uint8_t nodeId[16]) -> Result
   for (const auto &watched : impl_->fixedStepWatches)
     if (watched == node) return Result::Ok;
   impl_->fixedStepWatches.push_back(node);
+  return Result::Ok;
+}
+
+auto SpawnableHost::fixedStepTime(std::uint32_t step, double &time) const -> Result {
+  if (step >= impl_->fixedStepTimes.size()) return Result::InvalidArgument;
+  time = impl_->fixedStepTimes[step];
   return Result::Ok;
 }
 

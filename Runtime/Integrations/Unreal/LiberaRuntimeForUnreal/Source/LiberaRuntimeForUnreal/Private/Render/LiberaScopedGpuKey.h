@@ -38,4 +38,16 @@ struct FLiberaScopedGpuDispatch
     float EmissionDelta = 0;
     uint32 Burst = 0;
     bool bClearBursts = false;
+    // #147: a fixed-step effect dispatches once per step of the advance, each with its own step's inputs (Burst and
+    // Delta above are then unused). SpawnRate < 0: the program has no dynamic spawn rate.
+    struct FStep
+    {
+        float Delta = 0;
+        float EmissionDelta = 0;
+        uint32 Burst = 0;
+        double SpawnRate = -1;
+        FMatrix44f Emitter = FMatrix44f::Identity;   // the step's Emitter Matrix (identity when unconnected)
+        FVector4f EffectRows[6];                     // the step's Owner Discontinuity rows (FLiberaGpuEffectValues)
+    };
+    TArray<FStep, TInlineAllocator<4>> Steps;
 };

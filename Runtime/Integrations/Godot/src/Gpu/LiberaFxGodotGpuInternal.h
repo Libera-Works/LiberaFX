@@ -382,6 +382,9 @@ struct EmitterFrame {
     std::array<float, 16> emitterTransform{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     double remainder = 0.0;
     double sampledSpawnRate = 0;
+    // #147: the fixed step this advance dispatches (its inputs are that step's, SpawnableHost::fixedStepValue); -1 =
+    // the effect has no fixed step or no step ran: inputs are the current values.
+    int inputStep = -1;
     // Effect seconds of the current step before the host emission end.
     double emissionSeconds = 0;
     bool emissionOpen = true;
@@ -468,6 +471,11 @@ void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 // the Emitter Matrix and the Owner Discontinuity rows (#128).
 // #224: only the burst trigger counters (also read first by readFrameInputs).
 void readBurstInputs(Emitter& emitter, SpawnableHost& host);
+// One Effect Graph value of the emitter's scope: of its inputStep when it has one (#147), else the current value.
+auto readEmitterValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,
+    std::uint8_t& width) -> Result;
+// #147: asks the host to record, after each fixed step, every value the emitter's inputs read.
+auto watchFixedStepInputs(const Emitter& emitter, SpawnableHost& host) -> Result;
 auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error) -> Result;
 // The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
 // kLbDiscontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).

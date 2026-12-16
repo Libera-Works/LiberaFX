@@ -372,8 +372,7 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
                     playback_->gpu->setQualityTier(hostQuality.availability == liberafx::HostQualityAvailability::Known
                         ? static_cast<int>(hostQuality.tier) : -1);
                     playback_->gpu->setSkipUnseenDraws(skipUnseenDraws_);
-                    result = playback_->gpu->advance(*playback_->packageHost, clock.effectTime, clock.effectDelta,
-                        gpuError_, gpuSpawnPerSecond_);
+                    result = advanceGpu(*playback_->packageHost, *playback_->gpu, clock.effectTime, clock.effectDelta);
                     if (result != Result::Ok) {
                         stop();
                         return code(result);
@@ -412,6 +411,25 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
             }
         }
     return code(result);
+}
+
+Result LiberaEffectPlayer::advanceGpu(SpawnableHost& host, PackageGpuRenderer& gpu, double effectTime, double effectDelta)
+{
+    const auto fixed = host.fixedStepInfo();
+    if (fixed.stepSeconds <= 0) return gpu.advance(host, effectTime, effectDelta, gpuError_, gpuSpawnPerSecond_);
+    // No step ran this frame: nothing simulates, the instances still follow the state (delta 0, the stale step delta of
+    // timeSnapshot is not this frame's).
+    if (fixed.stepsLastAdvance == 0) return gpu.advance(host, effectTime, 0, gpuError_, gpuSpawnPerSecond_);
+    // Every step has the same delta, so a step's dispatch does not depend on how steps fall into frames.
+    for (auto step = 0u; step < fixed.stepsLastAdvance; ++step)
+    {
+        auto end = 0.0;
+        auto result = host.fixedStepTime(step, end);
+        if (result == Result::Ok)
+            result = gpu.advance(host, end, fixed.stepSeconds, gpuError_, gpuSpawnPerSecond_, static_cast<int>(step));
+        if (result != Result::Ok) return result;
+    }
+    return Result::Ok;
 }
 
 void LiberaEffectPlayer::stop()

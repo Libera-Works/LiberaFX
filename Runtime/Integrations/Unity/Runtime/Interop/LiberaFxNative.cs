@@ -394,6 +394,25 @@ namespace LiberaFx.Unity
                             indexPointer, (uint)indices.Length);
                 }
                 public NativeResult GetTimeSnapshot(out EffectTimeSnapshot snapshot) => Native.libera_spawnable_host_time_snapshot(Alive, out snapshot);
+                // #147: a fixed-step effect's GPU programs run once per step of the last advance, each with that step's
+                // time and the inputs Core recorded after it (watch each node once, then read step 0 .. steps - 1).
+                public NativeResult GetFixedStepInfo(out FixedStepInfo info) => Native.libera_spawnable_host_fixed_step_info(Alive, out info);
+                public NativeResult GetFixedStepTime(uint step, out double time) => Native.libera_spawnable_host_fixed_step_time(Alive, step, out time);
+                internal NativeResult WatchFixedStepValue(byte[] id)
+                {
+                    if (id == null || id.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (byte* node = id)
+                        return Native.libera_spawnable_host_watch_fixed_step_value(Alive, node);
+                }
+                /// <summary>containerId null = the root scope.</summary>
+                internal NativeResult ReadFixedStepValue(byte[] containerId, ulong instance, byte[] id, uint step, out NativeValue value)
+                {
+                    value = default;
+                    if (id == null || id.Length != 16 || (containerId != null && containerId.Length != 16)) return NativeResult.InvalidArgument;
+                    fixed (byte* container = containerId)
+                    fixed (byte* node = id)
+                        return Native.libera_spawnable_host_fixed_step_value(Alive, container, instance, node, step, out value);
+                }
 
                 public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
                 {

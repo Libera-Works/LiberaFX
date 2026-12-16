@@ -391,6 +391,7 @@ namespace LiberaFx.Unity
                 }
                 sourceInitialAdvancePending = false;
                 rootRenderScope.QualityTier = GpuQualityTier();
+                WatchFixedStepInputs(current);
                 rootRenderScope.Initialize(current, 0);
                 FinishFrame(current);
                 return;
@@ -696,6 +697,7 @@ namespace LiberaFx.Unity
                 LastError = null;
                 templateDefinitions.Clear();
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
+                rootDefinition = plan.root;
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
                     renderStatistics, coordinateBasis);
@@ -725,6 +727,7 @@ namespace LiberaFx.Unity
                         // notice, so an idempotent native force need not emit a new
                         // kind 5. Retire that adapter snapshot immediately as well.
                         rootRenderScope.QualityTier = GpuQualityTier();
+                        WatchFixedStepInputs(current);
                         rootRenderScope.Initialize(current, 0);
                         DrainEvents(current);
                         break;

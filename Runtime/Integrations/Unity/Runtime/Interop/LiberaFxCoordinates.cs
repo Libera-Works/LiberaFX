@@ -8,6 +8,14 @@ namespace LiberaFx.Unity
     {
         public double realTime, effectTime, realDelta, effectDelta, timeScale;
     }
+
+    /// <summary>#147: the fixed-step clock of the last advance (stepSeconds 0: the effect steps once per advance).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FixedStepInfo
+    {
+        public double stepSeconds, alpha, droppedSeconds;
+        public uint stepsLastAdvance, maxSteps;
+    }
     public enum SpatialValueKind : uint
     {
         Position, Vector, Direction, Normal, AngularVector, Transform, CanonicalDrawTransform

@@ -65,8 +65,11 @@ public:
     // create() succeeds without a renderer when the package has no GPU payload.
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
+    // #147: fixedStep >= 0 is the step of a fixed-step effect's last advance this call simulates (the player calls
+    // advance once per step, with SpawnableHost::fixedStepTime and that step's delta); its inputs are the values Core
+    // recorded after that step. -1: one simulation for the frame, with the current values.
     auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error,
-        double spawnPerSecond = 100.0) -> Result;
+        double spawnPerSecond = 100.0, int fixedStep = -1) -> Result;
     auto emitterCount() const noexcept -> std::size_t;
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next advance on.

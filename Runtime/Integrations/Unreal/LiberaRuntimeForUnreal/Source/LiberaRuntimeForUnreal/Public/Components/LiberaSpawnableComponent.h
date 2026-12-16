@@ -609,6 +609,15 @@ public:
     // child has ended).
     ELiberaRuntimeResult ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart, double scopeStart,
         double now, bool& bOpen, double& seconds) const;
+    // #147 (docs/design/time-determinism.md, "Fixed step"): a fixed-step effect's step (0 = none) and how many steps the
+    // last advance ran. The GPU programs are dispatched once per step, each with the inputs that step recorded
+    // (WatchFixedStepValue once per node, then ReadFixedStepValue for step 0 .. steps - 1).
+    double ReadFixedStep(int32& steps) const;
+    ELiberaRuntimeResult WatchFixedStepValue(FGuid nodeId);
+    // The effect time at the end of step (the step's simulation time; exact, from Core's tick clock).
+    ELiberaRuntimeResult ReadFixedStepTime(int32 step, double& time) const;
+    ELiberaRuntimeResult ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step, FVector4& value,
+        int32& componentCount) const;
     // C++ only, read-only: the generation of the current Host (or private
     // CPU Ribbon Consumer). Render states pin it to reject stale boundaries.
     uint64 GetRenderHostGeneration() const { return HostGeneration; }

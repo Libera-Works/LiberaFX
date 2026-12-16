@@ -10,13 +10,41 @@ namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
 
+auto readEmitterValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,
+    std::uint8_t& width) -> Result
+{
+    if (emitter.inputStep >= 0)
+    {
+        auto scope = SpawnableScope{};
+        if (emitter.instanceId != 0)
+        {
+            scope.kind = SpawnableScopeKind::Instance;
+            std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
+            scope.instanceId = emitter.instanceId;
+        }
+        return host.fixedStepValue(scope, node.data(), static_cast<std::uint32_t>(emitter.inputStep), values.data(), width);
+    }
+    return emitter.instanceId == 0 ? host.rootValue(node.data(), values.data(), width)
+        : host.childValue(emitter.containerId.data(), emitter.instanceId, node.data(), values.data(), width);
+}
+
+auto watchFixedStepInputs(const Emitter& emitter, SpawnableHost& host) -> Result
+{
+    auto result = Result::Ok;
+    const auto watch = [&](const NodeId& node) { if (result == Result::Ok) result = host.watchFixedStepValue(node.data()); };
+    if (emitter.hasBurstTrigger) { watch(emitter.burstCountNode); watch(emitter.burstValueNode); }
+    if (emitter.dynamicSpawnRate) watch(emitter.spawnRateNode);
+    if (emitter.hasEmitterMatrix) for (const auto& row : emitter.emitterRows) watch(row);
+    if (emitter.hasDiscontinuity) for (const auto& row : emitter.discontinuityRows) watch(row);
+    return result;
+}
+
 namespace {
 
 auto readValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,
     std::uint8_t& width) -> Result
 {
-    return emitter.instanceId == 0 ? host.rootValue(node.data(), values.data(), width)
-        : host.childValue(emitter.containerId.data(), emitter.instanceId, node.data(), values.data(), width);
+    return readEmitterValue(emitter, host, node, values, width);
 }
 
 } // namespace

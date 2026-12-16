@@ -492,6 +492,7 @@ struct SpawnableHost::Impl final {
   };
   std::vector<std::array<std::uint8_t, 16>> fixedStepWatches;
   std::vector<FixedStepValue> fixedStepValues;
+  std::vector<double> fixedStepTimes; // effect time at the end of each step of the last advance
   void recordFixedStepValues(std::uint32_t step);
   // #213 (docs/design/shared-random.md): the root instance's seed as the game set it (0 until then). The effect's
   // Fixed Seed replaces every instance's seed.

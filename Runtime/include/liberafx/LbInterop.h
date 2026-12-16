@@ -1199,7 +1199,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge(
     const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active);
 /* #147: the fixed-step clock (all zero when the effect steps once per advance). An engine dispatches the GPU programs
    of a fixed-step effect once per step of the last advance, each with stepSeconds, and reads that step's inputs with
-   fixed_step_value: watch the nodes once (burst count and value, spawn rate, Emitter Matrix rows), then read step 0 ..
+   fixed_step_value (fixed_step_time: the effect time at the end of that step): watch the nodes once (burst count and value, spawn rate, Emitter Matrix rows), then read step 0 ..
    stepsLastAdvance - 1. containerId NULL = the root. An unrecorded value (not watched, child not alive yet) reads
    the current value. 40 bytes. */
 typedef struct LiberaFixedStepInfo {
@@ -1208,6 +1208,8 @@ typedef struct LiberaFixedStepInfo {
 } LiberaFixedStepInfo;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_info(
     LiberaSpawnableHostHandle host, LiberaFixedStepInfo* info);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_time(
+    LiberaSpawnableHostHandle host, uint32_t step, double* time);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_watch_fixed_step_value(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(

@@ -423,6 +423,65 @@ auto ULiberaSpawnableComponent::ReadScopeEmissionWindow(FGuid containerId, int64
     return ToLiberaResult(result);
 }
 
+double ULiberaSpawnableComponent::ReadFixedStep(int32& steps) const
+{
+    check(IsInGameThread());
+    steps = 0;
+    if (!NativeHost || DebugJobPending()) return 0;
+    const auto info = NativeHost->fixedStepInfo();
+    steps = static_cast<int32>(info.stepsLastAdvance);
+    return info.stepSeconds;
+}
+
+auto ULiberaSpawnableComponent::WatchFixedStepValue(FGuid nodeId) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (!nodeId.IsValid()) return ELiberaRuntimeResult::InvalidArgument;
+    uint8 nodeBytes[16]{};
+    LiberaNodeIdBytes(nodeId, nodeBytes);
+    return ToLiberaResult(NativeHost->watchFixedStepValue(nodeBytes));
+}
+
+auto ULiberaSpawnableComponent::ReadFixedStepTime(int32 step, double& time) const -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    time = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (step < 0) return ELiberaRuntimeResult::InvalidArgument;
+    return ToLiberaResult(NativeHost->fixedStepTime(static_cast<uint32>(step), time));
+}
+
+auto ULiberaSpawnableComponent::ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step,
+    FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    value = FVector4(0, 0, 0, 0);
+    componentCount = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (!nodeId.IsValid() || step < 0) return ELiberaRuntimeResult::InvalidArgument;
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        if (instanceId <= 0) return ELiberaRuntimeResult::InvalidArgument;
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    uint8 nodeBytes[16]{};
+    LiberaNodeIdBytes(nodeId, nodeBytes);
+    auto values = std::array<double, 4>{};
+    auto width = uint8{};
+    const auto result = NativeHost->fixedStepValue(scope, nodeBytes, static_cast<uint32>(step), values.data(), width);
+    if (result != liberafx::Result::Ok) return ToLiberaResult(result);
+    value = FVector4(values[0], values[1], values[2], values[3]);
+    componentCount = width;
+    return ELiberaRuntimeResult::Ok;
+}
+
 // #196 (docs/design/signal-values.md): signals that carry a value per firing.
 auto ULiberaSpawnableComponent::FireGameSignalValue(const FString& name, const TArray<double>& values, int32 kind)
     -> ELiberaRuntimeResult

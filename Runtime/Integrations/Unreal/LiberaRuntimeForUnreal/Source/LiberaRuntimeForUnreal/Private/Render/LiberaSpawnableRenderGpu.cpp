@@ -441,7 +441,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
 
 bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
     FGuid container, int64 instance,
-    FMatrix44f& matrix, bool& connected, bool emitterBinding, bool effectSpace)
+    FMatrix44f& matrix, bool& connected, bool emitterBinding, bool effectSpace, int32 fixedStep)
 {
     const auto* rows = (emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms).Find(nodeId);
     if (!rows)
@@ -458,9 +458,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition&
     {
         auto value = FVector4{};
         auto width = int32{};
-        auto result = container.IsValid()
-            ? Owner.ReadChildValue(container, instance, (*rows)[row], value, width)
-            : Owner.ReadRootValue((*rows)[row], value, width);
+        const auto result = ReadScopeValue(container, instance, (*rows)[row], fixedStep, value, width);
         if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
             return Fail(TEXT("GPU draw Matrix row could not be read as a finite FloatX4 from its matching scope."));
         for (auto column = 0; column < 4; ++column)
@@ -471,7 +469,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition&
 }
 
 bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId,
-    FGuid container, int64 instance, FLiberaGpuEffectValues& values)
+    FGuid container, int64 instance, FLiberaGpuEffectValues& values, int32 fixedStep)
 {
     values = FLiberaGpuEffectValues{};
     const auto* rows = definition.GpuDiscontinuity.Find(nodeId);
@@ -482,9 +480,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& 
     {
         auto value = FVector4{};
         auto width = int32{};
-        const auto result = container.IsValid()
-            ? Owner.ReadChildValue(container, instance, (*rows)[row], value, width)
-            : Owner.ReadRootValue((*rows)[row], value, width);
+        const auto result = ReadScopeValue(container, instance, (*rows)[row], fixedStep, value, width);
         if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
             return Fail(TEXT("GPU Owner Discontinuity row could not be read as a finite FloatX4 from its matching scope."));
         values.Rows[row] = FVector4f(float(value.X), float(value.Y), float(value.Z), float(value.W));
@@ -558,6 +554,22 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
         if (dispatch.bClearBursts)
         {
             runtime->ClearPendingBursts();
+        }
+        if (!dispatch.Steps.IsEmpty())
+        {
+            // #147: one simulation per fixed step, each with its own burst and spawn rate.
+            for (const auto& step : dispatch.Steps)
+            {
+                auto effect = FLiberaGpuEffectValues{};
+                for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row) effect.Rows[row] = step.EffectRows[row];
+                if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(effect))
+                    return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
+                if (step.Burst > 0) runtime->QueueBurst(step.Burst);
+                if (step.SpawnRate >= 0 && !runtime->SetDynamicSpawnRate(step.SpawnRate))
+                    return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
+                if (step.Delta > 0 || step.Burst > 0) runtime->Tick(step.Delta, step.EmissionDelta);
+            }
+            continue;
         }
         if (dispatch.Burst > 0)
         {

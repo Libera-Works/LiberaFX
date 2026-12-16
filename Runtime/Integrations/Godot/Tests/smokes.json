@@ -426,6 +426,28 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "fixed_step_smoke": {
+      "files": [
+        {
+          "from": "fixed-step/fixed-step.lfxp",
+          "to": "fixed-step.lfxp"
+        },
+        {
+          "from": "fixed-step/fixed-step.txt",
+          "to": "fixed-step.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "moving_home_smoke": {
       "files": [
         {

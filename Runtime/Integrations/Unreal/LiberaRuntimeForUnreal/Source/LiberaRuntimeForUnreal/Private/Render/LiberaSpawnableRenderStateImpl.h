@@ -603,10 +603,13 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
         FGuid container, int64 instance,
-        FMatrix44f& matrix, bool& connected, bool emitterBinding = false, bool effectSpace = false);
+        FMatrix44f& matrix, bool& connected, bool emitterBinding = false, bool effectSpace = false, int32 fixedStep = -1);
     // #128: the GPU Particle's Owner Discontinuity rows from its scope (the no-discontinuity defaults when unbound).
     bool ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId, FGuid container, int64 instance,
-        FLiberaGpuEffectValues& values);
+        FLiberaGpuEffectValues& values, int32 fixedStep = -1);
+    // A value of the scope: of fixed step fixedStep (#147, the value Core recorded after that step) or, for -1, now.
+    ELiberaRuntimeResult ReadScopeValue(FGuid container, int64 instance, FGuid node, int32 fixedStep, FVector4& value,
+        int32& width) const;
 
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.
@@ -691,6 +694,9 @@ struct FLiberaSpawnableRenderState::FImpl
     static float LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch);
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time, bool boundaryOnly = false);
+    // #147: one dispatch step per fixed step of the advance, each with its step's emission window, burst and spawn rate.
+    bool StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, FLiberaScopedGpuDispatch& dispatch);
+    bool WatchFixedStepInputs();
 
     bool ValidatePendingGpuDispatches();
 

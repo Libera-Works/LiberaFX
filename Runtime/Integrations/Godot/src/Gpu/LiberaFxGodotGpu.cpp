@@ -842,7 +842,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     return Result::Ok;
 }
 auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double delta,
-    godot::String& error, double spawnPerSecond) -> Result
+    godot::String& error, double spawnPerSecond, int fixedStep) -> Result
 {
     error = godot::String{};
     if (!godot::Thread::is_main_thread() ||
@@ -857,6 +857,15 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     }
     if (host.rootFinished()) {
         return Result::Ok;
+    }
+    // #147: this call's inputs are the fixed step's; the host records them from the advance after the first watch.
+    const auto fixed = host.fixedStepInfo().stepSeconds > 0;
+    for (auto& emitter : impl_->emitters)
+    {
+        emitter.inputStep = fixedStep;
+        if (fixed)
+            if (const auto watched = watchFixedStepInputs(emitter, host); watched != Result::Ok)
+                return fail(error, "Could not watch the fixed-step GPU inputs", watched);
     }
     // Core's rule (host::scopeEmissionWindow, #139): births are limited to the part of
     // [previous, current] before the host emission end; a step that starts at or
@@ -902,8 +911,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         if (emitter.dynamicSpawnRate && emitter.emissionOpen) {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            const auto result = emitter.instanceId == 0 ? host.rootValue(emitter.spawnRateNode.data(), values.data(), width)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.spawnRateNode.data(), values.data(), width);
+            const auto result = readEmitterValue(emitter, host, emitter.spawnRateNode, values, width);
             if (result != Result::Ok || emitter.spawnRateComponent >= width)
                 return fail(error, "Could not read GPU spawn rate", Result::InvalidValueType);
             const auto rate = values[emitter.spawnRateComponent];

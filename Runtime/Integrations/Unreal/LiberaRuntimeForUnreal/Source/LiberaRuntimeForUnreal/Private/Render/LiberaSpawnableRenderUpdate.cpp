@@ -23,6 +23,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     // #146: the tier the host's quality nodes read: the game's (or the profile's default), else the project's default
     // tier baked into the package, else -1 (High).
     const auto qualityTier = Owner.HostQualityTier();
+    // #147: a fixed-step effect dispatches its GPU programs once per step the advance ran (StageFixedSteps).
+    auto fixedSteps = int32{};
+    const auto fixedStep = boundaryOnly ? 0.0 : Owner.ReadFixedStep(fixedSteps);
+    if (fixedStep > 0 && !WatchFixedStepInputs()) return false;
     auto gpuCount = 0;
     for (const auto& instance : Instances)
     {
@@ -407,6 +411,16 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 return Fail(gpu->LastError.IsEmpty()
                     ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
+            }
+            if (fixedStep > 0 && fixedSteps > 0)
+            {
+                auto dispatch = FLiberaScopedGpuDispatch{
+                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]},
+                    static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)), 0,
+                    !instance->bGpuEmissionOpen};
+                if (!StageFixedSteps(*instance, gpuIndex, fixedSteps, dispatch)) return false;
+                PendingGpuDispatches.Add(MoveTemp(dispatch));
+                continue;
             }
             auto triggeredBurst = uint32{0};
             const auto* burstPair = instance->bGpuEmissionOpen
