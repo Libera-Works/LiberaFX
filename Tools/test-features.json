@@ -1560,6 +1560,44 @@
       }
     },
     {
+      "id": "emit-patterns",
+      "title": "Emit without new effects (launchers, valued signals, point-fed bullets)",
+      "group": "core",
+      "summary": "#257: place an effect once and emit through valued Input Signals (each firing spawns a Spawnable Group instance at the signal's value) or through External Points (one particle per game object). Idle launchers cost near nothing; the per-frame valued-signal limit comes from the platform profile (signalValuesPerFrame) and rejected firings are counted (signalValueRejects).",
+      "paths": [
+        "Services/Samples/ParticleSamples.EmitPatterns.cs",
+        "Runtime/tests/EmitPatternTests.cpp",
+        "Runtime/tests/cmake/emit-patterns.cmake",
+        "docs/site/emit-without-new-effects.md",
+        "docs/site/ja/emit-without-new-effects.md",
+        "Assets/Samples/ElementHits.lfxproj",
+        "Assets/Samples/BulletHell.lfxproj"
+      ],
+      "dependsOn": [
+        "runtime-host",
+        "game-io",
+        "samples"
+      ],
+      "tests": {
+        "dotnet": [
+          "--particle-samples",
+          "--runtime-profile"
+        ],
+        "ctest": [
+          "liberafx_emit_pattern_fixture_tests",
+          "liberafx_runtime_profile_tests"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--particle-samples"
+        ],
+        "ctest": [
+          "liberafx_runtime_profile_tests"
+        ]
+      }
+    },
+    {
       "id": "fixed-step-engines",
       "title": "Fixed step in the engines (GPU per step)",
       "group": "particles",

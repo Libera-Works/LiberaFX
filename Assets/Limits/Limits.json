@@ -85,10 +85,10 @@
       "id": "game-signal-values-per-frame",
       "class": "constraint",
       "title": "Signal firings with a value per frame",
-      "value": "256 firings of signals with a value per effect each frame (root and instance signals together)",
+      "value": "256 firings of signals with a value per effect each frame by default (root and instance signals together); the platform profile's signalValuesPerFrame sets 1 to 65536",
       "behavior": "reject",
-      "description": "Each firing of a signal with a Value Type runs at once and keeps its own value. An effect accepts at most 256 of them between two advances; the next returns QueueRejected and runs nothing until the effect advances.",
-      "fix": "Fire fewer valued signals per frame, or send the values as one property when only the latest one matters."
+      "description": "Each firing of a signal with a Value Type runs at once and keeps its own value. An effect accepts at most signalValuesPerFrame of them (256 unless the platform profile sets it) between two advances; the next returns QueueRejected, runs nothing until the effect advances and is counted (signalValueRejects). Firings are not queued, so a larger limit costs no memory, only the work of the firings.",
+      "fix": "Raise signalValuesPerFrame in the platform profile, fire fewer valued signals per frame, or for hundreds of game-owned objects (bullets) send their positions as points (External Points) to one effect."
     },
     {
       "id": "field-grid-cells",
@@ -300,6 +300,7 @@
       "limit": "",
       "source": "runtime",
       "title": "Spawns dropped (Spawnable Group stopped at the quality tier)"
-    }
+    },
+    { "id": "signalValueRejects", "kind": "drop", "limit": "game-signal-values-per-frame", "source": "runtime", "title": "Signal firings with a value rejected (per-frame limit)" }
   ]
 }

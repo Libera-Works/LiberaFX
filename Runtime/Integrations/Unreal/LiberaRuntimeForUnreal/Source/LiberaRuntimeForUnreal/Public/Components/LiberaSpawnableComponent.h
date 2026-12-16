@@ -803,7 +803,7 @@ private:
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;
-    uint8 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about for this component
+    uint16 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about for this component
     uint64 ReportedVisibilitySkips = 0;
     // #128 (LiberaSpawnableComponentStatistics.cpp): engine report to the host, once-per-counter warnings, stat group.
     void ReportStatistics(liberafx::SpawnableHost& host);

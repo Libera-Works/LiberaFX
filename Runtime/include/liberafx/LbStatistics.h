@@ -21,7 +21,8 @@ enum class StatisticsCounter : std::uint32_t {
     FluidDrops = 5,               // engine: fluids that did not run (fluid memory cap)
     VisibilitySkips = 6,          // engine: render data builds skipped (not visible)
     QualityStopSpawns = 7,        // spawns dropped while their Spawnable Group is stopped at the quality tier (#231, #254)
-    Count = 8
+    SignalValueRejects = 8,       // signal firings with a value rejected over the per-frame limit (#257)
+    Count = 9
 };
 static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
     "StatisticsCounter must follow the counters of Assets/Limits/Limits.json");

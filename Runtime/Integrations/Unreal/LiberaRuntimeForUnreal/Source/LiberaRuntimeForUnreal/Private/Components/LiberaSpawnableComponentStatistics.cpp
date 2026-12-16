@@ -58,10 +58,10 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
         const auto& entry = liberafx::limits::kLbCounters[index];
         drops += statistics.counters[index];
         // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
-        if (statistics.counters[index] == 0 || FCStringAnsi::Strcmp(entry.kind, "skip") == 0 || index >= 8 ||
+        if (statistics.counters[index] == 0 || FCStringAnsi::Strcmp(entry.kind, "skip") == 0 || index >= 16 ||
             (ReportedDrops & (1u << index)))
             continue;
-        ReportedDrops |= uint8(1u << index);
+        ReportedDrops |= uint16(1u << index);
         const auto* limit = liberafx::findLimit(entry.limit);
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s: %llu [limit %s: %s]"), *GetPathName(), ANSI_TO_TCHAR(entry.title),
             statistics.counters[index], ANSI_TO_TCHAR(entry.limit),

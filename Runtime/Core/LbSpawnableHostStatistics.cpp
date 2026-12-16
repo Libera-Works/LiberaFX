@@ -9,6 +9,7 @@ void SpawnableHost::Impl::resetStatistics() noexcept
     retiredTruncations = {};
     engineStatistics = {};
     engineCounts = {};
+    valuedSignalRejects = 0;
     advanceCount = advanceLastNs = advanceMaxNs = advanceTotalNs = 0;
 }
 
@@ -55,6 +56,7 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
         for (const auto& state : host.templates)
             if (state) qualityStopSpawns += state->qualitySkippedSpawns;
         counters[static_cast<std::size_t>(StatisticsCounter::QualityStopSpawns)] = qualityStopSpawns;
+        counters[static_cast<std::size_t>(StatisticsCounter::SignalValueRejects)] = host.valuedSignalRejects; // #257
         for (std::size_t index = 0; index < counters.size(); ++index)
             if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
         out.advanceCount = host.advanceCount;

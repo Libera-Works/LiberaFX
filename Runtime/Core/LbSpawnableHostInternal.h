@@ -370,9 +370,10 @@ struct SpawnableHost::Impl final {
   // Local Fields (#120): captureWorldFields' scratch, reserved by preparePoolStorage so a frame does not allocate.
   // Owners are (scopeTag, instance) sorted by tag; scope times hold one scope's age chain.
   static constexpr std::size_t kLbMaxScopeDepth = 64;
-  // #196: valued signal firings (root and instance) accepted between two advances (docs/site/limits-and-costs.md).
-  static constexpr std::uint32_t kLbMaxValuedSignalFiringsPerFrame = 256;
+  // #196 / #257: valued signal firings (root and instance) accepted between two advances, the limit
+  // (options.valuedSignalFiringsPerFrame) and the firings it rejected since the host started (statistics).
   std::uint32_t valuedSignalFirings = 0;
+  std::uint64_t valuedSignalRejects = 0;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
   mutable std::vector<double> captureScopeTimes;
   CpuParticleWorld::FieldTruncations retiredTruncations{};

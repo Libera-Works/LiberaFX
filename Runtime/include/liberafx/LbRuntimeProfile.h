@@ -39,6 +39,7 @@ enum class Limit : std::uint8_t {
     PreparedPoolMemoryMiB, // #153: one budget for all prepared hosts of an engine world's cache
     PreparedPoolIdleTrimSeconds, // #153: automatic shrinking of grown pools after this many idle seconds; unset = off
     BudgetEffects, // #233: live instances a world lets Run (Hidden / Stopped ones do not count)
+    SignalValuesPerFrame, // #257: SpawnableHostOptions::valuedSignalFiringsPerFrame, 1 to 65536
     Count
 };
 

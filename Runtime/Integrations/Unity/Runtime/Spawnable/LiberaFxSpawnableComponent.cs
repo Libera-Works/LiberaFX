@@ -666,6 +666,9 @@ namespace LiberaFx.Unity
                     (uint)Math.Max(1, eventCapacity), instructionBudget, LiberaFxTopology.Resolve(topologyBackend));
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
+                // #257: the profile's signalValuesPerFrame (prepared hosts come without profile limits; 256 otherwise).
+                NativeInstance.Check(candidate.SetSignalValuesPerFrame((uint)Math.Clamp(LiberaFxRuntimeProfile.Limit(
+                    LiberaFxRuntimeProfile.SignalValuesPerFrame, profileTier, 256UL), 1UL, 65536UL)));
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 NativeInstance.Check(candidate.SetSeed(seed)); // #213: before the first advance
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));

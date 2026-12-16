@@ -170,6 +170,8 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
+    // #257: a prepared host keeps its pool's options; the profile's signalValuesPerFrame applies to it too.
+    if (result == Result::Ok) result = candidate->packageHost->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
     if (result == Result::Ok) result = candidate->packageHost->setSeed(seed_); // #213: before the first advance
     if (result == Result::Ok && candidate->gpu) candidate->gpu->setRootSeed(candidate->packageHost->instanceSeed());
     if (result == Result::Ok && hasEffectOrigin_) {

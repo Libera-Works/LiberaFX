@@ -11,7 +11,8 @@ namespace LiberaFx.Unity
     {
         public const uint MaxEffects = 0, MaxActivePerTemplate = 1, MemoryPerTemplateKiB = 2, PreparedHostPool = 3,
             MaxCpuParticles = 4, MaxGpuParticles = 5, FluidMemoryMiB = 6, FieldMemoryMiB = 7, ConstraintIterations = 8,
-            PreparedPoolMemoryMiB = 9, PreparedPoolIdleTrimSeconds = 10, BudgetEffects = 11; // #233
+            PreparedPoolMemoryMiB = 9, PreparedPoolIdleTrimSeconds = 10, BudgetEffects = 11,
+            SignalValuesPerFrame = 12; // #233, #257
 
         private static ulong active;
         /// <summary>#233: the active profile's native handle (0 = none), for the shared world's budget.</summary>

@@ -308,7 +308,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         item.TargetNodeId == node.Id && item.TargetPortId == input.PortId);
                     if (edge is null) continue;
                     var binding = nodes[edge.SourceNodeId];
-                    if (binding.Kind != GraphNodeKind.SpawnableGroup)
+                    // #257: a valued Input Signal's Value pin reads the hidden property that holds the firing's value
+                    // (GameIoSchema.ExpandSignalValues gives it a derived id).
+                    if (GameIoSchema.IsSignalValueSource(binding, edge.SourcePortId))
+                        capturedInputs.Add(new(input.TemplateNodeId, input.Width, null, GameIoSchema.SignalValueNodeId(binding.Id), 0));
+                    else if (binding.Kind != GraphNodeKind.SpawnableGroup)
                         capturedInputs.Add(new(input.TemplateNodeId, input.Width, null, binding.Id,
                             ParameterSourceComponent(binding, edge.SourcePortId)));
                 }

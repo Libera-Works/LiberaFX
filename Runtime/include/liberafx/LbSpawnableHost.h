@@ -73,6 +73,8 @@ struct SpawnableHostEvent final {
 // particles always build theirs on the GPU. Values match LIBERA_TOPOLOGY_BACKEND_*.
 enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
+// #257: the default and largest per-frame number of valued signal firings (SpawnableHostOptions).
+inline constexpr std::uint32_t kLbDefaultValuedSignalFiringsPerFrame = 256, kLbMaxValuedSignalFiringsPerFrame = 65536;
 struct SpawnableHostOptions final {
     std::size_t maxActivePerTemplate = 32;
     std::size_t memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
@@ -88,6 +90,10 @@ struct SpawnableHostOptions final {
     // Live particles a system needs per lane before it uses one more (below it, waking a lane costs more than it
     // saves; measured in docs/design/cpu-particle-speed.md, part 3). Tests lower it.
     std::uint32_t cpuParticlesPerLane = 1024;
+    // #257: signal firings with a value (root and instance together) an effect accepts between two advances; the next
+    // returns QueueRejected and is counted (StatisticsCounter::SignalValueRejects). Firings run at once, so the limit
+    // costs no memory. 1 to kLbMaxValuedSignalFiringsPerFrame; the platform profile's signalValuesPerFrame sets it.
+    std::uint32_t valuedSignalFiringsPerFrame = kLbDefaultValuedSignalFiringsPerFrame;
     std::vector<CustomNodePolicy> customNodePolicies;
     // Reserve this many lifecycle events for every CPU system in each
     // simulation world. Disabled by default; zero capacity is allowed and
@@ -164,6 +170,9 @@ public:
     // advance receives monotonic unscaled elapsed time and unscaled frame delta.
     // Changing the ratio affects only future intervals, never elapsed history.
     Result setTimeScale(double ratio);
+    // #257: changes SpawnableHostOptions::valuedSignalFiringsPerFrame (1 to kLbMaxValuedSignalFiringsPerFrame), from the
+    // next firing on. Owner thread. Engines that create hosts without options (or reuse prepared ones) call it.
+    Result setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept;
     // #213 (docs/design/shared-random.md): the root instance's seed, set by the game (default 0). With the effect's
     // Fixed Seed it changes nothing. Set it before the first advance: particles already born keep their Seeds.
     Result setSeed(std::uint32_t seed);

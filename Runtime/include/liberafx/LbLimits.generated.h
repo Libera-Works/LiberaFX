@@ -31,7 +31,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"particle-field-points", LimitClass::Constraint, "Particle Field particles", "65536 particles per Particle Field"},
     {"gpu-point-set-points", LimitClass::Constraint, "GPU Point Set source size", "65536 points and 65536 segments per GPU Particle Points or Topology Points"},
     {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system each frame"},
-    {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame (root and instance signals together)"},
+    {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame by default (root and instance signals together); the platform profile's signalValuesPerFrame sets 1 to 65536"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
     {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},
@@ -55,7 +55,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},
 };
 
-inline constexpr std::uint32_t kLbCounterCount = 8;
+inline constexpr std::uint32_t kLbCounterCount = 9;
 inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
     {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
@@ -65,6 +65,7 @@ inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"fluidDrops", "drop", "fluid-memory-cap", "Fluids not run (memory cap)", true},
     {"visibilitySkips", "skip", "", "Render data builds skipped (not visible)", true},
     {"qualityStopSpawns", "skip", "", "Spawns dropped (Spawnable Group stopped at the quality tier)", false},
+    {"signalValueRejects", "drop", "game-signal-values-per-frame", "Signal firings with a value rejected (per-frame limit)", false},
 };
 
 } // namespace liberafx::limits

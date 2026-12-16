@@ -56,10 +56,10 @@ void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
     for (auto index = std::size_t{}; index < statistics.counters.size(); ++index)
     {
         const auto& entry = limits::kLbCounters[index];
-        if (statistics.counters[index] == 0 || std::string_view(entry.kind) == "skip" || index >= 8 ||
+        if (statistics.counters[index] == 0 || std::string_view(entry.kind) == "skip" || index >= 16 ||
             (reportedDrops_ & (1u << index)))
             continue;
-        reportedDrops_ |= static_cast<uint8_t>(1u << index);
+        reportedDrops_ |= static_cast<uint16_t>(1u << index);
         const auto* limit = findLimit(entry.limit);
         godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", entry.title, ": ",
             static_cast<int64_t>(statistics.counters[index]),

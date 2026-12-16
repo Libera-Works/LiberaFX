@@ -13,7 +13,7 @@ namespace runtime_profile_detail {
 constexpr std::array<std::string_view, kLbLimitCount> kKeys{
     "maxEffects", "maxActivePerTemplate", "memoryPerTemplateKiB", "preparedHostPool", "maxCpuParticles",
     "maxGpuParticles", "fluidMemoryMiB", "fieldMemoryMiB", "constraintIterations", "preparedPoolMemoryMiB",
-    "preparedPoolIdleTrimSeconds", "budgetEffects"};
+    "preparedPoolIdleTrimSeconds", "budgetEffects", "signalValuesPerFrame"};
 constexpr std::array<std::string_view, kLbBudgetCostCount> kBudgetKeys{"effects", "cpuParticles", "gpuParticles"};
 constexpr std::array<std::string_view, kLbTierCount> kTiers{"Low", "Medium", "High", "Ultra", "Cinematic"};
 
@@ -232,6 +232,8 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
                 if (value.empty() || ec != std::errc{} || ptr != last || (budgetKey && number == kLbBudgetUnlimited))
                     return fail(std::string(key) + (budgetKey ? " is a whole number or unlimited" : " is a whole number"));
             }
+            if (static_cast<Limit>(*index) == Limit::SignalValuesPerFrame && (number < 1 || number > kLbMaxValuedSignalFiringsPerFrame))
+                return fail("signalValuesPerFrame is 1 to 65536");
             if (static_cast<Limit>(*index) == Limit::ConstraintIterations && (number < 1 || number > 32))
                 return fail("constraintIterations is 1 to 32");
             if (number == 0 && !budgetKey)
@@ -249,6 +251,8 @@ void apply(const RuntimeProfile& profile, HostQualityTier tier, SpawnableHostOpt
     if (const auto value = profile.limit(Limit::MaxActivePerTemplate, tier)) options.maxActivePerTemplate = clampSize(*value);
     if (const auto value = profile.limit(Limit::MemoryPerTemplateKiB, tier))
         options.memoryBudgetBytesPerTemplate = clampSize(*value > std::numeric_limits<std::uint64_t>::max() / 1024 ? std::numeric_limits<std::uint64_t>::max() : *value * 1024);
+    if (const auto value = profile.limit(Limit::SignalValuesPerFrame, tier))
+        options.valuedSignalFiringsPerFrame = static_cast<std::uint32_t>(*value); // #257, parsed as 1 to 65536
 }
 
 void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept

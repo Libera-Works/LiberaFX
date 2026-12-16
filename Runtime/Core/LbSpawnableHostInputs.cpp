@@ -380,6 +380,13 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   impl_->timeScale = ratio;
   return Result::Ok;
 }
+auto SpawnableHost::setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired || impl_->operationActive) return Result::Busy;
+  if (!limit || limit > kLbMaxValuedSignalFiringsPerFrame) return Result::InvalidArgument;
+  impl_->options.valuedSignalFiringsPerFrame = limit;
+  return Result::Ok;
+}
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
   auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
   if (!reservation.acquired || impl_->operationActive) return Result::Busy;
@@ -514,7 +521,10 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
   if (values || width) {
     const auto checked = host.gameIo->checkSignal(name, values, width);
     if (checked != Result::Ok) return checked;
-    if (host.valuedSignalFirings >= Impl::kLbMaxValuedSignalFiringsPerFrame) return Result::QueueRejected;
+    if (host.valuedSignalFirings >= host.options.valuedSignalFiringsPerFrame) {
+      ++host.valuedSignalRejects;
+      return Result::QueueRejected;
+    }
   } else if (const auto checked = host.gameIo->checkSignal(name, nullptr, 0);
              checked == Result::InvalidValueType) {
     return checked;
@@ -704,7 +714,10 @@ auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
     return notifyEndRequestImpl(target.scope, port.nodeId);
   }
   if (!values || width != value.width) return Result::InvalidValueType;
-  if (impl_->valuedSignalFirings >= Impl::kLbMaxValuedSignalFiringsPerFrame) return Result::QueueRejected;
+  if (impl_->valuedSignalFirings >= impl_->options.valuedSignalFiringsPerFrame) {
+    ++impl_->valuedSignalRejects;
+    return Result::QueueRejected;
+  }
   auto relative = std::array<double, 16>{};
   if (spatialKind >= 0) {
     if (spatialKind > static_cast<int>(SpatialValueKind::Transform)) return Result::InvalidArgument;

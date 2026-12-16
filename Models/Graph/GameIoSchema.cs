@@ -182,6 +182,10 @@ public static class GameIoSchema
             _ => throw new InvalidDataException("A Signal node has an unsupported value type.")
         };
 
+    /// <summary>#257: whether an edge leaves the Value pin of a valued (Instance) Input Signal.</summary>
+    public static bool IsSignalValueSource(GraphNodeSnapshot source, string? portId) =>
+        portId == "value" && IsNode(source.Kind) && SharedKind(source.Kind) == GraphNodeKind.InputSignal;
+
     /// <summary>#196: the hidden property node that holds a signal's value (an id derived from the signal node).</summary>
     public static Guid SignalValueNodeId(Guid signalNodeId) => new(
         SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.SignalValue.v1:{signalNodeId:D}")).AsSpan(0, 16), bigEndian: true);

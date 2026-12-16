@@ -24,7 +24,8 @@ enum {
     LIBERA_STATISTICS_FLUID_DROPS = 5,                /* engine: fluids that did not run (fluid memory cap) */
     LIBERA_STATISTICS_VISIBILITY_SKIPS = 6,           /* engine: render data builds skipped (not visible) */
     LIBERA_STATISTICS_QUALITY_STOP_SPAWNS = 7,        /* spawns dropped while their Spawnable Group is stopped at the quality tier (#254) */
-    LIBERA_STATISTICS_COUNTER_COUNT = 8,
+    LIBERA_STATISTICS_SIGNAL_VALUE_REJECTS = 8,       /* signal firings with a value rejected over the per-frame limit (#257) */
+    LIBERA_STATISTICS_COUNTER_COUNT = 9,
     LIBERA_STATISTICS_COUNTER_SLOTS = 16              /* room in LiberaEffectStatistics.counters */
 };
 

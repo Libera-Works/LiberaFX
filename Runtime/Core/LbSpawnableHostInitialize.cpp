@@ -17,7 +17,8 @@ auto SpawnableHost::Impl::initialize() -> Result {
   if (!options.maxActivePerTemplate || options.maxActivePerTemplate > 4096 ||
       !options.memoryBudgetBytesPerTemplate || !options.eventCapacity ||
       options.eventCapacity > 8192 || !options.instructionBudget ||
-      options.instructionBudget > 10000 ||
+      options.instructionBudget > 10000 || !options.valuedSignalFiringsPerFrame ||
+      options.valuedSignalFiringsPerFrame > kLbMaxValuedSignalFiringsPerFrame ||
       packageData.templates.size() > 4096) {
     return Result::InvalidArgument;
   }

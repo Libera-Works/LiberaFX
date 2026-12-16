@@ -543,7 +543,7 @@ private:
     int topologyBackend_ = -1;
     liberafx::TopologyBackend hostTopologyBackend() const; // the player's choice, else the project setting
     bool skipUnseenDraws_ = true;
-    uint8_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
+    uint16_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
     void report_statistics(liberafx::SpawnableHost& host);
     std::uint64_t reportedVisibilitySkips_ = 0, reportedFluidDrops_ = 0;

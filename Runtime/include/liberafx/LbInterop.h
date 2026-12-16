@@ -210,6 +210,11 @@ typedef struct LiberaEffectTimeSnapshot {
 } LiberaEffectTimeSnapshot;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_time_scale(
     LiberaSpawnableHostHandle host, double ratio);
+/* #257: how many signal firings with a value (root and instance together) the effect accepts between two advances,
+   1 to 65536 (default 256, the platform profile's signalValuesPerFrame). The next returns LIBERA_QUEUE_REJECTED and is
+   counted (LIBERA_STATISTICS_SIGNAL_VALUE_REJECTS). Firings are not queued: a larger limit costs no memory. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_signal_values_per_frame(
+    LiberaSpawnableHostHandle host, uint32_t limit);
 /* #213: the root instance's seed (default 0), as the game sets it per placed effect; set it before the first advance.
    instance_seed returns the seed in use (the effect's Fixed Seed when it has one), which the engine gives the root's
    GPU programs as EmitterSeed. A spawned instance's seed is its Spawn event's seed. */

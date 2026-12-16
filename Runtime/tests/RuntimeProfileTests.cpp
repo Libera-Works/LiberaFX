@@ -32,6 +32,18 @@ int main()
     apply(profile, HostQualityTier::High, world);
     LIBERAFX_CHECK(world.maximumEffects == 256);
 
+    // #257: the valued signal firings an effect accepts per frame; 1 to 65536, default 256 when left out.
+    RuntimeProfile signals;
+    LIBERAFX_CHECK(parse("[limits]\nsignalValuesPerFrame = 2048\n", signals, error) == Result::Ok && signals.warnings.empty());
+    LIBERAFX_CHECK(limitKey(Limit::SignalValuesPerFrame) == "signalValuesPerFrame");
+    SpawnableHostOptions launcher;
+    LIBERAFX_CHECK(launcher.valuedSignalFiringsPerFrame == 256);
+    apply(signals, HostQualityTier::High, launcher);
+    LIBERAFX_CHECK(launcher.valuedSignalFiringsPerFrame == 2048);
+    RuntimeProfile badSignals;
+    LIBERAFX_CHECK(parse("[limits]\nsignalValuesPerFrame = 0\n", badSignals, error) != Result::Ok);
+    LIBERAFX_CHECK(parse("[limits]\nsignalValuesPerFrame = 65537\n", badSignals, error) != Result::Ok);
+
     // #233: the budget keys, world and per group; a tier section replaces a group's number at that tier.
     RuntimeProfile budgets;
     LIBERAFX_CHECK(parse("[limits]\nbudgetEffects = 40\nmaxGpuParticles = 0\n[budget.Ambient]\neffects = 8\ncpuParticles = 5000\n"

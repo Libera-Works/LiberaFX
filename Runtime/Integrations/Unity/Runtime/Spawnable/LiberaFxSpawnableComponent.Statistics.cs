@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
         // counter with the limit behind it, and GetEffectStatistics() returns the host's numbers. GPU programs run on
         // their LiberaGpuParticleRuntime (Capacity there); GPU time is not measured per effect (limit gpu-time-per-effect).
         private static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
-        private byte reportedDrops;
+        private ushort reportedDrops;
         private ulong reportedVisibilitySkips;
 
         /// <summary>#88 (diagnostics and tests): the Ribbon renderers' generated vertices (position, UV, color as floats) and
@@ -37,13 +37,13 @@ namespace LiberaFx.Unity
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
             reportedVisibilitySkips = skipped;
             if (current.ReadStatistics(out var statistics) != NativeResult.Ok) return;
-            for (var index = 0u; index < statistics.counterCount && index < 8; ++index)
+            for (var index = 0u; index < statistics.counterCount && index < 16; ++index)
             {
                 ulong value;
                 unsafe { value = statistics.counters[index]; }
                 if (value == 0 || (reportedDrops & (1 << (int)index)) != 0) continue;
                 // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
-                reportedDrops |= (byte)(1 << (int)index);
+                reportedDrops |= (ushort)(1 << (int)index);
                 var counter = LiberaFxLimits.Counter(index, value);
                 if (counter.Kind == "skip") continue;
                 var cite = counter.Limit.Length == 0 ? "" : $" [limit {counter.Limit}: {counter.LimitClass}]";
