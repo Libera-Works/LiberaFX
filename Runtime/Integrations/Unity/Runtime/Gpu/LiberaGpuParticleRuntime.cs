@@ -220,14 +220,15 @@ namespace LiberaFx.Unity
                     nextInstructions[stage] = Buffer(words.Length / 4, 16);
                     nextInstructions[stage].SetData(words);
                 }
-                nextRegisters = Buffer(checked(capacity * Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]))), 16);
+                // #225: register words, word-major (Registers[word * capacity + particle]).
+                nextRegisters = Buffer(checked(capacity * Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]))), 4);
                 if (next.HasRenderGraph)
                 {
-                    if ((ulong)capacity * (ulong)next.renderRegisters * 16 > 512UL * 1024 * 1024)
+                    if ((ulong)capacity * (ulong)next.renderRegisters * 4 > 512UL * 1024 * 1024)
                         throw new NotSupportedException("GPU Render Graph register budget exceeded.");
                     nextRenderInstructions = Buffer(next.renderWords.Length / 4, 16);
                     nextRenderInstructions.SetData(next.renderWords);
-                    nextRenderRegisters = Buffer(checked(capacity * next.renderRegisters), 16);
+                    nextRenderRegisters = Buffer(checked(capacity * next.renderRegisters), 4);
                 }
                 nextOutputs = Buffer(checked(capacity * Math.Max(1, next.renderStride)), sizeof(float));
                 nextVolume = Buffer(1, 16);

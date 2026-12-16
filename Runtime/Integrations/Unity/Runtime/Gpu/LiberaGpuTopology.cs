@@ -208,11 +208,11 @@ namespace LiberaFx.Unity
                 if (draw.Custom)
                 {
                     var custom = draw.custom;
-                    if ((ulong)particleCapacity * custom.Registers * 16 > 512UL * 1024 * 1024)
+                    if ((ulong)particleCapacity * custom.Registers * 4 > 512UL * 1024 * 1024)
                         throw new NotSupportedException("GPU Custom Topology register budget exceeded.");
                     instructions = Structured(custom.Words.Length / 4, 16);
                     instructions.SetData(custom.Words);
-                    registers = Structured(checked(particleCapacity * (int)custom.Registers), 16);
+                    registers = Structured(checked(particleCapacity * (int)custom.Registers), 4); // #225: register words
                     ranks = Structured(2 * particleCapacity + 1, 4);
                     outputs = Structured(particleCapacity * (int)custom.stride, 4);
                 }

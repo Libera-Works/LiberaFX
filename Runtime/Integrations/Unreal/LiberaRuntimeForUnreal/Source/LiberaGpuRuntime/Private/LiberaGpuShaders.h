@@ -81,7 +81,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         // 8 of SM5's 64 SRVs (4 read-only buffers, 4 flow-map textures) and 6 of its 8 UAVs.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuRegisters)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRegisters)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuInstructions)
         // Fluid 3D volume fields (op 52/53 flag 0x200): the one producer's Published buffer.
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuVolumeFields)
@@ -331,7 +331,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderCustomData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderInstructions)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuRenderRegisters)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderRegisters)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderOutputs)
         SHADER_PARAMETER(uint32, LiberaGpuRenderCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuRenderOutputStride)

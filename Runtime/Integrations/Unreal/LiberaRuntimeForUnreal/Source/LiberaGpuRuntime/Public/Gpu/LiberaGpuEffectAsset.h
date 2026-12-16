@@ -387,7 +387,8 @@ public:
     float GetAuthoredSpawnRate() const { return AuthoredSpawnRate; }
     bool HasDynamicSpawnRate() const { return bDynamicSpawnRate; }
     static constexpr int32 MaximumBundleBytes = 16 * 1024 * 1024;
-    static constexpr int32 MaximumRegisters = 256;
+    // #225: register words per particle and kernel (liberafx::gpu::kLbGpuMaxRegisterWords).
+    static constexpr int32 MaximumRegisters = 512;
     static constexpr uint64 MaximumGpuBytes = 256ull * 1024 * 1024;
 
     // A texture identity (an engine object path, or a package identity the caller resolves) to its UTexture2D; null

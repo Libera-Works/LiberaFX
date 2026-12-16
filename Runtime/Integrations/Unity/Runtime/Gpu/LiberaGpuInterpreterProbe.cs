@@ -33,7 +33,7 @@ namespace LiberaFx.Unity
                 particleBuffer.SetData(particles);
                 custom = new ComputeBuffer(Math.Max(1, (int)(count * customStride)), 4);
                 custom.SetData(new uint[custom.count]);
-                registers = new ComputeBuffer(Math.Max(1, (int)(count * Math.Max(1u, registerCount))), 16);
+                registers = new ComputeBuffer(Math.Max(1, (int)(count * Math.Max(1u, registerCount))), 4); // #225: register words
                 instructions = new ComputeBuffer(words.Length / 4, 16);
                 instructions.SetData(words);
                 volume = new ComputeBuffer(1, 16);

@@ -366,7 +366,7 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
         std::uint64_t{source.presentationColumns} * source.presentationStride * presentationRows * 16 +
         source.kernelResources[0].packetBytes + source.kernelResources[1].packetBytes +
         (std::uint64_t{source.capacity} + 1) * 8 + std::uint64_t{source.capacity} * 12 + 84 +
-        std::uint64_t{source.capacity} * (source.registerCount * 16 + std::max(1u, source.renderStride) * 8) +
+        std::uint64_t{source.capacity} * (source.registerCount * 4 + std::max(1u, source.renderStride) * 8) +
         (source.privateSelectionFixture ? std::uint64_t{source.presentationColumns} * source.presentationStride * 16 : 0);
     const auto pairBytes = 2*bytes;
     if (pairBytes > 128ull * 1024 * 1024)

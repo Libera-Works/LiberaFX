@@ -116,7 +116,7 @@ struct GpuTopologyResources {
     // Custom Topology: the packet, registers, ranks, outputs, parameters and the Rank / Evaluate / Build sets.
     godot::RID customProgram, customRegisters, customRanks, customOutputs, customParameters;
     std::array<godot::RID, 3> customUniforms{};
-    // #128 Render Graph: the packet, registers (points x registers uint4), output rows (points x 12 floats) and the
+    // #128 Render Graph: the packet, registers (#225: points x register words), output rows (points x 12 floats) and the
     // Evaluate / Frame sets.
     godot::RID renderProgram, renderRegisters, renderOutputs;
     std::array<godot::RID, 2> renderUniforms{};

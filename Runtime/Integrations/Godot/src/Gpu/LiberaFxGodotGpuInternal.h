@@ -49,8 +49,9 @@ using NodeId = std::array<std::uint8_t, 16>;
 using MatrixRows = std::array<NodeId, 4>;
 
 inline constexpr auto kLbParticleStride = liberafx::gpu::kLbGpuParticleStrideBytes;
-inline constexpr auto kLbBlockBytes = liberafx::gpu::kLbGpuInstructionBlockBytes;
-inline constexpr auto kLbMaxRegisters = liberafx::gpu::kLbGpuMaxRegisters;
+inline constexpr auto kLbPacketHeaderBytes = liberafx::gpu::kLbGpuPacketHeaderBytes;
+inline constexpr auto kLbInstructionBytes = liberafx::gpu::kLbGpuInstructionBytes;
+inline constexpr auto kLbMaxRegisterWords = liberafx::gpu::kLbGpuMaxRegisterWords;
 inline constexpr auto kLbMaxParticles = liberafx::gpu::kLbGpuMaxParticlesPerPlayer;
 inline constexpr auto kLbMaxFlowResources = liberafx::gpu::kLbGpuMaxFlowResources;
 inline constexpr auto kLbMaxFlowBytes = liberafx::gpu::kLbGpuMaxFlowBytes;
@@ -295,7 +296,7 @@ struct EmitterResources {
     std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
     godot::RID volumeFields; // Borrowed: the one Fluid 3D producer's Published grid (binding 4).
     std::array<godot::RID, kLbMaxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
-    godot::RID registers; // Simulation SSA registers: capacity x registerCount uint4.
+    godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
     std::uint32_t registerCount = 0;
     // Render Graph (renderer bindings): packet, registers, output rows, parameters (UBO) and the
     // RGBA32F presentation of the output rows (diagnostics).

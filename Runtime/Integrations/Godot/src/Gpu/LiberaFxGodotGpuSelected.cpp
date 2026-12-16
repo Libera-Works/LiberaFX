@@ -388,17 +388,17 @@ auto PackageGpuRenderer::Impl::createSelectedFixture(SelectedFrame& output, Stri
     for (auto stage = 0u; stage < 2; ++stage)
     {
         auto& packet = config.kernels[stage].packet;
-        if (packet.resize(kLbBlockBytes) != OK)
+        if (packet.resize(kLbPacketHeaderBytes) != OK)
         {
             return Result::InsufficientWork;
         }
         packet.fill(0);
         std::memcpy(packet.ptrw(), "LGPK", 4);
         putWord(packet.ptrw() + 4, 1);
-        putWord(packet.ptrw() + 8, kLbBlockBytes);
+        putWord(packet.ptrw() + 8, kLbInstructionBytes);
+        putWord(packet.ptrw() + 16, 1);
         putWord(packet.ptrw() + 20, stage);
         putWord(packet.ptrw() + 24, kLbParticleStride);
-        putWord(packet.ptrw() + 28, 48);
         putWord(packet.ptrw() + 48, stage == 1 ? 1u : 0u);
     }
     auto root = std::shared_ptr<Emitter>(new Emitter(makeEmitter(std::move(config))),

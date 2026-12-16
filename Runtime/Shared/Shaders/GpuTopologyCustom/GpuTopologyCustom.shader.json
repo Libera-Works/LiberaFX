@@ -5,7 +5,7 @@
   // Points / Segments / Counters buffers, which GpuTopology's Args and GpuTopologyDraw then use.
   "schemaVersion": 1,
   "id": "gpu-topology-custom",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],

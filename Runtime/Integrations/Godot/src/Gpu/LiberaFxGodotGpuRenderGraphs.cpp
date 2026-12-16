@@ -104,7 +104,7 @@ auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines
 auto setupTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
     GpuTopologyResources& topology, String& error) -> Result
 {
-    const auto registerBytes = std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 16u;
+    const auto registerBytes = std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u; // #225: register words
     const auto outputBytes = std::uint64_t{topology.pointCapacity} * ribbonStride * 4u;
     if (draw.renderRegisters == 0 || registerBytes > 512ull * 1024 * 1024 || outputBytes > 512ull * 1024 * 1024)
         return fail(error, "GPU ribbon Render Graph register budget exceeded", Result::InsufficientWork);

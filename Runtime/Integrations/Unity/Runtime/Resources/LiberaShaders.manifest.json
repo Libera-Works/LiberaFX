@@ -775,7 +775,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 4,
+      "moduleVersion": 5,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "bindings": [
@@ -1115,7 +1115,7 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraph.compute",
       "bindings": [
@@ -1256,7 +1256,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute",
       "bindings": [
@@ -1457,7 +1457,7 @@
     },
     {
       "module": "gpu-topology-render",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyRender.compute",
       "bindings": [

@@ -7,7 +7,7 @@
   // only when the Ribbon Draw carries a renderGraph packet.
   "schemaVersion": 1,
   "id": "gpu-topology-render",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuTopologyRender",
   "source": "GpuTopologyRender.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],

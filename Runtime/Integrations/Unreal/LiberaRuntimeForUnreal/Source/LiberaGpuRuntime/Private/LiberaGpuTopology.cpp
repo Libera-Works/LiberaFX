@@ -10,9 +10,9 @@ static void AddLiberaGpuTopologyCustomPasses(FRDGBuilder& graph, const FLiberaGp
     const auto& draw = topology.Draw;
     const auto& packet = draw.CustomPacket;
     const auto registerCount = packet.Num() >= 64 ? *reinterpret_cast<const uint32*>(packet.GetData() + 16) : 0u;
-    if (registerCount == 0 || uint64(capacity) * registerCount * 16ull > 1024ull * 1024 * 1024) return;
+    if (registerCount == 0 || uint64(capacity) * registerCount * 4ull > 1024ull * 1024 * 1024) return;
     auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyCustomProgram"), 16, packet.Num() / 16, packet.GetData(), packet.Num());
-    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * registerCount), TEXT("LiberaGpu.TopologyCustomRegisters"));
+    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(capacity) * registerCount), TEXT("LiberaGpu.TopologyCustomRegisters"));
     auto ranks = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2u * uint32(capacity) + 1u), TEXT("LiberaGpu.TopologyCustomRanks"));
     auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(capacity) * draw.CustomStride), TEXT("LiberaGpu.TopologyCustomOutputs"));
     AddClearUAVPass(graph, graph.CreateUAV(ranks), 0u);
@@ -172,7 +172,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     const auto pointCapacity = topology.Points->Desc.NumElements / 3;
     const auto registerCount = *reinterpret_cast<const uint32*>(packet.GetData() + 16);
     static constexpr uint32 OutputStride = 12; // GpuRenderKernel.RibbonStride
-    if (pointCapacity == 0 || registerCount == 0 || uint64(pointCapacity) * registerCount * 16ull > 1024ull * 1024 * 1024)
+    if (pointCapacity == 0 || registerCount == 0 || uint64(pointCapacity) * registerCount * 4ull > 1024ull * 1024 * 1024)
         return nullptr;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.TopologyRender");
     auto built = graph.RegisterExternalBuffer(topology.Points);
@@ -180,7 +180,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     AddCopyBufferPass(graph, points, 0, built, 0, uint64(pointCapacity) * 3 * 16);
     auto counters = graph.RegisterExternalBuffer(topology.Counters);
     auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyRenderProgram"), 16, packet.Num() / 16, packet.GetData(), packet.Num());
-    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, pointCapacity * registerCount),
+    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * registerCount), // #225: words
         TEXT("LiberaGpu.TopologyRenderRegisters"));
     auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * OutputStride),
         TEXT("LiberaGpu.TopologyRenderOutputs"));

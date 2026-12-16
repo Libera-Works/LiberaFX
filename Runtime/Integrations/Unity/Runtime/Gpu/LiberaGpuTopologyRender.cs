@@ -54,12 +54,12 @@ namespace LiberaFx.Unity
             if (outputs == null || capacity != pointCapacity)
             {
                 ReleaseBuffers();
-                if ((ulong)pointCapacity * registerCount * 16 > 512UL * 1024 * 1024)
+                if ((ulong)pointCapacity * registerCount * 4 > 512UL * 1024 * 1024)
                     throw new NotSupportedException("GPU ribbon Render Graph register budget exceeded.");
                 capacity = pointCapacity;
                 instructions = new GraphicsBuffer(GraphicsBuffer.Target.Structured, words.Length / 4, 16);
                 instructions.SetData(words);
-                registers = new GraphicsBuffer(GraphicsBuffer.Target.Structured, checked((int)(pointCapacity * registerCount)), 16);
+                registers = new GraphicsBuffer(GraphicsBuffer.Target.Structured, checked((int)(pointCapacity * registerCount)), 4); // #225: register words
                 outputs = new GraphicsBuffer(GraphicsBuffer.Target.Structured, checked((int)pointCapacity * Stride), 4);
             }
             var view = LiberaGpuParticleRuntime.RenderView(camera, effectToWorld);

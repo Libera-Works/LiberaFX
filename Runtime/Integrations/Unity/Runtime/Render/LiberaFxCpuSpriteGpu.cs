@@ -142,14 +142,14 @@ namespace LiberaFx.Unity
         {
             if (count <= capacity) return;
             var next = Mathf.NextPowerOfTwo(Math.Max(64, count));
-            if ((ulong)next * (ulong)Math.Max(1, program.registers) * 16 > 512UL * 1024 * 1024)
+            if ((ulong)next * (ulong)Math.Max(1, program.registers) * 4 > 512UL * 1024 * 1024)
                 throw new NotSupportedException("GPU Render Graph register budget exceeded.");
             ReleaseFrameBuffers();
             ++generation;
             capacity = next;
             particles = new ComputeBuffer(capacity, 80);
             custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
-            registers = new ComputeBuffer(Math.Max(1, capacity * program.registers), 16);
+            registers = new ComputeBuffer(Math.Max(1, capacity * program.registers), 4); // #225: register words
             outputs = new ComputeBuffer(capacity * Math.Max(1, program.stride), 4);
             Instances = new ComputeBuffer(capacity * parts * 4, 16);
             Channels = new ComputeBuffer(capacity * parts * 4, 16);

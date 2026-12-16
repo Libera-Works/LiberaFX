@@ -24,96 +24,74 @@ void TestWord(TArray<uint8>& bytes, int32 offset, uint32 value)
     for (auto i = 0; i < 4; ++i) bytes[offset + i] = uint8(value >> (i * 8));
 }
 
+// #225 LGPK: a 64-byte header, 32-byte instructions (op | type << 16, destination word, a, b, c, d, aux, integer),
+// then the constant pool. An operand is a word offset with its type in bits 24-27 and bit 31 for a pool constant.
+constexpr uint32 TestFloat3 = 5u << 24;
+constexpr uint32 TestConstant = 0x80000000u;
+
+void TestInstruction(TArray<uint8>& bytes, int32 index, uint32 op, uint32 type, uint32 destination, uint32 a, uint32 d,
+    uint32 aux, uint32 integer)
+{
+    const auto base = 64 + index * 32;
+    TestWord(bytes, base, op | type << 16);
+    TestWord(bytes, base + 4, destination);
+    TestWord(bytes, base + 8, a);
+    TestWord(bytes, base + 12, MAX_uint32);
+    TestWord(bytes, base + 16, MAX_uint32);
+    TestWord(bytes, base + 20, d);
+    TestWord(bytes, base + 24, aux);
+    TestWord(bytes, base + 28, integer);
+}
+
+void TestHeader(TArray<uint8>& bytes, uint32 count, uint32 registerWords, uint32 stage, uint32 constants)
+{
+    FMemory::Memcpy(bytes.GetData(), "LGPK", 4);
+    TestWord(bytes, 4, 1);
+    TestWord(bytes, 8, 32);
+    TestWord(bytes, 12, count);
+    TestWord(bytes, 16, registerWords);
+    TestWord(bytes, 20, stage);
+    TestWord(bytes, 24, 80);
+    TestWord(bytes, 28, constants);
+    TestWord(bytes, 48, stage);
+}
+
+// Update: Position += (movement, 0, 0) (read, add a pool constant, store); Spawn: no instructions.
 FLiberaGpuKernelPacket TestPacket(bool update, float movement)
 {
     FLiberaGpuKernelPacket packet;
     packet.bUpdate = update;
-    packet.Bytes.SetNumZeroed(update ? 320 : 64);
-    FMemory::Memcpy(packet.Bytes.GetData(), "LGPK", 4);
-    TestWord(packet.Bytes, 4, 1);
-    TestWord(packet.Bytes, 8, 64);
-    TestWord(packet.Bytes, 12, update ? 4 : 0);
-    TestWord(packet.Bytes, 16, update ? 3 : 0);
-    TestWord(packet.Bytes, 20, update ? 1 : 0);
-    TestWord(packet.Bytes, 24, 80);
-    TestWord(packet.Bytes, 28, 48);
-    TestWord(packet.Bytes, 48, update ? 1 : 0);
+    packet.Bytes.SetNumZeroed(update ? 64 + 3 * 32 + 16 : 64);
+    TestHeader(packet.Bytes, update ? 3 : 0, update ? 8 : 1, update ? 1 : 0, update ? 3 : 0);
     if (!update) return packet;
-    for (auto n = 0; n < 4; ++n)
-    {
-        auto base = 64 + n * 64;
-        TestWord(packet.Bytes, base + 8, MAX_uint32);
-        TestWord(packet.Bytes, base + 12, MAX_uint32);
-        TestWord(packet.Bytes, base + 16, MAX_uint32);
-        TestWord(packet.Bytes, base + 28, MAX_uint32);
-        TestWord(packet.Bytes, base + 20, 5);
-    }
-    TestWord(packet.Bytes, 64, 1);
-    TestWord(packet.Bytes, 128, 0);
-    TestWord(packet.Bytes, 132, 1);
+    TestInstruction(packet.Bytes, 0, 1, 5, 0, MAX_uint32, MAX_uint32, 0, 0);
+    TestInstruction(packet.Bytes, 1, 3, 5, 4, 0u | TestFloat3, MAX_uint32, 0, 0);
+    TestWord(packet.Bytes, 64 + 32 + 12, TestConstant | TestFloat3); // b = the pool constant
+    TestInstruction(packet.Bytes, 2, 18, 5, MAX_uint32, 4u | TestFloat3, MAX_uint32, 0, 0);
     uint32 bits;
     FMemory::Memcpy(&bits, &movement, sizeof(bits));
-    TestWord(packet.Bytes, 160, bits);
-    TestWord(packet.Bytes, 192, 3);
-    TestWord(packet.Bytes, 196, 2);
-    TestWord(packet.Bytes, 200, 0);
-    TestWord(packet.Bytes, 204, 1);
-    TestWord(packet.Bytes, 256, 18);
-    TestWord(packet.Bytes, 260, MAX_uint32);
-    TestWord(packet.Bytes, 264, 2);
+    TestWord(packet.Bytes, 64 + 3 * 32, bits);
     return packet;
 }
 
+// Velocity = Flow Map (slot 0) at the Position projected on axes y (u) and x (v), bounds (-1, -1, 2, 2).
 FLiberaGpuKernelPacket FlowMapTestPacket()
 {
     FLiberaGpuKernelPacket packet;
     packet.Id = TEXT("wind");
     packet.bUpdate = true;
-    packet.Bytes.SetNumZeroed(256);
-    FMemory::Memcpy(packet.Bytes.GetData(), "LGPK", 4);
-    TestWord(packet.Bytes, 4, 1);
-    TestWord(packet.Bytes, 8, 64);
-    TestWord(packet.Bytes, 12, 3);
-    TestWord(packet.Bytes, 16, 2);
-    TestWord(packet.Bytes, 20, 1);
-    TestWord(packet.Bytes, 24, 80);
-    TestWord(packet.Bytes, 28, 48);
-    TestWord(packet.Bytes, 48, 1);
-
-    auto missing = MAX_uint32;
-    TestWord(packet.Bytes, 64, 1);
-    TestWord(packet.Bytes, 68, 0);
-    TestWord(packet.Bytes, 72, missing);
-    TestWord(packet.Bytes, 76, missing);
-    TestWord(packet.Bytes, 80, missing);
-    TestWord(packet.Bytes, 84, 5);
-    TestWord(packet.Bytes, 88, 0);
-    TestWord(packet.Bytes, 92, missing);
-
-    TestWord(packet.Bytes, 128, 41);
-    TestWord(packet.Bytes, 132, 1);
-    TestWord(packet.Bytes, 136, 0);
-    TestWord(packet.Bytes, 140, missing);
-    TestWord(packet.Bytes, 144, missing);
-    TestWord(packet.Bytes, 148, 5);
-    TestWord(packet.Bytes, 152, 0);
-    TestWord(packet.Bytes, 156, 1);
+    packet.Bytes.SetNumZeroed(64 + 3 * 32 + 16);
+    TestHeader(packet.Bytes, 3, 8, 1, 4);
+    TestInstruction(packet.Bytes, 0, 1, 5, 0, MAX_uint32, MAX_uint32, 0, 0);
+    TestInstruction(packet.Bytes, 1, 41, 5, 4, 0u | TestFloat3, TestConstant | 6u << 24, 0, 1u << 16);
+    TestInstruction(packet.Bytes, 2, 18, 5, MAX_uint32, 4u | TestFloat3, MAX_uint32, 1, 0);
     for (auto index = 0; index < 4; ++index)
     {
         float value = index < 2 ? -1.0f : 2.0f;
         uint32 bits = 0;
         FMemory::Memcpy(&bits, &value, sizeof(bits));
-        TestWord(packet.Bytes, 160 + index * 4, bits);
+        TestWord(packet.Bytes, 64 + 3 * 32 + index * 4, bits);
     }
-
-    TestWord(packet.Bytes, 192, 18);
-    TestWord(packet.Bytes, 196, missing);
-    TestWord(packet.Bytes, 200, 1);
-    TestWord(packet.Bytes, 204, missing);
-    TestWord(packet.Bytes, 208, missing);
-    TestWord(packet.Bytes, 212, 5);
-    TestWord(packet.Bytes, 216, 1);
-    TestWord(packet.Bytes, 220, missing);
     return packet;
 }
 
@@ -131,7 +109,7 @@ TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> TestState(float movement)
 {
     auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
     state->Capacity = 1;
-    state->MaximumRegisters = 3;
+    state->MaximumRegisters = 8;
     state->Kernels.Add(TestPacket(false, 0));
     state->Kernels.Add(TestPacket(true, movement));
     FLiberaGpuFlowStep spawn;
@@ -437,7 +415,7 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         auto custom = TArray<uint8>{};
         auto registers = TArray<uint8>{};
         if (!read(source->Particles, 3 * 80, before) || !read(source->CustomData, 4, custom) ||
-            !read(source->Registers, 3 * 3 * 16, registers))
+            !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, registers))
         {
             return;
         }
@@ -460,9 +438,9 @@ bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
         auto afterCustom = TArray<uint8>{};
         auto afterRegisters = TArray<uint8>{};
         if (!read(source->Particles, 3 * 80, after) ||
-            !read(source->CustomData, 4, afterCustom) || !read(source->Registers, 3 * 3 * 16, afterRegisters) ||
+            !read(source->CustomData, 4, afterCustom) || !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, afterRegisters) ||
             !read(pending->Particles, 3 * 80, pendingParticles) || !read(pending->CustomData, 4, pendingCustom) ||
-            !read(pending->Registers, 3 * 3 * 16, pendingRegisters))
+            !read(pending->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, pendingRegisters))
         {
             return;
         }

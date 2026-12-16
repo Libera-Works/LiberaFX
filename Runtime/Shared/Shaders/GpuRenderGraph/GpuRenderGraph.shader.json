@@ -4,7 +4,7 @@
   // simulation interpreter) for every live particle and writes its output row. It never writes particles.
   "schemaVersion": 1,
   "id": "gpu-render-graph",
-  "version": 3,
+  "version": 4,
   "prefix": "LiberaGpuRender",
   "source": "GpuRenderGraph.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],

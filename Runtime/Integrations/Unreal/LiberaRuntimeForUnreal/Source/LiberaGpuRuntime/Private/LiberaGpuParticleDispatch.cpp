@@ -82,8 +82,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             TEXT("LiberaGpu.InactiveParticles"), uint64(Capacity) * 80);
         customData = copy(copySource->CustomData, FRDGBufferDesc::CreateStructuredDesc(4, customCount),
             TEXT("LiberaGpu.InactiveCustom"), uint64(customCount) * 4);
-        registers = copy(copySource->Registers, FRDGBufferDesc::CreateStructuredDesc(16, registerCount),
-            TEXT("LiberaGpu.InactiveRegisters"), uint64(registerCount) * 16);
+        registers = copy(copySource->Registers, FRDGBufferDesc::CreateStructuredDesc(4, registerCount),
+            TEXT("LiberaGpu.InactiveRegisters"), uint64(registerCount) * 4);
         resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
         resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
         resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
@@ -137,7 +137,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, Capacity), TEXT("LiberaGpu.Particles"));
                 AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
             }
-            registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
+            // #225: register words (MaximumRegisters is the largest kernel's word count), word-major.
+            registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
             resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
             resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
         }

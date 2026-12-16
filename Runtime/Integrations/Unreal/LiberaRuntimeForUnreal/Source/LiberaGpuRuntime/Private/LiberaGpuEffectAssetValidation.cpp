@@ -96,7 +96,7 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         registers = FMath::Max(registers, PacketWord(kernel.Bytes, 16));
         programBytes += uint64(kernel.Bytes.Num());
     }
-    if (liberafx::gpu::gpuParticleStorageBytes(Capacity, customStride) + uint64(Capacity) * registers * 16 + programBytes > MaximumGpuBytes)
+    if (liberafx::gpu::gpuParticleStorageBytes(Capacity, customStride) + uint64(Capacity) * registers * 4 + programBytes > MaximumGpuBytes)
     {
         error = TEXT("Combined GPU particle, register, and instruction buffer budget exceeded.");
         return false;

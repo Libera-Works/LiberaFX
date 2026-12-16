@@ -274,7 +274,7 @@ auto imageUniform(std::int32_t binding, const RID& texture) -> Ref<RDUniform>
 
 auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
 {
-    return packet.size() >= kLbBlockBytes ? word(packet.ptr() + 16) : 0u;
+    return packet.size() >= kLbPacketHeaderBytes ? word(packet.ptr() + 16) : 0u;
 }
 
 auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
@@ -392,7 +392,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
             resourceOwner.registerCount = std::max(resourceOwner.registerCount, packetRegisters(kernel.packet));
         }
     }
-    const auto registerBytes = std::uint64_t{emitter.capacity} * resourceOwner.registerCount * 16;
+    const auto registerBytes = std::uint64_t{emitter.capacity} * resourceOwner.registerCount * 4; // #225: register words
     if (registerBytes > 512ull * 1024 * 1024)
     {
         return fail(error, "GPU particle register budget exceeded", Result::InsufficientWork);
@@ -471,7 +471,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     const auto renderBytes = std::uint64_t{emitter.capacity} * std::max(1u, emitter.renderStride) * 4;
     if (renderRegisterCount != 0)
     {
-        const auto renderRegisterBytes = std::uint64_t{emitter.capacity} * renderRegisterCount * 16;
+        const auto renderRegisterBytes = std::uint64_t{emitter.capacity} * renderRegisterCount * 4;
         if (renderRegisterBytes > 512ull * 1024 * 1024)
         {
             return fail(error, "GPU Render Graph register budget exceeded", Result::InsufficientWork);
@@ -494,7 +494,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (renderRegisterCount != 0)
     {
         auto bindings = TypedArray<RDUniform>{};
-        // gpu-render-graph@3: 0 Particles, 1 CustomData (#127, Render Particle Orientation), 2 Instructions,
+        // gpu-render-graph@4: 0 Particles, 1 CustomData (#127, Render Particle Orientation), 2 Instructions,
         // 3 Registers, 4 Outputs, 5 Parameters.
         bindings.append(storageUniform(0, resourceOwner.particles));
         bindings.append(storageUniform(1, resourceOwner.customStorage));

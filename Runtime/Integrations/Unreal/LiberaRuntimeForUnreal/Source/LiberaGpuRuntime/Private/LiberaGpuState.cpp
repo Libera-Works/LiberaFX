@@ -408,8 +408,8 @@ auto FLiberaGpuState::RecordInactiveFrame(FRHICommandListImmediate& commandList,
     const auto registerCount = FMath::Max(uint64(1), uint64(Capacity) * MaximumRegisters);
     constexpr auto maxBytes = 128ull * 1024 * 1024;
     // This is a per-pair buffer bound, not an engine-wide memory budget.
-    if (customCount > maxBytes / 4 || registerCount > maxBytes / 16 ||
-        uint64(Capacity) * 80 + customCount * 4 + registerCount * 16 +
+    if (customCount > maxBytes / 4 || registerCount > maxBytes / 4 ||
+        uint64(Capacity) * 80 + customCount * 4 + registerCount * 4 +
             (uint64(Capacity) + 1) * 8 + uint64(Capacity) * 12 + 84 > maxBytes)
     {
         error = TEXT("Active and inactive particle buffers exceed the 256 MiB per-pair bound.");

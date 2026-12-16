@@ -269,7 +269,7 @@ struct CpuSpriteGpu::State final {
             return fail(error, "CPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
         particles = storage(*device, std::uint64_t{size} * kLbParticleBytes);
         custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
-        registers = storage(*device, std::uint64_t{size} * std::max(1u, program.registers) * 16);
+        registers = storage(*device, std::uint64_t{size} * std::max(1u, program.registers) * 4); // #225: register words
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
         spriteCustom = storage(*device, std::uint64_t{instances} * kLbInstanceBytes);
         channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * 4u, rows);
@@ -283,7 +283,7 @@ struct CpuSpriteGpu::State final {
             !spriteCustom.is_valid() || !channels.is_valid() || !sort.order.is_valid() || !sort.drawnSlots.is_valid() ||
             !sort.slotImage.is_valid() || !createMethodBuffers(*device, sort, size))
             return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
-        // gpu-render-graph@3: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Parameters.
+        // gpu-render-graph@4: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Parameters.
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, particles));
         bindings.append(storageUniform(1, custom));

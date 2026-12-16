@@ -149,7 +149,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
             uint32(step->RenderPacket[offset + 2]) << 16 | uint32(step->RenderPacket[offset + 3]) << 24;
     };
     const auto registerCount = word(16);
-    if (registerCount == 0 || uint64(count) * registerCount * 16ull > 1024ull * 1024 * 1024)
+    if (registerCount == 0 || uint64(count) * registerCount * 4ull > 1024ull * 1024 * 1024)
     {
         return nullptr;
     }
@@ -157,7 +157,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraph");
     auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
         step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
-    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * registerCount),
+    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * registerCount), // #225: words
         TEXT("LiberaGpu.RenderGraphRegisters"));
     auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(count) * uint32(step->RenderStride)),
         TEXT("LiberaGpu.RenderGraphOutputs"));

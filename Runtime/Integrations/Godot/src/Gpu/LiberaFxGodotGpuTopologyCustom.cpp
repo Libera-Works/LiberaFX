@@ -53,7 +53,7 @@ auto createCustomPipelines(RenderingDevice& device, GpuTopologyPipelines& pipeli
 auto setupCustom(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles, std::uint32_t capacity,
     const GpuTopologyDraw& draw, GpuTopologyResources& topology, String& error) -> Result
 {
-    const auto registerBytes = std::uint64_t{capacity} * draw.customRegisters * 16u;
+    const auto registerBytes = std::uint64_t{capacity} * draw.customRegisters * 4u; // #225: register words
     if (draw.customRegisters == 0 || registerBytes > 512ull * 1024 * 1024)
         return fail(error, "GPU Custom Topology register budget exceeded", Result::InsufficientWork);
     topology.customProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.customPacket.size()), draw.customPacket);
