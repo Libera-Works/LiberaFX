@@ -12,9 +12,8 @@
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
-#include <godot_cpp/classes/time.hpp>
-
 #include <array>
+#include <chrono>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
@@ -160,7 +159,8 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     const auto metres = unitsPerMetre > 0 ? unitsPerMetre : 1.0;
     const auto frame = godot::Engine::get_singleton()->get_process_frames();
     // #249: the window runs on the real clock; only a draw whose Render Graph reads LOD Fade keeps drawing through it.
-    const auto seconds = static_cast<double>(godot::Time::get_singleton()->get_ticks_usec()) / 1e6;
+    const auto seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     const auto window = fading.count(instanceKey) != 0 ? levels.table->transition : 0.0;
     auto& fade = fades[instanceKey];
     if (fade.frame != frame) fade = FadeValue{frame};
