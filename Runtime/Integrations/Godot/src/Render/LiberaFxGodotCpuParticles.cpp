@@ -679,8 +679,8 @@ void PackageRenderRenderer::uploadCpuSpriteMaterialValues(const CpuParticleDraw&
 auto PackageRenderRenderer::cpuDrawOff(const SpawnableHost& host, const CpuParticleDraw& draw,
     const CpuParticleRenderInstance& renderable) const -> bool
 {
-    // Slot draws follow LOD in the slot (submitCpuRenderTarget); a draw not placed yet builds.
-    if (renderable.renderTarget || !renderable.hasPlaced || !renderable.instance.isValid() || !draw.sort.levels.table ||
+    // Slot draws (submitted or layered) follow LOD in the slot themselves; a draw not placed yet builds.
+    if (renderable.renderTarget || renderable.layer || !renderable.hasPlaced || !renderable.instance.isValid() || !draw.sort.levels.table ||
         draw.sort.levels.entry < 0)
         return false;
     const auto quality = host.hostQuality();
