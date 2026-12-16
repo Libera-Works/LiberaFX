@@ -4140,6 +4140,7 @@
         "Runtime/Core/CpuParticles/LbCpuParticleStatistics.cpp",
         "Runtime/tests/StatisticsTests.cpp",
         "Models/Graph/LimitRegistry.cs",
+        "Services/Preview/CpuBatchFallback.cs",
         "Services/Preview/EffectStatisticsMeasurement.cs",
         "Services/Preview/EditorNativeHostSession.Statistics.cs",
         "ViewModels/Main/MainViewModel.Statistics.cs",
