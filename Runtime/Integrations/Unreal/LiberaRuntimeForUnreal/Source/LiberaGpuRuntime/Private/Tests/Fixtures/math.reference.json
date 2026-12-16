@@ -3,6 +3,162 @@
   "relativeTolerance": 0.0001,
   "cases": [
     {
+      "kernelId": "sin",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.5984722,
+        -0.997495,
+        0.24740396,
+        -0.7568025
+      ]
+    },
+    {
+      "kernelId": "sin",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0.841471,
+        0.9092974,
+        0.47942555
+      ]
+    },
+    {
+      "kernelId": "sin",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.50636566,
+        -0.6005253,
+        0.6005253,
+        -0
+      ]
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.80114365,
+        0.0707372,
+        0.9689124,
+        -0.6536436
+      ]
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        1,
+        0.5403023,
+        -0.4161468,
+        0.87758255
+      ]
+    },
+    {
+      "kernelId": "cos",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.8623189,
+        -0.7996057,
+        -0.7996057,
+        1
+      ]
+    },
+    {
       "kernelId": "abs",
       "inputPosition": [
         1,
@@ -1383,6 +1539,552 @@
         1,
         0,
         -0
+      ]
+    },
+    {
+      "kernelId": "fsin",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.5984731,
+        -0.99749583,
+        0.2474041,
+        -0.75680286
+      ]
+    },
+    {
+      "kernelId": "fsin",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0.84147066,
+        0.9092965,
+        0.4794262
+      ]
+    },
+    {
+      "kernelId": "fsin",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.5063664,
+        -0.6005262,
+        0.6005262,
+        -0
+      ]
+    },
+    {
+      "kernelId": "fcos",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.8011435,
+        0.07073709,
+        0.9689124,
+        -0.65364355
+      ]
+    },
+    {
+      "kernelId": "fcos",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        1,
+        0.5403023,
+        -0.41614693,
+        0.8775825
+      ]
+    },
+    {
+      "kernelId": "fcos",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.8623188,
+        -0.79960567,
+        -0.79960567,
+        1
+      ]
+    },
+    {
+      "kernelId": "ftan",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.7470235,
+        -14.101454,
+        0.25534207,
+        1.157822
+      ]
+    },
+    {
+      "kernelId": "ftan",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        1.5574073,
+        -2.1850371,
+        0.5463033
+      ]
+    },
+    {
+      "kernelId": "ftan",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -0.5872148,
+        0.75102794,
+        -0.75102794,
+        -0
+      ]
+    },
+    {
+      "kernelId": "fexp",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0.082085006,
+        0.22313014,
+        1.2840255,
+        54.598145
+      ]
+    },
+    {
+      "kernelId": "fexp",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        1,
+        2.718282,
+        7.3890557,
+        1.6487211
+      ]
+    },
+    {
+      "kernelId": "fexp",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "kernelId": "flog",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        -1.3862944,
+        1.3862944
+      ]
+    },
+    {
+      "kernelId": "flog",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0,
+        0.6931472,
+        -0.6931472
+      ]
+    },
+    {
+      "kernelId": "flog",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        4.6051702,
+        69.07755,
+        0,
+        0
+      ]
+    },
+    {
+      "kernelId": "fatan2",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        -1.3734009,
+        -0.64350134,
+        3.0172374,
+        1.5707964
+      ]
+    },
+    {
+      "kernelId": "fatan2",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        0.46364757,
+        2.3561943,
+        1.5707964
+      ]
+    },
+    {
+      "kernelId": "fatan2",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        1.5657964,
+        1.5707964,
+        -1.5707964,
+        -0
+      ]
+    },
+    {
+      "kernelId": "fpow",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        -2.5,
+        -1.5,
+        0.25,
+        4
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        2.25,
+        16,
+        1
+      ]
+    },
+    {
+      "kernelId": "fpow",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        0,
+        1,
+        2,
+        0.5
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        0,
+        1,
+        0.25,
+        1
+      ]
+    },
+    {
+      "kernelId": "fpow",
+      "inputPosition": [
+        1,
+        2,
+        3
+      ],
+      "inputVelocity": [
+        4,
+        5,
+        6
+      ],
+      "inputColor": [
+        100,
+        1E+30,
+        -1E+30,
+        -0
+      ],
+      "outputAttribute": "Color",
+      "expected": [
+        10.000001,
+        0,
+        0,
+        1
       ]
     },
     {

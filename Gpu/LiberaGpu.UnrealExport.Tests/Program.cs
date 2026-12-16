@@ -54,16 +54,27 @@ Reject(() => UnrealGpuExporter.Compile(program, whitePaths, [new(renderId, SizeS
 Reject(() => UnrealGpuExporter.Compile(program, whitePaths, [new(renderId, SizeScale: 10001)]));
 var edited = program with { Capacity = program.Capacity / 2 };
 Check(UnrealGpuExporter.Compile(edited, paths).Metadata.ContentHash != bundle.Metadata.ContentHash, "edited IR hash");
+// #225: 200 Float4 values live at once (each Color + its own constant, summed only afterwards) need 800 register
+// words, past the 512-word limit. Ids order the kernel: constants (c), then the reads (r), the values (a), the sums (s).
+const int liveValues = 200;
+var registerNodes = new List<GpuNode> { new() { Id = "r", Op = GpuOp.ReadAttribute, Type = GpuType.Float4, Attribute = "Color" } };
+for (var i = 0; i < liveValues; i++)
+{
+    registerNodes.Add(new() { Id = $"c{i:000}", Op = GpuOp.Constant, Type = GpuType.Float4, Value = [i, i, i, i] });
+    registerNodes.Add(new() { Id = $"a{i:000}", Op = GpuOp.Add, Type = GpuType.Float4, Inputs = ["r", $"c{i:000}"] });
+}
+registerNodes.Add(new() { Id = "s000", Op = GpuOp.Add, Type = GpuType.Float4, Inputs = ["a000", "a001"] });
+for (var i = 2; i < liveValues; i++)
+    registerNodes.Add(new() { Id = $"s{i - 1:000}", Op = GpuOp.Add, Type = GpuType.Float4, Inputs = [$"s{i - 2:000}", $"a{i:000}"] });
 var tooManyRegisters = new GpuProgram
 {
     Id = "registerLimit",
     Capacity = 1,
     Kernels = [new() {
-        Id = "spawn", Stage = KernelStage.Spawn,
-        Nodes = Enumerable.Range(0, 257).Select(i => new GpuNode
-        { Id = $"n{i}", Op = GpuOp.Constant, Type = GpuType.Float, Value = [i] }).ToList() // distinct, or they share one register
+        Id = "update", Stage = KernelStage.Update, Nodes = registerNodes,
+        Writes = [new("w", "Color", $"s{liveValues - 2:000}")]
     }],
-    Flow = [new() { Id = "spawnStep", Kind = FlowKind.Spawn, Kernel = "spawn" }]
+    Flow = [new() { Id = "updateStep", Kind = FlowKind.Update, Kernel = "update" }]
 };
 try
 {

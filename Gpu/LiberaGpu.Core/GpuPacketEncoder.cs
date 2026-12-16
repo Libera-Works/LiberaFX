@@ -62,8 +62,8 @@ public sealed class GpuEncodedKernel
                 lastUse[register] = Math.Max(lastUse[register], i);
 
         var operand = new uint[ssa.Count];
-        var free = new bool[MaxRegisterWords];
-        Array.Fill(free, true);
+        // Grows past MaxRegisterWords on purpose: the backends report the excess (BackendRegisters) with the kernel id.
+        var free = new List<bool>();
         var words = 0u;
         var encoded = new List<uint[]>(ssa.Count);
         var sources = new List<int>(ssa.Count);
@@ -126,24 +126,24 @@ public sealed class GpuEncodedKernel
     }
 
     // Float2 starts on an even word, Float3 and Float4 on a multiple of 4 (a value never straddles a 16-byte row).
-    private static uint Allocate(bool[] free, uint lanes)
+    private static uint Allocate(List<bool> free, uint lanes)
     {
         var align = lanes == 1 ? 1u : lanes == 2 ? 2u : 4u;
-        for (var at = 0u; at + lanes <= free.Length; at += align)
+        for (var at = 0u; ; at += align)
         {
+            while (free.Count < at + lanes) free.Add(true);
             var fits = true;
-            for (var k = 0u; k < lanes && fits; k++) fits = free[at + k];
+            for (var k = 0u; k < lanes && fits; k++) fits = free[(int)(at + k)];
             if (!fits) continue;
-            for (var k = 0u; k < lanes; k++) free[at + k] = false;
+            for (var k = 0u; k < lanes; k++) free[(int)(at + k)] = false;
             return at;
         }
-        throw new InvalidOperationException($"A GPU kernel needs more than {MaxRegisterWords} register words (limit gpu-registers).");
     }
 
-    private static void Release(bool[] free, uint operand)
+    private static void Release(List<bool> free, uint operand)
     {
         var offset = operand & 0xff_ffffu;
         var lanes = Lanes((GpuType)((operand >> 24) & 15u));
-        for (var k = 0u; k < lanes; k++) free[offset + k] = true;
+        for (var k = 0u; k < lanes; k++) free[(int)(offset + k)] = true;
     }
 }

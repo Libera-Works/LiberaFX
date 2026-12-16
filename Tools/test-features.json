@@ -1228,6 +1228,7 @@
         "Gpu/LiberaGpu.Core/GpuSamples.cs",
         "Gpu/LiberaGpu.Core/Model.cs",
         "Gpu/LiberaGpu.Core/RegisterBytecode.cs",
+        "Gpu/LiberaGpu.Core/GpuPacketEncoder.cs",
         "Gpu/LiberaGpu.Core/Resources/**",
         "Gpu/LiberaGpu.Core/LiberaGpu.Core.csproj",
         "Gpu/LiberaGpu.Core.Tests/**",

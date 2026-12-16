@@ -159,7 +159,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 	for row in 4:
 		mappings.encode_float((18 + row) * 16 + row * 4, 1.0)
 		mappings.encode_float((22 + row) * 16 + row * 4, 1.0)
-	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 16
+	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 4  # #225: register words
 	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields,
 	# 5 WorldFieldData, 6 Events (#175), 7 Trace, 8 FieldMappings, 9..12 FlowMap0..3 (sampler + texture),
 	# 13 SpawnState (#212).
