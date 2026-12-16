@@ -102,16 +102,16 @@ float4 LiberaGpuSampleVolumeField(float4 mapping, float3 uvw, uint channel, bool
     return lerp(lerp(x00, x10, f.y), lerp(x01, x11, f.y), f.z);
 }
 
-// Field2D (#82): integer.x = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
-uint4 LiberaGpuField(uint op, uint type, uint aux, uint4 immediate, uint4 integer, float3 effectPosition)
+// Field2D (#82): integer = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
+uint4 LiberaGpuField(uint op, uint type, uint aux, uint4 immediate, uint integer, float3 effectPosition)
 {
     float4 position = float4(effectPosition, 1.0);
     uint row = aux * 4u;
     float2 raw = float2(dot(LIBERA_LOAD(FieldMappings, row), position), dot(LIBERA_LOAD(FieldMappings, row + 1u), position));
-    uint channel = integer.x & 15u;
-    uint policy = (integer.x >> 4u) & 15u;
-    bool nearest = (integer.x & 0x100u) != 0u;
-    bool volume = (integer.x & 0x200u) != 0u;
+    uint channel = integer & 15u;
+    uint policy = (integer >> 4u) & 15u;
+    bool nearest = (integer & 0x100u) != 0u;
+    bool volume = (integer & 0x200u) != 0u;
     // A Fluid 3D volume: rows 0-2 map effect space to the normalized domain, row 3 = (W, H, D, cells).
     float3 rawVolume = float3(raw, dot(LIBERA_LOAD(FieldMappings, row + 2u), position));
     bool inside = raw.x >= 0.0 && raw.y >= 0.0 && raw.x <= 1.0 && raw.y <= 1.0 &&
@@ -347,23 +347,21 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         if (LIBERA_LOAD(Instructions, 3u).x != 0u)
             p.positionAge.w += LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0;
     }
-    uint registerBase = i * LiberaGpuRegisterCount();
     LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uint4 first = LIBERA_LOAD(Instructions, 4u + n * 4u);
-        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 4u);
-        uint4 immediate = LIBERA_LOAD(Instructions, 6u + n * 4u);
-        uint4 integer = LIBERA_LOAD(Instructions, 7u + n * 4u);
-        uint op = first.x;
-        uint type = second.y;
+        uint4 first = LIBERA_LOAD(Instructions, 4u + n * 2u);
+        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 2u);
+        uint op = first.x & 0xffffu;
+        uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
-        uint dIndex = second.w;
-        uint4 a = LiberaGpuLoadRegister(i, first.z);
-        uint4 b = LiberaGpuLoadRegister(i, first.w);
-        uint4 c = LiberaGpuLoadRegister(i, second.x);
-        uint4 d = op == 41u || (op >= 52u && op <= 59u) ? uint4(0u, 0u, 0u, 0u) : LiberaGpuLoadRegister(i, dIndex);
+        uint integer = second.w;
+        uint4 a = LiberaGpuLoadOperand(first.z, capacity, i);
+        uint4 b = LiberaGpuLoadOperand(first.w, capacity, i);
+        uint4 c = LiberaGpuLoadOperand(second.x, capacity, i);
+        // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
+        uint4 d = LiberaGpuLoadOperand(second.y, capacity, i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
-        if (LiberaGpuPureOperation(op, first, second, immediate, integer, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, i, type);
         else if (op == 2u)
         {
@@ -392,30 +390,26 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, LiberaGpuDiscontinuityRow() + aux - 26u));
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, i, type);
-        else if (op == 41u) result = LiberaGpuFlowMap(type, aux, dIndex, immediate, asfloat(a));
-        else if (op == 52u || op == 53u) result = LiberaGpuField(op, type, aux, immediate, integer, asfloat(a).xyz);
+        else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
+        else if (op == 52u || op == 53u) result = LiberaGpuField(op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
-        else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer.x, asfloat(a).xyz));
-        else if (op == 55u) result = LiberaGpuSceneDepthRead(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz);
-        else if (op == 56u) result = LiberaGpuSceneCollide(aux, integer.x, asfloat(immediate).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
+        else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
+        else if (op == 55u) result = LiberaGpuSceneDepthRead(aux, integer, asfloat(d).x, asfloat(a).xyz);
+        else if (op == 56u) result = LiberaGpuSceneCollide(aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
-        else if (op == 57u && integer.x >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer.x, asfloat(a).x, asfloat(immediate).x, LIBERA_CONST(Time),
+        else if (op == 57u && integer >= 2u)
+            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(a).x, asfloat(d).x, LIBERA_CONST(Time),
                 (i + capacity - LiberaGpuRangeStart()) % capacity, LiberaGpuRangeCount()));
-        else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
-        else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
-        else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));
+        else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, p.seedAlive.x, asfloat(d).x));
+        else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
+        else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step).
         else if (op == 69u)
         {
             if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p);
         }
-        if (op != 18u)
-        {
-            LIBERA_STORE(Registers, registerBase + first.y, result);
-            DeviceMemoryBarrier();
-        }
+        if (op != 18u) LiberaGpuStoreResult(first.y, type, capacity, i, result);
     }
     p.positionAge.w = max(p.positionAge.w, 0.0);
     if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0) || p.positionAge.w >= p.velocityLifetime.w)

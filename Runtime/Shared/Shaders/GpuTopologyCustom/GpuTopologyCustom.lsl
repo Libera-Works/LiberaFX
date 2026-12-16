@@ -108,22 +108,19 @@ void EvaluateMain(uint3 id)
     uint i = id.x;
     if (i >= LIBERA_CONST(Capacity) || !LiberaCustomAlive(i)) return;
     LiberaParticle p = LiberaCustomLoad(i);
-    uint registerBase = i * LiberaGpuRegisterCount();
     LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uint4 first = LIBERA_LOAD(Instructions, 4u + n * 4u);
-        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 4u);
-        uint4 immediate = LIBERA_LOAD(Instructions, 6u + n * 4u);
-        uint4 integer = LIBERA_LOAD(Instructions, 7u + n * 4u);
-        uint op = first.x;
-        uint type = second.y;
+        uint4 first = LIBERA_LOAD(Instructions, 4u + n * 2u);
+        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 2u);
+        uint op = first.x & 0xffffu;
+        uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
-        uint4 a = LiberaGpuLoadRegister(i, first.z);
-        uint4 b = LiberaGpuLoadRegister(i, first.w);
-        uint4 c = LiberaGpuLoadRegister(i, second.x);
-        uint4 d = LiberaGpuLoadRegister(i, second.w);
+        uint4 a = LiberaGpuLoadOperand(first.z, LIBERA_CONST(Capacity), i);
+        uint4 b = LiberaGpuLoadOperand(first.w, LIBERA_CONST(Capacity), i);
+        uint4 c = LiberaGpuLoadOperand(second.x, LIBERA_CONST(Capacity), i);
+        uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(Capacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
-        if (LiberaGpuPureOperation(op, first, second, immediate, integer, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuParticleAttribute(p, aux);
         else if (op == 2u)
         {
@@ -140,7 +137,7 @@ void EvaluateMain(uint3 id)
             if (width > 2u) LIBERA_STORE(Outputs, base + 2u, v.z);
             if (width > 3u) LIBERA_STORE(Outputs, base + 3u, v.w);
         }
-        if (op != 18u) LIBERA_STORE(Registers, registerBase + first.y, result);
+        if (op != 18u) LiberaGpuStoreResult(first.y, type, LIBERA_CONST(Capacity), i, result);
     }
 }
 

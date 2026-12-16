@@ -91,7 +91,8 @@ public readonly struct GpuInstruction
 public sealed record InstructionMapping(int Instruction, string NodeId, string? PinId, TextSpan? Span);
 public sealed class CompiledRegisterKernel
 {
-    public const int InstructionStride = 64;
+    /// <summary>#225: the bytes of one encoded instruction in the packet (GpuEncodedKernel).</summary>
+    public const int InstructionStride = 32;
     public const int HeaderBytes = 64;
     public const uint MissingRegister = uint.MaxValue;
     public string KernelId { get; }
@@ -101,7 +102,13 @@ public sealed class CompiledRegisterKernel
     public uint CustomFloatStride { get; }
     /// <summary>#213: the program's system Seed, header word 15 (the Spawn kernel makes particle Seeds from it).</summary>
     public uint SystemSeed { get; }
+    /// <summary>SSA values of <see cref="Instructions"/> (the compiler's form; the packet stores words).</summary>
     public uint RegisterCount { get; }
+    /// <summary>#225: register words per particle in the packet (header word 4), at most GpuEncodedKernel.MaxRegisterWords.</summary>
+    public uint RegisterWords => Encoded.RegisterWords;
+    /// <summary>The packet form: constants in the pool, values in reused register words.</summary>
+    public GpuEncodedKernel Encoded { get; }
+    /// <summary>The compiler's SSA form: instruction i writes register i (constants included), then the stores.</summary>
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
@@ -257,6 +264,7 @@ public sealed class CompiledRegisterKernel
         var (compact, compactMappings, registerCount) = Compact(instructions, mappings);
         RegisterCount = registerCount;
         Instructions = Array.AsReadOnly(compact); Mappings = Array.AsReadOnly(compactMappings);
+        Encoded = new GpuEncodedKernel(Instructions);
     }
 
     /// <summary>
@@ -320,40 +328,35 @@ public sealed class CompiledRegisterKernel
     /// <summary>The one LGPK packet version (docs/design/format-versions.md).</summary>
     public const uint PacketVersion = 1;
     /// <summary>
-    /// LE packet header: magic 'LGPK'@0, version1@4, stride64@8, instruction count@12,
-    /// register count@16, stage@20, particle stride80@24, uniform bytes48@28,
+    /// LE packet header (#225, docs/design/vm-typed-values.md): magic 'LGPK'@0, version1@4, instruction bytes 32@8,
+    /// instruction count@12, register words@16, stage@20, particle stride80@24, constant words@28,
     /// canonical big-endian GUID@32, default-age flag@48, custom float stride@52, records-events flag@56 (#175: 1 when
-    /// an Event Points set reads the system), system Seed@60 (#213).
-    /// Instruction data starts at64; int/bool immediates never pass through float conversion.
-    /// This is a bounded evaluate-only packet, not a shipped interpreter or runtime-execution claim.
+    /// an Event Points set reads the system), system Seed@60 (#213). The encoded instructions follow at 64, then the
+    /// constant pool padded to 16 bytes; int/bool constants never pass through float conversion.
     /// Host lifecycle initialization/age/death rules must match the exported compute entry points.
     /// </summary>
     public byte[] SerializeLittleEndian(bool recordsEvents = false)
     {
-        if (Instructions.Count > 65536 + 1024 || RegisterCount > 65536)
+        var encoded = Encoded;
+        if (encoded.Instructions.Count > 65536 + 1024 || encoded.Constants.Count > 65536)
             throw new InvalidOperationException("Register packet limit exceeded.");
-        var bytes = new byte[checked(HeaderBytes + Instructions.Count * InstructionStride)];
+        var constantBytes = (encoded.Constants.Count + 3) / 4 * 16;
+        var bytes = new byte[checked(HeaderBytes + encoded.Instructions.Count * InstructionStride + constantBytes)];
         var s = bytes.AsSpan();
         s[0] = (byte)'L'; s[1] = (byte)'G'; s[2] = (byte)'P'; s[3] = (byte)'K';
         void UInt(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset, 4), value);
-        UInt(4, PacketVersion); UInt(8, 64); UInt(12, (uint)Instructions.Count); UInt(16, RegisterCount);
-        UInt(20, (uint)Stage); UInt(24, 80); UInt(28, 48);
+        UInt(4, PacketVersion); UInt(8, InstructionStride); UInt(12, (uint)encoded.Instructions.Count); UInt(16, encoded.RegisterWords);
+        UInt(20, (uint)Stage); UInt(24, 80); UInt(28, (uint)encoded.Constants.Count);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, AdvanceDefaultAge ? 1u : 0u);
         UInt(52, CustomFloatStride);
         UInt(56, recordsEvents ? 1u : 0u);
         UInt(60, SystemSeed);
-        for (int i = 0; i < Instructions.Count; i++)
-        {
-            var n = Instructions[i]; int o = HeaderBytes + i * InstructionStride;
-            UInt(o, (uint)n.Opcode); UInt(o + 4, n.Destination); UInt(o + 8, n.A); UInt(o + 12, n.B); UInt(o + 16, n.C);
-            UInt(o + 20, (uint)n.Type); UInt(o + 24, n.Aux); UInt(o + 28, n.D);
-            BinaryPrimitives.WriteSingleLittleEndian(s.Slice(o + 32, 4), n.FloatImmediate.X);
-            BinaryPrimitives.WriteSingleLittleEndian(s.Slice(o + 36, 4), n.FloatImmediate.Y);
-            BinaryPrimitives.WriteSingleLittleEndian(s.Slice(o + 40, 4), n.FloatImmediate.Z);
-            BinaryPrimitives.WriteSingleLittleEndian(s.Slice(o + 44, 4), n.FloatImmediate.W);
-            UInt(o + 48, n.Integer0); UInt(o + 52, n.Integer1); UInt(o + 56, n.Integer2); UInt(o + 60, n.Integer3);
-        }
+        for (int i = 0; i < encoded.Instructions.Count; i++)
+            for (int k = 0; k < GpuEncodedKernel.InstructionWords; k++)
+                UInt(HeaderBytes + i * InstructionStride + k * 4, encoded.Instructions[i][k]);
+        var pool = HeaderBytes + encoded.Instructions.Count * InstructionStride;
+        for (int k = 0; k < encoded.Constants.Count; k++) UInt(pool + k * 4, encoded.Constants[k]);
         return bytes;
     }
 }

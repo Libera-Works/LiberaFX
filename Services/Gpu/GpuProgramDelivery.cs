@@ -475,9 +475,9 @@ public static class GpuProgramDeliveryService
             else
             {
                 var compiled = GpuParticleEditorService.Compile(item.State);
-                var registers = compiled.RegisterKernels.Select(kernel => kernel.RegisterCount).DefaultIfEmpty().Max();
-                ownedBytes += compiled.ParticleBufferBytes + (ulong)compiled.Capacity * registers * 16 +
-                    (ulong)compiled.RegisterKernels.Sum(kernel => 64L * (1 + kernel.Instructions.Count));
+                var registerWords = compiled.RegisterKernels.Select(kernel => kernel.RegisterWords).DefaultIfEmpty().Max();
+                ownedBytes += compiled.ParticleBufferBytes + (ulong)compiled.Capacity * registerWords * 4 +
+                    (ulong)compiled.RegisterKernels.Sum(kernel => (long)kernel.SerializeLittleEndian().Length);
                 foreach (var draw in topologyDraws.GetValueOrDefault(item.Node.Id) ?? [])
                     ownedBytes += GpuTopologyBytes(TopologyLayer.ParticleRoute.Decode(draw)!, compiled.Capacity);
                 if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
@@ -630,9 +630,9 @@ public static class GpuProgramDeliveryService
     {
         if (route.GpuProgram is { } custom)
         {
-            // Registers (16 bytes each) and the output row per slot, the ranks (2 per slot + count), 2 points and 1 segment per slot.
-            var registers = custom.Packet.Length == 0 ? 0UL : (ulong)RegisterCount(custom.Packet);
-            return capacity * (registers * 16 + (ulong)custom.Stride * 4 + 8 + 2 * 48 + 4) + 4 + 32 + 16;
+            // Register words (#225, 4 bytes each) and the output row per slot, the ranks (2 per slot + count), 2 points and 1 segment per slot.
+            var registerWords = custom.Packet.Length == 0 ? 0UL : (ulong)RegisterWords(custom.Packet);
+            return capacity * (registerWords * 4 + (ulong)custom.Stride * 4 + 8 + 2 * 48 + 4) + 4 + 32 + 16;
         }
         var neighbours = route.Rule is "spatial" or "shortestPath" or "propagation";
         var points = route.Rule switch
@@ -647,7 +647,7 @@ public static class GpuProgramDeliveryService
     }
 
     // The register count of an LGPK packet (header word 4).
-    private static uint RegisterCount(string base64) => BitConverter.ToUInt32(Convert.FromBase64String(base64), 16);
+    private static uint RegisterWords(string base64) => BitConverter.ToUInt32(Convert.FromBase64String(base64), 16);
 
     private static void RequireBackendSupport(Guid nodeId, CompiledGpuProgram program,
         params GpuBackendCapabilities[] targets)

@@ -14,7 +14,7 @@
     // Engines bind the GPU Particle's buffer, or a one-word stand-in when the program declares none.
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
-    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     // OutputStride floats per particle; op 18 writes an output's components at its offset (aux).
     { "name": "Outputs", "kind": "rwBuffer", "type": "float" }
   ],

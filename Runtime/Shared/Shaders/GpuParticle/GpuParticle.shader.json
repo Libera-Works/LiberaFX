@@ -19,7 +19,7 @@
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Custom attributes: Instructions[3].y words per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
-    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     // Fluid 3D volume fields (docs/design/fluid-3d.md §6.1): the one Fluid3D producer's Published
     // buffer, two float4 per cell: [i] = effect-axis velocity xyz, density w; [cells + i] = temperature, smoke, water.

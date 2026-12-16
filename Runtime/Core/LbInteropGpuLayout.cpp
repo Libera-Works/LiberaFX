@@ -41,9 +41,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLay
     full.structSize = sizeof(full);
     full.particleStrideBytes = gpu::kLbGpuParticleStrideBytes;
     full.uniformBufferBytes = gpu::kLbGpuUniformBufferBytes;
-    full.instructionBlockBytes = gpu::kLbGpuInstructionBlockBytes;
+    full.instructionBytes = gpu::kLbGpuInstructionBytes;
     full.kernelThreadsX = gpu::kLbGpuKernelThreadsX;
-    full.maxRegisters = gpu::kLbGpuMaxRegisters;
+    full.maxRegisterWords = gpu::kLbGpuMaxRegisterWords;
     full.maxParticlesPerPlayer = gpu::kLbGpuMaxParticlesPerPlayer;
     full.maxFlowSteps = gpu::kLbGpuMaxFlowSteps;
     full.maxTextureSlots = gpu::kLbGpuMaxFlowResources;

@@ -18,17 +18,18 @@ public sealed class GpuBackendCapabilities
         [.. V1Operations, GpuInstructionOpcode.SampleField, GpuInstructionOpcode.FieldInside, GpuInstructionOpcode.WorldField,
             GpuInstructionOpcode.SceneDepth, GpuInstructionOpcode.SceneCollide,
             GpuInstructionOpcode.PointSetSample, GpuInstructionOpcode.PointSetRead, GpuInstructionOpcode.PointSetCount, GpuInstructionOpcode.EmitEvent],
-        [ResourceKind.Texture2D, ResourceKind.FlowMap2D, ResourceKind.Field2D, ResourceKind.SceneDepth], 256, Budget);
+        [ResourceKind.Texture2D, ResourceKind.FlowMap2D, ResourceKind.Field2D, ResourceKind.SceneDepth], GpuEncodedKernel.MaxRegisterWords, Budget);
     public static GpuBackendCapabilities Unity { get; } = new("unity-compute", GpuBackendInput.GeneratedShader, 1,
         [.. V1Operations, GpuInstructionOpcode.EmitEvent], [ResourceKind.Texture2D, ResourceKind.FlowMap2D], null, Budget);
     public static GpuBackendCapabilities Godot { get; } = new("godot-lgpk", GpuBackendInput.RegisterPackets, 1,
-        [.. V1Operations, GpuInstructionOpcode.EmitEvent], [ResourceKind.Texture2D, ResourceKind.FlowMap2D], 128, Budget);
+        [.. V1Operations, GpuInstructionOpcode.EmitEvent], [ResourceKind.Texture2D, ResourceKind.FlowMap2D], GpuEncodedKernel.MaxRegisterWords, Budget);
 
     public string Id { get; }
     public GpuBackendInput Input { get; }
     public int AbiVersion { get; }
     public IReadOnlySet<GpuInstructionOpcode> Opcodes { get; }
     public IReadOnlySet<ResourceKind> Resources { get; }
+    /// <summary>#225: register words per particle (packet header word 4) a register-packet backend accepts.</summary>
     public uint? MaxRegisters { get; }
     public ulong MaxWorkBytes { get; }
 
@@ -74,12 +75,13 @@ public sealed class GpuBackendCapabilities
         uint registerCount = 0;
         foreach (var kernel in program.RegisterKernels)
         {
-            registerCount = Math.Max(registerCount, kernel.RegisterCount);
+            registerCount = Math.Max(registerCount, kernel.RegisterWords);
             packetBytes += CompiledRegisterKernel.HeaderBytes +
-                (ulong)CompiledRegisterKernel.InstructionStride * (uint)kernel.Instructions.Count;
-            if (MaxRegisters is { } limit && kernel.RegisterCount > limit)
+                (ulong)CompiledRegisterKernel.InstructionStride * (uint)kernel.Encoded.Instructions.Count +
+                (ulong)(kernel.Encoded.Constants.Count + 3) / 4 * 16;
+            if (MaxRegisters is { } limit && kernel.RegisterWords > limit)
             {
-                diagnostics.Add(new("BackendRegisters", $"{Id} supports at most {limit} registers.", kernel.KernelId));
+                diagnostics.Add(new("BackendRegisters", $"{Id} supports at most {limit} register words.", kernel.KernelId));
             }
 
             var reported = new HashSet<GpuInstructionOpcode>();
@@ -96,7 +98,7 @@ public sealed class GpuBackendCapabilities
         }
 
         var bytes = program.ParticleBufferBytes + program.CustomBufferBytes + (Input == GpuBackendInput.RegisterPackets
-            ? packetBytes + (ulong)program.Capacity * registerCount * 16 : 0);
+            ? packetBytes + (ulong)program.Capacity * registerCount * 4 : 0);
         if (bytes > MaxWorkBytes)
         {
             diagnostics.Add(new("BackendBudget", $"{Id} needs {bytes} work bytes; limit is {MaxWorkBytes}."));

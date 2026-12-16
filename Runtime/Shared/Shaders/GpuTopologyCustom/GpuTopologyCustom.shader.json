@@ -12,7 +12,7 @@
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
-    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     // Per slot its birth rank (0xffffffff dead); then per rank its slot; then the live count.
     { "name": "Ranks", "kind": "rwBuffer", "type": "uint" },
     // OutputStride floats per slot: the rule graph's outputs (Link To, Width, Color).

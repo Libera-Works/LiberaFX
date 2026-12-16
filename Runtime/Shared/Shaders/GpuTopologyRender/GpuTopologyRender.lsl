@@ -124,22 +124,19 @@ void EvaluateMain(uint3 id)
     p.color = LIBERA_LOAD(Points, self * 3u + 1u);
     p.sizeRotation = float4(head.w, head.w, 0.0, 0.0);
     p.seedAlive = uint4(self, 1u, 0u, 0u);
-    uint registerBase = i * LiberaGpuRegisterCount();
     LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uint4 first4 = LIBERA_LOAD(Instructions, 4u + n * 4u);
-        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 4u);
-        uint4 immediate = LIBERA_LOAD(Instructions, 6u + n * 4u);
-        uint4 integer = LIBERA_LOAD(Instructions, 7u + n * 4u);
-        uint op = first4.x;
-        uint type = second.y;
+        uint4 first4 = LIBERA_LOAD(Instructions, 4u + n * 2u);
+        uint4 second = LIBERA_LOAD(Instructions, 5u + n * 2u);
+        uint op = first4.x & 0xffffu;
+        uint type = (first4.x >> 16u) & 0xffu;
         uint aux = second.z;
-        uint4 a = LiberaGpuLoadRegister(i, first4.z);
-        uint4 b = LiberaGpuLoadRegister(i, first4.w);
-        uint4 c = LiberaGpuLoadRegister(i, second.x);
-        uint4 d = LiberaGpuLoadRegister(i, second.w);
+        uint4 a = LiberaGpuLoadOperand(first4.z, LIBERA_CONST(PointCapacity), i);
+        uint4 b = LiberaGpuLoadOperand(first4.w, LIBERA_CONST(PointCapacity), i);
+        uint4 c = LiberaGpuLoadOperand(second.x, LIBERA_CONST(PointCapacity), i);
+        uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(PointCapacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
-        if (LiberaGpuPureOperation(op, first4, second, immediate, integer, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, type, first4, second, a, b, c, d, result)) { }
         else if (op == 1u) result = aux < 12u ? LiberaGpuParticleAttribute(p, aux) : uint4(0u, 0u, 0u, 0u);
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
@@ -152,7 +149,7 @@ void EvaluateMain(uint3 id)
             if (width > 2u) LIBERA_STORE(Outputs, base + 2u, v.z);
             if (width > 3u) LIBERA_STORE(Outputs, base + 3u, v.w);
         }
-        if (op != 18u) LIBERA_STORE(Registers, registerBase + first4.y, result);
+        if (op != 18u) LiberaGpuStoreResult(first4.y, type, LIBERA_CONST(PointCapacity), i, result);
     }
 }
 

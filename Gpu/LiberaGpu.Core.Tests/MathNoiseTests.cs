@@ -296,8 +296,20 @@ internal static partial class Program
                         if ((int)op >= 19) Check((int)instruction.Opcode == (int)op && (instruction.Aux == 0 || op == LiberaGpu.Core.GpuOp.DecomposeTransform), "New ops no aux or opcode drift");
                         types[instruction.Destination] = instruction.Type;
                     }
+                    // #225: every encoded operand carries the type of the SSA value it names.
                     var bytes = k.SerializeLittleEndian();
-                    Check(bytes.Length == 64 + 64 * k.Instructions.Count, "Version1 packet stride preserved");
+                    Check(bytes.Length == 64 + 32 * k.Encoded.Instructions.Count + (k.Encoded.Constants.Count + 3) / 4 * 16, "Packet size");
+                    for (var n = 0; n < k.Encoded.Instructions.Count; n++)
+                    {
+                        var source = k.Instructions[k.Encoded.Sources[n]];
+                        var words = k.Encoded.Instructions[n];
+                        var refs = new[] { source.A, source.B, source.C, source.D };
+                        for (var j = 0; j < 4; j++)
+                        {
+                            if (refs[j] == uint.MaxValue || (j == 3 && LiberaGpu.Core.GpuEncodedKernel.HasImmediateOperand(source))) continue;
+                            Check((words[2 + j] >> 24 & 15) == (uint)k.Instructions[(int)refs[j]].Type, $"Operand type {source.Opcode}");
+                        }
+                    }
                 }
             Check((uint)LiberaGpu.Core.GpuInstructionOpcode.WriteAttribute == 18 && (int)LiberaGpu.Core.GpuOp.CurlNoise == 40, "Store18 reservation");
         });

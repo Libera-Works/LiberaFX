@@ -55,36 +55,39 @@ auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<std::uint
     auto bytes = std::vector<std::uint8_t>(64);
     std::memcpy(bytes.data(), "LGPK", 4);
     put(bytes, 4, 1);
-    put(bytes, 8, 64);
+    put(bytes, 8, 32);
+    put(bytes, 16, 1);
     put(bytes, 20, stage);
     put(bytes, 24, 80);
-    put(bytes, 28, 48);
     const auto key = kernelKey(id);
     std::memcpy(bytes.data() + 32, key.data(), key.size());
     put(bytes, 48, stage == 1 ? 1u : 0u);
     return bytes;
 }
 
-// A Render-stage packet that stores one constant into lane 0 of the output row.
+// A Render-stage packet (#225 format) that stores one value into lane 0 of the output row: a uniform read, or the sum
+// of two pool constants (one Float word, 0).
 auto renderPacket(std::uint32_t uniform = 0) -> std::vector<std::uint8_t>
 {
-    auto bytes = std::vector<std::uint8_t>(64 * 3);
+    auto bytes = std::vector<std::uint8_t>(64 + 2 * 32 + 16);
     std::memcpy(bytes.data(), "LGPK", 4);
     put(bytes, 4, 1);
-    put(bytes, 8, 64);
+    put(bytes, 8, 32);
     put(bytes, 12, 2);
     put(bytes, 16, 1);
     put(bytes, 20, 2);
-    auto* constant = bytes.data() + 64;
-    put(bytes, 64 + 0, uniform != 0 ? 2u : 0u);
+    put(bytes, 28, 1);
+    constexpr auto constantZero = 0x80000000u; // pool word 0, Float
+    put(bytes, 64 + 0, uniform != 0 ? 2u : 3u);
     put(bytes, 64 + 4, 0);
-    for (const auto at : {8u, 12u, 16u, 28u}) put(bytes, 64 + at, 0xffffffffu);
+    put(bytes, 64 + 8, uniform != 0 ? 0xffffffffu : constantZero);
+    put(bytes, 64 + 12, uniform != 0 ? 0xffffffffu : constantZero);
+    for (const auto at : {16u, 20u}) put(bytes, 64 + at, 0xffffffffu);
     put(bytes, 64 + 24, uniform);
-    (void)constant;
-    put(bytes, 128 + 0, 18);
-    put(bytes, 128 + 4, 0xffffffffu);
-    put(bytes, 128 + 8, 0);
-    for (const auto at : {12u, 16u, 28u}) put(bytes, 128 + at, 0xffffffffu);
+    put(bytes, 96 + 0, 18);
+    put(bytes, 96 + 4, 0xffffffffu);
+    put(bytes, 96 + 8, 0); // register word 0, Float
+    for (const auto at : {12u, 16u, 20u}) put(bytes, 96 + at, 0xffffffffu);
     return bytes;
 }
 
@@ -235,49 +238,93 @@ void packets()
     auto version = kernel(spawnKernel, 0);
     put(version, 4, 2);
     require(validateKernelPacket(version.data(), version.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary);
-    // One instruction: a float constant; then an unsupported opcode.
+    // #225: one instruction, Add of two pool constants into register word 0; then an unsupported opcode, a
+    // non-finite constant, a read of a never-written word and a misaligned Float3 destination.
+    constexpr auto none = 0xffffffffu;
+    constexpr auto floatConstant = 0x80000000u; // pool word 0, Float
     auto constant = kernel(spawnKernel, 0);
-    constant.resize(128);
+    constant.resize(64 + 32 + 16);
     put(constant, 12, 1);
-    put(constant, 16, 1);
-    for (const auto at : {8u, 12u, 16u, 28u}) put(constant, 64 + at, 0xffffffffu);
-    require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::Ok);
-    put(constant, 64, 50);
-    require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary);
-    put(constant, 64, 0);
-    put(constant, 64 + 32, 0x7f800000u); // infinity immediate
-    require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::InvalidBinary);
+    put(constant, 16, 4);
+    put(constant, 28, 1);
+    const auto add = [&](std::uint32_t op, std::uint32_t a, std::uint32_t dst, std::uint32_t type) {
+        put(constant, 64, op | type << 16);
+        put(constant, 64 + 4, dst);
+        put(constant, 64 + 8, a);
+        put(constant, 64 + 12, a);
+        for (const auto at : {16u, 20u}) put(constant, 64 + at, none);
+        return validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message);
+    };
+    require(add(3, floatConstant, 0, 0) == Result::Ok);
+    require(add(50, floatConstant, 0, 0) == Result::UnsupportedBinary);
+    require(add(0, floatConstant, 0, 0) == Result::UnsupportedBinary); // no Constant op any more
+    require(add(3, 1u, 0, 0) == Result::InvalidBinary && message.find("operand") != std::string::npos); // word 1 never written
+    put(constant, 64 + 32, 0x7f800000u); // infinity in the pool
+    require(add(3, floatConstant, 0, 0) == Result::InvalidBinary);
+    put(constant, 64 + 32, 0);
+    require(add(3, floatConstant | 4u << 24, 2, 4) == Result::InvalidBinary); // Float2 constant past the pool
+    require(add(3, floatConstant, 1, 0) == Result::Ok);
+    put(constant, 16, 512);
+    require(add(3, floatConstant, 0, 0) == Result::Ok);
+    put(constant, 16, 513);
+    require(add(3, floatConstant, 0, 0) == Result::UnsupportedBinary);
+    put(constant, 16, 4);
 
-    // #213: Random(seed, sample, stream) on three UInt constants; sample and stream may be left out (missing), a stream
-    // without a sample may not; header word 15 carries the system Seed (below 2^24).
+    // A Float3 value must start on a multiple of 4 words, and a value overwritten in part cannot be read.
+    auto words = kernel(spawnKernel, 0);
+    words.resize(64 + 3 * 32 + 16);
+    put(words, 12, 3);
+    put(words, 16, 8);
+    put(words, 28, 3);
+    const auto instruction = [&](std::uint32_t n, std::uint32_t op, std::uint32_t type, std::uint32_t dst, std::uint32_t a,
+                                 std::uint32_t b, std::uint32_t c) {
+        const auto at = 64 + 32 * n;
+        put(words, at, op | type << 16);
+        put(words, at + 4, dst);
+        put(words, at + 8, a);
+        put(words, at + 12, b);
+        put(words, at + 16, c);
+        put(words, at + 20, none);
+        put(words, at + 24, 0);
+        put(words, at + 28, 0);
+    };
+    const auto float3Constant = 0x80000000u | 5u << 24;
+    const auto validWords = [&] { return validateKernelPacket(words.data(), words.size(), spawnKernel, 0, 0, use, &message); };
+    instruction(0, 3, 5, 4, float3Constant, float3Constant, none); // Float3 at word 4
+    instruction(1, 3, 0, 5, floatConstant, floatConstant, none);   // Float at word 5 breaks it
+    instruction(2, 3, 5, 0, 4u | 5u << 24, float3Constant, none);  // reads the broken Float3
+    require(validWords() == Result::InvalidBinary && message.find("stale") != std::string::npos);
+    instruction(1, 3, 0, 3, floatConstant, floatConstant, none);   // Float at word 3 leaves it alone
+    require(validWords() == Result::Ok);
+    instruction(0, 3, 5, 2, float3Constant, float3Constant, none); // misaligned Float3
+    require(validWords() == Result::InvalidBinary);
+
+    // #213: Random(seed, sample, stream) on three UInt pool constants; sample and stream may be left out (missing), a
+    // stream without a sample may not; header word 15 carries the system Seed (below 2^24).
     auto random = kernel(spawnKernel, 0);
-    random.resize(64 * 5);
-    put(random, 12, 4);
-    put(random, 16, 4);
-    for (auto r = 0u; r < 3u; ++r)
-    {
-        put(random, 64 * (r + 1) + 4, r); // destination register
-        put(random, 64 * (r + 1) + 20, 2); // UInt
-        for (const auto at : {8u, 12u, 16u, 28u}) put(random, 64 * (r + 1) + at, 0xffffffffu);
-    }
+    random.resize(64 + 32 + 16);
+    put(random, 12, 1);
+    put(random, 16, 1);
+    put(random, 28, 3);
+    for (auto k = 0u; k < 3u; ++k) put(random, 96 + 4 * k, k);
+    const auto uintConstant = [](std::uint32_t k) { return 0x80000000u | 2u << 24 | k; };
     const auto randomAt = [&](std::uint32_t b, std::uint32_t c) {
-        put(random, 256, 16);
-        put(random, 256 + 4, 3);
-        put(random, 256 + 8, 0);
-        put(random, 256 + 20, 0); // Float
-        put(random, 256 + 12, b);
-        put(random, 256 + 16, c);
-        put(random, 256 + 28, 0xffffffffu);
+        put(random, 64, 16);
+        put(random, 64 + 4, 0);
+        put(random, 64 + 8, uintConstant(0));
+        put(random, 64 + 12, b);
+        put(random, 64 + 16, c);
+        put(random, 64 + 20, none);
         return validateKernelPacket(random.data(), random.size(), spawnKernel, 0, 0, use, &message);
     };
-    require(randomAt(1, 2) == Result::Ok);
-    require(randomAt(1, 0xffffffffu) == Result::Ok);
-    require(randomAt(0xffffffffu, 0xffffffffu) == Result::Ok);
-    require(randomAt(0xffffffffu, 2) == Result::InvalidBinary);
+    require(randomAt(uintConstant(1), uintConstant(2)) == Result::Ok);
+    require(randomAt(uintConstant(1), none) == Result::Ok);
+    require(randomAt(none, none) == Result::Ok);
+    require(randomAt(none, uintConstant(2)) == Result::InvalidBinary);
     put(random, 60, (1u << 24) - 1);
-    require(randomAt(1, 2) == Result::Ok);
+    require(randomAt(uintConstant(1), uintConstant(2)) == Result::Ok);
     put(random, 60, 1u << 24);
-    require(randomAt(1, 2) == Result::InvalidBinary);
+    require(randomAt(uintConstant(1), uintConstant(2)) == Result::InvalidBinary);
 }
 
 void rules()

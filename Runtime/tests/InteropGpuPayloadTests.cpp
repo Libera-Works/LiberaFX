@@ -258,10 +258,10 @@ auto delivery(const std::string& nodeId) -> std::string
         };
         std::memcpy(bytes.data(), "LGPK", 4);
         put(4, 1);
-        put(8, 64);
+        put(8, 32); // #225: 32-byte instructions, no constants
+        put(16, 1);
         put(20, stage);
         put(24, 80);
-        put(28, 48);
         put(48, stage);
         auto hex = std::string{};
         for (auto* digit = id; *digit; ++digit)

@@ -12,8 +12,8 @@ int main() {
     using namespace liberafx::gpu;
 
     if (kLbGpuParticleStrideBytes != 80u || kLbGpuUniformBufferBytes != 48u ||
-        kLbGpuInstructionBlockBytes != 64u || kLbGpuKernelThreadsX != 64u ||
-        kLbGpuMaxRegisters != 128u || kLbGpuMaxFlowResources != 4u ||
+        kLbGpuPacketHeaderBytes != 64u || kLbGpuInstructionBytes != 32u || kLbGpuKernelThreadsX != 64u ||
+        kLbGpuMaxRegisterWords != 512u || gpuPacketBytes(3u, 5u) != 64u + 96u + 32u || kLbGpuMaxFlowResources != 4u ||
         kLbGpuDiscontinuityRow != 16u || kLbGpuEmitterDeltaRow != 22u || kLbGpuFieldMappingRowCount != 27u ||
         kLbGpuPacketVersion != 1u || kLbGpuMetadataVersion != 1u ||
         kLbGpuPacketMagic != "LGPK") {

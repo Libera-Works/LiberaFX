@@ -37,7 +37,8 @@ internal static partial class Program
         Check(kernel.Instructions.Count(i => i.Opcode == GpuInstructionOpcode.ReadUniform && i.Aux == (uint)GpuUniformSlot.QualityTier) == 1,
             "Scalability and qualityTier share one read of uniform 22.");
         var bytes = kernel.SerializeLittleEndian();
-        Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(28, 4)) == 48, "The uniform block size is unchanged.");
+        Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(28, 4)) == kernel.Encoded.Constants.Count &&
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(8, 4)) == 32, "#225 header: 32-byte instructions and the constant pool size.");
 
         // Values per tier through the lowered graph; the engines' 0 = not provided reads High.
         var lowered = GpuScalabilityLowering.Lower(program).Kernels.Single(k => k.Id == "update");

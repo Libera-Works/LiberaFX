@@ -857,7 +857,9 @@ This fixes the open details of the two sections above. It is built in two parts 
   Velocity, Color, Size, Rotation and each named attribute only when a Spawn or Update stage of the system **writes**
   it. An attribute that no stage writes keeps its spawn default for the whole life of the particle (Velocity 0,
   Color 1, Size 1, Rotation 0, named 0), so a reader that finds it absent reads that default and gets the same value.
-  No whole-effect "who reads what" analysis is needed. Age stays a float on the GPU (the CPU keeps exact ticks).
+  No whole-effect "who reads what" analysis is needed.
+- **GPU Age stays a float** (user decision, 2026-12-16): the birth-tick record proposed above is not adopted for now;
+  float is the GPU's fast path, and the CPU keeps exact ticks.
 - **Custom0-2 go.** They become ordinary named attributes. The named attributes join the record, and the separate
   `CustomData` buffer and its binding are removed.
 - **Packing:** largest first (Float4, Float3, Float2, Float, UInt), then attribute id; first fit into 4-word rows; a

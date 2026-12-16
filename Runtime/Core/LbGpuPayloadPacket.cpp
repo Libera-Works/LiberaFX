@@ -20,12 +20,99 @@ using detail::lanes;
 using detail::word;
 using detail::floatWord;
 
-constexpr auto kBlock = gpu::kLbGpuInstructionBlockBytes;
+constexpr auto kHeader = gpu::kLbGpuPacketHeaderBytes;
+constexpr auto kInstruction = gpu::kLbGpuInstructionBytes;
 
 auto failed(std::string* message, std::string text, Result result = Result::InvalidBinary) -> Result
 {
     if (message) *message = std::move(text);
     return result;
+}
+
+// #225: one decoded 32-byte instruction (words: op | type << 16, destination, a, b, c, d, aux, integer).
+struct Instruction final {
+    std::uint32_t op = 0, type = 0, flags = 0, dst = 0, aux = 0, integer = 0;
+    std::uint32_t args[4]{};
+};
+
+auto decode(const std::uint8_t* bytes, std::uint32_t index) noexcept -> Instruction
+{
+    const auto* at = bytes + kHeader + std::size_t{kInstruction} * index;
+    auto out = Instruction{};
+    const auto head = word(at);
+    out.op = head & 0xffffu;
+    out.type = (head >> 16) & 0xffu;
+    out.flags = head >> 24;
+    out.dst = word(at + 4);
+    for (auto j = 0u; j < 4u; ++j) out.args[j] = word(at + 8 + 4 * j);
+    out.aux = word(at + 24);
+    out.integer = word(at + 28);
+    return out;
+}
+
+auto operandType(std::uint32_t operand) noexcept -> std::uint32_t { return (operand >> 24) & 15u; }
+auto operandOffset(std::uint32_t operand) noexcept -> std::uint32_t { return operand & 0xffffffu; }
+auto isConstant(std::uint32_t operand) noexcept -> bool { return (operand & gpu::kLbGpuConstantOperand) != 0; }
+
+// The register words a packet has written so far: each word knows the start and type of the value in it, so an
+// operand must name a value exactly as it was written (no stale, partial or never-written read).
+struct Words final {
+    const std::uint8_t* constants = nullptr;
+    std::uint32_t constantWords = 0, registerWords = 0;
+    std::vector<std::uint32_t> tags;
+
+    Words(const std::uint8_t* pool, std::uint32_t constantCount, std::uint32_t registers)
+        : constants(pool), constantWords(constantCount), registerWords(registers), tags(registers, 0u) {}
+
+    static auto tag(std::uint32_t start, std::uint32_t type) noexcept -> std::uint32_t { return 0x80000000u | type << 24 | start; }
+
+    auto valid(std::uint32_t operand) const noexcept -> bool
+    {
+        if (operand == gpu::kLbGpuNoOperand) return false;
+        const auto type = operandType(operand), offset = operandOffset(operand);
+        if ((operand & 0x70000000u) != 0 || type > 6) return false;
+        const auto count = lanes(type);
+        if (isConstant(operand)) return std::uint64_t{offset} + count <= constantWords;
+        if (std::uint64_t{offset} + count > registerWords) return false;
+        for (auto k = 0u; k < count; ++k)
+            if (tags[offset + k] != tag(offset, type)) return false;
+        return true;
+    }
+
+    // The k-th word of a constant operand (valid() first).
+    auto constant(std::uint32_t operand, std::uint32_t k) const noexcept -> std::uint32_t
+    {
+        return word(constants + 4u * (operandOffset(operand) + k));
+    }
+
+    auto write(std::uint32_t dst, std::uint32_t type) noexcept -> bool
+    {
+        const auto count = lanes(type);
+        const auto align = count == 1 ? 1u : count == 2 ? 2u : 4u;
+        if (dst % align != 0 || std::uint64_t{dst} + count > registerWords) return false;
+        // A value overwritten in part leaves no readable value behind it.
+        for (auto& value : tags)
+        {
+            const auto start = value & 0xffffffu, valueType = (value >> 24) & 15u;
+            if (value != 0 && start < dst + count && start + lanes(valueType) > dst) value = 0;
+        }
+        for (auto k = 0u; k < count; ++k) tags[dst + k] = tag(dst, type);
+        return true;
+    }
+};
+
+// Constant words are finite floats or the integers their type allows.
+auto validConstants(const Words& words, std::uint32_t operand) noexcept -> bool
+{
+    if (operand == gpu::kLbGpuNoOperand || !isConstant(operand)) return true;
+    const auto type = operandType(operand);
+    for (auto k = 0u; k < lanes(type); ++k)
+    {
+        const auto bits = words.constant(operand, k);
+        if (isFloat(type) && (bits & 0x7f800000u) == 0x7f800000u) return false;
+        if (type == 3 && bits > 1) return false;
+    }
+    return true;
 }
 
 // The arity of a simulation opcode (operands read from registers).
@@ -52,60 +139,72 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     std::uint32_t customStride, PacketUse& use, std::string* message) -> Result
 {
     use = {};
-    if (!bytes || size < kBlock || std::memcmp(bytes, "LGPK", 4) != 0) return failed(message, "missing LGPK packet header");
+    if (!bytes || size < kHeader || std::memcmp(bytes, "LGPK", 4) != 0) return failed(message, "missing LGPK packet header");
     if (word(bytes + 4) != gpu::kLbGpuPacketVersion)
         return failed(message, "unsupported LGPK version", Result::UnsupportedBinary);
     const auto count = word(bytes + 12);
-    const auto registers = word(bytes + 16);
-    if (stage > 1 || word(bytes + 8) != kBlock || word(bytes + 20) != stage ||
-        word(bytes + 24) != gpu::kLbGpuParticleStrideBytes || word(bytes + 28) != gpu::kLbGpuUniformBufferBytes ||
+    const auto registerWords = word(bytes + 16);
+    const auto constantWords = word(bytes + 28);
+    if (stage > 1 || word(bytes + 8) != kInstruction || word(bytes + 20) != stage ||
+        word(bytes + 24) != gpu::kLbGpuParticleStrideBytes || count > gpu::kLbGpuMaxInstructions ||
+        constantWords > gpu::kLbGpuMaxConstantWords ||
         word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
-        count < registers || count - registers > std::uint64_t{customStride} + gpu::kLbGpuAttributeTypes.size() ||
-        (std::uint64_t{count} + 1) * kBlock != static_cast<std::uint64_t>(size))
+        gpu::gpuPacketBytes(count, constantWords) != static_cast<std::uint64_t>(size))
         return failed(message, "invalid LGPK layout or stage");
-    if (registers > gpu::kLbGpuMaxRegisters)
-        return failed(message, "at most 128 registers per LGPK kernel", Result::UnsupportedBinary);
+    if (registerWords > gpu::kLbGpuMaxRegisterWords)
+        return failed(message, "at most 512 register words per LGPK kernel", Result::UnsupportedBinary);
     const auto key = kernelKey(kernelId);
     if (std::memcmp(key.data(), bytes + 32, key.size()) != 0)
         return failed(message, "LGPK kernel identity does not match its declared id");
 
     constexpr auto attributeTypes = gpu::kLbGpuAttributeTypes;
     constexpr std::uint32_t uniformTypes[] = {0u, 0u, 5u, 6u, 6u, 6u, 6u};
-    auto types = std::array<std::uint32_t, gpu::kLbGpuMaxRegisters>{};
+    auto words = Words(bytes + kHeader + std::size_t{kInstruction} * count, constantWords, registerWords);
     auto writes = 0u;
+    auto stores = false;
     auto customWrites = std::unordered_set<std::uint32_t>{};
     for (auto i = 0u; i < count; ++i)
     {
-        const auto* instruction = bytes + kBlock * (i + 1);
-        const auto op = word(instruction);
-        const auto dst = word(instruction + 4);
-        const std::uint32_t args[4] = {word(instruction + 8), word(instruction + 12), word(instruction + 16), word(instruction + 28)};
-        const auto type = word(instruction + 20);
-        const auto aux = word(instruction + 24);
+        const auto instruction = decode(bytes, i);
+        const auto op = instruction.op, type = instruction.type, aux = instruction.aux, dst = instruction.dst;
+        const auto* args = instruction.args;
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
-        // Opcodes 0..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182) and 69 (Emit Event, #175).
-        if ((op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && op != 69) || type > 6)
+        // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182) and 69 (Emit Event, #175). #225: no
+        // Constant (0); constants are pool operands.
+        if (op == 0 || (op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && op != 69) || type > 6 || instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
         const auto operands = arity(op, type);
+        // Ops 41 (Float3), 52, 53, 55, 56 and 57: d is the Float4 immediate constant.
+        const auto immediate = (op == 41 && type == 5) || op == 52 || op == 53 || op == 55 || op == 56 || op == 57;
         for (auto j = 0u; j < 4u; ++j)
         {
-            if (op == 41 && type == 5 && j == 3) continue;
-            if (op == 16 && j > 0 && args[j] == kLbMissingRegister) continue;
-            if ((j < operands && args[j] >= std::min(i, registers)) || (j >= operands && args[j] != kLbMissingRegister))
-                return invalid("invalid or forward register reference");
+            if (immediate && j == 3)
+            {
+                if (!isConstant(args[3]) || operandType(args[3]) != 6 || !words.valid(args[3]))
+                    return invalid("expected a Float4 immediate constant");
+                continue;
+            }
+            if (op == 16 && j > 0 && args[j] == detail::kLbMissingRegister) continue;
+            if ((j < operands && (!words.valid(args[j]) || !validConstants(words, args[j]))) ||
+                (j >= operands && args[j] != detail::kLbMissingRegister))
+                return invalid("invalid, stale or forward operand");
         }
-        if ((i < registers && (op == 18 || dst != i)) || (i >= registers && (op != 18 || dst != kLbMissingRegister)))
-            return invalid("expected SSA instructions followed by stores");
-        const auto argType = [&](std::uint32_t j) { return types[args[j]]; };
+        if (op == 18 ? dst != detail::kLbMissingRegister : (stores || dst == detail::kLbMissingRegister))
+            return invalid("expected values followed by stores");
+        stores |= op == 18;
+        const auto argType = [&](std::uint32_t j) { return operandType(args[j]); };
+        const auto constantWord = [&](std::uint32_t j, std::uint32_t k) { return words.constant(args[j], k); };
+        const auto constantFloat = [&](std::uint32_t j, std::uint32_t k) {
+            const auto bits = constantWord(j, k);
+            auto value = 0.0f;
+            std::memcpy(&value, &bits, sizeof value);
+            return value;
+        };
         auto valid = false;
-        if (op == 0)
-        {
-            valid = aux == 0 && (type != 3 || word(instruction + 48) <= 1);
-        }
-        else if (op == 1 || op == 18)
+        if (op == 1 || op == 18)
         {
             valid = gpu::validGpuAttribute(aux, type, customStride);
             if (valid && op == 18)
@@ -198,13 +297,17 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         else if (op == 41)
         {
             // FlowMap sample: aux = the FlowMap2D slot; a Float3 position reads axes from the fourth operand word.
-            valid = (type == 4 || type == 5) && argType(0) == type && aux < kLbMaxResources;
+            // #225: integer = encoding (0..2) | the Float3 axes (u | v << 2) << 16; d = the bounds (min u, min v, size u, size v).
+            valid = (type == 4 || type == 5) && argType(0) == type && aux < kLbMaxResources && (instruction.integer & 0xffffu) <= 2;
             if (valid && type == 5)
             {
-                const auto axes = args[3];
+                const auto axes = instruction.integer >> 16;
                 const auto u = axes & 3u, v = (axes >> 2) & 3u;
                 valid = (axes & ~0xfu) == 0 && u < 3 && v < 3 && u != v;
+                for (auto k = 0u; k < 4u && valid; ++k)
+                    valid = std::isfinite(constantFloat(3, k)) && (k < 2 || constantFloat(3, k) > 0.0f);
             }
+            else valid &= (instruction.integer >> 16) == 0;
             if (valid) use.flowMap[aux] = true;
         }
         else if (op == 42 || op == 43)
@@ -222,7 +325,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         {
             // Sample Field / Field Inside: a Float3 simulation-space position into a Field2D slot.
             // Integer0 = channel | outOfBounds << 4 | nearest << 8 | Fluid 3D volume << 9.
-            const auto encoding = word(instruction + 48);
+            const auto encoding = instruction.integer;
             valid = aux < kLbMaxResources && argType(0) == 5 && (op == 53 ? type == 3 : isFloat(type)) &&
                 (encoding & ~0x3ffu) == 0 && (encoding & 15u) != 1u && (encoding & 15u) <= 3u && ((encoding >> 4) & 15u) <= 2u;
             if (valid) use.field[aux] = true;
@@ -231,7 +334,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         {
             // World Field: a Float3 effect-space position; aux = Field index, Integer0 = output selector
             // (4, 7, 10, 14, 20 Float3; 23 carried colour and 27 external shape channels (#100) Float4).
-            const auto selector = word(instruction + 48);
+            const auto selector = instruction.integer;
             const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14 || selector == 20;
             valid = aux < 4096u && argType(0) == 5 && type == (selector == 23 || selector == 27 ? 6u : vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
@@ -241,10 +344,11 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         {
             // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
             // Curve picks: 2 curve, 3 sweep (Float0 = duration), 4 uniform; reads 6 Binormal, 7 Scale.
-            const auto selector = word(instruction + 48);
-            const auto stream = floatWord(instruction + 32);
+            const auto selector = instruction.integer;
+            const auto stream = op == 57 ? constantFloat(3, 0) : 0.0f;
+            if (op == 57) valid = constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
             if (op == 57)
-                valid = aux < 64u && selector <= 4 && type == 6 && argType(0) == 0 &&
+                valid = valid && aux < 64u && selector <= 4 && type == 6 && argType(0) == 0 &&
                     (selector <= 1 ? stream >= 0.0f && stream <= 1000.0f
                         : selector == 3 ? stream > 0.0f && std::isfinite(stream) : stream == 0.0f);
             else if (op == 58)
@@ -259,72 +363,37 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         else if (op == 55 || op == 56)
         {
             // Scene Depth: aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
-            const auto selector = word(instruction + 48);
+            const auto selector = instruction.integer;
             const auto vector = op == 55 ? selector == 4 || selector == 7 : selector <= 1;
-            const auto thickness = floatWord(instruction + 32);
+            const auto thickness = constantFloat(3, 0);
             valid = aux < kLbMaxResources && argType(0) == 5 && (op == 55 || (argType(1) == 5 && argType(2) == 5)) &&
                 (op == 55 ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
-                type == (vector ? 5u : 0u) && std::isfinite(thickness) && thickness > 0.0f;
+                type == (vector ? 5u : 0u) && std::isfinite(thickness) && thickness > 0.0f &&
+                constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
             if (valid) use.sceneDepth[aux] = true;
         }
         else if (op >= 38 && op <= 40)
         {
             valid = aux == 0 && type == (op == 40 ? 5u : 0u) && argType(0) == 5 && argType(1) == 2 && argType(2) == 1 &&
                 argType(3) == 0;
-            if (valid)
+            // Constant octaves and gain stay inside their ranges (a computed value is clamped by the kernel).
+            if (valid && isConstant(args[2]))
             {
-                const auto* octaves = bytes + kBlock * (args[2] + 1);
-                const auto* gain = bytes + kBlock * (args[3] + 1);
-                if (word(octaves) == 0)
-                {
-                    const auto value = word(octaves + 48);
-                    valid &= value >= 1 && value <= 8;
-                }
-                if (word(gain) == 0)
-                {
-                    const auto value = floatWord(gain + 32);
-                    valid &= value >= 0.0f && value <= 1.0f;
-                }
+                const auto value = static_cast<std::int32_t>(constantWord(2, 0));
+                valid &= value >= 1 && value <= 8;
+            }
+            if (valid && isConstant(args[3]))
+            {
+                const auto value = constantFloat(3, 0);
+                valid &= value >= 0.0f && value <= 1.0f;
             }
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
-        for (auto j = 0u; j < 4u; ++j)
-        {
-            const auto floatBits = word(instruction + 32 + j * 4);
-            const auto integerBits = word(instruction + 48 + j * 4);
-            if (op == 0 && isFloat(type) && j < lanes(type))
-            {
-                if (integerBits || (floatBits & 0x7f800000u) == 0x7f800000u) return invalid("invalid float immediate");
-            }
-            else if (op == 41 && type == 5)
-            {
-                const auto value = floatWord(instruction + 32 + j * 4);
-                if ((j == 0 ? integerBits > 2 : integerBits != 0) || !std::isfinite(value) || (j >= 2 && value <= 0.0f))
-                    return invalid("invalid FlowMap world bounds");
-            }
-            else if (op == 54)
-            {
-                if (floatBits || (j > 0 && integerBits)) return invalid("nonzero inactive immediate fields");
-            }
-            else if (op == 55 || op == 56)
-            {
-                if (j > 0 && (floatBits || integerBits)) return invalid("nonzero inactive immediate fields");
-            }
-            else if (op >= 57 && op <= 59)
-            {
-                if ((j > 0 && (floatBits || integerBits)) || (op != 57 && floatBits)) return invalid("nonzero inactive immediate fields");
-            }
-            else if (op == 52 || op == 53)
-            {
-                // The default value (outside the field) and the encoding, checked above.
-                if ((floatBits & 0x7f800000u) == 0x7f800000u || (j > 0 && integerBits)) return invalid("invalid field default value");
-            }
-            else if (floatBits || (integerBits && !((op == 0 && !isFloat(type) && j == 0) || (op == 41 && j == 0 && integerBits <= 2))))
-            {
-                return invalid("nonzero inactive immediate fields");
-            }
-        }
-        if (i < registers) types[i] = type;
+        // The integer word belongs to the ops that read it.
+        const auto usesInteger = op == 41 || (op >= 52 && op <= 59);
+        if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
+        if ((op == 52 || op == 53) && !validConstants(words, args[3])) return invalid("invalid field default value");
+        if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }
     if (word(bytes + 48) != std::uint32_t(stage == 1 && (writes & (1u << 5)) == 0))
         return failed(message, "LGPK default age flag disagrees with stores");
@@ -338,41 +407,45 @@ namespace liberafx::gpu_payload::detail {
 namespace gpu_payload_packet_detail {
 
 struct Layout final {
-    std::uint32_t count = 0, registers = 0;
+    std::uint32_t count = 0, registers = 0, constants = 0;
 };
 
-// A Render-stage packet's header (stage 2, 1..8192 instructions and registers).
+// A Render-stage packet's header (#225: stage 2, 1..8192 instructions, 1..512 register words, the constant pool).
 auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept -> bool
 {
     const auto size = static_cast<std::uint64_t>(bytes.size());
-    if (size < kBlock || std::memcmp(bytes.data(), "LGPK", 4) != 0) return false;
+    if (size < kHeader || std::memcmp(bytes.data(), "LGPK", 4) != 0) return false;
     out.count = word(bytes.data() + 12);
     out.registers = word(bytes.data() + 16);
-    return word(bytes.data() + 8) == kBlock && word(bytes.data() + 20) == 2 && out.count != 0 && out.count <= 8192 &&
-        out.registers != 0 && out.registers <= 8192 && size == kBlock + std::uint64_t{out.count} * kBlock;
+    out.constants = word(bytes.data() + 28);
+    return word(bytes.data() + 8) == kInstruction && word(bytes.data() + 20) == 2 && out.count != 0 && out.count <= 8192 &&
+        out.registers != 0 && out.registers <= gpu::kLbGpuMaxRegisterWords && out.constants <= gpu::kLbGpuMaxConstantWords &&
+        size == gpu::gpuPacketBytes(out.count, out.constants);
 }
 
-// The instructions every Render-stage kernel runs: opcodes 0..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182); references to earlier registers; attribute
-// reads 0..11, and 12.. inside the customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform inputs (op 2) the kernel provides.
+// The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182);
+// operands that name written register words or pool constants (#225); attribute reads 0..11, and 12.. inside the
+// customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform
+// inputs (op 2) the kernel provides.
 template <typename Uniform>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
-    const Uniform& uniform, std::uint32_t customWords, std::uint32_t& writes) noexcept -> bool
+    const Uniform& uniform, std::uint32_t customWords, std::uint32_t& writes) -> bool
 {
     writes = 0;
+    auto words = Words(bytes.data() + kHeader + std::size_t{kInstruction} * layout.count, layout.constants, layout.registers);
     for (auto n = 0u; n < layout.count; ++n)
     {
-        const auto* instruction = bytes.data() + kBlock * (n + 1);
-        const auto op = word(instruction), dst = word(instruction + 4), type = word(instruction + 20), aux = word(instruction + 24);
-        auto references = true;
-        for (const auto offset : {8u, 12u, 16u, 28u})
-        {
-            const auto reference = word(instruction + offset);
-            references &= reference == kLbMissingRegister || reference < layout.registers;
-        }
+        const auto instruction = decode(bytes.data(), n);
+        const auto op = instruction.op, type = instruction.type, aux = instruction.aux;
+        auto references = instruction.flags == 0 && instruction.integer == 0;
+        for (const auto operand : instruction.args)
+            references &= operand == detail::kLbMissingRegister || (words.valid(operand) && validConstants(words, operand));
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!(op <= 36 || op == 42 || op == 43 || op == 48 || op == 66) || !references || type > 6 || (op != 18 && dst >= layout.registers) ||
+        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66) || !references || type > 6 ||
+            (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
             (op == 1 && aux > 11 && aux + width > 12 + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;
+        if (op != 18 && !words.write(instruction.dst, type)) return false;
         writes += op == 18 ? 1u : 0u;
     }
     return true;

@@ -202,7 +202,8 @@ void layout()
     require(libera_gpu_particle_layout(&value) == LIBERA_OK);
     require(value.particleStrideBytes == gpu::kLbGpuParticleStrideBytes && value.maxTextureSlots == 4 &&
         value.fieldMappingRowCount == gpu::kLbGpuFieldMappingRowCount && value.attributeCount == 12 &&
-        value.uniformByteOffsets[8] == 32 && std::memcmp(value.packetMagic, "LGPK", 4) == 0);
+        value.uniformByteOffsets[8] == 32 && value.instructionBytes == 32 &&
+        value.maxRegisterWords == 512 && std::memcmp(value.packetMagic, "LGPK", 4) == 0);
     auto bytes = uint64_t{};
     require(libera_gpu_particle_storage_bytes(1000, 3, &bytes) == LIBERA_OK && bytes == gpu::gpuParticleStorageBytes(1000, 3));
     auto valid = 0u;

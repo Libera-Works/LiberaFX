@@ -84,11 +84,12 @@ internal static partial class Program
         var boxPacket = boxKernel.SerializeLittleEndian();
         Check(boxKernel.Instructions.Any(instruction => instruction.Opcode == GpuInstructionOpcode.Random) &&
             System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(boxPacket.AsSpan(4, 4)) == 1 &&
-            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(boxPacket.AsSpan(8, 4)) == 64 &&
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(boxPacket.AsSpan(8, 4)) == 32 &&
             boxPacket.Length == CompiledRegisterKernel.HeaderBytes +
-                boxKernel.Instructions.Count * CompiledRegisterKernel.InstructionStride &&
+                boxKernel.Encoded.Instructions.Count * CompiledRegisterKernel.InstructionStride +
+                (boxKernel.Encoded.Constants.Count + 3) / 4 * 16 &&
             boxKernel.Instructions.All(instruction => (uint)instruction.Opcode <= 41) &&
-            boxKernel.RegisterCount <= 128,
+            boxKernel.RegisterWords <= GpuEncodedKernel.MaxRegisterWords,
             "Box lowering retains the version-1 packet contract the shared interpreter runs");
         Check(GpuBackendRegistry.BuiltIn.Validate("unreal-lgpk", box).Count == 0 &&
             GpuBackendRegistry.BuiltIn.Validate("unity-compute", box).Count == 0,

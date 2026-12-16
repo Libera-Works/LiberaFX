@@ -16,9 +16,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t structSize;
     uint32_t particleStrideBytes;     /* one particle without custom lanes */
     uint32_t uniformBufferBytes;
-    uint32_t instructionBlockBytes;
+    uint32_t instructionBytes;        /* #225: one LGPK instruction (the header is 64 bytes) */
     uint32_t kernelThreadsX;
-    uint32_t maxRegisters;
+    uint32_t maxRegisterWords;        /* #225: register words per particle and kernel */
     uint32_t maxParticlesPerPlayer;
     uint32_t maxFlowSteps;
     uint32_t maxTextureSlots;         /* flow maps, Fluid 2D fields, Fluid 3D volumes, Scene Depth: one each */

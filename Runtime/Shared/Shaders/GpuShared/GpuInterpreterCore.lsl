@@ -1,10 +1,11 @@
-// The GPU particle register interpreter shared by the simulation (GpuParticle) and the Render
-// Graph (GpuRenderGraph) modules. Programs are packets of 64-byte instructions (Instructions[4 + n * 4
-// .. 7 + n * 4]: first = op, destination, a, b; second = c, type, aux, d; immediate; integer) whose
-// SSA registers live in Registers[particle * registers + index]. Register n is the result of
-// instruction n, so an operand's type is its instruction's second.y. The 64-byte LGPK header
-// (Instructions[0..3]) carries the instruction count (word 3), register count (4), stage (5),
-// default-age flag (12) and custom attribute stride (13).
+// The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
+// and the topology (GpuTopologyCustom, GpuTopologyRender) modules (#225, docs/design/vm-typed-values.md). A packet is
+// the 64-byte LGPK header (Instructions[0..3]: instruction count word 3, register words 4, stage 5, constant words 7,
+// default-age flag 12, custom attribute stride 13, records-events flag 14, system Seed 15), then 32-byte instructions
+// (Instructions[4 + 2n] = op | type << 16, destination word, a, b; [5 + 2n] = c, d, aux, integer), then the constant
+// pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
+// (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
+// Registers[word * stride + particle], where stride is the kernel's thread bound.
 // The importing module declares Instructions and Registers.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 struct LiberaParticle
@@ -25,26 +26,54 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
 }
 
 uint LiberaGpuInstructionCount() { return LIBERA_LOAD(Instructions, 0u).w; }
-uint LiberaGpuRegisterCount() { return LIBERA_LOAD(Instructions, 1u).x; }
 
-uint4 LiberaGpuLoadRegister(uint particle, uint index)
+// Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
+uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
+uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
+
+uint LiberaGpuConstantWord(uint k)
 {
-    if (index == 0xffffffffu) return uint4(0u, 0u, 0u, 0u);
-    return LIBERA_LOAD(Registers, particle * LiberaGpuRegisterCount() + index);
+    uint4 row = LIBERA_LOAD(Instructions, 4u + 2u * LiberaGpuInstructionCount() + (k >> 2u));
+    uint lane = k & 3u;
+    return lane == 0u ? row.x : lane == 1u ? row.y : lane == 2u ? row.z : row.w;
 }
 
-// The type of register index (the result type of instruction index): 0 float, 1 int, 2 uint,
-// 3 bool, 4..6 two..four float lanes.
-uint LiberaGpuRegisterType(uint index)
+uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
-    return LIBERA_LOAD(Instructions, 5u + index * 4u).y;
+    uint offset = (operand & 0xffffffu) + k;
+    if ((operand & 0x80000000u) != 0u) return LiberaGpuConstantWord(offset);
+    return LIBERA_LOAD(Registers, offset * stride + particle);
+}
+
+// The lanes of an operand (the rest zero); a missing operand is zero.
+uint4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
+{
+    uint4 v = uint4(0u, 0u, 0u, 0u);
+    if (operand == 0xffffffffu) return v;
+    uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
+    v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
+    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
+    return v;
+}
+
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uint4 v)
+{
+    if (destination == 0xffffffffu) return;
+    uint lanes = LiberaGpuLanes(type);
+    LIBERA_STORE(Registers, destination * stride + particle, v.x);
+    if (lanes > 1u) LIBERA_STORE(Registers, (destination + 1u) * stride + particle, v.y);
+    if (lanes > 2u) LIBERA_STORE(Registers, (destination + 2u) * stride + particle, v.z);
+    if (lanes > 3u) LIBERA_STORE(Registers, (destination + 3u) * stride + particle, v.w);
 }
 
 // A float operand; a scalar widens to every lane of a vector result.
-float4 LiberaGpuFloatInput(uint4 bits, uint index, uint resultType)
+float4 LiberaGpuFloatInput(uint4 bits, uint operand, uint resultType)
 {
     float4 v = asfloat(bits);
-    return LiberaGpuRegisterType(index) == 0u && resultType >= 4u ? v.xxxx : v;
+    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
 }
 
 // The attribute slots 0..11 of the fixed particle record (custom attributes are module business).
@@ -100,16 +129,12 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, float2 sourceR
 
 // Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
-bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate, uint4 integer,
+// first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
+bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     uint4 a, uint4 b, uint4 c, uint4 d, inout uint4 result)
 {
-    uint type = second.y;
     uint aux = second.z;
-    if (op == 0u)
-    {
-        result = (type == 1u || type == 2u || type == 3u) ? integer : immediate;
-    }
-    else if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
     {
         if (type == 1u || type == 2u)
         {
@@ -154,7 +179,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     else if (op == 12u || op == 13u)
     {
         float4 v = asfloat(a);
-        uint components = LiberaGpuRegisterType(first.z) - 2u;
+        uint components = LiberaGpuOperandType(first.z) - 2u;
         if (components < 4u) v.w = 0.0;
         if (components < 3u) v.z = 0.0;
         if (op == 13u) result = asuint(float4(length(v), 0.0, 0.0, 0.0));
@@ -207,7 +232,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     {
         float4 x = asfloat(a);
         float4 y = asfloat(b);
-        uint sourceType = LiberaGpuRegisterType(first.z);
+        uint sourceType = LiberaGpuOperandType(first.z);
         float value = 0.0;
         if (op == 33u)
         {

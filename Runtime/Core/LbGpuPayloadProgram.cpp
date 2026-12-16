@@ -400,9 +400,8 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
             return reader.fail(at, "invalid or duplicate kernel id or stage");
         auto& kernel = out.kernels[static_cast<std::size_t>(stage)];
         kernel.id = std::string(entry["id"].string());
-        // A packet never exceeds its largest valid layout: registers, stores and the header.
-        const auto maximumText = 4 * (((std::uint64_t{gpu::kLbGpuMaxRegisters} + out.customFloatStride + 13) *
-            gpu::kLbGpuInstructionBlockBytes + 2) / 3);
+        // A packet never exceeds its largest valid layout (#225: instructions, constant pool and the header).
+        const auto maximumText = 4 * ((gpu::gpuPacketBytes(gpu::kLbGpuMaxInstructions, gpu::kLbGpuMaxConstantWords) + 2) / 3);
         if (!base64(entry["base64"], static_cast<std::size_t>(maximumText), kernel.packet))
             return reader.fail(at + ".base64", "missing, oversized or not canonical Base64");
         auto message = std::string{};
@@ -554,16 +553,18 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         const auto* bytes = kernel.packet.data();
         for (auto index = 0u; index < kernel.instructions; ++index)
         {
-            const auto* instruction = bytes + gpu::kLbGpuInstructionBlockBytes * (index + 1);
-            const auto op = detail::word(instruction);
+            // #225: words op | type << 16, destination, a, b, c, d, aux, integer.
+            const auto* instruction = bytes + gpu::kLbGpuPacketHeaderBytes + std::size_t{gpu::kLbGpuInstructionBytes} * index;
+            const auto op = detail::word(instruction) & 0xffffu;
+            const auto type = (detail::word(instruction) >> 16) & 0xffu;
             if (op == 52 || op == 53)
             {
                 const auto& field = out.resources[detail::word(instruction + 24)].field;
-                if (detail::word(instruction + 48) != field->encoding || (op == 52 && lanes(detail::word(instruction + 20)) != field->components))
+                if (detail::word(instruction + 28) != field->encoding || (op == 52 && lanes(type) != field->components))
                     return reader.fail(where, "kernel " + kernel.id + ": a Field instruction disagrees with its field contract");
             }
             // Flow maps are signed normalized (encoding 0).
-            if (op == 41 && detail::word(instruction + 48) != 0)
+            if (op == 41 && (detail::word(instruction + 28) & 0xffffu) != 0)
                 return reader.fail(where, "kernel " + kernel.id + ": a FlowMap instruction disagrees with its resource");
         }
     }

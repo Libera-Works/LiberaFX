@@ -10,9 +10,22 @@ namespace liberafx::gpu {
 
 inline constexpr std::uint32_t kLbGpuParticleStrideBytes = 80u;
 inline constexpr std::uint32_t kLbGpuUniformBufferBytes = 48u;
-inline constexpr std::uint32_t kLbGpuInstructionBlockBytes = 64u;
+// #225 LGPK (docs/design/vm-typed-values.md, "#225: the concrete GPU format"): a 64-byte header, 32-byte instructions,
+// then the constant pool (words, padded to 16 bytes). Registers are words: at most 512 per particle (2 KiB, limit
+// gpu-registers), word-major in a uint buffer (Registers[word * capacity + particle]).
+inline constexpr std::uint32_t kLbGpuPacketHeaderBytes = 64u;
+inline constexpr std::uint32_t kLbGpuInstructionBytes = 32u;
 inline constexpr std::uint32_t kLbGpuKernelThreadsX = 64u;
-inline constexpr std::uint32_t kLbGpuMaxRegisters = 128u;
+inline constexpr std::uint32_t kLbGpuMaxRegisterWords = 512u;
+inline constexpr std::uint32_t kLbGpuMaxInstructions = 16384u;
+inline constexpr std::uint32_t kLbGpuMaxConstantWords = 16384u;
+// Operand words: 0xffffffff none; else bits 0-23 the word offset, 24-27 the value type, 31 a constant-pool offset.
+inline constexpr std::uint32_t kLbGpuNoOperand = 0xffffffffu;
+inline constexpr std::uint32_t kLbGpuConstantOperand = 0x80000000u;
+inline constexpr auto gpuPacketBytes(std::uint64_t instructions, std::uint64_t constantWords) -> std::uint64_t
+{
+    return kLbGpuPacketHeaderBytes + instructions * kLbGpuInstructionBytes + (constantWords + 3u) / 4u * 16u;
+}
 inline constexpr std::uint64_t kLbGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
 inline constexpr std::uint32_t kLbGpuMaxParticlesPerPlayer = 1'000'000u;
 inline constexpr std::uint32_t kLbGpuMaxFlowSteps = 64u;

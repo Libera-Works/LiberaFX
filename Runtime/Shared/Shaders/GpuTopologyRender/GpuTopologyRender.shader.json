@@ -19,7 +19,7 @@
     // The Ribbon Draw's Render Graph packet (renderGraph in the delivery).
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     // PointCapacity x register count.
-    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     // OutputStride (12) floats per point: position 0-2, size 3-4, color 5-8, normal 9-11.
     { "name": "Outputs", "kind": "rwBuffer", "type": "float" }
   ],

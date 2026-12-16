@@ -233,21 +233,24 @@ internal static partial class Program
                 Check(Marshal.OffsetOf<GpuInstruction>(nameof(GpuInstruction.FloatImmediate)).ToInt32() == 32, "Float offset");
                 Check(Marshal.OffsetOf<GpuInstruction>(nameof(GpuInstruction.Integer0)).ToInt32() == 48, "Integer offset");
                 Check(Convert.ToHexString(bytes.AsSpan(32, 16)) == "00112233445566778899AABBCCDDEEFF", "Canonical big endian GUID");
-                Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12, 4)) == c.Instructions.Count, "Count");
-                Check(bytes.Length == 64 + c.Instructions.Count * 64, "Packet size");
+                // #225: 32-byte instructions, then the constant pool; constants are pool operands, never instructions.
+                var encoded = c.Encoded;
+                Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(8, 4)) == 32, "Instruction bytes");
+                Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12, 4)) == encoded.Instructions.Count, "Count");
+                Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(16, 4)) == encoded.RegisterWords, "Register words");
+                Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(28, 4)) == encoded.Constants.Count, "Constant words");
+                Check(bytes.Length == 64 + encoded.Instructions.Count * 32 + (encoded.Constants.Count + 3) / 4 * 16, "Packet size");
                 Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(48, 4)) == 1, "Default age flag");
-                for (int i = 0; i < c.Instructions.Count; i++)
-                {
-                    var instruction = c.Instructions[i];
-                    int o = 64 + i * 64;
-                    Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(o + 4, 4)) == instruction.Destination, "Register LE");
-                    if (instruction.Type == GpuType.UInt && instruction.Opcode == GpuInstructionOpcode.Constant)
-                        Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(o + 48, 4)) == uint.MaxValue, "Uint immediate is exact");
-                    if (instruction.Type == GpuType.Int)
-                        Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(o + 48, 4)) == 0x80000000u, "Signed bits not float-cast");
-                    if (instruction.Type == GpuType.Float)
-                        Check(BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(o + 32, 4)) == 1.25f, "Float LE");
-                }
+                Check(encoded.Instructions.All(words => (words[0] & 0xffff) != (uint)GpuInstructionOpcode.Constant), "No constant instructions");
+                var store = encoded.Instructions[^1];
+                Check((store[0] & 0xffff) == (uint)GpuInstructionOpcode.WriteAttribute && store[1] == uint.MaxValue &&
+                    (store[2] & GpuEncodedKernel.ConstantBit) != 0 && (store[2] >> 24 & 15) == (uint)GpuType.UInt, "The store reads a UInt pool constant");
+                var pool = 64 + encoded.Instructions.Count * 32;
+                Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(pool + 4 * (int)(store[2] & 0xffffff), 4)) == uint.MaxValue,
+                    "Uint constant is exact");
+                for (int i = 0; i < encoded.Instructions.Count; i++)
+                    for (int k = 0; k < 8; k++)
+                        Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(64 + i * 32 + 4 * k, 4)) == encoded.Instructions[i][k], "Instruction LE");
                 Check(c.Instructions[^1].Opcode == GpuInstructionOpcode.WriteAttribute, "SSA stores last");
                 bytes[0] = 0;
                 Check(c.SerializeLittleEndian()[0] == 'L', "Packet arrays are independent");
@@ -267,7 +270,9 @@ internal static partial class Program
                 var rk = compiled.RegisterKernels[0];
                 Check(rk.RegisterCount >= 2, "RegisterCount includes lowered FCurve scratch registers");
                 Check(rk.Instructions.Any(i => i.Opcode == GpuInstructionOpcode.Lerp), "Bytecode lowers FCurve via Lerp/Select");
-                Check(rk.SerializeLittleEndian().Length == 64 + rk.Instructions.Count * 64, "Serialized packet length matches");
+                Check(rk.SerializeLittleEndian().Length == 64 + rk.Encoded.Instructions.Count * 32 + (rk.Encoded.Constants.Count + 3) / 4 * 16, "Serialized packet length matches");
+                Check(rk.Encoded.Instructions.Count < rk.Instructions.Count && rk.RegisterWords < rk.RegisterCount,
+                    "#225: curve constants move to the pool and registers are reused");
             });
             RunExtensionTests();
             RunFastMathTwinTests();
