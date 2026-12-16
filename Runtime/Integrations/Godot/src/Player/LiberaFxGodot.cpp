@@ -32,8 +32,10 @@ bool LiberaSharedEffectWorld::queue(LiberaEffectPlayer& player, uint64_t generat
         const auto result = EffectWorld::create(worldOptions(), world_);
         if (result != Result::Ok) { return false; }
     }
+    // #256: once per pass, by the player's stamp (searching pending_ was O(n^2) with 1,000 players).
+    if (player.shared_queued(this, queuePass_)) { return false; }
+    player.mark_shared_queued(this, queuePass_);
     const auto id = static_cast<uint64_t>(player.get_instance_id());
-    for (const auto& pending : pending_) { if (pending.player == id) { return false; } }
     pending_.push_back({id, generation, time, delta, player.shared_revision()});
     return true;
 }
@@ -43,6 +45,7 @@ void LiberaSharedEffectWorld::_process(double)
     (void)prepared.update();
     if (pending_.empty()) { return; }
     pending_.swap(ready_);
+    queuePass_ = ++nextQueuePass_;
     auto count = std::size_t{};
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];

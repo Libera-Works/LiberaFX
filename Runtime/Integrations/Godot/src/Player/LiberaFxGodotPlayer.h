@@ -84,6 +84,10 @@ class LiberaSharedEffectWorld final : public Node {
     struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
     std::unique_ptr<EffectWorld> world_;
     std::vector<Pending> pending_, ready_;
+    // #256: players stamp the pass they queue in; a new pass each time pending_ is taken. Passes come from one counter
+    // for every world, so a world created at a freed world's address never sees an old stamp.
+    static inline uint64_t nextQueuePass_ = 0;
+    uint64_t queuePass_ = ++nextQueuePass_;
     std::vector<EffectFrame> frames_;
     std::vector<std::size_t> frameIndices_;
     // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
@@ -558,6 +562,9 @@ private:
     double effectOrigin_[3]{};
 public:
     uint64_t shared_revision() const { return sharedRevision_; }
+    // #256: the shared world's queue pass this player is queued in (a stamp instead of searching the pending list).
+    bool shared_queued(const void* world, uint64_t pass) const { return queuedWorld_ == world && queuedPass_ == pass; }
+    void mark_shared_queued(const void* world, uint64_t pass) { queuedWorld_ = world; queuedPass_ = pass; }
     const CoordinateBasis& coordinate_basis() const { return coordinateBasis_; }
     void record_shared_frame(std::size_t effects, const EffectWorldStats& world)
     {
@@ -566,6 +573,8 @@ public:
     }
 private:
     uint64_t sharedRevision_ = 0;
+    const void* queuedWorld_ = nullptr;
+    uint64_t queuedPass_ = 0;
     int64_t sharedFrameEffects_ = 0, sharedFrameWorkers_ = 0;
     double sharedFrameAdvanceMs_ = 0;
 };

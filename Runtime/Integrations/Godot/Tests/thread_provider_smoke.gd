@@ -61,6 +61,16 @@ func run() -> void:
 			return
 		print("thread_provider_smoke: timing, 100 Fountain effects, %s: world advance %.3f ms per frame, advance_together call %.3f ms per frame" %
 			["one thread" if lanes == 1 else "automatic threads", timed["advance_ms"], timed["process_ms"]])
+	# #256: 1,000 small effects queued by their own _process into the shared world (the queue's duplicate check is a
+	# stamp per player, not a search of the pending list). Time = Godot's process time per frame, steady state.
+	var crowd := []
+	for i in 1000:
+		crowd.append(0)
+	var queued: Dictionary = await play_queued(crowd, 180, 150)
+	if queued.is_empty():
+		return
+	print("thread_provider_smoke: timing, 1000 small effects queued by _process, automatic threads: process %.3f ms per frame, %d effects advanced together" %
+		[queued["process_ms"], queued["effects"]])
 	print("thread_provider_smoke: passed")
 	quit(0)
 
@@ -105,6 +115,33 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0) 
 		player.queue_free()
 	await process_frame
 	return {"digests": digests, "advance_ms": advance / frames, "process_ms": process / frames, "lanes": used}
+
+
+# Plays the effects with their own _process (each queues into the shared world) and averages the process time.
+func play_queued(kinds: Array, warmup: int, frames: int) -> Dictionary:
+	ProjectSettings.set_setting(SETTING, 0)
+	var old := root.get_node_or_null("__LiberaFxSharedWorld")
+	if old:
+		old.free()
+	var players := []
+	for i in kinds.size():
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		root.add_child(player)
+		if not check(player.play_package(packages[kinds[i]]) == 0, "Play queued effect %d" % i):
+			return {}
+		players.append(player)
+	for frame in warmup:
+		await process_frame
+	var process := 0.0
+	for frame in frames:
+		await process_frame
+		process += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var stats: Dictionary = players[0].get_render_stats()
+	var effects := int(stats.get("simulation_shared_frame_effects", 0))
+	for player in players:
+		player.queue_free()
+	await process_frame
+	return {"process_ms": process / frames, "effects": effects}
 
 
 func check(condition: bool, label: String) -> bool:
