@@ -85,6 +85,9 @@ namespace LiberaFx.Unity
         internal LiberaFxPreparedTextureParameter[] textureParameters = Array.Empty<LiberaFxPreparedTextureParameter>();
         internal LiberaFxRenderInputPayload[] materialInputs = Array.Empty<LiberaFxRenderInputPayload>();
         internal string[] materialParameterPropertyNames = Array.Empty<string>();
+        // #254: the Ribbon renderer's node id (its draw-visibility entry).
+        internal string nodeId;
+        internal byte[] nodeIdBytes;
 
         /// <summary>
         /// A Ribbon renderer Core described (node.ribbon) with its Unity texture and material. Core checked the source, the
@@ -124,7 +127,9 @@ namespace LiberaFx.Unity
                 useProceduralShader = useProceduralShader,
                 textureParameters = textureParameters ?? Array.Empty<LiberaFxPreparedTextureParameter>(),
                 materialParameterPropertyNames = materialParameterPropertyNames ?? Array.Empty<string>(),
-                materialInputs = materialInputs.ToArray()
+                materialInputs = materialInputs.ToArray(),
+                nodeId = node.nodeId,
+                nodeIdBytes = Guid.TryParse(node.nodeId, out var id) ? id.ToByteArray() : null
             };
             if (prepared.materialInputs.Length != prepared.materialParameterPropertyNames.Length)
             {

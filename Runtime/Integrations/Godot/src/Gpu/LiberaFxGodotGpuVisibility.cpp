@@ -44,6 +44,11 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
             topology.drawSkipped = topology.visualId != 0 && !draw.surface() && !draw.target.renderTexture &&
                 draw.sort.levels.table && !draw_order::drawnAnywhere(draw.sort, topology.visualId, emitter.lodUnitsPerMetre,
                     emitter.sortAnchor, emitter.lodTier);
+            // Listed with the other cards: "off (quality/LOD)" while skipped.
+            if (topology.visualId != 0 && !draw.publishOnly)
+                visibility.build(visibility::Tracker::key(emitter.nodeId.data(), container,
+                                     emitter.instanceId, 7u | static_cast<std::uint32_t>(index) << 8),
+                    true, "gpuRibbon", emitter.nodeId.data(), topology.drawSkipped);
             topology.renderSkipped = draw.links == 0 && std::none_of(emitter.pointSetPublishes.begin(),
                 emitter.pointSetPublishes.end(), [index](const auto& publish) { return publish.topology == index; });
             if (!draw.readsLodFade || topology.visualId == 0) continue;

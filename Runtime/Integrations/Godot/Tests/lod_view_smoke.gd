@@ -13,6 +13,10 @@ extends SceneTree
 #     #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon (a second instance of the strip for the other camera);
 #     quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons (RenderingDevice renderers: a second published image and node);
 #     quality-lod-fade-gpu-decal.lfxp with GPU decals projected on a lit wall (a second decal set read back);
+#   - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp (RenderingDevice renderers), red
+#     Trail ribbons near-only with no transition: with both cameras at 30 m the ribbon is listed "off (quality/LOD)" and
+#     its built count stands still (no strip / GPU mesh part); the first frame the near camera draws it again shows the
+#     whole trail (at least half the red it showed before), so the Trail history kept running;
 #   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
 #     alive on Low, and the first frame back on High holds at most what one frame spawns.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
@@ -138,6 +142,9 @@ func run() -> void:
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-ribbon.lfxp")
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu-decal.lfxp", true)
+		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon")
+		# the CPU trail sample's glow texture is procedural (a RenderingDevice too)
+		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon")
 	if RenderingServer.get_rendering_device() != null:
 		await gpu_stop(near_view)
 	set_tier(-1)
@@ -255,6 +262,71 @@ func count(image: Image) -> Dictionary:
 			elif low_r and low_g and c.b > 0.5:
 				counts.blue += 1
 	return counts
+
+
+# #254/#258: a Trail ribbon no camera draws builds no strip (GPU: no mesh part) but keeps its Trail history.
+func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera: Camera3D, file: String, kind: String) -> void:
+	var package := FileAccess.get_file_as_bytes("res://" + file)
+	if package.is_empty():
+		fail("compiler fixture res://%s is missing" % file)
+		return
+	var holder := Node3D.new()
+	near_view.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	set_tier(2)
+	place(near_camera, 5.0)
+	place(far_camera, 30.0)
+	if player.play_package(package) != 0 or not player.is_playing():
+		fail("%s does not play" % file)
+		return
+	player.set_process(false)
+	for i in range(40):
+		player.advance(1.0 / 60.0)
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var reference: int = count(near_view.get_texture().get_image()).red
+	place(near_camera, 30.0)
+	for i in range(4):
+		player.advance(1.0 / 60.0)
+		await process_frame
+	var before := ribbon_entry(player, kind)
+	for i in range(20):
+		player.advance(1.0 / 60.0)
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var after := ribbon_entry(player, kind)
+	var hidden: int = count(near_view.get_texture().get_image()).red
+	place(near_camera, 5.0)
+	var back := 0
+	var frames := 0
+	while frames < 8 and back <= MIN_PIXELS:
+		player.advance(1.0 / 60.0)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		back = count(near_view.get_texture().get_image()).red
+		frames += 1
+	print("OBS: skip %s: drawn red %d; unseen %s, built %d -> %d, red %d; first frame back (%d) red %d" % [file, reference,
+		after.state, before.built, after.built, hidden, frames, back])
+	if reference <= MIN_PIXELS:
+		fail("%s: the near camera shows the ribbon (red %d)" % [file, reference])
+	if after.state != "off (quality/LOD)" or after.built != before.built:
+		fail("%s: no camera draws it: %s is off and builds nothing (%s, built %d -> %d)" % [file, kind, after.state, before.built, after.built])
+	if hidden != 0:
+		fail("%s: at 30 m nothing is drawn (red %d)" % [file, hidden])
+	if back * 2 < reference:
+		fail("%s: the first frame back shows the whole trail (red %d of %d)" % [file, back, reference])
+	player.stop()
+	holder.queue_free()
+	place(far_camera, 30.0)
+
+
+# The first visibility entry of kind (its state and built frames).
+func ribbon_entry(player: Variant, kind: String) -> Dictionary:
+	for draw in player.get_draw_visibility():
+		if str(draw.get("kind", "")) == kind:
+			return {"state": str(draw.get("state", "")), "built": int(draw.get("built", 0))}
+	return {"state": "missing", "built": -1}
 
 
 # #236: the cards listed "off (quality/LOD)" and their built frames.

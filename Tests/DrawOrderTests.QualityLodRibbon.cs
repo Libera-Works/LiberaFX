@@ -59,6 +59,26 @@ public static partial class DrawOrderTests
         WriteFadeFixture(directory, QualityLodFadeGpuDecalFixture, graph);
     }
 
+    /// <summary>
+    /// #254/#258 quality-lod-skip-cpu-trail.lfxp and quality-lod-skip-gpu-trail.lfxp: the CpuGlowTrails and GpuGlowTrails
+    /// samples' Trail ribbons in red, drawn only closer than 20 m with no LOD transition. Engine tests: while no view is
+    /// near, the ribbon's strip / GPU mesh part is not built (its visibility entry is off and its built count stands
+    /// still); the first frame a view draws it again shows the whole trail (Trail history kept running).
+    /// </summary>
+    public const string QualityLodSkipCpuTrailFixture = "quality-lod-skip-cpu-trail.lfxp";
+    public const string QualityLodSkipGpuTrailFixture = "quality-lod-skip-gpu-trail.lfxp";
+
+    private static void WriteQualityLodSkipFixtures(string directory)
+    {
+        foreach (var (sample, file) in new[] { ("CpuGlowTrails", QualityLodSkipCpuTrailFixture), ("GpuGlowTrails", QualityLodSkipGpuTrailFixture) })
+        {
+            var replaced = 0;
+            var graph = FadeRibbons(ParticleSamples.Create(sample), ref replaced);
+            Require(replaced > 0, $"{file} has a Ribbon renderer.");
+            WriteFadeFixture(directory, file, graph, transition: 0);
+        }
+    }
+
     private static GraphSnapshot FadeRibbons(GraphSnapshot graph, ref int replaced)
     {
         var nodes = new List<GraphNodeSnapshot>();

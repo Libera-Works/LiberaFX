@@ -138,7 +138,76 @@ namespace LiberaFx.Unity.Editor
             FadePerView(directory, near, far, "quality-lod-fade.lfxp");
             FadePerView(directory, near, far, "quality-lod-fade-ribbon.lfxp"); // #258 a CPU ribbon
             FadePerView(directory, near, far, "quality-lod-fade-gpu-ribbon.lfxp"); // #258 a GPU ribbon
+            SkipWhileUnseen(directory, near, far, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon"); // #254/#258
+            SkipWhileUnseen(directory, near, far, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon");
             GpuStop(directory);
+        }
+
+        // #254/#258 quality-lod-skip-*-trail.lfxp, a red Trail ribbon near-only with no transition: with both cameras at 30 m
+        // it is listed "off (quality/LOD)" and its built count stands still (CPU: no strip; GPU: no mesh part); the first
+        // frame the near camera draws it again shows the whole trail (at least half the red it showed), so the Trail
+        // history kept running.
+        static void SkipWhileUnseen(string directory, Camera near, Camera other, string file, string kind)
+        {
+            var path = Path.Combine(directory, file);
+            Require(File.Exists(path), "Missing fixture " + path);
+            LiberaFxQuality.Tier = 2;
+            void Place(Camera camera, float distance)
+            {
+                camera.transform.position = new Vector3(0, 0, -distance);
+                camera.transform.LookAt(Vector3.zero);
+                camera.fieldOfView = 2 * Mathf.Atan(2.2f / distance) * Mathf.Rad2Deg;
+            }
+            Place(near, 5);
+            Place(other, 30);
+            LiberaFxLodViews.Redecide();
+            var bytes = File.ReadAllBytes(path);
+            var copy = Play("LOD Skip", bytes, GpuBindings(bytes));
+            var time = 5 / 60d;
+            int Step()
+            {
+                Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                var nearImage = Capture(near);
+                var otherImage = Capture(other);
+                var red = RedYellow(nearImage).red;
+                Object.DestroyImmediate(nearImage);
+                Object.DestroyImmediate(otherImage);
+                LiberaFxLodViews.Redecide();
+                return red;
+            }
+            (string state, ulong built) Entry()
+            {
+                var entries = new List<LiberaFxDrawVisibility.Entry>(copy.InspectDrawVisibility());
+                foreach (var runtime in copy.GetComponentsInChildren<LiberaGpuParticleRuntime>(true))
+                    entries.AddRange(runtime.InspectDrawVisibility());
+                foreach (var entry in entries)
+                    if (entry.kind == kind) return (entry.state.ToString(), entry.built);
+                return ("missing", ulong.MaxValue);
+            }
+            var reference = 0;
+            for (var frame = 0; frame < 40; ++frame) reference = Step();
+            Place(near, 30);
+            for (var frame = 0; frame < 4; ++frame) Step();
+            var before = Entry();
+            var hidden = 0;
+            for (var frame = 0; frame < 20; ++frame) hidden = Step();
+            var after = Entry();
+            Place(near, 5);
+            var back = 0;
+            var frames = 0;
+            while (frames < 8 && back <= MinimumPixels)
+            {
+                back = Step();
+                ++frames;
+            }
+            Debug.Log($"OBS: skip {file}: drawn red {reference}; unseen {after.state}, built {before.built} -> {after.built}, red {hidden}; first frame back ({frames}) red {back}");
+            Check(reference > MinimumPixels, $"{file}: the near camera shows the ribbon (red {reference}).");
+            Check(after.state == nameof(LiberaFxDrawVisibility.State.Off) && after.built == before.built,
+                $"{file}: no camera draws it: {kind} is off and builds nothing ({after.state}, built {before.built} -> {after.built}).");
+            Check(hidden == 0, $"{file}: at 30 m nothing is drawn (red {hidden}).");
+            Check(back * 2 >= reference, $"{file}: the first frame back shows the whole trail (red {back} of {reference}).");
+            copy.Stop();
+            Object.DestroyImmediate(copy.gameObject);
         }
 
         static (int off, ulong built) OffDraws(LiberaFxSpawnableComponent component)

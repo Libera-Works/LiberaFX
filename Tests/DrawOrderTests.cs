@@ -423,6 +423,7 @@ public static partial class DrawOrderTests
         WriteQualityLodFadeFixture(directory);
         WriteQualityLodFadeRibbonFixtures(directory);
         WriteQualityLodFadeGpuDecalFixture(directory);
+        WriteQualityLodSkipFixtures(directory);
         WriteQualityLodViewFixtures(directory);
         WriteQualityStopGpuFixture(directory);
     }

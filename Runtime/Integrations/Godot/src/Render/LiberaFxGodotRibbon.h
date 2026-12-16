@@ -29,6 +29,8 @@ namespace liberafx::godot_adapter {
 // All methods and destruction must run on Godot's owner thread.
 class RibbonRenderer final {
 public:
+    // #254: whether the last update built the strip (false: no camera drew it, only Trail history and topology ran).
+    auto buildsMesh() const -> bool { return buildsMesh_; }
     // A Ribbon renderer as Core describes it (draw::Draw::ribbon), checked for Godot.
     static auto prepare(const ribbon_adapter::Definition& described, const godot::Ref<godot::Texture2D>& texture,
                         ribbon_adapter::Definition& definition, godot::String& error) -> bool;
@@ -85,6 +87,7 @@ private:
     // (else only its Trail history and topology run) and the first group of cameras' LOD Fade; after it, one more
     // instance per further group of cameras, shown only to that group (RibbonFade.cpp).
     auto beginFade(std::uint32_t mask) -> int;
+    bool buildsMesh_ = true; // #254 (buildsMesh)
     auto updateFadeVariants(godot::Node3D& scope, int groups, godot::String& error) -> bool;
     void hideFadeVariants(std::size_t keep);
     struct FadeVariant final {

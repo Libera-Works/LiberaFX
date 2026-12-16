@@ -32,6 +32,10 @@ namespace LiberaFx.Unity
         private readonly List<(Mesh mesh, LiberaFxRenderSubmission submission)> fadeVariants =
             new List<(Mesh, LiberaFxRenderSubmission)>();
         private int readsLodFade = -1;
+        /// <summary>#254: whether the last update built the strip (false: no camera drew it; Trail and topology ran).</summary>
+        internal bool BuildsMesh { get; private set; } = true;
+        internal string NodeId => definition.nodeId;
+        internal byte[] NodeIdBytes => definition.nodeIdBytes;
 
         /// <summary>Whether the strip is built this frame, and its LOD Fade; returns the groups of cameras.</summary>
         private int BeginFade()
@@ -41,7 +45,10 @@ namespace LiberaFx.Unity
             var sort = definition.sort;
             var slot = !string.IsNullOrEmpty(sort.slot); // a slot is one texture for every camera: it follows LOD itself
             if (readsLodFade == 1 && !slot) LiberaFxLodViews.MarkFades(sort);
-            var builds = slot || LiberaFxLodViews.DrawnAnywhere(sort, parent);
+            // #254: asked of the rendering cameras (Builds), not of the cameras that checked a submission lately
+            // (DrawnAnywhere): a ribbon with no strip submits nothing, so it would never be seen again.
+            var builds = slot || LiberaFxLodViews.Builds(sort, parent);
+            BuildsMesh = builds;
             NativeInstance.Check(NativeRibbonFade.libera_ribbon_adapter_set_build_mesh(adapter, builds ? (byte)1 : (byte)0));
             if (!builds || readsLodFade != 1 || slot) return 1;
             var groups = LiberaFxLodViews.FadeGroups(sort, parent);

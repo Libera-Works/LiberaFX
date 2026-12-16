@@ -507,7 +507,13 @@ every view (ribbons, see §8.2.8) read the value of the view that shows them mos
   Trail history and the topology build keep running; the draw arguments, the published image and the per-group copies
   are not made, and the Render Graph runs only while a link (constraints) reads the built points (Point Sets read
   their own publish-only topologies). Unreal's built-in strip renders per view, so a view that does not draw it runs
-  none of its draw passes.
+  none of its draw passes. Every engine lists ribbons with the other cards' draw visibility (Unreal `ribbon` in
+  `GetNativePrimitiveSortInfo`, Unity and Godot `cpuRibbon` / `gpuRibbon`): `off (quality/LOD)` while skipped, built
+  frames otherwise. Unity's CPU ribbon asks the rendering cameras (`LiberaFxLodViews.Builds`): `DrawnAnywhere` only
+  knows cameras that checked a submission, and a ribbon with no strip submits nothing. Tests: the skip fixtures
+  `quality-lod-skip-cpu-trail.lfxp` / `quality-lod-skip-gpu-trail.lfxp` in `Libera.Runtime.LodViews`,
+  `LiberaLodViewVerification` and `lod_view_smoke` (off while no view is near, built frames still, the first frame
+  back shows the whole trail).
 - Unreal GPU quality Stop (#231, #258): the first stopped frame clears the particle buffer in place
   (`AddClearUAVPass`) and restarts the spawn cursor, carry and bursts; buffers, materials and view hooks stay (a fluid
   still restarts from a fresh state).

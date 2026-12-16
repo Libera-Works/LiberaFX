@@ -74,18 +74,20 @@ public static partial class DrawOrderTests
         };
     }
 
-    private static void WriteFadeFixture(string directory, string file, GraphSnapshot graph)
+    // transition: the LOD window in seconds (the fade fixtures: the 10 s maximum; the #254 skip fixtures: none).
+    private static void WriteFadeFixture(string directory, string file, GraphSnapshot graph,
+        double transition = DrawLevels.MaximumTransition)
     {
         var near = new LodTierBands(null, [20]);
         graph = graph with
         {
             AutoDestroyWhenIdle = false,
-            LodLevels = new ScopeLodLevels(DrawLevels.DefaultHysteresis, [near, near, near, near, near], DrawLevels.MaximumTransition)
+            LodLevels = new ScopeLodLevels(DrawLevels.DefaultHysteresis, [near, near, near, near, near], transition)
         };
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
-        Require(render.RootElement.GetProperty(DrawLevelsLowering.Property).GetProperty("transition").GetDouble() ==
-            DrawLevels.MaximumTransition, $"{file} has a 10 s LOD transition.");
+        Require(render.RootElement.GetProperty(DrawLevelsLowering.Property).TryGetProperty("transition", out var written) ?
+            written.GetDouble() == transition : transition == 0.5, $"{file} has a {transition} s LOD transition.");
         File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
     }
 

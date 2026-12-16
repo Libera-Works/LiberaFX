@@ -340,6 +340,10 @@ namespace LiberaFx.Unity
             foreach (var plane in ribbons)
             {
                 plane.Update(host, rootScope, containerId, instanceId, localTime);
+                // #254: listed with the other cards: "off (quality/LOD)" while no camera draws it (no strip built).
+                var ribbonKey = LiberaFxDrawVisibility.Key(plane.NodeIdBytes, rootScope ? null : containerId, instanceId, 8u);
+                if (plane.BuildsMesh) visibility?.Build(ribbonKey, true, skipUnseenDraws, "cpuRibbon", plane.NodeId);
+                else visibility?.MarkOff(ribbonKey, "cpuRibbon", plane.NodeId);
             }
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {

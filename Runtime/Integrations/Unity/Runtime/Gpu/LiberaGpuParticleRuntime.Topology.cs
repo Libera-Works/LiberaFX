@@ -115,6 +115,13 @@ namespace LiberaFx.Unity
                     topology.SetFadeGroups(fadeScratch, transform);
                 }
                 topology.DrawSkipped = !topologySlots.ContainsKey(topology) && !LiberaFxLodViews.DrawnAnywhere(topology.Sort, transform); // #254
+                if (!topology.PublishOnly) // listed with the other cards: "off (quality/LOD)" while skipped
+                {
+                    var key = 2ul + (ulong)topologies.IndexOf(topology);
+                    var label = drawVisibility.Labeled(key) ? null : name; // Object.name makes a new string on every read
+                    if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", label);
+                    else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", label);
+                }
                 topology.Build(state.particles, program.capacity, time, drawRows, view, effectToWorld, qualityTier);
             }
         }

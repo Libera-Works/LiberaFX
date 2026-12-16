@@ -19,6 +19,7 @@ auto RibbonRenderer::beginFade(std::uint32_t mask) -> int
     const auto key = static_cast<std::uint64_t>(instance_.get().get_id());
     const auto builds = mask != 0;
     geometry_.setBuildMesh(builds);
+    buildsMesh_ = builds;
     if (!builds || !readsLodFade_) return 1;
     const auto fades = sortKey_.levels.table && sortKey_.framebuffer && mask != draw_order::kLbUnmanagedMask;
     const auto groups = fades ? lod_views::fadeVariants(key) : 1;

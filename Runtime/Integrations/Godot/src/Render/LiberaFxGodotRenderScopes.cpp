@@ -157,6 +157,10 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     ? godot::String("Ribbon render scope is unavailable.") : error);
                 return Result::InvalidArgument;
             }
+            // #254: listed with the other cards: "off (quality/LOD)" while no camera draws it (no strip built).
+            visibility_.build(visibility::Tracker::key(draw.nodeId.data(), child ? child->containerId.data() : nullptr,
+                                  child ? child->instanceId : 0, 8u), true, "cpuRibbon", draw.nodeId.data(),
+                !renderable.ribbon->buildsMesh());
             continue;
         }
         return Result::InvalidBinary; // Models draw through their CPU renderers; only ribbons are scope draws.

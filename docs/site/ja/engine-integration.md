@@ -149,7 +149,7 @@ LIBERA FX は、エンジンが 2 フレーム続けて描かなかった描画�
 | Unity | 前のフレームで、カードのカリング用ボックス（描画が Unity に渡すボックス）がカメラの視錐台に入った。省いている GPU カードでも、それが見えるカメラでは評価します。 | spawnable コンポーネントの **Skip Unseen Draws**（`SkipUnseenDraws`） | コンポーネント（CPU カード）と `LiberaGpuParticleRuntime`（GPU カード）の `InspectDrawVisibility()` と `GetDrawVisibility` |
 | Godot | カードのカリング用ボックスが、プレイヤーのビューポートで使われているカメラの視錐台に入っている。 | エフェクトプレイヤーの `skip_unseen_draws` | `get_draw_visibility()`（種類、ノード ID、状態、作った回数、省いた回数）、`get_render_stats()` の `draw_builds`・`draw_skips`・`draws_skipping` と `gpu_draw_*` |
 
-状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)`、`off (quality/LOD)`（今の品質ティア、またはすべてのカメラの LOD 帯でオフ。[品質とLOD](quality-lod.md)。スイッチに関係なく作りません）のいずれかです。エディタの **Mute** と
+状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)`、`off (quality/LOD)`（今の品質ティア、またはすべてのカメラの LOD 帯でオフ。[品質とLOD](quality-lod.md)。スイッチに関係なく作りません）のいずれかです。リボンも一覧に出ます（Unreal は種類 `ribbon`、Unity と Godot は `cpuRibbon` / `gpuRibbon`）。見えないときの省略はリボンにはかかりませんが、どのカメラも描画しない間は `off (quality/LOD)` になり、帯を作りません（Trail の履歴は動き続けます）。エディタの **Mute** と
 **Solo** はコンパイル時にカードを取り除きます。このスイッチは実行時の側で、毎フレームカードのデータを作るかどうかだけを決めます。
 
 ## 最初のエフェクトを再生する

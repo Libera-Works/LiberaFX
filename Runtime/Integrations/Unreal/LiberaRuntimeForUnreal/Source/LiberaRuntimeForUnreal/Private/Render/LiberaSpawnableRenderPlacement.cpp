@@ -72,6 +72,8 @@ void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimi
             if (!instance->Ribbons[index] || !instance->Ribbons[index]->GetSortInfo(info)) continue;
             info.Kind = TEXT("ribbon");
             info.RendererId = definition.Ribbons[index].Definition.nodeId;
+            // #254: its visibility (ShouldBuildDraw's key): "off (quality/LOD)" while no view draws it (no strip built).
+            Impl->FillVisibility(*current, info.RendererId, 8u | (uint32(index) << 8), info);
             primitives.Add(MoveTemp(info));
         }
         for (auto index = 0; index < definition.GpuModels.Num(); ++index)

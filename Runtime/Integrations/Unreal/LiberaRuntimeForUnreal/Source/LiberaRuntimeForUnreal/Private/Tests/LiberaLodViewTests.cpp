@@ -38,6 +38,8 @@
 //  - #249 quality-lod-fade.lfxp (§8.2.8): two views near the sprite both see red; one moves to 30 m and starts its
 //    LOD transition window (fading out: yellow) while the other still sees it fully (red): each view its own LOD Fade.
 //    #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon; quality-lod-fade-gpu-ribbon.lfxp with a GPU strip ribbon.
+//  - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp: a Trail ribbon no view draws builds no
+//    strip (CPU: listed off, built frames stand still) and shows its whole trail on the first frame back.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
 //    frame back on High holds at most what one frame spawns.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
@@ -310,6 +312,81 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             fading.FindRef(TEXT("red")) == 0);
         TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("5 m view at the same time: fully shown (red)")), shown.FindRef(TEXT("red")) > 20 &&
             shown.FindRef(TEXT("yellow")) == 0);
+    }
+
+    // #254/#258 a red Trail ribbon near-only with no transition: with both views at 30 m the CPU ribbon is listed "off
+    // (quality/LOD)" and builds no strip (its built frames stand still); the first frame a view draws it again shows
+    // the whole trail (Trail history kept running). The GPU strip renders per view: only the first frame back is checked.
+    for (const auto* fixture : {TEXT("quality-lod-skip-cpu-trail.lfxp"), TEXT("quality-lod-skip-gpu-trail.lfxp")})
+    {
+        TArray<uint8> skipBytes;
+        if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),
+                FFileHelper::LoadFileToArray(skipBytes, *FPaths::Combine(directory, fixture))))
+            return false;
+        auto* skipPackage = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(*FString::Printf(TEXT("Accept %s"), fixture), skipPackage->SetPackageBytes(skipBytes), ELiberaRuntimeResult::Ok))
+            return false;
+        effect->Stop();
+        effect->Package = skipPackage;
+        SetLiberaQualityTier(2);
+        if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), fixture, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+            return false;
+        const auto place = [&](USceneCaptureComponent2D* view, double metres)
+        {
+            view->GetOwner()->SetActorLocation(origin + FVector(-metres * 100, 0, 0));
+            view->FOVAngle = static_cast<float>(FMath::RadiansToDegrees(2 * FMath::Atan(2.2 / metres)));
+        };
+        // One engine frame: tick, both views capture, the near view's red pixels. An automation test runs inside one
+        // engine frame; LOD's "drawn in the last two frames" counts engine frames, so each step is one.
+        const auto frame = [&]() -> int32
+        {
+            ++GFrameCounter;
+            tick(1);
+            world->SendAllEndOfFrameUpdates();
+            nearView->CaptureScene();
+            farView->CaptureScene();
+            FlushRenderingCommands();
+            TArray<FFloat16Color> pixels;
+            nearView->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+            return Count(pixels).FindRef(TEXT("red"));
+        };
+        const auto ribbon = [&]() -> TPair<FString, int64>
+        {
+            auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
+            effect->GetNativePrimitiveSortInfo(primitives);
+            for (const auto& primitive : primitives)
+                if (primitive.Kind == TEXT("ribbon")) return {primitive.Visibility, primitive.BuiltFrames};
+            return {TEXT("missing"), -1};
+        };
+        const auto cpu = FString(fixture).Contains(TEXT("cpu"));
+        place(nearView, 5);
+        place(farView, 30);
+        const auto drawn = read(nearView, FString(TEXT("skip-drawn-")) + fixture).FindRef(TEXT("red"));
+        for (auto step = 0; step < 30; ++step) frame();
+        const auto reference = frame();
+        place(nearView, 30);
+        for (auto step = 0; step < 4; ++step) frame();
+        const auto before = ribbon();
+        auto hidden = 0;
+        for (auto step = 0; step < 20; ++step) hidden = frame();
+        const auto after = ribbon();
+        place(nearView, 5);
+        auto back = 0;
+        auto frames = 0;
+        while (frames < 8 && back <= 20)
+        {
+            back = frame();
+            ++frames;
+        }
+        AddInfo(FString::Printf(TEXT("%s: drawn red %d (%d); unseen %s, built %lld -> %lld, red %d; first frame back (%d) red %d"),
+            fixture, reference, drawn, *after.Key, before.Value, after.Value, hidden, frames, back));
+        TestTrue(*(FString(fixture) + TEXT(": the near view shows the ribbon")), reference > 20);
+        if (cpu)
+            TestTrue(*(FString(fixture) + TEXT(": no view draws it: off, no strip built")),
+                after.Key == TEXT("off (quality/LOD)") && after.Value == before.Value);
+        TestEqual(*(FString(fixture) + TEXT(": at 30 m nothing is drawn")), hidden, 0);
+        TestTrue(*(FString(fixture) + TEXT(": the first frame back shows the whole trail")), back * 2 >= reference);
+        place(nearView, 5);
     }
 
     // #231 a GPU Particle set to Stop and off on Low.
