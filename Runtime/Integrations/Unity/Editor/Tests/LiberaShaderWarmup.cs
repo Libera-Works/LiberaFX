@@ -16,12 +16,14 @@ namespace LiberaFx.Unity.Editor
     /// runs it once per project before the verifications, with its own long time limit. A new project's Library has no
     /// compiled shader variants, and the Editor compiles them when a kernel is first dispatched or a pass first drawn, so
     /// without this step the first verification that touches the Fluid kernels or the sprite shader (minutes of FXC each)
-    /// spends its own time limit compiling. This compiles every kernel of every package compute shader (one at a time:
-    /// ComputeShader.IsSupported compiles a missing kernel synchronously), then requests every pass of every package shader
+    /// spends its own time limit compiling. This compiles every kernel of every package compute shader, on a clone and on
+    /// the asset (one at a time: ComputeShader.IsSupported compiles a missing kernel synchronously; the runtime dispatches
+    /// clones, whose kernels are compiled and cached apart from the asset's, #253), then compiles every pass of every package shader
     /// for each combination of its local keywords and each instancing mode (none, INSTANCING_ON, PROCEDURAL_INSTANCING_ON
     /// for the indirect and procedural draws), plus the default variant of the shaders the package finds by name, waits
-    /// until ShaderUtil.IsPassCompiled reports each one (with a stall limit) and exits cleanly. The requests are asynchronous,
-    /// but in batch mode the Editor compiles each at its request, one at a time (measured 2026-12-14).
+    /// until ShaderUtil.IsPassCompiled reports each one (with a stall limit) and exits cleanly. The passes compile
+    /// synchronously at their request: asynchronous requests in template-seeded projects never reported IsPassCompiled
+    /// (every seeded warm-up ended at "2/40 shader passes" after the stall limit, #253).
     /// Exit code 0 unless the step itself throws; compile errors stay the verifications' job to report.
     /// With URP installed it also makes the project's first URP activation happen here (#241): the URP visual checks switch
     /// to a URP asset, and the first switch in a project creates the URP global settings and runs the Material Upgrader,
@@ -187,26 +189,34 @@ namespace LiberaFx.Unity.Editor
             var names = KernelPragma.Matches(File.ReadAllText(path)).Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
             var keywords = source.keywordSpace.keywords;
             var warmed = 0;
-            foreach (var combination in Combinations(keywords.Length))
+            // #253: a clone first, then the asset itself. The runtime dispatches clones (Object.Instantiate of the Resources
+            // shader, "LiberaGpuParticle(Clone)"), and a clone does not use the kernels compiled for the imported asset: the
+            // first clone in a project compiled Simulate again (427 s in a new copy) inside the first GPU verification. The
+            // clone comes first because a clone made after the asset's kernels are loaded copies them in memory (0.0 s) and
+            // leaves nothing in the shader cache for the next Editor process, as the runtime's clone is made from a fresh load.
+            foreach (var clone in new[] { true, false })
             {
-                var shader = keywords.Length == 0 ? source : UnityEngine.Object.Instantiate(source);
-                try
+                foreach (var combination in Combinations(keywords.Length))
                 {
-                    for (var i = 0; i < keywords.Length; i++) shader.SetKeyword(keywords[i], (combination & (1 << i)) != 0);
-                    foreach (var name in names)
+                    var shader = keywords.Length == 0 && !clone ? source : UnityEngine.Object.Instantiate(source);
+                    try
                     {
-                        if (!shader.HasKernel(name)) { Debug.Log(Tag + "skip " + path + " " + name + " (not a kernel on this platform)"); continue; }
-                        var watch = Stopwatch.StartNew();
-                        var index = shader.FindKernel(name);
-                        // IsSupported needs the compiled kernel, so it compiles the variant (synchronously) when it is missing.
-                        var supported = shader.IsSupported(index);
-                        shader.GetKernelThreadGroupSizes(index, out _, out _, out _);
-                        Debug.Log(Tag + "compute " + path + " " + name + (keywords.Length == 0 ? "" : " keywords " + combination) +
-                            (supported ? "" : " (unsupported)") + " " + Seconds(watch));
-                        warmed++;
+                        for (var i = 0; i < keywords.Length; i++) shader.SetKeyword(keywords[i], (combination & (1 << i)) != 0);
+                        foreach (var name in names)
+                        {
+                            if (!shader.HasKernel(name)) { Debug.Log(Tag + "skip " + path + " " + name + " (not a kernel on this platform)"); continue; }
+                            var watch = Stopwatch.StartNew();
+                            var index = shader.FindKernel(name);
+                            // IsSupported needs the compiled kernel, so it compiles the variant (synchronously) when it is missing.
+                            var supported = shader.IsSupported(index);
+                            shader.GetKernelThreadGroupSizes(index, out _, out _, out _);
+                            Debug.Log(Tag + "compute " + path + " " + name + (clone ? " clone" : "") +
+                                (keywords.Length == 0 ? "" : " keywords " + combination) + (supported ? "" : " (unsupported)") + " " + Seconds(watch));
+                            warmed++;
+                        }
                     }
+                    finally { if (shader != source) UnityEngine.Object.DestroyImmediate(shader); }
                 }
-                finally { if (shader != source) UnityEngine.Object.DestroyImmediate(shader); }
             }
             return warmed;
         }
@@ -237,7 +247,11 @@ namespace LiberaFx.Unity.Editor
                         material.enableInstancing ? new[] { "instanced" } : Array.Empty<string>())) + "]";
                     for (var pass = 0; pass < material.passCount; pass++)
                     {
-                        ShaderUtil.CompilePass(material, pass, false);
+                        // #253: synchronously. Asynchronous requests in a project seeded from the template (#238) never
+                        // reported IsPassCompiled: every seeded warm-up stopped at "2/40 shader passes" after the 15-minute
+                        // stall limit (the Editor's first Search indexing runs meanwhile), so each run lost 15 minutes and
+                        // still left the passes to the verifications.
+                        ShaderUtil.CompilePass(material, pass, true);
                         Pending.Add(new Request { Label = name + " pass " + pass, Material = material, Pass = pass });
                         requested++;
                     }
