@@ -16,11 +16,16 @@ namespace {
 
 std::atomic<int> accepted{0};
 
-uint32_t LIBERA_INTEROP_CALL enqueue(void*, LiberaJob job, void* data)
+// #251 form A: the engine's parallel-for (here: the caller and two std::threads).
+void LIBERA_INTEROP_CALL parallelFor(void*, uint32_t count, LiberaParallelTask task, void* context)
 {
     ++accepted;
-    std::thread([job, data]() { job(data); }).detach();
-    return 1;
+    std::atomic<uint32_t> next{0};
+    const auto body = [&] { for (auto index = next.fetch_add(1); index < count; index = next.fetch_add(1)) task(context, index); };
+    std::thread first(body), second(body);
+    body();
+    first.join();
+    second.join();
 }
 
 } // namespace
@@ -83,14 +88,14 @@ int main(int argc, char** argv)
     require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &other, &compatible) == LIBERA_OK &&
         compatible);
 
-    // A world on the engine's job system: jobs go through enqueue, results come back joined.
+    // A world on the engine's parallel-for (#251 form A): results come back joined.
     auto options = LiberaEffectWorldOptions{};
     options.structSize = sizeof(options);
     options.maximumEffects = 8;
-    options.workers = 3;
+    options.lanes = 3;
     options.minimumParallelWorkSet = 1;
     options.minimumParallelWork = 0;
-    options.enqueue = enqueue;
+    options.parallelFor = parallelFor;
     auto world = LiberaEffectWorldHandle{};
     require(libera_effect_world_create_ex(&options, &world) == LIBERA_OK && world);
     for (auto frame = 1; frame <= 10; ++frame) {

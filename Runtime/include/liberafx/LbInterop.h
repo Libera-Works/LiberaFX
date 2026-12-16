@@ -85,10 +85,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
     int32_t result;
     uint32_t reserved;
 } LiberaEffectFrame;
-/* Owner thread, bounded shared workers, joined before returning. Results are
-   per frame; preflight errors execute nothing. Host handles may occur once. */
+/* Owner thread; work on the game's threads is joined before returning. Results are
+   per frame; preflight errors execute nothing. Host handles may occur once.
+   workerThreads: a LiberaWorkerThreadsHandle (LbInteropPlayback.h, #251) or 0 for one thread. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_create(
-    uint32_t maximumEffects, uint32_t workers, LiberaEffectWorldHandle* outWorld);
+    uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(
     LiberaEffectWorldHandle world, LiberaEffectFrame* frames, uint32_t count);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle world);

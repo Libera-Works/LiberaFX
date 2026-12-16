@@ -8,7 +8,7 @@
 int main()
 {
     auto handle = LiberaEffectWorldHandle{};
-    LIBERAFX_CHECK(libera_effect_world_create(16, 1, &handle) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_effect_world_create(16, 0, &handle) == LIBERA_OK);
     const auto unreal = LiberaCoordinateBasis{2, 3, 1, 100};
     const double positions[] = {100, 200, 300};
     const std::uint64_t ids[] = {1};

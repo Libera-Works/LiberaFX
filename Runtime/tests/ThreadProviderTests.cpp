@@ -1,0 +1,214 @@
+// #251 (docs/design/thread-provider.md): the game's threads. 120 effects of four sizes (two big enough for lanes)
+// advanced 120 frames by one effect world on one thread, on a parallel-for (form A, 2 and 8 lanes) and on the game's
+// own worker threads (form B, 1 and 7 workers), with the frames in order, reversed and shuffled: every particle of
+// every effect equal bit for bit. Also the WorkerThreads contract (every task once, stop, bad indices).
+#include "TestThreads.h"
+#include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbSpawnableHost.h"
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace liberafx::thread_provider_tests {
+void require(bool condition, const std::string& message)
+{
+    if (!condition) throw std::runtime_error(message);
+}
+void checkAt(Result value, int line)
+{
+    if (value != Result::Ok)
+        throw std::runtime_error("Unexpected status " + std::to_string(static_cast<int>(value)) + " at line " +
+                                 std::to_string(line));
+}
+#define check(value) checkAt((value), __LINE__)
+
+struct Effect final {
+    SpawnablePackage package;
+    std::array<std::uint8_t, 16> system{};
+};
+auto load(const std::string& path) -> Effect
+{
+    auto stream = std::ifstream(path, std::ios::binary);
+    require(stream.good(), "Missing fixture " + path);
+    const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
+    auto effect = Effect{};
+    check(loadSpawnablePackage(bytes.data(), bytes.size(), effect.package));
+    require(effect.package.cpuPrograms.size() > 24, "Expected a CPU particle fixture: " + path);
+    std::copy_n(effect.package.cpuPrograms.data() + 8, 16, effect.system.data());
+    return effect;
+}
+
+enum class Order { InOrder, Reversed, Shuffled, ShuffledEachFrame };
+struct Config final {
+    const char* name;
+    Threads threads;
+    Order order;
+    std::size_t bigEffectWork = 2048;
+};
+struct Run final {
+    std::vector<std::uint64_t> digests; // per effect
+    std::size_t big = 0, parallel = 0;
+    double milliseconds = 0;
+};
+
+inline void mix(std::uint64_t& hash, const void* data, std::size_t size)
+{
+    const auto* bytes = static_cast<const unsigned char*>(data);
+    for (auto index = std::size_t{}; index < size; ++index) hash = (hash ^ bytes[index]) * 1099511628211ull;
+}
+
+auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kinds, const Config& config) -> Run
+{
+    auto hosts = std::vector<std::unique_ptr<SpawnableHost>>(kinds.size());
+    for (auto index = std::size_t{}; index < kinds.size(); ++index)
+    {
+        check(SpawnableHost::create(effects[kinds[index]].package, {}, hosts[index]));
+        check(hosts[index]->setTimeScale(0.5 + static_cast<double>(index % 5) * 0.25));
+    }
+    auto options = EffectWorldOptions{};
+    options.maximumEffects = kinds.size();
+    options.threads = config.threads;
+    options.minimumParallelWork = 0;
+    options.bigEffectWork = config.bigEffectWork;
+    auto world = std::unique_ptr<EffectWorld>{};
+    check(EffectWorld::create(options, world));
+    auto order = std::vector<std::size_t>(kinds.size());
+    for (auto index = std::size_t{}; index < order.size(); ++index) order[index] = index;
+    auto random = std::mt19937{251};
+    if (config.order == Order::Reversed) std::reverse(order.begin(), order.end());
+    if (config.order == Order::Shuffled) std::shuffle(order.begin(), order.end(), random);
+    auto frames = std::vector<EffectFrame>(kinds.size());
+    auto result = Run{};
+    auto time = 0.0;
+    const auto start = std::chrono::steady_clock::now();
+    for (auto frame = 0; frame < 120; ++frame)
+    {
+        const auto delta = frame == 0 ? 0.0 : frame % 7 == 0 ? .1 : 1.0 / 60;
+        time += delta;
+        if (config.order == Order::ShuffledEachFrame) std::shuffle(order.begin(), order.end(), random);
+        for (auto slot = std::size_t{}; slot < order.size(); ++slot) frames[slot] = {hosts[order[slot]].get(), time, delta};
+        check(world->advance(frames.data(), frames.size()));
+        for (const auto& entry : frames) check(entry.result);
+        result.big = std::max(result.big, world->stats().lastBigEffects);
+        result.parallel = std::max(result.parallel, world->stats().lastParallelEffects);
+    }
+    result.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    for (auto index = std::size_t{}; index < hosts.size(); ++index)
+    {
+        auto hash = std::uint64_t{1469598103934665603ull};
+        auto count = std::size_t{};
+        const auto& system = effects[kinds[index]].system;
+        check(hosts[index]->cpuParticleCount(system.data(), count));
+        mix(hash, &count, sizeof(count));
+        for (auto particle = std::size_t{}; particle < count; ++particle)
+        {
+            auto snapshot = CpuParticleSnapshot{};
+            auto timing = CpuParticleTiming{};
+            check(hosts[index]->cpuParticleAt(system.data(), particle, snapshot));
+            check(hosts[index]->cpuParticleTiming({}, system.data(), particle, timing));
+            mix(hash, &snapshot, sizeof(snapshot));
+            mix(hash, &timing.age, sizeof(timing.age));
+            mix(hash, &timing.life, sizeof(timing.life));
+        }
+        result.digests.push_back(hash);
+    }
+    return result;
+}
+
+void workerThreadsContract()
+{
+    auto created = std::unique_ptr<WorkerThreads>{};
+    require(WorkerThreads::create(0, created) == Result::InvalidArgument, "Zero workers accepted.");
+    require(WorkerThreads::create(kLbMaxThreadLanes, created) == Result::InvalidArgument, "Too many workers accepted.");
+    auto workers = test_threads::TestWorkerThreads{7};
+    const auto threads = workers.threads();
+    require(threads.lanes == 8 && threads.parallel(), "Form B lanes are not workers + 1.");
+    struct Counts final {
+        std::array<std::atomic<int>, 5000> hits{};
+    };
+    auto counts = std::make_unique<Counts>();
+    for (auto round = 0; round < 50; ++round)
+        parallelFor(threads, 5000, [](void* context, std::uint32_t index) noexcept {
+            static_cast<Counts*>(context)->hits[index].fetch_add(1);
+        }, counts.get());
+    for (const auto& hit : counts->hits) require(hit.load() == 50, "A task ran twice or never.");
+    // A stopped (or never started) set of workers runs on the caller.
+    check(WorkerThreads::create(2, created));
+    require(created->workerMain(5) == Result::InvalidArgument, "An out-of-range worker index was accepted.");
+    auto ran = std::atomic<int>{0};
+    parallelFor(created->threads(), 10, [](void* context, std::uint32_t) noexcept {
+        static_cast<std::atomic<int>*>(context)->fetch_add(1);
+    }, &ran);
+    require(ran.load() == 10, "Workers that never started stalled or lost a batch.");
+    created->stop();
+    require(created->workerMain(0) == Result::Ok, "workerMain did not return after stop.");
+    require(created->workerMain(0) == Result::InvalidArgument, "A worker index was accepted twice.");
+}
+} // namespace liberafx::thread_provider_tests
+
+int main(int argc, char** argv)
+{
+    using namespace liberafx;
+    using namespace liberafx::thread_provider_tests;
+    try
+    {
+        workerThreadsContract();
+        if (argc < 2)
+        {
+            std::cout << "Thread provider: worker threads checked; fixtures not supplied.\n";
+            return 77;
+        }
+        const auto root = std::string(argv[1]);
+        auto effects = std::vector<Effect>{};
+        for (const auto* name : {"CpuFountain-100", "CpuFountain-512", "CpuFountain-1000", "CpuFountain-10000"})
+            effects.push_back(load(root + "/" + name + ".lfxp"));
+        auto kinds = std::vector<std::size_t>(120, 0);
+        for (auto index = std::size_t{}; index < kinds.size(); ++index)
+            kinds[index] = index % 60 == 7 ? 3 : index % 15 == 3 ? 2 : index % 4 == 1 ? 1 : 0;
+        auto spawn2 = test_threads::SpawnParallelFor{};
+        spawn2.lanes = 2;
+        auto spawn8 = test_threads::SpawnParallelFor{};
+        spawn8.lanes = 8;
+        auto workers1 = test_threads::TestWorkerThreads{1};
+        auto workers7 = test_threads::TestWorkerThreads{7};
+        const auto reference = run(effects, kinds, {"one thread", {}, Order::InOrder});
+        const Config configs[] = {
+            {"form A, 2 lanes", spawn2.threads(), Order::InOrder},
+            {"form A, 8 lanes, reversed", spawn8.threads(), Order::Reversed},
+            {"form A, 8 lanes, no big phase", spawn8.threads(), Order::Shuffled, ~std::size_t{}},
+            {"form A, 8 lanes, every effect big", spawn8.threads(), Order::InOrder, 0},
+            {"form B, 1 worker, shuffled", workers1.threads(), Order::Shuffled},
+            {"form B, 7 workers, shuffled every frame", workers7.threads(), Order::ShuffledEachFrame},
+            {"one thread, reversed", {}, Order::Reversed},
+        };
+        std::cout << "one thread: " << reference.milliseconds << " ms\n";
+        for (const auto& config : configs)
+        {
+            const auto other = run(effects, kinds, config);
+            for (auto index = std::size_t{}; index < kinds.size(); ++index)
+                require(other.digests[index] == reference.digests[index],
+                        std::string(config.name) + ": effect " + std::to_string(index) + " differs from one thread");
+            if (config.threads.parallel() && config.bigEffectWork == 2048)
+                require(other.big >= 2 && other.parallel > 0,
+                        std::string(config.name) + ": the big and parallel phases were not both used");
+            std::cout << config.name << ": " << other.milliseconds << " ms\n";
+        }
+        require(spawn8.peak.load() > 1, "The 8-lane parallel-for never ran two tasks at once.");
+        std::cout << "Thread provider: 120 effects x 120 frames bit-identical on one thread, forms A and B, any order.\n";
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

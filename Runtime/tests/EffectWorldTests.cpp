@@ -1,3 +1,4 @@
+#include "TestThreads.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/host/LbPreparedPlayback.h"
 #include <array>
@@ -25,68 +26,11 @@ void checkAt(Result value, int line)
             std::to_string(static_cast<int>(value)) + " at line " + std::to_string(line));
 }
 #define check(value) checkAt((value), __LINE__)
-bool reject(void *, Job, void *) noexcept
-{
-    return false;
-}
-bool inlineJob(void *, Job job, void *data) noexcept
-{
-    job(data);
-    return true;
-}
 Result debug(void *, const DebugNodeVisit &) noexcept
 {
     return Result::Ok;
 }
-struct EngineJobs
-{
-    std::array<std::thread, 15> jobs;
-    std::size_t count = 0;
-    std::atomic<std::size_t> running{0}, peak{0};
-    static bool enqueue(void *context, Job job, void *data) noexcept
-    {
-        auto &self = *static_cast<EngineJobs *>(context);
-        if (self.count == self.jobs.size())
-        {
-            return false;
-        }
-        try
-        {
-            self.jobs[self.count++] = std::thread(
-                [&self, job, data]
-                {
-                    const auto running = self.running.fetch_add(1) + 1;
-                    auto peak = self.peak.load();
-                    while (peak < running && !self.peak.compare_exchange_weak(peak, running))
-                    {
-                    }
-                    job(data);
-                    self.running.fetch_sub(1);
-                });
-            return true;
-        }
-        catch (...)
-        {
-            return false;
-        }
-    }
-    void join()
-    {
-        for (auto i = std::size_t{}; i < count; ++i)
-        {
-            if (jobs[i].joinable())
-            {
-                jobs[i].join();
-            }
-        }
-        count = 0;
-    }
-    ~EngineJobs()
-    {
-        join();
-    }
-};
-void fixture(const char *path, JobScheduler scheduler = {})
+void fixture(const char *path, Threads threads = {})
 {
     auto stream = std::ifstream(path, std::ios::binary);
     require(stream.good(), "Missing effect-world fixture.");
@@ -154,9 +98,8 @@ void fixture(const char *path, JobScheduler scheduler = {})
     auto world = std::unique_ptr<EffectWorld>{};
     auto worldOptions = EffectWorldOptions{};
     worldOptions.maximumEffects = 8;
-    worldOptions.workers = 4;
+    worldOptions.threads = threads;
     worldOptions.minimumParallelWork = 0;
-    worldOptions.scheduler = scheduler;
     check(EffectWorld::create(worldOptions, world));
     auto wrongOwner = Result::Ok;
     std::thread other([&] { wrongOwner = world->advance(nullptr, 0); });
@@ -196,10 +139,6 @@ void fixture(const char *path, JobScheduler scheduler = {})
                 frames[i] = {hosts[i].get(), time, delta};
             }
             check(world->advance(frames.data(), frames.size()));
-            if (scheduler.context)
-            {
-                static_cast<EngineJobs *>(scheduler.context)->join();
-            }
             for (auto i = 0u; i < hosts.size(); ++i)
             {
                 const auto expected = references[i]->advance(time, delta);
@@ -241,7 +180,8 @@ void fixture(const char *path, JobScheduler scheduler = {})
     cache.clear();
     check(hosts[0]->advance(0, 0));
     hosts[0].reset();
-    require(world->stats().workers <= 4 && world->stats().lastEffects == 8, "World worker bound/stats changed.");
+    require(world->stats().workers == (threads.parallel() ? threads.lanes : 1u) && world->stats().lastEffects == 8,
+            "World lanes/stats changed.");
 }
 } // namespace liberafx::effect_world_tests
 int main(int argc, char **argv)
@@ -252,8 +192,8 @@ int main(int argc, char **argv)
     {
         auto world = std::unique_ptr<EffectWorld>{};
         auto invalid = EffectWorldOptions{};
-        invalid.workers = 0;
-        require(EffectWorld::create(invalid, world) == Result::InvalidArgument, "Zero worker bound accepted.");
+        invalid.threads.lanes = 0;
+        require(EffectWorld::create(invalid, world) == Result::InvalidArgument, "Zero lanes accepted.");
         check(EffectWorld::create({}, world));
         check(world->advance(nullptr, 0));
         if (argc < 2)
@@ -264,16 +204,17 @@ int main(int argc, char **argv)
         for (auto i = 1; i < argc; ++i)
         {
             fixture(argv[i]);
-            fixture(argv[i], {reject, nullptr});
-            fixture(argv[i], {inlineJob, nullptr});
-            auto engine = EngineJobs{};
-            fixture(argv[i], {EngineJobs::enqueue, &engine});
-            require(engine.peak.load() <= 3, "Shared executor exceeded its external worker allowance.");
-            require(engine.peak.load() > 0 || std::thread::hardware_concurrency() <= 1,
-                    "External scheduler jobs were never exercised.");
+            // #251: the game's threads, form A (a parallel-for) and form B (its own threads running workerMain).
+            auto engine = test_threads::SpawnParallelFor{};
+            engine.lanes = 4;
+            fixture(argv[i], engine.threads());
+            require(engine.peak.load() <= 4, "Shared executor exceeded its lanes.");
+            require(engine.peak.load() > 1, "The game's parallel-for was never used for several effects.");
+            auto workers = test_threads::TestWorkerThreads{3};
+            fixture(argv[i], workers.threads());
         }
-        std::cout << "Shared effects: pool reuse, SoA/interpreter parity, owner/debug/duplicate guards and scheduler "
-                     "rejection passed.\n";
+        std::cout << "Shared effects: pool reuse, SoA/interpreter parity, owner/debug/duplicate guards on the game's threads "
+                     "(serial, parallel-for, worker threads) passed.\n";
         return 0;
     }
     catch (const std::exception &error)

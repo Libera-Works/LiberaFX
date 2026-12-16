@@ -135,7 +135,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_world(LiberaRuntim
         return LIBERA_INVALID_ARGUMENT;
     auto native = liberafx::EffectWorldOptions{};
     if (options->maximumEffects) native.maximumEffects = options->maximumEffects;
-    if (options->workers) native.workers = options->workers;
     const auto before = native;
     {
         const std::lock_guard lock(profileMutex());
@@ -145,8 +144,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_world(LiberaRuntim
     }
     if (native.maximumEffects != before.maximumEffects)
         options->maximumEffects = static_cast<uint32_t>(std::min<std::size_t>(native.maximumEffects, UINT32_MAX));
-    if (native.workers != before.workers)
-        options->workers = static_cast<uint32_t>(std::min<std::size_t>(native.workers, UINT32_MAX));
     return LIBERA_OK;
 }
 

@@ -1,3 +1,4 @@
+#include "TestThreads.h"
 #include "ProgramFixture.h"
 #include "../Core/LbWorldField.h"
 #include "liberafx/LbSpawnableHostPool.h"
@@ -326,8 +327,9 @@ static void sharedAllocationCheck(const char* path)
     auto pool=std::unique_ptr<SpawnableHostPool>{}; auto options=SpawnableHostPoolOptions{};
     options.capacity=4; options.maximumCapacity=4; options.preparationWorkers=2;
     check(SpawnableHostPool::create(package,options,pool));
+    auto gameThreads=test_threads::TestWorkerThreads{3}; // #251: the frame allocates nothing on the game's threads either
     auto world=std::unique_ptr<EffectWorld>{}; auto worldOptions=EffectWorldOptions{};
-    worldOptions.minimumParallelWork=0; check(EffectWorld::create(worldOptions,world));
+    worldOptions.minimumParallelWork=0; worldOptions.threads=gameThreads.threads(); check(EffectWorld::create(worldOptions,world));
     std::array<SpawnableHostLease,4> leases{}; std::array<EffectFrame,4> frames{};
     for (auto i=0u;i<frames.size();++i) { check(pool->acquire(leases[i],frames[i].host)); }
     for (auto step=0;step<4;++step) {

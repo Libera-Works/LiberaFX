@@ -89,7 +89,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostStatistics.cpp
     Core/LbSpawnableHostQualityStops.cpp
     Core/LbEffectWorld.cpp
-    Core/LbEffectWorldBudget.cpp)
+    Core/LbEffectWorldBudget.cpp Core/LbThreads.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreparedPlayback.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbParticleSprite.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbRibbonProfile.cpp)
@@ -171,6 +171,7 @@ if(LIBERAFX_BUILD_INTEROP)
         Core/LbInteropSpawnableHost.cpp
         Core/LbInteropSpawnableHostPool.cpp
         Core/LbInteropEffectWorld.cpp
+        Core/LbInteropThreads.cpp
         Core/LbInteropCoordinates.cpp
         Core/LbInteropSession.cpp)
     target_sources(liberafx_native PRIVATE Core/CpuParticles/LbInteropCpuParticles.cpp Core/LbInteropPointSetCurve.cpp)

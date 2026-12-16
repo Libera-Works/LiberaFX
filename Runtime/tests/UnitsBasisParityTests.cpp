@@ -119,7 +119,6 @@ void externalField(const std::string &root)
         side.host = create(package, side.basis);
         auto options = EffectWorldOptions{};
         options.maximumEffects = 1;
-        options.workers = 1;
         LIBERAFX_CHECK(EffectWorld::create(options, side.world) == Result::Ok);
         // A sphere of radius 1.5 m at (0, 1, 0.5) m moving +X at 2 m/s, in the engine's own units.
         auto shape = ExternalFieldShape{};

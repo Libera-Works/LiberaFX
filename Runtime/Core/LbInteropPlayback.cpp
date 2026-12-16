@@ -1,4 +1,5 @@
 // #139 prepared playback and effect world options through the C ABI (liberafx/LbInteropPlayback.h).
+#include "LbInteropThreads.h"
 #include "LbInteropInternal.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbInteropPlayback.h"
@@ -71,24 +72,8 @@ auto validBytes(const uint8_t* bytes, uint64_t byteCount) -> bool
     return bytes && byteCount && byteCount <= std::numeric_limits<std::size_t>::max();
 }
 
-struct NativeEffectWorldScheduler final {
-    LiberaEnqueueJob enqueue = nullptr;
-    void* context = nullptr;
-};
-
-// Core's Job and LiberaJob are the same plain C function pointer (one argument, default C convention).
-auto enqueueJob(void* context, Job job, void* data) noexcept -> bool
-{
-    const auto& scheduler = *static_cast<const NativeEffectWorldScheduler*>(context);
-    return scheduler.enqueue(scheduler.context, reinterpret_cast<LiberaJob>(job), data) != 0;
-}
-
 } // namespace interop_playback_detail
 using namespace interop_playback_detail;
-
-// Effect worlds made by libera_effect_world_create_ex keep their scheduler here (LbInteropEffectWorld.cpp owns
-// the worlds; these records only need to outlive them, so they are kept until the library unloads).
-static std::vector<std::unique_ptr<NativeEffectWorldScheduler>> effectWorldSchedulers;
 
 } // namespace liberafx::interop_detail
 
@@ -276,18 +261,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create_ex(const LiberaEffec
             c.minimumParallelWork > std::numeric_limits<std::size_t>::max())
             return LIBERA_INVALID_ARGUMENT;
         if (c.maximumEffects) options.maximumEffects = c.maximumEffects;
-        if (c.workers) options.workers = c.workers;
+        const auto threads = toThreads(c.lanes, c.parallelFor, c.parallelForUser, c.workerThreads, options.threads);
+        if (threads != LIBERA_OK) return threads;
         if (c.minimumParallelWorkSet) options.minimumParallelWork = static_cast<std::size_t>(c.minimumParallelWork);
-        if (c.enqueue) {
-            try {
-                auto lock = std::lock_guard<std::mutex>(registryMutex);
-                effectWorldSchedulers.push_back(
-                    std::make_unique<NativeEffectWorldScheduler>(NativeEffectWorldScheduler{c.enqueue, c.enqueueContext}));
-                options.scheduler = {enqueueJob, effectWorldSchedulers.back().get()};
-            } catch (const std::bad_alloc&) {
-                return LIBERA_OUT_OF_MEMORY;
-            }
-        }
     }
     return createEffectWorld(options, outWorld);
 }
@@ -304,6 +280,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_world_stats(LiberaEffectWorldHand
     outStats->workers = stats.workers;
     outStats->lastEffects = stats.lastEffects;
     outStats->lastExecutingLanes = stats.lastExecutingLanes;
+    outStats->lastParallelEffects = stats.lastParallelEffects;
+    outStats->lastBigEffects = stats.lastBigEffects;
+    outStats->lastOwnerEffects = stats.lastOwnerEffects;
     return LIBERA_OK;
 }
 

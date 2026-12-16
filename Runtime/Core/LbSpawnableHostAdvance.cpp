@@ -299,15 +299,14 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
   if (!reservation.acquired) {
     return Result::Busy;
   }
-  // #151 part 3: this host's CPU Particle systems may split their Update over lanes (never under EffectWorld workers).
+  // #151 part 3 / #251: this host's CPU Particle systems may split their Update over the game's threads.
   const auto &options = impl_->options;
-  const auto threaded = options.cpuParticleScheduler.enqueue != nullptr || options.cpuParticleCorePool;
-  const auto lanes = cpu_particle_parallel::LaneScope{{threaded ? cpu_particle_parallel::resolveLanes(options.cpuParticleWorkers) : 1u,
-      options.cpuParticleScheduler, options.cpuParticlesPerLane}};
+  const auto lanes = cpu_particle_parallel::LaneScope{{options.threads, options.cpuParticlesPerLane}};
   return advanceImpl(at, delta, false);
 }
 
-auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
+auto SpawnableHost::advanceForEffectWorld(double at, double delta, const Threads &threads) -> Result {
+  const auto lanes = cpu_particle_parallel::LaneScope{{threads, impl_->options.cpuParticlesPerLane}};
   return advanceImpl(at, delta, true);
 }
 

@@ -311,7 +311,7 @@ void worldPosition(const std::filesystem::path& folder)
 void fieldOrigin()
 {
     auto world = LiberaEffectWorldHandle{};
-    check(libera_effect_world_create(4, 1, &world), "Create world");
+    check(libera_effect_world_create(4, 0, &world), "Create world");
     const auto unreal = LiberaCoordinateBasis{2, 3, 1, 100};
     const double position[3]{kLbFar[0] * 100, kLbFar[1] * 100, kLbFar[2] * 100};
     double back[3]{};

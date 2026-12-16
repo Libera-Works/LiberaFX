@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include "TestThreads.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -86,11 +87,13 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     options.cpuParticleBatching=automaticBatching;
     // #151 part 3: the batched Update split over lanes (one lane from 8 live particles on) must give the
     // interpreter's bits for any lane count.
-    options.cpuParticleWorkers=lanes;
+    auto spawn = test_threads::SpawnParallelFor{};
+    spawn.lanes = lanes;
+    if (lanes > 1) options.threads = spawn.threads();
     options.cpuParticlesPerLane=lanes==1 ? 1024 : 8;
     check(SpawnableHost::create(package,options,automatic));
     options.cpuParticleBatching = false;
-    options.cpuParticleWorkers = 1;
+    options.threads = {};
     check(SpawnableHost::create(referencePath ? referencePackage : package,options,reference));
     auto time = 0.0;
     for (auto frame=0;frame<300;++frame) {

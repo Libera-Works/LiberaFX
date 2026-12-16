@@ -1,5 +1,6 @@
 #include <cstring>
 #include "LbInteropInternal.h"
+#include "LbInteropThreads.h"
 #include "liberafx/LbEffectWorld.h"
 
 namespace liberafx::interop_detail
@@ -60,16 +61,18 @@ auto effectWorldStats(LiberaEffectWorldHandle world, liberafx::EffectWorldStats 
             return LIBERA_OK;
         });
 }
-int32_t LIBERA_INTEROP_CALL libera_effect_world_create(uint32_t maximumEffects, uint32_t workers,
+int32_t LIBERA_INTEROP_CALL libera_effect_world_create(uint32_t maximumEffects, uint64_t workerThreads,
                                                      LiberaEffectWorldHandle *outWorld)
 {
     if (!outWorld)
     {
         return LIBERA_INVALID_ARGUMENT;
     }
+    *outWorld = 0;
     auto options = liberafx::EffectWorldOptions{};
     options.maximumEffects = maximumEffects;
-    options.workers = workers;
+    const auto threads = toThreads(0, nullptr, nullptr, workerThreads, options.threads);
+    if (threads != LIBERA_OK) return threads;
     return createEffectWorld(options, outWorld);
 }
 int32_t LIBERA_INTEROP_CALL libera_spawnable_host_worker_safe(uint64_t handle, uint32_t *outSafe)

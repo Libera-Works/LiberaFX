@@ -6,7 +6,6 @@
 #include <array>
 #include <atomic>
 #include <cmath>
-#include <condition_variable>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -22,11 +21,9 @@ struct EffectWorld::Impl final
 {
     EffectWorldOptions options;
     std::thread::id owner = std::this_thread::get_id();
-    std::vector<std::thread> threads;
-    std::mutex mutex;
-    std::condition_variable wake, done;
-    bool stopping = false, active = false;
-    std::size_t epoch = 0, pending = 0, count = 0, rotation = 0, lastEffects = 0, lastExecutingLanes = 0;
+    bool active = false;
+    std::size_t count = 0, rotation = 0, lastEffects = 0, lastExecutingLanes = 0;
+    std::size_t lastParallel = 0, lastBig = 0, lastOwner = 0;
     std::atomic<std::size_t> cursor{0};
     EffectFrame *frames = nullptr;
     struct Scheduled
@@ -35,7 +32,7 @@ struct EffectWorld::Impl final
     };
     std::vector<Scheduled> order;
     std::vector<SpawnableHost *> unique;
-    std::vector<std::size_t> ownerIndices;
+    std::vector<std::size_t> ownerIndices, bigIndices;
     // World Field (#82 W2): start-of-frame snapshot of every instance.
     world_field::Frame fieldFrame;
     // W7a: shapes the engine registered, in world space (canonical).
@@ -57,18 +54,6 @@ struct EffectWorld::Impl final
     // #201: the shared Point Sets publishers put here, gathered for the readers before each advance.
     shared_points::Registry sharedPoints;
     effect_world_budget::State budget; // #233
-    ~Impl()
-    {
-        {
-            auto lock = std::lock_guard<std::mutex>(mutex);
-            stopping = true;
-        }
-        wake.notify_all();
-        for (auto &thread : threads)
-        {
-            thread.join();
-        }
-    }
     void consume() noexcept
     {
         for (;;)
@@ -89,33 +74,8 @@ struct EffectWorld::Impl final
             }
         }
     }
-    static void run(void *context) noexcept
-    {
-        auto &self = *static_cast<Impl *>(context);
-        self.consume();
-        {
-            auto lock = std::lock_guard<std::mutex>(self.mutex);
-            --self.pending;
-            self.done.notify_one();
-        }
-    }
-    void worker() noexcept
-    {
-        auto observed = std::size_t{};
-        auto lock = std::unique_lock<std::mutex>(mutex);
-        for (;;)
-        {
-            wake.wait(lock, [&] { return stopping || epoch != observed; });
-            if (stopping)
-            {
-                return;
-            }
-            observed = epoch;
-            lock.unlock();
-            run(this);
-            lock.lock();
-        }
-    }
+    // #251: one task of the parallel phase; every task pulls the next effect (longest first) until none is left.
+    static void task(void *context, std::uint32_t) noexcept { static_cast<Impl *>(context)->consume(); }
 };
 EffectWorld::EffectWorld(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl))
 {
@@ -124,7 +84,8 @@ EffectWorld::~EffectWorld() = default;
 Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<EffectWorld> &out) noexcept
 {
     out.reset();
-    if (!options.maximumEffects || options.maximumEffects > 65536 || !options.workers || options.workers > 16)
+    if (!options.maximumEffects || options.maximumEffects > 65536 || options.threads.lanes == 0 ||
+        options.threads.lanes > kLbMaxThreadLanes)
     {
         return Result::InvalidArgument;
     }
@@ -135,16 +96,7 @@ Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<Ef
         impl->order.resize(options.maximumEffects);
         impl->unique.resize(options.maximumEffects);
         impl->ownerIndices.resize(options.maximumEffects);
-        impl->options.workers = std::min({options.workers, options.maximumEffects,
-                                          static_cast<std::size_t>(std::max(1u, std::thread::hardware_concurrency()))});
-        if (!options.scheduler.enqueue)
-        {
-            impl->threads.reserve(impl->options.workers - 1);
-            for (auto index = std::size_t{1}; index < impl->options.workers; ++index)
-            {
-                impl->threads.emplace_back([context = impl.get()] { context->worker(); });
-            }
-        }
+        impl->bigIndices.resize(options.maximumEffects);
         out.reset(new EffectWorld(std::move(impl)));
         return Result::Ok;
     }
@@ -292,13 +244,16 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     if (const auto budget = effect_world_budget::decide(impl.budget, frames, count); budget != Result::Ok) return budget;
     impl.active = true;
     impl.frames = frames;
-    impl.count = count;
     impl.cursor.store(0, std::memory_order_relaxed);
     impl.rotation %= count;
-    // Let small effects finish before large jobs occupy lanes. Equal-cost jobs
-    // rotate each frame. This is host-level fairness, not mid-host preemption.
+    // #251 (thread-provider.md §4): three phases, each one flat parallel-for or a loop on this thread, never nested.
+    // 1. small worker-safe effects, one task each of one parallel-for, longest first (equal costs rotate each frame);
+    // 2. big worker-safe effects one at a time here, the threads as their systems' lanes;
+    // 3. owner-affine effects here, in frame order, with lanes as in 2.
+    const auto &threads = impl.options.threads;
+    const auto lanes = threads.parallel() ? threads.lanes : 1u;
     auto totalWork = std::size_t{};
-    auto workerCount = std::size_t{}, ownerCount = std::size_t{};
+    auto workerCount = std::size_t{}, ownerCount = std::size_t{}, bigCount = std::size_t{};
     for (auto i = std::size_t{}; i < count; ++i)
     {
         if (!frames[i].host->supportsWorkerExecution())
@@ -306,47 +261,43 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             impl.ownerIndices[ownerCount++] = i;
             continue;
         }
-        impl.order[workerCount] = {i, frames[i].host->simulationWorkEstimate(), (i + count - impl.rotation) % count};
+        const auto work = frames[i].host->simulationWorkEstimate();
+        if (lanes > 1 && work >= impl.options.bigEffectWork)
+        {
+            impl.bigIndices[bigCount++] = i;
+            continue;
+        }
+        impl.order[workerCount] = {i, work, (i + count - impl.rotation) % count};
         totalWork += impl.order[workerCount++].work;
     }
     impl.count = workerCount;
-    const auto parallel = workerCount > 1 && impl.options.workers > 1 && totalWork >= impl.options.minimumParallelWork;
-    impl.lastExecutingLanes = parallel ? impl.options.workers : 1;
+    const auto parallel = lanes > 1 && workerCount > 1 && totalWork >= impl.options.minimumParallelWork;
     if (parallel)
     {
         std::sort(impl.order.begin(), impl.order.begin() + workerCount, [](const auto &left, const auto &right)
-                  { return left.work != right.work ? left.work < right.work : left.rank < right.rank; });
-    }
-    // Small frames stay inline without waking all the shared workers.
-    if (!parallel)
-    {
-        impl.consume();
+                  { return left.work != right.work ? left.work > right.work : left.rank < right.rank; });
+        parallelFor(threads, static_cast<std::uint32_t>(std::min<std::size_t>(lanes, workerCount)), Impl::task, &impl);
     }
     else
     {
-        {
-            auto lock = std::lock_guard<std::mutex>(impl.mutex);
-            impl.pending = impl.options.workers - 1;
-            ++impl.epoch;
-        }
-        if (impl.options.scheduler.enqueue)
-        {
-            for (auto group = std::size_t{1}; group < impl.options.workers; ++group)
-            {
-                if (!impl.options.scheduler.enqueue(impl.options.scheduler.context, Impl::run, &impl))
-                {
-                    Impl::run(&impl);
-                }
-            }
-        }
-        else
-        {
-            impl.wake.notify_all();
-        }
         impl.consume();
-        auto lock = std::unique_lock<std::mutex>(impl.mutex);
-        impl.done.wait(lock, [&] { return impl.pending == 0; });
     }
+    for (auto index = std::size_t{}; index < bigCount; ++index)
+    {
+        auto &frame = frames[impl.bigIndices[index]];
+        try
+        {
+            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, threads);
+        }
+        catch (...)
+        {
+            frame.result = Result::NotReady;
+        }
+    }
+    impl.lastParallel = parallel ? workerCount : 0;
+    impl.lastBig = bigCount;
+    impl.lastOwner = ownerCount;
+    impl.lastExecutingLanes = parallel || bigCount ? lanes : 1;
     // Unknown/owner-affine callbacks never overlap workers, including callbacks
     // in a different host sharing their external context. Preserve owner order.
     for (auto index = std::size_t{}; index < ownerCount; ++index)
@@ -354,7 +305,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         auto &frame = frames[impl.ownerIndices[index]];
         try
         {
-            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta);
+            frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, threads);
         }
         catch (...)
         {
@@ -369,7 +320,15 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
 }
 EffectWorldStats EffectWorld::stats() const noexcept
 {
-    return {impl_->options.maximumEffects, impl_->options.workers, impl_->lastEffects, impl_->lastExecutingLanes};
+    auto stats = EffectWorldStats{};
+    stats.maximumEffects = impl_->options.maximumEffects;
+    stats.workers = impl_->options.threads.parallel() ? impl_->options.threads.lanes : 1;
+    stats.lastEffects = impl_->lastEffects;
+    stats.lastExecutingLanes = impl_->lastExecutingLanes;
+    stats.lastParallelEffects = impl_->lastParallel;
+    stats.lastBigEffects = impl_->lastBig;
+    stats.lastOwnerEffects = impl_->lastOwner;
+    return stats;
 }
 } // namespace liberafx
 

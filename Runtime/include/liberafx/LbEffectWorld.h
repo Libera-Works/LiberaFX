@@ -3,21 +3,23 @@
 #include "liberafx/LbEffectBudget.h"
 #include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnableHost.h"
-#include "liberafx/platform/LbJobScheduler.h"
+#include "liberafx/platform/LbThreads.h"
 
 namespace liberafx
 {
 struct EffectWorldOptions final
 {
     std::size_t maximumEffects = 1024;
-    // Total executing lanes, INCLUDING the caller. Never one pool per effect.
-    std::size_t workers = 4;
-    // Zero forces jobs for scheduler acceptance tests. Otherwise avoid wake/join
-    // overhead on small collections using this conservative work estimate.
+    // #251 (docs/design/thread-provider.md): the game's threads. Unset = every effect on the calling thread; LIBERA FX
+    // never starts threads of its own. Small effects run one per task of one parallel-for; a big effect runs alone
+    // with these threads as its systems' lanes, so the two never nest.
+    Threads threads{};
+    // Below this total work estimate a frame stays on the calling thread (waking threads would cost more). Zero
+    // forces the parallel-for (tests).
     std::size_t minimumParallelWork = 2048;
-    // Optional engine-owned scheduler. Accepted jobs are joined before advance
-    // returns; enqueue rejection is executed by the caller, never dropped.
-    JobScheduler scheduler{};
+    // An effect with at least this work estimate (about its live CPU particles) runs alone with the threads as its
+    // systems' lanes instead of as one task of the parallel phase.
+    std::size_t bigEffectWork = 2048;
 };
 struct EffectFrame final
 {
@@ -75,6 +77,8 @@ inline constexpr std::uint32_t kLbMaxSceneDepthSide = 1024;
 struct EffectWorldStats final
 {
     std::size_t maximumEffects = 0, workers = 0, lastEffects = 0, lastExecutingLanes = 0;
+    // #251: effects of the last advance run in the parallel phase, alone with lanes (big), and on the owner thread.
+    std::size_t lastParallelEffects = 0, lastBigEffects = 0, lastOwnerEffects = 0;
 };
 // One bounded simulation executor shared by all instances in an engine world.
 // Gather inputs first on the engine thread, advance, then publish render data.

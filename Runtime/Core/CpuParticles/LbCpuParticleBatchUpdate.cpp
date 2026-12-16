@@ -74,7 +74,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
     {
         const auto& lanes = cpu_particle_parallel::currentLanes();
         const auto useful = live / std::max(1u, lanes.particlesPerLane);
-        laneCount = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min<std::size_t>(lanes.count, useful)));
+        laneCount = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min<std::size_t>(lanes.count(), useful)));
     }
 #endif
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.

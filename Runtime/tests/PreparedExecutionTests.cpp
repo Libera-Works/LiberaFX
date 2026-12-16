@@ -1,3 +1,4 @@
+#include "TestThreads.h"
 #include "ProgramFixture.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHostPool.h"
@@ -185,9 +186,11 @@ void callbackPolicies()
     {
         require(worker.offOwnerInit > 0, "Parallel initialization was not exercised.");
     }
+    auto gameThreads = test_threads::TestWorkerThreads{3}; // #251: the game's threads
     auto worldOptions = EffectWorldOptions{};
     worldOptions.maximumEffects = 16;
     worldOptions.minimumParallelWork = 0;
+    worldOptions.threads = gameThreads.threads();
     auto world = std::unique_ptr<EffectWorld>{};
     check(EffectWorld::create(worldOptions, world));
     for (auto cycle = 0; cycle < 3; ++cycle)

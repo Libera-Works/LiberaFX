@@ -1494,6 +1494,38 @@
       }
     },
     {
+      "id": "thread-provider",
+      "title": "Threads from the game (parallel-for or engine workers)",
+      "group": "core",
+      "summary": "#251: LIBERA FX never starts simulation threads. The game hands it one parallel-for (form A) or threads of its own running WorkerThreads::workerMain (form B); EffectWorld runs small effects as one flat parallel-for and big effects alone with the threads as their systems' lanes, never nested. Bit-identical for any thread count and order.",
+      "paths": [
+        "Runtime/include/liberafx/platform/LbThreads.h",
+        "Runtime/Core/LbThreads.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealThreads.cpp",
+        "Runtime/Core/LbInteropThreads.cpp",
+        "Runtime/Core/LbInteropThreads.h",
+        "Runtime/tests/ThreadProviderTests.cpp",
+        "Runtime/tests/TestThreads.h",
+        "Runtime/tests/cmake/thread-provider.cmake"
+      ],
+      "dependsOn": [
+        "runtime-host",
+        "cpu-particles"
+      ],
+      "tests": {
+        "ctest": [
+          "liberafx_thread_provider_tests",
+          "liberafx_effect_world_tests",
+          "liberafx_interop_playback_tests"
+        ]
+      },
+      "smoke": {
+        "ctest": [
+          "liberafx_thread_provider_tests"
+        ]
+      }
+    },
+    {
       "id": "fixed-step-engines",
       "title": "Fixed step in the engines (GPU per step)",
       "group": "particles",

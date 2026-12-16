@@ -116,13 +116,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint32_t cpuTopologyRequireCoordinator;      /* needs the journal */
     uint32_t topologyBackend;                    /* #88 LIBERA_TOPOLOGY_BACKEND_*: 0 Parent, 1 ComputeOnly */
     uint64_t cpuTopologyMaxCoordinators;         /* 0 = 128 */
-    /* #151, read when structSize covers it (a caller built before it passes the smaller size): lanes one CPU Particle
-       system's Update may use, the caller included; 0 = automatic (hardware threads, at most 8), 1 = one thread.
+    /* #151 / #251, read when structSize covers them (a caller built before passes the smaller size: one thread).
+       The game's threads one CPU Particle system's Update may split over when the host is advanced on its own
+       (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (LbInteropPlayback.h).
        Results are bit-identical for any value. */
-    uint32_t cpuParticleWorkers;
-    uint32_t cpuParticleThreadPool; /* 0 = the runtime's default, 1 = may start its own threads, 2 = never (one thread) */
+    uint32_t lanes;            /* form A: 1 to 16 */
+    uint32_t reserved;
+    void* parallelFor;         /* form A: a LiberaParallelFor (LbInteropPlayback.h); NULL = none */
+    void* parallelForUser;
+    uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */
 } LiberaSpawnableHostOptions;
-/* structSize of a caller built before cpuParticleWorkers. */
+/* structSize of a caller built before lanes. */
 #define LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1 64u
 
 /* libera_spawnable_host_create with every option. options NULL = all defaults. */

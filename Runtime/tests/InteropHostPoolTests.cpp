@@ -26,7 +26,7 @@ void fixture(const char* path) {
     auto stream=std::ifstream(path,std::ios::binary); require(stream.good(),"Missing compiled pool ABI fixture.");
     const auto bytes=std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream),{});
     LiberaEffectWorldHandle world=0;
-    check(libera_effect_world_create(3,2,&world));
+    check(libera_effect_world_create(3,0,&world));
     auto wrongWorldOwner=LiberaResult{LIBERA_OK};
     std::thread worldOther([&] { wrongWorldOwner=libera_effect_world_advance(world,nullptr,0); }); worldOther.join();
     require(wrongWorldOwner==LIBERA_BUSY,"ABI effect world ignored owner thread.");

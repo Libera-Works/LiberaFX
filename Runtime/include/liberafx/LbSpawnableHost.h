@@ -11,6 +11,7 @@
 #include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/platform/LbJobScheduler.h"
+#include "liberafx/platform/LbThreads.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -72,9 +73,6 @@ struct SpawnableHostEvent final {
 // particles always build theirs on the GPU. Values match LIBERA_TOPOLOGY_BACKEND_*.
 enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
-// #151: whether hosts may start LIBERA FX's own thread pool when the engine gives no scheduler (see
-// SpawnableHostOptions::cpuParticleCorePool).
-inline constexpr bool kLbCpuParticleCorePoolDefault = true;
 struct SpawnableHostOptions final {
     std::size_t maxActivePerTemplate = 32;
     std::size_t memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
@@ -82,16 +80,11 @@ struct SpawnableHostOptions final {
     std::size_t instructionBudget = 10000;
     // Disable for interpreter comparisons; unsupported stages always use the VM.
     bool cpuParticleBatching = true;
-    // #151: lanes (threads, the caller included) one CPU Particle system's batched Update may use when it has many
-    // particles. 0 = automatic (the hardware threads, at most 8); 1 = one thread. Results are bit-identical for any
-    // value. Hosts advanced by EffectWorld workers always use one lane.
-    std::uint32_t cpuParticleWorkers = 0;
-    // The engine's jobs for those lanes (Unreal tasks); empty = LIBERA FX's own process-wide pool. Jobs are joined
-    // before advance returns; a refused job only costs its lane.
-    JobScheduler cpuParticleScheduler{};
-    // Without a scheduler: whether LIBERA FX may start its own pool of threads for those lanes (false = one lane
-    // unless the engine gives a scheduler). kLbCpuParticleCorePoolDefault is the one place that sets the default.
-    bool cpuParticleCorePool = kLbCpuParticleCorePoolDefault;
+    // #151 / #251 (docs/design/thread-provider.md): the game's threads, which one CPU Particle system's batched Update
+    // may split over when it has many particles (lanes = threads.lanes, the caller included). Unset = one thread:
+    // LIBERA FX never starts threads of its own. Results are bit-identical for any value. A host advanced by an
+    // EffectWorld uses the world's threads instead.
+    Threads threads{};
     // Live particles a system needs per lane before it uses one more (below it, waking a lane costs more than it
     // saves; measured in docs/design/cpu-particle-speed.md, part 3). Tests lower it.
     std::uint32_t cpuParticlesPerLane = 1024;
@@ -601,7 +594,8 @@ private:
     void publishSharedPointSet(const std::string& key, std::shared_ptr<const point_set::PointSet> set);
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
-    Result advanceForEffectWorld(double at, double delta);
+    // lanes: the world's threads for this host's systems (#251 phase 2 and 3), or one lane (phase 1).
+    Result advanceForEffectWorld(double at, double delta, const Threads& lanes = {});
     Result advanceImpl(double at, double delta, bool effectWorld);
     Result advanceStepImpl(double at, double delta, bool effectWorld);
     Result advanceFixedImpl(double at, double delta, bool effectWorld);

@@ -1,3 +1,4 @@
+#include "LbInteropThreads.h"
 #include <cstddef>
 #include "LbInteropInternal.h"
 #include "liberafx/LbInteropProfile.h"
@@ -94,19 +95,18 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
     options.topologyBackend = static_cast<liberafx::TopologyBackend>(c.topologyBackend);
     if (c.cpuTopologyMaxCoordinators)
       options.cpuTopologyMaxCoordinators = static_cast<std::size_t>(c.cpuTopologyMaxCoordinators);
-    if (c.structSize >= offsetof(LiberaSpawnableHostOptions, cpuParticleThreadPool))
-      options.cpuParticleWorkers = c.cpuParticleWorkers;
     if (c.structSize >= sizeof(LiberaSpawnableHostOptions)) {
-      if (c.cpuParticleThreadPool > 2) return LIBERA_INVALID_ARGUMENT;
-      if (c.cpuParticleThreadPool != 0) options.cpuParticleCorePool = c.cpuParticleThreadPool == 1;
+      const auto threads = toThreads(c.lanes, reinterpret_cast<LiberaParallelFor>(c.parallelFor), c.parallelForUser,
+                                     c.workerThreads, options.threads);
+      if (threads != LIBERA_OK) return threads;
     }
   }
   return LIBERA_OK;
 }
 
-static_assert(offsetof(LiberaSpawnableHostOptions, cpuParticleWorkers) == LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1,
+static_assert(offsetof(LiberaSpawnableHostOptions, lanes) == LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1,
     "LiberaSpawnableHostOptions v1 layout is ABI");
-static_assert(sizeof(LiberaSpawnableHostOptions) == 72, "LiberaSpawnableHostOptions layout is ABI");
+static_assert(sizeof(LiberaSpawnableHostOptions) == 96, "LiberaSpawnableHostOptions layout is ABI");
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *bytes,
     uint64_t byteCount, const LiberaSpawnableHostOptions *configuration, LiberaSpawnableHostHandle *outHost) {

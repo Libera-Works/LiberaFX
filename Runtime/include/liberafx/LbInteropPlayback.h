@@ -71,22 +71,43 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_update
    once, on any thread, before the world's advance returns: Core waits for it), 0 when it was not and never will be
    (Core then runs it itself). enqueue is called during libera_effect_world_advance with the library lock held: it
    must only hand the job over and must not call into the library. */
-typedef void(LIBERA_INTEROP_CALL* LiberaJob)(void* data);
-typedef uint32_t(LIBERA_INTEROP_CALL* LiberaEnqueueJob)(void* context, LiberaJob job, void* data);
+/* #251 (docs/design/thread-provider.md): LIBERA FX never starts simulation threads; the game hands them over.
+   Form A, one parallel-for: parallelFor(user, count, task, context) runs task(context, i) once for every i in
+   [0, count) on any threads and returns when all have run; lanes = how many threads it may use at once, the caller
+   included. Form B, the engine's own threads: libera_worker_threads_create(workers), then the engine starts `workers`
+   threads, each calling libera_worker_threads_main(handle, index) (it blocks and runs LIBERA FX work until
+   libera_worker_threads_stop). Stop, join those threads, then release. Neither given: one thread. */
+typedef void(LIBERA_INTEROP_CALL* LiberaParallelTask)(void* context, uint32_t index);
+typedef void(LIBERA_INTEROP_CALL* LiberaParallelFor)(void* user, uint32_t count, LiberaParallelTask task, void* context);
+typedef uint64_t LiberaWorkerThreadsHandle;
+
+/* workers: the engine threads that will call libera_worker_threads_main, 1 to 15 (lanes = workers + 1). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_worker_threads_create(uint32_t workers,
+    LiberaWorkerThreadsHandle* outThreads);
+/* Call once per index (0 .. workers-1) on that engine thread; returns after libera_worker_threads_stop. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_worker_threads_main(LiberaWorkerThreadsHandle threads,
+    uint32_t index);
+/* Wakes every worker so libera_worker_threads_main returns; worlds and hosts using it run on one thread afterwards. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_worker_threads_stop(LiberaWorkerThreadsHandle threads);
+/* After stop and after every libera_worker_threads_main has returned (LIBERA_BUSY otherwise). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_worker_threads_release(LiberaWorkerThreadsHandle threads);
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectWorldOptions {
     uint32_t structSize;
     uint32_t maximumEffects;        /* 0 = 1024 */
-    uint32_t workers;               /* total lanes including the caller; 0 = 4 */
-    uint32_t minimumParallelWorkSet;/* 1: use minimumParallelWork (0 forces jobs); 0: the default 2048 */
+    uint32_t lanes;                 /* form A: threads the parallel-for may use, the caller included (1 to 16) */
+    uint32_t minimumParallelWorkSet;/* 1: use minimumParallelWork (0 forces the parallel-for); 0: the default 2048 */
     uint64_t minimumParallelWork;
-    LiberaEnqueueJob enqueue;       /* NULL: Core's own workers */
-    void* enqueueContext;
+    LiberaParallelFor parallelFor;  /* form A; NULL with workerThreads 0 = one thread */
+    void* parallelForUser;
+    LiberaWorkerThreadsHandle workerThreads; /* form B; 0 = none */
 } LiberaEffectWorldOptions;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectWorldStats {
     uint32_t structSize, reserved;
     uint64_t maximumEffects, workers, lastEffects, lastExecutingLanes;
+    /* #251: effects of the last advance in the parallel phase, alone with lanes, and on the owner thread. */
+    uint64_t lastParallelEffects, lastBigEffects, lastOwnerEffects;
 } LiberaEffectWorldStats;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create_ex(
