@@ -107,6 +107,39 @@ void removeQueued(std::vector<T> &queue, std::size_t head, std::size_t &count,
     }
     count = kept;
 }
+
+// setLive / setCaptured: each value goes to an input nothing is wired to; on a failure the values written so far are
+// put back. One bind per value (#257: this runs for every spawn and every live instance whose captures changed).
+inline Result applyParameters(Instance &instance, const GeneratorCapture *values, std::size_t count) noexcept
+{
+    std::array<double, 256> previous; // written before read, up to count
+    const auto undo = [&](std::size_t written) {
+        for (auto i = written; i-- > 0;)
+        {
+            auto handle = ParameterHandle{};
+            if (instance.bindParameter(values[i].nodeId, values[i].inputSlot, values[i].component, handle) == Result::Ok)
+                (void)instance.setParameter(handle, previous[i]);
+        }
+    };
+    for (auto i = std::size_t{}; i < count; ++i)
+    {
+        if (!std::isfinite(values[i].value))
+        {
+            undo(i);
+            return Result::NonFinite;
+        }
+        auto handle = ParameterHandle{};
+        auto result = instance.bindUnconnectedParameter(values[i].nodeId, values[i].inputSlot, values[i].component, handle);
+        if (result == Result::Ok) result = instance.parameter(handle, previous[i]);
+        if (result == Result::Ok) result = instance.setParameter(handle, values[i].value);
+        if (result != Result::Ok)
+        {
+            undo(i);
+            return result;
+        }
+    }
+    return Result::Ok;
+}
 } // namespace generator_pool_detail
 
 using generator_pool_detail::AlignedBuffer;

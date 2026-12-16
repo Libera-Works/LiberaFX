@@ -138,6 +138,8 @@ void identity(const Hits& hits, const SpawnablePackage& package, const char* lab
         check(hosts[which]->advance(0, 0));
     }
     auto compared = std::size_t{};
+    // #276: a digest of every frame, so two builds (before and after a host change) can be compared bit for bit.
+    auto digest = UINT64_C(14695981039346656037);
     for (auto frame = 0; frame < 120; ++frame)
     {
         auto reference = Frame{};
@@ -163,6 +165,7 @@ void identity(const Hits& hits, const SpawnablePackage& package, const char* lab
             {
                 reference = std::move(now);
                 compared += reference.particles;
+                for (const auto byte : reference.bytes) digest = (digest ^ byte) * UINT64_C(1099511628211);
                 continue;
             }
             require(now.bytes == reference.bytes, std::string(label) + ": " + variants[which].name +
@@ -186,7 +189,8 @@ void identity(const Hits& hits, const SpawnablePackage& package, const char* lab
         require(which >= 2 ? path.lanes >= 2 && path.serialGroups < path.groups : path.lanes == 1 && path.serialGroups == path.groups,
                 std::string(label) + ": " + variants[which].name + " reports " + std::to_string(path.lanes) + " lanes.");
     }
-    std::cout << label << ": " << compared << " sparks matched in every variant.\n";
+    std::cout << label << ": " << compared << " sparks matched in every variant (digest " << std::hex << digest
+              << std::dec << ").\n";
 }
 
 // Few particles: a group of two hits stays on one thread and says why.

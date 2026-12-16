@@ -107,7 +107,11 @@ auto host(const SpawnablePackage& package, std::size_t maxActive = 32, bool batc
 {
     auto options = SpawnableHostOptions{};
     options.maxActivePerTemplate = maxActive;
-    options.eventCapacity = 8192; // a launcher firing 64 hits a frame starts and ends 64 instances a frame
+    // A launcher firing 64 hits a frame starts and ends about 22 instances a template a frame (44 events), with the
+    // signal events of the frame on top: 1024 leaves room for a frame's burst. Every queued event is budgeted from the
+    // template's memory (4 MiB by default): 8192 took 1.3 MiB of it and left too few instance slots for 64 hits a frame
+    // (22 a frame x 0.6 s = about 790 live instances a template, 3.8 KiB each).
+    options.eventCapacity = 1024;
     options.cpuParticleBatching = batching;
     auto out = std::unique_ptr<SpawnableHost>{};
     check(SpawnableHost::create(package, options, out));

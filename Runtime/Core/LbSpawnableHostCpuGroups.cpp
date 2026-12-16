@@ -7,6 +7,7 @@
 // one first (flushCpuStep); GuardedCpuWorld stops test builds that miss such a place.
 #include "LbSpawnableHostInternal.h"
 #include "CpuParticles/LbCpuParticleParallel.h"
+#include "LbPhaseTimers.h"
 
 #include <algorithm>
 #include <new>
@@ -101,6 +102,7 @@ auto SpawnableHost::Impl::flushCpuStep(InstanceInfo &instance) noexcept -> Resul
 }
 
 auto SpawnableHost::Impl::runCpuGroup() -> Result {
+  phase_timers::Scope groupPhase{phase_timers::Phase::CpuGroup};
   if (pendingCpuSteps.empty()) {
     pendingCpuTemplate = nullptr;
     return Result::Ok;

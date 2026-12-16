@@ -1069,6 +1069,8 @@ struct SpawnableHost::Impl final {
       TemplateState &state, GeneratorInstanceId id,
       const std::optional<std::vector<SpawnablePackageCapture>> &inputs,
       bool live, std::uint64_t ownerTag) -> Result;
+  auto pumpNeeded() -> bool;
+  auto readCaptures(const std::vector<SpawnablePackageCapture> &inputs, std::uint64_t ownerTag) -> Result;
   auto forceTerminate(const SpawnableScope &scope) -> Result;
   auto applyAuthoredForce() -> Result;
 };

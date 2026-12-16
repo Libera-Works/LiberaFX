@@ -1,4 +1,6 @@
 #include "LbSpawnableHostInternal.h"
+#include "LbSpawnableHostCpuStep.h"
+#include "LbPhaseTimers.h"
 #include "LbNamedIoInternal.h"
 #include "liberafx/LbTicks.h"
 #include <algorithm>
@@ -19,19 +21,6 @@ void pendingCpuWorldTouched() noexcept {
              "flushCpuStep)\n", stderr);
   std::abort();
 }
-
-struct CpuStep final {
-  CpuParticleWorld *world = nullptr;
-  double time = 0;
-  double frameDelta = 0;
-  std::size_t instructionBudget = 0;
-  bool emitting = false;
-  bool prepare = false;
-  bool deliverSignals = false;
-  bool advance = true;
-  HostQualitySnapshot quality{};
-  Result *journalFailure = nullptr;
-};
 
 auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
   auto &step = *static_cast<CpuStep *>(context);
@@ -69,10 +58,22 @@ auto SpawnableHost::Impl::applyCaptures(
   if (!inputs || inputs->empty()) {
     return Result::Ok;
   }
+  const auto result = readCaptures(*inputs, ownerTag);
+  if (result != Result::Ok) {
+    return result;
+  }
+  auto &captures = captureScratch;
+  return live ? state.pool->setLive(id, captures.data(), captures.size())
+              : state.pool->setCaptured(id, captures.data(), captures.size());
+}
+
+// The values of a template's capture bindings, read from the owner into captureScratch.
+auto SpawnableHost::Impl::readCaptures(const std::vector<SpawnablePackageCapture> &inputs,
+                                       std::uint64_t ownerTag) -> Result {
   auto &captures = captureScratch;
   captures.clear();
   if (captures.capacity() < 256) captures.reserve(256); // the most one call appends (appendCapture)
-  for (const auto &binding : *inputs) {
+  for (const auto &binding : inputs) {
     auto values = std::array<double, 4>{};
     auto width = std::uint8_t{};
     auto result = readOwner(ownerTag,
@@ -89,8 +90,7 @@ auto SpawnableHost::Impl::applyCaptures(
       return result;
     }
   }
-  return live ? state.pool->setLive(id, captures.data(), captures.size())
-              : state.pool->setCaptured(id, captures.data(), captures.size());
+  return Result::Ok;
 }
 
 // Phase progress is local to the current call. A failed phase can have
@@ -249,117 +249,6 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
     return result;
   }
   return advanceInstances(at);
-}
-
-// The Spawnable instances, depth by depth and template by template. #264: each instance's CPU particle world advance
-// is recorded where it ran (deferCpuStep) and the template's recorded ones run after its last instance
-// (runCpuGroup), so they can go to the game's threads together; whatever needs one of those worlds sooner advances it
-// first (flushCpuStep). Every way out runs what is recorded, so the frame ends with every world advanced.
-auto SpawnableHost::Impl::advanceInstances(double at) -> Result {
-  auto result = advanceInstanceLoop(at);
-  const auto grouped = runCpuGroup();
-  return result != Result::Ok ? result : grouped;
-}
-
-auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
-  auto result = Result::Ok;
-  auto idsLease = ScratchLease<GeneratorInstanceId>(scratchInstanceIds);
-  const auto pass = ++evaluationPass;
-  for (auto round = 0u; round < 128; ++round) {
-    auto foundPending = false;
-    for (auto depth = std::uint8_t{1}; depth <= 12; ++depth) {
-      for (auto &statePointer : templates) {
-      auto &state = *statePointer;
-      if (state.depth != depth) {
-        continue;
-      }
-      auto &instanceIds = idsLease.value;
-      instanceIds.clear();
-      instanceIds.reserve(state.instances.size());
-      for (const auto &instance : state.instances) {
-        instanceIds.push_back(instance.id);
-      }
-      for (auto id : instanceIds) {
-        auto instance = findInstance(state, id);
-        if (!instance || instance->evaluatedPass == pass) {
-          continue;
-        }
-        foundPending = true;
-        instance->evaluatedPass = pass;
-        auto ownerContext = OwnerTagOperation(currentOwnerTag,
-                                              instance->scopeTag);
-        auto cpuContext =
-            CpuWorldOperation(activeCpuParticles, instance->cpuParticles.get());
-        if (instance->retiring) {
-          if (instance->cpuParticles) {
-            auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
-                                options.instructionBudget, false, true, true,
-                                false, quality, options.cpuTopologyJournal ? &failure : nullptr};
-            result = state.pool->withInstance(id, runCpuStep, &step);
-            if (result == Result::Ok) {
-              result = deferCpuStep(state, *instance, at, frameDelta, false, quality);
-            }
-            if (result != Result::Ok) {
-              return result;
-            }
-          }
-          continue;
-        }
-        result = state.pool->setHostQuality(id, quality);
-        if (result != Result::Ok) {
-          return result;
-        }
-        result = state.pool->setTimeContext(id, at, frameDelta, realTimeAt(at),
-            std::max(0.0, ticks::elapsedSeconds(realTimeAt(at), instance->realStart)), realFrameDelta);
-        if (result == Result::Ok) {
-          result = applyCaptures(state, id, state.data->liveInputs, true,
-                                 instance->ownerTag);
-        }
-        if (result == Result::Ok && instance->cpuParticles) {
-          auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
-                              options.instructionBudget,
-                              at < ticks::add(instance->start, instance->life),
-                              true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
-          result = state.pool->withInstance(id, runCpuStep, &step);
-        }
-        if (result == Result::Ok && state.data->endWhenIdle) {
-          result = endInstanceIfIdle(state, *instance, at);
-        }
-        if (result == Result::Ok) {
-          result = state.pool->evaluate(id, at);
-        }
-        if (result == Result::Ok && instance->cpuParticles) {
-          auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
-                              options.instructionBudget,
-                              at < ticks::add(instance->start, instance->life),
-                              false, true, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
-          result = state.pool->withInstance(id, runCpuStep, &step);
-          if (result == Result::Ok) {
-            result = deferCpuStep(state, *instance, at, frameDelta, at < ticks::add(instance->start, instance->life),
-                                  quality);
-          }
-        }
-        if (result == Result::Ok) {
-          result = pump(at);
-        }
-        if (result != Result::Ok) {
-          return result;
-        }
-        if (rootForced) {
-          return Result::Ok;
-        }
-      }
-      result = runCpuGroup();
-      if (result != Result::Ok) {
-        return result;
-      }
-    }
-    }
-    if (!foundPending) {
-      return Result::Ok;
-    }
-  }
-  return Result::InstructionBudgetExceeded;
 }
 
 auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container,
@@ -596,6 +485,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     }
     result = state.pool->setTimeContext(event.instanceId, event.startTime,
         frameDelta, realTimeAt(event.startTime), 0, realFrameDelta);
+    auto spawnCapturesPhase = phase_timers::Scope{phase_timers::Phase::SpawnCaptures};
     if (result == Result::Ok) {
       result = applyCaptures(state, event.instanceId,
                              state.data->capturedInputs, false, parentTag);
@@ -605,6 +495,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
           applyCaptures(state, event.instanceId, state.data->liveInputs, true,
                         parentTag);
     }
+    spawnCapturesPhase.stop();
     if (result == Result::Ok) {
       auto ownerContext = OwnerTagOperation(currentOwnerTag, scopeTag);
       auto cpuContext =

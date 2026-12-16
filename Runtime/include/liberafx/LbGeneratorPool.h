@@ -133,6 +133,23 @@ public:
                           double realEffectTime, double realInstanceAge, double realFrameDelta) noexcept;
     Result withInstance(GeneratorInstanceId id, GeneratorInstanceAccess access,
                         void *context) noexcept;
+    // #276 (LbGeneratorPoolFrame.cpp): one instance's per-frame preparation under one lock, the same steps and results
+    // as setHostQuality, setTimeContext, then (when live is set) setLive with liveResult as the captures' own
+    // result, then (when access is set) withInstance(access).
+    struct InstanceFrame final {
+        HostQualitySnapshot quality{};
+        double effectTime = 0, frameDelta = 0, realEffectTime = 0, realInstanceAge = 0, realFrameDelta = 0;
+        bool live = false;
+        Result liveResult = Result::Ok;
+        const GeneratorCapture *captures = nullptr;
+        std::size_t captureCount = 0;
+        GeneratorInstanceAccess access = nullptr;
+        void *context = nullptr;
+    };
+    Result prepareInstance(GeneratorInstanceId id, const InstanceFrame &frame) noexcept;
+    // #276: true when a pump could find work here: queued spawns, events or signal events, an instance that asked to
+    // be ended, or the pool executing (a pump would report Busy).
+    bool hasPendingWork() const noexcept;
     // #264: access(context, instances, count) with every id resolved under one lock; scratch holds count pointers.
     // The pool is executing meanwhile (other calls return Busy), so the instances stay in place.
     Result withInstances(const GeneratorInstanceId *ids, std::size_t count, Instance **scratch,

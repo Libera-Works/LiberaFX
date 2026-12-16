@@ -40,6 +40,10 @@ auto SpawnableHost::Impl::advanceFrameBoundary(
   while (phase != AdvanceBoundaryPhase::Done) {
     auto result = Result::Ok;
     auto next = AdvanceBoundaryPhase::Done;
+    phase_timers::Scope boundaryPhase{phase == AdvanceBoundaryPhase::Evaluate   ? phase_timers::Phase::FrameEvaluate
+                                      : phase == AdvanceBoundaryPhase::Dispatch ? phase_timers::Phase::FrameDispatch
+                                      : phase == AdvanceBoundaryPhase::Pump     ? phase_timers::Phase::FramePump
+                                                                                : phase_timers::Phase::FrameEnd};
     switch (phase) {
     case AdvanceBoundaryPhase::Evaluate:
       result = evaluateFrame(at);

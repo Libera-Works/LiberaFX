@@ -101,6 +101,7 @@ target_sources(liberafx_runtime PRIVATE Core/LbTopologySequential.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbCpuTopologyEvents.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbSpawnableHostReuse.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbSpawnableHostCpuGroups.cpp)
+target_sources(liberafx_runtime PRIVATE Core/LbSpawnableHostInstanceLoop.cpp Core/LbGeneratorPoolFrame.cpp) # #276
 target_sources(liberafx_runtime PRIVATE Core/LbLogicalNodes.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbInstanceSession.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPhasePrimitives.cpp)

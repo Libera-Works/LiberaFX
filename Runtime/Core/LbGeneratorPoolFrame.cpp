@@ -1,0 +1,99 @@
+// #276: what the Spawnable host's instance loop asks of the pool once per instance and frame, in one call (one lock and
+// one slot lookup instead of four), and the check that lets the loop skip a pump with nothing to do. The steps, their
+// order and every result are those of the separate calls (LbGeneratorPoolEvaluation.cpp), so playback is unchanged.
+#include "LbGeneratorPoolInternal.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace liberafx
+{
+auto GeneratorPool::prepareInstance(GeneratorInstanceId id, const InstanceFrame &frame) noexcept -> Result
+{
+    auto lock = std::unique_lock<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto slot = impl_->find(id);
+    if (!slot)
+    {
+        return Result::InvalidHandle;
+    }
+    // setHostQuality
+    auto result = slot->instance->setHostQuality(frame.quality);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    // setTimeContext
+    if (slot->expiring)
+    {
+        return Result::NotReady;
+    }
+    result = slot->instance->setTimeContext(frame.effectTime, frame.frameDelta, frame.realEffectTime,
+                                            frame.realInstanceAge, frame.realFrameDelta);
+    if (result != Result::Ok)
+    {
+        return result;
+    }
+    // setLive (SpawnableHost::Impl::applyCaptures read the owner first; its error comes here, in the same place)
+    if (frame.live)
+    {
+        if (frame.liveResult != Result::Ok)
+        {
+            return frame.liveResult;
+        }
+        if (frame.captureCount > 256 || (frame.captureCount && !frame.captures))
+        {
+            return Result::InvalidArgument;
+        }
+        const auto same = [](const GeneratorCapture &a, const GeneratorCapture &b) {
+            return a.inputSlot == b.inputSlot && a.component == b.component &&
+                   std::memcmp(a.nodeId, b.nodeId, sizeof(a.nodeId)) == 0 &&
+                   std::memcmp(&a.value, &b.value, sizeof(a.value)) == 0;
+        };
+        const auto *values = frame.captures;
+        const auto count = frame.captureCount;
+        if (!(count && slot->liveApplied.size() == count &&
+              std::equal(values, values + count, slot->liveApplied.begin(), same)))
+        {
+            result = generator_pool_detail::applyParameters(*slot->instance, values, count);
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+            try
+            {
+                slot->liveApplied.assign(values, values + count);
+            }
+            catch (...)
+            {
+                slot->liveApplied.clear();
+            }
+        }
+    }
+    // withInstance
+    if (!frame.access)
+    {
+        return Result::Ok;
+    }
+    if (!slot->instance)
+    {
+        return Result::NotReady;
+    }
+    impl_->executing = true;
+    lock.unlock();
+    result = frame.access(frame.context, *slot->instance);
+    lock.lock();
+    impl_->executing = false;
+    return result;
+}
+
+auto GeneratorPool::hasPendingWork() const noexcept -> bool
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    return impl_->executing || impl_->commandCount != 0 || impl_->eventCount != 0 || impl_->signalEventCount != 0 ||
+           impl_->forcePending.load(std::memory_order_relaxed) != 0;
+}
+} // namespace liberafx
