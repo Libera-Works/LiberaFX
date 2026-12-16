@@ -68,6 +68,10 @@ std::uint64_t CpuParticleWorld::reservedBytes() const noexcept
             bytes += plan->uniforms.capacity() * sizeof(BatchUniform) + plan->values.capacity() * sizeof(BatchStep) +
                      plan->commands.capacity() * sizeof(BatchCommand) + plan->inputs.capacity() * 4 +
                      plan->inputTypes.capacity() + plan->callConstants.capacity() * sizeof(float);
+        // #151 part 3: the lanes' plan copies and death lists.
+        for (const auto& lane : system.updateLanes)
+            bytes += sizeof(lane) + lane.plan.scratch.capacity() * sizeof(float) + lane.plan.values.capacity() * sizeof(BatchStep) +
+                     lane.plan.inputs.capacity() * 4 + lane.deaths.capacity() * 4;
         for (const auto* shared : {system.sharedSpawn.get(), system.sharedUpdate.get()})
             if (shared) bytes += sizeof(*shared);
     }
