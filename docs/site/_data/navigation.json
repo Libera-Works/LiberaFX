@@ -231,11 +231,6 @@
           "ja": "制限とコスト"
         },
         {
-          "path": "engine-comparison.html",
-          "en": "Measured against Niagara",
-          "ja": "Niagara との計測比較"
-        },
-        {
           "path": "engine-differences.html",
           "en": "Engine differences",
           "ja": "エンジンごとの違い"

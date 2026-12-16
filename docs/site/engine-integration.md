@@ -327,8 +327,7 @@ itself runs on a task (`libera.Threads.AsyncAdvance`, default 1). It starts afte
 there, and otherwise after the actors' tick. The game thread waits for it just before the frame goes to the renderer,
 so the results arrive in the same frame. Any call on a Libera component, Point Source or Field component during that
 time waits for the advance first. Values the game sets after the advance started count from the next frame. An
-effect whose callbacks must run on the game thread keeps that frame on the game thread. Measured against Niagara:
-[Measured against Niagara](engine-comparison.md).
+effect whose callbacks must run on the game thread keeps that frame on the game thread.
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |

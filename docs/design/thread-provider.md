@@ -238,6 +238,6 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
   stamp 66.2–66.7): the search was not what costs there. The per-player `_process` and completion are (#257).
 - **Unity.** Not changed. Reads go through the C ABI's registry lock, so a parallel read needs a batched native read first.
   The shared world completes in `LateUpdate`, right before rendering, so an async advance has little game work to overlap.
-- **Against Niagara:** [Measured against Niagara](../site/engine-comparison.md). Many separate effects are bound by the
-  render thread and the GPU (each effect is its own draw with its own GPU sprite work); one effect plus points stays at the
-  cost of an empty scene up to 500 places.
+- **Many effects vs one effect + points (#256 scaling run):** many separate effects are bound by the render thread and
+  the GPU (each effect is its own draw with its own GPU sprite work, #265); one effect plus points stays at the cost of an
+  empty scene up to 500 places.
