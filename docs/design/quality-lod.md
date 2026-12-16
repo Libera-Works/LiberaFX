@@ -433,7 +433,32 @@ while fully shown in another reads Fade 1 in both, so the fading view switches i
 - Unreal: `LiberaLodViews::Apply` runs the window on the world's real time; an entry takes part once a draw that reads
   LOD Fade marks it (`MarkFades`); the value is the maximum Fade over the frame's views (`LodFade`), fed to CPU
   evaluators, CPU sprites on the GPU, GPU steps (by flow id) and ribbons (by topology index).
-- Unity and Godot: not yet. They load such effects and switch at once (LOD Fade reads 1, 1, 0).
+- Godot: per camera windows (`lod_views`), fed to CPU Render Graphs, CPU sprites on the GPU and GPU particles (not CPU
+  decals or GPU ribbons yet).
+- Unity: per camera windows (`LiberaFxLodViews`, Core's `libera_lod_view_step`), fed to CPU Render Graphs and CPU sprites
+  on the GPU; GPU Render Graphs and ribbons read 1 (their dispatches reset `_LodFade` to zero every time, as the compute
+  shader object is shared).
+
+### 8.2.7 Decisions of 2026-12-16 still to build
+
+1. **Window length: project preset + per-effect override.** Add a project default `lodTransition` (seconds, default 0.5)
+   to the project settings (`ProjectSettingsFile`, Settings ▸ Quality and LOD, `libera_quality_settings`), set into
+   `QualityLevels` like `CurrentDefaultTier`. `ScopeLodLevels.Transition` becomes optional: absent = the project's
+   value, baked into drawLevels `transition` at compile; the LOD inspector shows "project (x s)" with an override box.
+   Today only the per-effect value exists (§8.2.4).
+2. **Split screen: each view gets its own LOD Fade (the max-Fade limit of §8.2.3 is not accepted).** The extra cost is
+   accepted and documented. Keep it cheap: while every view that draws a draw agrees on its LOD Fade (the normal case:
+   no window running, or one view only) the render data stays shared. When views disagree:
+   - GPU Render Graphs: the fade is a per-dispatch constant, so dispatch per view where the engine already evaluates
+     per view (Unreal GPU ribbons, topology surfaces, model instances per camera) and give each its view's value.
+   - CPU Render Graphs and shared instance buffers: evaluate and build once per disagreeing view (the cost: one more
+     Render Graph evaluation and instance upload per such view while the window runs, at most `transition` seconds per
+     border crossing), each copy hidden from the other views (Unreal view tokens, Godot LOD layers, Unity per-camera
+     submission).
+   - The engines keep per-view values already (`ViewBandTracker` state per view; Unreal `FScope::LodFade` is the max
+     today), so the change is in what is built per view, not in the window rule.
+   - Tests: two views, one fading out while the other shows the draw fully; each view's pixels match its own Fade, in
+     all three engines (standard runners).
 
 ## 9. Not in this stage (follow-ups)
 

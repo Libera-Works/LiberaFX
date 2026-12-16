@@ -92,7 +92,7 @@ Next to the timeline's **Quality** selector, **LOD distance** previews the bands
 
 A sprite, model or metaball card (CPU or GPU) that is off at the current tier, or that no camera's band draws, is not built at all that frame; the engines list it as `off (quality/LOD)` (see [Draws the engine did not draw](engine-integration.md#unseen-draws)). Decals, ribbons, topologies and Render Texture slot draws are built as before.
 
-LOD Fade (the transition window) runs in Unreal. Unity and Godot accept effects that use it, but they still switch at once: LOD Fade reads 1 (fully shown) there.
+LOD Fade (the transition window) runs in Unreal for every renderer. In Godot it runs for CPU renderers (except decals) and GPU particles; in Unity for CPU renderers and CPU sprites. Elsewhere the draw switches at once and LOD Fade reads 1 (fully shown).
 
 In every engine, a card under a Render Texture target draws into the slot while any camera's band draws it: a slot is one texture for the whole scene, not one per camera.
 
