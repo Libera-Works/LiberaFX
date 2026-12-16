@@ -11,7 +11,7 @@ title: Quality and LOD
 Two things decide whether a renderer card draws:
 
 - **Quality tier.** The game passes it (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project can rename the five slots and mark which it uses). LIBERA FX never reads the engine's own quality setting.
-- **LOD band.** Each camera measures its distance to the effect (the owner of the effect, or of each Spawnable instance) and picks a band. Two cameras at different distances can draw the same effect differently in the same frame: the simulation is shared and never changes, only what each camera draws.
+- **LOD band.** Each camera measures its distance to the effect (the owner of the effect, or of each Spawnable instance) and picks a band. Two cameras at different distances can draw the same effect differently in the same frame: the simulation is shared and never changes, only what each camera draws (the one exception is a row set to **Stop**, below, and only by quality tier).
 
 At the same tier and band, the result is identical every time.
 
@@ -28,6 +28,17 @@ One row per **draw** (a CPU Particle, GPU Particle or Direct Draw) with its **re
 A row above is the **parent**. Uncheck a draw or a group at a tier and nothing below it draws at that tier; the checks below it are greyed out until you check the parent again. With the parent checked, each card can still be switched on its own. ▼ / ▶ fold a row's children away.
 
 A small **LOD** mark next to a check means the row draws in some LODs only at that tier (see below).
+
+#### When off: Hide or Stop {#when-off}
+
+Spawnable Group and CPU Particle rows have a **When off** choice at the end of the row:
+
+- **Hide** (default) — where the row is off, it is only not drawn. Its simulation keeps running, so it shows its current state as soon as it is on again.
+- **Stop** — at the quality tiers where the row is off (its own check, or a parent's), its simulation stops too: its particles and running Spawnable instances end, its spawns are dropped, and it costs nothing. When the tier turns it on again it starts **empty** at the effect's current age: nothing is replayed and nothing catches up (a group spawned once at the start does not come back; a burst at age 0 does not fire again). LOD distances never stop a simulation: cameras share it.
+
+Use Stop for a heavier version of a system kept for high tiers: make one CPU Particle per tier, check each at its own tiers, and set both to Stop, so only the one for the current tier runs. Anything that reads a stopped row (signals, fields, topology) sees it empty. GPU Particle rows only hide for now.
+
+LIBERA FX has no per-tier spawn amount: the amount would be decided before the cameras are known, and split screen or VR views share one simulation. Use one system per tier as above instead.
 
 ### LOD
 
@@ -65,10 +76,12 @@ Next to the timeline's **Quality** selector, **LOD distance** previews the bands
 | Unity | Every rendering camera checks its band before it submits a limited card. |
 | Godot | A range of visual layers is reserved: project settings `libera_fx/lod/first_view_layer` (default 13) and `libera_fx/lod/view_layer_count` (default 8), so layers 13 to 20. The current camera of the root viewport and of each SubViewport keeps one of them in its cull mask; a limited card, ribbon or decal is on the layers of the cameras that draw it. One camera per reserved layer; the range must stay within layers 1 to 20, because LIBERA uses layers 21 to 32 for render targets and Render Views. |
 
+A sprite, model or metaball card (CPU or GPU) that is off at the current tier, or that no camera's band draws, is not built at all that frame; the engines list it as `off (quality/LOD)` (see [Draws the engine did not draw](engine-integration.md#unseen-draws)). Decals, ribbons, topologies and Render Texture slot draws are built as before.
+
 In every engine, a card under a Render Texture target draws into the slot while any camera's band draws it: a slot is one texture for the whole scene, not one per camera.
 
 Where an engine differs: [Engine differences](engine-differences.md).
 
 ## For AI clients
 
-`libera_quality_lod` reads and edits the effect's hysteresis, LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups). `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.
+`libera_quality_lod` reads and edits the effect's hysteresis, LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`). `libera_quality_settings` reads and edits the project's tier names, default tier and LOD presets.

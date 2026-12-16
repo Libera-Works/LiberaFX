@@ -412,18 +412,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_quality_tier(
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_system_stopped(
-    LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t systemId[16], uint8_t *outStopped) {
-  if (!systemId || !outStopped) return LIBERA_INVALID_ARGUMENT;
-  *outStopped = 0;
-  return guardedSpawnable(host, [&]() -> LiberaResult {
-    auto native = findSpawnableHost(host);
-    if (!native) return LIBERA_INVALID_HANDLE;
-    *outStopped = native->gpuSystemStopped(containerId, systemId) ? 1 : 0;
-    return LIBERA_OK;
-  });
-}
-
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_target(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, uint64_t *outGeneration) {

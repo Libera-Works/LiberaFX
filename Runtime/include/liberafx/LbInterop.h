@@ -1144,11 +1144,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_qu
    into the package; -1 when neither (the nodes read High). Engines pass it to GPU Scalability. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_quality_tier(
     LiberaSpawnableHostHandle host, int32_t* outTier);
-/* #231 (docs/design/quality-lod.md §8.1): *outStopped = 1 while the GPU Particle system systemId (its node id) of the
-   scope containerId (null: the root) is set to Stop and its row is off at the host's quality tier. The engine then
-   skips its simulation and clears its particles; when it turns back on the system starts empty. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_system_stopped(
-    LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t systemId[16], uint8_t* outStopped);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_node_parameter(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t nodeId[16],
     uint32_t inputSlot, uint32_t component, uint8_t isInt32, int32_t intValue, double floatValue);

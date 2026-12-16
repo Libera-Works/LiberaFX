@@ -3,7 +3,7 @@ using LiberaFx.Services.Compilation;
 
 namespace LiberaFx.Tests;
 
-// #231 Hide or Stop (docs/design/quality-lod.md §8.1): a Spawnable Group or CPU / GPU Particle row set to Stop writes
+// #231 Hide or Stop (docs/design/quality-lod.md §8.1): a Spawnable Group or CPU Particle row set to Stop writes
 // the tiers it is off at into the root render configuration ("simulationStops"); Hide (the default) writes nothing.
 public static partial class QualityLodTests
 {

@@ -278,8 +278,8 @@ struct SpawnableHost::Impl final {
   };
   // #231: a row set to Stop, read from the root render configuration ("simulationStops").
   struct QualityStop final {
-    std::uint8_t kind = 0; // 0 Spawnable Group, 1 CPU Particle, 2 GPU Particle
-    bool root = true;      // CPU / GPU: a system of the root scope (else of `container`)
+    std::uint8_t kind = 0; // 0 Spawnable Group, 1 CPU Particle
+    bool root = true;      // CPU: a system of the root scope (else of `container`)
     std::array<std::uint8_t, 16> container{};
     std::array<std::uint8_t, 16> system{};
     std::uint8_t tiers = 0; // bit t = stopped at tier t

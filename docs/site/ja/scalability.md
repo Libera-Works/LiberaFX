@@ -128,5 +128,5 @@ LIBERA FX はカリングを自分ではせず、すべてのカメラ・画面�
   リボン、Render Texture スロットへの描画、Fluid の面、デバッグ描画は常に作ります。GPU カードは、バウンズが
   **Fixed** のときだけ省きます。Fixed でない GPU カードは世界全体を覆うので、常に見えている扱いになります。
 
-各エンジンには、デバッグ用にこの動作を止めるスイッチと、カードごとの状態（`drawn`、`unseen`、`skipped (not visible)`）の
+各エンジンには、デバッグ用にこの動作を止めるスイッチと、カードごとの状態（`drawn`、`unseen`、`skipped (not visible)`、`off (quality/LOD)`）の
 一覧があります。[SDK・ランタイムの詳細](engine-integration.md#unseen-draws) を参照してください。

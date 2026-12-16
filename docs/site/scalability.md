@@ -129,4 +129,4 @@ tells Libera whether a renderer card was drawn, and Libera stops preparing what 
   bounds box; without one it covers the world and is always in view.
 
 Each engine has a switch to turn this off while debugging, and lists every card's state (`drawn`, `unseen`,
-`skipped (not visible)`); see [SDK and runtime reference](engine-integration.md#unseen-draws).
+`skipped (not visible)`, `off (quality/LOD)`); see [SDK and runtime reference](engine-integration.md#unseen-draws).

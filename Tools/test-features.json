@@ -1695,6 +1695,10 @@
         "Tests/QualityLodTests.cs",
         "Tests/QualityLodTests.Rows.cs",
         "Tests/QualityLodTests.Screen.cs",
+        "Tests/QualityLodTests.Stop.cs",
+        "Services/Preview/EditorNativeHostSession.Quality.cs",
+        "Runtime/Core/LbSpawnableHostQualityStops.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostQualityStops.cpp",
         "Runtime/include/liberafx/LbDrawLevels.h",
         "Runtime/Core/LbDrawLevels.cpp",
         "Runtime/tests/DrawLevelsTests.cpp",
@@ -1723,8 +1727,8 @@
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
       "ui": ["--quality-lod"],
       "tests": {
-        "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--draw-order", "--preview-protocol"],
-        "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests"],
+        "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--quality-stop", "--draw-order", "--preview-protocol"],
+        "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests"],
         "godot": ["package_preview_smoke", "lod_view_smoke", "lod_renderers_smoke", "quality_branch_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]

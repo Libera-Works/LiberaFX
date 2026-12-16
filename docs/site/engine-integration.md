@@ -156,7 +156,7 @@ the switch, and where to read each card's state:
 | Unity | A camera's frustum held the card's culling box (the box its draws give Unity) in the previous frame. A camera that sees a skipped GPU card still evaluates it for itself. | **Skip Unseen Draws** on the spawnable component (`SkipUnseenDraws`) | `InspectDrawVisibility()` and `GetDrawVisibility` on the component (CPU cards) and on `LiberaGpuParticleRuntime` (GPU cards) |
 | Godot | The card's culling box is inside the frustum of the camera current in the player's viewport. | `skip_unseen_draws` on the effect player | `get_draw_visibility()` (kind, node id, state, built, skipped); `draw_builds`, `draw_skips`, `draws_skipping` and `gpu_draw_*` in `get_render_stats()` |
 
-The state is `drawn`, `unseen` (built during the grace frames) or `skipped (not visible)`. The editor's **Mute** and
+The state is `drawn`, `unseen` (built during the grace frames), `skipped (not visible)` or `off (quality/LOD)` (off at the current quality tier or in every camera's LOD band, [Quality and LOD](quality-lod.md); skipped whatever the switch says). The editor's **Mute** and
 **Solo** remove a card at compile time; this switch is the runtime side and only decides whether a card's data is
 built each frame.
 

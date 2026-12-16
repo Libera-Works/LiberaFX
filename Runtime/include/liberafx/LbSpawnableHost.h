@@ -265,9 +265,6 @@ public:
     // The last snapshot setHostQuality accepted (Unprovided before the first). Owner thread, between
     // advances: engines pass it to Render Graph evaluators so Scalability follows the same tier (#109).
     HostQualitySnapshot hostQuality() const noexcept;
-    // #231 (docs/design/quality-lod.md §8.1): whether a GPU Particle system set to Stop is stopped at the host's tier
-    // (container null: a system of the root scope). Engines skip its simulation and clear its particles while it is.
-    bool gpuSystemStopped(const std::uint8_t *containerId, const std::uint8_t systemId[16]) const noexcept;
     // #88: SpawnableHostOptions::topologyBackend, as created.
     TopologyBackend topologyBackend() const noexcept;
     Result setNodeParameter(const std::uint8_t containerId[16], const std::uint8_t nodeId[16],

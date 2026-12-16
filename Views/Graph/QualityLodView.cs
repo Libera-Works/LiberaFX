@@ -228,7 +228,7 @@ public sealed class QualityLodView : UserControl
         return cell;
     }
 
-    // #231 Hide or Stop (quality-lod.md §8.1): Spawnable Groups and CPU / GPU Particles only.
+    // #231 Hide or Stop (quality-lod.md §8.1): Spawnable Groups and CPU Particles only.
     private Control WhenOffCell(GraphWorkspaceViewModel graph, DrawLevelsPlace place, bool editable)
     {
         var text = LocalizationService.Shared;

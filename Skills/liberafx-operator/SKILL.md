@@ -986,9 +986,16 @@ and refreshes the graph context before the next shared message.
   custom, and one `hysteresis` (0..0.5); no bands (default) = every distance;
   each Spawnable instance measures from its own position. An Effect node row
   plays its own effect's bands (all / never only; inner rows read-only). Each
-  camera draws its own LOD; the simulation is untouched. Read/edit with
-  `libera_quality_lod` (action read / hysteresis / preset / bands /
-  membership with `nodeId`; band edits keep each row on its distances); project
+  camera draws its own LOD; the simulation is untouched, except rows with
+  When off = Stop (#231: Spawnable Group and CPU Particle rows, hidden
+  `whenOff` "stop"): at the quality tiers where they are off their simulation
+  stops (particles/instances end, spawns dropped) and resumes empty, no
+  catch-up; LOD distances never stop. No per-tier spawn amount (#232 closed):
+  make one system per tier set to Stop instead. Cards off at the tier or in
+  every camera's band are not built (#236, state `off (quality/LOD)`).
+  Read/edit with `libera_quality_lod` (action read / hysteresis / preset /
+  bands / membership with `nodeId` / whenOff with `nodeId` + membership
+  "stop"|"hide"; band edits keep each row on its distances); project
   tier names, default tier and LOD presets with `libera_quality_settings`.
   Storage: hidden `drawLevels` (`""` or a 5-entry JSON array) on cards, draws
   and Spawnable Groups; root `LodLevels`; an Effect node copy's derived

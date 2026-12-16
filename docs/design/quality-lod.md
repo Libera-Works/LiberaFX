@@ -264,7 +264,7 @@ distance.
 
 ## 8.1 Simulation Stop and skipped builds (#231, #236; #232 not done)
 
-Status: design, 2026-12-16 (batch 5). Rule 3 of §2 ("quality and LOD act on drawing only") gets one opt-in exception:
+Status: done 2026-12-16 (batch 5). Rule 3 of §2 ("quality and LOD act on drawing only") gets one opt-in exception:
 a row set to **Stop** also stops its simulation where it is off. Rule 1 still holds: the tier is an input applied at frame
 boundaries, so the same tier sequence gives bit-identical results.
 
@@ -282,18 +282,21 @@ The same rule binds §8.1: **nothing decided per view changes a simulation that 
 
 ### 8.1.2 Hide or Stop (#231)
 
-Spawnable Group rows and draw rows (CPU Particle, GPU Particle) get one setting, **When off**: **Hide** (default,
-today's behaviour: only drawing stops, the simulation runs) or **Stop**. Cards and Direct Draws only draw, so they have
-no setting. A Stop row is stopped where its **effective** membership (the row met with every row above it, §3.2) is off
-at the **current tier** (§8.1.3):
+Spawnable Group rows and CPU Particle rows get one setting, **When off**: **Hide** (default, today's behaviour: only
+drawing stops, the simulation runs) or **Stop**. Cards and Direct Draws only draw, so they have no setting. GPU Particle
+rows only hide for now: their Stop needs each engine's GPU step to skip and clear the system (a follow-up issue). A
+Stop row is stopped where its **effective** membership (the row met with every row above it, §3.2) is never at the
+**current tier** (§8.1.3):
 
-- **Spawnable Group, Stop:** at the frame boundary where the group turns off, its running instances are stopped
-  (ordinary stop: no Destroy, no Owner Destroy; their particles and children go with them). While off, spawn requests
-  for the group are dropped (counted in the statistics as `lodSkippedSpawns`). Nothing is replayed when it turns back
-  on: the next spawn request creates an instance as usual.
-- **CPU / GPU Particle, Stop:** while off the system is not simulated and has no particles (cleared at the boundary;
-  its spawn carry restarts at zero). When it turns back on it starts empty at the effect's current age and spawns from
-  there (a Burst at age 0 does not refire).
+- **Spawnable Group, Stop:** at the advance boundary where the group turns off, its running instances end (an ordinary
+  forced stop: no Destroy, no Owner Destroy; their particles and their own children go with them). While off, spawn
+  requests for the group are dropped. Nothing is replayed when it turns back on: the next spawn request creates an
+  instance as usual. (A group spawned once at the start does not come back; use Hide for those, or one draw per tier
+  in the root, §8.1.1.)
+- **CPU Particle, Stop:** while off the system is not simulated and has no particles (they end at the boundary,
+  journalled as deaths; its spawn carry, bursts and pending work restart). Its clock and emission total follow the
+  effect while it is off, so when it turns back on it starts empty at the effect's current age and spawns from there
+  without a catch-up (a Burst at age 0 does not refire).
 - Signals, Fields, topology and readbacks that read a stopped row see it empty. A row set to Stop only makes sense when
   nothing relies on its simulation while it is off; the default stays Hide.
 
@@ -310,21 +313,41 @@ at the **current tier** (§8.1.3):
 
 ### 8.1.4 Package and Core
 
-- The host package gains `"simulationLevels"`: the Stop rows, each with its five tiers on or off: `{ "kind": "spawnable", "container": "<group id>", "tiers": [true, true, false, true, true] }` and
-  `{ "kind": "cpu" | "gpu", ..., "tiers": [...] }`. Written only when a row is set to Stop.
-- Core (`SpawnableHost`) applies Stop for Spawnable Groups and CPU systems itself.
-  GPU systems: engines ask `libera_spawnable_host_gpu_system_stopped(host, system)` before dispatching a GPU system and
-  skip (and clear) it while it is stopped.
+- The root render configuration gains `"simulationStops"` (written only when a row set to Stop is off at some tier):
+  `{ "kind": "spawnable", "container": "<group id>", "tiers": 2 }` and
+  `{ "kind": "cpu", "container": "<group id>" (absent: the root), "system": "<CPU Particle id>", "tiers": 3 }`;
+  `tiers` has bit t set where the row is off at tier t. A system inside an Effect node's shared body (#180) is named by
+  the shared copy's id. Compiler: `DrawLevelsLowering` (`Stops`, `AddStops`).
+- Core (`LbSpawnableHostQualityStops.cpp`) reads it when the host is created (malformed data or an unknown group:
+  `InvalidBinary`). At the start of each advance step `applyQualityStops` takes the host's tier (the game's, else the
+  package default, else High): a group turning off ends its instances (`forceTerminate`), and its spawn callbacks and
+  destroy routes drop spawns while it is off. CPU worlds get each system's stopped tiers (`CpuParticleWorld::
+  setQualityStops`) and stop the system inside `advance` from the same quality snapshot the Scalability nodes read.
+- No engine code: Stop runs in Core, so Unreal, Unity, Godot and custom engines (#139) behave the same.
+- Editor: the **When off** column (Hide / Stop) at the end of Quality Profiles for Spawnable Group and CPU Particle rows
+  (hidden parameter `whenOff`, "stop" or ""), one undo step; MCP `libera_quality_lod` action `whenOff`. The editor's
+  native preview plays at a tier with `EditorNativeHostSession.SetQualityTier`.
+- Tests: `--quality-lod` (stored setting, package, screen, MCP), `--quality-stop` (native: a stopped CPU system has no
+  particles, stops again at once, resumes empty without a burst, the same tier sequence gives the same frames; a
+  stopped group drops spawns, replays nothing and ends its instances when it turns off).
 
 ### 8.1.5 Skipping builds of draws no view draws (#236)
 
 - A draw whose entry is **never** drawn at the current tier builds nothing (no Render Graph evaluation, no instance
   writes, no uploads) from the same frame.
-- A draw limited to bands builds only while some view's band drew it last frame (the same `DrawnAnywhere` the engines
-  keep for decals); otherwise its render data is **emptied** (not kept stale) and nothing is built. It comes back one
-  frame after a view's band includes it (the band border has hysteresis, so this does not flicker).
-- The engines report these frames to the visibility tracker as a new state, **Off (quality/LOD)**, separate from
-  "skipped (not visible)", so the debugger shows why nothing was built.
+- A draw limited to bands builds only while some view's band draws it; otherwise nothing is built and it draws in no
+  view (never with stale data). Unity and Godot decide with this frame's bands; Unreal with the last two frames' views,
+  so there it comes back one frame after a view's band includes it (the band border has hysteresis: no flicker).
+- It covers the cards the visibility skip (#135) covers: CPU and GPU sprites, models and metaballs. Decals (scene
+  objects that follow LOD themselves), Render Texture slot draws, ribbons and topologies (which keep history) build as
+  before.
+- The engines report these frames to the visibility tracker as a new state, **Off (quality/LOD)** (Core
+  `DrawVisibilityTracker::markOff`, C `libera_draw_visibility_mark_off`), separate from "skipped (not visible)", so
+  the debugger shows why nothing was built. Off skips whatever the per-card "Always build" switch says.
+- Per engine: Unity decides with this frame's camera bands (`LiberaFxLodViews.Builds`, the band is kept for the frame
+  so the per-camera check agrees), Godot with this frame's camera bands (`lod_views::drawnAnywhere`, the same key and
+  anchor as the layer mask), Unreal with the views of the last two frames (`LiberaLodViews::Builds`): a draw not built
+  this frame is hidden in this frame's views (`OffFrame`), so it comes back one frame after a view's band includes it.
 - Where it lives: the per-view band state and the "builds / comes back / goes away" decision stay in one place per
   engine, next to the per-view filter (Unreal `LiberaLodViews::Builds` and `Apply`, Unity `LiberaFxLodViews.Builds` and
   `Draws`, Godot `lod_views::drawnAnywhere` and `layerMask`). #249 (an LOD transition window: at a band border the
