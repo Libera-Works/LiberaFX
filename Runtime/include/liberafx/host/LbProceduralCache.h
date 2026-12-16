@@ -1,4 +1,5 @@
 #pragma once
+#include <cstring>
 #include "liberafx/host/LbProceduralAdapter.h"
 #include <unordered_map>
 
@@ -26,12 +27,15 @@ inline auto staticIdentity(const Definition& definition) -> Identity
     }
     for (auto i = std::size_t{}; i < definition.inputs.size(); ++i)
     {
+        // As Resource::update: an input of width 1-3 fills the first floats of its block, the rest are 0.
         auto* values = definition.kind == 0 ? modifiers[i / blocks].values + i % blocks * 4 :
             operations[i / blocks].values + i % blocks * 4;
-        if (definition.inputs[i].width != 4 || read(definition.inputs[i], {}, values) != LIBERA_OK)
+        float read4[4]{};
+        if (read(definition.inputs[i], {}, read4) != LIBERA_OK)
         {
             return {};
         }
+        std::memcpy(values, read4, sizeof(read4));
     }
     if (definition.kind == 0)
     {

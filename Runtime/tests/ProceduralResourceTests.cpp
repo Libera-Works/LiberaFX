@@ -373,6 +373,12 @@ static void contentSharing()
     LIBERAFX_CHECK(staticIdentity(changed).empty());
     changed = definition; changed.operations[0].kind = 2;
     LIBERAFX_CHECK(staticIdentity(changed).empty());
+    // #265: a constant input narrower than its block (a centre of width 3) keeps the resource shared; its key is the
+    // values evaluation sees (the rest of the block 0), so it differs from the same width-3 input with other values.
+    auto narrow = definition; narrow.inputs[0].width = 3; narrow.inputs[0].defaults = {1, .5, .25, 9};
+    const auto narrowKey = staticIdentity(narrow); LIBERAFX_CHECK(!narrowKey.empty() && narrowKey != key);
+    auto narrowFour = definition; narrowFour.inputs[0].defaults = {1, .5, .25, 0};
+    LIBERAFX_CHECK(narrowKey == staticIdentity(narrowFour));
     auto cache = StaticResourceCache<int>{};
     auto first = std::make_shared<int>(7); cache.insert(key, first);
     auto second = cache.find(key); LIBERAFX_CHECK(second == first);
