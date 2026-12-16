@@ -234,4 +234,51 @@ void ViewBandTracker::forgetInstance(std::uint64_t instance)
         else ++it;
 }
 
+auto LodFadeVariants::add(std::uint64_t view, const double fade[3]) -> std::uint32_t
+{
+    for (const auto& item : views_)
+        if (item.first == view) return item.second;
+    auto chosen = count_;
+    for (auto variant = 0u; variant < count_; ++variant)
+        if (values_[variant][0] == fade[0] && values_[variant][1] == fade[1] && values_[variant][2] == fade[2])
+        {
+            chosen = variant;
+            break;
+        }
+    if (chosen == count_ && count_ == kLbMaxLodFadeVariants)
+    {
+        auto nearest = 2.0;
+        for (auto variant = 0u; variant < count_; ++variant)
+        {
+            const auto difference = std::abs(values_[variant][0] - fade[0]);
+            if (difference < nearest)
+            {
+                nearest = difference;
+                chosen = variant;
+            }
+        }
+    }
+    if (chosen == count_)
+    {
+        for (auto lane = 0; lane < 3; ++lane) values_[chosen][lane] = fade[lane];
+        ++count_;
+    }
+    views_.emplace_back(view, chosen);
+    return chosen;
+}
+
+void LodFadeVariants::value(std::uint32_t variant, double out[4]) const noexcept
+{
+    out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 0;
+    if (variant >= count_) return;
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = values_[variant][lane];
+}
+
+auto LodFadeVariants::variantOf(std::uint64_t view) const noexcept -> std::uint32_t
+{
+    for (const auto& item : views_)
+        if (item.first == view) return item.second;
+    return 0;
+}
+
 } // namespace liberafx::levels

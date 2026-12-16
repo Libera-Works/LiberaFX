@@ -55,6 +55,9 @@ struct FLiberaDrawPlacement
     // The proxy hides itself from views whose HiddenPrimitives hold it.
     FPrimitiveComponentId LodToken;
     int32 LodEntry = -1;
+    // #249 (quality-lod.md §8.2.8): the token of the LOD Fade variant whose render data this primitive draws (variant 0
+    // unless the draw builds one set per group of views; LiberaLodViews::FadeToken). Hidden in the other groups' views.
+    FPrimitiveComponentId FadeToken;
 
     float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }

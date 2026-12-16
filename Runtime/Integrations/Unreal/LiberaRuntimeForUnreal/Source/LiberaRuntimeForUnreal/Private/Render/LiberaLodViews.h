@@ -13,6 +13,7 @@
 #include <memory>
 
 class FSceneView;
+struct FLiberaGpuLodFades;
 class UWorld;
 class UObject;
 
@@ -33,11 +34,21 @@ struct FScope
     // many updates inside one engine frame.)
     TArray<bool> Off;
     // #249 (quality-lod.md §8.2): an entry some draw's Render Graph reads LOD Fade for (it takes part in transition
-    // windows; the others switch at once), and per entry the LOD Fade (fade, progress, direction) of the view that
-    // shows it most, gathered over the frame's views (FadeViews = how many views drew it).
+    // windows; the others switch at once). Per entry (§8.2.8) the LOD Fade each view that drew it saw last (ViewFades,
+    // forgotten after kLbForgetViewFrames builds without the view), Built the groups of views the current render data
+    // was built for (taken at the first build of an update, BuiltSerial = BeginBuild's serial), and per group a token (VariantTokens[entry * kLbMaxLodFadeVariants + group]): a view hides
+    // every group's token but its own, so each view draws the render data built with its own LOD Fade.
     TArray<bool> Fades;
-    TArray<FVector4f> LodFade;
-    TArray<int32> FadeViews;
+    struct FViewFade
+    {
+        uint64 View = 0;
+        double Fade[3]{1, 1, 0};
+        uint64 Serial = 0;
+    };
+    TArray<TArray<FViewFade>> ViewFades;
+    TArray<liberafx::levels::LodFadeVariants> Built;
+    TArray<uint64> BuiltSerial;
+    TArray<FPrimitiveComponentId> VariantTokens;
     uint64 AppliedFrame = 0;
     uint64 Key = 0;
 };
@@ -57,9 +68,28 @@ bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry);
 bool Builds(const TSharedPtr<FScope>& scope, int32 entry);
 /// #249: marks an entry whose draw reads LOD Fade (game thread; called when the draw is set up each frame).
 void MarkFades(const TSharedPtr<FScope>& scope, int32 entry);
-/// #249: the entry's LOD Fade for this frame's draw data: fade, progress, direction, 0 from the views of the last frame
-/// (1, 1, 0, 0 when no window runs, for kLbNoLevels and without a scope). Game thread.
+/// #249: the entry's LOD Fade for the render data being built: the current variant's (FScopedVariant; variant 0
+/// otherwise) from the views of the last frame (1, 1, 0, 0 when no window runs, for kLbNoLevels and without a scope).
+/// Game thread.
 void LodFade(const TSharedPtr<FScope>& scope, int32 entry, double out[4]);
+/// #249 (§8.2.8): how many sets of render data the entry needs this frame: 1 while every view that draws it sees the
+/// same LOD Fade (and for entries that do not fade); up to kLbMaxLodFadeVariants while views disagree. Game thread.
+int32 FadeVariants(const TSharedPtr<FScope>& scope, int32 entry);
+/// #249: the token of an entry's variant (invalid for kLbNoLevels or without a scope). Variant 0's is every
+/// placement's FadeToken; a view hides the tokens of the variants it does not use.
+FPrimitiveComponentId FadeToken(const TSharedPtr<FScope>& scope, int32 entry, int32 variant);
+/// #249 (§8.2.8): the entry's LOD Fade per view for a GPU draw whose passes run per view.
+void GpuFades(const TSharedPtr<FScope>& scope, int32 entry, FLiberaGpuLodFades& out);
+/// #249: an owner starts building its render data (game thread, once per update, before any FadeVariants / LodFade /
+/// GpuFades): the views drawn since its last build decide the groups of this build.
+void BeginBuild();
+/// #249: builds one variant's render data: LodFade gives that variant's value while it lives. Game thread.
+struct FScopedVariant
+{
+    explicit FScopedVariant(int32 variant);
+    ~FScopedVariant();
+    int32 Previous;
+};
 /// Hides from View the entries not drawn at its band (game thread, from SetupView).
 void Apply(const UWorld* world, FSceneView& view);
 /// #146/#185 editor preview: a fixed distance in metres every view uses instead of its own (negative = Auto, the view's

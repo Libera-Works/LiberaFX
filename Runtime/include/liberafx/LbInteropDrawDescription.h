@@ -224,6 +224,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_view_step(const d
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_transition(
     LiberaRenderDescriptionHandle description, int32_t entry, uint32_t tier, const LiberaLodViewState* state,
     double window, uint8_t* outDrawn, double outFade[4]);
+/* #249 per-view LOD Fade: groups the views that draw one draw by the LOD Fade they see (fades = count × (fade,
+   progress, direction), in view order). outVariants[count] = each view's group; outValues = up to
+   LIBERA_LOD_MAX_FADE_VARIANTS × 3 group values; *outCount = groups (0 for no views). One group = shared render data. */
+#define LIBERA_LOD_MAX_FADE_VARIANTS 4u
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_fade_group(const double* fades, uint32_t count,
+    uint32_t* outVariants, double* outValues, uint32_t* outCount);
 
 #ifdef __cplusplus
 }

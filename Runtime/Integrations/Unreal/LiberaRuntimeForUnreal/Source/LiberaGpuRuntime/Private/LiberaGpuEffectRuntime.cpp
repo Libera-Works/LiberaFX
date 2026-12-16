@@ -1,4 +1,5 @@
 #include "LiberaGpuEffectRuntime.h"
+#include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuSceneDepth.h"
 #include "Render/LiberaRenderViewTokens.h"
@@ -140,7 +141,7 @@ public:
                 // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
                 if (topology.Draw.bPublishOnly || topology.Draw.bSurface || !lodDraws(topology.Draw.LodEntry)) continue;
                 auto render = State->RenderView(view, topologyStep);
-                render.LodFade = State->LodFadeFor(LiberaGpuTopologyLodKey(index)); // #249
+                render.LodFade = State->LodFadeFor(LiberaGpuTopologyLodKey(index), LiberaGpuLodViewKey(view)); // #249 per view
                 AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName);
             }
         }
@@ -431,22 +432,37 @@ int32 ULiberaGpuEffectRuntime::TopologyLodEntry(int32 topology) const
     return State && State->Topologies.IsValidIndex(topology) ? State->Topologies[topology].Draw.LodEntry : -1;
 }
 
-void ULiberaGpuEffectRuntime::SetLodFade(const FString& flowId, const double fade[4]) { PublishLodFade(flowId, fade); }
+void ULiberaGpuEffectRuntime::SetLodFade(const FString& flowId, const FLiberaGpuLodFades& fades) { PublishLodFade(flowId, fades); }
 
-void ULiberaGpuEffectRuntime::SetTopologyLodFade(int32 topology, const double fade[4])
+void ULiberaGpuEffectRuntime::SetTopologyLodFade(int32 topology, const FLiberaGpuLodFades& fades)
 {
-    PublishLodFade(LiberaGpuTopologyLodKey(topology), fade);
+    PublishLodFade(LiberaGpuTopologyLodKey(topology), fades);
 }
 
-void ULiberaGpuEffectRuntime::PublishLodFade(const FString& key, const double fade[4])
+void ULiberaGpuEffectRuntime::PublishLodFade(const FString& key, const FLiberaGpuLodFades& fades)
 {
-    const float values[4]{static_cast<float>(fade[0]), static_cast<float>(fade[1]), static_cast<float>(fade[2]), 0};
-    const auto constant = LiberaGpuLodFadeConstant(values);
-    if (const auto* existing = LodFades.Find(key); existing && *existing == constant) return;
-    LodFades.Add(key, constant);
+    if (const auto* existing = LodFades.Find(key); existing && *existing == fades) return;
+    LodFades.Add(key, fades);
     if (!State) return;
     FScopeLock lock(&State->LodFadesLock);
-    State->LodFades = MakeShared<const TMap<FString, FVector4f>, ESPMode::ThreadSafe>(LodFades);
+    State->LodFades = MakeShared<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe>(LodFades);
+}
+
+FVector4f FLiberaGpuLodFades::For(uint64 viewKey) const
+{
+    if (Values.IsEmpty()) return FVector4f(1, 1, 0, 0);
+    for (const auto& view : Views)
+        if (view.Key == viewKey && Values.IsValidIndex(view.Value)) return Values[view.Value];
+    return Values[0];
+}
+
+uint64 LiberaGpuLodViewKey(const FSceneView& view)
+{
+    if (const auto key = view.GetViewKey()) return key;
+    // A view without a view state (a scene capture rendered on demand): its owner actor tells it from the other views.
+    if (const auto* actor = view.ViewActor.Get())
+        return (uint64{2} << 40) | (uint64(actor->GetUniqueID()) << 8) | uint64(uint8(view.StereoViewIndex + 1));
+    return (uint64{1} << 40) | (uint64(uint32(view.PlayerIndex) & 0xffff) << 8) | uint64(uint8(view.StereoViewIndex + 1));
 }
 
 void ULiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
@@ -851,7 +867,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     if (!LodFades.IsEmpty())
     {
         FScopeLock lock(&state->LodFadesLock);
-        state->LodFades = MakeShared<const TMap<FString, FVector4f>, ESPMode::ThreadSafe>(LodFades);
+        state->LodFades = MakeShared<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe>(LodFades);
     }
     State = MoveTemp(state);
     ViewExtension.Reset();

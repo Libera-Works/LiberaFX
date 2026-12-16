@@ -166,43 +166,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         instance->Ribbons.Add(MoveTemp(renderer));
     }
     for (const auto& system : instance->Definition->CpuParticles)
-    {
-        auto& batch = instance->CpuDraws.AddDefaulted_GetRef();
-        if (system.bDecal)
-        {
-            if (!SpawnCpuDecal(system, batch)) return false;
-            continue;
-        }
-        if (system.bMetaball)
-        {
-            if (!SpawnCpuMetaball(system, batch)) return false;
-            // Fluid 2D generated textures bound to the Material pin's Engine Material.
-            for (const auto& binding : instance->Definition->GeneratedDrawTextures)
-            {
-                if (binding.NodeId != system.Id || binding.bMainTexture) continue;
-                auto* material = Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
-                auto* texture = resolveGenerated(binding);
-                if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball material texture is unavailable."));
-                material->SetTextureParameterValueByInfo(binding.Parameter, texture);
-            }
-            continue;
-        }
-        if (system.bModel)
-        {
-            if (!SpawnCpuModel(system, batch)) return false;
-            for (const auto& binding : instance->Definition->GeneratedDrawTextures)
-            {
-                if (binding.NodeId != system.Id || binding.bMainTexture) continue;
-                auto* material = batch.ModelMaterials.IsValidIndex(binding.Slot)
-                    ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[binding.Slot].Get()) : nullptr;
-                auto* texture = resolveGenerated(binding);
-                if (!material || !texture) return Fail(TEXT("Generated model material texture is unavailable."));
-                material->SetTextureParameterValueByInfo(binding.Parameter, texture);
-            }
-            continue;
-        }
-        if (!SpawnCpuSprite(system, batch)) return false;
-    }
+        if (!SpawnCpuBatch(*instance, system, instance->CpuDraws.AddDefaulted_GetRef())) return false;
     if (!instance->Definition->DebugDraws.empty() && !Owner.IsPreviewDebugDrawSuppressed())
     {
         instance->Debug = MakeUnique<FLiberaDebugDrawScope>();
@@ -295,4 +259,45 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     GpuBytes += instance->Definition->GpuBytes;
     Instances.Add(MoveTemp(instance));
     return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, const FCpuParticleDraw& system,
+    LiberaCpuParticleRendering::FBatch& batch)
+{
+    const auto resolveGenerated = [&](const FGeneratedDrawTexture& binding) -> UTexture*
+    {
+        const auto sourceIndex = instance.GpuRuntimeNodeIds.IndexOfByKey(binding.ProducerNodeId);
+        return instance.Gpu.IsValidIndex(sourceIndex)
+            ? instance.Gpu[sourceIndex]->GetFluidOutputTexture(binding.Output) : nullptr;
+    };
+    if (system.bDecal) return SpawnCpuDecal(system, batch);
+    if (system.bMetaball)
+    {
+        if (!SpawnCpuMetaball(system, batch)) return false;
+        // Fluid 2D generated textures bound to the Material pin's Engine Material.
+        for (const auto& binding : instance.Definition->GeneratedDrawTextures)
+        {
+            if (binding.NodeId != system.Id || binding.bMainTexture) continue;
+            auto* material = Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
+            auto* texture = resolveGenerated(binding);
+            if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball material texture is unavailable."));
+            material->SetTextureParameterValueByInfo(binding.Parameter, texture);
+        }
+        return true;
+    }
+    if (system.bModel)
+    {
+        if (!SpawnCpuModel(system, batch)) return false;
+        for (const auto& binding : instance.Definition->GeneratedDrawTextures)
+        {
+            if (binding.NodeId != system.Id || binding.bMainTexture) continue;
+            auto* material = batch.ModelMaterials.IsValidIndex(binding.Slot)
+                ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[binding.Slot].Get()) : nullptr;
+            auto* texture = resolveGenerated(binding);
+            if (!material || !texture) return Fail(TEXT("Generated model material texture is unavailable."));
+            material->SetTextureParameterValueByInfo(binding.Parameter, texture);
+        }
+        return true;
+    }
+    return SpawnCpuSprite(system, batch);
 }

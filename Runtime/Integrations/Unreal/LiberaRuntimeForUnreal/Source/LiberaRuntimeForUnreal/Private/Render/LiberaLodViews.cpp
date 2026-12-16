@@ -7,6 +7,7 @@
 #include "SceneView.h"
 #include "Transport/LiberaQualityContext.h"
 #include "liberafx/LbHostSignalContext.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
 
 #include <algorithm>
 
@@ -36,6 +37,18 @@ uint64 NextKey()
 {
     static uint64 key = 0;
     return ++key;
+}
+
+uint64& BuildSerial()
+{
+    static uint64 serial = 1;
+    return serial;
+}
+
+int32& CurrentVariant()
+{
+    static int32 variant = 0;
+    return variant;
 }
 
 double& PreviewDistance()
@@ -69,8 +82,14 @@ TSharedPtr<FScope> Register(const UObject* owner, double unitsPerMetre, liberafx
         scope->DrawnFrame.Add(0);
         scope->Off.Add(false);
         scope->Fades.Add(false);
-        scope->LodFade.Add(FVector4f(1, 1, 0, 0));
-        scope->FadeViews.Add(0);
+        scope->ViewFades.AddDefaulted();
+        scope->Built.AddDefaulted();
+        scope->BuiltSerial.Add(0);
+        for (auto variant = std::size_t{}; variant < liberafx::levels::kLbMaxLodFadeVariants; ++variant)
+        {
+            const FPrimitiveSceneInfoData variantAllocation;
+            scope->VariantTokens.Add(variantAllocation.PrimitiveSceneId);
+        }
     }
     scope->Levels = std::make_shared<const liberafx::levels::DrawLevels>(std::move(levels));
     Registry::Scopes().RemoveAll([](const TWeakPtr<FScope>& item) { return !item.IsValid(); });
@@ -110,13 +129,58 @@ void MarkFades(const TSharedPtr<FScope>& scope, int32 entry)
     if (scope && scope->Fades.IsValidIndex(entry)) scope->Fades[entry] = true;
 }
 
+namespace Registry
+{
+// The groups the entry's render data is built for in this update: each view's last LOD Fade (taken once per update,
+// BeginBuild), so the views drawn next map to the groups the data was built for. Not per engine frame: an automation
+// test runs many updates inside one frame.
+const liberafx::levels::LodFadeVariants& Snapshot(FScope& scope, int32 entry)
+{
+    if (scope.BuiltSerial[entry] != BuildSerial())
+    {
+        scope.BuiltSerial[entry] = BuildSerial();
+        auto& views = scope.ViewFades[entry];
+        views.RemoveAll([](const FScope::FViewFade& view)
+        {
+            return BuildSerial() - view.Serial > liberafx::levels::kLbForgetViewFrames;
+        });
+        auto& built = scope.Built[entry];
+        built.clear();
+        for (const auto& view : views) built.add(view.View, view.Fade);
+    }
+    return scope.Built[entry];
+}
+}
+
 void LodFade(const TSharedPtr<FScope>& scope, int32 entry, double out[4])
 {
     out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 0;
-    if (!scope || !scope->LodFade.IsValidIndex(entry) || scope->FadeViews[entry] == 0) return;
-    const auto& fade = scope->LodFade[entry];
-    out[0] = fade.X, out[1] = fade.Y, out[2] = fade.Z;
+    if (!scope || !scope->Built.IsValidIndex(entry)) return;
+    Registry::Snapshot(*scope, entry).value(static_cast<uint32>(FMath::Max(0, Registry::CurrentVariant())), out);
 }
+
+int32 FadeVariants(const TSharedPtr<FScope>& scope, int32 entry)
+{
+    if (!scope || !scope->Built.IsValidIndex(entry) || !scope->Fades[entry]) return 1;
+    return FMath::Max(1, static_cast<int32>(Registry::Snapshot(*scope, entry).count()));
+}
+
+FPrimitiveComponentId FadeToken(const TSharedPtr<FScope>& scope, int32 entry, int32 variant)
+{
+    const auto index = entry * static_cast<int32>(liberafx::levels::kLbMaxLodFadeVariants) + variant;
+    return scope && scope->Tokens.IsValidIndex(entry) && variant >= 0 &&
+            variant < static_cast<int32>(liberafx::levels::kLbMaxLodFadeVariants)
+        ? scope->VariantTokens[index] : FPrimitiveComponentId{};
+}
+
+void BeginBuild()
+{
+    check(IsInGameThread());
+    ++Registry::BuildSerial();
+}
+
+FScopedVariant::FScopedVariant(int32 variant) : Previous(Registry::CurrentVariant()) { Registry::CurrentVariant() = variant; }
+FScopedVariant::~FScopedVariant() { Registry::CurrentVariant() = Previous; }
 
 uint32 CurrentTier(uint32 projectDefault)
 {
@@ -127,10 +191,21 @@ uint32 CurrentTier(uint32 projectDefault)
     return std::min(static_cast<uint32>(snapshot.tier), liberafx::levels::kLbQualityTierCount - 1);
 }
 
-uint64 ViewKey(const FSceneView& view)
+uint64 ViewKey(const FSceneView& view) { return LiberaGpuLodViewKey(view); }
+
+void GpuFades(const TSharedPtr<FScope>& scope, int32 entry, FLiberaGpuLodFades& out)
 {
-    if (const auto key = view.GetViewKey()) return key;
-    return (uint64{1} << 40) | (uint64(uint32(view.PlayerIndex) & 0xffff) << 8) | uint64(uint8(view.StereoViewIndex + 1));
+    out.Values.Reset();
+    out.Views.Reset();
+    if (!scope || !scope->Built.IsValidIndex(entry)) return;
+    const auto& variants = Registry::Snapshot(*scope, entry);
+    for (auto variant = 0u; variant < variants.count(); ++variant)
+    {
+        double value[4];
+        variants.value(variant, value);
+        out.Values.Add(FVector4f(value[0], value[1], value[2], 0));
+    }
+    for (const auto& view : variants.views()) out.Views.Emplace(view.first, static_cast<int32>(view.second));
 }
 
 int32 LastBand(const FScope& scope, uint64 viewKey)
@@ -168,8 +243,6 @@ void Apply(const UWorld* world, FSceneView& view)
         tracker.band(scope->Key, viewKey, levels.bands[tier], distance, levels.hysteresis, GFrameCounter,
             world ? world->GetRealTimeSeconds() : 0.0, levels.transition);
         const auto state = tracker.state(scope->Key, viewKey);
-        if (scope->AppliedFrame != GFrameCounter)
-            for (auto& views : scope->FadeViews) views = 0; // a new frame gathers its views again
         scope->AppliedFrame = GFrameCounter;
         for (auto entry = 0; entry < scope->Tokens.Num(); ++entry)
         {
@@ -177,14 +250,24 @@ void Apply(const UWorld* world, FSceneView& view)
             const auto transition = liberafx::levels::transition(levels, entry, tier, state,
                 scope->Fades[entry] ? levels.transition : 0.0);
             const auto drawn = transition.drawn;
-            if (drawn)
+            if (drawn && scope->Fades[entry])
             {
-                const auto fade = FVector4f(transition.fade, transition.progress, transition.direction, 0);
-                if (scope->FadeViews[entry]++ == 0 || fade.X > scope->LodFade[entry].X) scope->LodFade[entry] = fade;
+                auto& views = scope->ViewFades[entry];
+                auto* known = views.FindByPredicate([&](const FScope::FViewFade& item) { return item.View == viewKey; });
+                if (!known) known = &views.AddDefaulted_GetRef();
+                *known = FScope::FViewFade{viewKey, {transition.fade, transition.progress, transition.direction},
+                    Registry::BuildSerial()};
             }
+            else if (scope->Fades[entry]) // a view that no longer draws the entry needs no render data of its own
+                scope->ViewFades[entry].RemoveAll([&](const FScope::FViewFade& item) { return item.View == viewKey; });
             if (drawn) scope->DrawnFrame[entry] = GFrameCounter;
             // #236: an entry not built this frame stays hidden in this frame's views.
             if (!drawn || scope->Off[entry]) view.HiddenPrimitives.Add(scope->Tokens[entry]);
+            // #249 (§8.2.8): this view draws the render data built with its own LOD Fade (variant 0 when the frame's
+            // data was built before the view was known).
+            const auto own = scope->Fades[entry] ? static_cast<int32>(scope->Built[entry].variantOf(viewKey)) : 0;
+            for (auto variant = 0; variant < static_cast<int32>(liberafx::levels::kLbMaxLodFadeVariants); ++variant)
+                if (variant != own) view.HiddenPrimitives.Add(FadeToken(scope, entry, variant));
         }
     }
 }

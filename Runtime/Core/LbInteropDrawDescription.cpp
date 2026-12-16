@@ -464,3 +464,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_lod_band_for(const double* bands, uint32
     *outBand = liberafx::levels::bandFor(bands, count, distance, previous, hysteresis);
     return LIBERA_OK;
 }
+
+LiberaResult LIBERA_INTEROP_CALL libera_lod_fade_group(const double* fades, uint32_t count, uint32_t* outVariants,
+    double* outValues, uint32_t* outCount)
+{
+    static_assert(LIBERA_LOD_MAX_FADE_VARIANTS == liberafx::levels::kLbMaxLodFadeVariants);
+    if (!outCount || (count != 0 && (!fades || !outVariants)) || !outValues) return LIBERA_INVALID_ARGUMENT;
+    auto variants = liberafx::levels::LodFadeVariants{};
+    for (auto view = 0u; view < count; ++view) outVariants[view] = variants.add(view, fades + view * 3);
+    for (auto variant = 0u; variant < variants.count(); ++variant)
+    {
+        double value[4];
+        variants.value(variant, value);
+        for (auto lane = 0; lane < 3; ++lane) outValues[variant * 3 + lane] = value[lane];
+    }
+    *outCount = variants.count();
+    return LIBERA_OK;
+}

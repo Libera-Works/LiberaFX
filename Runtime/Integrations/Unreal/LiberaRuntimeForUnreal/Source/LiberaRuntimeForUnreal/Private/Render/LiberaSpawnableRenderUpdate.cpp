@@ -6,6 +6,7 @@
 bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryOnly)
 {
     check(IsInGameThread());
+    LiberaLodViews::BeginBuild(); // #249: the views drawn since the last update decide this build's LOD Fade groups
     if (bGpuFrameStaged)
     {
         return Fail(TEXT("A GPU frame is already staged; never retry the Host advance or stage."));
@@ -237,17 +238,40 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (!UpdateCpuDecal(*instance, system, batch, static_cast<int32>(particleCount))) return false;
                 continue;
             }
-            if (system.bMetaball)
+            // #249 (quality-lod.md §8.2.8): one set of render data per group of views that see the same LOD Fade
+            // (one while they agree); each further set is evaluated with its group's value and drawn in its views only.
+            const auto variants = system.TargetSlot.IsNone()
+                ? LiberaLodViews::FadeVariants(instance->Definition->Lod, system.Placement.LodEntry) : 1;
+            if (batch.FadeVariants.Num() != variants - 1) batch.FadeVariants.SetNum(variants - 1);
+            for (auto variant = 0; variant < variants; ++variant)
             {
-                if (!UpdateCpuMetaball(*instance, system, batch, static_cast<int32>(particleCount))) return false;
-                continue;
+                auto variantSystem = TOptional<FCpuParticleDraw>{};
+                if (variants > 1)
+                {
+                    variantSystem.Emplace(system);
+                    variantSystem->Placement.FadeToken = LiberaLodViews::FadeToken(instance->Definition->Lod,
+                        system.Placement.LodEntry, variant);
+                }
+                if (variant > 0 && !batch.FadeVariants[variant - 1])
+                {
+                    batch.FadeVariants[variant - 1] = MakeUnique<LiberaCpuParticleRendering::FBatch>();
+                    if (!SpawnCpuBatch(*instance, system, *batch.FadeVariants[variant - 1])) return false;
+                }
+                auto& drawn = variant == 0 ? batch : *batch.FadeVariants[variant - 1];
+                const auto& drawnSystem = variantSystem ? *variantSystem : system;
+                const LiberaLodViews::FScopedVariant scoped(variant);
+                if (system.bMetaball)
+                {
+                    if (!UpdateCpuMetaball(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;
+                    continue;
+                }
+                if (system.bModel)
+                {
+                    if (!UpdateCpuModel(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;
+                    continue;
+                }
+                if (!UpdateCpuSprite(*instance, drawnSystem, drawn, static_cast<int32>(particleCount))) return false;
             }
-            if (system.bModel)
-            {
-                if (!UpdateCpuModel(*instance, system, batch, static_cast<int32>(particleCount))) return false;
-                continue;
-            }
-            if (!UpdateCpuSprite(*instance, system, batch, static_cast<int32>(particleCount))) return false;
         }
         auto delta = time - instance->Previous;
         if (!FMath::IsFinite(delta) || delta < 0 || delta > MAX_flt) return Fail(TEXT("Invalid GPU local time."));

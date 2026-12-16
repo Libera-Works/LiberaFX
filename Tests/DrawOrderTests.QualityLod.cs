@@ -23,6 +23,67 @@ public static partial class DrawOrderTests
     /// </summary>
     public const string QualityStopGpuFixture = "quality-stop-gpu.lfxp";
 
+    /// <summary>
+    /// #249 quality-lod-fade.lfxp (quality-lod.md §8.2.8): one 1 m Direct Draw sprite at the owner, drawn at every tier
+    /// only closer than 20 m, with a 10 s LOD transition; its Render Graph reads LOD Fade: colour (1, −direction, 0), so
+    /// red while no window runs (or one fades in) and yellow while it fades out. Engine tests: two views start near
+    /// (both red); one moves to 30 m and is read inside the window: it sees yellow, the near view still red.
+    /// </summary>
+    public const string QualityLodFadeFixture = "quality-lod-fade.lfxp";
+
+    private static void WriteQualityLodFadeFixture(string directory)
+    {
+        GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: parameters.Length == 0 ? null : parameters);
+        }
+        NodeParameterSnapshot Value<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
+        var owner = Make("OwnerMatrix");
+        var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = "Fading" };
+        GraphNodeSnapshot Renderer(GraphNodeSnapshot renderer)
+        {
+            var graph = renderer.ChildGraph!;
+            var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            var fade = Make(RenderGraphSchema.LodFadeKind);
+            var negate = Make("Subtract");
+            var compose = Make("ComposeVector4", Value("r", "float", 1.0), Value("a", "float", 1.0));
+            var color = Make("Vector4ToColor");
+            var size = Make("FloatX2", Value("value", "vector2", new[] { 1.0, 1.0 }));
+            return renderer with
+            {
+                ChildGraph = graph with
+                {
+                    Nodes = [.. graph.Nodes, fade, negate, compose, color, size],
+                    Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id ||
+                        (edge.TargetPortId != "color" && edge.TargetPortId != "size")),
+                        new(fade.Id, negate.Id, "b", "direction"), new(negate.Id, compose.Id, "g"),
+                        new(compose.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"), new(size.Id, output.Id, "size")]
+                },
+                Parameters = Set(renderer.Parameters, DrawLevels.RendererParameterId, "string", "[[0],[0],[0],[0],[0]]")
+            };
+        }
+        draw = draw with
+        {
+            ChildGraph = draw.ChildGraph! with
+            {
+                Nodes = draw.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? Renderer(node) : node).ToArray()
+            }
+        };
+        var near = new LodTierBands(null, [20]);
+        var graph = new GraphSnapshot([owner, draw], [new(owner.Id, draw.Id, "drawMatrix", "value")])
+        {
+            AutoDestroyWhenIdle = false,
+            LodLevels = new ScopeLodLevels(DrawLevels.DefaultHysteresis, [near, near, near, near, near], DrawLevels.MaximumTransition)
+        };
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        Require(render.RootElement.GetProperty(DrawLevelsLowering.Property).GetProperty("transition").GetDouble() ==
+            DrawLevels.MaximumTransition, $"{QualityLodFadeFixture} has a 10 s LOD transition.");
+        File.WriteAllBytes(Path.Combine(directory, QualityLodFadeFixture), SpawnableGroupPackageBinary.Serialize(package));
+    }
+
     private static void WriteQualityStopGpuFixture(string directory)
     {
         // Procedural boxes: no engine asset to bind in any engine.

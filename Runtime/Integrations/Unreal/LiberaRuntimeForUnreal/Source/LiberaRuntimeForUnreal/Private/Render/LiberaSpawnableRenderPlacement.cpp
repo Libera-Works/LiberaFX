@@ -17,6 +17,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const liberafx::draw::Tar
     placement.ViewToken = definition.RenderViewToken;
     placement.LodToken = LiberaLodViews::Token(definition.Lod, target.levels);
     placement.LodEntry = target.levels;
+    placement.FadeToken = LiberaLodViews::FadeToken(definition.Lod, target.levels, 0);
     return true;
 }
 

@@ -123,6 +123,9 @@ struct FBatch
     // the CPU path's Primitive is hidden meanwhile, and the other way round).
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
     int32 GpuSpriteCapacity = 0;
+    // #249 (quality-lod.md §8.2.8): while views see different LOD Fades, the render data of variants 1.. (variant 0 is
+    // this batch), each drawn only in its views; released once the views agree again.
+    TArray<TUniquePtr<FBatch>> FadeVariants;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -633,6 +636,8 @@ struct FLiberaSpawnableRenderState::FImpl
         const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft, FCpuParticleDraw& draw);
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
     bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    // One CPU particle draw's batch (materials, evaluator, generated textures); #249 also for a LOD Fade variant.
+    bool SpawnCpuBatch(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuSprite(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     bool UpdateCpuSpriteOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,

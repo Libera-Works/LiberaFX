@@ -151,4 +151,28 @@ private:
     std::unordered_map<std::pair<std::uint64_t, std::uint64_t>, Entry, KeyHash> entries_;
 };
 
+// #249 (quality-lod.md §8.2.8) per-view LOD Fade: the views that draw one draw in a frame, grouped by the LOD Fade they
+// see. One group (the normal case: no window runs, or every view sees the same) = one set of render data shared by
+// every view; each further group costs one more evaluation and set of render data, drawn only in its views. At most
+// kLbMaxLodFadeVariants groups: a further value joins the group with the nearest fade. Variant 0 is the first view's.
+inline constexpr std::size_t kLbMaxLodFadeVariants = 4;
+class LIBERA_RUNTIME_CORE_API LodFadeVariants final {
+public:
+    void clear() noexcept { count_ = 0; views_.clear(); }
+    // A view that draws the draw, with the LOD Fade it sees (fade, progress, direction). Returns its variant.
+    auto add(std::uint64_t view, const double fade[3]) -> std::uint32_t;
+    auto count() const noexcept -> std::uint32_t { return count_; }
+    // The LOD Fade of a variant (fade, progress, direction, 0); (1, 1, 0, 0) out of range.
+    void value(std::uint32_t variant, double out[4]) const noexcept;
+    // The variant a view was put in; 0 for a view not added.
+    auto variantOf(std::uint64_t view) const noexcept -> std::uint32_t;
+    // The views added, with their variants (in the order added).
+    auto views() const noexcept -> const std::vector<std::pair<std::uint64_t, std::uint32_t>>& { return views_; }
+
+private:
+    double values_[kLbMaxLodFadeVariants][3] = {};
+    std::uint32_t count_ = 0;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> views_;
+};
+
 } // namespace liberafx::levels

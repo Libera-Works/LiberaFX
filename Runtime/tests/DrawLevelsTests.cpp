@@ -215,6 +215,29 @@ int main()
              config(R"({"order":0,"levels":0})", ""), config(R"({"order":0,"levels":3})", levelsJson)})
         LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size(), 0, &handle,
                            error, sizeof error) != LIBERA_OK);
+    // #249 per-view LOD Fade: views that see the same LOD Fade share one variant; a fifth value joins the nearest.
+    {
+        auto variants = liberafx::levels::LodFadeVariants{};
+        const double shown[3]{1, 1, 0}, half[3]{0.5, 0.5, -1};
+        LIBERAFX_CHECK(variants.add(10, shown) == 0 && variants.add(11, shown) == 0 && variants.count() == 1);
+        LIBERAFX_CHECK(variants.add(12, half) == 1 && variants.count() == 2 && variants.variantOf(12) == 1 &&
+            variants.variantOf(99) == 0 && variants.add(12, shown) == 1);
+        double value[4];
+        variants.value(1, value);
+        LIBERAFX_CHECK(value[0] == 0.5 && value[1] == 0.5 && value[2] == -1 && value[3] == 0);
+        const double a[3]{0.1, 0.1, 1}, b[3]{0.2, 0.2, 1}, near[3]{0.45, 0.45, -1};
+        variants.add(13, a);
+        variants.add(14, b);
+        LIBERAFX_CHECK(variants.count() == 4 && variants.add(15, near) == 1 && variants.count() == 4);
+        variants.clear();
+        LIBERAFX_CHECK(variants.count() == 0 && variants.variantOf(10) == 0);
+        const double views[9]{1, 1, 0, 0.25, 0.75, 1, 1, 1, 0};
+        std::uint32_t groups[3]{}, groupCount = 0;
+        double groupValues[LIBERA_LOD_MAX_FADE_VARIANTS * 3]{};
+        LIBERAFX_CHECK(libera_lod_fade_group(views, 3, groups, groupValues, &groupCount) == LIBERA_OK && groupCount == 2 &&
+            groups[0] == 0 && groups[1] == 1 && groups[2] == 0 && groupValues[3] == 0.25 && groupValues[5] == 1);
+        LIBERAFX_CHECK(libera_lod_fade_group(views, 3, nullptr, groupValues, &groupCount) == LIBERA_INVALID_ARGUMENT);
+    }
     std::printf("draw levels: ok\n");
     return 0;
 }

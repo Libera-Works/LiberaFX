@@ -132,9 +132,11 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FSceneView& view, const F
     auto inverseView = FMatrix{};
     auto origin = FVector{};
     LiberaRenderViews::FacingCamera(view, inverseView, origin);
-    return RenderView(inverseView, origin,
+    auto render = RenderView(inverseView, origin,
         view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f, step,
         LiberaHostProjection(view.ViewMatrices.GetViewToClip(), view.NearClippingDistance));
+    if (!step.Id.IsEmpty()) render.LodFade = LodFadeFor(step.Id, LiberaGpuLodViewKey(view)); // #249 this view's
+    return render;
 }
 
 FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, const FVector& origin, float time,
@@ -155,15 +157,18 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     return render;
 }
 
-FVector4f FLiberaGpuState::LodFadeFor(const FString& key) const
+FVector4f FLiberaGpuState::LodFadeFor(const FString& key, uint64 viewKey) const
 {
-    auto fades = TSharedPtr<const TMap<FString, FVector4f>, ESPMode::ThreadSafe>{};
+    auto fades = TSharedPtr<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe>{};
     {
         FScopeLock lock(&LodFadesLock);
         fades = LodFades;
     }
     const auto* found = fades ? fades->Find(key) : nullptr;
-    return found ? *found : FVector4f(0, 0, 0, 0);
+    if (!found) return FVector4f(0, 0, 0, 0);
+    const auto value = found->For(viewKey);
+    const float values[4]{value.X, value.Y, value.Z, 0};
+    return LiberaGpuLodFadeConstant(values);
 }
 
 FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpuFlowStep &step)

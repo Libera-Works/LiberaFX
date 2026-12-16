@@ -391,9 +391,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FCriticalSection LodTokensLock;
     // #249: the LOD Fade constant (LiberaGpuLodFadeConstant) per render key: a RenderSprite step id, or
     // LiberaGpuTopologyLodKey(index) for a ribbon; replaced whole from the game thread (ULiberaGpuEffectRuntime::SetLodFade).
-    TSharedPtr<const TMap<FString, FVector4f>, ESPMode::ThreadSafe> LodFades;
+    TSharedPtr<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe> LodFades;
     mutable FCriticalSection LodFadesLock;
-    FVector4f LodFadeFor(const FString& key) const;
+    // The constant for a view (§8.2.8; viewKey 0 = variant 0, for passes built once for every view).
+    FVector4f LodFadeFor(const FString& key, uint64 viewKey = 0) const;
     FLiberaGpuRenderView RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const;
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.

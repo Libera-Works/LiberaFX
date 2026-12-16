@@ -762,12 +762,12 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         // #249: GPU Render Graphs that read LOD Fade take part in the transition windows and get their draw's value.
         if (instance->Definition->Lod)
         {
-            double fade[4];
+            auto fade = FLiberaGpuLodFades{};
             for (const auto& model : instance->Definition->GpuModels)
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex); runtime && runtime->ReadsLodFade(model.FlowId))
                 {
                     LiberaLodViews::MarkFades(instance->Definition->Lod, model.Placement.LodEntry);
-                    LiberaLodViews::LodFade(instance->Definition->Lod, model.Placement.LodEntry, fade);
+                    LiberaLodViews::GpuFades(instance->Definition->Lod, model.Placement.LodEntry, fade);
                     runtime->SetLodFade(model.FlowId, fade);
                 }
             for (auto index = 0; index < instance->Gpu.Num(); ++index)
@@ -779,7 +779,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     {
                         const auto entry = runtime->TopologyLodEntry(topology);
                         LiberaLodViews::MarkFades(instance->Definition->Lod, entry);
-                        LiberaLodViews::LodFade(instance->Definition->Lod, entry, fade);
+                        LiberaLodViews::GpuFades(instance->Definition->Lod, entry, fade);
                         runtime->SetTopologyLodFade(topology, fade);
                     }
             }
