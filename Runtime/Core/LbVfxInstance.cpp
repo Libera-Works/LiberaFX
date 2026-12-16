@@ -103,9 +103,10 @@ auto Instance::initialize(const Program &program, double *work,
   generation_ = nextInstanceGeneration.fetch_add(1, std::memory_order_relaxed);
   curveOverrides_ = nullptr;
   curveOverrideCount_ = 0;
+  setDeferredCount(0);
+  deferredPending_ = nullptr;
   deferredSignals_ = nullptr;
   deferredCapacity_ = 0;
-  deferredCount_ = 0;
   logicalQueueHead_ = 0;
   logicalQueueCount_ = 0;
   generatedQueueSeeded_ = false;
@@ -133,7 +134,7 @@ auto Instance::deinitialize() noexcept -> Result {
   signalObserver_=nullptr; signalObserverContext_=nullptr;
   curveOverrides_=nullptr; curveOverrideCount_=0;
   pointSetCounts_=nullptr; pointSetEventTotals_=nullptr; pointSetCountSize_=pointSetEventTotalSize_=0;
-  deferredSignals_=nullptr; deferredCapacity_=deferredCount_=0;
+  setDeferredCount(0); deferredPending_=nullptr; deferredSignals_=nullptr; deferredCapacity_=0;
   logicalQueueHead_=logicalQueueCount_=0;
   generatedQueueSeeded_=generatedSignalsPending_=false;
   setForceScope(0); forceRequestsEnabled_=false; forcePending_=nullptr;

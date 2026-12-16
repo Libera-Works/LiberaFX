@@ -423,7 +423,10 @@ public:
     // Call on the owner thread after a successful update and before producing render data.
     Result dispatchGeneratedSignals(std::size_t maxInstructions) noexcept;
     // Caller-owned bounded storage; configure only while no work is pending.
-    Result setDeferredSignalStorage(DeferredSignal* storage, std::size_t capacity) noexcept;
+    // `pending`, when given, counts the instances sharing it that hold deferred signals (#257: a pool skips its
+    // per-instance scan at 0).
+    Result setDeferredSignalStorage(DeferredSignal* storage, std::size_t capacity,
+                                    std::atomic<std::uint32_t>* pending = nullptr) noexcept;
     Result nextDeferredSignal(double& time, bool& hasSignal) const noexcept;
     // Evaluate at the due time first. Consumes the continuation before dispatch.
     Result dispatchDeferredSignal(double time, std::size_t maxInstructions) noexcept;
@@ -486,6 +489,8 @@ private:
     bool forceRequestsEnabled_ = false;
     std::uint8_t forceScope_ = 0;
     std::atomic<std::uint32_t>* forcePending_ = nullptr;
+    std::atomic<std::uint32_t>* deferredPending_ = nullptr;
+    void setDeferredCount(std::size_t count) noexcept;
     void setForceScope(std::uint8_t scope) noexcept;
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;

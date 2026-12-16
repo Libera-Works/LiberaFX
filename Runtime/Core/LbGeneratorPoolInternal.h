@@ -156,7 +156,8 @@ struct GeneratorPool::Impl final
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
     // hundreds of live instances looks each one up several times a step. Reserved at maxActive: no allocation.
     std::vector<std::pair<GeneratorInstanceId, Slot *>> live;
-    std::atomic<std::uint32_t> forcePending{0}; // instances of this pool holding a force request (Instance::setForceScope)
+    std::atomic<std::uint32_t> forcePending{0};
+    std::atomic<std::uint32_t> deferredPending{0}; // instances of this pool holding deferred signals // instances of this pool holding a force request (Instance::setForceScope)
     void track(Slot &slot) noexcept { live.emplace_back(slot.id, &slot); }
     void untrack(Slot &slot) noexcept
     {

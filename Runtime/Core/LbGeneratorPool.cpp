@@ -173,7 +173,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         if (result == Result::Ok && impl_->lifecycle.enableDeferredSignals)
         {
             result = slot->instance->setDeferredSignalStorage(
-                slot->deferred.data(), slot->deferred.size());
+                slot->deferred.data(), slot->deferred.size(), &impl_->deferredPending);
         }
         if (result == Result::Ok)
         {

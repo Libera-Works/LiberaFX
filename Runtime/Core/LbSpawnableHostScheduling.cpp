@@ -29,6 +29,7 @@ auto SpawnableHost::Impl::nextChildDeferredTime(double &out) -> Result {
   out = std::numeric_limits<double>::infinity();
   for (const auto &statePointer : templates) {
     const auto &state = *statePointer;
+    if (!state.pool->hasDeferredSignals()) continue; // #257: none of its instances waits on a Delay
     for (const auto &instance : state.instances) {
       auto due = double{};
       auto pending = false;

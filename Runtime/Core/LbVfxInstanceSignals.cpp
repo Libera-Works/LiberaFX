@@ -18,8 +18,17 @@ auto Instance::dispatchSignal(const SignalHandle &entry, double time,
   return dispatchSignalInternal(entry, time, maxInstructions, -1);
 }
 
+void Instance::setDeferredCount(std::size_t count) noexcept {
+  if (deferredPending_ && (deferredCount_ != 0) != (count != 0)) {
+    if (count != 0) deferredPending_->fetch_add(1, std::memory_order_relaxed);
+    else deferredPending_->fetch_sub(1, std::memory_order_relaxed);
+  }
+  deferredCount_ = count;
+}
+
 auto Instance::setDeferredSignalStorage(DeferredSignal *storage,
-                                        std::size_t capacity) noexcept
+                                        std::size_t capacity,
+                                        std::atomic<std::uint32_t> *pending) noexcept
     -> Result {
   if (dispatching_ ||
       phase_.load(std::memory_order_acquire) == Phase::Running) {
@@ -33,6 +42,7 @@ auto Instance::setDeferredSignalStorage(DeferredSignal *storage,
   if (deferredCount_) {
     return Result::Busy;
   }
+  deferredPending_ = pending; // the count is 0 here, so no pool counts this instance yet
   auto bytes = capacity * sizeof(DeferredSignal);
   if (capacity &&
       (!isAligned(storage, alignof(DeferredSignal)) ||
@@ -94,7 +104,7 @@ auto Instance::clearDeferredSignals() noexcept -> Result {
   if (!program_) {
     return Result::InvalidArgument;
   }
-  deferredCount_ = 0;
+  setDeferredCount(0);
   return Result::Ok;
 }
 
@@ -140,7 +150,7 @@ auto Instance::dispatchDeferredSignal(double time,
   for (auto index = selected + 1; index < deferredCount_; ++index) {
     deferredSignals_[index - 1] = deferredSignals_[index];
   }
-  --deferredCount_;
+  setDeferredCount(deferredCount_ - 1);
   auto entry = SignalHandle{program_, generation_, program_->generation_,
                             item.nodeIndex};
   return dispatchSignalInternal(entry, time, maxInstructions, item.branch);
@@ -485,7 +495,8 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
           return Result::InvalidArgument;
         }
         setForceScope(invocation.forceScope);
-        deferredCount_ = logicalQueueCount_ = 0;
+        setDeferredCount(0);
+        logicalQueueCount_ = 0;
         generatedQueueSeeded_ = generatedSignalsPending_ = false;
         return Result::Ok;
       }
@@ -522,11 +533,12 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         if (invocation.selectedBranch >= current.branchCount) {
           return Result::InvalidValueType;
         }
-        deferredSignals_[deferredCount_++] = {
+        deferredSignals_[deferredCount_] = {
             due, event.nodeIndex, invocation.selectedBranch,
             usesBranchTime ? static_cast<std::uint8_t>(guardId)
                            : std::uint8_t{0xff},
             usesBranchTime};
+        setDeferredCount(deferredCount_ + 1);
         --logicalQueueCount_;
         logicalQueueHead_ =
             (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;

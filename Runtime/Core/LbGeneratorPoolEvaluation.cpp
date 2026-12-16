@@ -740,6 +740,11 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     return result;
 }
 
+bool GeneratorPool::hasDeferredSignals() const noexcept
+{
+    return impl_->deferredPending.load(std::memory_order_relaxed) != 0;
+}
+
 auto GeneratorPool::nextDeferredSignal(GeneratorInstanceId id, double &time,
                                        bool &hasSignal) noexcept -> Result
 {
