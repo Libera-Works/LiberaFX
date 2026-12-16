@@ -9,7 +9,6 @@ extends SceneTree
 
 const NAMES := ["CpuFountain-100", "CpuFountain-512", "CpuFountain-1000", "CpuFountain-10000"]
 const SETTING := "libera_fx/threads/lanes"
-const PREPARE := "libera_fx/threads/prepare_render"
 var packages := []
 var systems := []
 
@@ -39,29 +38,22 @@ func run() -> void:
 	for i in 120:
 		mixed.append(3 if i % 60 == 7 else 2 if i % 15 == 3 else 1 if i % 4 == 1 else 0)
 	var reference := []
-	var render_reference := ""
-	# One thread twice (the comparison itself is deterministic), the first with the render data read on the main thread
-	# (#256 prepare_render off: the reference), then prepared on 1, 2 and 8 threads.
-	for run in [[1, false], [1, true], [2, true], [8, true]]:
-		var lanes: int = run[0]
-		var result: Dictionary = await play(mixed, lanes, 120, true, 0, run[1])
+	for lanes in [1, 1, 2, 8]: # one thread twice: the comparison itself is deterministic
+		var result: Dictionary = await play(mixed, lanes, 120, true)
 		if result.is_empty():
 			return
 		print("thread_provider_smoke: 120 mixed effects x 120 frames on %d thread(s): world advance %.3f ms per frame, %d lanes used" %
 			[lanes, result["advance_ms"], result["lanes"]])
 		if reference.is_empty():
 			reference = result["digests"]
-			render_reference = result["render"]
 			continue
-		if not check(result["render"] == render_reference, "Render data on %d threads (prepared) equals the main thread's" % lanes):
-			return
 		for i in mixed.size():
 			if not check(result["digests"][i] == reference[i], "Effect %d on %d threads equals one thread" % [i, lanes]):
 				return
 	var fountains := []
 	for i in 100:
 		fountains.append(2)
-	# Steady state: 180 frames (the fountain's 3 s lifetime) fill the effects, the next 150 are timed.
+	# Steady state (#256): 180 frames (the fountain's 3 s lifetime) fill the effects, the next 150 are timed.
 	for lanes in [1, 0]:
 		await play(fountains, lanes, 30, false)
 		var timed: Dictionary = await play(fountains, lanes, 150, false, 180)
@@ -74,9 +66,8 @@ func run() -> void:
 
 
 # Plays the effects in a new shared world (created with the current lane setting) for `frames` frames.
-func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0, prepare: bool = true) -> Dictionary:
+func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0) -> Dictionary:
 	ProjectSettings.set_setting(SETTING, lanes)
-	ProjectSettings.set_setting(PREPARE, prepare)
 	var old := root.get_node_or_null("__LiberaFxSharedWorld")
 	if old:
 		old.free()
@@ -93,7 +84,6 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0, 
 	var process := 0.0
 	var used := 0
 	var others := players.slice(1)
-	var render := ""
 	for frame in warmup + frames:
 		var start := Time.get_ticks_usec()
 		if not check(players[0].advance_together(others, 1.0 / 60.0) == 0, "Advance together"):
@@ -103,10 +93,6 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0, 
 			var stats: Dictionary = players[0].get_render_stats()
 			advance += float(stats.get("simulation_world_advance_ms", 0.0))
 			used = int(stats.get("simulation_workers", 0))
-		if digest:
-			# #256: every player's instance data as handed to the server, every frame.
-			for player in players:
-				render = (render + str(player.call("_test_render_digest"))).md5_text()
 		await process_frame
 	var digests := []
 	if digest:
@@ -118,8 +104,7 @@ func play(kinds: Array, lanes: int, frames: int, digest: bool, warmup: int = 0, 
 	for player in players:
 		player.queue_free()
 	await process_frame
-	ProjectSettings.set_setting(PREPARE, true)
-	return {"digests": digests, "advance_ms": advance / frames, "process_ms": process / frames, "lanes": used, "render": render}
+	return {"digests": digests, "advance_ms": advance / frames, "process_ms": process / frames, "lanes": used}
 
 
 func check(condition: bool, label: String) -> bool:

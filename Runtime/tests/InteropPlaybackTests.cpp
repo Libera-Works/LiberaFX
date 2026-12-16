@@ -109,6 +109,21 @@ int main(int argc, char** argv)
     require(libera_effect_world_stats(world, &stats) == LIBERA_OK && stats.maximumEffects == 8 && stats.workers == 3 &&
         stats.lastEffects == 3);
     require(accepted.load() > 0);
+    // #256 async advance: a task claims the world and advances; the game thread is refused until it claims it back.
+    {
+        auto status = int32_t{LIBERA_NOT_READY};
+        auto task = std::thread([&] {
+            if (libera_effect_world_claim_owner_thread(world) != LIBERA_OK) return;
+            LiberaEffectFrame frames[] = {{second, 11 / 60.0, 1 / 60.0, 0, 0}};
+            status = libera_effect_world_advance(world, frames, 1);
+        });
+        task.join();
+        require(status == LIBERA_OK);
+        LiberaEffectFrame frames[] = {{second, 12 / 60.0, 1 / 60.0, 0, 0}};
+        require(libera_effect_world_advance(world, frames, 1) == LIBERA_BUSY);
+        require(libera_effect_world_claim_owner_thread(world) == LIBERA_OK);
+        require(libera_effect_world_advance(world, frames, 1) == LIBERA_OK && frames[0].result == LIBERA_OK);
+    }
     require(libera_effect_world_release(world) == LIBERA_OK);
 
     require(libera_spawnable_host_release(second) == LIBERA_OK);

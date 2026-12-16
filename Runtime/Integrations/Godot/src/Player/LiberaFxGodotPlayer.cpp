@@ -342,12 +342,6 @@ SpawnableHost* LiberaEffectPlayer::shared_host(uint64_t generation, uint64_t rev
                : nullptr;
 }
 
-void LiberaEffectPlayer::prepare_shared_render(uint64_t generation) noexcept
-{
-    if (playback_ && generation == playbackGeneration_ && playback_->renderer && playback_->packageHost)
-        playback_->renderer->prepareCpuReads(*playback_->packageHost);
-}
-
 int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Result result)
 {
     if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }

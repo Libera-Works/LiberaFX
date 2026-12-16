@@ -173,12 +173,6 @@ Dictionary LiberaEffectPlayer::_test_scene_depth_info()
     return info;
 }
 
-String LiberaEffectPlayer::_test_render_digest() const
-{
-    if (!playback_ || !playback_->renderer) return {};
-    return String::num_uint64(playback_->renderer->rootCpuRenderDigest(), 16);
-}
-
 PackedFloat64Array LiberaEffectPlayer::_test_read_cpu_particles(const String& systemId)
 {
     auto values = PackedFloat64Array{};

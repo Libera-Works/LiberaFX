@@ -68,16 +68,6 @@ void LiberaSharedEffectWorld::_process(double)
     if (status == Result::Ok) {
         applyPhysicsEvents();
         reportDanglingReads(); // #203 stage C
-        prepares_.clear();
-        for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
-            const auto& next = ready_[entry];
-            const auto index = frameIndices_[entry];
-            auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(next.player));
-            auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
-            if (host && index < count && frames_[index].host == host && frames_[index].result == Result::Ok)
-                prepares_.push_back({player, next.generation});
-        }
-        prepareRender();
     }
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
@@ -93,24 +83,6 @@ void LiberaSharedEffectWorld::_process(double)
         }
     }
     ready_.clear();
-}
-
-// #256: the players' CPU sprite particles read at once on the game's threads (#251); then each completes on the main
-// thread (events, then its render update draws from what was read). libera_fx/threads/prepare_render false reads them
-// one player after another while each completes (the reference the thread provider smoke compares against).
-void LiberaSharedEffectWorld::prepareRender()
-{
-    auto* settings = godot::ProjectSettings::get_singleton();
-    if (prepares_.empty() || (settings && !static_cast<bool>(settings->get_setting("libera_fx/threads/prepare_render", true))))
-    {
-        prepares_.clear();
-        return;
-    }
-    parallelFor(godotThreads(), static_cast<std::uint32_t>(prepares_.size()), [](void* context, std::uint32_t index) noexcept {
-        const auto& item = (*static_cast<std::vector<Prepare>*>(context))[index];
-        item.player->prepare_shared_render(item.generation);
-    }, &prepares_);
-    prepares_.clear();
 }
 
 int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>& players, double delta)
@@ -144,14 +116,6 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     if (status == Result::Ok) {
         applyPhysicsEvents();
         reportDanglingReads(); // #203 stage C
-        prepares_.clear();
-        for (const auto& entry : entries) {
-            auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));
-            auto* host = player ? player->shared_host(entry.generation, entry.revision) : nullptr;
-            if (host && frames[entry.frame].host == host && frames[entry.frame].result == Result::Ok)
-                prepares_.push_back({player, entry.generation});
-        }
-        prepareRender();
     }
     auto first = 0;
     for (const auto& entry : entries) {

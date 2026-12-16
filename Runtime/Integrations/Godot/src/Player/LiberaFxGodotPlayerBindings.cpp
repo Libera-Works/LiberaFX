@@ -233,7 +233,6 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LiberaEffectPlayer::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_cpu_sprite_parity"), &LiberaEffectPlayer::_test_cpu_sprite_parity);
-    godot::ClassDB::bind_method(godot::D_METHOD("_test_render_digest"), &LiberaEffectPlayer::_test_render_digest);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_scene_depth", "depth", "width", "height", "rows", "p00", "p11"),
         &LiberaEffectPlayer::_test_set_scene_depth);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_scene_depth_info"), &LiberaEffectPlayer::_test_scene_depth_info);

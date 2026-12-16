@@ -127,62 +127,6 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
     return Result::Ok;
 }
 
-std::uint64_t PackageRenderRenderer::rootCpuRenderDigest() const
-{
-    auto hash = std::uint64_t{1469598103934665603ull};
-    const auto mix = [&](const void* data, std::size_t size) {
-        const auto* bytes = static_cast<const std::uint8_t*>(data);
-        for (auto index = std::size_t{}; index < size; ++index) hash = (hash ^ bytes[index]) * 1099511628211ull;
-    };
-    for (const auto& renderable : rootCpuRenderables_)
-    {
-        mix(&renderable.activeCount, sizeof(renderable.activeCount));
-        const auto floats = std::min<std::size_t>(static_cast<std::size_t>(renderable.buffer.size()),
-                                                  renderable.activeCount * renderable.instanceStride);
-        if (floats) mix(renderable.buffer.ptr(), floats * sizeof(float));
-    }
-    return hash;
-}
-
-void PackageRenderRenderer::prepareCpuReads(SpawnableHost& host) noexcept
-{
-    constexpr auto maximumParticles = std::size_t{1000000};
-    const auto serial = ++nextPreparedSerial_;
-    preparedSerial_ = serial;
-    if (rootCpuParticles_.size() != rootCpuRenderables_.size()) return;
-    for (auto index = std::size_t{}; index < rootCpuParticles_.size(); ++index)
-    {
-        const auto& draw = rootCpuParticles_[index];
-        auto& renderable = rootCpuRenderables_[index];
-        renderable.preparedSerial = 0;
-        if (draw.decal || draw.metaball || draw.model || !draw.proceduralMaterial.empty() || !draw.renderGraph) continue;
-        auto count = std::size_t{};
-        if (host.cpuParticleCount({}, draw.nodeId.data(), count) != Result::Ok || count == 0 || count > maximumParticles) continue;
-        const auto customStride = static_cast<std::size_t>(draw.renderGraph->customSlotCount());
-        try
-        {
-            renderable.renderParticles.resize(count);
-            renderable.renderCustom.resize(count * customStride);
-        }
-        catch (...)
-        {
-            continue;
-        }
-        auto ok = true;
-        for (auto first = std::size_t{}; ok && first < count; first += 256)
-        {
-            const auto chunk = std::min(std::size_t{256}, count - first);
-            auto written = std::size_t{};
-            ok = host.cpuParticleReadRender({}, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk, written,
-                     customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride) == Result::Ok &&
-                 written == chunk;
-        }
-        if (!ok) continue;
-        renderable.preparedCount = count;
-        renderable.preparedSerial = serial;
-    }
-}
-
 auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
     const std::vector<CpuParticleDraw>& draws,
     std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result
@@ -504,15 +448,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     const auto& graph = *draw.renderGraph;
     const auto customStride = static_cast<std::size_t>(graph.customSlotCount());
     const auto stride = static_cast<std::size_t>(graph.stride());
-    // #256: the particles the game's threads read after the advance (prepareCpuReads), when they are this frame's.
-    const auto prepared = preparedSerial_ != 0 && renderable.preparedSerial == preparedSerial_ &&
-        renderable.preparedCount == sourceCount && renderable.renderCustom.size() == sourceCount * customStride;
-    renderable.preparedSerial = 0;
-    if (!prepared)
-    {
-        renderable.renderParticles.resize(sourceCount);
-        renderable.renderCustom.resize(sourceCount * customStride);
-    }
+    renderable.renderParticles.resize(sourceCount);
+    renderable.renderCustom.resize(sourceCount * customStride);
     renderable.renderOutputs.resize(sourceCount * stride);
     if (!draw.model) renderable.channels.resize(count * sprites::kLbChannelFloats);
     std::array<LiberaParticleMaterialValues,256> materialBatch;
@@ -520,14 +457,11 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     {
         const auto chunk = std::min(std::size_t{256}, sourceCount - first);
         std::size_t written = 0;
-        if (!prepared)
+        result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
+            written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
+        if (result != Result::Ok || written != chunk)
         {
-            result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
-                written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
-            if (result != Result::Ok || written != chunk)
-            {
-                return result == Result::Ok ? Result::InvalidBinary : result;
-            }
+            return result == Result::Ok ? Result::InvalidBinary : result;
         }
         if (!draw.model && !draw.proceduralMaterial.empty())
         {

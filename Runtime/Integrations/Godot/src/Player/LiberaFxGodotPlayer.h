@@ -94,10 +94,6 @@ class LiberaSharedEffectWorld final : public Node {
     void beforeBudget(LiberaEffectPlayer* first);
     std::vector<FieldPhysicsEvent> physics_;
     void applyPhysicsEvents();
-    // #256: after an advance, every advanced player's render data that needs no engine object, on the game's threads.
-    struct Prepare { LiberaEffectPlayer* player = nullptr; uint64_t generation = 0; };
-    std::vector<Prepare> prepares_;
-    void prepareRender();
     // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
     CpuSceneDepthImage sceneDepth_;
     bool sceneDepthSet_ = false, sceneDepthTest_ = false;
@@ -189,9 +185,6 @@ public:
     // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
     const SpawnableHost* field_host() const { return playback_ && playback_->packageHost ? playback_->packageHost.get() : nullptr; }
     int complete_shared(uint64_t generation, double elapsed, Result result);
-    // #256: the render data that needs no engine object (the particles of its CPU sprites), read on any thread after
-    // the shared advance and before complete_shared; nothing else of the player runs meanwhile.
-    void prepare_shared_render(uint64_t generation) noexcept;
 
     void stop();
 
@@ -259,8 +252,6 @@ public:
         const godot::PackedFloat64Array& camera, double p00, double p11);
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
-    // #256: a digest (hex) of the root CPU draws' instance data as last handed to the server (count and floats).
-    String _test_render_digest() const;
     // #151 fix 2b: the first root CPU sprite drawn on the CPU path and on the GPU sprite chain from the same particles:
     // result, eligible, instances, worst (relative difference), failures and first_failure.
     Dictionary _test_cpu_sprite_parity();

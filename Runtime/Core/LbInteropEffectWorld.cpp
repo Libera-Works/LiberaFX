@@ -8,6 +8,8 @@ namespace liberafx::interop_detail
 struct NativeEffectWorld final
 {
     std::thread::id owner = std::this_thread::get_id();
+    // #256: the thread whose hosts the world advances (its creator, the game thread); a claim moves only `owner`.
+    std::thread::id hosts = std::this_thread::get_id();
     std::unique_ptr<liberafx::EffectWorld> world;
     std::vector<liberafx::EffectFrame> frames;
 };
@@ -135,13 +137,12 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle 
             }
             for (auto index = 0u; index < count; ++index)
             {
-                auto *host = static_cast<liberafx::SpawnableHost *>(nullptr);
-                const auto result = ownedSpawnableHost(frames[index].host, host);
-                if (result != LIBERA_OK)
-                {
-                    return result;
-                }
-                auto &wrapper = spawnableHosts.at(frames[index].host);
+                // The hosts belong to the game thread (owner.hosts), also while a task that claimed the world advances.
+                const auto found = spawnableHosts.find(frames[index].host);
+                if (found == spawnableHosts.end()) return LIBERA_INVALID_HANDLE;
+                if (found->second.ownerThread != owner.hosts) return LIBERA_BUSY;
+                auto *host = found->second.get();
+                auto &wrapper = found->second;
 #if defined(_WIN32)
                 if (wrapper.debug)
                 {

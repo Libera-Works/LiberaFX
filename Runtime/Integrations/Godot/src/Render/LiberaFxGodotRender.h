@@ -76,8 +76,6 @@ public:
         godot::String& gpuError) -> Result;
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
-    // #256 tests: FNV-1a over the root CPU draws' active instance data (count, then floats).
-    std::uint64_t rootCpuRenderDigest() const;
     // #88: the particle-topology Ribbon renderers (LiberaEffectPlayer::get_topology_ribbons).
     auto topologyRibbons() const -> godot::Dictionary;
     // #135: skip render data of draws outside the camera's frustum (false = always build, debugging); per-draw state.
@@ -205,10 +203,6 @@ private:
         std::shared_ptr<RenderGraphEvaluator> renderEvaluator;
         std::vector<RenderParticle> renderParticles;
         std::vector<double> renderCustom;
-        // #256: renderParticles / renderCustom already hold this frame's preparedCount particles, read on the game's
-        // threads after the shared advance (PackageRenderRenderer::prepareCpuReads), when preparedSerial is current.
-        std::uint64_t preparedSerial = 0;
-        std::size_t preparedCount = 0;
         std::vector<double> renderOutputs;
         // #168 the per-particle sort: keys, the draw order and the scratch copy the permutation goes through.
         std::vector<float> sortKeys;
@@ -406,10 +400,6 @@ private:
     auto currentRibbonCamera() const -> godot::Camera3D*;
 public:
     // #139: handles the host's queued lifecycle events now (between QueueRejected retries).
-    // #256: reads the particles of the root scope's CPU sprite draws (no Procedural Material) into their renderables,
-    // thread safe (no engine object): the shared world runs it for every effect on the game's threads after the
-    // advance; the next update (advance) draws from them instead of reading again.
-    void prepareCpuReads(SpawnableHost& host) noexcept;
     auto drainEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError) -> Result
     {
         return handleEvents(host, gpu, gpuError);
@@ -451,7 +441,6 @@ private:
     bool ownerVisible_ = true;
     // The sort point of every draw (sort-order.md): the owner's position, refreshed before each update.
     godot::Vector3 sortAnchor_;
-    std::uint64_t preparedSerial_ = 0, nextPreparedSerial_ = 0; // #256 prepareCpuReads of this update
     // #144 stage 5: the host's instance origin O (effect coordinates), refreshed before each update; every effect-space
     // value is relative to it. The root scope's frame is EffectToHost x Translate(O).
     std::array<double, 3> effectOrigin_{};

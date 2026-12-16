@@ -171,6 +171,7 @@ class FRunner
         auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->Package = package;
         effect->bUseSharedSimulation = true;
+        effect->MemoryBudgetBytesPerTemplate = int64(1024) * 1024 * 1024; // 500 fountains x 1,000 in one effect
         effect->SetupAttachment(root);
         effect->RegisterComponent();
         Spawned.Add(actor);
@@ -367,16 +368,27 @@ void StartScaling(const TArray<FString>&)
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingCounts="), counts, false);
     TArray<FString> parts;
     counts.ParseIntoArray(parts, TEXT(","));
+    // -LiberaScalingColumns=niagara,effects,points and -LiberaScalingLive=1,1000 pick a part of the run.
+    auto columns = FString(TEXT("niagara,effects,points"));
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingColumns="), columns, false);
+    auto lives = FString(TEXT("1,1000"));
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingLive="), lives, false);
+    TArray<FString> liveParts;
+    lives.ParseIntoArray(liveParts, TEXT(","));
+    TArray<int32> liveCounts;
+    for (const auto& part : liveParts) liveCounts.Add(FCString::Atoi(*part));
+    const auto niagara = columns.Contains(TEXT("niagara")), effects = columns.Contains(TEXT("effects")),
+               pointColumn = columns.Contains(TEXT("points"));
     GRunner->Configs.Add({EColumn::Empty, 0, 0, true});
-    for (const auto live : {1, 1000})
+    for (const auto live : liveCounts)
         for (const auto& part : parts)
         {
             const auto count = FCString::Atoi(*part);
-            GRunner->Configs.Add({EColumn::Niagara, count, live, true});
+            if (niagara) GRunner->Configs.Add({EColumn::Niagara, count, live, true});
             for (const auto after : {false, true})
             {
-                GRunner->Configs.Add({EColumn::Effects, count, live, after});
-                GRunner->Configs.Add({EColumn::Points, count, live, after});
+                if (effects) GRunner->Configs.Add({EColumn::Effects, count, live, after});
+                if (pointColumn) GRunner->Configs.Add({EColumn::Points, count, live, after});
             }
         }
     GRunner->Configs.Add({EColumn::Empty, 0, 0, true});
