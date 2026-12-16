@@ -1240,6 +1240,16 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_root_v
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_child_value(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, const uint8_t nodeId[16], LiberaValue* outValue);
+/* #262 (docs/design/instance-matrix.md): a Spawnable instance's Instance Matrix, the value wired into its group's
+   Instance Matrix pin (identity when unconnected), as the instance sees it now. effectOut: row-major 4x4, column
+   vectors, effect coordinates with the instance origin O added. hostOut: its translation in host coordinates, the
+   point the instance scope's LOD distance, sort order and bounds use. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_matrix(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    double effectOut[16]);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_position(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    double hostOut[3]);
 /* Additive: effect time after which the scope creates no new particles, or
    +infinity while no end is known (root natural end/stop/finish; child Life
    Time deadline). Released child scopes return INVALID_HANDLE. Do not sample

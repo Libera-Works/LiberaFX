@@ -57,6 +57,15 @@
       "timeoutSeconds": 600,
       "$comment": "Per-view drawing (#128): render-view-game / render-view-minimap fixtures at one owner; an untagged camera shows only the Game scope, a camera with LiberaFxRenderViews { Minimap } only the Minimap scope; filter rules and SetCameraView mapping."
     },
+    "LiberaFx.Unity.Editor.LiberaInstanceMatrixVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
+        "LIBERAFX_INSTANCE_MATRIX_ARTIFACTS": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#262 per-instance anchor: instance-lod.lfxp with the owner far away; a camera 5 m from the origin sees the identity instance (red) and not the one wired to effect (3, 0, 30) (green); a camera 5 m from that one sees green."
+    },
     "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run": {
       "env": {
         "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",

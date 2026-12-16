@@ -154,7 +154,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
         return Fail(TEXT("CPU decal Render Graph evaluation failed."));
     // #146/#185: engine decals cannot be hidden per view; they draw while some view draws their LOD entry.
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden() &&
-        LiberaLodViews::DrawnAnywhere(instance.Definition->Lod, system.Placement.LodEntry);
+        LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry);
     const auto* slots = system.DecalSlots;
     auto* material = batch.Material.Get();
     for (auto index = 0; index < count; ++index)

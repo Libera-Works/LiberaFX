@@ -1969,6 +1969,12 @@
       "TargetNodeId": "2eea7b69-dcbd-4937-837d-2c30694b27f7",
       "TargetPortId": "emitterMatrix",
       "SourcePortId": "value"
+    },
+    {
+      "SourceNodeId": "8be81218-28dc-a015-7169-ee4a6fa2fca1",
+      "TargetNodeId": "8289c5a2-e0df-45dd-9ed9-1e720c573567",
+      "TargetPortId": "instanceMatrix",
+      "SourcePortId": "value"
     }
   ],
   "History": {
@@ -3974,6 +3980,12 @@
               "SourceNodeId": "8be81218-28dc-a015-7169-ee4a6fa2fca1",
               "TargetNodeId": "2eea7b69-dcbd-4937-837d-2c30694b27f7",
               "TargetPortId": "emitterMatrix",
+              "SourcePortId": "value"
+            },
+            {
+              "SourceNodeId": "8be81218-28dc-a015-7169-ee4a6fa2fca1",
+              "TargetNodeId": "8289c5a2-e0df-45dd-9ed9-1e720c573567",
+              "TargetPortId": "instanceMatrix",
               "SourcePortId": "value"
             }
           ],

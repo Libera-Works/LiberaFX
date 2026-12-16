@@ -103,8 +103,10 @@ AI clients read and edit the Draw Stack with `libera_draw_order`,
 
 The editor stores the order and writes it into the package. In the engine,
 every renderer of a scope that draws into the Framebuffer sorts from one
-point, the position of the effect's owner, with a tiny step (1 mm) per place
-in the Draw Stack:
+point, with a tiny step (1 mm) per place in the Draw Stack. For the effect's
+root that point is the effect's owner; for a Spawnable instance it is the
+position of the group's **Instance Matrix** ([Graph and Spawnable Groups](groups.md)),
+the effect's world origin when that pin is not connected:
 
 - Two effects sort by their owners' distance from the camera; inside one
   effect the Draw Stack decides.
@@ -115,8 +117,6 @@ in the Draw Stack:
 
 Limits in this version:
 
-- A Spawnable instance has no position of its own yet, so its renderers sort
-  from the effect owner's position too.
 - Two effects at exactly the same distance from the camera can interleave
   where they overlap.
 - Global Order 0 leaves a material's own priority as it is.
@@ -149,10 +149,10 @@ renderer card says how that box is found, in the Inspector under
   [Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust); Fixed with a
   Camera Wrap fails to compile.
 
-The box is in the scope owner's space (the effect, or each Spawnable
-instance; the same point the draw order sorts at), not the Draw Matrix's: a
-renderer whose Draw Matrix moves it far from the owner needs a larger box, or
-Auto. A negative padding, a half size of 0 or less, or Auto on a GPU renderer
+The box is in the scope's space, not the Draw Matrix's: the effect's owner for
+the root, the Instance Matrix's position (with the owner's rotation and scale)
+for each Spawnable instance, the same point the draw order sorts at. A renderer
+whose Draw Matrix moves it far from that point needs a larger box, or Auto. A negative padding, a half size of 0 or less, or Auto on a GPU renderer
 fails to compile and names the renderer. The package gives each renderer its
 `bounds` next to its `target`.
 

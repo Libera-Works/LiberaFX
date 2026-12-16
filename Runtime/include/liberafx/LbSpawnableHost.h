@@ -233,6 +233,16 @@ public:
     Result origin(double effectOut[3]) const noexcept;
     Result hostOrigin(double hostOut[3]) const noexcept;
     bool originFixed() const noexcept;
+    // #262 (docs/design/instance-matrix.md): a Spawnable instance's Instance Matrix, the value wired into its group's
+    // Instance Matrix pin (identity when unconnected), as the instance sees it now (captured at spawn, or Live).
+    // effectOut: row-major 4x4, column vectors, effect coordinates with O added (not relative to O). The instance
+    // scope's LOD distance, sort point and bounds centre are its translation; instancePosition gives it in host
+    // coordinates. A template compiled without one (pin unconnected, no Instance Matrix node) answers the identity.
+    // InvalidHandle for an unknown container or instance.
+    Result instanceMatrix(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+                          double effectOut[16]) const;
+    Result instancePosition(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+                            double hostOut[3]) const;
     // #112 Post Process (docs/design/post-process.md): the root Post Process Screens as seen by one drawing camera
     // (host camera-to-world, columns Right, Up, Forward, Position in host units, and the host projection: mode,
     // vertical FOV in radians or orthographic height in host units, width/height, near in host units; #124).

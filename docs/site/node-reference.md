@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 402 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 403 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -48,7 +48,7 @@ This reference covers 402 built-in authoring definitions. Some typed variants ar
   - [Group boundary (18)](#family-5)
   - [Game I/O (5)](#family-3)
   - [Instance Game I/O (4)](#family-6)
-  - [Host transforms (2)](#family-11)
+  - [Host transforms (3)](#family-11)
 - [Rendering and particles](#category-visuals)
   - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
@@ -2405,9 +2405,11 @@ This reference covers 402 built-in authoring definitions. Some typed variants ar
 
 `SpawnableGroup` — Double-click to edit the spawned instance. Then fires immediately on Spawn; Destroy fires only on natural expiry, not manual stop.
 
-- **Inputs:** Spawn `spawn`: `Signal`
+- **Inputs:** Spawn `spawn`: `Signal`, Instance Matrix `instanceMatrix`: `Matrix`
 - **Outputs:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group
+- **Settings and defaults:**
+  - Instance Matrix binding `instanceMatrixBinding` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
 
 <span id="family-5"></span>
 ### Group boundary
@@ -2717,6 +2719,15 @@ This reference covers 402 built-in authoring definitions. Some typed variants ar
 
 <span id="family-11"></span>
 ### Host transforms
+
+<span id="node-instancematrix"></span>
+#### Instance Matrix
+
+`InstanceMatrix` — This Spawnable instance's transform: the value wired into the group's Instance Matrix pin (identity when nothing is wired). Wire it into an Emitter or Draw Matrix to place the instance's particles there. Its position is also where the instance is measured from for LOD, draw order and bounds.
+
+- **Inputs:** Implicit definition port: `Matrix`
+- **Outputs:** Matrix `value`: `Matrix3x4`
+- **Usable in:** Spawnable Group
 
 <span id="node-ownermatrix"></span>
 #### Owner Matrix

@@ -58,6 +58,18 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     instance->Container = container; instance->Id = id; instance->ParentInstance = parentInstance;
     instance->Started = instance->Previous = time;
     instance->Definition = definition->Get();
+    // #262 (instance-matrix.md): every instance has its own LOD scope; a Spawnable instance measures, sorts and centres
+    // its bounds at its Instance Matrix position (the root at the owner's).
+    if (container.IsValid())
+    {
+        instance->Anchor = MakeShared<FLiberaInstanceAnchor>();
+        Owner.ReadInstanceAnchor(container, id, instance->Anchor->Position);
+    }
+    if (const auto& lod = instance->Definition->Lod)
+    {
+        instance->Lod = LiberaLodViews::Register(&Owner, lod->UnitsPerMetre, *lod->Levels);
+        if (instance->Lod) instance->Lod->Anchor = instance->Anchor;
+    }
     auto* root = actor->GetRootComponent();
     // The presentation root is the host world origin: an unconnected Draw Matrix is identity, and the
     // owner actor's transform is never applied implicitly (wire Owner Matrix to follow the actor).
@@ -77,7 +89,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
-        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(*instance->Definition)); // #146/#185
+        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(instance->Lod)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(fluid.NodeId);
@@ -102,7 +114,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
-        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(*instance->Definition)); // #146/#185
+        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(instance->Lod)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(volume.NodeId);
@@ -153,7 +165,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         {
             return Fail(TEXT("Generated Ribbon texture is unavailable."));
         }
-        if (!FLiberaRibbonRenderer::Create(Owner, plane.Definition,
+        auto ribbon = plane.Definition; // #262: drawn with this instance's LOD tokens and anchor
+        ribbon.placement = InstancePlacement(plane.Definition.placement, *instance);
+        if (!FLiberaRibbonRenderer::Create(Owner, ribbon,
             texture, plane.Material.Get(), transform,
             FName(TEXT("Texture")), renderer, error))
         {
@@ -187,7 +201,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
-        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(*instance->Definition)); // #146/#185
+        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(instance->Lod)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);

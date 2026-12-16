@@ -449,6 +449,21 @@ auto ULiberaSpawnableComponent::ReadScopeEmissionWindow(FGuid containerId, int64
     return ToLiberaResult(result);
 }
 
+bool ULiberaSpawnableComponent::ReadInstanceAnchor(FGuid containerId, int64 instanceId, FVector& position) const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    check(IsInGameThread());
+    position = FVector::ZeroVector;
+    if (!NativeHost || DebugJobPending() || !containerId.IsValid() || instanceId <= 0) return false;
+    std::uint8_t container[16]{};
+    LiberaNodeIdBytes(containerId, container);
+    double host[3]{};
+    if (NativeHost->instancePosition(container, static_cast<liberafx::GeneratorInstanceId>(instanceId), host) !=
+        liberafx::Result::Ok) return false;
+    position = FVector(host[0], host[1], host[2]);
+    return !position.ContainsNaN();
+}
+
 double ULiberaSpawnableComponent::ReadFixedStep(int32& steps) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done

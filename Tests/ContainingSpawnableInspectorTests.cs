@@ -49,7 +49,7 @@ internal static class ContainingSpawnableInspectorTests
             if (graph.SelectedNode is not null || !pane.IsInspectingContainingSpawnable ||
                 pane.CanManageGroup || pane.CanConfigureGroupItems || graph.ContainingSpawnable?.Id != ownerId)
                 throw new InvalidOperationException("Background click did not inspect the containing Spawnable separately from selection.");
-            var parameter = pane.Parameters.Single();
+            var parameter = pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId);
             var stale = parameter;
             var box = inspector.GetVisualDescendants().OfType<ParameterEditorHost>()
                 .Where(host => ReferenceEquals(host.DataContext, parameter))
@@ -69,17 +69,17 @@ internal static class ContainingSpawnableInspectorTests
                 !graph.History.Redo())
                 throw new InvalidOperationException("Containing Spawnable editing did not undo and redo.");
             AssertValue(graph, container.Id, ownerId, itemId, 3);
-            pane.Parameters.Single().ResetCommand.Execute(null);
+            pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId).ResetCommand.Execute(null);
             if (graph.ContainingSpawnable?.GroupOverrides is { Count: > 0 } ||
-                pane.Parameters.Single().NumericValue != 1.5 || !graph.History.Undo())
+                pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId).NumericValue != 1.5 || !graph.History.Undo())
                 throw new InvalidOperationException("Containing Spawnable reset did not restore the template default undoably.");
             AssertValue(graph, container.Id, ownerId, itemId, 3);
-            var selectedStale = pane.Parameters.Single();
+            var selectedStale = pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId);
             graph.SelectNode(graph.GetNode(life.Id));
             selectedStale.NumericValue = 99;
             AssertValue(graph, container.Id, ownerId, itemId, 3);
             graph.SelectNode(null);
-            var documentStale = pane.Parameters.Single();
+            var documentStale = pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId);
             provider.SetGraph(new GraphWorkspaceViewModel(new UndoRedoManager()));
             documentStale.NumericValue = 99;
             AssertValue(graph, container.Id, ownerId, itemId, 3);

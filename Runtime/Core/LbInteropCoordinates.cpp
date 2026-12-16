@@ -133,3 +133,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(LiberaSp
         return toLiberaResult(result);
     });
 }
+
+// #262 (docs/design/instance-matrix.md): a Spawnable instance's Instance Matrix (effect coordinates, O added) and its
+// position in host coordinates.
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_matrix(LiberaSpawnableHostHandle host,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance, double effectOut[16]) {
+    if (!containerId || !effectOut) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        return native ? toLiberaResult(native->instanceMatrix(containerId, instance, effectOut)) : LIBERA_INVALID_HANDLE;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_position(LiberaSpawnableHostHandle host,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance, double hostOut[3]) {
+    if (!containerId || !hostOut) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        return native ? toLiberaResult(native->instancePosition(containerId, instance, hostOut)) : LIBERA_INVALID_HANDLE;
+    });
+}

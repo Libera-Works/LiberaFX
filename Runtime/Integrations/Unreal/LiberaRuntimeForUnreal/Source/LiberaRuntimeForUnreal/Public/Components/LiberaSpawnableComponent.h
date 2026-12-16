@@ -613,6 +613,9 @@ public:
     ELiberaRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;
     // #139: the GPU births of one scope for the step (stepStart, now] (Core's host::scopeEmissionWindow: a released
     // child has ended).
+    // #262 (instance-matrix.md): a Spawnable instance's anchor, its Instance Matrix translation in host world (the
+    // effect's world origin when its pin is unconnected). False without a host or for an unknown instance.
+    bool ReadInstanceAnchor(FGuid containerId, int64 instanceId, FVector& position) const;
     ELiberaRuntimeResult ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart, double scopeStart,
         double now, bool& bOpen, double& seconds) const;
     // #147 (docs/design/time-determinism.md, "Fixed step"): a fixed-step effect's step (0 = none) and how many steps the

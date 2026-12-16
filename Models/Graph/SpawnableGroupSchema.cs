@@ -83,7 +83,9 @@ public static class SpawnableGroupSchema
         }
         if (LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(definition.Kind)) return ParticleEmission.Effective(definition, child);
         if (definition.Kind != GraphNodeKind.SpawnableGroup || child is null) return definition;
-        var inputs = new List<GraphInputPortDefinition>(definition.InputPorts ?? []);
+        // #262: an Effect node's copy keeps its own Matrix pin as its instance matrix, so it has no Instance Matrix pin.
+        var inputs = new List<GraphInputPortDefinition>((definition.InputPorts ?? []).Where(port =>
+            port.Id != InstanceMatrixLowering.PortId || EffectNodeSchema.MatrixInput(child) is null));
         foreach (var node in child.Nodes.Where(node => IsInput(node.Kind)))
         {
             var inputDefinition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);

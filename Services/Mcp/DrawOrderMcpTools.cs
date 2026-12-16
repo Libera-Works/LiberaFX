@@ -15,7 +15,7 @@ public sealed class DrawOrderMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_draw_order", ReadOnly = true, OpenWorld = false)]
-    [Description("Read the active effect's Draw Stack (Draw Order card on the root overview). Scopes: the effect root (scopeId null) and each Spawnable Group (scopeId = its node id), each with its Sort Groups ({name, globalOrder}) and sections: one per Sort Group under the Framebuffer, one per Render Texture slot. Each section lists its renderer cards in draw order (first = drawn first, behind): rendererId, owner (the CPU/GPU Particle or Direct Draw holding it), card, and the stored sortGroup / sortOrder. Order is per scope; Global Order (-128..127) maps to the engine's sort priority against other effects.")]
+    [Description("Read the active effect's Draw Stack (Draw Order card on the root overview). Scopes: the effect root (scopeId null) and each Spawnable Group (scopeId = its node id), each with its Sort Groups ({name, globalOrder}) and sections: one per Sort Group under the Framebuffer, one per Render Texture slot. Each section lists its renderer cards in draw order (first = drawn first, behind): rendererId, owner (the CPU/GPU Particle or Direct Draw holding it), card, and the stored sortGroup / sortOrder. Order is per scope (the root sorts at the owner, each Spawnable instance at its Instance Matrix position); Global Order (-128..127) maps to the engine's sort priority against other effects.")]
     public static Task<string> Read(ActiveGraphProvider graphs) => Execute(() => Describe(graphs.Graph));
 
     [McpServerTool(Name = "libera_draw_order_move", Destructive = false, OpenWorld = false)]

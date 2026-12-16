@@ -21,6 +21,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     }
     PendingGpuDispatches.Reset();
     BeginVisibilityFrame();
+    // #262: each Spawnable instance's anchor follows its Instance Matrix (Live rows may move it every frame).
+    for (const auto& instance : Instances)
+        if (instance->Anchor) Owner.ReadInstanceAnchor(instance->Container, instance->Id, instance->Anchor->Position);
     // #146: the tier the host's quality nodes read: the game's (or the profile's default), else the project's default
     // tier baked into the package, else -1 (High).
     const auto qualityTier = Owner.HostQualityTier();
@@ -141,7 +144,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             // #258 / #254 (quality-lod.md §8.2.8): a ribbon no view draws keeps its Trail history and topology but builds
             // no strip; one that draws reads the LOD Fade of its first group of views, and each further group gets its
             // own primitive after the update. Slot draws follow LOD themselves (one texture for every view).
-            const auto& lod = instance->Definition->Lod;
+            const auto& lod = instance->Lod;
             const auto lodEntry = planeDef.placement.Slot.IsNone() ? planeDef.placement.LodEntry : liberafx::levels::kLbNoLevels;
             const auto fades = plane->ReadsLodFade();
             if (fades) LiberaLodViews::MarkFades(lod, lodEntry);
@@ -270,7 +273,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             // #249 (quality-lod.md §8.2.8): one set of render data per group of views that see the same LOD Fade
             // (one while they agree); each further set is evaluated with its group's value and drawn in its views only.
             const auto variants = system.TargetSlot.IsNone()
-                ? LiberaLodViews::FadeVariants(instance->Definition->Lod, system.Placement.LodEntry) : 1;
+                ? LiberaLodViews::FadeVariants(instance->Lod, system.Placement.LodEntry) : 1;
             if (batch.FadeVariants.Num() != variants - 1) batch.FadeVariants.SetNum(variants - 1);
             for (auto variant = 0; variant < variants; ++variant)
             {
@@ -278,7 +281,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (variants > 1)
                 {
                     variantSystem.Emplace(system);
-                    variantSystem->Placement.FadeToken = LiberaLodViews::FadeToken(instance->Definition->Lod,
+                    variantSystem->Placement.FadeToken = LiberaLodViews::FadeToken(instance->Lod,
                         system.Placement.LodEntry, variant);
                 }
                 if (variant > 0 && !batch.FadeVariants[variant - 1])

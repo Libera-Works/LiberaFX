@@ -22,7 +22,8 @@ public static class OwnerMatrixLowering
     /// Matrix nodes, then lowers every Spawn Input (Matrix), including the ones added here.</summary>
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
-        graph = WorldOriginLowering.Lower(graph);
+        // #262: every Spawnable Group's Instance Matrix input first, so an unconnected one takes the world identity.
+        graph = WorldOriginLowering.Lower(InstanceMatrixLowering.Lower(graph));
         return SpawnInputMatrixLowering.Lower(Needs(graph) ? Scope(graph, null) : graph);
     }
 

@@ -158,6 +158,8 @@ Then draw by renderer kind:
 
 **Order and culling:** use the draw order keys and the per-view rules from Core (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)). Unseen draws can be skipped with the visibility API instead of drawing everything.
 
+**Where each instance is:** the effect's root sorts, measures LOD and centres its bounds at the owner; each Spawnable instance does so at its own anchor, the position of its group's Instance Matrix ([Groups](groups.md)). Ask for it every frame with `SpawnableHost::instancePosition` / `libera_spawnable_host_instance_position(host, container, instanceId, out[3])` (host coordinates, O already added), or for the whole matrix in effect space with `instanceMatrix` / `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])`. An unconnected pin answers identity: the effect's world origin.
+
 ## Step 5: shaders and materials
 
 Every runtime shader is a portable module (`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`, about 30 modules). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either

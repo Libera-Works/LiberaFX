@@ -445,6 +445,9 @@ private:
     bool ownerVisible_ = true;
     // The sort point of every draw (sort-order.md): the owner's position, refreshed before each update.
     godot::Vector3 sortAnchor_;
+    // #262: the anchor of the scope being updated (sortAnchor_ for the root, the instance's Instance Matrix position
+    // for a Spawnable instance): placeEffectDraw and scope ribbons place their draws there.
+    godot::Vector3 drawAnchor_;
     // #144 stage 5: the host's instance origin O (effect coordinates), refreshed before each update; every effect-space
     // value is relative to it. The root scope's frame is EffectToHost x Translate(O).
     std::array<double, 3> effectOrigin_{};

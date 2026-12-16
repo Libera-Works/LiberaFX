@@ -164,6 +164,8 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 
 **順番とカリング**：Core の描画順のキーとビューごとの規則（`LbRenderViews.h`、`LbDrawVisibility.h`、[描画順](draw-order.md)）を使います。見えない描画は、すべて描かずに表示判定の API で省けます。
 
+**各インスタンスの位置**：エフェクトのルートは持ち主の位置で並べ替え・LOD の距離・バウンズの中心を決めます。Spawnable のインスタンスは、それぞれグループのインスタンスの行列（Instance Matrix、[Group](groups.md)）の位置を使います。毎フレーム `SpawnableHost::instancePosition` / `libera_spawnable_host_instance_position(host, container, instanceId, out[3])`（ホスト座標、O を加えた値）で受け取るか、エフェクト空間の行列全体を `instanceMatrix` / `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])` で受け取ります。つないでいないピンは単位行列、つまりエフェクトのワールド原点を返します。
+
 ## ステップ 5：シェーダーとマテリアル
 
 ランタイムのシェーダーはすべて移植可能なモジュールです（`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`、約 30 個）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。

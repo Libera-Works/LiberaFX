@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 402 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 403 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -48,7 +48,7 @@ title: 標準ノード図鑑
   - [Group の入出力 (18)](#family-5)
   - [ゲーム I/O (5)](#family-3)
   - [インスタンス別ゲームI/O (4)](#family-6)
-  - [ホストから受け取る変換 (2)](#family-11)
+  - [ホストから受け取る変換 (3)](#family-11)
 - [描画とパーティクル](#category-visuals)
   - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
@@ -2405,9 +2405,11 @@ title: 標準ノード図鑑
 
 `SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。
 
-- **入力:** Spawn `spawn`: `Signal`
+- **入力:** Spawn `spawn`: `Signal`, インスタンスの行列 `instanceMatrix`: `Matrix`
 - **出力:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group
+- **設定と既定値:**
+  - インスタンスの行列の取り込み `instanceMatrixBinding` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
 
 <span id="family-5"></span>
 ### Group の入出力
@@ -2717,6 +2719,15 @@ title: 標準ノード図鑑
 
 <span id="family-11"></span>
 ### ホストから受け取る変換
+
+<span id="node-instancematrix"></span>
+#### インスタンスの行列
+
+`InstanceMatrix` — この Spawnable インスタンスの変換です。グループの Instance Matrix ピンにつないだ値で、何もつながなければ単位行列です。Emitter や Draw の Matrix につなぐと、インスタンスの粒をその位置に出せます。この位置は、LOD の距離、描く順番、範囲の基準にもなります。
+
+- **入力:** 定義上の既定ピン: `Matrix`
+- **出力:** Matrix `value`: `Matrix3x4`
+- **使える場所:** Spawnable Group
 
 <span id="node-ownermatrix"></span>
 #### 親の行列

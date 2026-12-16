@@ -223,7 +223,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Render View."));
-    if (SetLiberaRenderGraphQuality(evaluator, instance.Definition->Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
+    if (SetLiberaRenderGraphQuality(evaluator, instance.Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     // #151 fix 2b: sprites under a Render Texture target stay on the CPU path.
     if (system.GpuSprites && system.GpuProgram && system.TargetSlot.IsNone() &&
@@ -337,7 +337,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         // #112: under a Render Texture target the quads go to the slot, never to the scene. Engine Material
         // sprites take the primitive path below; their primitive draws into the slot (#132, Placement.Slot).
         SubmitCpuSpriteTarget(instance, system, batch, drawWorld.GetOrigin(),
-            visible && LiberaLodViews::DrawnAnywhere(instance.Definition->Lod, system.Placement.LodEntry)); // #146/#185: slots are not per view
+            visible && LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry)); // #146/#185: slots are not per view
         return true;
     }
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
@@ -346,7 +346,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     {
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        created->Placement = system.Placement;
+        created->Placement = InstancePlacement(system.Placement, instance);
         if (!created->CreateWithMatrices(Owner, system.Mesh.Get(), MakeArrayView(overrides), batch.Matrices, batch.Colors,
                 rootTransform, {}, channels, SpriteExtraStride))
             return Fail(TEXT("Could not create the CPU Sprite primitive."));
@@ -759,7 +759,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     frame->QualityTier = quality.availability == liberafx::HostQualityAvailability::Unprovided ? 0u
         : static_cast<uint32>(quality.tier) + 1u;
     double lodFade[4];
-    LiberaLodViews::LodFade(instance.Definition->Lod, system.Placement.LodEntry, lodFade); // #249
+    LiberaLodViews::LodFade(instance.Lod, system.Placement.LodEntry, lodFade); // #249
     frame->LodFade = FVector4f(1 - static_cast<float>(lodFade[0]), 1 - static_cast<float>(lodFade[1]),
         static_cast<float>(lodFade[2]), 0);
     // #256 tests: the render data handed to the GPU sprite chain, the same whether the game's threads prepared it.
@@ -778,7 +778,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         const auto capacity = static_cast<int32>(FMath::RoundUpToPowerOfTwo(static_cast<uint32>(FMath::Max(needed, 64))));
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{batch.Material.Get()};
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        created->Placement = system.Placement;
+        created->Placement = InstancePlacement(system.Placement, instance);
         batch.GpuSpritePrimitive.Reset();
         // Channels 4-19, then the particle index (channel 20) and three spare floats: whole custom vectors.
         if (!created->CreateForCompute(Owner, system.Mesh.Get(), overrides, capacity, LiberaSpriteMaterials::kLbSystemChannels + 4))

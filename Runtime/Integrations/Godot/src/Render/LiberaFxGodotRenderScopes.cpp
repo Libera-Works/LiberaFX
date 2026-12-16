@@ -132,10 +132,10 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
             }
             if (renderable.ribbon)
             {
-                renderable.ribbon->setSortAnchor(sortAnchor_);
+                renderable.ribbon->setSortAnchor(drawAnchor_); // #262: the scope's anchor
                 // #144 stage 5: the scope sits at the instance origin O; its frame relative to the anchor, in double.
                 if (auto relative = godot::Transform3D{};
-                    effectToHost(coordinates_, {}, relative, effectOrigin_.data(), &sortAnchor_) == Result::Ok)
+                    effectToHost(coordinates_, {}, relative, effectOrigin_.data(), &drawAnchor_) == Result::Ok)
                     renderable.ribbon->setScopeRelative(relative);
                 renderable.ribbon->setBoundsOwner(owner_);
             }

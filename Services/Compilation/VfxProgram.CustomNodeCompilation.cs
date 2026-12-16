@@ -182,7 +182,7 @@ public sealed partial class VfxProgram
                     inputs.Sum(input => SpawnableGroupSchema.InputWidth(input.PortType)) > 16;
                 return definition with { TypeId = SpawnableGroupPackage.SignalTypeId(node.Id, node.ChildGraph),
                     InputPorts = (definition.InputPorts ?? []).Where(port =>
-                        port.Id == "spawn" || !useExtendedCapture &&
+                        port.Id == "spawn" || !useExtendedCapture && port.Id != InstanceMatrixLowering.PortId && // #262: lowered into an input
                         definition.GetInputPortCategory(port.Id) == GraphPortCategory.Parameter).ToArray(),
                     OutputPorts = [new GraphOutputPortDefinition("then", "Then", "Signal", GraphPortCategory.Signal)],
                     Runtime = new GraphRuntimeDefinition("custom", 1, "signal") };

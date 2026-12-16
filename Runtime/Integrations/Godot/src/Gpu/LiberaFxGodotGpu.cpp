@@ -562,7 +562,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     }
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     const auto quality = host.hostQuality();
-    placeSortedDraws(impl_->emitters, root, host.coordinateBasis(), // sort-order.md, bounds.md: before any geometry
+    placeSortedDraws(impl_->emitters, root, host, // sort-order.md, bounds.md: before any geometry
         lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     impl_->decideVisibility(root, host.budgetHidden()); // #135: which emitters build render data this frame; #233 Hidden builds none
     for (auto& emitter : impl_->emitters)

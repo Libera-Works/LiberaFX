@@ -237,7 +237,7 @@ void Apply(const UWorld* world, FSceneView& view)
         const auto tier = CurrentTier(levels.defaultTier);
         auto anchor = FVector::ZeroVector;
         auto effectToWorld = FMatrix::Identity;
-        if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) continue;
+        if (!LiberaDrawPlacement::AnchorFrame(owner, scope->Anchor.Get(), anchor, effectToWorld)) continue;
         const auto distance = Registry::PreviewDistance() >= 0 ? Registry::PreviewDistance()
                                                                : FVector::Distance(origin, anchor) / scope->UnitsPerMetre;
         // #249: the window runs on the world's real time (paused worlds keep fading, as views keep moving).

@@ -240,8 +240,10 @@ Graphs (they compile into ordinary vector and matrix nodes).
   Local Field graph (the fluid lives there).
 
 Owner Matrix can be placed anywhere (root, Graph Groups, Spawnable Groups, Local Field graphs) any
-number of times; the engine feeds it every frame. To pass a matrix into a
-Spawnable instance, use a **Spawn Input (Matrix)**. When an effect "does not
+number of times; the engine feeds it every frame. Every Spawnable Group has a
+built-in **Instance Matrix** pin (Capture at spawn by default, or Live) read
+inside by the **Instance Matrix** node; it is also the instance's LOD / sort /
+bounds anchor, so do not add a Spawn Input (Matrix) for the instance's place. When an effect "does not
 move with the actor", check this wiring first. World Field reads/writes and
 topologies use each system's own Draw Matrix. The owner is the engine object
 that holds the effect: in Unreal the Libera Effect component itself (a scene
@@ -286,9 +288,11 @@ Group and whose Value feeds that group's Spawn Input. Never suggest creating an
 effect per hit. Raise Max Active Per Template for many live instances. For
 hundreds of game-owned objects (bullets) send points to an External Points slot
 and let particle n follow point n − 1 (Particle IDs start at 1). Samples
-`ElementHits`, `BulletHell`; docs emit-without-new-effects. Spawnable instances
-use the effect owner's position for LOD, sort and bounds (no instance transform
-yet), so keep launchers near what they emit.
+`ElementHits`, `BulletHell`; docs emit-without-new-effects. Each Spawnable
+instance measures LOD, sorts and centres its bounds at its group's **Instance
+Matrix** pin (#262): wire the hit position (Transform) or Owner Matrix into it;
+unconnected is identity (world origin), never the owner. Inside the group the
+**Instance Matrix** node reads the same matrix (wire it into Emitter/Draw Matrix).
 Time is exact (ticks): Delay / timeline keys / Life Time of whole frames end on
 that frame after any play length; absolute effect time read as float coarsens
 (~8 ms a day in), so prefer age / phase time.

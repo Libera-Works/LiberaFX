@@ -82,6 +82,14 @@ bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMat
     return !anchor.ContainsNaN() && !effectToWorld.ContainsNaN();
 }
 
+bool LiberaDrawPlacement::AnchorFrame(const UObject* owner, const FLiberaInstanceAnchor* instance, FVector& anchor,
+    FMatrix& effectToWorld)
+{
+    if (!OwnerFrame(owner, anchor, effectToWorld)) return false;
+    if (instance) anchor = instance->Position;
+    return true;
+}
+
 FBoxSphereBounds LiberaDrawPlacement::Anchored(const FVector& anchor, const FBox& box)
 {
     const auto extent = (box.Max - anchor).GetAbs().ComponentMax((anchor - box.Min).GetAbs());
@@ -108,6 +116,8 @@ FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) c
     auto anchor = FVector::ZeroVector;
     auto effectToWorld = FMatrix::Identity;
     if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return measured;
+    // #262: a Spawnable instance's Fixed box sits at its anchor (the owner's rotation and scale).
+    if (Anchor) effectToWorld.SetOrigin(Anchor->Position);
     // #162 one rule (Core's resolveBounds): padding is metres in the world (the basis' units per metre), never scaled
     // by the owner's scale, while the Fixed box itself follows the owner.
     const auto* component = Cast<ULiberaSpawnableComponent>(owner);
@@ -122,6 +132,6 @@ FBoxSphereBounds FLiberaDrawPlacement::Resolve(const UObject* owner, const FBoxS
     const auto box = TrueBox(owner, measured.GetBox());
     auto anchor = FVector::ZeroVector;
     auto effectToWorld = FMatrix::Identity;
-    if (!bSorted || !LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return FBoxSphereBounds(box);
+    if (!bSorted || !LiberaDrawPlacement::AnchorFrame(owner, Anchor.Get(), anchor, effectToWorld)) return FBoxSphereBounds(box);
     return LiberaDrawPlacement::Anchored(anchor, box);
 }

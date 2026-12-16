@@ -5,6 +5,7 @@
 // owner's space) re-expressed at the anchor, and Godot culls with it. Without a Fixed box (older packages) the
 // node keeps gpuDrawBounds and ignores culling.
 #include "LiberaFxGodotGpuInternal.h"
+#include "LiberaFxGodotCoordinates.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 
 #include <cmath>
@@ -61,19 +62,22 @@ void prioritizeModel(Emitter& emitter)
 
 } // namespace
 
-void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates, int tier)
+void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const SpawnableHost& host, int tier)
 {
-    const auto anchor = draw_order::anchorOf(root ? root->get_parent() : nullptr);
-    const auto owner = bounds::ownerOf(root ? root->get_parent() : nullptr, coordinates);
+    const auto rootAnchor = draw_order::anchorOf(root ? root->get_parent() : nullptr);
+    const auto owner = bounds::ownerOf(root ? root->get_parent() : nullptr, host.coordinateBasis());
     for (auto& emitter : emitters)
     {
+        const auto anchor = scopeAnchor(host, emitter.containerId.data(), emitter.instanceId, rootAnchor); // #262
+        auto scopeOwner = owner; // #262: a Fixed box sits at the instance's anchor
+        if (emitter.instanceId != 0) scopeOwner.transform.origin = anchor;
         emitter.sortAnchor = anchor;
         emitter.lodTier = tier;
         emitter.lodUnitsPerMetre = owner.coordinates.unitsPerMetre;
         auto& resources = emitter.particleResources();
         if (resources.visualId != 0)
         {
-            placeNode(resources.visualId, anchor, emitter.sort, emitter.bounds, owner, tier);
+            placeNode(resources.visualId, anchor, emitter.sort, emitter.bounds, scopeOwner, tier);
             // #181: a Procedural Model draws with its own override material.
             if (emitter.model && emitter.proceduralModel.empty()) prioritizeModel(emitter);
             else draw_order::prioritize(resources.material, emitter.sort); // the emitter's own sprite / metaball material
@@ -82,7 +86,7 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
         {
             auto& topology = resources.topologies[index];
             if (topology.visualId == 0) continue;
-            placeNode(topology.visualId, anchor, emitter.topologyDraws[index].sort, emitter.topologyDraws[index].bounds, owner, tier);
+            placeNode(topology.visualId, anchor, emitter.topologyDraws[index].sort, emitter.topologyDraws[index].bounds, scopeOwner, tier);
             draw_order::prioritize(topology.material, emitter.topologyDraws[index].sort);
         }
     }

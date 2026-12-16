@@ -842,4 +842,44 @@ auto SpawnableHost::originFixed() const noexcept -> bool {
   return impl_->originFixed;
 }
 
+auto SpawnableHost::instanceMatrix(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+                                   double effectOut[16]) const -> Result {
+  if (!containerId || !effectOut) return Result::InvalidArgument;
+  const auto outputStatus = impl_->topologyOutputStatus();
+  if (outputStatus != Result::Ok) return outputStatus;
+  auto state = impl_->findTemplate(containerId);
+  if (!state || !impl_->findInstance(*state, instanceId)) return Result::InvalidHandle;
+  const auto first = state->data->instanceMatrixInput;
+  if (first == kLbNoInstanceMatrix) {
+    // Unconnected and unread: the identity, the effect's world origin (not relative to O).
+    static constexpr double kLbIdentity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    std::copy_n(kLbIdentity, 16, effectOut);
+    return Result::Ok;
+  }
+  auto matrix = std::array<double, 16>{};
+  for (std::size_t row = 0; row < 4; ++row) {
+    auto lanes = std::array<double, 4>{};
+    auto width = std::uint8_t{};
+    const auto& input = state->data->inputs[first + row];
+    const auto result = impl_->readChild(*state, instanceId, input.templateNodeId.data(), lanes.data(), width);
+    if (result != Result::Ok) return result;
+    if (width != 4) return Result::InvalidBinary;
+    std::copy(lanes.begin(), lanes.end(), matrix.begin() + static_cast<std::ptrdiff_t>(row * 4));
+  }
+  // Values inside the effect are relative to O (#144 stage 5): the translation column gets O back, in double.
+  for (std::size_t axis = 0; axis < 3; ++axis) matrix[axis * 4 + 3] += impl_->origin[axis];
+  std::copy(matrix.begin(), matrix.end(), effectOut);
+  return Result::Ok;
+}
+
+auto SpawnableHost::instancePosition(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
+                                     double hostOut[3]) const -> Result {
+  if (!hostOut) return Result::InvalidArgument;
+  auto matrix = std::array<double, 16>{};
+  const auto result = instanceMatrix(containerId, instanceId, matrix.data());
+  if (result != Result::Ok) return result;
+  const double effect[3]{matrix[3], matrix[7], matrix[11]};
+  return convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, true, effect, 3, hostOut);
+}
+
 } // namespace liberafx

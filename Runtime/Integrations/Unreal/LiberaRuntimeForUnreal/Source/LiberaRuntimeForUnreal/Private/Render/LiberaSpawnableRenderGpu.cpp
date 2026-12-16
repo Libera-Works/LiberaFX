@@ -635,7 +635,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
                 uint32(model.bRibbonSurface ? runtime->GetTopologySurfaceMaxVertices(model.TopologyIndex)
                     : runtime->GetMetaballMaxVertices(model.FlowId)));
             auto primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
-            primitive->Placement = model.Placement;
+            primitive->Placement = InstancePlacement(model.Placement, instance);
             // #144 stage 5: the surface vertices are relative to the instance origin O.
             const auto origin = FTransform(Owner.EffectOriginHost());
             if (!primitive->Create(Owner, material, origin, nullptr, {}, surface))
@@ -669,7 +669,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             if (!material) return Fail(TEXT("Could not create a GPU sprite material."));
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-            primitive->Placement = model.Placement;
+            primitive->Placement = InstancePlacement(model.Placement, instance);
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
                     runtime->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::kLbSystemChannels))
                 return Fail(TEXT("Could not register a GPU sprite primitive."));
@@ -696,7 +696,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         auto overrides = TArray<TObjectPtr<UMaterialInterface>>{};
         for (const auto& material : materials) overrides.Add(material.Get());
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        primitive->Placement = model.Placement;
+        primitive->Placement = InstancePlacement(model.Placement, instance);
         if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
                 runtime->GetParticleCapacity()))
             return Fail(TEXT("Could not register a GPU model primitive."));
@@ -712,8 +712,8 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instanc
     const auto& model = instance.Definition->GpuModels[index];
     auto* runtime = GpuModelRuntime(instance, model.GpuIndex);
     if (!runtime) return Fail(TEXT("A GPU renderer lost its GPU program."));
-    auto placement = model.Placement;
-    placement.FadeToken = LiberaLodViews::FadeToken(instance.Definition->Lod, model.Placement.LodEntry, variant);
+    auto placement = InstancePlacement(model.Placement, instance);
+    placement.FadeToken = LiberaLodViews::FadeToken(instance.Lod, model.Placement.LodEntry, variant);
     if (model.bMetaball || model.bRibbonSurface)
     {
         auto* material = instance.GpuSpriteMaterials.IsValidIndex(index) ? instance.GpuSpriteMaterials[index].Get() : nullptr;
@@ -755,7 +755,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
     if (!runtime || !material) return Fail(TEXT("Could not create a GPU Procedural Model material."));
     auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
     auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-    primitive->Placement = model.Placement;
+    primitive->Placement = InstancePlacement(model.Placement, instance);
     if (!primitive->CreateForCompute(Owner, mesh, overrides, runtime->GetParticleCapacity()))
         return Fail(TEXT("Could not register a GPU Procedural Model primitive."));
     instance.GpuModels[index] = MoveTemp(primitive);
@@ -800,15 +800,15 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr);
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         // #249: GPU Render Graphs that read LOD Fade take part in the transition windows and get their draw's value.
-        if (instance->Definition->Lod)
+        if (instance->Lod)
         {
             auto fade = FLiberaGpuLodFades{};
             for (const auto& model : instance->Definition->GpuModels)
                 // Decals do not fade (engine decal components are not per view): they read fully shown (§8.2.8).
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex); runtime && !model.bDecal && runtime->ReadsLodFade(model.FlowId))
                 {
-                    LiberaLodViews::MarkFades(instance->Definition->Lod, model.Placement.LodEntry);
-                    LiberaLodViews::GpuFades(instance->Definition->Lod, model.Placement.LodEntry, fade);
+                    LiberaLodViews::MarkFades(instance->Lod, model.Placement.LodEntry);
+                    LiberaLodViews::GpuFades(instance->Lod, model.Placement.LodEntry, fade);
                     runtime->SetLodFade(model.FlowId, fade);
                 }
             for (auto index = 0; index < instance->Gpu.Num(); ++index)
@@ -819,8 +819,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     if (runtime->TopologyReadsLodFade(topology))
                     {
                         const auto entry = runtime->TopologyLodEntry(topology);
-                        LiberaLodViews::MarkFades(instance->Definition->Lod, entry);
-                        LiberaLodViews::GpuFades(instance->Definition->Lod, entry, fade);
+                        LiberaLodViews::MarkFades(instance->Lod, entry);
+                        LiberaLodViews::GpuFades(instance->Lod, entry, fade);
                         runtime->SetTopologyLodFade(topology, fade);
                     }
             }
@@ -841,14 +841,14 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 }
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
                     UpdateGpuDecals(*instance, index, *runtime, visible &&
-                        LiberaLodViews::DrawnAnywhere(instance->Definition->Lod, model.Placement.LodEntry), // #146/#185
+                        LiberaLodViews::DrawnAnywhere(instance->Lod, model.Placement.LodEntry), // #146/#185
                         inverseView, origin, projection, time);
                 continue;
             }
             if (model.bSprite && !model.Sprite.TargetSlot.IsNone())
             {
                 SubmitGpuSpriteTarget(*instance, index,
-                    visible && LiberaLodViews::DrawnAnywhere(instance->Definition->Lod, model.Placement.LodEntry)); // #146/#185
+                    visible && LiberaLodViews::DrawnAnywhere(instance->Lod, model.Placement.LodEntry)); // #146/#185
                 continue;
             }
             // #181: a Procedural Model whose triangles changed: its rebuilt mesh replaces the primitive.
@@ -895,7 +895,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             auto* fadeRuntime = GpuModelRuntime(*instance, model.GpuIndex);
             const auto readsFade = fadeRuntime && (model.bRibbonSurface ? fadeRuntime->TopologyReadsLodFade(model.TopologyIndex)
                 : fadeRuntime->ReadsLodFade(model.FlowId));
-            const auto groups = readsFade ? LiberaLodViews::FadeVariants(instance->Definition->Lod, model.Placement.LodEntry) : 1;
+            const auto groups = readsFade ? LiberaLodViews::FadeVariants(instance->Lod, model.Placement.LodEntry) : 1;
             if (groups <= 1) instance->GpuFadeVariants.Remove(index);
             else
             {

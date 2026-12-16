@@ -41,4 +41,18 @@ inline auto effectOriginOf(const SpawnableHost& host) -> std::array<double, 3> {
     if (host.origin(origin.data()) != Result::Ok) origin = {};
     return origin;
 }
+
+// #262 (instance-matrix.md): the anchor of a scope, its sort point, LOD distance and bounds centre (Godot world). The
+// effect root (container null or instance 0) keeps rootAnchor, the owner's position; a Spawnable instance sits at its
+// Instance Matrix's translation, the effect's world origin when its pin is unconnected (never the owner).
+inline auto scopeAnchor(const SpawnableHost& host, const std::uint8_t* containerId, GeneratorInstanceId instanceId,
+    const godot::Vector3& rootAnchor) -> godot::Vector3 {
+    if (!containerId || instanceId == 0) return rootAnchor;
+    double position[3]{};
+    if (host.instancePosition(containerId, instanceId, position) != Result::Ok) return {};
+    for (const auto value : position)
+        if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<godot::real_t>::max()) return {};
+    return godot::Vector3(static_cast<godot::real_t>(position[0]), static_cast<godot::real_t>(position[1]),
+        static_cast<godot::real_t>(position[2]));
+}
 }

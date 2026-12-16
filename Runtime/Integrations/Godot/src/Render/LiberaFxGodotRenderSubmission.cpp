@@ -160,6 +160,7 @@ void PackageRenderRenderer::synchronizePresentation(bool exiting)
         }
         // The sort anchor (sort-order.md); draws move to it at their next update.
         sortAnchor_ = spatialOwner ? spatialOwner->get_global_transform().origin : godot::Vector3{};
+        drawAnchor_ = sortAnchor_;
         owner_ = bounds::ownerOf(spatialOwner, coordinates_);
         // The root scope is top level: host world under the coordinate frame, never the owner's transform.
         if (root_->get_global_transform() != coordinateFrame_) {

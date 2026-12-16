@@ -1911,6 +1911,44 @@
       }
     },
     {
+      "id": "instance-matrix",
+      "title": "Instance Matrix (per-instance anchor)",
+      "group": "particles",
+      "summary": "#262: every Spawnable Group has an Instance Matrix pin (unconnected = identity) and an Instance Matrix node inside; the compiler lowers it to a hidden captured Spawn Input (Matrix), the package carries it per template (flag 256), Core answers each instance's matrix and host position, and every engine measures LOD, sorts and centres bounds per instance at that position.",
+      "paths": [
+        "Models/Graph/InstanceMatrixLowering.cs",
+        "Assets/Nodes/InstanceMatrix.json",
+        "Assets/Nodes/SpawnableGroup.json",
+        "Services/Compilation/SpawnableGroupPackage.cs",
+        "Services/Compilation/SpawnableGroupPackageBinary.cs",
+        "Runtime/Core/LbSpawnableHostInputs.cpp",
+        "Runtime/Core/LbInteropCoordinates.cpp",
+        "Tests/InstanceMatrixTests*.cs",
+        "Services/Samples/SampleOwnerWiring.cs",
+        "Tests/DrawOrderTests.InstanceMatrix.cs",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCoordinates.h",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp",
+        "Runtime/Integrations/Godot/Tests/instance_lod_smoke.gd",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceMatrixTests.cpp",
+        "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeInstanceMatrix.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaInstanceMatrixVerification.cs",
+        "docs/design/instance-matrix.md"
+      ],
+      "dependsOn": ["runtime-host", "scalability"],
+      "ui": ["--instance-matrix-ui"],
+      "tests": {
+        "dotnet": ["--instance-matrix", "--instance-matrix-ui", "--draw-order", "--sample-spawn-sources", "--particle-samples"],
+        "godot": ["instance_lod_smoke", "lod_view_smoke", "draw_order_smoke"],
+        "unreal": ["Libera.Runtime.InstanceMatrix", "Libera.Runtime.LodViews"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaInstanceMatrixVerification.Run", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--instance-matrix"]
+      }
+    },
+    {
       "id": "effect-budget",
       "title": "Budget and significance",
       "group": "particles",

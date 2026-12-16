@@ -26,8 +26,18 @@ enum class ELiberaBoundsMode : uint8
     Camera,
 };
 
+// #262 (instance-matrix.md): a Spawnable instance's anchor in host world, shared by the instance's primitives and LOD
+// scope and refreshed every update (its Instance Matrix translation). Without one (the effect root) the anchor is the
+// owner's position.
+struct FLiberaInstanceAnchor
+{
+    FVector Position = FVector::ZeroVector;
+};
+
 struct FLiberaDrawPlacement
 {
+    // #262: the instance this renderer draws for (null: the effect root, anchored at the owner).
+    TSharedPtr<const FLiberaInstanceAnchor> Anchor;
     // One stack position in Unreal units: Core's 1 mm in the owner's units per metre (#139, #162), set by the
     // render state from the component's basis; 0.1 cm with the default basis.
     float Epsilon = static_cast<float>(liberafx::host::sortOffset(1, liberafx::CoordinateBasis::unreal()));
@@ -83,6 +93,8 @@ void FromDescription(const liberafx::draw::Target& target, const liberafx::draw:
 int8 SlotBlendIndex(liberafx::draw::SlotBlend blend);
 // The anchor (scope owner's position, host world) and the effect space -> host world matrix of an effect component.
 bool OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld);
+// #262: OwnerFrame with the anchor of instance (when set) in place of the owner's position.
+bool AnchorFrame(const UObject* owner, const FLiberaInstanceAnchor* instance, FVector& anchor, FMatrix& effectToWorld);
 // The smallest box centred on anchor that contains box.
 FBoxSphereBounds Anchored(const FVector& anchor, const FBox& box);
 }

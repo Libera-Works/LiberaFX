@@ -2204,6 +2204,20 @@
       "IsPolymorphic": false,
       "GroupOverrides": null,
       "SignalKeys": null
+    },
+    {
+      "Id": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
+      "Name": "Owner Matrix",
+      "Kind": "OwnerMatrix",
+      "X": 80,
+      "Y": -160,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
     }
   ],
   "Connections": [
@@ -2224,6 +2238,18 @@
       "TargetNodeId": "693bc999-8029-4db9-a5c1-6067722e1c21",
       "TargetPortId": "p_e29ad86565444d85a5ac77428f4439f8",
       "SourcePortId": "o_8a009db2f8cb4983a8d4d69762d1eefd"
+    },
+    {
+      "SourceNodeId": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
+      "TargetNodeId": "f2da4164-1bee-4642-ac2e-75ed08dd62f8",
+      "TargetPortId": "instanceMatrix",
+      "SourcePortId": "value"
+    },
+    {
+      "SourceNodeId": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
+      "TargetNodeId": "693bc999-8029-4db9-a5c1-6067722e1c21",
+      "TargetPortId": "instanceMatrix",
+      "SourcePortId": "value"
     }
   ],
   "History": {
@@ -4453,6 +4479,23 @@
               "GroupOverrides": null,
               "SignalKeys": null,
               "KindDomain": "Cpu"
+            },
+            {
+              "Id": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
+              "Kind": "OwnerMatrix",
+              "Name": "Owner Matrix",
+              "X": 80,
+              "Y": -160,
+              "PortType": "Matrix",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
             }
           ],
           "Connections": [
@@ -4473,6 +4516,18 @@
               "TargetNodeId": "693bc999-8029-4db9-a5c1-6067722e1c21",
               "TargetPortId": "p_e29ad86565444d85a5ac77428f4439f8",
               "SourcePortId": "o_8a009db2f8cb4983a8d4d69762d1eefd"
+            },
+            {
+              "SourceNodeId": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
+              "TargetNodeId": "f2da4164-1bee-4642-ac2e-75ed08dd62f8",
+              "TargetPortId": "instanceMatrix",
+              "SourcePortId": "value"
+            },
+            {
+              "SourceNodeId": "621fc4ad-b3a2-ae3b-0077-0102801ef7e8",
+              "TargetNodeId": "693bc999-8029-4db9-a5c1-6067722e1c21",
+              "TargetPortId": "instanceMatrix",
+              "SourcePortId": "value"
             }
           ],
           "ExposedItems": null,

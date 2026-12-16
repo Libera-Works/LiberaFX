@@ -38,7 +38,7 @@ bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instan
 {
     // #236 (quality-lod.md §8.1.5): nothing is built while no view draws the card at its quality tier and LOD band;
     // #233: nor while the budget hides the effect (it keeps simulating; it builds again in its first frame back).
-    if (BudgetHidden() || !LiberaLodViews::Builds(instance.Definition->Lod, lodEntry))
+    if (BudgetHidden() || !LiberaLodViews::Builds(instance.Lod, lodEntry))
     {
         Visibility.markOff(VisibilityKey(instance, renderer, kind));
         return false;

@@ -76,6 +76,12 @@ public static class FireworksSample
         root.Connect(start, launchGroup, "spawn", "then");
         root.Connect(origin, launchGroup, SpawnableGroupSchema.PortId(initial));
         root.Connect(launchGroup, burstGroup, "spawn", "destroy");
+        // #262: both instances are anchored (LOD distance, sort point, bounds centre) at the launch position. A Group
+        // Output is readable only on its Destroy -> Spawn route, so the burst cannot take its own centre as its anchor.
+        var anchor = root.Node("Transform", "Launch anchor");
+        root.Connect(origin, anchor, "position");
+        root.Connect(anchor, launchGroup, InstanceMatrixLowering.PortId, "value");
+        root.Connect(anchor, burstGroup, InstanceMatrixLowering.PortId, "value");
         root.Connect(launchGroup, burstGroup, SpawnableGroupSchema.PortId(center), SpawnableGroupSchema.OutputPortId(final));
         root.Node("Comment", PreviewSetupTitle, ("text", "string", PreviewSetupText),
             ("width", "float", PreviewSetupWidth), ("height", "float", PreviewSetupHeight));

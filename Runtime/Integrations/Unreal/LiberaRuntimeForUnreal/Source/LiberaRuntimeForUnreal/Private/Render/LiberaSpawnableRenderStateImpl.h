@@ -504,6 +504,10 @@ struct FInstance
     FTransform PresentationRootTransform = FTransform::Identity;
     bool bHasPresentationRootTransform = false;
     FDefinition* Definition = nullptr;
+    // #262 (instance-matrix.md): this instance's LOD scope (its own tokens; null when the levels limit nothing) and,
+    // for a Spawnable instance, its anchor (Instance Matrix position, refreshed every update; null for the root).
+    TSharedPtr<LiberaLodViews::FScope> Lod;
+    TSharedPtr<FLiberaInstanceAnchor> Anchor;
     TArray<LiberaCpuParticleRendering::FBatch> CpuDraws;
     TArray<TUniquePtr<FLiberaRibbonRenderer>> Ribbons;
     FLiberaRibbonHistoryScope RibbonHistory;
@@ -547,13 +551,27 @@ struct FInstance
         }
     }
 };
-// #146/#185: the scope's quality / LOD tokens as the GPU runtime takes them (by entry).
-inline TArray<uint32> LodTokenValues(const FDefinition& definition)
+// #146/#185: the scope's quality / LOD tokens as the GPU runtime takes them (by entry); #262 each instance its own.
+inline TArray<uint32> LodTokenValues(const TSharedPtr<LiberaLodViews::FScope>& lod)
 {
     auto values = TArray<uint32>{};
-    if (definition.Lod)
-        for (const auto& token : definition.Lod->Tokens) values.Add(token.PrimIDValue);
+    if (lod)
+        for (const auto& token : lod->Tokens) values.Add(token.PrimIDValue);
     return values;
+}
+// #262: a renderer's placement as one instance draws it: the instance's LOD tokens and anchor (the definition's
+// placement carries the template's, which no primitive uses).
+inline FLiberaDrawPlacement InstancePlacement(const FLiberaDrawPlacement& placement, const FInstance& instance)
+{
+    auto result = placement;
+    result.Anchor = instance.Anchor;
+    result.LodToken = LiberaLodViews::Token(instance.Lod, placement.LodEntry);
+    // A LOD Fade group's copy already carries the instance's own variant token (FadeToken(instance.Lod, ...)).
+    const auto templateFade = LiberaLodViews::FadeToken(instance.Definition ? instance.Definition->Lod : nullptr,
+        placement.LodEntry, 0);
+    if (placement.FadeToken.PrimIDValue == templateFade.PrimIDValue)
+        result.FadeToken = LiberaLodViews::FadeToken(instance.Lod, placement.LodEntry, 0);
+    return result;
 }
 }
 using namespace LiberaSpawnableRender;

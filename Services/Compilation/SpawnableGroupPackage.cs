@@ -41,6 +41,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndWhenIdle { get; init; }
+    // #262: the index in Inputs of row 0 of the instance's Instance Matrix (rows 0..3 follow), null without one.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? InstanceMatrixInput { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
@@ -361,6 +364,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 {
                     GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren),
                     ParentContainerId = ownerContainerId,
+                    InstanceMatrixInput = InstanceMatrixInput(node, inputs),
                     CpuPrograms = childBuild.CpuPrograms,
                     DynamicEmissionKeepAlive = childBuild.EmissionKeepAlive || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     WarmupTime = child.WarmupTime,
@@ -715,6 +719,17 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             if (CreateRoutes(node.ChildGraph!).Count != 0)
                 throw new InvalidDataException("Lifecycle routing currently requires root sibling Spawnable Groups.");
         return routes.AsReadOnly();
+    }
+
+    // #262: rows 0..3 of the group's instance matrix must be four consecutive Vector4 inputs.
+    private static int? InstanceMatrixInput(GraphNodeSnapshot group, IReadOnlyList<SpawnableInput> inputs)
+    {
+        if (InstanceMatrixLowering.RowZero(group) is not { } row) return null;
+        var index = inputs.ToList().FindIndex(input => input.TemplateNodeId == row);
+        if (index < 0) return null;
+        if (index + 4 > inputs.Count || Enumerable.Range(index, 4).Any(item => inputs[item].Width != 4))
+            throw new InvalidDataException($"Spawnable '{group.Name}': the Instance Matrix rows are not consecutive inputs.");
+        return index;
     }
 
     private static int ParameterSourceComponent(GraphNodeSnapshot source, string? portId)

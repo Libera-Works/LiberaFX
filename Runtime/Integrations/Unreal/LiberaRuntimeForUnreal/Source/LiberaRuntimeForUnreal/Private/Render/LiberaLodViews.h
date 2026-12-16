@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
 #include "liberafx/LbDrawLevels.h"
+#include "LiberaDrawPlacement.h"
 
 #include <memory>
 
@@ -23,6 +24,8 @@ struct FScope
 {
     // The scope owner (a ULiberaSpawnableComponent): its anchor is every instance's origin (LiberaDrawPlacement::OwnerFrame).
     TWeakObjectPtr<const UObject> Owner;
+    // #262: a Spawnable instance's scope measures from its Instance Matrix position (null: the owner's anchor).
+    TSharedPtr<const FLiberaInstanceAnchor> Anchor;
     // Owner units per metre (the component's coordinate basis).
     double UnitsPerMetre = 100;
     std::shared_ptr<const liberafx::levels::DrawLevels> Levels;

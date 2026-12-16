@@ -8,7 +8,9 @@ namespace LiberaFx.Services.Samples;
 /// Bundled samples follow their owner explicitly (#92): nothing places an effect at its actor implicitly.
 /// Each scope that holds an unplaced system gets one Owner Matrix: particle systems emit from it in world
 /// space (Emitter Matrix), so World Fields and topologies see world positions; fluids and Direct Draws,
-/// which have no emitter, are placed by it (Draw Matrix). Pins that are already wired are left alone.
+/// which have no emitter, are placed by it (Draw Matrix). A Spawnable Group whose instances sit at the owner is anchored by
+/// it too (#262 Instance Matrix pin: LOD distance, sort point, bounds centre). Pins that are already wired are left alone,
+/// so a sample whose instances start elsewhere (a hit position, a burst centre) wires its own anchor first.
 /// Fluids and Flow Map Fields are authored in a scope graph for brevity and moved into that scope's Local Field graph
 /// first (#183); the Local Field graph gets its own Owner Matrix for them.
 /// </summary>
@@ -17,7 +19,8 @@ public static class SampleOwnerWiring
     private static readonly Dictionary<string, string> Pins = new(StringComparer.Ordinal)
     {
         ["CpuParticle"] = "emitterMatrix", ["GpuParticle"] = "emitterMatrix",
-        ["Fluid2D"] = "drawMatrix", ["Fluid3D"] = "drawMatrix", [DirectDrawSchema.KindName] = "drawMatrix"
+        ["Fluid2D"] = "drawMatrix", ["Fluid3D"] = "drawMatrix", [DirectDrawSchema.KindName] = "drawMatrix",
+        [GraphNodeKind.SpawnableGroup.Value] = InstanceMatrixLowering.PortId
     };
 
     public static GraphSnapshot Wire(GraphSnapshot graph, string sample) => Scope(MoveProviders(graph), sample);

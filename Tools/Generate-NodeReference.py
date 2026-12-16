@@ -119,6 +119,7 @@ NOTES = {
                 "新規プロジェクトに最初から置かれる「開始時（On Start）」ノードです。エフェクト開始時に Then を一度送ります。Spawnable 内では、そのインスタンスの開始時に一度実行します。削除した場合は Undo で戻すか、ノード一覧で「開始時」または「On Start」を検索して追加し、Then を接続し直してください。最初のノード固有の ID は不要です。同じスコープの直下に置ける On Start は1個です。"),
     "Signal": ("Author a signal entry used by the graph and its timeline.", "グラフとタイムラインで使う Signal の入口を作ります。"),
     "OwnerMatrix": ("Read the owner transform supplied by the host.", "ホストから渡されたオーナーの変換を読み取ります。"),
+    "InstanceMatrix": ("Read this Spawnable instance's transform: the value wired into the group's Instance Matrix pin (identity when unconnected). Its position is where the instance is measured from for LOD, draw order and bounds.", "この Spawnable インスタンスの変換を読み取ります。グループの Instance Matrix ピンにつないだ値で、つながなければ単位行列です。この位置が LOD の距離・描く順番・範囲の基準になります。"),
     "CurrentCamera": ("Read the host camera inputs and check their validity.", "ホストのカメラ入力を読み取り、有効かどうかを確認します。"),
     "DecomposeTransform": ("Read position, rotation and scale from a transform matrix.", "変換行列から位置・回転・スケールを取り出します。"),
     "MatrixBreak": ("Expose matrix rows individually.", "行列の各行を個別に取り出します。"),

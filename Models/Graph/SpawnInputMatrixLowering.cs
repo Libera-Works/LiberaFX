@@ -57,7 +57,7 @@ public static class SpawnInputMatrixLowering
                 for (var row = 0; row < 4; row++)
                 {
                     var identity = Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray();
-                    var lane = Create("SpawnInputVector4", Derived(input.Id, $"row{row}"), $"{input.Name} row {row}", input.X, input.Y,
+                    var lane = Create("SpawnInputVector4", RowId(input.Id, row), $"{input.Name} row {row}", input.X, input.Y,
                         new NodeParameterSnapshot("value", "vector4", JsonSerializer.SerializeToElement(identity)), new NodeParameterSnapshot("bindingMode", BindingEnum, binding));
                     inner.Add(lane);
                     innerEdges.Add(new(lane.Id, compose.Id, $"row{row}"));
@@ -84,6 +84,9 @@ public static class SpawnInputMatrixLowering
         return new(id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory,
             Parameters: parameters.Length == 0 ? null : parameters);
     }
+
+    /// <summary>The id of row <paramref name="row"/>'s Spawn Input (Vector4) of a Spawn Input (Matrix).</summary>
+    public static Guid RowId(Guid input, int row) => Derived(input, $"row{row}");
 
     private static Guid Derived(Guid id, string role) => Derived(id, Guid.Empty, role);
 

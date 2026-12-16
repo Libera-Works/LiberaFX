@@ -115,14 +115,15 @@ namespace LiberaFx.Unity
                     (prepared.fluid3DPrograms?.Length ?? 0) == 0)
                     return scope;
 
-                if (prepared.gpuPrograms.Length != 0 || coordinateBasis.HasValue)
+                if (prepared.gpuPrograms.Length != 0 || coordinateBasis.HasValue || !isRoot) // #262 an instance has its own anchor
                 {
                     scope.scopeObject = new GameObject(isRoot
                         ? "Libera FX Root GPU Scope"
                         : "Libera FX Spawnable GPU " + prepared.templateId + " #" + instanceId);
                     scope.scopeObject.layer = owner.gameObject.layer;
                     // Parented only for lifetime, layer and visibility (hiding the owner hides the effect). Its
-                    // transform places nothing: every draw maps effect world with the coordinate basis alone.
+                    // transform places nothing: every draw maps effect world with the coordinate basis alone. #262: a
+                    // Spawnable instance's object stands at its Instance Matrix position (Apply), its LOD / sort anchor.
                     scope.scopeObject.transform.SetParent(owner, false);
                     scope.scopeObject.SetActive(false);
                 }
@@ -335,6 +336,12 @@ namespace LiberaFx.Unity
             if (scopeObject)
             {
                 scopeObject.layer = owner.gameObject.layer;
+                // #262 (instance-matrix.md): a Spawnable instance's scope object stands at its Instance Matrix
+                // position (the effect's world origin when the pin is unconnected), never at the owner: its renderers
+                // measure LOD, sort and centre their bounds there. Its transform places no geometry.
+                if (!rootScope && host.ReadInstancePosition(containerId, instanceId, out var anchor) == NativeResult.Ok &&
+                    scopeObject.transform.position != anchor)
+                    scopeObject.transform.position = anchor;
             }
             foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
             foreach (var plane in ribbons)
@@ -352,7 +359,7 @@ namespace LiberaFx.Unity
                 var visibilityKey = LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
                     cpuParticleRenderer.VisibilityKindIndex);
                 // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
-                if (!cpuParticleRenderer.IsDecal && !LiberaFxLodViews.Builds(cpuParticleRenderer.Sort, owner))
+                if (!cpuParticleRenderer.IsDecal && !LiberaFxLodViews.Builds(cpuParticleRenderer.Sort, scopeObject ? scopeObject.transform : owner)) // #262 the instance anchor
                 {
                     visibility?.MarkOff(visibilityKey, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId);
                     continue;

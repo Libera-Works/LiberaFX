@@ -1150,6 +1150,17 @@ internal static class Program
             EffectNodeTests.Run();
             return;
         }
+        if (args is ["--instance-matrix-ui"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.InstanceMatrixUiTests.Run();
+            return;
+        }
+        if (args is ["--instance-matrix"])
+        {
+            LiberaFx.Tests.InstanceMatrixTests.Run();
+            return;
+        }
         if (args is ["--package-cost-weight"])
         {
             LiberaFx.Tests.PackageCostWeightTests.Run();

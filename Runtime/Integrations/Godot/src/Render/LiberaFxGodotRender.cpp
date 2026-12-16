@@ -155,9 +155,9 @@ auto PackageRenderRenderer::placeEffectDraw(const CoordinateBasis& coordinates, 
     auto result = effectToHost(coordinates, effectDraw, world, effectOrigin_.data());
     if (result != Result::Ok) return result;
     auto relative = godot::Transform3D{};
-    result = effectToHost(coordinates, effectDraw, relative, effectOrigin_.data(), &sortAnchor_);
+    result = effectToHost(coordinates, effectDraw, relative, effectOrigin_.data(), &drawAnchor_);
     if (result != Result::Ok) return result;
-    placement = draw_order::placeRelative(relative, sortAnchor_);
+    placement = draw_order::placeRelative(relative, drawAnchor_);
     return Result::Ok;
 }
 
@@ -168,6 +168,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     }
     // Draw order (sort-order.md): every draw of this update sorts from the owner's position.
     if (root_) sortAnchor_ = draw_order::anchorOf(root_->get_parent());
+    drawAnchor_ = sortAnchor_;
     owner_ = bounds::ownerOf(root_ ? root_->get_parent() : nullptr, coordinates_); // bounds.md: the box's space
     // #144 stage 5: effect values are relative to the instance origin O; the root scope (and its child scopes) sit there.
     effectOrigin_ = effectOriginOf(host);
@@ -215,6 +216,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         rootLastRibbonTime_ = effectTime;
         rootHasRibbonTime_ = true;
     }
+    const auto rootOwner = owner_;
     for (auto& child : children_) {
         auto definition = findTemplate(child.containerId.data());
         if (!definition) {
@@ -228,6 +230,9 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         scope.kind = SpawnableScopeKind::Instance;
         std::memcpy(scope.containerId, child.containerId.data(), child.containerId.size());
         scope.instanceId = child.instanceId;
+        drawAnchor_ = scopeAnchor(host, child.containerId.data(), child.instanceId, sortAnchor_); // #262
+        owner_ = rootOwner; // #262: a Fixed box sits at the instance's anchor (the owner's rotation and scale)
+        owner_.transform.origin = drawAnchor_;
         result = updateCpuParticles(host, scope, definition->cpuParticles,
             child.cpuRenderables, *child.node);
         if (result != Result::Ok)
@@ -252,6 +257,8 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         child.lastRibbonTime = localTime;
         child.hasRibbonTime = true;
     }
+    drawAnchor_ = sortAnchor_;
+    owner_ = rootOwner;
     synchronizePresentation();
     return Result::Ok;
 }

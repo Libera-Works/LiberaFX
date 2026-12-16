@@ -311,7 +311,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle |
             kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies | kLbPackageHeaderFixedSeed |
-            kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight)) != 0)
+            kLbPackageHeaderLibraries | kLbPackageHeaderCostWeight | kLbPackageHeaderInstanceMatrix)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -501,6 +501,24 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         {
             if (!reader.readU64(package.costWeight) || package.costWeight == 0)
                 return Result::InvalidBinary;
+        }
+        // #262: per template, its Instance Matrix's first input row (four consecutive width-4 inputs).
+        if (headerFlags & kLbPackageHeaderInstanceMatrix)
+        {
+            for (auto& template_ : package.templates)
+            {
+                auto row = std::uint16_t{};
+                if (!reader.readU16(row))
+                    return Result::InvalidBinary;
+                if (row == kLbNoInstanceMatrix)
+                    continue;
+                if (static_cast<std::size_t>(row) + 4 > template_.inputs.size())
+                    return Result::InvalidBinary;
+                for (std::size_t item = row; item < static_cast<std::size_t>(row) + 4; ++item)
+                    if (template_.inputs[item].width != 4)
+                        return Result::InvalidBinary;
+                template_.instanceMatrixInput = row;
+            }
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)

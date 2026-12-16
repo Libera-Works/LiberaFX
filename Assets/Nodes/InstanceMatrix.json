@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-000000000262",
+  "namespace": "LiberaFx",
+  "kind": "InstanceMatrix",
+  "name": "Instance Matrix",
+  "displayNameKey": "Matrix.Node.Instance",
+  "descriptionKey": "Matrix.NodeHelp.Instance",
+  "groupNameKey": "Matrix.Group",
+  "group": "Matrices / Transforms",
+  "portType": "Matrix",
+  "portCategory": "Parameter",
+  "places": { "spawnable": "usable" },
+  "outputPorts": [
+    { "id": "value", "name": "Matrix", "portType": "Matrix3x4", "category": "Parameter" }
+  ]
+}

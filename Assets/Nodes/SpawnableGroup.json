@@ -12,13 +12,15 @@
   "portCategory": "Signal",
   "places": { "effect": "usable", "spawnable": "usable" },
   "inputPorts": [
-    { "id": "spawn", "name": "Spawn", "portType": "Signal", "category": "Signal" }
+    { "id": "spawn", "name": "Spawn", "portType": "Signal", "category": "Signal" },
+    { "id": "instanceMatrix", "name": "Instance Matrix", "displayNameKey": "Editor.Port.InstanceMatrix", "portType": "Matrix", "category": "Parameter" }
   ],
   "outputPorts": [
     { "id": "then", "name": "Then (immediate)", "portType": "Signal", "category": "Signal" },
     { "id": "destroy", "name": "Destroy (natural)", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
+    { "id": "instanceMatrixBinding", "name": "Instance Matrix binding", "displayNameKey": "Editor.Parameter.InstanceMatrixBinding", "type": "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", "defaultValue": 0 },
     { "id": "sortGroups", "name": "Sort groups", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "drawLevels", "name": "Quality and LOD", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "effectAsset", "name": "Effect asset", "type": "string", "defaultValue": "", "hidden": true }

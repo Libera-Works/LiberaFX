@@ -21,6 +21,9 @@ struct SpawnablePackageCapture final {
     std::uint32_t sourceComponent = 0;
 };
 
+// #262: SpawnablePackageTemplate::instanceMatrixInput of a template without an Instance Matrix (header flag 256).
+inline constexpr std::uint16_t kLbNoInstanceMatrix = 0xFFFFu;
+
 struct SpawnablePackageInput final {
     std::string portId;
     std::array<std::uint8_t, 16> templateNodeId{};
@@ -61,6 +64,8 @@ struct SpawnablePackageTemplate final {
     // #180: an Effect node's template (a whole effect played inside another): an instance ends naturally once it is
     // idle, like an effect root with End automatically when idle.
     bool endWhenIdle = false;
+    // #262: the index in inputs of the Instance Matrix's row 0, kLbNoInstanceMatrix without one.
+    std::uint16_t instanceMatrixInput = kLbNoInstanceMatrix;
     std::vector<SpawnablePackageInput> inputs;
     std::optional<std::vector<SpawnablePackageOutput>> outputs;
     std::optional<std::vector<SpawnablePackageCapture>> liveInputs;
@@ -118,6 +123,10 @@ inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
 // #251: header flag: the compiler's cost weight (u64, docs/design/thread-provider.md §6b) follows the Fixed Seed,
 // before the asset identity. EffectWorld orders an effect it has not timed yet by it; never 0 when present.
 inline constexpr std::uint32_t kLbPackageHeaderCostWeight = 128u;
+// #262: header flag: one u16 per template follows the cost weight, before the asset identity: the index in the
+// template's inputs of its Instance Matrix's row 0 (rows 0..3 are consecutive width-4 inputs), or
+// kLbNoInstanceMatrix (docs/design/instance-matrix.md).
+inline constexpr std::uint32_t kLbPackageHeaderInstanceMatrix = 256u;
 inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 13 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).

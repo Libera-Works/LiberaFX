@@ -37,6 +37,10 @@ public static partial class ParticleSamples
             var group = root.AddChild("SpawnableGroup", element + " hit", hit.Graph);
             root.Wire(signal, group, "spawn", "then");
             root.Wire(signal, group, SpawnableGroupSchema.PortId(position), "value");
+            // #262: each hit is anchored (LOD, sort, bounds) at its own position.
+            var anchor = root.Add("Transform", element + " hit anchor");
+            root.Wire(signal, anchor, "position", "value");
+            root.Wire(anchor, group, InstanceMatrixLowering.PortId, "value");
         }
         root.Comment("ElementHits · one effect for every hit of every element\n" +
             "Place this effect once (with the level or the character). Fire HitFire, HitIce or HitThunder with the hit's world position; each firing starts that element's group at that place, its sparks live 0.45 s and the instance ends after 0.6 s. Many hits in one frame each keep their own position. End automatically when idle is off (click empty space in the root graph: Effect lifetime), so the effect stays and waits for the next hit with nothing alive; stop it with Stop when the level ends.\n" +

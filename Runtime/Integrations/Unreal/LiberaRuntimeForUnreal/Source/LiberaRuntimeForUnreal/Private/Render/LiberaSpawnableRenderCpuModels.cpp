@@ -160,7 +160,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU model Render View."));
-    if (SetLiberaRenderGraphQuality(evaluator, instance.Definition->Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
+    if (SetLiberaRenderGraphQuality(evaluator, instance.Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());
     const auto stride = static_cast<int32>(program.stride());
@@ -216,9 +216,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     if (!system.ProceduralModel.IsEmpty())
     {
         auto error = FString{};
+        const auto placement = InstancePlacement(system.Placement, instance); // #262
         if (!instance.Procedural ||
             !instance.Procedural->PresentModel(system.Id.ToString(EGuidFormats::DigitsWithHyphens).ToLower(),
-                batch.Transforms, batch.Colors, visible, error, &system.Placement))
+                batch.Transforms, batch.Colors, visible, error, &placement))
             return Fail(error.IsEmpty() ? FString(TEXT("A procedural model renderer has no procedural scope.")) : error);
         return true;
     }
@@ -232,7 +233,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
         for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        created->Placement = system.Placement;
+        created->Placement = InstancePlacement(system.Placement, instance);
         if (!created->CreateWithInstances(Owner, system.Mesh.Get(), MakeArrayView(materials),
                 batch.Transforms, batch.Colors, rootTransform))
             return Fail(TEXT("Could not create the CPU model primitive."));

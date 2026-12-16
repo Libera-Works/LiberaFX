@@ -91,6 +91,17 @@ When the pin is not connected, the node's **Default** is used. **Life Time** is 
 
 **Spawn Input (Signal)** adds a Signal pin. An event on it is sent to *every* instance that is running at that moment. Spawn still creates a new instance.
 
+### Where an instance is: Instance Matrix
+
+Every Spawnable Group has an **Instance Matrix** pin. It says where each instance is: the engines measure the instance's level of detail distance from it, sort its renderers at it and centre its bounds there ([Quality and LOD](quality-lod.md), [Draw order](draw-order.md)). It moves nothing by itself.
+
+* Wire **Owner Matrix** for an instance that stays with the owner, or a **Transform** of a captured position (a hit's world position, the centre a Destroy hands over) for one that starts elsewhere.
+* Left unconnected, the pin is identity: the effect's world origin. It is never the owner implicitly.
+* Inside the group, an **Instance Matrix** node reads the same matrix. Wire it into the Emitter or Draw Matrix of what the instance draws, so the drawing and the anchor agree.
+* The group's **Instance Matrix binding** is **Capture at spawn** (the default) or **Live**, like a Spawn Input.
+
+The effect's root always measures from the effect's owner. An **Effect node** uses its **Matrix** pin as its Instance Matrix.
+
 ### Send events and values out
 
 * **Group Output (Signal)** inside the group adds a Signal output to the group. It fires in the parent once for each instance that reaches it. Use it to tell the parent (or, through an Output Signal, the game) that something happened in an instance.
