@@ -309,9 +309,11 @@ auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float*
             return bad == 0;
         };
         auto valid = true;
-        for (auto input = 0u; input < call.inputCount; ++input)
-            for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
-                valid &= finiteColumn(words[input][lane]);
+        // #270: a batch plan that knows its inputs are finite says so; the scan would find nothing.
+        if (!call.inputsFinite)
+            for (auto input = 0u; input < call.inputCount; ++input)
+                for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
+                    valid &= finiteColumn(words[input][lane]);
         if (!valid) return evaluateParticles<op, width>(call, count, inputColumns, outputColumns);
         const auto outputWords = call.outputSlots[0].words;
         if constexpr (op == Op::Compose)

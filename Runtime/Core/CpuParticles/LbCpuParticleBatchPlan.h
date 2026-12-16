@@ -42,6 +42,7 @@ struct BatchStep final {
     std::uint32_t output = 0;      // first output column
     std::uint32_t firstInput = 0;  // into ParticleBatchPlan::inputs / inputTypes
     std::uint8_t inputCount = 0;
+    bool inputsFinite = false;     // #270: every input word is finite whenever the step runs (see decodeBatch)
     std::uint32_t aux = 0, auxCount = 0;
 };
 

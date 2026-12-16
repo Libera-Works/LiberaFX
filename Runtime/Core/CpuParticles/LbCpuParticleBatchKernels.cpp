@@ -207,6 +207,7 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
     invocation.realEffectTime = realTime;
     invocation.realFrameDelta = realDelta;
     invocation.quality = &quality;
+    invocation.inputsFinite = step.inputsFinite;
     // #257: Point Set Count in a particle stage reads the scope's published counts, as the root graph does.
     if (pointSets && !pointSets->counts.empty())
     {

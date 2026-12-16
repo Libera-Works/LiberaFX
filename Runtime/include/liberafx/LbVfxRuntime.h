@@ -124,6 +124,9 @@ struct CustomNodeInvocation final {
     // #213: the owning effect instance's seed when the VM is an instance's Effect Graph or Emission (null elsewhere,
     // e.g. particle stages, whose Seeds already carry it). Random nodes mix it into their Seed.
     const std::uint32_t* instanceSeed = nullptr;
+    // #270: batch calls only. Every input column word is finite (the plan's producers checked them when they wrote
+    // them), so a column path may skip its own input scan. False elsewhere.
+    bool inputsFinite = false;
 };
 
 struct CustomNodeBinding final {

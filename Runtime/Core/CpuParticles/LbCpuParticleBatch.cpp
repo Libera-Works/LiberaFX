@@ -187,6 +187,21 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                     [&](const BatchUniform& entry) { return entry.column == column; }) ? ValueChange::Frame : ValueChange::Constant;
         return column < columnChanges.size() ? columnChanges[column] : ValueChange::Particle;
     };
+    // #270: columns whose every word is finite whenever a later step reads them. Steps check their Float results
+    // (table kernels, curves, attributes, calls), constants are known; Int32 results, the Time step and the bound
+    // inputs (rewritten every step) are not counted.
+    auto columnFinite = std::vector<std::uint8_t>{};
+    const auto finiteColumn = [&](std::uint32_t column) {
+        for (const auto& cached : map.constants)
+            if (cached.second == column)
+            {
+                if (std::any_of(plan.uniforms.begin(), plan.uniforms.end(),
+                        [&](const BatchUniform& entry) { return entry.column == column; }))
+                    return false;
+                return std::isfinite(plan.column(column)[0]);
+            }
+        return column < columnFinite.size() && columnFinite[column] != 0;
+    };
     for (auto index = 0u; index < view.nodeCount; ++index)
     {
         auto outputCount = std::uint32_t{1}; // #270: the step's result words
@@ -300,6 +315,46 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             step.changes = ValueChange::Constant;
             for (auto input = 0u; input < step.inputCount; ++input)
                 step.changes = std::max(step.changes, changesOf(plan.inputs[step.firstInput + input]));
+        }
+        step.inputsFinite = true;
+        for (auto input = 0u; input < step.inputCount; ++input)
+        {
+            const auto first = plan.inputs[step.firstInput + input];
+            for (auto word = 0u; word < vmTypeWords(plan.inputTypes[step.firstInput + input]); ++word)
+                step.inputsFinite = step.inputsFinite && finiteColumn(first + word);
+        }
+        if (columnFinite.size() < plan.columns) columnFinite.resize(plan.columns, 0);
+        const auto markFinite = [&](std::uint32_t offset, std::uint32_t words) {
+            for (auto word = 0u; word < words && step.output + offset + word < columnFinite.size(); ++word)
+                columnFinite[step.output + offset + word] = 1;
+        };
+        switch (step.kind)
+        {
+        case BatchStepKind::Table:
+        {
+            const auto& info = vm::kLbVmOperations[step.op];
+            for (auto output = 0u; output < info.outputCount; ++output)
+                if (info.outputs[output] != vm::LbVmType::Int32)
+                    markFinite(info.outputOffsets[output], vm::kLbVmTypeWords[static_cast<std::uint8_t>(info.outputs[output])]);
+            break;
+        }
+        case BatchStepKind::Curve:
+        case BatchStepKind::Attribute:
+        case BatchStepKind::LifetimeColor: markFinite(0, outputCount); break;
+        case BatchStepKind::Call:
+        case BatchStepKind::CallBatch:
+        {
+            const auto& descriptor = *view.bindings[index].descriptor;
+            auto offset = std::uint32_t{};
+            for (auto output = 0u; output < descriptor.outputCount; ++output)
+            {
+                const auto words = vmTypeWords(descriptor.outputTypes[output]);
+                if (descriptor.outputTypes[output] != kLbTypeInt32) markFinite(offset, words);
+                offset += packedWords(words);
+            }
+            break;
+        }
+        default: break;
         }
         if (columnChanges.size() < plan.columns) columnChanges.resize(plan.columns, ValueChange::Particle);
         for (auto word = 0u; word < outputCount && step.output + word < columnChanges.size(); ++word)
