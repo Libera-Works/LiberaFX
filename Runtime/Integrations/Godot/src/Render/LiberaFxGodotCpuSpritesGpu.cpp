@@ -68,7 +68,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     frame->qualityTier = quality.availability == HostQualityAvailability::Known ? static_cast<std::uint32_t>(quality.tier) + 1u : 0u;
     if (renderable.renderEvaluator && renderable.renderEvaluator->program().readsLodFade()) // #249
     {
-        const auto key = static_cast<std::uint64_t>(renderable.instance.get().get_id());
+        const auto key = lodKey(renderable);
         lod_views::markFades(key);
         double fade[4];
         lod_views::lodFade(key, fade);

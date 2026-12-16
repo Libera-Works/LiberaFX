@@ -395,6 +395,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     mutable FCriticalSection LodFadesLock;
     // The constant for a view (§8.2.8; viewKey 0 = variant 0, for passes built once for every view).
     FVector4f LodFadeFor(const FString& key, uint64 viewKey = 0) const;
+    // The constant of one group of views (§8.2.8), for a pass built once for that group.
+    FVector4f LodFadeOfVariant(const FString& key, int32 variant) const;
     FLiberaGpuRenderView RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const;
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.

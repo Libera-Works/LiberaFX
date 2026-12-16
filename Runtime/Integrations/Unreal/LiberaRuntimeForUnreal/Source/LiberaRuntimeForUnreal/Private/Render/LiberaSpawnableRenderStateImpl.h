@@ -483,6 +483,15 @@ struct FInstance
     // #181: the Procedural Model mesh each GPU Model entry instances (null otherwise): rebuilt meshes recreate the primitive.
     TArray<TWeakObjectPtr<UStaticMesh>> GpuProceduralMeshes;
     TArray<TUniquePtr<FLiberaNativeRibbonPrimitive>> GpuMetaballs;
+    // #249 (quality-lod.md §8.2.8): while views see different LOD Fades, each GPU model / sprite / metaball / ribbon
+    // surface entry's primitives of groups 1.. (group 0 is the entry's own), each drawn in its group's views only.
+    struct FGpuFadeVariant
+    {
+        TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Model;
+        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> Surface;
+        TUniquePtr<FLiberaNativeRibbonPrimitive> SurfacePrimitive; // after Surface: removed from the scene first
+    };
+    TMap<int32, TArray<FGpuFadeVariant>> GpuFadeVariants;
     // #175 GPU Decal Renderers, by Definition->GpuModels entry: the decals placed from the read-back rows.
     TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;
     TMap<int32, int32> GpuDecalCounts; // how many of each pool show the newest rows
@@ -651,6 +660,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadRenderGraphView(double view[16], double projection[4], FName renderView = FName(TEXT("Game"))) const;
     bool SpawnGpuModels(FInstance& instance);
     // #181: (re)creates the instanced primitive of a GPU Model entry drawing a Procedural Model with mesh.
+    // #249: the primitive of one more group of views for a GPU model entry (its mesh, materials and placement with the
+    // group's FadeToken).
+    bool CreateGpuFadeVariant(FInstance& instance, int32 index, int32 variant, FInstance::FGpuFadeVariant& out);
     bool CreateGpuProceduralModel(FInstance& instance, int32 index, UStaticMesh* mesh);
     bool ReadGpuTopologyMaterial(const liberafx::gpu_payload::TopologyDraw& draw, int32 gpuIndex, int32 topologyIndex,
         FDefinition& definition);

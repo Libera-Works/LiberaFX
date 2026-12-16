@@ -36,13 +36,14 @@ int firstBit = kLbDefaultFirstLodViewLayer - 1;
 int layerCount = kLbDefaultLodViewLayerCount;
 bool reportedFull = false;
 levels::ViewBandTracker tracker;
-// #249: the draws (instance keys) whose Render Graph reads LOD Fade, and each draw's LOD Fade this frame (the camera
-// that shows it most).
+// #249: the draws (instance keys) whose Render Graph reads LOD Fade, and per draw this frame the cameras that draw it
+// grouped by the LOD Fade they see (§8.2.8) with each group's layer bits.
 struct FadeValue final {
     std::uint64_t frame = ~0ull;
-    bool any = false;
-    std::array<double, 4> values{1, 1, 0, 0};
+    levels::LodFadeVariants variants;
+    std::array<std::uint32_t, levels::kLbMaxLodFadeVariants> masks{};
 };
+int currentVariant = 0;
 std::unordered_set<std::uint64_t> fading;
 std::unordered_map<std::uint64_t, FadeValue> fades;
 
@@ -164,6 +165,7 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
     const auto window = fading.count(instanceKey) != 0 ? levels.table->transition : 0.0;
     auto& fade = fades[instanceKey];
     if (fade.frame != frame) fade = FadeValue{frame};
+    const auto windowed = window > 0;
     auto mask = 0u;
     for (auto index = 0; index < layerCount; ++index)
     {
@@ -178,11 +180,13 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
             tracker.state(instanceKey, slot.camera), window);
         if (!transition.drawn) continue;
         mask |= 1u << (firstBit + index);
-        if (!fade.any || transition.fade > fade.values[0])
-            fade.values = {transition.fade, transition.progress, transition.direction, 0};
-        fade.any = true;
+        if (!windowed) continue;
+        const double value[3]{transition.fade, transition.progress, transition.direction};
+        fade.masks[fade.variants.add(slot.camera, value)] |= 1u << (firstBit + index);
     }
-    return mask;
+    // §8.2.8: while cameras see different LOD Fades this draw shows only to group 0's; the others get render data of
+    // their own (variantMask).
+    return fade.variants.count() > 1 ? fade.masks[0] : mask;
 }
 
 auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot::Vector3& anchor, double unitsPerMetre,
@@ -206,10 +210,29 @@ void markFades(std::uint64_t instanceKey)
 void lodFade(std::uint64_t instanceKey, double out[4])
 {
     const auto guard = std::lock_guard(lock);
+    out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 0;
     const auto found = fades.find(instanceKey);
-    const auto values = found != fades.end() && found->second.any ? found->second.values : std::array<double, 4>{1, 1, 0, 0};
-    std::copy(values.begin(), values.end(), out);
+    if (found != fades.end()) found->second.variants.value(static_cast<std::uint32_t>(std::max(0, currentVariant)), out);
 }
+
+auto fadeVariants(std::uint64_t instanceKey) -> int
+{
+    const auto guard = std::lock_guard(lock);
+    const auto found = fades.find(instanceKey);
+    return found == fades.end() || fading.count(instanceKey) == 0 ? 1
+        : std::max(1, static_cast<int>(found->second.variants.count()));
+}
+
+auto variantMask(std::uint64_t instanceKey, int variant) -> std::uint32_t
+{
+    const auto guard = std::lock_guard(lock);
+    const auto found = fades.find(instanceKey);
+    return found == fades.end() || variant < 0 || variant >= static_cast<int>(levels::kLbMaxLodFadeVariants) ? 0u
+        : found->second.masks[static_cast<std::size_t>(variant)];
+}
+
+ScopedVariant::ScopedVariant(int variant) : previous(currentVariant) { currentVariant = variant; }
+ScopedVariant::~ScopedVariant() { currentVariant = previous; }
 
 void forget(std::uint64_t instanceKey)
 {

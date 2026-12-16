@@ -238,7 +238,17 @@ private:
         godot::Color decalTint{1, 1, 1, 1};
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
+        // #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, the render data of groups 1.. (group 0
+        // is this one), each shown to its group's cameras only; fadeKey: a group's copy keeps its draw's LOD key.
+        std::vector<std::unique_ptr<CpuParticleRenderInstance>> fadeVariants;
+        std::uint64_t fadeKey = 0;
+        bool skipped = false; // this frame built nothing (off or unseen)
     };
+    // #249: the key LOD and LOD Fade use for a CPU draw (its instance, or a group copy's draw).
+    static auto lodKey(const CpuParticleRenderInstance& renderable) -> std::uint64_t
+    {
+        return renderable.fadeKey != 0 ? renderable.fadeKey : static_cast<std::uint64_t>(renderable.instance.get().get_id());
+    }
     // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
     struct TemplateDraws final {
@@ -349,6 +359,9 @@ private:
                      const VisualScope* child, double localTime,
                      ribbon_adapter::HistoryScope& ribbonHistory,
                      bool& ribbonHidden, bool& visibleBeforeRibbonFailure) -> Result;
+    // One CPU particle draw's frame (not decals or metaballs) into one set of render data (#249: one group's).
+    auto updateCpuParticleDraw(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+                               CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
     auto updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;

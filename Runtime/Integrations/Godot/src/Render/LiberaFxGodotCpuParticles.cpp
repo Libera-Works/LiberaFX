@@ -138,7 +138,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
     for (auto index = std::size_t{}; index < draws.size(); ++index) {
         const auto& draw = draws[index];
         auto& renderable = renderables[index];
-        const auto instanceStride = renderable.instanceStride;
         if (draw.decal)
         {
             // #171 engine decals: no batch instance; each particle places its own decal (LiberaFxGodotCpuDecals.cpp).
@@ -165,428 +164,423 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (result != Result::Ok) return result;
             continue;
         }
-        // #144 stage 5: the draw in effect space (relative to O; the scope's identity without a Draw Matrix).
-        auto effectDraw = godot::Transform3D{};
-        if (!draw.drawRows.empty()) {
-            auto rows = std::array<std::array<double, 4>, 4>{};
-            for (auto row = 0u; row < 4; ++row) {
-                auto width = std::uint8_t{};
-                const auto result = scope.kind == SpawnableScopeKind::Effect
-                    ? host.rootValue(draw.drawRows[row].data(), rows[row].data(), width)
-                    : host.childValue(scope.containerId, scope.instanceId, draw.drawRows[row].data(), rows[row].data(), width);
-                if (result != Result::Ok || width != 4) return Result::InvalidValueType;
-                for (const auto value : rows[row]) if (!std::isfinite(value)) return Result::NonFinite;
-            }
-            const auto basis = godot::Basis(godot::Vector3(rows[0][0], rows[1][0], rows[2][0]),
-                godot::Vector3(rows[0][1], rows[1][1], rows[2][1]), godot::Vector3(rows[0][2], rows[1][2], rows[2][2]));
-            effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
-        }
-        // #162: the Draw Matrix's linear part, so sprite quads keep their size under a scaled Draw Matrix.
-        const auto drawLinear = effectDraw.basis;
-        const auto drawLinearInvertible = std::abs(drawLinear.determinant()) > 1e-12;
-        const auto drawLinearInverse = drawLinearInvertible ? drawLinear.inverse() : godot::Basis{};
-        // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, so camera
-        // distances, velocities and world-space sizes do not change with the owner's scale. Its outputs are taken back
-        // into the draw space the instance places. A singular Draw Matrix evaluates in draw space instead.
-        const auto evalDraw = drawLinearInvertible ? effectDraw : godot::Transform3D{};
-        const auto evalInverse = evalDraw.affine_inverse();
-        // Draw order (sort-order.md): the instance sits at the sort anchor; particle positions shift into it.
-        auto drawTransform = godot::Transform3D{};
-        auto placement = draw_order::Placement{};
-        if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
-            return placed;
-        // #151 fix 2b: on the GPU sprite chain the instance sits at the anchor with an identity basis; the kernel writes
-        // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does.
-        const auto onGpu = drawLinearInvertible && cpuSpriteOnGpu(draw, renderable);
-        const auto instanceTransform = onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
-        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
+        // #144 stage 5 … the draw itself (updateCpuParticleDraw); #249 (quality-lod.md §8.2.8) one set of render data per
+        // group of cameras that see the same LOD Fade (one while they agree), each shown to its group's cameras only.
+        const auto key = lodKey(renderable);
+        const auto groups = renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
+        if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
+            renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));
         {
-            const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
-            draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
-                &placement.instance.origin,
-                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+            const lod_views::ScopedVariant scoped(0);
+            const auto result = updateCpuParticleDraw(host, scope, draw, renderable, node);
+            if (result != Result::Ok) return result;
         }
-        if (renderable.mirrorInstance.isValid())
-            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
-        renderable.drawWorld = drawTransform;
-        renderable.hasDrawWorld = !draw.drawRows.empty();
-        renderable.placed = instanceTransform;
-        renderable.sortShift = placement.shift;
-        renderable.hasPlaced = true;
-        // #135: the instance follows its draw transform; its render data is built only when seen (or refreshed).
-        // #236: off while no camera's band draws it (its layer mask, set above, already hides it).
-        if (!buildCpuDraw(scope, draw, renderable, cpuDrawOff(host, draw, renderable))) continue;
-        if (draw.model && draw.proceduralModel.empty())
+        if (renderable.skipped)
         {
-            const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
-            if (inputs != Result::Ok)
+            // Built nothing this frame: no camera shows its groups' copies either.
+            for (auto& variant : renderable.fadeVariants)
+                if (variant && variant->instance.isValid())
+                    godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
+            continue;
+        }
+        auto container = std::array<std::uint8_t, 16>{};
+        if (scope.kind == SpawnableScopeKind::Instance) std::copy(std::begin(scope.containerId), std::end(scope.containerId), container.begin());
+        for (auto group = 1; group < groups; ++group)
+        {
+            auto& slot = renderable.fadeVariants.size() >= static_cast<std::size_t>(group)
+                ? renderable.fadeVariants[static_cast<std::size_t>(group - 1)]
+                : renderable.fadeVariants.emplace_back();
+            if (!slot)
             {
-                return inputs;
+                slot = std::make_unique<CpuParticleRenderInstance>();
+                const auto made = makeCpuRenderable(node, draw, *slot, container, scope.instanceId);
+                if (made != Result::Ok) return made;
+                slot->fadeKey = key;
             }
-        }
-        const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
-        // A Procedural Material sprite blends as its material says (resolved once its scope exists).
-        if (procedural_ && !draw.model && !draw.proceduralMaterial.empty() && !renderable.proceduralBlendResolved)
-        {
-            auto blend = 0;
-            auto doubleSided = true;
-            if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided))
-            {
-                renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend == 1));
-                renderable.proceduralBlendResolved = true;
-            }
-        }
-        // A Procedural Model: its scope's mesh, drawn with its Procedural Material (or white) times the color.
-        if (draw.model && !draw.proceduralModel.empty() && renderable.modelMesh.is_null())
-        {
-            auto mesh = godot::Ref<godot::Mesh>{};
-            auto pivot = godot::Vector3{};
-            auto blend = 0;
-            auto doubleSided = true;
-            if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh, pivot) ||
-                (!draw.proceduralMaterial.empty() &&
-                    !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided)))
-            {
-                return Result::InvalidBinary;
-            }
-            renderable.spriteMaterial.instantiate();
-            renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided));
-            draw_order::prioritize(renderable.spriteMaterial, draw.sort);
-            renderable.drawMaterial = renderable.spriteMaterial;
-            renderable.modelMesh = mesh;
-            renderable.modelPivot = pivot;
-            renderable.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
-                (mesh->get_aabb().get_center() - pivot).length());
+            const lod_views::ScopedVariant scoped(group);
+            const auto result = updateCpuParticleDraw(host, scope, draw, *slot, node);
+            if (result != Result::Ok) return result;
             auto* server = godot::RenderingServer::get_singleton();
-            server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
-            server->instance_geometry_set_material_override(renderable.instance.get(), renderable.spriteMaterial->get_rid());
+            const auto mask = lod_views::variantMask(key, group);
+            server->instance_set_layer_mask(slot->instance.get(), mask);
+            if (slot->mirrorInstance.isValid()) server->instance_set_layer_mask(slot->mirrorInstance.get(), mask);
         }
-        if (draw.model && !draw.proceduralModel.empty() && !draw.proceduralMaterial.empty() &&
-            !procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
+    }
+    return Result::Ok;
+}
+
+auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+    CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result
+{
+    constexpr auto maximumParticles = std::uint32_t{1000000}; // Native system capacity limit.
+    const auto instanceStride = renderable.instanceStride;
+    renderable.skipped = true;
+    // #144 stage 5: the draw in effect space (relative to O; the scope's identity without a Draw Matrix).
+    auto effectDraw = godot::Transform3D{};
+    if (!draw.drawRows.empty()) {
+        auto rows = std::array<std::array<double, 4>, 4>{};
+        for (auto row = 0u; row < 4; ++row) {
+            auto width = std::uint8_t{};
+            const auto result = scope.kind == SpawnableScopeKind::Effect
+                ? host.rootValue(draw.drawRows[row].data(), rows[row].data(), width)
+                : host.childValue(scope.containerId, scope.instanceId, draw.drawRows[row].data(), rows[row].data(), width);
+            if (result != Result::Ok || width != 4) return Result::InvalidValueType;
+            for (const auto value : rows[row]) if (!std::isfinite(value)) return Result::NonFinite;
+        }
+        const auto basis = godot::Basis(godot::Vector3(rows[0][0], rows[1][0], rows[2][0]),
+            godot::Vector3(rows[0][1], rows[1][1], rows[2][1]), godot::Vector3(rows[0][2], rows[1][2], rows[2][2]));
+        effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
+    }
+    // #162: the Draw Matrix's linear part, so sprite quads keep their size under a scaled Draw Matrix.
+    const auto drawLinear = effectDraw.basis;
+    const auto drawLinearInvertible = std::abs(drawLinear.determinant()) > 1e-12;
+    const auto drawLinearInverse = drawLinearInvertible ? drawLinear.inverse() : godot::Basis{};
+    // #162: the Render Graph runs in effect world (the Draw Matrix in its context), as in Unreal and Unity, so camera
+    // distances, velocities and world-space sizes do not change with the owner's scale. Its outputs are taken back
+    // into the draw space the instance places. A singular Draw Matrix evaluates in draw space instead.
+    const auto evalDraw = drawLinearInvertible ? effectDraw : godot::Transform3D{};
+    const auto evalInverse = evalDraw.affine_inverse();
+    // Draw order (sort-order.md): the instance sits at the sort anchor; particle positions shift into it.
+    auto drawTransform = godot::Transform3D{};
+    auto placement = draw_order::Placement{};
+    if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
+        return placed;
+    // #151 fix 2b: on the GPU sprite chain the instance sits at the anchor with an identity basis; the kernel writes
+    // host-space quads relative to it (effectToInstance), as the GPU Sprite Renderer's node does.
+    const auto onGpu = drawLinearInvertible && cpuSpriteOnGpu(draw, renderable);
+    const auto instanceTransform = onGpu ? godot::Transform3D(godot::Basis(), placement.instance.origin) : placement.instance;
+    godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), instanceTransform);
+    if (renderable.fadeKey == 0) // #249: a group's copy gets its group's cameras from updateCpuParticles
+    {
+        const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
+        draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+            &placement.instance.origin,
+            lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+    }
+    if (renderable.mirrorInstance.isValid())
+        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
+    renderable.drawWorld = drawTransform;
+    renderable.hasDrawWorld = !draw.drawRows.empty();
+    renderable.placed = instanceTransform;
+    renderable.sortShift = placement.shift;
+    renderable.hasPlaced = true;
+    // #135: the instance follows its draw transform; its render data is built only when seen (or refreshed).
+    // #236: off while no camera's band draws it (its layer mask, set above, already hides it).
+    // #249 a group's copy builds when its draw does (one visibility entry per draw).
+    renderable.skipped = renderable.fadeKey == 0 && !buildCpuDraw(scope, draw, renderable, cpuDrawOff(host, draw, renderable));
+    if (renderable.skipped) return Result::Ok;
+    if (draw.model && draw.proceduralModel.empty())
+    {
+        const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
+        if (inputs != Result::Ok)
+        {
+            return inputs;
+        }
+    }
+    const std::uint8_t* containerPtr = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
+    // A Procedural Material sprite blends as its material says (resolved once its scope exists).
+    if (procedural_ && !draw.model && !draw.proceduralMaterial.empty() && !renderable.proceduralBlendResolved)
+    {
+        auto blend = 0;
+        auto doubleSided = true;
+        if (procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided))
+        {
+            renderable.spriteMaterial->set_shader(sprites::proceduralCpuShader(blend == 1));
+            renderable.proceduralBlendResolved = true;
+        }
+    }
+    // A Procedural Model: its scope's mesh, drawn with its Procedural Material (or white) times the color.
+    if (draw.model && !draw.proceduralModel.empty() && renderable.modelMesh.is_null())
+    {
+        auto mesh = godot::Ref<godot::Mesh>{};
+        auto pivot = godot::Vector3{};
+        auto blend = 0;
+        auto doubleSided = true;
+        if (!procedural_ || !procedural_->resolveModelMesh(containerPtr, scope.instanceId, draw.proceduralModel, mesh, pivot) ||
+            (!draw.proceduralMaterial.empty() &&
+                !procedural_->resolveMaterialFormat(containerPtr, scope.instanceId, draw.proceduralMaterial, blend, doubleSided)))
         {
             return Result::InvalidBinary;
         }
-        auto count = std::size_t{};
-        auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
-        if (result != Result::Ok) {
-            return result;
+        renderable.spriteMaterial.instantiate();
+        renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(blend == 1, doubleSided));
+        draw_order::prioritize(renderable.spriteMaterial, draw.sort);
+        renderable.drawMaterial = renderable.spriteMaterial;
+        renderable.modelMesh = mesh;
+        renderable.modelPivot = pivot;
+        renderable.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
+            (mesh->get_aabb().get_center() - pivot).length());
+        auto* server = godot::RenderingServer::get_singleton();
+        server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
+        server->instance_geometry_set_material_override(renderable.instance.get(), renderable.spriteMaterial->get_rid());
+    }
+    if (draw.model && !draw.proceduralModel.empty() && !draw.proceduralMaterial.empty() &&
+        !procedural_->bindMaterial(containerPtr, scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
+    {
+        return Result::InvalidBinary;
+    }
+    auto count = std::size_t{};
+    auto result = host.cpuParticleCount(scope, draw.nodeId.data(), count);
+    if (result != Result::Ok) {
+        return result;
+    }
+    if (count > maximumParticles) {
+        return Result::InvalidArgument;
+    }
+    const auto sourceCount = count;
+    const auto parts = draw.hasSpriteAnimation ? draw.spriteAnimation.partCount() : 1;
+    count *= parts;
+    if (count > renderable.capacity) {
+        auto capacity = std::max(std::uint32_t{1}, renderable.capacity);
+        while (capacity < count) {
+            capacity = std::min(static_cast<std::uint32_t>(maximumParticles * std::max(std::size_t{1}, parts)),
+                                capacity * 2);
         }
-        if (count > maximumParticles) {
+        const auto bufferSize = static_cast<std::int64_t>(capacity * instanceStride);
+        renderable.buffer.resize(bufferSize);
+        if (renderable.buffer.size() != bufferSize) {
+            return Result::InsufficientWork;
+        }
+        auto* server = godot::RenderingServer::get_singleton();
+        if (!server) {
             return Result::InvalidArgument;
         }
-        const auto sourceCount = count;
-        const auto parts = draw.hasSpriteAnimation ? draw.spriteAnimation.partCount() : 1;
-        count *= parts;
-        if (count > renderable.capacity) {
-            auto capacity = std::max(std::uint32_t{1}, renderable.capacity);
-            while (capacity < count) {
-                capacity = std::min(static_cast<std::uint32_t>(maximumParticles * std::max(std::size_t{1}, parts)),
-                                    capacity * 2);
-            }
-            const auto bufferSize = static_cast<std::int64_t>(capacity * instanceStride);
-            renderable.buffer.resize(bufferSize);
-            if (renderable.buffer.size() != bufferSize) {
-                return Result::InsufficientWork;
-            }
-            auto* server = godot::RenderingServer::get_singleton();
-            if (!server) {
-                return Result::InvalidArgument;
-            }
-            // Transform, then INSTANCE_CUSTOM = the Render Graph color (sprites and models alike).
-            server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
-                                            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
-            renderable.capacity = capacity;
+        // Transform, then INSTANCE_CUSTOM = the Render Graph color (sprites and models alike).
+        server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
+                                        godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
+        renderable.capacity = capacity;
+    }
+    if (count == 0) {
+        godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(
+            renderable.multiMesh.get(), 0);
+        if (renderable.mirrorMultiMesh.isValid())
+            godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), 0);
+        renderable.activeCount = 0;
+        renderable.mirrorCount = 0;
+        renderable.boundsValid = false;
+        if (renderable.renderTarget) renderable.renderTarget->clear();
+        return Result::Ok;
+    }
+    if (!draw.model && !draw.proceduralMaterial.empty())
+    {
+        if (!procedural_->bindMaterial(scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr,
+                scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
+        {
+            return Result::InvalidBinary;
         }
-        if (count == 0) {
-            godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(
-                renderable.multiMesh.get(), 0);
-            if (renderable.mirrorMultiMesh.isValid())
-                godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), 0);
-            renderable.activeCount = 0;
-            renderable.mirrorCount = 0;
-            renderable.boundsValid = false;
-            if (renderable.renderTarget) renderable.renderTarget->clear();
-            continue;
+        const auto rows = procedural::particleMaterialRows(count);
+        renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::kLbParticleMaterialColumns * sizeof(LiberaParticleMaterialValues)));
+    }
+    const auto extraCount = draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0;
+    auto extraLayout = procedural::ParticleCustomTextureLayout{};
+    if (!draw.model && !draw.proceduralMaterial.empty() && extraCount)
+    {
+        auto* renderServer = godot::RenderingServer::get_singleton();
+        auto* device = renderServer ? renderServer->get_rendering_device() : nullptr;
+        if (!device) return Result::UnsupportedBinary;
+        extraLayout = procedural::particleCustomTextureLayout(sourceCount, extraCount, device->limit_get(godot::RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
+        if (!extraLayout) return Result::InsufficientWork;
+        renderable.particleExtraBytes.resize(extraLayout.width * extraLayout.height * 16);
+        renderable.particleExtraBytes.fill(0);
+        renderable.particleExtraBatch.resize(256 * extraCount);
+    }
+    auto* buffer = renderable.buffer.ptrw();
+    const auto basis = drawTransform.basis;
+    if (!std::isfinite(basis.determinant()) || basis.determinant() == 0) {
+        return Result::InvalidArgument;
+    }
+    if (!renderable.renderEvaluator || !draw.renderGraph) {
+        return Result::InvalidBinary;
+    }
+    const auto& graph = *draw.renderGraph;
+    const auto customStride = static_cast<std::size_t>(graph.customSlotCount());
+    const auto stride = static_cast<std::size_t>(graph.stride());
+    renderable.renderParticles.resize(sourceCount);
+    renderable.renderCustom.resize(sourceCount * customStride);
+    renderable.renderOutputs.resize(sourceCount * stride);
+    if (!draw.model) renderable.channels.resize(count * sprites::kLbChannelFloats);
+    std::array<LiberaParticleMaterialValues,256> materialBatch;
+    for (auto first = std::size_t{}; first < sourceCount; first += 256)
+    {
+        const auto chunk = std::min(std::size_t{256}, sourceCount - first);
+        std::size_t written = 0;
+        result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
+            written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
+        if (result != Result::Ok || written != chunk)
+        {
+            return result == Result::Ok ? Result::InvalidBinary : result;
         }
         if (!draw.model && !draw.proceduralMaterial.empty())
         {
-            if (!procedural_->bindMaterial(scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr,
-                    scope.instanceId, draw.proceduralMaterial, renderable.spriteMaterial))
-            {
-                return Result::InvalidBinary;
-            }
-            const auto rows = procedural::particleMaterialRows(count);
-            renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::kLbParticleMaterialColumns * sizeof(LiberaParticleMaterialValues)));
-        }
-        const auto extraCount = draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0;
-        auto extraLayout = procedural::ParticleCustomTextureLayout{};
-        if (!draw.model && !draw.proceduralMaterial.empty() && extraCount)
-        {
-            auto* renderServer = godot::RenderingServer::get_singleton();
-            auto* device = renderServer ? renderServer->get_rendering_device() : nullptr;
-            if (!device) return Result::UnsupportedBinary;
-            extraLayout = procedural::particleCustomTextureLayout(sourceCount, extraCount, device->limit_get(godot::RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
-            if (!extraLayout) return Result::InsufficientWork;
-            renderable.particleExtraBytes.resize(extraLayout.width * extraLayout.height * 16);
-            renderable.particleExtraBytes.fill(0);
-            renderable.particleExtraBatch.resize(256 * extraCount);
-        }
-        auto* buffer = renderable.buffer.ptrw();
-        const auto basis = drawTransform.basis;
-        if (!std::isfinite(basis.determinant()) || basis.determinant() == 0) {
-            return Result::InvalidArgument;
-        }
-        if (!renderable.renderEvaluator || !draw.renderGraph) {
-            return Result::InvalidBinary;
-        }
-        const auto& graph = *draw.renderGraph;
-        const auto customStride = static_cast<std::size_t>(graph.customSlotCount());
-        const auto stride = static_cast<std::size_t>(graph.stride());
-        renderable.renderParticles.resize(sourceCount);
-        renderable.renderCustom.resize(sourceCount * customStride);
-        renderable.renderOutputs.resize(sourceCount * stride);
-        if (!draw.model) renderable.channels.resize(count * sprites::kLbChannelFloats);
-        std::array<LiberaParticleMaterialValues,256> materialBatch;
-        for (auto first = std::size_t{}; first < sourceCount; first += 256)
-        {
-            const auto chunk = std::min(std::size_t{256}, sourceCount - first);
-            std::size_t written = 0;
-            result = host.cpuParticleReadRender(scope, draw.nodeId.data(), first, renderable.renderParticles.data() + first, chunk,
-                written, customStride ? renderable.renderCustom.data() + first * customStride : nullptr, customStride);
+            result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), first, materialBatch.data(), materialBatch.size(), written,
+                draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
             if (result != Result::Ok || written != chunk)
             {
                 return result == Result::Ok ? Result::InvalidBinary : result;
             }
-            if (!draw.model && !draw.proceduralMaterial.empty())
+            for (auto part = std::size_t{}; part < parts; ++part)
             {
-                result = host.cpuParticleReadMaterial(scope, draw.nodeId.data(), first, materialBatch.data(), materialBatch.size(), written,
-                    draw.materialCustomSlots.empty() ? nullptr : draw.materialCustomSlots.data());
-                if (result != Result::Ok || written != chunk)
-                {
-                    return result == Result::Ok ? Result::InvalidBinary : result;
-                }
-                for (auto part = std::size_t{}; part < parts; ++part)
-                {
-                    std::memcpy(renderable.particleMaterialBytes.ptrw() + (part * sourceCount + first) * sizeof(LiberaParticleMaterialValues),
-                        materialBatch.data(), chunk * sizeof(LiberaParticleMaterialValues));
-                }
-                if (extraCount)
-                {
-                    result = host.cpuParticleReadMaterialCustom(scope, draw.nodeId.data(), first, draw.materialCustomSlots.data() + 16,
-                        extraCount, renderable.particleExtraBatch.data(), 256, written);
-                    if (result != Result::Ok || written != chunk) return result == Result::Ok ? Result::InvalidBinary : result;
-                    std::memcpy(renderable.particleExtraBytes.ptrw() + first * extraCount * sizeof(float),
-                        renderable.particleExtraBatch.data(), written * extraCount * sizeof(float));
-                }
+                std::memcpy(renderable.particleMaterialBytes.ptrw() + (part * sourceCount + first) * sizeof(LiberaParticleMaterialValues),
+                    materialBatch.data(), chunk * sizeof(LiberaParticleMaterialValues));
+            }
+            if (extraCount)
+            {
+                result = host.cpuParticleReadMaterialCustom(scope, draw.nodeId.data(), first, draw.materialCustomSlots.data() + 16,
+                    extraCount, renderable.particleExtraBatch.data(), 256, written);
+                if (result != Result::Ok || written != chunk) return result == Result::Ok ? Result::InvalidBinary : result;
+                std::memcpy(renderable.particleExtraBytes.ptrw() + first * extraCount * sizeof(float),
+                    renderable.particleExtraBatch.data(), written * extraCount * sizeof(float));
             }
         }
-        // The Render View: the current camera in the instance's local space (the space the
-        // particles are drawn in), columns Right, Up, Forward and Position. Godot cameras look down -Z.
-        auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        auto projection = defaultHostProjection();
-        auto* viewport = node.get_viewport();
-        // #128: a scope in another Render View evaluates for the camera that draws it.
-        if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
-        {
-            // #144 stage 5: through the placement (draw = instance x shift, instance at the sort anchor), so a far
-            // effect's camera is taken relative to the anchor, not from world coordinates a million units out.
-            const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
-                (placement.instance.affine_inverse() * camera->get_global_transform()));
-            // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
-            hostProjection(camera, projection);
-            projection = scaledProjection(projection, local.basis.get_column(1).length());
-            const godot::Vector3 columns[] = {local.basis.get_column(0).normalized(), local.basis.get_column(1).normalized(),
-                -local.basis.get_column(2).normalized(), local.origin};
-            for (auto column = 0; column < 4; ++column)
-                for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
-        }
-        double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-        for (auto row = 0; row < 3; ++row)
-        {
-            for (auto column = 0; column < 3; ++column) context[row * 4 + column] = evalDraw.basis.get_column(column)[row];
-            context[row * 4 + 3] = evalDraw.origin[row];
-        }
-        result = renderable.renderEvaluator->setView(view.data(), projection.data());
-        if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
+    }
+    // The Render View: the current camera in the instance's local space (the space the
+    // particles are drawn in), columns Right, Up, Forward and Position. Godot cameras look down -Z.
+    auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto projection = defaultHostProjection();
+    auto* viewport = node.get_viewport();
+    // #128: a scope in another Render View evaluates for the camera that draws it.
+    if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
+    {
+        // #144 stage 5: through the placement (draw = instance x shift, instance at the sort anchor), so a far
+        // effect's camera is taken relative to the anchor, not from world coordinates a million units out.
+        const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
+            (placement.instance.affine_inverse() * camera->get_global_transform()));
+        // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
+        hostProjection(camera, projection);
+        projection = scaledProjection(projection, local.basis.get_column(1).length());
+        const godot::Vector3 columns[] = {local.basis.get_column(0).normalized(), local.basis.get_column(1).normalized(),
+            -local.basis.get_column(2).normalized(), local.origin};
+        for (auto column = 0; column < 4; ++column)
+            for (auto row = 0; row < 3; ++row) view[row * 4 + column] = columns[column][row];
+    }
+    double context[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    for (auto row = 0; row < 3; ++row)
+    {
+        for (auto column = 0; column < 3; ++column) context[row * 4 + column] = evalDraw.basis.get_column(column)[row];
+        context[row * 4 + 3] = evalDraw.origin[row];
+    }
+    result = renderable.renderEvaluator->setView(view.data(), projection.data());
+    if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
+    if (result != Result::Ok) return result;
+    if (onGpu)
+    {
+        // Effect world to the instance's space: through the inverse Draw Matrix into draw space, the sort shift,
+        // then the draw basis (the CPU path's instance basis).
+        const auto toDraw = godot::Transform3D(godot::Basis(), placement.shift) * evalInverse;
+        const auto effectToInstance = godot::Transform3D(placement.instance.basis, godot::Vector3()) * toDraw;
+        if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid())
+            uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
+        result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
         if (result != Result::Ok) return result;
-        if (onGpu)
-        {
-            // Effect world to the instance's space: through the inverse Draw Matrix into draw space, the sort shift,
-            // then the draw basis (the CPU path's instance basis).
-            const auto toDraw = godot::Transform3D(godot::Basis(), placement.shift) * evalInverse;
-            const auto effectToInstance = godot::Transform3D(placement.instance.basis, godot::Vector3()) * toDraw;
-            if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid())
-                uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
-            result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
-            if (result != Result::Ok) return result;
-            continue;
-        }
-        // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
-        if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
-        if (result == Result::Ok) // #249
-            result = lod_views::applyLodFade(*renderable.renderEvaluator, static_cast<std::uint64_t>(renderable.instance.get().get_id()));
-        if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
-            customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
+        return Result::Ok;
+    }
+    // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
+    if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
+    if (result == Result::Ok) // #249
+        result = lod_views::applyLodFade(*renderable.renderEvaluator, lodKey(renderable));
+    if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
+        customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
+    if (result != Result::Ok) return result;
+    // #168 the renderer's Sort Mode: the particles (and every per-particle array read below) are put in draw order,
+    // keyed by the draw-space positions and the view above; each composition part keeps that order.
+    if (draw.sortMode != ParticleSortMode::None && sourceCount > 1)
+    {
+        renderable.sortKeys.resize(sourceCount);
+        renderable.sortOrder.resize(sourceCount);
+        const auto settings = ParticleSortSettings{draw.sortMode, draw.sortMethod, draw.sortResolution};
+        renderable.sortWork.resize(particleSortWorkWords(settings, sourceCount) + 1);
+        result = sortParticles(settings, view.data(), renderable.renderOutputs.data(), stride,
+            static_cast<std::size_t>(draw.renderSlots[0]), renderable.renderParticles.data(), sourceCount,
+            renderable.sortKeys.data(), renderable.sortWork.data(), renderable.sortOrder.data());
         if (result != Result::Ok) return result;
-        // #168 the renderer's Sort Mode: the particles (and every per-particle array read below) are put in draw order,
-        // keyed by the draw-space positions and the view above; each composition part keeps that order.
-        if (draw.sortMode != ParticleSortMode::None && sourceCount > 1)
+        const auto permute = [&](std::uint8_t* base, std::size_t rowBytes) {
+            renderable.sortScratch.assign(base, base + rowBytes * sourceCount);
+            for (auto rank = std::size_t{}; rank < sourceCount; ++rank)
+                std::memcpy(base + rank * rowBytes, renderable.sortScratch.data() + renderable.sortOrder[rank] * rowBytes, rowBytes);
+        };
+        permute(reinterpret_cast<std::uint8_t*>(renderable.renderParticles.data()), sizeof(RenderParticle));
+        permute(reinterpret_cast<std::uint8_t*>(renderable.renderOutputs.data()), stride * sizeof(double));
+        if (!draw.model && !draw.proceduralMaterial.empty())
         {
-            renderable.sortKeys.resize(sourceCount);
-            renderable.sortOrder.resize(sourceCount);
-            const auto settings = ParticleSortSettings{draw.sortMode, draw.sortMethod, draw.sortResolution};
-            renderable.sortWork.resize(particleSortWorkWords(settings, sourceCount) + 1);
-            result = sortParticles(settings, view.data(), renderable.renderOutputs.data(), stride,
-                static_cast<std::size_t>(draw.renderSlots[0]), renderable.renderParticles.data(), sourceCount,
-                renderable.sortKeys.data(), renderable.sortWork.data(), renderable.sortOrder.data());
-            if (result != Result::Ok) return result;
-            const auto permute = [&](std::uint8_t* base, std::size_t rowBytes) {
-                renderable.sortScratch.assign(base, base + rowBytes * sourceCount);
-                for (auto rank = std::size_t{}; rank < sourceCount; ++rank)
-                    std::memcpy(base + rank * rowBytes, renderable.sortScratch.data() + renderable.sortOrder[rank] * rowBytes, rowBytes);
+            for (auto part = std::size_t{}; part < parts; ++part)
+                permute(renderable.particleMaterialBytes.ptrw() + part * sourceCount * sizeof(LiberaParticleMaterialValues),
+                    sizeof(LiberaParticleMaterialValues));
+            if (extraCount) permute(renderable.particleExtraBytes.ptrw(), extraCount * sizeof(float));
+        }
+    }
+    const auto& slots = draw.renderSlots;
+    // A model's host axes in effect space (the inverse basis, units included: the mesh is in host units like an
+    // engine mesh, and the instance adds the units back), one row per host axis (#162).
+    auto modelBasis = std::array<std::array<double, 3>, 3>{};
+    if (draw.model)
+    {
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            double unit[3]{};
+            unit[axis] = 1;
+            if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Vector, false, unit, 3,
+                    modelBasis[axis].data()) != Result::Ok)
+            {
+                return Result::InvalidArgument;
+            }
+        }
+    }
+    // Model particles: plain placements fill the MultiMesh in order, mirrored ones the mirror's.
+    auto plainCount = std::uint32_t{};
+    auto mirrorCount = std::uint32_t{};
+    for (auto part = std::size_t{}; part < parts; ++part)
+    {
+        for (auto particleIndex = std::size_t{}; particleIndex < sourceCount; ++particleIndex)
+        {
+            if (renderable.renderParticles[particleIndex].id == 0)
+            {
+                return Result::InvalidBinary;
+            }
+            const auto* row = renderable.renderOutputs.data() + particleIndex * stride;
+            // Effect-world outputs back in the instance's draw space: points through the inverse Draw Matrix,
+            // axes through its linear part.
+            const auto vector = [row, &evalInverse](std::uint32_t slot) {
+                return evalInverse.basis.xform(godot::Vector3(row[slot], row[slot + 1], row[slot + 2]));
             };
-            permute(reinterpret_cast<std::uint8_t*>(renderable.renderParticles.data()), sizeof(RenderParticle));
-            permute(reinterpret_cast<std::uint8_t*>(renderable.renderOutputs.data()), stride * sizeof(double));
-            if (!draw.model && !draw.proceduralMaterial.empty())
+            const auto point = [row, &evalInverse](std::uint32_t slot) {
+                return evalInverse.xform(godot::Vector3(row[slot], row[slot + 1], row[slot + 2]));
+            };
+            if (draw.model)
             {
-                for (auto part = std::size_t{}; part < parts; ++part)
-                    permute(renderable.particleMaterialBytes.ptrw() + part * sourceCount * sizeof(LiberaParticleMaterialValues),
-                        sizeof(LiberaParticleMaterialValues));
-                if (extraCount) permute(renderable.particleExtraBytes.ptrw(), extraCount * sizeof(float));
-            }
-        }
-        const auto& slots = draw.renderSlots;
-        // A model's host axes in effect space (the inverse basis, units included: the mesh is in host units like an
-        // engine mesh, and the instance adds the units back), one row per host axis (#162).
-        auto modelBasis = std::array<std::array<double, 3>, 3>{};
-        if (draw.model)
-        {
-            for (auto axis = 0u; axis < 3; ++axis)
-            {
-                double unit[3]{};
-                unit[axis] = 1;
-                if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Vector, false, unit, 3,
-                        modelBasis[axis].data()) != Result::Ok)
-                {
-                    return Result::InvalidArgument;
-                }
-            }
-        }
-        // Model particles: plain placements fill the MultiMesh in order, mirrored ones the mirror's.
-        auto plainCount = std::uint32_t{};
-        auto mirrorCount = std::uint32_t{};
-        for (auto part = std::size_t{}; part < parts; ++part)
-        {
-            for (auto particleIndex = std::size_t{}; particleIndex < sourceCount; ++particleIndex)
-            {
-                if (renderable.renderParticles[particleIndex].id == 0)
-                {
-                    return Result::InvalidBinary;
-                }
-                const auto* row = renderable.renderOutputs.data() + particleIndex * stride;
-                // Effect-world outputs back in the instance's draw space: points through the inverse Draw Matrix,
-                // axes through its linear part.
-                const auto vector = [row, &evalInverse](std::uint32_t slot) {
-                    return evalInverse.basis.xform(godot::Vector3(row[slot], row[slot + 1], row[slot + 2]));
+                // Lanes 12-15 are the instance custom data (INSTANCE_CUSTOM): the Render Graph color.
+                // The effect-world model M (columns: the Render Graph's axes times its scale) times the
+                // inverse direction basis, so the host mesh's own axes follow the effect axes.
+                const auto scale = godot::Vector3(row[slots[4]], row[slots[4] + 1], row[slots[4] + 2]); // unitless
+                const godot::Vector3 effectAxes[] = {vector(slots[1]) * scale.x, vector(slots[2]) * scale.y, vector(slots[3]) * scale.z};
+                const auto column = [&](std::size_t host) {
+                    return effectAxes[0] * modelBasis[host][0] + effectAxes[1] * modelBasis[host][1] + effectAxes[2] * modelBasis[host][2];
                 };
-                const auto point = [row, &evalInverse](std::uint32_t slot) {
-                    return evalInverse.xform(godot::Vector3(row[slot], row[slot + 1], row[slot + 2]));
-                };
-                if (draw.model)
-                {
-                    // Lanes 12-15 are the instance custom data (INSTANCE_CUSTOM): the Render Graph color.
-                    // The effect-world model M (columns: the Render Graph's axes times its scale) times the
-                    // inverse direction basis, so the host mesh's own axes follow the effect axes.
-                    const auto scale = godot::Vector3(row[slots[4]], row[slots[4] + 1], row[slots[4] + 2]); // unitless
-                    const godot::Vector3 effectAxes[] = {vector(slots[1]) * scale.x, vector(slots[2]) * scale.y, vector(slots[3]) * scale.z};
-                    const auto column = [&](std::size_t host) {
-                        return effectAxes[0] * modelBasis[host][0] + effectAxes[1] * modelBasis[host][1] + effectAxes[2] * modelBasis[host][2];
-                    };
-                    const auto axisX = column(0), axisY = column(1), axisZ = column(2);
-                    // A procedural mesh is placed around its pivot, as the procedural model draw places it.
-                    const auto& pivot = renderable.modelPivot;
-                    const auto origin = point(slots[0]) + placement.shift - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
-                    // A mirrored placement goes to the mirrored MultiMesh as kMirror * placement (x row negated).
-                    const auto mirrored = axisX.dot(axisY.cross(axisZ)) < 0;
-                    const auto flip = mirrored ? -1.0 : 1.0;
-                    const auto values = std::array<double, 16>{flip * axisX.x, flip * axisY.x, flip * axisZ.x, flip * origin.x,
-                                                               axisX.y, axisY.y, axisZ.y, origin.y,
-                                                               axisX.z, axisY.z, axisZ.z, origin.z,
-                                                               row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]};
-                    if (mirrored)
-                    {
-                        const auto reserved = reserveMirror(renderable, node);
-                        if (reserved != Result::Ok) return reserved;
-                        if (renderable.mirrorInstance.isValid())
-                        {
-                            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
-                            const auto quality = host.hostQuality(); // #146/#185 the mirrored batch follows the same LOD
-                            draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
-                                &placement.instance.origin,
-                                lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
-                        }
-                    }
-                    auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
-                        : buffer + std::size_t{plainCount++} * instanceStride;
-                    for (auto field = std::size_t{}; field < values.size(); ++field)
-                    {
-                        if (!std::isfinite(values[field]) || std::abs(values[field]) > std::numeric_limits<float>::max())
-                        {
-                            return Result::NonFinite;
-                        }
-                        data[field] = static_cast<float>(values[field]);
-                    }
-                    continue;
-                }
-                // #162 one rule in every engine: the Draw Matrix moves the particles but does not size the sprites
-                // (Draw scale does, through Render Particle Size). The instance carries the Draw Matrix, so the quad's
-                // axes are taken back through its inverse: in the world they are unit length times the size.
-                const auto unsized = [&](const godot::Vector3& local) {
-                    if (!drawLinearInvertible) return local.normalized();
-                    return drawLinearInverse.xform(drawLinear.xform(local).normalized());
-                };
-                const auto right = unsized(vector(slots[1])), up = unsized(vector(slots[2]));
-                const auto sx = row[slots[3]], sy = row[slots[3] + 1];
-                auto axisX = right * sx, axisY = up * sy;
-                auto origin = point(slots[0]) + placement.shift;
-                auto *data = buffer + (part * sourceCount + particleIndex) * instanceStride;
-                const auto& particle = renderable.renderParticles[particleIndex];
-                auto sprite = ParticleSpriteSample{};
-                if (draw.hasSpriteAnimation)
-                {
-                    const auto status = draw.spriteAnimation.sample(part, particle.age, sprite, draw.frameBlend);
-                    if (status != Result::Ok)
-                    {
-                        return status;
-                    }
-                    // The cell's pose (rotation, scale, offset) in the Render Graph's right/up plane.
-                    const auto c = std::cos(sprite.rotation), s = std::sin(sprite.rotation);
-                    axisX = right * (c * sx * sprite.scaleX) + up * (s * sx * sprite.scaleX);
-                    axisY = right * (-s * sy * sprite.scaleY) + up * (c * sy * sprite.scaleY);
-                    origin += right * (sx * sprite.x) + up * (sy * sprite.y);
-                }
-                {
-                    // Channels 4-19: rects, blend / frame position / frame count / phase, then age,
-                    // normalized age, lifetime and random (a procedural material's seed, else from the id).
-                    auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::kLbChannelFloats;
-                    const auto random = draw.proceduralMaterial.empty() ? sprites::random01(particle.id)
-                        : reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr())[particleIndex].standard[3];
-                    // Without a timeline the rects are the whole texture (0, 0, 1, 1), as in Unreal, Unity and the GPU
-                    // sprite kernel (#151 2b; the material reads a zero rect the same way).
-                    const double lanes[sprites::kLbChannelFloats] = {
-                        sprite.uv[0], sprite.uv[1], sprite.uv[2], sprite.uv[3],
-                        sprite.nextUv[0], sprite.nextUv[1], sprite.nextUv[2], sprite.nextUv[3],
-                        sprite.blend, sprite.framePosition, sprite.frameCount, sprite.phase,
-                        particle.age, particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0,
-                        particle.life, random};
-                    for (auto lane = 0u; lane < sprites::kLbChannelFloats; ++lane)
-                        channels[lane] = std::isfinite(lanes[lane]) ? static_cast<float>(lanes[lane]) : 0.0f;
-                }
-                const auto axisZ = unsized(right.cross(up));
-                const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
+                const auto axisX = column(0), axisY = column(1), axisZ = column(2);
+                // A procedural mesh is placed around its pivot, as the procedural model draw places it.
+                const auto& pivot = renderable.modelPivot;
+                const auto origin = point(slots[0]) + placement.shift - (axisX * pivot.x + axisY * pivot.y + axisZ * pivot.z);
+                // A mirrored placement goes to the mirrored MultiMesh as kMirror * placement (x row negated).
+                const auto mirrored = axisX.dot(axisY.cross(axisZ)) < 0;
+                const auto flip = mirrored ? -1.0 : 1.0;
+                const auto values = std::array<double, 16>{flip * axisX.x, flip * axisY.x, flip * axisZ.x, flip * origin.x,
                                                            axisX.y, axisY.y, axisZ.y, origin.y,
                                                            axisX.z, axisY.z, axisZ.z, origin.z,
-                                                           row[slots[4]], row[slots[4] + 1], row[slots[4] + 2], row[slots[4] + 3]};
+                                                           row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]};
+                if (mirrored)
+                {
+                    const auto reserved = reserveMirror(renderable, node);
+                    if (reserved != Result::Ok) return reserved;
+                    if (renderable.mirrorInstance.isValid())
+                    {
+                        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
+                        const auto quality = host.hostQuality(); // #146/#185 the mirrored batch follows the same LOD
+                        draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+                            &placement.instance.origin,
+                            lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+                    }
+                }
+                auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
+                    : buffer + std::size_t{plainCount++} * instanceStride;
                 for (auto field = std::size_t{}; field < values.size(); ++field)
                 {
                     if (!std::isfinite(values[field]) || std::abs(values[field]) > std::numeric_limits<float>::max())
@@ -595,52 +589,110 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     }
                     data[field] = static_cast<float>(values[field]);
                 }
+                continue;
+            }
+            // #162 one rule in every engine: the Draw Matrix moves the particles but does not size the sprites
+            // (Draw scale does, through Render Particle Size). The instance carries the Draw Matrix, so the quad's
+            // axes are taken back through its inverse: in the world they are unit length times the size.
+            const auto unsized = [&](const godot::Vector3& local) {
+                if (!drawLinearInvertible) return local.normalized();
+                return drawLinearInverse.xform(drawLinear.xform(local).normalized());
+            };
+            const auto right = unsized(vector(slots[1])), up = unsized(vector(slots[2]));
+            const auto sx = row[slots[3]], sy = row[slots[3] + 1];
+            auto axisX = right * sx, axisY = up * sy;
+            auto origin = point(slots[0]) + placement.shift;
+            auto *data = buffer + (part * sourceCount + particleIndex) * instanceStride;
+            const auto& particle = renderable.renderParticles[particleIndex];
+            auto sprite = ParticleSpriteSample{};
+            if (draw.hasSpriteAnimation)
+            {
+                const auto status = draw.spriteAnimation.sample(part, particle.age, sprite, draw.frameBlend);
+                if (status != Result::Ok)
+                {
+                    return status;
+                }
+                // The cell's pose (rotation, scale, offset) in the Render Graph's right/up plane.
+                const auto c = std::cos(sprite.rotation), s = std::sin(sprite.rotation);
+                axisX = right * (c * sx * sprite.scaleX) + up * (s * sx * sprite.scaleX);
+                axisY = right * (-s * sy * sprite.scaleY) + up * (c * sy * sprite.scaleY);
+                origin += right * (sx * sprite.x) + up * (sy * sprite.y);
+            }
+            {
+                // Channels 4-19: rects, blend / frame position / frame count / phase, then age,
+                // normalized age, lifetime and random (a procedural material's seed, else from the id).
+                auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::kLbChannelFloats;
+                const auto random = draw.proceduralMaterial.empty() ? sprites::random01(particle.id)
+                    : reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr())[particleIndex].standard[3];
+                // Without a timeline the rects are the whole texture (0, 0, 1, 1), as in Unreal, Unity and the GPU
+                // sprite kernel (#151 2b; the material reads a zero rect the same way).
+                const double lanes[sprites::kLbChannelFloats] = {
+                    sprite.uv[0], sprite.uv[1], sprite.uv[2], sprite.uv[3],
+                    sprite.nextUv[0], sprite.nextUv[1], sprite.nextUv[2], sprite.nextUv[3],
+                    sprite.blend, sprite.framePosition, sprite.frameCount, sprite.phase,
+                    particle.age, particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0,
+                    particle.life, random};
+                for (auto lane = 0u; lane < sprites::kLbChannelFloats; ++lane)
+                    channels[lane] = std::isfinite(lanes[lane]) ? static_cast<float>(lanes[lane]) : 0.0f;
+            }
+            const auto axisZ = unsized(right.cross(up));
+            const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
+                                                       axisX.y, axisY.y, axisZ.y, origin.y,
+                                                       axisX.z, axisY.z, axisZ.z, origin.z,
+                                                       row[slots[4]], row[slots[4] + 1], row[slots[4] + 2], row[slots[4] + 3]};
+            for (auto field = std::size_t{}; field < values.size(); ++field)
+            {
+                if (!std::isfinite(values[field]) || std::abs(values[field]) > std::numeric_limits<float>::max())
+                {
+                    return Result::NonFinite;
+                }
+                data[field] = static_cast<float>(values[field]);
             }
         }
-        auto* server = godot::RenderingServer::get_singleton();
-        if (!server) {
-            return Result::InvalidArgument;
-        }
-        renderable.activeCount = draw.model ? plainCount : static_cast<std::uint32_t>(count);
-        renderable.mirrorCount = mirrorCount;
-        if (!draw.model)
-        {
-            if (!sprites::uploadChannels(renderable.channels.data(), static_cast<std::uint32_t>(count), renderable.channelBytes,
-                    renderable.channelTexture))
-                return Result::InsufficientWork;
-            if (renderable.spriteMaterial.is_valid())
-                renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", renderable.channelTexture);
-        }
-        if (!draw.model && !draw.proceduralMaterial.empty())
-        {
-            uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
-            if (renderable.gpuSprites) renderable.spriteMaterial->set_shader_parameter("libera_sorted", false); // #151 2b
-        }
-        // #146/#185: a slot is not per camera; a limited draw goes into it while any camera's band draws it.
-        const auto lodQuality = host.hostQuality();
-        if (renderable.renderTarget && !draw_order::drawnAnywhere(draw.sort, static_cast<std::uint64_t>(renderable.instance.get().get_id()),
-                host.coordinateBasis().unitsPerMetre, renderable.placed.origin,
-                lod_views::tierOf(lodQuality.availability == HostQualityAvailability::Known, static_cast<int>(lodQuality.tier))))
-            renderable.renderTarget->clear();
-        else if (renderable.renderTarget)
-            submitCpuRenderTarget(draw, renderable, node, sourceCount, count, extraCount, extraCount ? extraLayout.width : 0u);
-        renderable.boundsValid = updateCpuBounds(renderable, renderable.placed);
-        if (!renderable.boundsValid) {
-            return Result::NonFinite;
-        }
-        server->multimesh_set_buffer(renderable.multiMesh.get(), renderable.buffer);
-        server->multimesh_set_visible_instances(renderable.multiMesh.get(),
-            static_cast<std::int32_t>(renderable.activeCount));
-        if (renderable.mirrorMultiMesh.isValid())
-        {
-            if (mirrorCount) server->multimesh_set_buffer(renderable.mirrorMultiMesh.get(), renderable.mirrorBuffer);
-            server->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(mirrorCount));
-        }
-        ++cpuBufferUploads_;
-        cpuActiveRecords_ += count;
-        cpuRecordsTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) / instanceStride;
-        cpuBytesTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) * sizeof(float);
     }
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!server) {
+        return Result::InvalidArgument;
+    }
+    renderable.activeCount = draw.model ? plainCount : static_cast<std::uint32_t>(count);
+    renderable.mirrorCount = mirrorCount;
+    if (!draw.model)
+    {
+        if (!sprites::uploadChannels(renderable.channels.data(), static_cast<std::uint32_t>(count), renderable.channelBytes,
+                renderable.channelTexture))
+            return Result::InsufficientWork;
+        if (renderable.spriteMaterial.is_valid())
+            renderable.spriteMaterial->set_shader_parameter("libera_sprite_data", renderable.channelTexture);
+    }
+    if (!draw.model && !draw.proceduralMaterial.empty())
+    {
+        uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
+        if (renderable.gpuSprites) renderable.spriteMaterial->set_shader_parameter("libera_sorted", false); // #151 2b
+    }
+    // #146/#185: a slot is not per camera; a limited draw goes into it while any camera's band draws it.
+    const auto lodQuality = host.hostQuality();
+    if (renderable.renderTarget && !draw_order::drawnAnywhere(draw.sort, lodKey(renderable),
+            host.coordinateBasis().unitsPerMetre, renderable.placed.origin,
+            lod_views::tierOf(lodQuality.availability == HostQualityAvailability::Known, static_cast<int>(lodQuality.tier))))
+        renderable.renderTarget->clear();
+    else if (renderable.renderTarget)
+        submitCpuRenderTarget(draw, renderable, node, sourceCount, count, extraCount, extraCount ? extraLayout.width : 0u);
+    renderable.boundsValid = updateCpuBounds(renderable, renderable.placed);
+    if (!renderable.boundsValid) {
+        return Result::NonFinite;
+    }
+    server->multimesh_set_buffer(renderable.multiMesh.get(), renderable.buffer);
+    server->multimesh_set_visible_instances(renderable.multiMesh.get(),
+        static_cast<std::int32_t>(renderable.activeCount));
+    if (renderable.mirrorMultiMesh.isValid())
+    {
+        if (mirrorCount) server->multimesh_set_buffer(renderable.mirrorMultiMesh.get(), renderable.mirrorBuffer);
+        server->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(mirrorCount));
+    }
+    ++cpuBufferUploads_;
+    cpuActiveRecords_ += count;
+    cpuRecordsTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) / instanceStride;
+    cpuBytesTransferred_ += static_cast<std::uint64_t>(renderable.buffer.size()) * sizeof(float);
     return Result::Ok;
 }
 
@@ -687,7 +739,7 @@ auto PackageRenderRenderer::cpuDrawOff(const SpawnableHost& host, const CpuParti
         return false;
     const auto quality = host.hostQuality();
     // The same key and anchor as applyInstance, so the band (and its hysteresis) is the one the layers use.
-    return !draw_order::drawnAnywhere(draw.sort, static_cast<std::uint64_t>(renderable.instance.get().get_id()),
+    return !draw_order::drawnAnywhere(draw.sort, lodKey(renderable),
         host.coordinateBasis().unitsPerMetre, renderable.placed.origin,
         lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
 }

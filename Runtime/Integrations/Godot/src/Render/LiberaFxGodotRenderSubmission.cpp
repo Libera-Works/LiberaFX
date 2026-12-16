@@ -64,8 +64,17 @@ void PackageRenderRenderer::synchronizeScope(godot::Node3D& scope,
 void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
     std::vector<CpuParticleRenderInstance>& renderables, bool enabled, bool exiting)
 {
+    // #249 (§8.2.8) a draw's render data per group of cameras follow it.
+    auto all = std::vector<CpuParticleRenderInstance*>{};
     for (auto& renderable : renderables)
     {
+        all.push_back(&renderable);
+        for (auto& variant : renderable.fadeVariants)
+            if (variant) all.push_back(variant.get());
+    }
+    for (auto* pointer : all)
+    {
+        auto& renderable = *pointer;
         if (!renderable.decals.empty())
         {
             showCpuDecals(renderable, scope, enabled, exiting); // #171

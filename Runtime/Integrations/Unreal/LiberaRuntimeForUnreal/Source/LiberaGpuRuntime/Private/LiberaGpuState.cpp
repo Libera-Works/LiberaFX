@@ -171,6 +171,20 @@ FVector4f FLiberaGpuState::LodFadeFor(const FString& key, uint64 viewKey) const
     return LiberaGpuLodFadeConstant(values);
 }
 
+FVector4f FLiberaGpuState::LodFadeOfVariant(const FString& key, int32 variant) const
+{
+    auto fades = TSharedPtr<const TMap<FString, FLiberaGpuLodFades>, ESPMode::ThreadSafe>{};
+    {
+        FScopeLock lock(&LodFadesLock);
+        fades = LodFades;
+    }
+    const auto* found = fades ? fades->Find(key) : nullptr;
+    if (!found || !found->Values.IsValidIndex(variant)) return LodFadeFor(key);
+    const auto& value = found->Values[variant];
+    const float values[4]{value.X, value.Y, value.Z, 0};
+    return LiberaGpuLodFadeConstant(values);
+}
+
 FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpuFlowStep &step)
 {
     if (!step.bSpriteAnimation || step.SpriteValues.IsEmpty())

@@ -128,7 +128,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU decal Render View."));
-    if (SetLiberaRenderGraphQuality(evaluator, instance.Definition->Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU decal quality tier."));
+    // #249: decals do not fade in Unreal: engine decal components cannot be hidden per view, so a decal reads LOD Fade
+    // as fully shown and switches at once at a LOD border (quality-lod.md §8.2.8, engine differences).
+    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU decal quality tier."));
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());
     const auto stride = static_cast<int32>(program.stride());

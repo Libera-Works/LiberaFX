@@ -8,6 +8,8 @@ extends SceneTree
 #   - at tier Low both show red only;
 #   - each camera keeps one bit of the reserved LOD layers (default 13..20) in its cull mask;
 #   - #236: at Low green and blue are "off (quality/LOD)" and build nothing (their built count stands still);
+#   - #249 (quality-lod.md §8.2.8) quality-lod-fade.lfxp, a sprite with colour (1, -direction, 0) and a 10 s LOD
+#     transition: both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red;
 #   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
 #     alive on Low, and the first frame back on High holds at most what one frame spawns.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
@@ -127,6 +129,7 @@ func run() -> void:
 		if not artifact_dir.is_empty():
 			image.save_png(artifact_dir.path_join("lod-view.override%s.png" % ("30" if distance > 0.0 else "-auto")))
 	player.stop()
+	await fade_per_view(near_view, far_view, near_camera, far_camera)
 	if RenderingServer.get_rendering_device() != null:
 		await gpu_stop(near_view)
 	set_tier(-1)
@@ -159,15 +162,64 @@ func camera_in(viewport: SubViewport, distance: float) -> Camera3D:
 	return camera
 
 
+# #249 per-view LOD Fade: each camera sees the sprite with its own LOD Fade.
+func fade_per_view(near_view: SubViewport, far_view: SubViewport, near_camera: Camera3D, far_camera: Camera3D) -> void:
+	var package := FileAccess.get_file_as_bytes("res://quality-lod-fade.lfxp")
+	if package.is_empty():
+		fail("compiler fixture res://quality-lod-fade.lfxp is missing")
+		return
+	var holder := Node3D.new()
+	near_view.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	set_tier(2)
+	place(far_camera, 6.0)
+	if player.play_package(package) != 0 or not player.is_playing():
+		fail("quality-lod-fade.lfxp does not play")
+		return
+	player.set_process(false)
+	for step in ["near", "fading"]:
+		if step == "fading":
+			place(far_camera, 30.0)
+		for i in range(4):
+			player.advance(1.0 / 60.0)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var near_image := near_view.get_texture().get_image()
+		var far_image := far_view.get_texture().get_image()
+		var near := count(near_image)
+		var far := count(far_image)
+		print("OBS: LOD Fade %s: near %s, other %s" % [step, str(near), str(far)])
+		if near.red <= MIN_PIXELS or near.yellow != 0:
+			fail("LOD Fade %s: the 5 m camera shows the sprite fully (red): %s" % [step, str(near)])
+		if step == "near" and (far.red <= MIN_PIXELS or far.yellow != 0):
+			fail("LOD Fade, both near: the other camera shows it fully too (red): %s" % str(far))
+		if step == "fading" and (far.yellow <= MIN_PIXELS or far.red != 0):
+			fail("LOD Fade: the 30 m camera inside the window fades it out (yellow): %s" % str(far))
+		if not artifact_dir.is_empty():
+			near_image.save_png(artifact_dir.path_join("lod-fade.%s.near.png" % step))
+			far_image.save_png(artifact_dir.path_join("lod-fade.%s.other.png" % step))
+	player.stop()
+	holder.queue_free()
+	place(far_camera, 30.0)
+
+
+func place(camera: Camera3D, distance: float) -> void:
+	camera.fov = rad_to_deg(2.0 * atan(2.2 / distance))
+	camera.look_at_from_position(Vector3(0, 0, distance), Vector3.ZERO)
+
+
 func count(image: Image) -> Dictionary:
-	var counts := {"red": 0, "green": 0, "blue": 0}
+	var counts := {"red": 0, "green": 0, "blue": 0, "yellow": 0}
 	for y in range(0, image.get_height(), 2):
 		for x in range(0, image.get_width(), 2):
 			var c := image.get_pixel(x, y)
 			var low_r := c.r < 0.25
 			var low_g := c.g < 0.25
 			var low_b := c.b < 0.25
-			if c.r > 0.5 and low_g and low_b:
+			if c.r > 0.5 and c.g > 0.5 and low_b:
+				counts.yellow += 1
+			elif c.r > 0.5 and low_g and low_b:
 				counts.red += 1
 			elif low_r and c.g > 0.5 and low_b:
 				counts.green += 1

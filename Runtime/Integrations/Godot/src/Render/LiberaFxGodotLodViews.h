@@ -47,11 +47,24 @@ auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot:
 auto tierOf(bool known, int tier) -> int;
 
 // #249 (quality-lod.md §8.2): marks a draw (its instance key) whose Render Graph reads LOD Fade: it then keeps drawing
-// through the scope's transition window at a LOD border. lodFade: the draw's LOD Fade (fade, progress, direction, 0)
-// from its last layerMask (the camera that shows it most; 1, 1, 0, 0 when unknown). forget: drop a destroyed draw.
+// through the scope's transition window at a LOD border. §8.2.8: its last layerMask groups the cameras that draw it by
+// the LOD Fade they see; layerMask returns group 0's cameras, fadeVariants how many groups there are (1 while the
+// cameras agree) and variantMask the cameras of a group, whose own render data (built under ScopedVariant) carries
+// that mask. lodFade: the current group's LOD Fade (fade, progress, direction, 0; 1, 1, 0, 0 when unknown). forget:
+// drop a destroyed draw.
 void markFades(std::uint64_t instanceKey);
 void lodFade(std::uint64_t instanceKey, double out[4]);
+auto fadeVariants(std::uint64_t instanceKey) -> int;
+auto variantMask(std::uint64_t instanceKey, int variant) -> std::uint32_t;
 void forget(std::uint64_t instanceKey);
+// Builds one group's render data: lodFade gives that group's value while it lives (render thread of the scene: one).
+struct ScopedVariant final {
+    explicit ScopedVariant(int variant);
+    ~ScopedVariant();
+    ScopedVariant(const ScopedVariant&) = delete;
+    ScopedVariant& operator=(const ScopedVariant&) = delete;
+    int previous;
+};
 // A CPU Render Graph's LOD Fade for the draw instanceKey (marks it when the graph reads LOD Fade).
 inline auto applyLodFade(RenderGraphEvaluator& evaluator, std::uint64_t instanceKey) -> Result
 {
