@@ -804,6 +804,8 @@ struct System final {
         const HostQualitySnapshot& quality) noexcept;
     Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane) noexcept;
+    bool runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
+        std::vector<std::uint32_t>* deaths) noexcept;
     Result callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
     // Writes this step's bound inputs into the plans' uniform columns (LbCpuParticleBatch.cpp); once per step, after

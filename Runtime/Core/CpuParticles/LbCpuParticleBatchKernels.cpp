@@ -438,6 +438,114 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
     }
 }
 
+// #270: the block's commands one at a time over all its particles when every command is a built-in attribute write.
+// Each touches only its own particle, so the per-particle order of the writes is kept. Returns false, with nothing
+// changed, when a write would fail: the caller then runs the block particle by particle and reports the same error
+// at the same particle.
+auto System::runColumnCommands(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size,
+    std::vector<std::uint32_t>* deaths) noexcept -> bool
+{
+    auto& data = particleData;
+    auto move = false;
+    for (const auto& command : plan.commands)
+    {
+        if (command.operation < 0x20 || command.operation > 0x26) return false;
+        const auto* in = plan.column(plan.inputs[command.firstInput]);
+        auto bad = 0u;
+        switch (command.operation)
+        {
+        case 0x23:
+            for (auto p = std::size_t{}; p < size; ++p) bad |= (in[p] < 0 || in[kLbLanes + p] < 0) ? 1u : 0u;
+            break;
+        case 0x24: for (auto p = std::size_t{}; p < size; ++p) bad |= in[p] < 0 ? 1u : 0u; break;
+        case 0x25: move = true; break;
+        case 0x26:
+            for (auto p = std::size_t{}; p < size; ++p)
+            {
+                auto bits = std::uint32_t{};
+                std::memcpy(&bits, in + p, sizeof(bits));
+                bad |= ((bits & 0x7f800000u) == 0x7f800000u || in[p] < 0) ? 1u : 0u;
+            }
+            break;
+        default: break;
+        }
+        if (bad != 0) return false;
+    }
+    std::vector<float>* written[13] = {&data.position[0], &data.position[1], &data.position[2], &data.velocity[0],
+        &data.velocity[1], &data.velocity[2], &data.color[0], &data.color[1], &data.color[2], &data.color[3],
+        &data.size[0], &data.size[1], &data.life};
+    // What the writes overwrite, kept while Move may still fail so the per-particle replay starts from the same state.
+    float snapshot[13 * kLbLanes];
+    double ageSnapshot[kLbLanes];
+    if (move)
+    {
+        for (auto word = 0u; word < 13; ++word)
+            for (auto p = std::size_t{}; p < size; ++p) snapshot[word * kLbLanes + p] = (*written[word])[particles[p]];
+        for (auto p = std::size_t{}; p < size; ++p) ageSnapshot[p] = data.age[particles[p]];
+    }
+    const auto dt = static_cast<float>(stepDelta);
+    auto bad = 0u;
+    for (const auto& command : plan.commands)
+    {
+        const auto* in = plan.column(plan.inputs[command.firstInput]);
+        const auto write = [&](auto& columns, unsigned words) noexcept {
+            for (auto word = 0u; word < words; ++word)
+            {
+                auto* column = columns[word].data();
+                for (auto p = std::size_t{}; p < size; ++p) column[particles[p]] = in[word * kLbLanes + p];
+            }
+        };
+        switch (command.operation)
+        {
+        case 0x20: write(data.position, 3); break;
+        case 0x21: write(data.velocity, 3); break;
+        case 0x22: write(data.color, 4); break;
+        case 0x23: write(data.size, 2); break;
+        case 0x24: for (auto p = std::size_t{}; p < size; ++p) data.life[particles[p]] = in[p]; break;
+        case 0x25:
+            // moveParticle, lane by lane over the block.
+            for (auto word = 0u; word < 3; ++word)
+            {
+                auto* velocity = data.velocity[word].data();
+                auto* position = data.position[word].data();
+                for (auto p = std::size_t{}; p < size; ++p)
+                {
+                    const auto slot = particles[p];
+                    const auto v = velocity[slot] + in[word * kLbLanes + p] * dt;
+                    const auto x = position[slot] + v * dt;
+                    velocity[slot] = v;
+                    position[slot] = x;
+                    auto vBits = std::uint32_t{}, xBits = std::uint32_t{};
+                    std::memcpy(&vBits, &v, sizeof(vBits));
+                    std::memcpy(&xBits, &x, sizeof(xBits));
+                    bad |= ((vBits & 0x7f800000u) == 0x7f800000u || (xBits & 0x7f800000u) == 0x7f800000u) ? 1u : 0u;
+                }
+            }
+            break;
+        case 0x26: for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = in[p]; break;
+        default: break;
+        }
+    }
+    if (bad != 0)
+    {
+        for (auto word = 0u; word < 13; ++word)
+            for (auto p = std::size_t{}; p < size; ++p) (*written[word])[particles[p]] = snapshot[word * kLbLanes + p];
+        for (auto p = std::size_t{}; p < size; ++p) data.age[particles[p]] = ageSnapshot[p];
+        return false;
+    }
+    if (deaths)
+        for (auto p = std::size_t{}; p < size; ++p)
+        {
+            const auto slot = particles[p];
+            if (data.age[slot] >= data.life[slot])
+            {
+                data.active[slot] = false;
+                deaths->push_back(slot);
+            }
+        }
+    return true;
+}
+
 auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
     const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths) noexcept -> Result
 {
@@ -450,6 +558,7 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
     // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as
     // well as the marker that distinguishes pure failures from already committed commands.
     if (commandsStarted) *commandsStarted = true;
+    if (runColumnCommands(plan, particles, size, deaths)) return Result::Ok;
     for (auto p = std::size_t{}; p < size; ++p)
     {
         const auto slot = particles[p];
