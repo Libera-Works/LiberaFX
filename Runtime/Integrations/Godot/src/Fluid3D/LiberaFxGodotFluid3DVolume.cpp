@@ -1,4 +1,5 @@
 #include "LiberaFxGodotFluid3DVolume.h"
+#include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFluid3DVolumeShader.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
@@ -72,7 +73,7 @@ auto compile(RenderingDevice& rd) -> RID
     source.instantiate();
     source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeVolumeVertex));
     source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeVolumeFragment));
-    const auto spirv = rd.shader_compile_spirv_from_source(source);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
     if (spirv.is_null()) return RID{};
     for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
     {

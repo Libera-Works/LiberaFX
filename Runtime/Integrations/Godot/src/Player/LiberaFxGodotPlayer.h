@@ -272,6 +272,8 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    // #268: compute shaders compiled and reused through the SPIR-V cache since the process started (compiles, hits).
+    Dictionary _test_shader_cache();
     // #151 fix 2b: the first root CPU sprite drawn on the CPU path and on the GPU sprite chain from the same particles:
     // result, eligible, instances, worst (relative difference), failures and first_failure.
     Dictionary _test_cpu_sprite_parity();

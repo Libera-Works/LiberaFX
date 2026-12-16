@@ -257,3 +257,19 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
 - **Many effects vs one effect + points (#256 scaling run):** many separate effects are bound by the render thread and
   the GPU (each effect is its own draw with its own GPU sprite work, #265); one effect plus points stays at the cost of an
   empty scene up to 500 places.
+
+## 11. Godot: compute shaders compiled once per process (#268, as built)
+
+Every `shader_compile_spirv_from_source` in the Godot integration goes through `cachedSpirv`
+(`src/Gpu/LiberaFxGodotShaderCache.*`): the same source text on the same RenderingDevice is compiled to SPIR-V once
+per process, and later players reuse the bytecode. The procedural-texture chain also shares its shader, pipeline,
+sampler and 1×1 white texture (`procedural_gpu_detail::Shared`), because every Spawnable instance with a procedural
+texture made its own. `LIBERAFX_GODOT_SHADER_CACHE=0` turns the cache off for before/after measurements; the test hook
+`_test_shader_cache` returns the compile and hit counts (`shader_cache_smoke`).
+
+Measured on a shared machine (provisional until the measuring lock, #269), Forward+, 1000 ElementHits launchers each
+taking their first hit in one frame: 11.5 s without the cache → 2.36 s with the SPIR-V cache → 0.46 s with the shared
+procedural shader. What remains is each instance's own procedural texture (its storage buffer, image, uniform set and a
+render-thread `force_sync` on creation). Creating the 1000 waiting players takes ~1.1 s either way (no shader compile
+happens at creation). Unity clones its procedural ComputeShader per instance (`LiberaFxProceduralResources.cs`;
+in the editor a clone compiles on its own, #253); Unreal uses global shaders, compiled once.

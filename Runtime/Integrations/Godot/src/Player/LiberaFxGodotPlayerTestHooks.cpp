@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "../Gpu/LiberaFxGodotShaderCache.h"
 
 namespace liberafx::godot_adapter {
 
@@ -19,6 +20,14 @@ Dictionary LiberaEffectPlayer::_test_span_times()
     out["render"] = times.render;
     out["frames"] = times.frames;
     times = {};
+    return out;
+}
+
+Dictionary LiberaEffectPlayer::_test_shader_cache()
+{
+    auto out = Dictionary{};
+    out["compiles"] = static_cast<std::int64_t>(shaderCacheCompiles());
+    out["hits"] = static_cast<std::int64_t>(shaderCacheHits());
     return out;
 }
 

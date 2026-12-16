@@ -1,5 +1,6 @@
 // #88 Topology backend in Godot. See LiberaFxGodotTopologyCompute.h.
 #include "LiberaFxGodotTopologyCompute.h"
+#include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "../Gpu/Shaders/LiberaGpuTopology.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
@@ -73,7 +74,7 @@ private:
             auto source = Ref<RDShaderSource>{};
             source.instantiate();
             source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[kernel]);
-            const auto spirv = device->shader_compile_spirv_from_source(source);
+            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, source);
             if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
                 UtilityFunctions::push_warning("Libera topology compute: the gpu-topology kernels did not compile; topologies stay on the CPU.");

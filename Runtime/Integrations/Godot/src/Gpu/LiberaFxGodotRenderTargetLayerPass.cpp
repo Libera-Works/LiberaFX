@@ -1,6 +1,7 @@
 // Render target layers in Godot (#132): depth and colour hand-over between the main view and its layer views, and the
 // layer composite into a slot. See LiberaFxGodotRenderTargetLayerPass.h.
 #include "LiberaFxGodotRenderTargetLayerPass.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
@@ -107,7 +108,7 @@ auto compileRaster(RenderingDevice& rd, const char* fragment, const char* name) 
     source.instantiate();
     source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, fullViewVertex);
     source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, fragment);
-    const auto spirv = rd.shader_compile_spirv_from_source(source);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
     for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
     {
         const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(stage);
@@ -125,7 +126,7 @@ auto compileCompute(RenderingDevice& rd, bool depth) -> RID
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
     source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, copyCompute(depth));
-    const auto spirv = rd.shader_compile_spirv_from_source(source);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
     const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
     if (!message.is_empty())
     {

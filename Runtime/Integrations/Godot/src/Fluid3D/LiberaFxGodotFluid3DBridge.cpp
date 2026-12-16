@@ -1,4 +1,5 @@
 #include "LiberaFxGodotFluid3DBridge.h"
+#include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFluid3DShaderSource.h"
 #include "LiberaFluid3DVolumeTextureShader.h"
 #include <godot_cpp/classes/rd_texture_format.hpp>
@@ -127,7 +128,7 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
         auto code = Ref<RDShaderSource>{};
         code.instantiate();
         code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(source(kernel)));
-        const auto spirv = device_->shader_compile_spirv_from_source(code);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device_, code);
         if (spirv.is_null()) return fail(detail, "Godot could not compile the Fluid 3D compute shader");
         const auto compileError = spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE);
         if (!compileError.is_empty()) return fail(detail, "Fluid 3D compute shader: " + compileError);
@@ -139,7 +140,7 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
         auto code = Ref<RDShaderSource>{};
         code.instantiate();
         code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeTexture));
-        const auto spirv = device_->shader_compile_spirv_from_source(code);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device_, code);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             return fail(detail, "Godot could not compile the Fluid 3D volume texture copy");
         copyShader_ = device_->shader_create_from_spirv(spirv, "LiberaFX Fluid 3D volume texture copy");

@@ -3,6 +3,7 @@
 // Render-stage register packet of the shared interpreter) once per particle, and Build writes one
 // two-point strip per link into the GpuTopology buffers. Args, Publish and the draw are GpuTopology's.
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyCustom.h"
 
@@ -37,7 +38,7 @@ auto createCustomPipelines(RenderingDevice& device, GpuTopologyPipelines& pipeli
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[index]);
-        const auto spirv = device.shader_compile_spirv_from_source(source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             return fail(error, String("Godot could not compile ") + names[index] + (spirv.is_null() ? String{} :
                 ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);

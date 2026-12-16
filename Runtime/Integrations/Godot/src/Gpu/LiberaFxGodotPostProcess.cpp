@@ -1,5 +1,6 @@
 // LiberaPostProcessEffect (#112, docs/design/post-process.md §1.2, §2): the composite pass for one camera.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 #include "Shaders/LiberaPostProcess.h"
 #include <godot_cpp/classes/rd_sampler_state.hpp>
@@ -89,7 +90,7 @@ bool LiberaPostProcessEffect::ensurePipeline()
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
     source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbPostProcess);
-    const auto spirv = rd->shader_compile_spirv_from_source(source);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(*rd, source);
     if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) {
         failed_ = true;
         UtilityFunctions::push_error("Libera FX Post Process shader failed to compile: ",

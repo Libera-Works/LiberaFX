@@ -1,5 +1,6 @@
 // Render targets in Godot (#131): slot textures and the RenderTargetSprite draws of one view.
 #include "LiberaFxGodotRenderTargetPass.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "Shaders/LiberaRenderTargetSprite.h"
 
@@ -184,7 +185,7 @@ auto RenderTargetPass::ensureShared(RenderingDevice& rd) -> bool
     source.instantiate();
     source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteVertex));
     source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteFragment));
-    const auto spirv = rd.shader_compile_spirv_from_source(source);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
     for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
     {
         const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(stage);

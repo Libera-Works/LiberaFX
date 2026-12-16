@@ -1,5 +1,6 @@
 // Verification only (LIBERAFX_GODOT_TEST_HOOKS): execution trace, recorded receipts and inactive recording.
 #include "LiberaFxGodotGpuImpl.h"
+#include "LiberaFxGodotShaderCache.h"
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 namespace liberafx::godot_adapter {
@@ -16,7 +17,7 @@ auto PackageGpuRenderer::Impl::ensureTracePipeline(String& error) -> Result
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
             String(kLbComputeSource) /* the same interpreter: a nonzero TraceCount switches the trace on */);
-        const auto spirv = device->shader_compile_spirv_from_source(source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, source);
         if (spirv.is_null())
         {
             return fail(error, "Could not compile LGPK execution evidence", Result::NotReady);
@@ -51,7 +52,7 @@ auto PackageGpuRenderer::Impl::bindSelectedPresentation(Emitter& candidate, Stri
             source.instantiate();
             source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
                 String(kLbPublishSource).replace("#version 450", "#version 450\n#define LIBERA_GPU_SELECTED_IMAGE 1"));
-            const auto spirv = device->shader_compile_spirv_from_source(source);
+            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, source);
             if (spirv.is_null())
             {
                 return fail(error, "Could not compile selected image publication", Result::NotReady);
@@ -105,7 +106,7 @@ auto PackageGpuRenderer::Impl::setupRecordedReceipt(const Emitter& source, Emitt
             auto text = Ref<RDShaderSource>{};
             text.instantiate();
             text->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbRecordedReceiptSource);
-            const auto spirv = device->shader_compile_spirv_from_source(text);
+            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, text);
             if (spirv.is_null())
             {
                 return fail(error, "Could not compile actual particle receipt", Result::NotReady);

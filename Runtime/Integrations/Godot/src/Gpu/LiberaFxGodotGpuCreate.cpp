@@ -1,5 +1,6 @@
 // PackageGpuRenderer::create: builds the GPU renderer (programs, emitters, resources) from a package.
 #include "liberafx/host/LbFrameInputs.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuSpatial.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
@@ -183,7 +184,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             auto source = godot::Ref<godot::RDShaderSource>{};
             source.instantiate();
             source->set_stage_source(godot::RenderingDevice::SHADER_STAGE_COMPUTE, kLbComputeSource);
-            const auto spirv = impl->device->shader_compile_spirv_from_source(source);
+            const auto spirv = liberafx::godot_adapter::cachedSpirv(*impl->device, source);
             if (spirv.is_null()) {
                 return fail(error, "Godot could not compile the embedded LGPK compute shader", Result::NotReady);
             }
@@ -202,7 +203,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             auto publishSourceObject = Ref<RDShaderSource>{};
             publishSourceObject.instantiate();
             publishSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbPublishSource);
-            const auto publishSpirv = impl->device->shader_compile_spirv_from_source(publishSourceObject);
+            const auto publishSpirv = liberafx::godot_adapter::cachedSpirv(*impl->device, publishSourceObject);
             if (publishSpirv.is_null() || !publishSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
                 return fail(error, "Godot could not compile GPU particle presentation", Result::NotReady);
@@ -220,7 +221,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             auto renderSourceObject = Ref<RDShaderSource>{};
             renderSourceObject.instantiate();
             renderSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbRenderGraphSource);
-            const auto renderSpirv = impl->device->shader_compile_spirv_from_source(renderSourceObject);
+            const auto renderSpirv = liberafx::godot_adapter::cachedSpirv(*impl->device, renderSourceObject);
             if (renderSpirv.is_null() || !renderSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
                 return fail(error, "Godot could not compile the GPU Render Graph shader" + (renderSpirv.is_null() ? String{} :
@@ -235,7 +236,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             auto modelSourceObject = Ref<RDShaderSource>{};
             modelSourceObject.instantiate();
             modelSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbModelInstancesSource);
-            const auto modelSpirv = impl->device->shader_compile_spirv_from_source(modelSourceObject);
+            const auto modelSpirv = liberafx::godot_adapter::cachedSpirv(*impl->device, modelSourceObject);
             if (modelSpirv.is_null() || !modelSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
                 return fail(error, "Godot could not compile the GPU model instance shader" + (modelSpirv.is_null() ? String{} :
@@ -253,7 +254,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 auto sourceObject = Ref<RDShaderSource>{};
                 sourceObject.instantiate();
                 sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-                const auto spirv = impl->device->shader_compile_spirv_from_source(sourceObject);
+                const auto spirv = liberafx::godot_adapter::cachedSpirv(*impl->device, sourceObject);
                 if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
                 {
                     return fail(error, String("Godot could not compile the ") + name + (spirv.is_null() ? String{} :

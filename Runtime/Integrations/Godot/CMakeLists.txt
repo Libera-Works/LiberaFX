@@ -85,6 +85,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuRenderTargets.cpp
     src/Gpu/LiberaFxGodotGpuResources.cpp
     src/Gpu/LiberaFxGodotGpuSort.cpp
+    src/Gpu/LiberaFxGodotShaderCache.cpp
     src/Gpu/LiberaFxGodotGpuParticleField.cpp
     src/Gpu/LiberaFxGodotGpuPointSets.cpp
     src/Gpu/LiberaFxGodotGpuEventSpawn.cpp

@@ -2,6 +2,7 @@
 // (#128; gpu-topology-render: Evaluate runs the Ribbon renderer's packet once per built strip point, Frame keeps the
 // Normal-twisted sides of each strip continuous and writes the points back before Args and Publish).
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyRender.h"
 
@@ -92,7 +93,7 @@ auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[index]);
-        const auto spirv = device.shader_compile_spirv_from_source(source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             return fail(error, String("Godot could not compile ") + names[index] + (spirv.is_null() ? String{} :
                 ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);

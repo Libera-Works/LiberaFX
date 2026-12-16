@@ -1,5 +1,6 @@
 // #151 fix 2b: CPU sprites through Godot's GPU sprite chain (LiberaFxGodotGpuCpuSprites.h).
 #include "LiberaFxGodotGpuCpuSprites.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "liberafx/LbCpuSpriteGpu.h"
@@ -57,7 +58,7 @@ struct Pipelines final {
             auto sourceObject = Ref<RDShaderSource>{};
             sourceObject.instantiate();
             sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-            const auto spirv = device->shader_compile_spirv_from_source(sourceObject);
+            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
             if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
                 return fail(error, String("Godot could not compile the CPU sprite ") + name, Result::NotReady);
             shader = device->shader_create_from_spirv(spirv, String("LiberaFX CPU sprite ") + name);

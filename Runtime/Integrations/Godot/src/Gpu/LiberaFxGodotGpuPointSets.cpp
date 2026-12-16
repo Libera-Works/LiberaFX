@@ -1,5 +1,6 @@
 // GPU particles and GPU topologies as Point Set sources in Godot (#140). See LiberaFxGodotGpuPointSets.h.
 #include "LiberaFxGodotGpuPointSets.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "Shaders/LiberaGpuPointSetInstall.h"
 #include "Shaders/LiberaGpuPointSetParticles.h"
@@ -154,7 +155,7 @@ auto GpuPointSetPipelines::create(RenderingDevice& device, String& error) -> Res
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, sources[index]);
-        const auto spirv = device.shader_compile_spirv_from_source(source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             return fail(error, String("Godot could not compile the ") + names[index] + (spirv.is_null() ? String{} :
                 ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);

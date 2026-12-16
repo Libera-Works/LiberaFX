@@ -1,5 +1,6 @@
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): SpawnState and PrepareSpawn on Godot.
 #include "LiberaFxGodotGpuEventSpawn.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "Shaders/LiberaGpuParticle.h"
 #include "liberafx/gpu/LbGpuEventSpawn.h"
@@ -20,7 +21,7 @@ auto GpuEventSpawnPipeline::create(RenderingDevice& device, String& error) -> Re
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
     source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuParticlePrepareSpawn);
-    const auto spirv = device.shader_compile_spirv_from_source(source);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, source);
     if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
         return fail(error, String("Godot could not compile PrepareSpawn") + (spirv.is_null() ? String{} :
             ": " + spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE)), Result::NotReady);

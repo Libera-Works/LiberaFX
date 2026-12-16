@@ -1,5 +1,6 @@
 // Scene Depth capture and slot mapping (docs/design/world-layers.md W7c).
 #include "LiberaFxGodotSceneDepth.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "Shaders/LiberaSceneDepth.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
@@ -190,7 +191,7 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbSceneDepth);
-        const auto spirv = rd->shader_compile_spirv_from_source(source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*rd, source);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) return;
         shader_ = rd->shader_create_from_spirv(spirv, "LiberaFX Scene Depth");
         pipeline_ = shader_.is_valid() ? rd->compute_pipeline_create(shader_) : RID{};

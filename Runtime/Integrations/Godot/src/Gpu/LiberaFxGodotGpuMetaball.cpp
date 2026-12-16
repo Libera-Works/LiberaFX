@@ -1,5 +1,6 @@
 // GPU Metaball Renderer in Godot. See LiberaFxGodotGpuMetaball.h.
 #include "LiberaFxGodotGpuMetaball.h"
+#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "Shaders/LiberaGpuMetaball.h"
@@ -77,7 +78,7 @@ auto compile(RenderingDevice& device, const char* source, const char* name, RID&
     auto object = Ref<RDShaderSource>{};
     object.instantiate();
     object->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-    const auto spirv = device.shader_compile_spirv_from_source(object);
+    const auto spirv = liberafx::godot_adapter::cachedSpirv(device, object);
     if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
     {
         return fail(error, String("Godot could not compile ") + name + (spirv.is_null() ? String{} :

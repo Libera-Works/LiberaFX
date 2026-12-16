@@ -1,4 +1,5 @@
 #include "LiberaFxGodotFluid2DBridge.h"
+#include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFluid2DShaderSource.h"
 
 namespace {
@@ -303,7 +304,7 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
             String::utf8(fluid2DComputeSource(static_cast<Fluid2DPass>(pass))));
-        const auto spirv = device_->shader_compile_spirv_from_source(source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device_, source);
         if (spirv.is_null()) {
             detail = "Godot could not compile the trusted Fluid2D compute shader";
             releasePipelineResources();
