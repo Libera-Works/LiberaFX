@@ -596,11 +596,11 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 #### Instance groups (a Spawnable's instance worlds advance together) (`instance-groups`)
 
-#264: the CPU particle worlds of one Spawnable template's instances advance together after the template's instances are evaluated, on the game's threads when they have enough particles; each keeps its own time, delta, inputs and random streams, so results match groups off bit for bit (1 / 2 / 8 lanes, fixed step, changing time scale). Anything that needs a waiting world advances it first; test and Debug builds stop on a missed one. The group path and why it ran one world after another are in the effect statistics, the C ABI and the MCP statistics.
+#264: the CPU particle worlds of one Spawnable template's instances advance together after the template's instances are evaluated, on the game's threads when they have enough particles; #276: one pool call prepares each instance and the pump after it runs only when something is queued; each keeps its own time, delta, inputs and random streams, so results match groups off bit for bit (1 / 2 / 8 lanes, fixed step, changing time scale). Anything that needs a waiting world advances it first; test and Debug builds stop on a missed one. The group path and why it ran one world after another are in the effect statistics, the C ABI and the MCP statistics.
 
 - Depends on: `runtime-host`, `thread-provider`, `emit-patterns`
 - Used by: nothing
-- Files: `Runtime/Core/LbSpawnableHostCpuGroups.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostCpuGroups.cpp`, `Runtime/tests/InstanceGroupTests.cpp`, `Runtime/tests/cmake/instance-groups.cmake`
+- Files: `Runtime/Core/LbSpawnableHostCpuGroups.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostCpuGroups.cpp`, `Runtime/Core/LbSpawnableHostInstanceLoop.cpp`, `Runtime/Core/LbSpawnableHostCpuStep.h`, `Runtime/Core/LbGeneratorPoolFrame.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostInstanceLoop.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGeneratorPoolFrame.cpp`, `Runtime/tests/InstanceGroupTests.cpp`, `Runtime/tests/cmake/instance-groups.cmake`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
