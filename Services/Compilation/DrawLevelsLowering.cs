@@ -131,6 +131,26 @@ public static class DrawLevelsLowering
         }
     }
 
+    /// <summary>#233: the root render configuration's budget settings (LbSpawnableHostQualityStops.cpp loadBudget).</summary>
+    public const string BudgetProperty = "budget";
+
+    /// <summary>
+    /// Adds the effect's budget group, priority and When over budget to the root render configuration; unchanged for
+    /// the defaults (no group, priority 0, Hide), so packages of effects without budget settings stay the same.
+    /// </summary>
+    public static byte[] AddBudget(byte[] render, EffectBudget? budget)
+    {
+        if (budget is null || budget.IsDefault) return render;
+        EffectBudget.Validate(budget);
+        var root = JsonNode.Parse(render)!.AsObject();
+        var item = new JsonObject();
+        if (!string.IsNullOrEmpty(budget.Group)) item["group"] = budget.Group;
+        if (budget.Priority != 0) item["priority"] = budget.Priority;
+        item["whenOver"] = budget.WhenOver;
+        root[BudgetProperty] = item;
+        return JsonSerializer.SerializeToUtf8Bytes(root);
+    }
+
     /// <summary>The root render configuration's project default tier (#146): Core uses it while the game provides none.</summary>
     public const string DefaultTierProperty = "defaultQualityTier";
 

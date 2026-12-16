@@ -1006,6 +1006,11 @@ and refreshes the graph context before the next shared message.
   bands / membership with `nodeId` / whenOff with `nodeId` + membership
   "stop"|"hide"; band edits keep each row on its distances); project
   tier names, default tier, LOD presets and LOD transition (the window effects use unless they set their own; `transition` with seconds) with `libera_quality_settings`.
+  Budget (#233) is opt-in, unlimited by default: the effect's group / priority
+  / whenOver (hide|stop|never) with `libera_quality_lod` action budget, the
+  project's group names with `libera_quality_settings` action budgetGroups;
+  the numbers (number or `unlimited`) live in the game's `.lfxprofile`
+  (`budgetEffects`, `maxCpuParticles`, `maxGpuParticles`, `[budget.<Group>]`).
   Storage: hidden `drawLevels` (`""` or a 5-entry JSON array) on cards, draws
   and Spawnable Groups; root `LodLevels`; an Effect node copy's derived
   `lodLevels`.
@@ -1292,7 +1297,12 @@ capacity and bytes per system (bytes grow with the live particles in steps of
 truncations, skips) with the limit that caused it. Per system it also gives the
 path of each stage (`spawn`, `update`): `batch` (fast) or `interpreter` with a
 `reason`, `reasonText` and the node that caused it; when the user asks why an
-effect is slow, name that node and suggest replacing or moving it. A compile error or warning that ends with
+effect is slow, name that node and suggest replacing or moving it. Budgets
+(#233) are opt-in: when the user asks why an effect disappears in the game, call
+`libera_statistics` with `profilePath` (their `.lfxprofile`, optionally `tier`)
+and read `budget`: `hiddenFrames` / `stoppedFrames`, `firstReducedSeconds` and
+`reasonText` name the limit it is over (world or its budget group); suggest a
+higher priority, `whenOver: never`, another group or a higher limit. A compile error or warning that ends with
 `[limit <id>: <class>]` names the same limit; explain the class to the user
 (temporary: split the work; not available yet: use another node or engine;
 real constraint: lower the work or raise the capacity or profile limit).

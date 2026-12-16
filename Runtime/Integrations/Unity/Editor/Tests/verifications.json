@@ -154,6 +154,13 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_BUDGET_FIXTURES": "{fixtures}/draw-order"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaFieldGlueVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"

@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbEffectBudget.h"
 #include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/platform/LbJobScheduler.h"
@@ -91,6 +92,16 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // Preflight all entries before executing any; reject duplicates and overflow.
     // Individual execution failures are reported in each frame's result.
     Result advance(EffectFrame *frames, std::size_t count) noexcept;
+    // #233 budget and significance (docs/design/quality-lod.md §8.3). Owner thread, between advances.
+    // setViews: the positions of this frame's views (cameras), count x 3 in host coordinates (the same as
+    // SpawnableHost::hostOrigin); at most kLbMaxBudgetViews; count 0 clears (every distance is then 0).
+    // setBudget: the limits of each quality tier (count 5, Low .. Cinematic; count 0 removes the budget). The world
+    // uses the tier of the first host of an advance (one tier per world). budgetUsage: the last decision's totals.
+    Result setViews(const double *positions, std::size_t count) noexcept;
+    Result setBudget(const BudgetTable *tiers, std::size_t count) noexcept;
+    BudgetUsage budgetUsage() const noexcept;
+    // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
+    Result budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept;
     EffectWorldStats stats() const noexcept;
     // Owner thread, between advances. Shapes stay until removed; the next advance
     // collects them. Tags use the hierarchical Libera tag form.

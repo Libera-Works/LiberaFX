@@ -790,7 +790,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     const auto time = world ? float(world->GetTimeSeconds()) : 0.0f;
     const auto* actor = Owner.GetOwner();
     const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    const auto visible = actor && !actor->IsHidden() && (!root || root->IsVisible());
+    const auto visible = actor && !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
     for (const auto& instance : Instances)
     {
         // #181: GPU ribbons with a Procedural Material sample its texture (white until the scope has one).

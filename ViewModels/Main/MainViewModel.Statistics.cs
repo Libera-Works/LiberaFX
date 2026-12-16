@@ -19,6 +19,15 @@ public partial class MainViewModel
 
     public ObservableCollection<string> StatisticsLines { get; } = [];
 
+    private string _statisticsBudgetProfile = "";
+
+    /// <summary>#233: optional .lfxprofile path; Measure then plays the effect under its budget (empty: unlimited).</summary>
+    public string StatisticsBudgetProfile
+    {
+        get => _statisticsBudgetProfile;
+        set => SetProperty(ref _statisticsBudgetProfile, value ?? "");
+    }
+
     public string StatisticsStatus
     {
         get => _statisticsStatus;
@@ -46,7 +55,7 @@ public partial class MainViewModel
         // The status line shows the error; the command itself never throws into the UI.
         try { await MeasureStatisticsAsync(); }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or
-            ArgumentException or DllNotFoundException or EntryPointNotFoundException) { }
+            ArgumentException or DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException) { }
     });
 
     public async Task<EffectStatisticsReport> MeasureStatisticsAsync()
@@ -59,7 +68,9 @@ public partial class MainViewModel
             var root = RequireGraph().Document.CreateSnapshot();
             var seconds = StatisticsSeconds;
             var library = PreviewNativeLibrary.ResolveLibraryPath();
-            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds));
+            var path = StatisticsBudgetProfile.Trim().Trim('"');
+            var profile = path.Length == 0 ? null : await File.ReadAllTextAsync(path);
+            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds, 60, profile));
             LastStatistics = report;
             StatisticsLines.Clear();
             foreach (var line in report.Lines()) StatisticsLines.Add(line);
@@ -67,7 +78,7 @@ public partial class MainViewModel
             return report;
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or
-            ArgumentException or DllNotFoundException or EntryPointNotFoundException)
+            ArgumentException or DllNotFoundException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
             StatisticsStatus = ex.Message;
             throw;

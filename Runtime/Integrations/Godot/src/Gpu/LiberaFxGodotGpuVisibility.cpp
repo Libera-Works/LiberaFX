@@ -10,7 +10,7 @@
 
 namespace liberafx::godot_adapter {
 
-void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root)
+void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budgetHidden)
 {
     if (root) visibility.beginFrame(*root, skipUnseen);
     for (auto& emitter : emitters)
@@ -41,7 +41,8 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root)
             lod_views::lodFade(topology.visualId, fade);
             for (auto lane = 0; lane < 4; ++lane) topology.lodFade[static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
         }
-        const auto lodOff = node && !emitter.decal && !emitter.target.renderTexture &&
+        // #233: an effect the budget hides builds nothing either (the same Off path; it keeps simulating).
+        const auto lodOff = budgetHidden || node && !emitter.decal && !emitter.target.renderTexture &&
             !draw_order::drawnAnywhere(emitter.sort, static_cast<std::uint64_t>(node->get_instance_id()), emitter.lodUnitsPerMetre,
                 emitter.sortAnchor, emitter.lodTier);
         emitter.buildRender = visibility.build(

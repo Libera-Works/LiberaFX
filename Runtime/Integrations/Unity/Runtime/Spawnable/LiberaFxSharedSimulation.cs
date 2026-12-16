@@ -172,10 +172,12 @@ namespace LiberaFx.Unity
             try
             {
                 UpdateSceneDepth(valid);
+                BeforeBudgetAdvance(); // #233
                 NativeResult status;
                 fixed (SharedEffectFrame* data = frames)
                     status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid);
                 LastPhysicsEventCount = 0;
+                AfterBudgetAdvance(status == NativeResult.Ok ? valid : 0); // #233
                 if (status == NativeResult.Ok)
                 {
                     ApplyPhysicsEvents();

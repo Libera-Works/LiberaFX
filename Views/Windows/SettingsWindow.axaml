@@ -394,6 +394,8 @@
                     </StackPanel>
                     <TextBlock Classes="editor-label" Text="{DynamicResource Text.QualityLod.Settings.Presets}" />
                     <StackPanel x:Name="LodPresetRows" Spacing="4" />
+                    <TextBlock Classes="editor-label" Text="{DynamicResource Text.QualityLod.Settings.BudgetGroups}" />
+                    <TextBox x:Name="BudgetGroupsBox" Width="400" HorizontalAlignment="Left" Watermark="{DynamicResource Text.QualityLod.Settings.BudgetGroupsHint}" />
                     <Border Classes="editor-toolbar-group" Padding="4,2" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Button x:Name="AddLodPresetButton" Content="{DynamicResource Text.QualityLod.Settings.AddPreset}" Click="OnAddLodPresetClick" />

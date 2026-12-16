@@ -32,6 +32,7 @@ public static partial class QualityLodTests
             Persistence();
             Edits();
             Screen();
+            BudgetScreen();
             Mcp();
             SettingsTab();
         }

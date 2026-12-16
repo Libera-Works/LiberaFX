@@ -79,6 +79,12 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.fluidFieldSources.clear();
     host.particleFieldSources.clear();
     host.ownerMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    // #233: a reused host is a new instance for the budget (new serial, Run, the package's priority).
+    host.budgetPriorityOverridden = false;
+    host.budgetPriorityOverride = 0;
+    host.budgetReport = {};
+    host.budgetEpoch.reset();
+    host.budgetEpochSeen = 0;
     host.origin = {};
     host.originFixed = false;
     (void)host.publishOrigin();

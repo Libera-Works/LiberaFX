@@ -1778,6 +1778,70 @@
       }
     },
     {
+      "id": "effect-budget",
+      "title": "Budget and significance",
+      "group": "particles",
+      "summary": "#233: the shared effect world counts live instances, CPU particles and GPU slots against the platform profile's budget (world and per budget group, per tier) and hides or stops the least significant instances (priority, nearest view, age, id) deterministically, with a return hold.",
+      "paths": [
+        "Runtime/Core/LbEffectWorldBudget.*",
+        "Runtime/Core/LbInteropBudget.cpp",
+        "Runtime/include/liberafx/LbEffectBudget.h",
+        "Runtime/include/liberafx/LbInteropBudget.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealEffectWorldBudget.cpp",
+        "Models/Graph/EffectBudget.cs",
+        "Views/Graph/QualityLodBudget.cs",
+        "Services/Preview/EditorNativeHostSession.Budget.cs",
+        "Services/Preview/EffectStatisticsBudget.cs",
+        "Tests/QualityLodTests.Budget.cs",
+        "Tests/BudgetTests.cs",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerBudget.cpp",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSharedSimulation.Budget.cs",
+        "Runtime/Integrations/Godot/Tests/budget_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaBudgetVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBudgetTests.cpp"
+      ],
+      "dependsOn": [
+        "scalability",
+        "runtime-host",
+        "runtime-profiling"
+      ],
+      "ui": ["--quality-lod"],
+      "tests": {
+        "dotnet": [
+          "--budget",
+          "--quality-lod",
+          "--project-settings",
+          "--statistics"
+        ],
+        "ctest": [
+          "liberafx_runtime_profile_tests"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"
+        ],
+        "unreal": [
+          "Libera.Runtime.Budget"
+        ],
+        "godot": [
+          "budget_smoke"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--budget"
+        ],
+        "unity": [
+          "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"
+        ],
+        "unreal": [
+          "Libera.Runtime.Budget"
+        ],
+        "godot": [
+          "budget_smoke"
+        ]
+      }
+    },
+    {
       "id": "world-field",
       "title": "World Field",
       "group": "fields",

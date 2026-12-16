@@ -25,7 +25,8 @@ enum {
     LIBERA_PROFILE_CONSTRAINT_ITERATIONS = 8,
     LIBERA_PROFILE_PREPARED_POOL_MEMORY_MIB = 9, /* #153: budget for every prepared host of a world's cache */
     LIBERA_PROFILE_PREPARED_POOL_IDLE_TRIM_SECONDS = 10, /* #153: automatic shrinking after idle seconds; unset = off */
-    LIBERA_PROFILE_LIMIT_COUNT = 11
+    LIBERA_PROFILE_BUDGET_EFFECTS = 11, /* #233: live instances a world lets Run */
+    LIBERA_PROFILE_LIMIT_COUNT = 12
 };
 
 /* Parses UTF-8 text (at most 64 KiB). On LIBERA_INVALID_ARGUMENT, error (if given) receives "line N: …",

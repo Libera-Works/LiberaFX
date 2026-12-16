@@ -3,6 +3,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbRuntimeProfile.h"
 #include "liberafx/LbSpawnableHost.h"
 
@@ -65,6 +66,7 @@ namespace
 {
 TOptional<liberafx::profile::RuntimeProfile> GProfile;
 bool GProfileLoaded = false;
+uint64 GProfileSerial = 0; // #233: bumped by every profile set, so the shared world re-reads its budget
 
 void EnsureProfile()
 {
@@ -104,6 +106,7 @@ bool SetLiberaRuntimeProfileText(const FString& Text, FString& Error)
     for (const auto& Warning : Parsed.warnings)
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX profile: %s"), UTF8_TO_TCHAR(Warning.c_str()));
     GProfile = MoveTemp(Parsed);
+    ++GProfileSerial;
     return true;
 }
 
@@ -124,6 +127,26 @@ uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback)
     if (!GProfile || Key < 0 || Key >= static_cast<int32>(liberafx::profile::kLbLimitCount)) return Fallback;
     const auto Value = GProfile->limit(static_cast<liberafx::profile::Limit>(Key), ProfileTier());
     return Value ? *Value : Fallback;
+}
+
+uint64 LiberaRuntimeProfileSerial()
+{
+    EnsureProfile();
+    return GProfileSerial;
+}
+
+void ApplyLiberaRuntimeProfileBudget(liberafx::EffectWorld& World)
+{
+    EnsureProfile();
+    if (!GProfile)
+    {
+        (void)World.setBudget(nullptr, 0);
+        return;
+    }
+    std::array<liberafx::BudgetTable, liberafx::profile::kLbTierCount> Tables;
+    for (auto Tier = 0u; Tier < Tables.size(); ++Tier)
+        Tables[Tier] = liberafx::profile::budget(*GProfile, static_cast<liberafx::HostQualityTier>(Tier));
+    (void)World.setBudget(Tables.data(), Tables.size());
 }
 
 void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options)

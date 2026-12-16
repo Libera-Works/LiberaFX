@@ -10,7 +10,10 @@
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/detail/LbJson.h"
 
+#include "liberafx/LbCoordinateBasis.h"
+#include <cstdint>
 #include <cstring>
+#include <string>
 #include <string_view>
 
 namespace liberafx {
@@ -103,10 +106,13 @@ auto SpawnableHost::Impl::qualityStopTier() const noexcept -> std::uint32_t
 
 auto SpawnableHost::Impl::applyQualityStops() -> Result
 {
-  if (qualityStops.empty()) return Result::Ok;
+  // #233: a budget Stop stops every group and every CPU system of the root (instances end with their groups).
+  const auto budgetStopped = currentBudget().state == BudgetState::Stopped;
+  if (cpuParticles) cpuParticles->setBudgetStopped(budgetStopped);
+  if (qualityStops.empty() && !budgetStopped && templates.empty()) return Result::Ok;
   const auto tier = qualityStopTier();
   for (auto &state : templates) {
-    const auto stopped = ((state->stoppedTiers >> tier) & 1u) != 0;
+    const auto stopped = budgetStopped || ((state->stoppedTiers >> tier) & 1u) != 0;
     const auto starting = stopped && !state->qualityStopped;
     state->qualityStopped = stopped;
     if (!starting) continue;
@@ -130,6 +136,7 @@ auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std:
     -> bool
 {
   if (!systemId) return false;
+  if (impl_->currentBudget().state == BudgetState::Stopped) return true; // #233
   const auto tier = impl_->qualityStopTier();
   for (const auto &stop : impl_->qualityStops) {
     if (stop.kind != 2 || stop.root != (containerId == nullptr)) continue;
@@ -137,6 +144,88 @@ auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std:
     if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((stop.tiers >> tier) & 1u) != 0;
   }
   return false;
+}
+
+// #233 (quality-lod.md §8.3): "budget": { "group": "Ambient", "priority": 0, "whenOver": "hide" | "stop" | "never" }.
+auto SpawnableHost::Impl::loadBudget(const json::Value &root) -> Result
+{
+  budgetSettings = {};
+  if (!root.isObject() || !root.has("budget")) return Result::Ok;
+  const auto &budget = root["budget"];
+  if (!budget.isObject()) return Result::InvalidBinary;
+  if (budget.has("group")) {
+    const auto &group = budget["group"];
+    if (!group.isString() || group.string().size() > kLbMaxBudgetGroupName) return Result::InvalidBinary;
+    budgetSettings.group = std::string(group.string());
+  }
+  if (budget.has("priority")) {
+    const auto priority = budget["priority"].integer(INT64_MIN);
+    if (priority < -1000000 || priority > 1000000) return Result::InvalidBinary;
+    budgetSettings.priority = static_cast<std::int32_t>(priority);
+  }
+  if (budget.has("whenOver")) {
+    const auto when = budget["whenOver"].string();
+    if (when == "hide") budgetSettings.whenOver = BudgetWhenOver::Hide;
+    else if (when == "stop") budgetSettings.whenOver = BudgetWhenOver::Stop;
+    else if (when == "never") budgetSettings.whenOver = BudgetWhenOver::Never;
+    else return Result::InvalidBinary;
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::budgetSettings() const noexcept -> const BudgetSettings & { return impl_->budgetSettings; }
+
+auto SpawnableHost::setBudgetPriority(std::int32_t priority, bool overridePriority) noexcept -> Result
+{
+  if (overridePriority && (priority < -1000000 || priority > 1000000)) return Result::InvalidArgument;
+  impl_->budgetPriorityOverridden = overridePriority;
+  impl_->budgetPriorityOverride = overridePriority ? priority : 0;
+  return Result::Ok;
+}
+
+auto SpawnableHost::Impl::currentBudget() const noexcept -> BudgetReport
+{
+  auto report = budgetReport;
+  if (budgetEpoch && budgetEpoch->load(std::memory_order_relaxed) != budgetEpochSeen) {
+    report.state = BudgetState::Run;
+    report.reason = BudgetReason::None;
+  }
+  return report;
+}
+
+auto SpawnableHost::budget() const noexcept -> BudgetReport
+{
+  auto report = impl_->currentBudget();
+  report.priority = impl_->budgetPriorityOverridden ? impl_->budgetPriorityOverride : impl_->budgetSettings.priority;
+  return report;
+}
+
+auto SpawnableHost::budgetHidden() const noexcept -> bool { return impl_->currentBudget().state != BudgetState::Run; }
+
+auto SpawnableHost::applyBudget(const BudgetReport &report, BudgetEpoch epoch) noexcept -> void
+{
+  impl_->budgetReport = report;
+  impl_->budgetEpochSeen = epoch ? epoch->load(std::memory_order_relaxed) : 0;
+  impl_->budgetEpoch = std::move(epoch);
+}
+
+auto SpawnableHost::budgetCosts() const noexcept -> std::array<std::uint64_t, kLbBudgetCostCount>
+{
+  const auto &host = *impl_;
+  auto costs = std::array<std::uint64_t, kLbBudgetCostCount>{1, 0, host.engineStatistics.gpuCapacity};
+  if (host.cpuParticles) costs[1] += host.cpuParticles->liveParticles();
+  for (const auto &state : host.templates)
+    if (state)
+      for (const auto &instance : state->instances)
+        if (instance.cpuParticles) costs[1] += instance.cpuParticles->liveParticles();
+  return costs;
+}
+
+void SpawnableHost::budgetPosition(double hostOut[3]) const noexcept {
+  const auto &owner = impl_->ownerMatrix;
+  const double effect[3] = {owner[3], owner[7], owner[11]};
+  if (convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, true, effect, 3, hostOut) != Result::Ok)
+    hostOut[0] = hostOut[1] = hostOut[2] = 0;
 }
 
 } // namespace liberafx

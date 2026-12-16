@@ -140,6 +140,10 @@ public sealed class QualityLodView : UserControl
         _list.Children.Add(Muted(text.Get("QualityLod.LodHint"), 900));
         if (graph.SelectedQualityLodTier is { } stale && !tiers.Contains(stale)) graph.SelectedQualityLodTier = null;
         _list.Children.Add(TierCards(graph, tiers));
+        // #233: the effect's budget group, priority and When over budget.
+        _list.Children.Add(Heading(text.Get("QualityLod.Budget")));
+        _list.Children.Add(Muted(text.Get("QualityLod.BudgetHint"), 900));
+        _list.Children.Add(QualityLodBudget.Build(graph, QueueRefresh));
         _inspector.ShowTitle = _inspectorProvider is null;
         if (graph.SelectedQualityLodTier is { } tier) _inspector.Show(graph, tier);
         else _inspector.Clear();

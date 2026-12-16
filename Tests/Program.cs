@@ -1176,6 +1176,12 @@ internal static class Program
             LiberaFx.Tests.DrawOrderTests.Run();
             return;
         }
+        if (args is ["--budget"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.BudgetTests.Run();
+            return;
+        }
         if (args is ["--quality-stop"])
         {
             InitializeIsolatedUi();

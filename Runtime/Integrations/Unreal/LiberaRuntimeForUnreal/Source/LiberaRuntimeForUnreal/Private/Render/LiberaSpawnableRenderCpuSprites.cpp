@@ -221,7 +221,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Render View."));
     if (SetLiberaRenderGraphQuality(evaluator, instance.Definition->Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     // #151 fix 2b: sprites under a Render Texture target stay on the CPU path.
     if (system.GpuSprites && system.GpuProgram && system.TargetSlot.IsNone() &&
         CVarLiberaCpuSpritesGpu.GetValueOnGameThread() != 0)

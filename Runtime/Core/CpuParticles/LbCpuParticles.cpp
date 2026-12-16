@@ -587,7 +587,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         ? std::min<std::uint32_t>(static_cast<std::uint32_t>(quality.tier), 4u) : 2u;
     for (auto& system : impl_->systems)
     {
-        if ((system->stoppedTiers >> tier) & 1u)
+        if (impl_->budgetStopped || ((system->stoppedTiers >> tier) & 1u))
         {
             if (const auto held = system->holdStopped(root, time); held != Result::Ok)
             {
@@ -1308,6 +1308,15 @@ auto CpuParticleWorld::setQualityStops(const std::uint8_t systemId[16], std::uin
     return Result::InvalidArgument;
 }
 
+void CpuParticleWorld::setBudgetStopped(bool stopped) noexcept { impl_->budgetStopped = stopped; }
+
+std::uint64_t CpuParticleWorld::liveParticles() const noexcept
+{
+    auto total = std::uint64_t{};
+    for (const auto& system : impl_->systems) total += system->live;
+    return total;
+}
+
 auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexcept -> Result
 {
     if (!std::isfinite(time) || time < 0 || time < lastTime) return Result::InvalidArgument;
@@ -1377,6 +1386,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
 {
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     clear();
+    impl_->budgetStopped = false; // #233
     // #152: the emission totals restart, so do the events counted so far.
     for (auto& source : impl_->pointSets.sources) source->eventTotal = 0;
     for (auto& pointer : impl_->systems) {

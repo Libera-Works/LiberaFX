@@ -38,7 +38,7 @@ public sealed record StatisticsCounterRow(string Id, string Kind, string Title, 
 /// </summary>
 public sealed record EffectStatisticsReport(double Seconds, int Frames, double AdvanceAverageMs, double AdvanceMaxMs,
     ulong PeakCpuParticles, NativeEffectStatistics Last, IReadOnlyList<StatisticsSystemRow> Systems,
-    IReadOnlyList<StatisticsCounterRow> Counters)
+    IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null)
 {
     public bool HasDrops => Counters.Any(counter => counter.Value > 0);
 
@@ -66,6 +66,7 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
         }
         lines.AddRange(Counters.Where(counter => counter.Value > 0).Select(counter =>
             $"{counter.Title}: {counter.Value}" + (counter.LimitId is { Length: > 0 } limit ? LimitRegistry.Cite(limit) : "")));
+        if (Budget is { } budget) lines.AddRange(budget.Lines()); // #233
         return lines;
     }
 }
@@ -74,9 +75,13 @@ public static class EffectStatisticsMeasurement
 {
     public const double MaximumSeconds = 60;
 
-    /// <summary>Compiles the effect, plays it from zero for <paramref name="seconds"/> and reads the statistics.</summary>
+    /// <summary>
+    /// Compiles the effect, plays it from zero for <paramref name="seconds"/> and reads the statistics. #233: with
+    /// <paramref name="budgetProfile"/> (.lfxprofile text) it plays inside an effect world with that profile's budget at
+    /// <paramref name="qualityTier"/> (null: High) and reports what the budget made of the instance.
+    /// </summary>
     public static EffectStatisticsReport Measure(GraphSnapshot root, string nativeLibrary, double seconds = 2,
-        double framesPerSecond = 60)
+        double framesPerSecond = 60, string? budgetProfile = null, int? qualityTier = null)
     {
         if (!double.IsFinite(seconds) || seconds <= 0 || seconds > MaximumSeconds)
             throw new ArgumentException($"seconds must be more than 0 and at most {MaximumSeconds}.");
@@ -86,6 +91,9 @@ public static class EffectStatisticsMeasurement
         using var host = new EditorNativeHostSession(package, nativeLibrary);
         if (!host.SupportsStatistics)
             throw new NotSupportedException("The native runtime has no statistics; rebuild liberafx_native.");
+        if (qualityTier is { } tier) host.SetQualityTier(tier);
+        if (budgetProfile is not null) host.UseBudgetProfile(budgetProfile);
+        var budget = new StatisticsBudget.Collector(root.LodLevels?.Budget ?? EffectBudget.Default, budgetProfile is not null);
         var delta = 1 / framesPerSecond;
         var frames = (int)Math.Ceiling(seconds * framesPerSecond);
         var peak = 0UL;
@@ -98,6 +106,7 @@ public static class EffectStatisticsMeasurement
             host.Advance(time, delta);
             var now = host.ReadStatistics();
             peak = Math.Max(peak, now.CpuParticles);
+            budget.Add(host.ReadBudget(), time, now.CpuParticles);
             foreach (var system in now.SystemList)
                 peaks[system.SystemId] = Math.Max(peaks.GetValueOrDefault(system.SystemId), system.Particles);
         }
@@ -110,7 +119,7 @@ public static class EffectStatisticsMeasurement
             system.DroppedEvents, system.DroppedSignals, Path(system.Spawn, names), Path(system.Update, names))).ToArray();
         return new(time, played,
             last.AdvanceCount == 0 ? 0 : last.AdvanceTotalNs / (double)last.AdvanceCount / 1e6, last.AdvanceMaxNs / 1e6,
-            peak, last, systems, Counters(last.Counters));
+            peak, last, systems, Counters(last.Counters), budget.Build());
     }
 
     /// <summary>The counters with their registry entries (engine counters read 0 in the editor).</summary>

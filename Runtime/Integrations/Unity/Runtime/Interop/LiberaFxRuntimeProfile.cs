@@ -11,9 +11,11 @@ namespace LiberaFx.Unity
     {
         public const uint MaxEffects = 0, MaxActivePerTemplate = 1, MemoryPerTemplateKiB = 2, PreparedHostPool = 3,
             MaxCpuParticles = 4, MaxGpuParticles = 5, FluidMemoryMiB = 6, FieldMemoryMiB = 7, ConstraintIterations = 8,
-            PreparedPoolMemoryMiB = 9, PreparedPoolIdleTrimSeconds = 10;
+            PreparedPoolMemoryMiB = 9, PreparedPoolIdleTrimSeconds = 10, BudgetEffects = 11; // #233
 
         private static ulong active;
+        /// <summary>#233: the active profile's native handle (0 = none), for the shared world's budget.</summary>
+        internal static ulong Handle => active;
         private static string activeText;
 
         /// <summary>Parses and activates a profile; null or empty clears it. Returns false with the error ("line N: …").</summary>

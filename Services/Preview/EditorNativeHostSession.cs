@@ -96,7 +96,8 @@ public sealed partial class EditorNativeHostSession : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         for (var attempt = 0; attempt < 64; ++attempt)
         {
-            var result = Fn<AdvanceHost>("libera_spawnable_host_advance")(_handle, time, delta);
+            var result = _budgetWorld != 0 ? AdvanceThroughWorld(time, delta) // #233
+                : Fn<AdvanceHost>("libera_spawnable_host_advance")(_handle, time, delta);
             Drain();
             if (result == 6) continue;
             Check(result);
@@ -224,6 +225,7 @@ public sealed partial class EditorNativeHostSession : IDisposable
         _disposed = true;
         try
         {
+            ReleaseBudget(); // #233: the world first (it names the host in its frames only)
             if (_handle != 0)
             {
                 var handle = _handle;

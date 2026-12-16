@@ -826,6 +826,7 @@ struct CpuParticleWorld::Impl final {
     std::vector<CustomNodeDescriptor> signals;
     bool lifecycleConfigurationOpen = true;
     bool lifecycleJournalsEnabled = false;
+    bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     std::vector<world_field::Definition> worldFields;
     std::vector<world_field::Memory> fieldMemory; // one per definition once bound
     std::vector<std::uint32_t> gpuFieldPack;      // W6-1: packed bindings of the last bind

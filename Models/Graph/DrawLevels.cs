@@ -30,6 +30,10 @@ public sealed record ScopeLodLevels(
     [property: JsonPropertyName("tiers")] IReadOnlyList<LodTierBands> Tiers,
     [property: JsonPropertyName("transition")] double? Transition = null)
 {
+    /// <summary>#233: the effect's budget group, priority and When over budget (null = the defaults).</summary>
+    [JsonPropertyName("budget"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EffectBudget? Budget { get; init; }
+
     public static ScopeLodLevels Default { get; } =
         new(DrawLevels.DefaultHysteresis, Enumerable.Repeat(LodTierBands.None, QualityLevels.TierCount).ToArray());
 }
@@ -79,6 +83,7 @@ public static class DrawLevels
             if (tier?.Bands is null) throw new InvalidDataException("Each tier lists its LOD bands.");
             QualityLevels.ValidateBands(tier.Bands);
         }
+        if (levels.Budget is { } budget) EffectBudget.Validate(budget);
     }
 
     /// <summary>The scope's settings, or null when nothing is stored (no bands anywhere, default hysteresis).</summary>
@@ -102,7 +107,8 @@ public static class DrawLevels
     }
 
     public static bool IsDefault(ScopeLodLevels levels) =>
-        levels.Hysteresis == DefaultHysteresis && levels.Transition is null && levels.Tiers.All(tier => tier.Preset is null && tier.Bands.Count == 0);
+        levels.Hysteresis == DefaultHysteresis && levels.Transition is null && levels.Tiers.All(tier => tier.Preset is null && tier.Bands.Count == 0) &&
+        (levels.Budget is null || levels.Budget.IsDefault);
 
     public static ScopeLodLevels Effective(ScopeLodLevels? levels) => levels ?? ScopeLodLevels.Default;
 

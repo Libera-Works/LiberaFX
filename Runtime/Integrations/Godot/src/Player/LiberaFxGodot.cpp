@@ -54,6 +54,7 @@ void LiberaSharedEffectWorld::_process(double)
     }
     auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(ready_[0].player));
     updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
+    beforeBudget(firstPlayer); // #233
     const auto status = world_->advance(frames_.data(), count);
     physics_.clear();
     if (status == Result::Ok) {
@@ -69,6 +70,7 @@ void LiberaSharedEffectWorld::_process(double)
         if (host && index < count && frames_[index].host == host) {
             player->record_shared_frame(count, world_->stats().lastExecutingLanes);
             const auto result = status == Result::Ok ? frames_[index].result : host->advance(next.time, next.delta);
+            player->apply_budget_visibility(host->budgetHidden()); // #233
             player->complete_shared(next.generation, next.time, result);
         }
     }
@@ -100,6 +102,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         entries.push_back(entry);
     }
     updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr : players[0]->get_viewport());
+    beforeBudget(players.empty() ? nullptr : players[0]); // #233
     const auto status = world_->advance(frames.data(), frames.size());
     physics_.clear();
     if (status == Result::Ok) {
@@ -114,6 +117,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         if (!host || frames[entry.frame].host != host) { continue; }
         player->record_shared_frame(frames.size(), world_->stats().lastExecutingLanes);
         const auto result = status == Result::Ok ? frames[entry.frame].result : host->advance(entry.time, delta);
+        player->apply_budget_visibility(host->budgetHidden()); // #233
         const auto completed = player->complete_shared(entry.generation, entry.time, result);
         if (first == 0) first = completed;
     }

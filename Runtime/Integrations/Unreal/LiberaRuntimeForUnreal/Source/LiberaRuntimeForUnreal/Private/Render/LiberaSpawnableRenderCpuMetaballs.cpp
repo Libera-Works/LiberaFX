@@ -229,7 +229,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     batch.MetaballIndices.Append(reinterpret_cast<const uint32*>(mesh.indices.data()), static_cast<int32>(mesh.indices.size()));
 
     const auto* root = actor->GetRootComponent();
-    const bool visible = !actor->IsHidden() && (!root || root->IsVisible()) && batch.MetaballIndices.Num() > 0;
+    const bool visible = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible()) && batch.MetaballIndices.Num() > 0;
     if (visible)
     {
         batch.MetaballPrimitive->SetLocalBounds(FBoxSphereBounds(box));

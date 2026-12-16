@@ -1,6 +1,7 @@
 #include "liberafx/LbEffectWorld.h"
 #include "LbWorldField.h"
 #include "LbSharedPointSetsInternal.h"
+#include "LbEffectWorldBudget.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -55,6 +56,7 @@ struct EffectWorld::Impl final
     bool fieldOriginSet = false;
     // #201: the shared Point Sets publishers put here, gathered for the readers before each advance.
     shared_points::Registry sharedPoints;
+    effect_world_budget::State budget; // #233
     ~Impl()
     {
         {
@@ -286,6 +288,8 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         return Result::InsufficientWork;
     }
     auto fieldBinding = FieldBinding{frames, count};
+    // #233: the budget states are inputs of this advance (taken before any host runs; quality-lod.md §8.3).
+    if (const auto budget = effect_world_budget::decide(impl.budget, frames, count); budget != Result::Ok) return budget;
     impl.active = true;
     impl.frames = frames;
     impl.count = count;
@@ -685,4 +689,23 @@ Result EffectWorld::sharedPointStats(const char *name, shared_points::NameStats 
         return Result::InsufficientWork;
     }
 }
+Result EffectWorld::setViews(const double *positions, std::size_t count) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    return effect_world_budget::setViews(impl_->budget, positions, count);
+}
+
+Result EffectWorld::setBudget(const BudgetTable *tiers, std::size_t count) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    return effect_world_budget::setTiers(impl_->budget, tiers, count);
+}
+
+BudgetUsage EffectWorld::budgetUsage() const noexcept { return impl_->budget.usage; }
+
+Result EffectWorld::budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept
+{
+    return effect_world_budget::groupUsage(impl_->budget, index, out);
+}
+
 } // namespace liberafx

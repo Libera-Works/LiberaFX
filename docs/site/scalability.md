@@ -107,6 +107,29 @@ When the game passes nothing, the profile's `defaultTier` is used, then the proj
 
 Which renderers draw at each tier and camera distance is set per effect on the [Quality and LOD](quality-lod.md) page.
 
+### Budget (optional) {#budget}
+
+Without budget keys there is no budget (the default): every effect runs. To have the shared effect world keep effects within limits, set any of these; each value is a whole number or `unlimited`, and a key left out is unlimited:
+
+```ini
+[limits]
+budgetEffects = 200            ; effect instances that may run at once
+maxCpuParticles = 20000        ; live CPU particles of all running effects
+maxGpuParticles = unlimited    ; GPU particle slots
+
+[budget.Ambient]               ; a budget group (named in the project settings)
+effects = 40
+cpuParticles = 4000            ; gpuParticles too; a group without numbers is unlimited
+
+[tier.Low.budget.Ambient]      ; per tier
+effects = 10
+
+[tier.Cinematic]
+budgetEffects = unlimited
+```
+
+While a limit is exceeded the least significant effects are hidden or stopped, as each effect's **When over budget** says ([Quality and LOD](quality-lod.md#budget)). The engines pass their game cameras for the distance. The game can override an instance's priority (`libera_spawnable_host_set_budget_priority`) and read its state and the world's use (`libera_spawnable_host_budget`, `libera_effect_world_budget_usage`, and per group `libera_effect_world_budget_groups` / `libera_effect_world_budget_group_usage`). Removing the budget (profile 0) brings every reduced instance back at once. The editor's Statistics card shows what a profile's budget makes of one effect ([Quality and LOD](quality-lod.md#budget)).
+
 ### When something does not fit
 
 Particle spawns beyond a system's capacity, and particle events or signals beyond their queues, are **dropped and counted**. The effect keeps running. Each engine logs one warning per effect and kind the first time it happens; see [SDK and runtime reference](engine-integration.md) for the drop-counter APIs. A fluid whose grids would exceed `fluidMemoryMiB` does not start; it is counted the same way.

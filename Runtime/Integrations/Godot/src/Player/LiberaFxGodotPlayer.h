@@ -89,6 +89,9 @@ class LiberaSharedEffectWorld final : public Node {
     // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
     CoordinateBasis basis_ = CoordinateBasis::godot();
     bool mixedBasisWarned_ = false; // #162: one world = one basis
+    // #233 (LiberaFxGodotPlayerBudget.cpp): the profile the budget came from (player id, its revision) and the views.
+    uint64_t budgetPlayer_ = 0, budgetRevision_ = UINT64_MAX;
+    void beforeBudget(LiberaEffectPlayer* first);
     std::vector<FieldPhysicsEvent> physics_;
     void applyPhysicsEvents();
     // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
@@ -399,6 +402,11 @@ public:
     // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
     void set_runtime_profile(const String& path);
     String get_runtime_profile() const { return runtimeProfilePath_; }
+    // #233 (LiberaFxGodotPlayerBudget.cpp): the shared world's budget source and its Hidden state, applied to the
+    // player's own render roots (simulates, draws nothing).
+    const std::optional<liberafx::profile::RuntimeProfile>& runtime_profile() const { return runtimeProfile_; }
+    std::uint64_t runtime_profile_revision() const { return runtimeProfileRevision_; }
+    void apply_budget_visibility(bool hidden);
     // #94 named camera views: "Game" is camera_path (or the viewport camera), "Menu" is menu_camera_path, other
     // names come from set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
     void set_menu_camera_path(const NodePath& path) { menuCameraPath_ = path; }
@@ -535,6 +543,8 @@ private:
     std::uint64_t reportedVisibilitySkips_ = 0, reportedFluidDrops_ = 0;
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
+    std::uint64_t runtimeProfileRevision_ = 0;
+    bool budgetHidden_ = false;
     NodePath menuCameraPath_;
     double cameraCutDistance_ = 10;
     std::map<std::string, NodePath> cameraViews_;

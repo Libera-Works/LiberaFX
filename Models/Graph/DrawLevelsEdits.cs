@@ -27,6 +27,16 @@ public static class DrawLevelsEdits
     public static GraphSnapshot SetTransition(GraphSnapshot root, double? seconds) =>
         SetLevels(root, Levels(root) with { Transition = seconds });
 
+    /// <summary>#233: the effect's budget group (null or "" = none), priority and When over budget.</summary>
+    public static GraphSnapshot SetBudget(GraphSnapshot root, EffectBudget budget)
+    {
+        var normalized = budget with { Group = string.IsNullOrWhiteSpace(budget.Group) ? null : budget.Group.Trim() };
+        EffectBudget.Validate(normalized);
+        return SetLevels(root, Levels(root) with { Budget = normalized.IsDefault ? null : normalized });
+    }
+
+    public static EffectBudget Budget(GraphSnapshot root) => Levels(root).Budget ?? EffectBudget.Default;
+
     /// <summary>A tier uses a project preset (its bands copied), or with null custom bands (the current bands kept).</summary>
     public static GraphSnapshot SetPreset(GraphSnapshot root, int tier, Guid? presetId, IReadOnlyList<LodPreset> presets)
     {

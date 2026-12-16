@@ -32,6 +32,33 @@ int main()
     apply(profile, HostQualityTier::High, world);
     LIBERAFX_CHECK(world.maximumEffects == 256);
 
+    // #233: the budget keys, world and per group; a tier section replaces a group's number at that tier.
+    RuntimeProfile budgets;
+    LIBERAFX_CHECK(parse("[limits]\nbudgetEffects = 40\nmaxGpuParticles = 0\n[budget.Ambient]\neffects = 8\ncpuParticles = 5000\n"
+                         "[tier.Low.budget.Ambient]\neffects = 2\n[budget.Combat Hits]\ngpuParticles = 0\n",
+                         budgets, error) == Result::Ok && budgets.warnings.empty());
+    LIBERAFX_CHECK(limitKey(Limit::BudgetEffects) == "budgetEffects");
+    const auto low = budget(budgets, HostQualityTier::Low);
+    const auto high = budget(budgets, HostQualityTier::High);
+    // Left out = unlimited (the default: no budget); 0 is a real limit.
+    LIBERAFX_CHECK(low.world[0] == 40 && low.world[1] == kLbBudgetUnlimited && low.world[2] == 0);
+    LIBERAFX_CHECK(low.groups.size() == 2 && low.groups[0].name == "Ambient" && low.groups[1].name == "Combat Hits");
+    LIBERAFX_CHECK(low.groups[0].limits[0] == 2 && low.groups[0].limits[1] == 5000 && high.groups[0].limits[0] == 8);
+    LIBERAFX_CHECK(low.groups[0].limits[2] == kLbBudgetUnlimited && low.groups[1].limits[0] == kLbBudgetUnlimited);
+    // "unlimited" is explicit, also to lift a number at one tier.
+    LIBERAFX_CHECK(parse("[limits]\nbudgetEffects = 40\n[tier.Cinematic]\nbudgetEffects = unlimited\n[budget.A]\neffects = 3\n"
+                         "[tier.Ultra.budget.A]\neffects = unlimited\n", budgets, error) == Result::Ok);
+    LIBERAFX_CHECK(budget(budgets, HostQualityTier::Cinematic).world[0] == kLbBudgetUnlimited &&
+                   budget(budgets, HostQualityTier::High).world[0] == 40);
+    LIBERAFX_CHECK(budget(budgets, HostQualityTier::Ultra).groups[0].limits[0] == kLbBudgetUnlimited &&
+                   budget(budgets, HostQualityTier::Low).groups[0].limits[0] == 3);
+    LIBERAFX_CHECK(budget(RuntimeProfile{}, HostQualityTier::High).world == kLbBudgetNoLimits); // no profile: no budget
+    LIBERAFX_CHECK(parse("[limits]\nmaxEffects = unlimited\n", budgets, error) == Result::InvalidArgument); // budget keys only
+    LIBERAFX_CHECK(parse("[budget.Bad/Name]\neffects = 1\n", budgets, error) == Result::InvalidArgument);
+    LIBERAFX_CHECK(parse("[tier.Huge.budget.A]\neffects = 1\n", budgets, error) == Result::InvalidArgument);
+    LIBERAFX_CHECK(parse("[budget.A]\neffects = -1\n", budgets, error) == Result::InvalidArgument);
+    LIBERAFX_CHECK(parse("[limits]\nbudgetEffects = 0\n", budgets, error) == Result::Ok); // 0: only Never effects run
+
     // #153: the prepared pool budget key.
     RuntimeProfile pools;
     LIBERAFX_CHECK(parse("[limits]\npreparedHostPool = 64\npreparedPoolMemoryMiB = 96\n[tier.Low]\npreparedPoolMemoryMiB = 32\n",

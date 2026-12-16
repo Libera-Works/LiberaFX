@@ -270,6 +270,10 @@ public:
     // stopped at quality tier t (not simulated, no particles; it starts empty when its tier draws it again).
     // InvalidArgument for an unknown system.
     Result setQualityStops(const std::uint8_t systemId[16], std::uint8_t stoppedTiers) noexcept;
+    // #233 (quality-lod.md §8.3): the budget stops every system of the world (as a Stop row at every tier) while set.
+    void setBudgetStopped(bool stopped) noexcept;
+    // Live particles of every system (#233 budget costs).
+    std::uint64_t liveParticles() const noexcept;
     bool supportsPoolReuse() const noexcept;
     bool usesDescriptor(const CustomNodeDescriptor &) const noexcept;
     Result resetForPoolReuse() noexcept;

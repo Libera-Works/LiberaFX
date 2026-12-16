@@ -17,15 +17,18 @@ public sealed class QualityLodMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_quality_lod", Destructive = false, OpenWorld = false)]
-    [Description("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance. Drawing only, except rows set to Stop (whenOff): a Spawnable Group or CPU / GPU Particle row with whenOff 'stop' also stops its simulation at the quality tiers it is off at (its particles and instances end, spawns are dropped, it starts empty when on again); LOD distances never stop a simulation, and Hide (the default) only stops drawing. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance) and one transition (0..10 seconds; unset = the project's value from libera_quality_settings, 0.5 by default: when a camera crosses a border, draws that turn off or on there keep drawing that long so a Render Graph with a LOD Fade node can fade them; draws without LOD Fade switch at once; 0 = always at once); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), transition (value in seconds; negative = use the project's value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"), whenOff (nodeId of a Spawnable Group or CPU / GPU Particle row, membership \"stop\" or \"hide\"). Presets are baked when the effect compiles. Returns the tiers, the bands, the rows (nodeId, kind, membership, whenOff on rows that simulate, children) and notes a compile would print.")]
+    [Description("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance. Drawing only, except rows set to Stop (whenOff): a Spawnable Group or CPU / GPU Particle row with whenOff 'stop' also stops its simulation at the quality tiers it is off at (its particles and instances end, spawns are dropped, it starts empty when on again); LOD distances never stop a simulation, and Hide (the default) only stops drawing. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance) and one transition (0..10 seconds; unset = the project's value from libera_quality_settings, 0.5 by default: when a camera crosses a border, draws that turn off or on there keep drawing that long so a Render Graph with a LOD Fade node can fade them; draws without LOD Fade switch at once; 0 = always at once); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), transition (value in seconds; negative = use the project's value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"), whenOff (nodeId of a Spawnable Group or CPU / GPU Particle row, membership \"stop\" or \"hide\"), budget (group, priority, whenOver). Budget (#233) is opt-in: by default every limit is unlimited and nothing is ranked, hidden or stopped (classic behaviour). With limits set, the game's shared effect world counts live instances, CPU particles and GPU slots against limits of the platform profile (.lfxprofile budgetEffects / maxCpuParticles / maxGpuParticles, and per project budget group [budget.<Group>]; each a number or 'unlimited', unset = unlimited); while over, the least significant instances (lower priority, then farther from the nearest camera, then younger, then a stable id: deterministic) are reduced by their whenOver: hide (simulate, draw nothing), stop (like a Stop row: particles and spawns end, comes back empty) or never (always kept, still counted). A reduced instance comes back when it fits under 90% and was reduced at least 0.5 s. group is a project budget group (libera_quality_settings) or empty; priority -1000000..1000000 (higher is kept), the game may override it per instance. Presets are baked when the effect compiles. Returns the tiers, the bands, the budget, the rows (nodeId, kind, membership, whenOff on rows that simulate, children) and notes a compile would print.")]
     public static Task<string> QualityLod(ActiveGraphProvider graphs,
-        [Description("read, hysteresis, transition, preset, bands, membership or whenOff.")] string action = "read",
+        [Description("read, hysteresis, transition, preset, bands, membership, whenOff or budget.")] string action = "read",
         [Description("Quality tier 0..4 (preset, bands, membership).")] int tier = 2,
         [Description("Hysteresis 0..0.5 (hysteresis), or the transition in seconds 0..10 (transition).")] double value = 0.1,
         [Description("A project LOD preset id (preset); empty for custom bands.")] string? presetId = null,
         [Description("Band distances in metres, comma-separated (bands).")] string? bands = null,
         [Description("Row node GUID (membership): a renderer card, a draw or a Spawnable Group, nodeId from read.")] string? nodeId = null,
-        [Description("all, never, or LOD indices such as \"0,1\" (membership); stop or hide (whenOff).")] string? membership = null) =>
+        [Description("all, never, or LOD indices such as \"0,1\" (membership); stop or hide (whenOff).")] string? membership = null,
+        [Description("Budget group name (budget); empty = none; omit to keep.")] string? group = null,
+        [Description("Budget priority -1000000..1000000, higher is kept (budget); omit to keep.")] int? priority = null,
+        [Description("hide, stop or never (budget); omit to keep.")] string? whenOver = null) =>
         Execute(() =>
         {
             var graph = graphs.Graph;
@@ -69,21 +72,35 @@ public sealed class QualityLodMcpTools
                     DrawLevelsEdits.SetStop(root, row, stop);
                     graph.SetQualityStop(row, stop);
                     break;
-                default: throw new ArgumentException("action is read, hysteresis, transition, preset, bands, membership or whenOff.");
+                case "budget":
+                    var current = DrawLevelsEdits.Budget(root);
+                    var budget = current with
+                    {
+                        Group = group is null ? current.Group : group.Trim(),
+                        Priority = priority ?? current.Priority,
+                        WhenOver = whenOver?.Trim() ?? current.WhenOver
+                    };
+                    if (budget.Group is { Length: > 0 } name && !QualityLevels.BudgetGroups.Contains(name))
+                        throw new ArgumentException($"'{name}' is not a budget group of the project (libera_quality_settings action budgetGroups).");
+                    DrawLevelsEdits.SetBudget(root, budget);
+                    graph.SetEffectBudget(budget);
+                    break;
+                default: throw new ArgumentException("action is read, hysteresis, transition, preset, bands, membership, whenOff or budget.");
             }
             return Describe(graph);
         });
 
     [McpServerTool(Name = "libera_quality_settings", Destructive = false, OpenWorld = false)]
-    [Description("Read or edit the active project's quality tiers and LOD presets, saved in its Project settings file (project.lfxsettings, libera_project_settings_file). Five fixed tier slots (0..4): each has a name and whether the project uses it; defaultTier is the tier used when the game passes none. LOD presets are named band lists (increasing metres) that effects reference by id; an effect picks up a changed preset on its next compile. lodTransition is the LOD transition window in seconds (0..10, default 0.5) every effect uses unless it sets its own (libera_quality_lod transition). action: read (default), tier (index, name, used), default (index), transition (seconds), preset (id to replace or omit to add, name, bands as \"20, 60\"), removePreset (id). Effects keep a copy of a removed preset's bands and say so when they compile.")]
+    [Description("Read or edit the active project's quality tiers and LOD presets, saved in its Project settings file (project.lfxsettings, libera_project_settings_file). Five fixed tier slots (0..4): each has a name and whether the project uses it; defaultTier is the tier used when the game passes none. LOD presets are named band lists (increasing metres) that effects reference by id; an effect picks up a changed preset on its next compile. lodTransition is the LOD transition window in seconds (0..10, default 0.5) every effect uses unless it sets its own (libera_quality_lod transition). action: read (default), tier (index, name, used), default (index), transition (seconds), preset (id to replace or omit to add, name, bands as \"20, 60\"), removePreset (id), budgetGroups (names, comma-separated: the whole list). Effects keep a copy of a removed preset's bands and say so when they compile. Budget groups (#233) are names effects pick (libera_quality_lod action budget); their limits are per platform and tier in the .lfxprofile ([budget.<Group>] / [tier.<Tier>.budget.<Group>] with effects, cpuParticles, gpuParticles, each a number or 'unlimited'; a group without numbers is unlimited). Budgets are opt-in: without numbers nothing is limited.")]
     public static Task<string> QualitySettings(MainViewModel documents,
-        [Description("read, tier, default, transition, preset or removePreset.")] string action = "read",
+        [Description("read, tier, default, transition, preset, removePreset or budgetGroups.")] string action = "read",
         [Description("Tier slot 0..4 (tier, default).")] int index = 2,
         [Description("Tier or preset name.")] string? name = null,
         [Description("Whether the project uses the tier (tier).")] bool used = true,
         [Description("Preset id (preset to replace, removePreset).")] string? id = null,
         [Description("Preset band distances in metres, comma-separated (preset).")] string? bands = null,
-        [Description("The project's LOD transition window in seconds 0..10 (transition); omit or negative for the default 0.5.")] double? seconds = null) =>
+        [Description("The project's LOD transition window in seconds 0..10 (transition); omit or negative for the default 0.5.")] double? seconds = null,
+        [Description("Budget group names, comma-separated, the whole list (budgetGroups).")] string? names = null) =>
         Execute(() =>
         {
             var profiles = documents.TeamProfiles;
@@ -92,7 +109,13 @@ public sealed class QualityLodMcpTools
             var defaultTier = settings.EffectiveDefaultQualityTier;
             var presets = settings.EffectiveLodPresets.ToList();
             var transition = settings.LodTransition;
-            if (action != "read")
+            if (action == "budgetGroups")
+            {
+                var list = (names ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (!profiles.SaveBudgetGroups(profiles.Active.Id, list)) throw new InvalidOperationException(profiles.Status);
+                settings = profiles.Active.Settings;
+            }
+            else if (action != "read")
             {
                 switch (action)
                 {
@@ -119,7 +142,7 @@ public sealed class QualityLodMcpTools
                         var removed = Guid.TryParse(id, out var removeId) ? presets.RemoveAll(item => item.Id == removeId) : 0;
                         if (removed == 0) throw new ArgumentException($"No LOD preset has id '{id}'.");
                         break;
-                    default: throw new ArgumentException("action is read, tier, default, transition, preset or removePreset.");
+                    default: throw new ArgumentException("action is read, tier, default, transition, preset, removePreset or budgetGroups.");
                 }
                 if (!profiles.SaveQualityLevels(profiles.Active.Id, tiers, defaultTier, presets, transition)) throw new InvalidOperationException(profiles.Status);
                 settings = profiles.Active.Settings;
@@ -129,7 +152,8 @@ public sealed class QualityLodMcpTools
                 tiers = settings.EffectiveQualityTiers.Select((tier, slot) => new { index = slot, tier.Name, tier.Used }),
                 defaultTier = settings.EffectiveDefaultQualityTier,
                 lodPresets = settings.EffectiveLodPresets,
-                lodTransition = settings.EffectiveLodTransition
+                lodTransition = settings.EffectiveLodTransition,
+                budgetGroups = settings.EffectiveBudgetGroups
             };
         });
 
@@ -169,6 +193,7 @@ public sealed class QualityLodMcpTools
             tiers = QualityLevels.Tiers.Select((tier, index) => new { index, tier.Name, tier.Used }),
             hysteresis = levels.Hysteresis,
             transition = levels.Transition,
+            budget = levels.Budget ?? EffectBudget.Default,
             bands = levels.Tiers.Select((tier, index) => new { tier = index, presetId = tier.Preset, bands = tier.Bands }),
             notes = graph.QualityLodNotes(),
             rows = graph.QualityLodRows().Select(Row).ToArray()

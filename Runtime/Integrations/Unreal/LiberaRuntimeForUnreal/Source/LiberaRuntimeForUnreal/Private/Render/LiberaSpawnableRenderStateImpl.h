@@ -716,6 +716,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ShouldBuildDraw(const FInstance& instance, const FGuid& renderer, uint32 kind, float lastRenderTimeOnScreen,
         bool alwaysSeen, int32 lodEntry);
     static float LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch);
+    // #233 (quality-lod.md §8.3): the shared world's budget hides this effect: it simulates and draws nothing, like a
+    // hidden actor.
+    bool BudgetHidden() const;
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time, bool boundaryOnly = false);
     // #147: one dispatch step per fixed step of the advance, each with its step's emission window, burst and spawn rate.

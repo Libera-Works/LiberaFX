@@ -163,6 +163,18 @@ public sealed class TeamProfilesService : ObservableObject
         }, "Messages.QualityLevelsSaved");
     }
 
+    /// <summary>#233: replaces a project's budget group names (QualityLevels.ValidateBudgetGroups).</summary>
+    public bool SaveBudgetGroups(Guid id, IReadOnlyList<string> groups)
+    {
+        try { QualityLevels.ValidateBudgetGroups(groups); }
+        catch (InvalidDataException ex)
+        {
+            SetStatus("Messages.QualityLevelsInvalid", ex.Message);
+            return false;
+        }
+        return SaveProjectSettings(id, settings => settings with { BudgetGroups = groups.ToArray() }, "Messages.QualityLevelsSaved");
+    }
+
     /// <summary>The project settings file a profile reads (#216): its Project settings file, else the local default.</summary>
     public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
 
@@ -316,6 +328,7 @@ public sealed class TeamProfilesService : ObservableObject
         QualityLevels.CurrentDefaultTier = Active.Settings.EffectiveDefaultQualityTier;
         QualityLevels.CurrentTransition = Active.Settings.EffectiveLodTransition;
         QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
+        QualityLevels.BudgetGroups = Active.Settings.EffectiveBudgetGroups;
     }
 
     private void SetStatus(string key, params object?[] args)

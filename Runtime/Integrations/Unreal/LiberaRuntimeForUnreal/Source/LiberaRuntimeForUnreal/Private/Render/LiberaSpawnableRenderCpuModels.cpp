@@ -210,7 +210,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.Transforms.Add(FTransform(matrix));
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
+    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
     if (!system.ProceduralModel.IsEmpty())

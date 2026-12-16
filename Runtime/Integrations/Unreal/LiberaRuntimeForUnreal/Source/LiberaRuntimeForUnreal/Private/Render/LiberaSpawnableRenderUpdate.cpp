@@ -284,7 +284,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         if (!ownerActor) return Fail(TEXT("GPU presentation lost its actor owner."));
         // Unconnected Draw Matrix = identity: effect world is host world under the effect basis, not the owner actor.
         const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
-        const auto visible = !ownerActor->IsHidden() && (!ownerRoot || ownerRoot->IsVisible());
+        const auto visible = !ownerActor->IsHidden() && !BudgetHidden() && (!ownerRoot || ownerRoot->IsVisible());
         if (instance->GpuRuntimeNodeIds.Num() != instance->Gpu.Num() ||
             instance->GpuRuntimeIsFluid.Num() != instance->Gpu.Num())
             return Fail(TEXT("GPU runtime identities do not match their prepared programs."));

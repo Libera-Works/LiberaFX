@@ -10,7 +10,7 @@ namespace LiberaFx.Views.Windows;
 
 // Settings ▸ Quality and LOD (#146/#185, docs/design/quality-lod.md §3.1, §3.2.1): the active project's five tier slots
 // (name, used, default) and its LOD presets (name, distances). Save validates everything and writes the project
-// settings file (TeamProfilesService.SaveQualityLevels).
+// settings file (TeamProfilesService.SaveQualityLevels); #233 also the budget group names (SaveBudgetGroups).
 public partial class SettingsWindow
 {
     private readonly List<(TextBox Name, CheckBox Used, RadioButton Default)> _qualityTierRows = [];
@@ -45,6 +45,7 @@ public partial class SettingsWindow
         _lodPresetRows.Clear();
         LodPresetRows.Children.Clear();
         foreach (var preset in profile.Settings.EffectiveLodPresets) AddLodPresetRow(preset);
+        BudgetGroupsBox.Text = string.Join(", ", profile.Settings.EffectiveBudgetGroups); // #233
     }
 
     private void AddLodPresetRow(LodPreset preset)
@@ -88,7 +89,9 @@ public partial class SettingsWindow
         // A window that does not parse reaches the validation as NaN, which the status names.
         double? transition = string.IsNullOrWhiteSpace(ProjectLodTransition.Text) ? null
             : double.TryParse(ProjectLodTransition.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) ? seconds : double.NaN;
-        if (model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, tiers, defaultTier, presets, transition))
+        var groups = (BudgetGroupsBox.Text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (model.TeamProfiles.SaveQualityLevels(model.TeamProfiles.Active.Id, tiers, defaultTier, presets, transition) &&
+            model.TeamProfiles.SaveBudgetGroups(model.TeamProfiles.Active.Id, groups))
             LoadQualityLevels(model.TeamProfiles.Active);
     }
 }

@@ -490,6 +490,135 @@ every view (ribbons, see §8.2.8) read the value of the view that shows them mos
   (CPU and GPU fixtures, two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras); fixtures
   `quality-lod-fade.lfxp` and `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`).
 
+## 8.3 Budget and significance (#233)
+
+Status: design, 2026-12-16 (batch 6). Builds on §8.1: a budget only ever turns a **whole effect instance** to one of the
+states §8.1 already knows (draw nothing, or stop its simulation), never a part of it and never a spawn amount (§8.1.1).
+
+### 8.3.0 Opt-in: unlimited by default
+
+Decided 2026-12-16: B1 (a), B2 (a), B3 (a), plus **unlimited, and it is the default**. A budget is an opt-in Core
+service for projects that want the library to keep effects within limits; the classic behaviour — every effect runs
+and draws — is what a project gets without one. Every limit can be **unlimited** explicitly (the profile value
+`unlimited`, not a huge number), per limit (effects limited, particles unlimited), per group, tier and platform; a key
+left out is unlimited and a group with no numbers is unlimited. With every limit unlimited the world does **no ranking
+work at all** (it reads no host, assigns no serial) and nothing is ever hidden or stopped: results are bit for bit
+those without the feature. 0 is a real limit (with `budgetEffects = 0` only Never effects run).
+
+### 8.3.1 Where it runs
+
+Every engine already advances all effects of a world in **one** `EffectWorld::advance` (Unreal `LiberaSharedEffectWorld`,
+Unity `LiberaFxSharedSimulation`, Godot `LiberaSharedEffectWorld`). The world is therefore the registry: before it
+starts the frames (after preflight, reservation, Field capture and shared points; before the execution, which #251 owns)
+it ranks the hosts it was given and sets each one's **budget state** for this advance (`LbEffectWorldBudget.cpp`).
+Effects not advanced through a shared world (a standalone preview) have no budget. Every host still runs through the
+normal execution; the state is an input of its advance.
+
+### 8.3.2 The states
+
+| State | Simulation | Drawing | Comes back |
+|---|---|---|---|
+| **Run** | as authored | as authored (quality / LOD apply) | — |
+| **Hidden** | runs | nothing in any view (the engines hide it like a hidden owner) | at once, with its live particles |
+| **Stopped** | every CPU / GPU Particle system and Spawnable Group of the instance is stopped exactly like a §8.1.2 Stop row: particles and child instances end at the boundary, spawns are dropped, the clock keeps following | nothing | empty, nothing replayed (§8.1.2): looping emission restarts from the current age, a one-shot start burst does not come back |
+
+The effect chooses what the budget may do with it, **When over budget** (effect setting): **Hide** (default), **Stop**,
+or **Never** (never reduced: the hero / gameplay-readable effect; it still counts against the budget, and is counted
+first, so the others share what it leaves).
+
+### 8.3.3 Significance (decided per instance, the same for every view)
+
+`significance = (priority, distance, age, stable id)`, compared in that order (Never instances are walked first):
+
+1. **Priority** (effect setting, integer -1,000,000..1,000,000, default 0; the game may override it per instance,
+   `SpawnableHost::setBudgetPriority`). Higher wins.
+2. **Nearest view distance**: the smallest distance from any view the engine passed this frame to the instance's
+   position (`SpawnableHost::budgetPosition`: the Owner Matrix translation — the world origin for an effect that does
+   not follow its owner, which is where it draws). Nearer wins. This is a property of the instance, not of a view: an
+   instance is reduced only if it is insignificant in **every** view, so §8.1.1's rule (no per-view decision changes a
+   shared simulation) holds.
+3. **Age**: older wins (higher effect time; an effect already on screen keeps its place against one that starts now).
+4. **Stable id**: the order the world first ranked the host (a world serial), smaller wins. Never a pointer.
+
+No view passed (a server, a test, an editor without game cameras): every distance is 0 and priority / age / id decide.
+
+### 8.3.4 Budgets and costs
+
+- **Budget groups** (project settings, `project.lfxsettings` `budgetGroups`): named groups ("Ambient", "Combat", ...);
+  an effect names one (default: none = only the world totals apply). The package holds the group's **name**, its
+  priority and its When over budget (render configuration `"budget": {"group": "Ambient", "priority": 0, "whenOver":
+  "hide"}`; left out for the defaults, so packages without budget settings are unchanged).
+- **Numbers per platform and tier** live in the platform profile (`.lfxprofile`, scalability.md), where the platform
+  differences already are; the runtime never reads the project file. Each value is a whole number or `unlimited`:
+  ```ini
+  [limits]
+  budgetEffects = 200          ; live instances that may Run (Hidden / Stopped ones do not count)
+  maxCpuParticles = 20000      ; world totals
+  maxGpuParticles = unlimited
+  [budget.Ambient]             ; per group: effects, cpuParticles, gpuParticles
+  effects = 40
+  cpuParticles = 4000
+  [tier.Low]
+  budgetEffects = 80
+  [tier.Low.budget.Ambient]
+  effects = 10
+  [tier.Cinematic]
+  budgetEffects = unlimited
+  ```
+  The world uses the tier of the first host it advances (the game's tier, else High).
+- **Costs** are deterministic counts only: 1 per Run instance, live CPU particles (Core's count after the last advance,
+  every scope) and GPU particle slots (the engine's reported `gpuCapacity`). A new instance counts from its first
+  advance. Measured CPU / GPU time is shown, never used to decide (it would make the choice differ between two runs of
+  the same input).
+
+### 8.3.5 The decision (one place, owner thread, before the frames run)
+
+1. Sort the world's hosts by significance (most significant first, Never first).
+2. Walk the list, adding each admitted host's costs to its group's and the world's totals. A host that would push a
+   total over its limit is **reduced**: Hidden or Stopped by its When over budget; Never hosts are always admitted.
+3. **Hysteresis**: a reduced instance returns only when it has been reduced for 0.5 s of its own effect time and fits:
+   under the effect-count limits, and under 90 % of the particle limits (counts that move every frame). A Stopped
+   instance has no particles, so it is judged by what it counted when it last ran. A running one is reduced at once
+   (the budget is a hard ceiling).
+4. The states are inputs of the advance, applied at its boundary. The same inputs (hosts in the same order, the same
+   views, priorities, counts, times) give the same states, and so the same results.
+
+A Stopped Never-host cannot exist; a Hidden host still simulates and so still costs CPU / GPU simulation: Hide saves
+drawing only, Stop saves both.
+
+### 8.3.6 API, engines, editor
+
+- Core (`LbEffectBudget.h`): `EffectWorld::setViews(positions, count)` (once a frame, host coordinates),
+  `EffectWorld::setBudget(tables, 5)` (one `BudgetTable` per tier; `profile::budget(profile, tier)` builds them),
+  `EffectWorld::budgetUsage()`, `EffectWorld::budgetGroupUsage(index)`; `SpawnableHost::setBudgetPriority`, `budget()` (state, reason, priority, distance,
+  serial, costs), `budgetHidden()`. `gpuSystemStopped` answers true for every GPU system of a Stopped host, so the
+  engines' GPU Stop path (§8.1.2) needs no new code. C ABI `LbInteropBudget.h`: `libera_effect_world_set_views`,
+  `libera_effect_world_set_profile_budget`, `libera_effect_world_budget_usage`, `libera_spawnable_host_budget`,
+  `libera_spawnable_host_set_budget_priority`, `libera_effect_world_budget_groups`,
+  `libera_effect_world_budget_group_usage`. Removing the budget (`setBudget(nullptr, 0)`, or tables without numbers)
+  advances the world's `BudgetEpoch`: every decision applied under the old value ends, so hosts the world does not
+  advance again soon run (and draw) at once too.
+- Engines (small): pass the game cameras each frame (Unreal player camera managers, Unity game cameras, Godot the
+  viewport camera), give the world the profile's budget, and draw nothing for a Hidden host (Unreal: the presentation's
+  visibility, like a hidden actor; Unity: `LiberaFxLodViews.Draws/Builds/DrawnAnywhere` answer no for its owner;
+  Godot: the player's own render roots are hidden). A Hidden host also **builds** nothing: it goes through the #236 Off
+  path (§8.1.5; Unreal `ShouldBuildDraw`, Godot `cpuDrawOff` / GPU `decideVisibility`, Unity `Builds`), listed as
+  `off (quality/LOD)`, and builds again in its first frame back. Views are game cameras only; editor viewports are not
+  views (in the editor every distance is 0).
+- Editor: Quality and LOD screen, **Budget** section: **Budget group**, **Priority**, **When over budget**. Settings ▸
+  Quality and LOD: the budget group names. MCP: `libera_quality_lod` action `budget`, `libera_quality_settings` action
+  `budgetGroups`. Statistics card **Budget profile** (an optional `.lfxprofile`) and `libera_statistics`
+  `profilePath` / `tier`: the effect plays in a one-host effect world under that budget and the report gives the
+  frames it ran, was hidden or stopped, the first reduced time, the reason with the count against the limit, and the
+  world's and its group's usage (`EditorNativeHostSession.Budget.cs`, `EffectStatisticsBudget.cs`).
+
+### 8.3.7 Choices (decided 2026-12-16)
+
+- **B1** (a) per effect Hide (default) / Stop / Never.
+- **B2** (a) priority, then nearest view distance, then age, then a stable id; the engines pass the views.
+- **B3** (a) groups named in project settings, numbers per platform and tier in `.lfxprofile`; plus unlimited as the
+  default (§8.3.0).
+
 ## 9. Not in this stage (follow-ups)
 
 From the #146 draft, filed as their own issues on top of this one (each changes the simulation or needs a priority
@@ -497,7 +626,7 @@ model):
 
 - #231 per-tier/LOD **Stop/Hide of children** (simulation LOD): §8.1;
 - #232 spawn-rate scale per level: not a feature (§8.1.1);
-- #233 budgets by category with significance (importance/priority inputs);
+- #233 budgets by category with significance: §8.3;
 - #234 material swap per level;
 - #235 update-rate LOD;
 - #236 skip building cards that no view draws: §8.1.5;

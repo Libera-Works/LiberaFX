@@ -18,7 +18,7 @@ LIBERARUNTIMEFORUNREAL_API int32 GetLiberaQualityTier();
 LIBERARUNTIMEFORUNREAL_API void SetLiberaQualityOverride(int32 tier);
 LIBERARUNTIMEFORUNREAL_API int32 GetLiberaQualityOverride();
 
-namespace liberafx { struct SpawnableHostOptions; }
+namespace liberafx { struct SpawnableHostOptions; class EffectWorld; }
 
 // #109 platform profile: Config/LiberaFx.lfxprofile in the project (read once on first use), or text set by the game
 // (for example per platform at startup). Returns false and fills Error when the text does not parse.
@@ -27,3 +27,7 @@ LIBERARUNTIMEFORUNREAL_API bool SetLiberaRuntimeProfileText(const FString& Text,
 LIBERARUNTIMEFORUNREAL_API void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options);
 // The profile's value for a limit key (liberafx::profile::Limit) at the current tier, or Fallback when it is not set.
 LIBERARUNTIMEFORUNREAL_API uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback);
+// #233 (quality-lod.md §8.3): gives a shared effect world the profile's budget of every tier (none without a profile).
+LIBERARUNTIMEFORUNREAL_API void ApplyLiberaRuntimeProfileBudget(liberafx::EffectWorld& World);
+// Changes whenever a profile is set (SetLiberaRuntimeProfileText).
+LIBERARUNTIMEFORUNREAL_API uint64 LiberaRuntimeProfileSerial();

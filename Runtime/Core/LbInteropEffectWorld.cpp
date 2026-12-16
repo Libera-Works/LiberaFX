@@ -38,6 +38,16 @@ auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffect
             return LIBERA_OK;
         });
 }
+// #233 (LbInteropBudget.cpp): the world of a handle, inside guarded (the registry lock is held); owner thread only.
+auto effectWorldFind(LiberaEffectWorldHandle world, liberafx::EffectWorld *&out) -> LiberaResult
+{
+    out = nullptr;
+    const auto found = effectWorlds.find(world);
+    if (found == effectWorlds.end()) return LIBERA_INVALID_HANDLE;
+    if (found->second.owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    out = found->second.world.get();
+    return LIBERA_OK;
+}
 auto effectWorldStats(LiberaEffectWorldHandle world, liberafx::EffectWorldStats &out) -> LiberaResult
 {
     return guarded(

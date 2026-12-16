@@ -296,6 +296,17 @@ struct SpawnableHost::Impl final {
   auto qualityStopTier() const noexcept -> std::uint32_t;
   // At each advance boundary: groups whose tier stops them end their instances and drop spawns from now on.
   auto applyQualityStops() -> Result;
+  // #233 (quality-lod.md §8.3): the package's "budget" settings, the game's priority override and the world's last
+  // decision. budgetStopped: the decision is Stopped (every group and system stops like a Stop row at this boundary).
+  BudgetSettings budgetSettings;
+  bool budgetPriorityOverridden = false;
+  std::int32_t budgetPriorityOverride = 0;
+  BudgetReport budgetReport;
+  BudgetEpoch budgetEpoch;           // the world's reset counter the report was applied under (null: none)
+  std::uint64_t budgetEpochSeen = 0; // its value then
+  // The report in force: Run (reason None) once the world removed its budget since it was applied.
+  auto currentBudget() const noexcept -> BudgetReport;
+  auto loadBudget(const json::Value &root) -> Result;
   struct SignalInputContext final {
     std::array<std::uint8_t, 16> typeId{};
     spawnable_host_detail::SignalInputCallbackContext callback;

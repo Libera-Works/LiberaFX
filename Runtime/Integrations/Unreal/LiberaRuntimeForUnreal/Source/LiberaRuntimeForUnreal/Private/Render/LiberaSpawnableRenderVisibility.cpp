@@ -2,6 +2,7 @@
 // of the frame that drew a primitive (on screen and not occluded). A renderer card whose primitives were not stamped
 // with the previous frame's time was not seen; the Core tracker decides whether to build its render data this frame.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSpawnableComponent.h"
 
 void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
 {
@@ -35,8 +36,9 @@ uint64 FLiberaSpawnableRenderState::FImpl::VisibilityKey(const FInstance& instan
 bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instance, const FGuid& renderer, uint32 kind,
     float lastRenderTimeOnScreen, bool alwaysSeen, int32 lodEntry)
 {
-    // #236 (quality-lod.md §8.1.5): nothing is built while no view draws the card at its quality tier and LOD band.
-    if (!LiberaLodViews::Builds(instance.Definition->Lod, lodEntry))
+    // #236 (quality-lod.md §8.1.5): nothing is built while no view draws the card at its quality tier and LOD band;
+    // #233: nor while the budget hides the effect (it keeps simulating; it builds again in its first frame back).
+    if (BudgetHidden() || !LiberaLodViews::Builds(instance.Definition->Lod, lodEntry))
     {
         Visibility.markOff(VisibilityKey(instance, renderer, kind));
         return false;
@@ -46,6 +48,12 @@ bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instan
     const auto seen = alwaysSeen || VisibilityPreviousTime < 0 ||
         double(lastRenderTimeOnScreen) >= VisibilityPreviousTime - tolerance;
     return Visibility.update(VisibilityKey(instance, renderer, kind), seen);
+}
+
+bool FLiberaSpawnableRenderState::FImpl::BudgetHidden() const
+{
+    const auto* host = Owner.GetNativeHostForFields();
+    return host && host->budgetHidden();
 }
 
 float FLiberaSpawnableRenderState::FImpl::LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch)

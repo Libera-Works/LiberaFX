@@ -89,6 +89,10 @@ public sealed partial class GraphWorkspaceViewModel
         return text.Get("QualityLod.Summary", tiers, bands.Count == 0 ? text.Get("QualityLod.NoBands") : string.Join(" · ", bands.Take(4)), limited);
     }
 
+    /// <summary>#233: the effect's budget group, priority and When over budget (quality-lod.md §8.3).</summary>
+    public bool SetEffectBudget(EffectBudget budget) =>
+        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetBudget(root, budget), "Messages.History.QualityLodEdit");
+
     public bool SetLodHysteresis(double hysteresis) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetHysteresis(root, hysteresis), "Messages.History.QualityLodEdit");
 

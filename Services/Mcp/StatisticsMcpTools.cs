@@ -33,19 +33,23 @@ public sealed class StatisticsMcpTools
     }, JsonOptions);
 
     [McpServerTool(Name = "libera_statistics", ReadOnly = true, OpenWorld = false)]
-    [Description("Measure the active effect: compile it, play it from zero on the editor's native runtime for `seconds` (default 2, at most 60) at 60 frames a second, and return its costs. Effect: CPU time of advance (average and max ms a frame), CPU particles (last and peak), capacity and bytes (particle storage plus the systems' VMs; storage grows with the live particles in steps of 64 up to the capacity and is kept while playing). Per CPU Particle system: name, live scopes, particles, peak, capacity, bytes, dropped spawns, events and signals, and per stage (spawn, update) the path its last step ran on: path 'batch' (blocks of 32 particles, fast) or 'interpreter' with reason (gameIo, enumSelect, logical, branchGuard, statefulNode, customNodeState, particleRead, operation, signalFlow, boundCustomInput, columns, outOfMemory, spawnNeedsUpdate, events, valueError, timeContext, disabled), a readable reasonText, the node that caused it (nodeId, nodeName) and the particle evaluations on each path (batchedRuns, interpretedRuns) and, for a batched Update, the threads its last step ran on (lanes: large systems split their Update over several threads with the same result); the interpreter is far slower, so move or replace that node to speed the effect up. Counters: every drop, truncation and skip with the limit id and class that caused it; nothing is thinned out silently. GPU time, GPU particles, vertices and the engine counters (fluid memory cap, visibility skip) are measured by the engines, not here (they read 0). The Preview panel's Statistics card shows the same numbers.")]
+    [Description("Measure the active effect: compile it, play it from zero on the editor's native runtime for `seconds` (default 2, at most 60) at 60 frames a second, and return its costs. Effect: CPU time of advance (average and max ms a frame), CPU particles (last and peak), capacity and bytes (particle storage plus the systems' VMs; storage grows with the live particles in steps of 64 up to the capacity and is kept while playing). Per CPU Particle system: name, live scopes, particles, peak, capacity, bytes, dropped spawns, events and signals, and per stage (spawn, update) the path its last step ran on: path 'batch' (blocks of 32 particles, fast) or 'interpreter' with reason (gameIo, enumSelect, logical, branchGuard, statefulNode, customNodeState, particleRead, operation, signalFlow, boundCustomInput, columns, outOfMemory, spawnNeedsUpdate, events, valueError, timeContext, disabled), a readable reasonText, the node that caused it (nodeId, nodeName) and the particle evaluations on each path (batchedRuns, interpretedRuns) and, for a batched Update, the threads its last step ran on (lanes: large systems split their Update over several threads with the same result); the interpreter is far slower, so move or replace that node to speed the effect up. Counters: every drop, truncation and skip with the limit id and class that caused it; nothing is thinned out silently. GPU time, GPU particles, vertices and the engine counters (fluid memory cap, visibility skip) are measured by the engines, not here (they read 0). Budget (#233, opt-in): the effect's budget group, priority and whenOver and its costs (1 effect, peak CPU particles); with `profilePath` (a .lfxprofile) the effect plays inside an effect world with that profile's budget at `tier` and the result says why it would disappear: runFrames / hiddenFrames / stoppedFrames, firstReducedSeconds, reason (worldEffects, worldCpuParticles, worldGpuParticles, groupEffects, groupCpuParticles, groupGpuParticles) and reasonText (\"group Ambient cpuParticles (812 of 500)\"), and the world's and its group's usage against their limits (limit null = unlimited). Without a profile, or with one without budget numbers, every limit is unlimited and nothing is reduced. The Preview panel's Statistics card shows the same numbers.")]
     public static async Task<string> Measure(ActiveGraphProvider graphs,
-        [Description("How long to play the effect, in seconds (0 < seconds <= 60).")] double seconds = 2)
+        [Description("How long to play the effect, in seconds (0 < seconds <= 60).")] double seconds = 2,
+        [Description("Optional: a runtime profile (.lfxprofile) whose budget the measurement plays under (#233).")] string? profilePath = null,
+        [Description("Optional: the quality tier to play at, 0 Low .. 4 Cinematic (default High).")] int? tier = null)
     {
         var root = await ChatMcpExecution.InvokeAsync(() => graphs.Graph.Document.CreateSnapshot());
         try
         {
             var library = PreviewNativeLibrary.ResolveLibraryPath();
-            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds));
+            var profile = string.IsNullOrWhiteSpace(profilePath) ? null : await File.ReadAllTextAsync(profilePath);
+            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds, 60, profile, tier));
             return JsonSerializer.Serialize(Describe(report), JsonOptions);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or
-            NotSupportedException or DllNotFoundException or EntryPointNotFoundException)
+            NotSupportedException or DllNotFoundException or EntryPointNotFoundException or IOException or
+            UnauthorizedAccessException)
         {
             throw new McpException(ex.Message);
         }
@@ -78,6 +82,7 @@ public sealed class StatisticsMcpTools
             id = counter.Id, kind = counter.Kind, title = counter.Title, source = counter.Source, value = counter.Value,
             limit = counter.LimitId, limitClass = counter.LimitClass
         }),
+        budget = report.Budget?.Describe(),
         notMeasuredHere = new[] { "gpuTime", "gpuParticles", "vertices", "fluidDrops", "visibilitySkips" }
     };
 

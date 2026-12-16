@@ -107,6 +107,29 @@ maxCpuParticles = 8000
 
 ティアとカメラ距離ごとにどのレンダラーを描画するかは、エフェクトごとに [品質とLOD](quality-lod.md) のページで決めます。
 
+### バジェット (任意) {#budget}
+
+バジェットのキーがなければバジェットはありません (既定)。どのエフェクトも動きます。共有エフェクトワールドに上限を守らせるには、次のどれかを書きます。値は整数か `unlimited` で、書かないキーは無制限です。
+
+```ini
+[limits]
+budgetEffects = 200            ; 同時に動けるエフェクトインスタンス数
+maxCpuParticles = 20000        ; 動いているエフェクトの CPU パーティクル数
+maxGpuParticles = unlimited    ; GPU パーティクルの枠
+
+[budget.Ambient]               ; バジェットグループ (名前はプロジェクト設定で決める)
+effects = 40
+cpuParticles = 4000            ; gpuParticles も可。数値のないグループは無制限
+
+[tier.Low.budget.Ambient]      ; ティアごと
+effects = 10
+
+[tier.Cinematic]
+budgetEffects = unlimited
+```
+
+上限を超えている間は、重要度の低いエフェクトから、各エフェクトの**バジェット超過時**の設定どおり非表示か停止にします ([品質と LOD](quality-lod.md#budget))。距離にはエンジンがゲームのカメラを渡します。ゲームはインスタンスの優先度を上書きでき (`libera_spawnable_host_set_budget_priority`)、状態とワールドの使用量を読めます (`libera_spawnable_host_budget`、`libera_effect_world_budget_usage`、グループごとには `libera_effect_world_budget_groups` と `libera_effect_world_budget_group_usage`)。バジェットを外す (プロファイル 0) と、減らされていたインスタンスはすべてすぐに戻ります。エディターの統計カードで、プロファイルのバジェットが 1 つのエフェクトをどう扱うかを確認できます ([品質と LOD](quality-lod.md#budget))。
+
 ### 入りきらないとき
 
 システムの容量を超えたパーティクルのスポーンと、キューを超えたパーティクルのイベント・シグナルは、**捨てて数えます**。エフェクトは動き続けます。各エンジンは、エフェクトと種類ごとに最初の 1 回だけ警告を出します。ドロップ数の取得 API は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。格子が `fluidMemoryMiB` を超える流体は始まらず、同じように数えます。

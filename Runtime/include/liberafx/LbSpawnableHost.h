@@ -3,6 +3,7 @@
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbCustomNodePolicy.h"
+#include "liberafx/LbEffectBudget.h"
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbPostProcess.h"
@@ -279,6 +280,23 @@ public:
     // #231 (docs/design/quality-lod.md §8.1): whether a GPU Particle system set to Stop is stopped at the host's tier
     // (container null: a system of the root scope). Engines skip its simulation and clear its particles while it is.
     bool gpuSystemStopped(const std::uint8_t *containerId, const std::uint8_t systemId[16]) const noexcept;
+    // #233 (docs/design/quality-lod.md §8.3) budget and significance. The package's group, priority and When over
+    // budget; the game may override the priority (overridePriority false: back to the package's). The shared
+    // EffectWorld sets the state before each advance (applyBudget, EffectWorld use only, owner thread); a Stopped host
+    // stops every system and Spawnable Group at that boundary (gpuSystemStopped answers true for all its GPU systems), a
+    // Hidden one only asks the engines not to build or draw it (budgetHidden). A decision applied with an epoch ends
+    // (the host is back to Run) once the world advances that epoch, which it does when its budget is removed.
+    const BudgetSettings& budgetSettings() const noexcept;
+    Result setBudgetPriority(std::int32_t priority, bool overridePriority = true) noexcept;
+    BudgetReport budget() const noexcept;
+    bool budgetHidden() const noexcept;
+    void applyBudget(const BudgetReport& report, BudgetEpoch epoch = {}) noexcept;
+    // What the instance costs the budget now: [0] 1, [1] live CPU particles of every scope, [2] the GPU particle slots
+    // the engine last reported (EngineStatistics::gpuCapacity). Owner thread, between advances.
+    std::array<std::uint64_t, kLbBudgetCostCount> budgetCosts() const noexcept;
+    // Where the budget measures view distances from: the Owner Matrix translation (the world origin until one is
+    // set), in host coordinates.
+    void budgetPosition(double hostOut[3]) const noexcept;
     // #88: SpawnableHostOptions::topologyBackend, as created.
     TopologyBackend topologyBackend() const noexcept;
     Result setNodeParameter(const std::uint8_t containerId[16], const std::uint8_t nodeId[16],

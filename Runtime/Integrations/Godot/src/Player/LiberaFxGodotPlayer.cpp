@@ -735,6 +735,7 @@ void LiberaEffectPlayer::set_runtime_profile(const String& path)
 {
     runtimeProfilePath_ = path;
     runtimeProfile_.reset();
+    ++runtimeProfileRevision_; // #233
     if (path.is_empty()) return;
     if (!godot::FileAccess::file_exists(path)) {
         godot::UtilityFunctions::push_error("LIBERA FX profile not found: ", path);

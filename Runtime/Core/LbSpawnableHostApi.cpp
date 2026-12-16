@@ -845,6 +845,9 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
       // #231: the rows set to Stop.
       if (root.isObject())
         if (const auto stops = impl->loadQualityStops(root); stops != Result::Ok) return stops;
+      // #233: the effect's budget group, priority and When over budget.
+      if (root.isObject())
+        if (const auto budget = impl->loadBudget(root); budget != Result::Ok) return budget;
     }
     out.reset(new SpawnableHost(std::move(impl)));
     return Result::Ok;

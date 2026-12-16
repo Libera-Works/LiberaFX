@@ -29,8 +29,9 @@ memoryPerTemplateKiB = 2048    ; SpawnableHostOptions.memoryBudgetBytesPerTempla
 preparedHostPool = 128          ; most playbacks one prepared pool grows to (#153; default 1024)
 preparedPoolMemoryMiB = 64     ; all prepared pools of a world together (#153; default none)
 preparedPoolIdleTrimSeconds = 30 ; grown pools shrink after this many quiet seconds (#153; default off)
-maxCpuParticles = 20000        ; whole world; spawns beyond it are dropped and counted
-maxGpuParticles = 200000
+maxCpuParticles = 20000        ; #233 budget: live CPU particles of running effects (number or unlimited)
+maxGpuParticles = 200000       ; #233 budget: GPU particle slots
+budgetEffects = 200            ; #233 budget: running effect instances; [budget.<Group>] effects/cpuParticles/gpuParticles
 fluidMemoryMiB = 64
 fieldMemoryMiB = 32
 constraintIterations = 8       ; upper bound for Constraint Solver iterations (#108)
@@ -82,6 +83,8 @@ CPU and GPU behave the same: spawns beyond a capacity or a profile limit are **d
 The counters, the limit registry they cite and the per-effect statistics (CPU time, particles, bytes, engine reports) are in `limits-and-costs.md` (#128, #94 §6, done 2026-12-11).
 
 ## Registry, importance and actions (stage 2)
+
+Done as the opt-in budget (#233, quality-lod.md §8.3): unlimited by default; per tier and group limits in the profile.
 
 The world keeps the list of live effects, computes importance per effect and view (distance, screen size, visibility, priority; see `effect-lod.md`), and applies the author's LOD strategies within the budget. When reductions are not enough it ends the oldest effects first (Landmark parts are never reduced).
 

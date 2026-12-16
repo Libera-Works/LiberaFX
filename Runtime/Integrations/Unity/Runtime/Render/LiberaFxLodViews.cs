@@ -101,6 +101,7 @@ namespace LiberaFx.Unity
         /// <summary>Whether a renderer with this sort draws for camera (owner: the scope owner; null owner draws).</summary>
         internal static bool Draws(Camera camera, LiberaFxDrawSort sort, Transform owner)
         {
+            if (LiberaFxSharedSimulation.HiddenByBudget(owner)) return false; // #233 budget Hidden
             var levels = sort?.lod;
             if (levels == null || sort.lodEntry < 0 || !camera || !owner) return true;
             var tier = CurrentTier(levels);
@@ -244,6 +245,7 @@ namespace LiberaFx.Unity
         /// <summary>Whether some camera drew the entry in the last two frames (engine objects that are not per camera).</summary>
         internal static bool DrawnAnywhere(LiberaFxDrawSort sort, Transform owner)
         {
+            if (LiberaFxSharedSimulation.HiddenByBudget(owner)) return false; // #233 budget Hidden
             var levels = sort?.lod;
             if (levels == null || sort.lodEntry < 0 || !owner) return true;
             var tier = CurrentTier(levels);
@@ -267,6 +269,7 @@ namespace LiberaFx.Unity
         /// </summary>
         internal static bool Builds(LiberaFxDrawSort sort, Transform owner)
         {
+            if (LiberaFxSharedSimulation.HiddenByBudget(owner)) return false; // #233 budget Hidden
             var levels = sort?.lod;
             // Render Texture slot draws are drawn by Libera's own pass, not per camera: they keep building.
             if (levels == null || sort.lodEntry < 0 || !owner || !string.IsNullOrEmpty(sort.slot)) return true;

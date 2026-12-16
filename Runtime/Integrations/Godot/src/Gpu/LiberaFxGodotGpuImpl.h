@@ -66,7 +66,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // #135: per-emitter visibility skip (LiberaFxGodotGpuVisibility.cpp), decided on the main thread before present.
     visibility::Tracker visibility;
     bool skipUnseen = true;
-    void decideVisibility(godot::Node3D* root);
+    void decideVisibility(godot::Node3D* root, bool budgetHidden = false);
     // #249 (§8.2.8, LiberaFxGodotGpuLodFade.cpp): main thread: each group of cameras' LOD Fade and node of a GPU
     // sprite/model emitter; render thread: the Render Graph and instance passes of groups 1..; release: their nodes
     // (main) then device resources (render).

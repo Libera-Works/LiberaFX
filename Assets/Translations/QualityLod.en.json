@@ -67,5 +67,20 @@
   "QualityLod.TransitionTip": "When a camera crosses a LOD border, draws that turn off or on there keep drawing for this many seconds, so a Render Graph with a LOD Fade node can fade them. 0 switches at once. 0 to 10. Draws without LOD Fade always switch at once.",
   "QualityLod.TransitionProject": "empty = project ({0} s)",
   "QualityLod.Settings.Transition": "LOD transition",
-  "QualityLod.Settings.TransitionTip": "The LOD transition window every effect uses unless it sets its own (seconds, 0 to 10). Draws whose Render Graph reads LOD Fade keep drawing this long at a LOD border so they can fade."
+  "QualityLod.Settings.TransitionTip": "The LOD transition window every effect uses unless it sets its own (seconds, 0 to 10). Draws whose Render Graph reads LOD Fade keep drawing this long at a LOD border so they can fade.",
+  "QualityLod.Budget": "Budget",
+  "QualityLod.BudgetHint": "Optional. By default there is no budget: every effect runs and draws, as usual. A project that wants one sets limits on live effects, CPU particles and GPU particles in its platform profile, per quality tier, for the whole game and per budget group (any limit can be unlimited). While a limit is exceeded, the least significant instances are reduced: lower priority first, then farther from the nearest camera, then the younger ones. The same situation always gives the same choice.",
+  "QualityLod.BudgetGroup": "Budget group",
+  "QualityLod.BudgetNoGroup": "None (game-wide only)",
+  "QualityLod.BudgetMissingGroup": "{0} (not in the project)",
+  "QualityLod.BudgetGroupTip": "A budget group of the project (Settings › Quality). Its limits are set per platform and tier in the platform profile; every effect counts against the game-wide limits too.",
+  "QualityLod.BudgetPriority": "Priority",
+  "QualityLod.BudgetPriorityTip": "Higher is kept longer when over budget (-1000000 to 1000000). The game can override it per instance.",
+  "QualityLod.BudgetWhenOver": "When over budget",
+  "QualityLod.BudgetWhenOver.hide": "Hide",
+  "QualityLod.BudgetWhenOver.stop": "Stop",
+  "QualityLod.BudgetWhenOver.never": "Never",
+  "QualityLod.BudgetWhenOverTip": "Hide: it keeps simulating but is not drawn. Stop: it stops like a Stop row (particles and spawns end) and comes back empty. Never: it is always kept but still counted. It comes back when it fits under 90% of the limit and has been reduced at least 0.5 seconds.",
+  "QualityLod.Settings.BudgetGroups": "Budget groups",
+  "QualityLod.Settings.BudgetGroupsHint": "Names, comma-separated (e.g. Ambient, Combat). Limits per platform and tier are in the platform profile."
 }

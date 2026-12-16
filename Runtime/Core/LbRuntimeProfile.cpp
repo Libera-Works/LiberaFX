@@ -3,6 +3,7 @@
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHost.h"
 
+#include <algorithm>
 #include <charconv>
 #include <limits>
 
@@ -12,7 +13,8 @@ namespace runtime_profile_detail {
 constexpr std::array<std::string_view, kLbLimitCount> kKeys{
     "maxEffects", "maxActivePerTemplate", "memoryPerTemplateKiB", "preparedHostPool", "maxCpuParticles",
     "maxGpuParticles", "fluidMemoryMiB", "fieldMemoryMiB", "constraintIterations", "preparedPoolMemoryMiB",
-    "preparedPoolIdleTrimSeconds"};
+    "preparedPoolIdleTrimSeconds", "budgetEffects"};
+constexpr std::array<std::string_view, kLbBudgetCostCount> kBudgetKeys{"effects", "cpuParticles", "gpuParticles"};
 constexpr std::array<std::string_view, kLbTierCount> kTiers{"Low", "Medium", "High", "Ultra", "Cinematic"};
 
 std::string_view trim(std::string_view text) noexcept
@@ -95,8 +97,10 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
     if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF && static_cast<unsigned char>(text[1]) == 0xBB &&
         static_cast<unsigned char>(text[2]) == 0xBF)
         text.remove_prefix(3);
-    enum class Section { None, Profile, Limits, Tier, Unknown } section = Section::None;
+    enum class Section { None, Profile, Limits, Tier, Budget, Unknown } section = Section::None;
     std::size_t tier = 0;
+    std::size_t group = 0;
+    bool groupTier = false; // [tier.X.budget.Name]
     std::size_t lineNumber = 0;
     auto fail = [&](std::string_view message) {
         error = "line " + std::to_string(lineNumber) + ": " + std::string(message);
@@ -118,6 +122,33 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
             const auto name = trim(line.substr(1, close - 1));
             if (name == "profile") section = Section::Profile;
             else if (name == "limits") section = Section::Limits;
+            else if (name.substr(0, 7) == "budget." ||
+                     (name.substr(0, 5) == "tier." && name.find(".budget.") != std::string_view::npos))
+            {
+                // #233: [budget.<Name>] or [tier.<Tier>.budget.<Name>].
+                auto rest = name;
+                groupTier = rest.substr(0, 5) == "tier.";
+                if (groupTier)
+                {
+                    const auto dot = rest.find(".budget.");
+                    const auto index = tierIndex(rest.substr(5, dot - 5));
+                    if (!index) return fail("budget tier sections are [tier.<Low|Medium|High|Ultra|Cinematic>.budget.<Name>]");
+                    tier = *index;
+                    rest = rest.substr(dot + 1);
+                }
+                const auto groupName = rest.substr(7);
+                if (!validName(groupName)) return fail("a budget group name uses letters, digits, space, '_', '-' or '.' (up to 64)");
+                auto found = std::find_if(out.budgetGroups.begin(), out.budgetGroups.end(),
+                                          [&](const BudgetGroupProfile& item) { return item.name == groupName; });
+                if (found == out.budgetGroups.end())
+                {
+                    if (out.budgetGroups.size() >= kLbMaxBudgetGroups) return fail("at most 64 budget groups");
+                    out.budgetGroups.push_back({std::string(groupName)});
+                    found = std::prev(out.budgetGroups.end());
+                }
+                group = static_cast<std::size_t>(found - out.budgetGroups.begin());
+                section = Section::Budget;
+            }
             else if (name.substr(0, 5) == "tier.")
             {
                 const auto index = tierIndex(name.substr(5));
@@ -158,6 +189,28 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
             else
                 out.warnings.push_back("line " + std::to_string(lineNumber) + ": unknown key '" + std::string(key) + "' ignored");
             continue;
+        case Section::Budget:
+        {
+            auto index = kBudgetKeys.size();
+            for (auto k = std::size_t{}; k < kBudgetKeys.size(); ++k)
+                if (kBudgetKeys[k] == key) index = k;
+            if (index == kBudgetKeys.size())
+            {
+                out.warnings.push_back("line " + std::to_string(lineNumber) + ": unknown key '" + std::string(key) + "' ignored");
+                continue;
+            }
+            std::uint64_t number = kLbBudgetUnlimited;
+            if (value != "unlimited")
+            {
+                const auto* last = value.data() + value.size();
+                const auto [ptr, ec] = std::from_chars(value.data(), last, number);
+                if (value.empty() || ec != std::errc{} || ptr != last || number == kLbBudgetUnlimited)
+                    return fail(std::string(key) + " is a whole number or unlimited");
+            }
+            auto& entry = out.budgetGroups[group];
+            (groupTier ? entry.tiers[tier] : entry.limits)[index] = number;
+            continue;
+        }
         case Section::Limits:
         case Section::Tier:
         {
@@ -167,15 +220,21 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
                 out.warnings.push_back("line " + std::to_string(lineNumber) + ": unknown key '" + std::string(key) + "' ignored");
                 continue;
             }
-            std::uint64_t number = 0;
-            const auto* first = value.data();
-            const auto* last = value.data() + value.size();
-            const auto [ptr, ec] = std::from_chars(first, last, number);
-            if (value.empty() || ec != std::errc{} || ptr != last)
-                return fail(std::string(key) + " is a whole number");
+            // #233: the budget keys take "unlimited" (the default when left out) and 0 (a real limit).
+            const auto limit = static_cast<Limit>(*index);
+            const auto budgetKey = limit == Limit::BudgetEffects || limit == Limit::MaxCpuParticles || limit == Limit::MaxGpuParticles;
+            std::uint64_t number = kLbBudgetUnlimited;
+            if (!(budgetKey && value == "unlimited"))
+            {
+                const auto* first = value.data();
+                const auto* last = value.data() + value.size();
+                const auto [ptr, ec] = std::from_chars(first, last, number);
+                if (value.empty() || ec != std::errc{} || ptr != last || (budgetKey && number == kLbBudgetUnlimited))
+                    return fail(std::string(key) + (budgetKey ? " is a whole number or unlimited" : " is a whole number"));
+            }
             if (static_cast<Limit>(*index) == Limit::ConstraintIterations && (number < 1 || number > 32))
                 return fail("constraintIterations is 1 to 32");
-            if (number == 0 && static_cast<Limit>(*index) != Limit::MaxCpuParticles && static_cast<Limit>(*index) != Limit::MaxGpuParticles)
+            if (number == 0 && !budgetKey)
                 return fail(std::string(key) + " must be at least 1");
             (section == Section::Limits ? out.limits : out.tiers[tier])[*index] = number;
             continue;
@@ -195,6 +254,25 @@ void apply(const RuntimeProfile& profile, HostQualityTier tier, SpawnableHostOpt
 void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept
 {
     if (const auto value = profile.limit(Limit::MaxEffects, tier)) options.maximumEffects = clampSize(*value);
+}
+
+BudgetTable budget(const RuntimeProfile& profile, HostQualityTier tier)
+{
+    auto table = BudgetTable{};
+    const auto value = [&](Limit key) { return profile.limit(key, tier).value_or(kLbBudgetUnlimited); };
+    table.world = {value(Limit::BudgetEffects), value(Limit::MaxCpuParticles), value(Limit::MaxGpuParticles)};
+    const auto t = static_cast<std::size_t>(tier);
+    for (const auto& group : profile.budgetGroups)
+    {
+        auto limits = BudgetLimits{};
+        for (auto k = std::size_t{}; k < kLbBudgetCostCount; ++k)
+        {
+            const auto& capped = t < kLbTierCount ? group.tiers[t][k] : std::optional<std::uint64_t>{};
+            limits[k] = capped ? *capped : group.limits[k].value_or(kLbBudgetUnlimited);
+        }
+        table.groups.push_back({group.name, limits});
+    }
+    return table;
 }
 
 } // namespace liberafx::profile

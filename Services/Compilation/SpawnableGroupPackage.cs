@@ -162,6 +162,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #130: every renderer's Sort Group index and rank inside its section, from the authored document.
         graph = DrawOrderLowering.Lower(graph, out var sortGroups);
         // #146/#185: every renderer's quality and LOD entry, and each scope's resolved LOD bands (presets baked).
+        var budget = graph.LodLevels?.Budget; // #233, baked into the root render configuration below
         graph = DrawLevelsLowering.Lower(graph, out var drawLevels);
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
@@ -369,8 +370,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #231: the rows set to Stop, with system ids as the package names them (an Effect node's shared body).
         rootBuild = rootBuild with
         {
-            RenderConfiguration = DrawLevelsLowering.AddStops(rootBuild.RenderConfiguration, drawLevels.Stops,
-                (container, id) => container is { } key && sharedIds.TryGetValue(key, out var map) && map.TryGetValue(id, out var mapped) ? mapped : id)
+            RenderConfiguration = DrawLevelsLowering.AddBudget(DrawLevelsLowering.AddStops(rootBuild.RenderConfiguration, drawLevels.Stops,
+                (container, id) => container is { } key && sharedIds.TryGetValue(key, out var map) && map.TryGetValue(id, out var mapped) ? mapped : id), budget)
         };
         var starts = rootBuild.Graph.Nodes.Where(node => node.Kind.Value == "OnStart").ToArray();
         if (starts.Length > 1) throw new InvalidDataException("Only one direct On Start entry is supported.");

@@ -72,6 +72,22 @@ When a camera crosses a LOD border, a draw that turns off or on there can fade i
 
 The engines differ in how far this is done today: see [In the engines](#in-the-engines).
 
+## Budget (optional) {#budget}
+
+By default there is **no budget**: every effect runs and draws, as in any other VFX tool. A project that wants LIBERA FX to keep effects within limits sets numbers in its platform profile (see [Scalability](scalability.md#budget)); without numbers nothing is ranked, hidden or stopped and nothing costs anything.
+
+The **Budget** section of this page holds the effect's side:
+
+- **Budget group**: one of the project's groups (**Settings ▸ Quality and LOD ▸ Budget groups**, for example `Ambient`, `Combat`), or none (only the game-wide limits apply).
+- **Priority** (-1000000 to 1000000, default 0): higher is kept longer. The game can override it per instance.
+- **When over budget**: **Hide** (keeps simulating, draws nothing), **Stop** (stops like a [Stop](#when-off) row: particles and spawns end, it comes back empty) or **Never** (always kept, still counted).
+
+While a limit is exceeded, the shared effect world reduces the least significant instances: lower priority first, then farther from the nearest camera, then the younger ones. The same situation always gives the same choice. A reduced instance comes back after at least 0.5 seconds, once it fits again (under 90 % of a particle limit). When the game removes the budget, every reduced instance runs again at once.
+
+A hidden instance builds no render data at all, as a card no camera draws (it is listed as `off (quality/LOD)`); it only keeps simulating. The distance is measured from the game cameras (Unreal player cameras, Unity game cameras, Godot the viewport camera); editor viewports are not views, so in the editor every instance counts as distance 0 and only priority and age decide.
+
+To see why an effect disappeared, open the Preview panel's **Statistics** card, enter a runtime profile (`.lfxprofile`) in **Budget profile** and press **Measure**: it plays the effect under that budget and lists how many frames it ran, was hidden or stopped, from when, and the limit it is over (for example `group Ambient cpuParticles (812 of 500)`), with the world's and its group's use against their limits. Without a profile the card only lists the effect's settings and costs (every limit is unlimited). In a game, `libera_spawnable_host_budget`, `libera_effect_world_budget_usage` and `libera_effect_world_budget_group_usage` give the same answers.
+
 ## Project presets {#project-presets}
 
 Edit them in **Settings ▸ Quality and LOD**. The project settings (project.lfxsettings, see [project settings](editor-reference.md)) hold the tier names, which tiers are used, the default tier (used while the game passes no tier and its profile names none; it is saved into each effect when it compiles) and the **LOD presets** (a name and its distances). An effect stores the preset's id and a copy of its distances; it picks up a changed preset the next time it compiles. If the project no longer has the preset, the copy is used and the compile says so. A row in an LOD that no longer exists drops it, also with a note.
@@ -109,4 +125,4 @@ Where an engine differs: [Engine differences](engine-differences.md).
 
 ## For AI clients
 
-`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`). `libera_quality_settings` reads and edits the project's tier names, default tier, LOD presets and LOD transition.
+`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`), and its budget (action `budget`). `libera_quality_settings` reads and edits the project's tier names, default tier, LOD presets, LOD transition and budget groups. `libera_statistics` with `profilePath` (and `tier`) measures the effect under a profile's budget and says why it would be hidden or stopped.

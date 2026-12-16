@@ -63,7 +63,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     // owner actor's transform is never applied implicitly (wire Owner Matrix to follow the actor).
     instance->PresentationRootTransform = FTransform::Identity;
     instance->bHasPresentationRootTransform = true;
-    const auto visible = !actor->IsHidden() && (!root || root->IsVisible());
+    const auto visible = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
     const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
     instance->Procedural = MakeUnique<FLiberaProceduralScope>();
     auto proceduralError = FString{};

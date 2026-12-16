@@ -47,6 +47,26 @@ public static class QualityLevels
     /// <summary>#249: the active project's LOD transition window in seconds (effects without their own use it).</summary>
     public static double CurrentTransition { get; set; } = DrawLevels.DefaultTransition;
 
+    private static IReadOnlyList<string> _budgetGroups = [];
+
+    /// <summary>#233: the active project's budget group names.</summary>
+    public static IReadOnlyList<string> BudgetGroups
+    {
+        get => _budgetGroups;
+        set => _budgetGroups = value ?? [];
+    }
+
+    /// <summary>#233: names are unique (ordinal), at most EffectBudget.MaximumGroups, each a valid profile section name.</summary>
+    public static void ValidateBudgetGroups(IReadOnlyList<string>? groups)
+    {
+        if (groups is null) return;
+        if (groups.Count > EffectBudget.MaximumGroups)
+            throw new InvalidDataException($"At most {EffectBudget.MaximumGroups} budget groups.");
+        foreach (var group in groups) EffectBudget.ValidateGroupName(group);
+        if (groups.Distinct(StringComparer.Ordinal).Count() != groups.Count)
+            throw new InvalidDataException("Budget group names are unique.");
+    }
+
     /// <summary>The active project's LOD presets.</summary>
     public static IReadOnlyList<LodPreset> Presets
     {

@@ -4,6 +4,8 @@
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "LiberaSpawnableComponent.h"
 #include "Tasks/Task.h"
 #include "Components/PrimitiveComponent.h"
@@ -44,6 +46,7 @@ struct FState
     bool bSceneDepthTestImage = false; // SetImageForTest: SceneDepthImage is the tests' and stays
     // #203 stage C: shared names effects read with nothing publishing them, by the advance they were first seen.
     int64 Advances = 0;
+    uint64 BudgetSerial = MAX_uint64; // #233: the profile serial the budget was last read at
     TMap<FString, int64> DanglingSince;
     TSet<FString> DanglingWarned;
     FState()
@@ -54,7 +57,7 @@ struct FState
         options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
             static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
         options.scheduler = {Enqueue, nullptr};
-        liberafx::EffectWorld::create(options, Executor);
+        if (liberafx::EffectWorld::create(options, Executor) == liberafx::Result::Ok) ApplyLiberaRuntimeProfileBudget(*Executor); // #233
     }
 };
 // The engine owns the workers. Core bounds submitted consumer tasks for the
@@ -65,6 +68,23 @@ static bool Enqueue(void *, liberafx::Job job, void *data) noexcept
     return true;
 }
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
+// #233 (quality-lod.md §8.3): the players' camera locations (host coordinates) the budget measures distances from.
+static void SetBudgetViews(UWorld *world, liberafx::EffectWorld &executor)
+{
+    double positions[liberafx::kLbMaxBudgetViews * 3];
+    auto count = std::size_t{};
+    if (world)
+        for (auto it = world->GetPlayerControllerIterator(); it && count < liberafx::kLbMaxBudgetViews; ++it)
+            if (const auto *controller = it->Get(); controller && controller->PlayerCameraManager)
+            {
+                const auto location = controller->PlayerCameraManager->GetCameraLocation();
+                positions[count * 3] = location.X;
+                positions[count * 3 + 1] = location.Y;
+                positions[count * 3 + 2] = location.Z;
+                ++count;
+            }
+    (void)executor.setViews(positions, count);
+}
 void ReportDanglingReads(UWorld *world, FState &state);
 class FWorlds
 {
@@ -148,6 +168,13 @@ class FWorlds
             }
         }
         UpdateSceneDepth(world, *state, count);
+        // #233: the profile's budget (again when the game sets another profile) and the players' cameras.
+        if (const auto serial = LiberaRuntimeProfileSerial(); serial != state->BudgetSerial)
+        {
+            ApplyLiberaRuntimeProfileBudget(*state->Executor);
+            state->BudgetSerial = serial;
+        }
+        SetBudgetViews(world, *state->Executor);
         const auto status = state->Executor->advance(state->Frames.data(), count);
         state->LastPhysics.Reset();
         if (status == liberafx::Result::Ok)
@@ -282,7 +309,11 @@ void ResetSharedWorld(UWorld *world)
         static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
     options.scheduler = {Enqueue, nullptr};
     auto fresh = std::unique_ptr<liberafx::EffectWorld>{};
-    if (liberafx::EffectWorld::create(options, fresh) == liberafx::Result::Ok) state->Executor = MoveTemp(fresh);
+    if (liberafx::EffectWorld::create(options, fresh) == liberafx::Result::Ok)
+    {
+        ApplyLiberaRuntimeProfileBudget(*fresh); // #233
+        state->Executor = MoveTemp(fresh);
+    }
 }
 void AdvanceNow(UWorld *world)
 {
@@ -496,6 +527,7 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
         {
             return false;
         }
+        ApplyLiberaRuntimeProfileBudget(*state.Executor); // #233
     }
     state.Pending.Add({&component, &host, generation, time, delta});
     return true;
