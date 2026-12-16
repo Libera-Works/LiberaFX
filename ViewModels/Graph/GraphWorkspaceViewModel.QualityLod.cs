@@ -117,6 +117,10 @@ public sealed partial class GraphWorkspaceViewModel
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetMembership(root, nodeId, tier, membership), "Messages.History.QualityLodEdit");
 
     /// <summary>The Quality Profiles check of a row at a tier.</summary>
+    /// <summary>#231 a row's When off: Stop (its simulation stops where it is off at the tier) or Hide.</summary>
+    public bool SetQualityStop(Guid nodeId, bool stop) =>
+        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetStop(root, nodeId, stop), "Messages.History.QualityLodEdit");
+
     public bool SetQualityOn(Guid nodeId, int tier, bool on) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetTierOn(root, nodeId, tier, on), "Messages.History.QualityLodEdit");
 

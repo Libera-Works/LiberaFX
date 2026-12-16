@@ -53,5 +53,9 @@
   "QualityLod.OwnBands": "Effect ノードは自分のエフェクトの LOD で描きます。ここではティアごとのオン・オフだけです。",
   "QualityLod.ReadOnlyCopy": "Effect ノードの中です。そのエフェクトのファイルで編集します。",
   "QualityLod.Spawnable": "Spawnable Group",
-  "QualityLod.EffectNode": "Effect ノード"
+  "QualityLod.EffectNode": "Effect ノード",
+  "QualityLod.WhenOff": "オフのとき",
+  "QualityLod.Hide": "隠す",
+  "QualityLod.Stop": "止める",
+  "QualityLod.WhenOffTip": "隠す：この行がオフのところでは描かないだけで、シミュレーションは動き続けます。止める：品質ティアでオフのところではシミュレーションも止まり（粒とインスタンスは終わり、Spawn は捨てられます）、またオンになると空から始まります。LOD の距離でシミュレーションが止まることはありません。"
 }

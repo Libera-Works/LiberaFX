@@ -17,15 +17,15 @@ public sealed class QualityLodMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_quality_lod", Destructive = false, OpenWorld = false)]
-    [Description("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance, and the simulation is never changed. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"). Presets are baked when the effect compiles. Returns the tiers, the bands, the rows (nodeId, kind, membership, children) and notes a compile would print.")]
+    [Description("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance. Drawing only, except rows set to Stop (whenOff): a Spawnable Group or CPU / GPU Particle row with whenOff 'stop' also stops its simulation at the quality tiers it is off at (its particles and instances end, spawns are dropped, it starts empty when on again); LOD distances never stop a simulation, and Hide (the default) only stops drawing. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"), whenOff (nodeId of a Spawnable Group or CPU / GPU Particle row, membership \"stop\" or \"hide\"). Presets are baked when the effect compiles. Returns the tiers, the bands, the rows (nodeId, kind, membership, whenOff on rows that simulate, children) and notes a compile would print.")]
     public static Task<string> QualityLod(ActiveGraphProvider graphs,
-        [Description("read, hysteresis, preset, bands or membership.")] string action = "read",
+        [Description("read, hysteresis, preset, bands, membership or whenOff.")] string action = "read",
         [Description("Quality tier 0..4 (preset, bands, membership).")] int tier = 2,
         [Description("Hysteresis 0..0.5 (hysteresis).")] double value = 0.1,
         [Description("A project LOD preset id (preset); empty for custom bands.")] string? presetId = null,
         [Description("Band distances in metres, comma-separated (bands).")] string? bands = null,
         [Description("Row node GUID (membership): a renderer card, a draw or a Spawnable Group, nodeId from read.")] string? nodeId = null,
-        [Description("all, never, or LOD indices such as \"0,1\" (membership).")] string? membership = null) =>
+        [Description("all, never, or LOD indices such as \"0,1\" (membership); stop or hide (whenOff).")] string? membership = null) =>
         Execute(() =>
         {
             var graph = graphs.Graph;
@@ -53,7 +53,18 @@ public sealed class QualityLodMcpTools
                     DrawLevelsEdits.SetMembership(root, node, tier, next);
                     graph.SetDrawLevel(node, tier, next);
                     break;
-                default: throw new ArgumentException("action is read, hysteresis, preset, bands or membership.");
+                case "whenOff":
+                    var row = Guid.TryParse(nodeId, out var rowGuid) ? rowGuid : throw new ArgumentException("nodeId must be a GUID.");
+                    var stop = membership?.Trim() switch
+                    {
+                        "stop" => true,
+                        "hide" => false,
+                        _ => throw new ArgumentException("whenOff takes membership \"stop\" or \"hide\".")
+                    };
+                    DrawLevelsEdits.SetStop(root, row, stop);
+                    graph.SetQualityStop(row, stop);
+                    break;
+                default: throw new ArgumentException("action is read, hysteresis, preset, bands, membership or whenOff.");
             }
             return Describe(graph);
         });
@@ -139,6 +150,7 @@ public sealed class QualityLodMcpTools
             kind = row.Kind switch { DrawLevelsRowKind.Group => row.OwnBands ? "effect" : "spawnableGroup", DrawLevelsRowKind.Draw => "draw", _ => "card" },
             readOnly = row.ReadOnly ? true : (bool?)null,
             membership = row.Membership.Select(item => item.All ? (object)"all" : item.IsNever ? "never" : item.Bands),
+            whenOff = DrawLevels.CanStop(row.Node) ? (DrawLevels.Stops(row.Node) ? "stop" : "hide") : null,
             children = row.Children.Count == 0 ? null : row.Children.Select(Row).ToArray()
         };
         return new

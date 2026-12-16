@@ -53,5 +53,9 @@
   "QualityLod.OwnBands": "An Effect node plays its own effect's LOD: it is on or off per tier only.",
   "QualityLod.ReadOnlyCopy": "Inside an Effect node: edit its effect file.",
   "QualityLod.Spawnable": "Spawnable Group",
-  "QualityLod.EffectNode": "Effect node"
+  "QualityLod.EffectNode": "Effect node",
+  "QualityLod.WhenOff": "When off",
+  "QualityLod.Hide": "Hide",
+  "QualityLod.Stop": "Stop",
+  "QualityLod.WhenOffTip": "Hide: where this row is off, it is only not drawn; its simulation keeps running. Stop: where it is off at a quality tier, its simulation stops too (particles and instances end, spawns are dropped) and it starts empty when it is on again. LOD distances never stop a simulation."
 }

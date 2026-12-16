@@ -110,6 +110,18 @@ public static partial class QualityLodTests
             Require(!view.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text is "not drawn" or "描画しない"),
                 "An unchecked box shows no 'not drawn' text.");
 
+            // #231 When off: Hide or Stop on Spawnable Groups and CPU / GPU Particles, not on cards; one undo step.
+            ComboBox WhenOff(Guid id) => view.GetLogicalDescendants().OfType<ComboBox>().Single(box => box.Name == $"WhenOff_{id:N}");
+            Require(WhenOff(debris.Id).SelectedIndex == 0 && WhenOff(smoke.Id).SelectedIndex == 0 && Has($"WhenOff_{chunks.Id:N}") &&
+                !Has($"WhenOff_{smokeCard.Id:N}"), "Groups and particles show When off (Hide by default); cards do not.");
+            WhenOff(debris.Id).SelectedIndex = 1;
+            Pump(window);
+            Require(DrawLevels.Stops(DrawOrderEdits.Find(graph.Document.CreateSnapshot(), debris.Id)!) && WhenOff(debris.Id).SelectedIndex == 1,
+                "Choosing Stop stores it.");
+            Require(history.Undo() && !DrawLevels.Stops(DrawOrderEdits.Find(graph.Document.CreateSnapshot(), debris.Id)!),
+                "When off is one undo step.");
+            Pump(window);
+
             // The group is the parent: off on Medium, Chunks cannot be checked there.
             Check($"Quality_{debris.Id:N}_1").IsChecked = false;
             Pump(window);
@@ -179,6 +191,12 @@ public static partial class QualityLodTests
         Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "membership", tier: 2, nodeId: debris.Id.ToString(), membership: "0"));
         Require(DrawLevels.Membership(DrawOrderEdits.Find(graph.Document.CreateSnapshot(), debris.Id)!)[2].Bands.SequenceEqual([0]),
             "action membership sets a group row's LOD indices.");
+        // #231: whenOff stop / hide on a group; read reports it, cards have none.
+        var stopped = Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "whenOff", nodeId: debris.Id.ToString(), membership: "stop"));
+        Require(DrawLevels.Stops(DrawOrderEdits.Find(graph.Document.CreateSnapshot(), debris.Id)!) && stopped.Contains("\"whenOff\":\"stop\""),
+            "action whenOff stores Stop and read reports it: " + stopped);
+        Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "whenOff", nodeId: debris.Id.ToString(), membership: "hide"));
+        Require(!DrawLevels.Stops(DrawOrderEdits.Find(graph.Document.CreateSnapshot(), debris.Id)!), "action whenOff hide restores Hide.");
         var failed = false;
         try { Wait(LiberaFx.Services.Mcp.QualityLodMcpTools.QualityLod(provider, "bands", tier: 1, bands: "30, 10")); }
         catch (ModelContextProtocol.McpException) { failed = true; }

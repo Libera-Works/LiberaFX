@@ -174,11 +174,14 @@ public sealed class QualityLodView : UserControl
     {
         var text = LocalizationService.Shared;
         var editable = !graph.IsReadOnly;
-        var grid = new Grid { Margin = new Thickness(0, 4, 0, 4), ColumnDefinitions = new ColumnDefinitions("Auto" + string.Concat(tiers.Select(_ => ",Auto"))) };
+        var grid = new Grid { Margin = new Thickness(0, 4, 0, 4), ColumnDefinitions = new ColumnDefinitions("Auto" + string.Concat(tiers.Select(_ => ",Auto")) + ",Auto") };
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         AddCell(grid, new TextBlock { Text = text.Get("QualityLod.Draw"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 16, 4) }, 0, 0);
         for (var column = 0; column < tiers.Count; column++)
             AddCell(grid, new TextBlock { Text = QualityLevels.Tiers[tiers[column]].Name, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 18, 4), HorizontalAlignment = HorizontalAlignment.Center }, 0, column + 1);
+        var whenOff = new TextBlock { Text = text.Get("QualityLod.WhenOff"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
+        ToolTip.SetTip(whenOff, text.Get("QualityLod.WhenOffTip"));
+        AddCell(grid, whenOff, 0, tiers.Count + 1);
         var row = 1;
         foreach (var place in DrawLevelsTree.Walk(rows))
         {
@@ -188,6 +191,7 @@ public sealed class QualityLodView : UserControl
             var membership = place.Row.Membership;
             for (var column = 0; column < tiers.Count; column++)
                 AddCell(grid, ProfileCell(graph, place, tiers[column], membership[tiers[column]], editable), row, column + 1);
+            if (DrawLevels.CanStop(place.Row.Node)) AddCell(grid, WhenOffCell(graph, place, editable), row, tiers.Count + 1);
             row++;
         }
         var table = new Border { Child = grid, Padding = new Thickness(8, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left };
@@ -222,6 +226,27 @@ public sealed class QualityLodView : UserControl
             cell.Children.Add(limited);
         }
         return cell;
+    }
+
+    // #231 Hide or Stop (quality-lod.md §8.1): Spawnable Groups and CPU / GPU Particles only.
+    private Control WhenOffCell(GraphWorkspaceViewModel graph, DrawLevelsPlace place, bool editable)
+    {
+        var text = LocalizationService.Shared;
+        var choice = new ComboBox
+        {
+            Name = $"WhenOff_{place.Row.Node.Id:N}",
+            ItemsSource = new[] { text.Get("QualityLod.Hide"), text.Get("QualityLod.Stop") },
+            SelectedIndex = DrawLevels.Stops(place.Row.Node) ? 1 : 0,
+            IsEnabled = editable && !place.Row.ReadOnly,
+            MinWidth = 90,
+            Margin = new Thickness(0, 2, 0, 2),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(choice, $"{place.Row.Node.Name} · {text.Get("QualityLod.WhenOff")}");
+        ToolTip.SetTip(choice, place.Row.ReadOnly ? text.Get("QualityLod.ReadOnlyCopy") : text.Get("QualityLod.WhenOffTip"));
+        var id = place.Row.Node.Id;
+        choice.SelectionChanged += (_, _) => { if (!graph.SetQualityStop(id, choice.SelectedIndex == 1)) QueueRefresh(); };
+        return choice;
     }
 
     private Control NameCell(DrawLevelsPlace place)
