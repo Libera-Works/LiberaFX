@@ -37,3 +37,6 @@ Assets/Inspectors/
 /poly-group-tests/
 /dependency-graph-package-*/
 /dependency-graph-scan-*/
+
+# Editor app data written when the editor runs with the repo as its data root
+/LiberaFx/
