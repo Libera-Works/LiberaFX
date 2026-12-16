@@ -24,7 +24,17 @@ namespace LiberaFx.Unity
             // Slot draws are drawn by Libera's own pass: always build.
             var seen = seenSinceStep || slotSprites != null || slotRenderer != null;
             // The name is read once (Object.name makes a new string on every read).
-            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, drawVisibility.Labeled(1) ? null : name);
+            var label = drawVisibility.Labeled(1) ? null : name;
+            // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
+            // Decals are scene objects that follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
+            if (gpuProgram?.IsDecal != true && !LiberaFxLodViews.Builds(drawSort, transform))
+            {
+                drawVisibility.MarkOff(1, kind, label);
+                buildRender = false;
+                seenSinceStep = false;
+                return;
+            }
+            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, label);
             seenSinceStep = false;
         }
 

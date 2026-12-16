@@ -799,7 +799,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 const auto id = instance->Definition->GpuNodeIds.IsValidIndex(model.GpuIndex)
                     ? instance->Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
                 if (!ShouldBuildDraw(*instance, id, (model.bRibbonSurface ? 6u : model.bMetaball ? 5u : 4u) | (uint32(index) << 8), last,
-                        !model.Placement.Slot.IsNone() || (!drawn && !primitive)))
+                        !model.Placement.Slot.IsNone() || (!drawn && !primitive), model.Placement.LodEntry))
                     continue;
             }
             if (surface)

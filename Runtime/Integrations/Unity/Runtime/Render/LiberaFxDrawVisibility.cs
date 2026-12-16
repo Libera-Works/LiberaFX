@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     // seen, one refresh build in 8 while skipping. The simulation never asks.
     public sealed class LiberaFxDrawVisibility : IDisposable
     {
-        public enum State { Drawn = 0, Unseen = 1, Skipped = 2 }
+        public enum State { Drawn = 0, Unseen = 1, Skipped = 2, Off = 3 }
 
         // One renderer card as debuggers show it ("skipped (not visible)" when State is Skipped).
         public readonly struct Entry
@@ -31,7 +31,8 @@ namespace LiberaFx.Unity
                 this.skipped = skipped;
             }
 
-            public string StateText => state == State.Skipped ? "skipped (not visible)" : state == State.Unseen ? "unseen" : "drawn";
+            public string StateText => state == State.Off ? "off (quality/LOD)" : state == State.Skipped ? "skipped (not visible)"
+                : state == State.Unseen ? "unseen" : "drawn";
         }
 
         private static readonly Plane[] planes = new Plane[6];
@@ -58,6 +59,14 @@ namespace LiberaFx.Unity
             Native.libera_draw_visibility_set_enabled(tracker, enabled ? (byte)1 : (byte)0);
             return Native.libera_draw_visibility_update(tracker, key, seenLastFrame ? (byte)1 : (byte)0, out var build) != NativeResult.Ok ||
                 build != 0;
+        }
+
+        // #236 (quality-lod.md §8.1.5): no camera draws the card this frame at its tier and LOD band; nothing is built.
+        internal void MarkOff(ulong key, string kind, string nodeId)
+        {
+            if (!Ensure()) return;
+            if (!labels.ContainsKey(key)) labels[key] = (kind, nodeId);
+            Native.libera_draw_visibility_mark_off(tracker, key);
         }
 
         public IReadOnlyList<Entry> Inspect()

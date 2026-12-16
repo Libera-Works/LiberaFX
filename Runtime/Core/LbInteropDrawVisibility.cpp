@@ -83,6 +83,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_update(
     }
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_mark_off(LiberaDrawVisibilityHandle tracker, uint64_t draw)
+{
+    auto* found = find(tracker);
+    if (!found) return LIBERA_INVALID_HANDLE;
+    try
+    {
+        found->markOff(draw);
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_set_enabled(LiberaDrawVisibilityHandle tracker, uint8_t enabled)
 {
     auto* found = find(tracker);

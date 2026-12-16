@@ -88,6 +88,8 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuMetaballRenderer Metaball => metaballRenderer;
         // A CPU Model Renderer (null for sprites and metaballs).
         internal LiberaFxCpuModelRenderer Model => modelRenderer;
+        // A CPU Decal Renderer: its scene objects follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
+        internal bool IsDecal => decalRenderer != null;
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
         // Draw order and bounds from the package (#130, #133).
         internal LiberaFxDrawSort Sort => definition.sort;

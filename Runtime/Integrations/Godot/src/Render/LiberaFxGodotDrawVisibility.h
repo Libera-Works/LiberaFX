@@ -26,9 +26,11 @@ public:
     void beginFrame(const godot::Node& node, bool enabled);
     // Whether a box (local to toWorld) is inside the current frustum.
     auto sees(const godot::AABB& local, const godot::Transform3D& toWorld) const -> bool;
-    // One call per frame and draw: true when its render data must be built. kind is the debugger label.
-    auto build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId) -> bool;
-    // Per draw: {"kind", "node_id", "state" ("drawn", "unseen", "skipped (not visible)"), "built", "skipped"}.
+    // One call per frame and draw: true when its render data must be built. kind is the debugger label. lodOff (#236,
+    // quality-lod.md §8.1.5): no camera draws it at its quality tier and LOD band, so nothing is built (state Off).
+    auto build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId, bool lodOff = false) -> bool;
+    // Per draw: {"kind", "node_id", "state" ("drawn", "unseen", "skipped (not visible)", "off (quality/LOD)"), "built",
+    // "skipped"}.
     auto list() const -> godot::Array;
     auto totals() const -> liberafx::visibility::DrawCounters { return tracker_.totals(); }
     auto skipping() const -> std::uint32_t { return tracker_.skippingDraws(); }

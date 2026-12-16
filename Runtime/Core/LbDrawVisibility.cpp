@@ -24,6 +24,15 @@ bool DrawVisibilityTracker::update(std::uint64_t draw, bool seenLastFrame)
     return true;
 }
 
+void DrawVisibilityTracker::markOff(std::uint64_t draw)
+{
+    auto& entry = draws_[draw];
+    entry.unseenFrames = 0;
+    ++entry.skipped;
+    ++totals_.skipped;
+    entry.state = DrawState::Off;
+}
+
 DrawCounters DrawVisibilityTracker::counters(std::uint64_t draw) const
 {
     const auto found = draws_.find(draw);

@@ -33,8 +33,14 @@ uint64 FLiberaSpawnableRenderState::FImpl::VisibilityKey(const FInstance& instan
 }
 
 bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instance, const FGuid& renderer, uint32 kind,
-    float lastRenderTimeOnScreen, bool alwaysSeen)
+    float lastRenderTimeOnScreen, bool alwaysSeen, int32 lodEntry)
 {
+    // #236 (quality-lod.md §8.1.5): nothing is built while no view draws the card at its quality tier and LOD band.
+    if (!LiberaLodViews::Builds(instance.Definition->Lod, lodEntry))
+    {
+        Visibility.markOff(VisibilityKey(instance, renderer, kind));
+        return false;
+    }
     // The renderer stores the time as a float: allow its rounding at large world times.
     const auto tolerance = FMath::Max(1e-3, FMath::Abs(VisibilityPreviousTime) * 1e-6);
     const auto seen = alwaysSeen || VisibilityPreviousTime < 0 ||
@@ -75,6 +81,7 @@ void FLiberaSpawnableRenderState::FImpl::FillVisibility(const FInstance& instanc
     const auto counters = Visibility.counters(VisibilityKey(instance, renderer, kind));
     info.BuiltFrames = int64(counters.built);
     info.SkippedFrames = int64(counters.skipped);
-    info.Visibility = counters.state == liberafx::visibility::DrawState::Skipped ? TEXT("skipped (not visible)")
+    info.Visibility = counters.state == liberafx::visibility::DrawState::Off ? TEXT("off (quality/LOD)")
+        : counters.state == liberafx::visibility::DrawState::Skipped ? TEXT("skipped (not visible)")
         : counters.state == liberafx::visibility::DrawState::Unseen ? TEXT("unseen") : TEXT("drawn");
 }

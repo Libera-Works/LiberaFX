@@ -436,8 +436,11 @@ private:
     // #135 visibility skip (LiberaFxGodotDrawVisibility.h).
     visibility::Tracker visibility_;
     bool skipUnseen_ = true;
+    // lodOff: #236, no camera draws it at its quality tier and LOD band this frame.
     auto buildCpuDraw(const SpawnableScope& scope, const CpuParticleDraw& draw,
-        const CpuParticleRenderInstance& renderable) -> bool;
+        const CpuParticleRenderInstance& renderable, bool lodOff = false) -> bool;
+    // #236 (quality-lod.md §8.1.5): no camera's band draws the CPU draw this frame (its anchor: where it was placed).
+    auto cpuDrawOff(const SpawnableHost& host, const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool;
     std::uint64_t cpuBufferUploads_ = 0;
     std::uint64_t cpuActiveRecords_ = 0;
     std::uint64_t cpuRecordsTransferred_ = 0;

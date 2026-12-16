@@ -152,7 +152,14 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         if (draw.metaball)
         {
-            if (!buildCpuDraw(scope, draw, renderable)) continue; // #135: not in view for 2 frames
+            // #135: not in view for 2 frames; #236: no camera's band draws it (hidden until its next build).
+            const auto off = cpuDrawOff(host, draw, renderable);
+            if (!buildCpuDraw(scope, draw, renderable, off))
+            {
+                // Its layers are set when it is built: hide it so no camera shows the surface not built this frame.
+                if (off) godot::RenderingServer::get_singleton()->instance_set_layer_mask(renderable.instance.get(), 0u);
+                continue;
+            }
             // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp).
             const auto result = updateCpuMetaball(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;
@@ -207,7 +214,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         renderable.sortShift = placement.shift;
         renderable.hasPlaced = true;
         // #135: the instance follows its draw transform; its render data is built only when seen (or refreshed).
-        if (!buildCpuDraw(scope, draw, renderable)) continue;
+        // #236: off while no camera's band draws it (its layer mask, set above, already hides it).
+        if (!buildCpuDraw(scope, draw, renderable, cpuDrawOff(host, draw, renderable))) continue;
         if (draw.model && draw.proceduralModel.empty())
         {
             const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);
@@ -668,8 +676,22 @@ void PackageRenderRenderer::uploadCpuSpriteMaterialValues(const CpuParticleDraw&
 
 // #135: whether a CPU particle draw's render data is built this frame. Its last bounds (the box the engine culls
 // with) against the camera frustum; slot draws, and draws with no particles or bounds yet, count as seen.
+auto PackageRenderRenderer::cpuDrawOff(const SpawnableHost& host, const CpuParticleDraw& draw,
+    const CpuParticleRenderInstance& renderable) const -> bool
+{
+    // Slot draws follow LOD in the slot (submitCpuRenderTarget); a draw not placed yet builds.
+    if (renderable.renderTarget || !renderable.hasPlaced || !renderable.instance.isValid() || !draw.sort.levels.table ||
+        draw.sort.levels.entry < 0)
+        return false;
+    const auto quality = host.hostQuality();
+    // The same key and anchor as applyInstance, so the band (and its hysteresis) is the one the layers use.
+    return !draw_order::drawnAnywhere(draw.sort, static_cast<std::uint64_t>(renderable.instance.get().get_id()),
+        host.coordinateBasis().unitsPerMetre, renderable.placed.origin,
+        lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+}
+
 auto PackageRenderRenderer::buildCpuDraw(const SpawnableScope& scope, const CpuParticleDraw& draw,
-    const CpuParticleRenderInstance& renderable) -> bool
+    const CpuParticleRenderInstance& renderable, bool lodOff) -> bool
 {
     auto seen = true;
     if (!renderable.renderTarget && !renderable.layer && renderable.hasPlaced && (draw.metaball || renderable.activeCount > 0))
@@ -677,7 +699,7 @@ auto PackageRenderRenderer::buildCpuDraw(const SpawnableScope& scope, const CpuP
     const auto* container = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
     const auto kind = draw.metaball ? 3u : draw.model ? 2u : 1u;
     return visibility_.build(visibility::Tracker::key(draw.nodeId.data(), container, scope.instanceId, kind), seen,
-        draw.metaball ? "cpuMetaball" : draw.model ? "cpuModel" : "cpuSprite", draw.nodeId.data());
+        draw.metaball ? "cpuMetaball" : draw.model ? "cpuModel" : "cpuSprite", draw.nodeId.data(), lodOff);
 }
 
 } // namespace liberafx::godot_adapter

@@ -33,7 +33,7 @@ auto Tracker::sees(const godot::AABB& local, const godot::Transform3D& toWorld) 
     return true;
 }
 
-auto Tracker::build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId) -> bool
+auto Tracker::build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId, bool lodOff) -> bool
 {
     auto& label = labels_[key];
     if (label.kind.empty())
@@ -45,6 +45,11 @@ auto Tracker::build(std::uint64_t key, bool seen, const char* kind, const std::u
             label.nodeId += digits[nodeId[byte] >> 4];
             label.nodeId += digits[nodeId[byte] & 15];
         }
+    }
+    if (lodOff)
+    {
+        tracker_.markOff(key);
+        return false;
     }
     return tracker_.update(key, seen);
 }
@@ -58,7 +63,8 @@ auto Tracker::list() const -> godot::Array
         auto entry = godot::Dictionary{};
         entry["kind"] = godot::String(label.kind.c_str());
         entry["node_id"] = godot::String(label.nodeId.c_str());
-        entry["state"] = counters.state == liberafx::visibility::DrawState::Skipped ? "skipped (not visible)"
+        entry["state"] = counters.state == liberafx::visibility::DrawState::Off ? "off (quality/LOD)"
+            : counters.state == liberafx::visibility::DrawState::Skipped ? "skipped (not visible)"
             : counters.state == liberafx::visibility::DrawState::Unseen ? "unseen" : "drawn";
         entry["built"] = static_cast<std::int64_t>(counters.built);
         entry["skipped"] = static_cast<std::int64_t>(counters.skipped);

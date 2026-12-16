@@ -39,6 +39,10 @@ namespace LiberaFx.Unity
             return band >= 0 && band < 64 && (masks[entry, tier] >> band & 1ul) != 0;
         }
 
+        /// <summary>The entry draws at no distance at this tier (its check is off there).</summary>
+        internal bool Never(int entry, int tier) =>
+            Limited(entry, tier) && masks[entry, Mathf.Clamp(tier, 0, TierCount - 1)] == 0;
+
         internal bool Limited(int entry, int tier) =>
             entry >= 0 && entry < EntryCount && !all[entry, Mathf.Clamp(tier, 0, TierCount - 1)];
     }
@@ -111,6 +115,47 @@ namespace LiberaFx.Unity
                     any |= levels.Enabled(sort.lodEntry, tier, pair.Value.band);
                 }
             return !seen || any;
+        }
+
+        /// <summary>
+        /// #236 (quality-lod.md §8.1.5): whether the renderer's render data must be built this frame, false when no camera
+        /// draws it: never at the current tier, or no rendering camera's band (decided now, and kept for the frame, so the
+        /// per-camera check agrees) nor a camera that drew it in the last two frames (cameras rendered by hand) has it.
+        /// </summary>
+        internal static bool Builds(LiberaFxDrawSort sort, Transform owner)
+        {
+            var levels = sort?.lod;
+            // Render Texture slot draws are drawn by Libera's own pass, not per camera: they keep building.
+            if (levels == null || sort.lodEntry < 0 || !owner || !string.IsNullOrEmpty(sort.slot)) return true;
+            var tier = CurrentTier(levels);
+            if (!levels.Limited(sort.lodEntry, tier)) return true;
+            if (levels.Never(sort.lodEntry, tier)) return false;
+            var layer = 1 << owner.gameObject.layer;
+            foreach (var camera in RenderingCameras())
+                if (camera && (camera.cullingMask & layer) != 0 && levels.Enabled(sort.lodEntry, tier, Band(camera, levels, owner, tier)))
+                    return true;
+            var frame = Time.frameCount;
+            foreach (var pair in states)
+                if (pair.Key.owner == owner.GetHashCode() && ReferenceEquals(pair.Key.levels, levels) && frame - pair.Value.frame <= 2 &&
+                    levels.Enabled(sort.lodEntry, tier, pair.Value.band))
+                    return true;
+            return false;
+        }
+
+        static Camera[] cameras = new Camera[8];
+        static readonly List<Camera> rendering = new List<Camera>();
+
+        // The enabled cameras, and the Scene view cameras in the editor.
+        static List<Camera> RenderingCameras()
+        {
+            rendering.Clear();
+            if (Camera.allCamerasCount > cameras.Length) cameras = new Camera[Camera.allCamerasCount * 2];
+            var count = Camera.GetAllCameras(cameras);
+            for (var index = 0; index < count; index++) rendering.Add(cameras[index]);
+#if UNITY_EDITOR
+            foreach (var camera in UnityEditor.SceneView.GetAllSceneCameras()) rendering.Add(camera);
+#endif
+            return rendering;
         }
 
         /// <summary>The band of camera for this scope this frame (decided once per frame).</summary>

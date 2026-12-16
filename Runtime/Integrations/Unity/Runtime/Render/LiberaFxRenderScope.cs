@@ -318,10 +318,16 @@ namespace LiberaFx.Unity
             {
                 // #135: the simulation ran; skip the card's render data when no camera saw it for 2 frames.
                 var seen = cpuParticleRenderer.TakeSeen();
-                if (visibility != null && !visibility.Build(
-                        LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
-                            cpuParticleRenderer.VisibilityKindIndex),
-                        seen, skipUnseenDraws, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId))
+                var visibilityKey = LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
+                    cpuParticleRenderer.VisibilityKindIndex);
+                // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
+                if (!cpuParticleRenderer.IsDecal && !LiberaFxLodViews.Builds(cpuParticleRenderer.Sort, owner))
+                {
+                    visibility?.MarkOff(visibilityKey, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId);
+                    continue;
+                }
+                if (visibility != null && !visibility.Build(visibilityKey, seen, skipUnseenDraws, cpuParticleRenderer.VisibilityKind,
+                        cpuParticleRenderer.NodeId))
                     continue;
                 cpuParticleRenderer.Update(host, rootScope ? null : containerId, instanceId);
             }

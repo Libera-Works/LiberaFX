@@ -22,9 +22,14 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root)
             seen = node->is_visible_in_tree() && visibility.sees(node->get_aabb(), node->get_global_transform());
         const auto kind = emitter.metaball ? 5u : 4u;
         const auto* container = emitter.instanceId != 0 ? emitter.containerId.data() : nullptr;
+        // #236 (quality-lod.md §8.1.5): no camera's band draws the emitter this frame (the same key and anchor as the
+        // layer mask placeSortedDraws just set, which hides it). Decals and slot draws follow LOD themselves.
+        const auto lodOff = node && !emitter.decal && !emitter.target.renderTexture &&
+            !draw_order::drawnAnywhere(emitter.sort, static_cast<std::uint64_t>(node->get_instance_id()), emitter.lodUnitsPerMetre,
+                emitter.sortAnchor, emitter.lodTier);
         emitter.buildRender = visibility.build(
             visibility::Tracker::key(emitter.nodeId.data(), container, emitter.instanceId, kind), seen,
-            emitter.metaball ? "gpuMetaball" : "gpuParticle", emitter.nodeId.data());
+            emitter.metaball ? "gpuMetaball" : "gpuParticle", emitter.nodeId.data(), lodOff);
     }
 }
 

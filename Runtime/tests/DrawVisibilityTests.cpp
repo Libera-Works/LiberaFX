@@ -63,6 +63,17 @@ int main()
     for (auto frame = 1; frame <= 20; ++frame)
         LIBERAFX_CHECK(tracker.update(draw, false) == (frame == 1 || frame == 9 || frame == 17));
     LIBERAFX_CHECK(tracker.counters(draw).built == 3 && tracker.counters(draw).skipped == 17);
+    // #236: off (quality/LOD) skips whatever the switch says, is its own state and restarts the unseen count, so the
+    // draw builds in the first frame a view draws it again.
+    tracker.forget(draw);
+    for (auto frame = 0; frame < 3; ++frame) (void)tracker.update(draw, false);
+    tracker.setEnabled(false);
+    tracker.markOff(draw);
+    tracker.setEnabled(true);
+    counters = tracker.counters(draw);
+    LIBERAFX_CHECK(counters.state == DrawState::Off && counters.unseenFrames == 0 && counters.skipped == 3);
+    LIBERAFX_CHECK(tracker.skippingDraws() == 0);
+    LIBERAFX_CHECK(tracker.update(draw, false) && tracker.counters(draw).state == DrawState::Unseen);
     tracker.clear();
     LIBERAFX_CHECK(tracker.totals().built == 0 && tracker.skippingDraws() == 0);
     return 0;

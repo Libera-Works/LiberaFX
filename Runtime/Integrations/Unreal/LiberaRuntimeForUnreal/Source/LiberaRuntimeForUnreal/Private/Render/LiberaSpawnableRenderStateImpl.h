@@ -685,8 +685,9 @@ struct FLiberaSpawnableRenderState::FImpl
     double VisibilityPreviousTime = -1, VisibilityTime = -1;
     void BeginVisibilityFrame();
     static uint64 VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind);
+    // lodEntry: the card's quality/LOD entry (#236; kLbNoLevels = every tier and distance).
     bool ShouldBuildDraw(const FInstance& instance, const FGuid& renderer, uint32 kind, float lastRenderTimeOnScreen,
-        bool alwaysSeen);
+        bool alwaysSeen, int32 lodEntry);
     static float LastRenderTime(const LiberaCpuParticleRendering::FBatch& batch);
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time, bool boundaryOnly = false);

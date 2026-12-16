@@ -28,6 +28,9 @@ struct FScope
     TArray<FPrimitiveComponentId> Tokens; // by entry
     // The last frame some view drew each entry, and the last frame Apply decided for the scope (0 = never).
     TArray<uint64> DrawnFrame;
+    // #236: the frame Builds last said no for each entry; Apply hides it in that frame even where the band draws it, so
+    // render data not built this frame is never shown.
+    TArray<uint64> OffFrame;
     uint64 AppliedFrame = 0;
     uint64 Key = 0;
 };
@@ -40,6 +43,11 @@ FPrimitiveComponentId Token(const TSharedPtr<FScope>& scope, int32 entry);
 /// Whether some view drew the entry in the last two frames (true before any view decided, and for kLbNoLevels).
 /// Engine objects that cannot be hidden per view (decals) draw when this holds.
 bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry);
+/// #236 (quality-lod.md §8.1.5): whether a renderer with this entry builds its render data this frame (game thread,
+/// before the views of the frame). False while it draws at no distance at the current tier, or no view's band drew it
+/// in the last two frames; the entry is then hidden in every view this frame and comes back the frame after a view's
+/// band includes it. True for kLbNoLevels, without a scope and before any view decided.
+bool Builds(const TSharedPtr<FScope>& scope, int32 entry);
 /// Hides from View the entries not drawn at its band (game thread, from SetupView).
 void Apply(const UWorld* world, FSceneView& view);
 /// #146/#185 editor preview: a fixed distance in metres every view uses instead of its own (negative = Auto, the view's

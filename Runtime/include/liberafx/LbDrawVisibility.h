@@ -37,6 +37,7 @@ enum class DrawState : std::uint8_t {
     Drawn = 0,      // built this frame and seen (or not yet known)
     Unseen = 1,     // built this frame although not seen (within the grace frames)
     Skipped = 2,    // "skipped (not visible)": nothing built this frame
+    Off = 3,        // "off (quality/LOD)": no view draws it at this tier and band (#236), nothing built this frame
 };
 
 struct DrawCounters {
@@ -51,6 +52,11 @@ public:
     // One call per frame and draw, before building its render data. seenLastFrame is the engine's answer for the
     // previous frame. Returns true when the draw's render data must be built this frame.
     bool update(std::uint64_t draw, bool seenLastFrame);
+
+    // #236 (docs/design/quality-lod.md §8.1.5): this frame no view draws the draw at its quality tier and LOD band, so
+    // nothing is built (whatever the debug switch says). Counted as skipped with state Off; the unseen count restarts,
+    // so the draw builds in the first frame a view draws it again.
+    void markOff(std::uint64_t draw);
 
     // Global switch (debug): false = always build. Counters keep their values.
     void setEnabled(bool enabled) noexcept { enabled_ = enabled; }
