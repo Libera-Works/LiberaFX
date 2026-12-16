@@ -1,6 +1,6 @@
 # Constraint System (#108)
 
-Status: design and stage 1 plan, 2026-12-10. The pillar contract that replaces the solver's own link patterns with Topology links is `constraint-pillar.md` (#193). Stage 1 is being implemented. CPU: implemented 2026-12-10 — the Constraint Solver node lowers to the runtime op `CpuParticleConstraintRuntime` (0xC1) with its settings as constants, so the CPU package format did not change; the state takes the last twelve custom channels (PrevPosition 3, InvMass 1 with start value 1, eight rest lengths with start value −1); solver in `Runtime/Core/CpuParticles/LbCpuParticleConstraints.cpp`; samples `CpuConstraintRope` / `CpuConstraintCloth`; `.NET --constraints` and ctest `liberafx_constraint_tests` pass. A particle with a bound link takes v = (x − x0)/dt · (1 − damping), newborns included (their x0 is the Spawn position). Engines not run.
+Status: design and stage 1 plan, 2026-12-10. The domain contract that replaces the solver's own link patterns with Topology links is `constraint-domain.md` (#193). Stage 1 is being implemented. CPU: implemented 2026-12-10 — the Constraint Solver node lowers to the runtime op `CpuParticleConstraintRuntime` (0xC1) with its settings as constants, so the CPU package format did not change; the state takes the last twelve custom channels (PrevPosition 3, InvMass 1 with start value 1, eight rest lengths with start value −1); solver in `Runtime/Core/CpuParticles/LbCpuParticleConstraints.cpp`; samples `CpuConstraintRope` / `CpuConstraintCloth`; `.NET --constraints` and ctest `liberafx_constraint_tests` pass. A particle with a bound link takes v = (x − x0)/dt · (1 − damping), newborns included (their x0 is the Spawn position). Engines not run.
 
 ## Goal
 
@@ -117,7 +117,7 @@ Notes:
 
 ## GPU progress (stage 1)
 
-> Superseded by #193 stage C (`constraint-pillar.md`): GPU links now come from ◆ topologies (Stretch / Bend link draws, Reset / Gather / Link kernels, eight partner-id link words per particle, Collide Plane, `RestScale`, `Tension`). The spawn-order patterns, slot table and `ConstraintPattern` code below are history.
+> Superseded by #193 stage C (`constraint-domain.md`): GPU links now come from ◆ topologies (Stretch / Bend link draws, Reset / Gather / Link kernels, eight partner-id link words per particle, Collide Plane, `RestScale`, `Tension`). The spawn-order patterns, slot table and `ConstraintPattern` code below are history.
 
 Done on GPU particles (compiler, Shader SDK, three engines, editor, MCP). Engine runs confirmed 2026-12-11 (see Tests).
 

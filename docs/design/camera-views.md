@@ -1,4 +1,4 @@
-# Camera views (#94, RC pillar)
+# Camera views (#94, RC domain)
 
 Status: design, 2026-12-10; updated 2026-12-11. Stage 1 (named views in the package and the engines' feed) is being implemented. The projection through the runtime's camera entry points (#124) is implemented. #127 implemented the render view per scope (stage 2, package and fallback only), common Facing / Orientation, and the Particle Ribbon Render Graph.
 

@@ -1,6 +1,6 @@
 # Bake — pre-computed data (#110)
 
-Status: format decided 2026-12-10 (pillar batch, before RC). Related: #111 (SDF), #109 (Scalability),
+Status: format decided 2026-12-10 (domain batch, before RC). Related: #111 (SDF), #109 (Scalability),
 [time-determinism.md](time-determinism.md), [field-kinds.md](field-kinds.md).
 
 ## 1. Decisions

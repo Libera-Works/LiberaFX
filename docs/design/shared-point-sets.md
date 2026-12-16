@@ -6,7 +6,7 @@ are implemented. Stage C for live sharing (the Libera Point Source in Unreal, Un
 CpuSharedChandelier sample and its checks in the three engines; §8) is implemented. The library (asset shared) kind
 and its loading follow.
 
-A shared Point Set is **one more kind of Point Set** (a badge on the Attribute card, #202), not a new card or pillar.
+A shared Point Set is **one more kind of Point Set** (a badge on the Attribute card, #202), not a new card or domain.
 It lets many effects read points that someone else owns: the candles of every chandelier in view lit by one effect,
 or the "bottom point of the hemisphere" selection that every effect uses.
 
@@ -24,7 +24,7 @@ writes out (the editor says so next to the write setting).
 
 ## 2. The contract (`liberafx-new-feature`)
 
-- **Pillar:** Attribute. A shared Point Set is a Point Set source like Engine Mesh or External Points. It does not
+- **Domain:** Attribute. A shared Point Set is a Point Set source like Engine Mesh or External Points. It does not
   move points, link them or draw them: Topology, Constraint and drawing read it like any other Point Set.
 - **Takes:**
   - From the game: per publisher, a shared name, the points (host coordinates), a stable id per point, and named

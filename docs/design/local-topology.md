@@ -2,7 +2,7 @@
 
 Status: implemented 2026-12-15 (#202). Related: [world-layers.md](world-layers.md) §6 (World Topology),
 [field-kinds.md](field-kinds.md) §10 (Local Field), [point-sets-attributes.md](point-sets-attributes.md),
-[constraint-pillar.md](constraint-pillar.md) (#193), [quality-lod.md](quality-lod.md) (#185).
+[constraint-domain.md](constraint-domain.md) (#193), [quality-lod.md](quality-lod.md) (#185).
 
 ## 1. Decisions (2026-12-14, the user; "the current plan: change it if it looks wrong on screen")
 
@@ -16,13 +16,13 @@ Status: implemented 2026-12-15 (#202). Related: [world-layers.md](world-layers.m
   small on the card; whatever runs later is read as of the previous frame.
 - Between World / Local and Effect, **read** (solid) and **write** (dashed) are different lines. The direction of an
   arrow never implies an update order.
-- **Local Topology is a new pillar**: the effect's own topology, kept per scope like the Local Field. It is not the
+- **Local Topology is a new domain**: the effect's own topology, kept per scope like the Local Field. It is not the
   Particle Topology (a particle's Topology Graph), which stays inside each particle and is no longer listed at the root.
 - The Constraint corner of each triangle stays empty until #193 gives Constraint its World / Local form.
 
 ## 2. Local Topology: the contract
 
-A pillar is self-contained and meets the others only through explicit data (pillars-independent rule). The contract:
+A domain is self-contained and meets the others only through explicit data (domains-independent rule). The contract:
 
 | | What |
 | --- | --- |

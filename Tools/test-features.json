@@ -1650,7 +1650,7 @@
       "id": "constraints",
       "title": "Particle Constraints",
       "group": "particles",
-      "summary": "The Constraint pillar: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.",
+      "summary": "The Constraint domain: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.",
       "paths": [
         "Runtime/tests/cmake/constraints.cmake",
         "Services/Compilation/CpuParticleCompilation.Constraints.cs",

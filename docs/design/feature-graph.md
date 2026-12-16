@@ -821,7 +821,7 @@ Texture colour at a point's UV as a Point Attribute (Point Texture: procedural a
 
 #### Particle Constraints (`constraints`)
 
-The Constraint pillar: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.
+The Constraint domain: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.
 
 - Depends on: `cpu-particles`, `gpu-particles`
 - Used by: `samples`

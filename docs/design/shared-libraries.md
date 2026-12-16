@@ -63,8 +63,8 @@ effect depend on a file next to it, with no gain over the linked form.
 
 ## 2. The contract (`liberafx-new-feature`)
 
-- **Pillars.** A library is not a pillar. A Sprite Animation library is data for the drawing pillar (the renderer's
-  flipbook); a Point Set library is data for the Attribute pillar (one more Point Set source, a badge of the
+- **Domains.** A library is not a domain. A Sprite Animation library is data for the drawing domain (the renderer's
+  flipbook); a Point Set library is data for the Attribute domain (one more Point Set source, a badge of the
   Attribute card, #202). Neither knows about the other.
 - **Takes:** the library folder(s) at compile time; nothing at runtime except what the package carries (hard) or what
   the engine has loaded (soft Point Set libraries, §5.3).

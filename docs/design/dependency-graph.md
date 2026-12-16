@@ -7,10 +7,10 @@ follows with the #201 library kind.
 
 One project-wide graph answers "who depends on whom". Effect nodes (#184), engine resources (#97, #61), Graph
 Group libraries, World Field tags and, later, shared Point Sets and library assets (#201) are all edges of
-this one graph. The graph does not load, compile, cook or run anything itself: other pillars ask it, and it
+this one graph. The graph does not load, compile, cook or run anything itself: other domains ask it, and it
 answers from explicit data only.
 
-## 1. The pillar and its contract
+## 1. The domain and its contract
 
 Following `.agents/skills/liberafx-new-feature`:
 
@@ -108,7 +108,7 @@ The order is decided in one place and the dependency graph only records it:
 - **Across effects:** every read of the shared world sees the state at the start of the frame (world-layers.md
   §2). So publishers and readers need no ordering between effects, and a channel loop is one frame late by
   design. The graph does not reorder effects.
-- **Inside an effect:** the fixed order of the pillars (Update → Constraint → Topology update → draw; #202 and
+- **Inside an effect:** the fixed order of the domains (Update → Constraint → Topology update → draw; #202 and
   #193 write the Field / Topology / Constraint triangle into that order, with later stages read as the previous
   frame's values).
 

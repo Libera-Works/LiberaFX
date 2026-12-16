@@ -5,7 +5,7 @@ description: Deliver a LIBERA FX node or runtime feature from node definition th
 
 # LIBERA FX cross-engine feature delivery
 
-Check the design against `liberafx-new-feature` first (pillars stay independent and connect only through data). Agree on the design with the user first, and record the decisions in the relevant `docs/design/*.md`. Then work through the layers in this order and keep each layer's tests green before moving on.
+Check the design against `liberafx-new-feature` first (domains stay independent and connect only through data). Agree on the design with the user first, and record the decisions in the relevant `docs/design/*.md`. Then work through the layers in this order and keep each layer's tests green before moving on.
 
 ## Before you start: split Core's meaning from the engines' execution (decided 2026-12-11)
 

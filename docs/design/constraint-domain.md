@@ -1,13 +1,13 @@
-# Constraint as a pillar (#193)
+# Constraint as a domain (#193)
 
 Status: contract written 2026-12-15 (stage A). Stage B (CPU) and stage C (GPU, three engines) follow; their
 progress is recorded at the end. The stage 1 solver (#108, `constraints.md`) stays the algorithm; this note
 changes **where its inputs come from and what it gives**, so Constraint works on points from any source and
-holds none of another pillar's jobs (`.agents/skills/liberafx-new-feature`).
+holds none of another domain's jobs (`.agents/skills/liberafx-new-feature`).
 
 ## 1. What the stage 1 solver does today (investigation)
 
-| Part | Today | Problem against the pillar rules |
+| Part | Today | Problem against the domain rules |
 | --- | --- | --- |
 | Points | CPU particles of one system (Update op 0xC1); GPU particles (program `Constraints` section) | particles only |
 | Links | built **inside the solver** from spawn order: Pattern Chain (Strand) / Grid (Width), Bend = links two away (`partnerIndex` in `LbCpuParticleConstraints.cpp`, the same table in `GpuConstraint.lsl`) | a second copy of Topology's Chain; Grid exists nowhere else |
@@ -16,7 +16,7 @@ holds none of another pillar's jobs (`.agents/skills/liberafx-new-feature`).
 | Forces | none inside the solver: Update and Field already moved the particles | — (kept) |
 | Collision | Collide Plane / Sphere / Box / Scene Depth run inside Update, before the solver | a pin and a collision can fight: the solver moves a particle back into a wall |
 | Output | positions and velocities written back to the particles | non-particle points cannot be constrained |
-| Break | a link past `Break Stretch × rest` breaks for good | not visible to other pillars |
+| Break | a link past `Break Stretch × rest` breaks for good | not visible to other domains |
 | State | 12 custom channels per particle: PrevPosition, InvMass, 8 rest lengths indexed by pattern slot | the slot index is the pattern; topology links need their own table |
 
 Overlaps found: (1) Chain / Grid / Bend in the solver duplicate Topology; (2) collision is a separate pass that
@@ -32,7 +32,7 @@ links (Topology does), add forces (Update and Field do), or draw (renderers do).
 | Input | From | Meaning | When missing or empty |
 | --- | --- | --- | --- |
 | **Points** | the point source of the linked topology: a CPU / GPU particle system, a Point Set (Attribute graph), a shared Point Set (#201), the points a Field remembers | which points move | no source → the Constraint does nothing |
-| **Links** | one or more **◆ topology names** (Topology pillar), each with a class: **Stretch** or **Bend** (its own compliance) | which points must keep their distance | no link → the point keeps the position its source gave it |
+| **Links** | one or more **◆ topology names** (Topology domain), each with a class: **Stretch** or **Bend** (its own compliance) | which points must keep their distance | no link → the point keeps the position its source gave it |
 | **InvMass** | Attribute `InvMass` (Float) of the points; particles write it in Spawn as before | 0 or less (or not finite) pins the point; otherwise its weight | 1 for every point |
 | **Rest length** | Attribute `RestScale` (optional, Float) | multiplies the captured rest length (1 = as captured); lets a ring shrink or a rope tighten | 1 |
 | **Acceleration** | an explicit vector input (a constant, or a Field's value at the point read through a Field pin) — **only for points the Constraint owns** (§4) | the motion of owned points between steps | 0 (owned points only move by the links and their pinned anchors) |
@@ -72,7 +72,7 @@ Field capture (frame-start snapshot of World / Local Fields)
 
 ## 3. Links come from Topology
 
-- The Topology pillar gains an explicit exit: for each ◆ name, besides its strips, the **link list** — the pairs
+- The Topology domain gains an explicit exit: for each ◆ name, besides its strips, the **link list** — the pairs
   of **stable point ids** the rule joined in this update (consecutive points of a strip; the closing pair of a
   closed strip; each pair of Spatial / Propagation; each Link To of Custom). Strips and links come from the same
   rule run, so they never disagree. Rules without point pairs (Radial: centre to point; Trail: history) give no

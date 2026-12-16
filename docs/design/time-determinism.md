@@ -1,6 +1,6 @@
 # Time and determinism contract
 
-Status: decided 2026-12-10 (pillar batch). Public page: `docs/site/time-and-determinism.md`.
+Status: decided 2026-12-10 (domain batch). Public page: `docs/site/time-and-determinism.md`.
 
 ## Facts the contract is built on
 

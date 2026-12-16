@@ -1,6 +1,6 @@
 # Transform Between Points and Compose Vector2/3 (#205, #206)
 
-**Transform Between Points** (`TwoPointTransform`) is an entrance to the Matrix pillar: two points become a plain
+**Transform Between Points** (`TwoPointTransform`) is an entrance to the Matrix domain: two points become a plain
 3x4 Matrix. Anything that takes a Matrix uses it unchanged: a Direct Draw's Draw Matrix (model, ribbon, sprite), a
 particle Emitter Matrix, a Spawn Input (Matrix), Matrix Axes, Transform Point. **Compose Vector2 / Compose Vector3**
 build a vector from Float lanes; they are the opposites of Break Vector2 / Break Vector3.

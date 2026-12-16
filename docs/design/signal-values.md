@@ -10,7 +10,7 @@ read the second position.
 
 ## Contract (`liberafx-new-feature`)
 
-Game I/O is the pillar; this widens its entrance and exit. No other pillar changes.
+Game I/O is the domain; this widens its entrance and exit. No other domain changes.
 
 | | Takes | Gives | When |
 | --- | --- | --- | --- |
