@@ -73,8 +73,15 @@ function Get-UnityManifestHashAfterStaging([string] $ManifestPath, [string] $Edi
     finally { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
 }
 
+# The shader warm-up decides what a template has compiled (#253: the cloned kernels, synchronous passes), so a change to
+# it makes the old templates stale too (#260): its text is part of the recipe.
+$script:WarmupScript = Join-Path $PSScriptRoot '../../../../Runtime/Integrations/Unity/Editor/Tests/LiberaShaderWarmup.cs'
+
 function Get-UnityRecipeHash([string] $EditorVersion) {
-    $text = "recipe=$script:TemplateRecipe;" + (((Get-LiberaUnityPackages $EditorVersion).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')
+    $warmup = if (Test-Path -LiteralPath $script:WarmupScript) {
+        [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($script:WarmupScript))).Substring(0, 16)
+    } else { 'none' }
+    $text = "recipe=$script:TemplateRecipe;warmup=$warmup;" + (((Get-LiberaUnityPackages $EditorVersion).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';')
     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).Substring(0, 16).ToLowerInvariant()
 }
 
@@ -97,7 +104,7 @@ function Get-UnityTemplate([string] $EditorVersion, [int] $MaxAgeDays = 7, [ref]
     $broken = Join-Path $folder "broken-$stamp.txt"
     $why = if (Test-Path -LiteralPath $broken) { "template $stamp is marked broken: $((Get-Content -LiteralPath $broken -Raw).Trim())" }
         elseif ($info.editorVersion -ne $EditorVersion) { "template $stamp is for editor $($info.editorVersion)" }
-        elseif ($info.recipe -ne (Get-UnityRecipeHash $EditorVersion)) { "template $stamp was built by another recipe (packages changed)" }
+        elseif ($info.recipe -ne (Get-UnityRecipeHash $EditorVersion)) { "template $stamp was built by another recipe (packages or the shader warm-up changed)" }
         elseif ($info.manifestHash -ne (Get-UnityManifestHash (Join-Path $path 'Packages\manifest.json'))) { "template $stamp has a changed Packages/manifest.json" }
         elseif (-not (Test-Path -LiteralPath (Join-Path $path 'Library\ArtifactDB'))) { "template $stamp has no Library" }
         elseif ($MaxAgeDays -gt 0 -and ((Get-Date) - [datetime]$info.built).TotalDays -gt $MaxAgeDays) { "template $stamp is older than $MaxAgeDays days" }
