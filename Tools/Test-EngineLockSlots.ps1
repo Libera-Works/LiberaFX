@@ -13,6 +13,8 @@ processes that take a lock, write a marker file once they hold it, and sleep:
 - A slot whose process is gone is removed and taken.
 - A measuring job still waiting after its drain time gives the lock back: the engine job queued behind it runs, and
   the measuring job takes the lock again once the machine is quiet.
+- An engine job that checked the measuring lock just before a measuring job took it (a test pause holds it in that
+  window) does not run while the measuring job measures; it runs once the measuring lock is released.
 Run by docs-links next to Test-EngineLockCancel.ps1.
 #>
 [CmdletBinding()]
@@ -30,12 +32,13 @@ $pwsh = (Get-Process -Id $PID).Path
 $failures = [Collections.Generic.List[string]]::new()
 $started = [Collections.Generic.List[Diagnostics.Process]]::new()
 
-function New-HolderScript([string] $Name, [string] $Lock, [string] $Extra = '', [string] $After = '') {
+function New-HolderScript([string] $Name, [string] $Lock, [string] $Extra = '', [string] $After = '', [string] $Before = '') {
     # Each holder runs from its own script file: no command-line quoting.
     $file = Join-Path $markers "$Name.ps1"
     $marker = Join-Path $markers $Name
     @(
         "Import-Module '$module'"
+        $Before
         "Enter-EngineLock -Engine $Lock -Purpose 'test $Name' $Extra | Out-Null"
         $After
         "Set-Content -LiteralPath '$marker' -Value (Get-Date -Format o)"
@@ -43,8 +46,8 @@ function New-HolderScript([string] $Name, [string] $Lock, [string] $Extra = '', 
     ) | Set-Content -LiteralPath $file -Encoding utf8NoBOM
     $file
 }
-function Start-Holder([string] $Name, [string] $Lock, [string] $Extra = '', [string] $After = '') {
-    $file = New-HolderScript $Name $Lock $Extra $After
+function Start-Holder([string] $Name, [string] $Lock, [string] $Extra = '', [string] $After = '', [string] $Before = '') {
+    $file = New-HolderScript $Name $Lock $Extra $After $Before
     $process = Start-Process -FilePath $pwsh -ArgumentList @('-NoProfile', '-File', $file) -PassThru -WindowStyle Hidden
     $started.Add($process)
     $process
@@ -121,6 +124,17 @@ try {
     Stop-Holder $long
     Wait-For { Test-Holds 'measureDrain' } 'the measuring job to take the lock again once the machine is quiet' 60
     Stop-Holder $drain
+
+    # 6. The race: an engine job checks the measuring lock (free), pauses 8 s before taking its slot; meanwhile a
+    #    measuring job takes its lock and finds no engine slot. The engine job must step back, not run beside it.
+    $racer = Start-Holder 'unrealRace' 'unreal' '' '' '$env:LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS = 8'
+    Start-Sleep -Seconds 3
+    $quiet = Start-Holder 'measureRace' 'measure'
+    Wait-For { Test-Holds 'measureRace' } 'the measuring job to take its lock while the engine job pauses' 30
+    Assert-Stays 'unrealRace' 'An engine job that passed the measuring check just before the measuring lock was taken ran while the machine was measured.'
+    Stop-Holder $quiet
+    Wait-For { Test-Holds 'unrealRace' } 'the paused engine job after the measuring lock was released' 60
+    Stop-Holder $racer
 }
 catch { $failures.Add($_.Exception.Message) }
 finally {

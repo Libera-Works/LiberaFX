@@ -260,6 +260,11 @@ function Enter-EngineLock {
             }
             catch [System.IO.IOException] { continue }
         }
+        # Test hook (Test-EngineLockSlots.ps1 step 6): a pause between the measuring check above and taking the slot,
+        # the window in which a measuring job can take its lock and find no engine job.
+        if ($name -ne 'measure' -and $env:LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS) {
+            Start-Sleep -Seconds ([double]$env:LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS)
+        }
         $blockedByExclusive = $queued -and [int]$queued.pid -ne $PID
         $first = $queued
         $busy = $null
@@ -289,6 +294,15 @@ function Enter-EngineLock {
             }
         }
         $done = if ($Exclusive) { $taken.Count -eq $slots } else { $taken.Count -ge 1 }
+        # Check the measuring lock again now that the slot is ours. A measuring job writes its lock first and then
+        # looks for engine slots; an engine job writes its slot first and then looks for the measuring lock. So at
+        # least one of the two sees the other, and a measuring job that started in between never finds the machine
+        # quiet while this job runs. The engine job is the one that steps back.
+        if ($done -and $name -ne 'measure' -and (Get-OtherMeasureHolder)) {
+            foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
+            $taken.Clear()
+            continue
+        }
         if (-not $done) {
             $who = if ($busy) { "held by process $($busy.pid), $($busy.purpose), since $($busy.started)" } else { 'every slot is busy' }
             & $report $who
