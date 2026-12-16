@@ -95,6 +95,17 @@ if (Test-Path -LiteralPath $manifestPath) {
         "Added to Packages/manifest.json: $($added -join ', ')"
     }
 }
+# #282: Linear colour space, as a URP project made from Unity's templates. A project made with -createProject is Gamma,
+# and there every LIBERA FX colour (linear) shows unconverted, darker than in Unreal and Godot. Switching an existing
+# project reimports its textures once.
+$projectSettings = Join-Path $UnityProject 'ProjectSettings\ProjectSettings.asset'
+if (Test-Path -LiteralPath $projectSettings) {
+    $settingsText = [IO.File]::ReadAllText($projectSettings)
+    if ($settingsText -match 'm_ActiveColorSpace: 0') {
+        [IO.File]::WriteAllText($projectSettings, ($settingsText -replace 'm_ActiveColorSpace: 0', 'm_ActiveColorSpace: 1'))
+        "Set the project to Linear colour space"
+    }
+}
 if ($NativeDll) {
     $plugins = Join-Path $UnityProject "Assets\Plugins\x86_64"
     New-Item -ItemType Directory -Force $plugins | Out-Null

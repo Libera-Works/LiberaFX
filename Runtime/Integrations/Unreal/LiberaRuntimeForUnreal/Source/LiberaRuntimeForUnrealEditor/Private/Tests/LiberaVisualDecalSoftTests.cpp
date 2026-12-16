@@ -4,6 +4,8 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
@@ -31,11 +33,11 @@
 
 // #175 box 7 visual check in Unreal Engine, same expectations as Godot's visual_decal_soft_smoke and Unity's
 // LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray lit
-// ground, with the default effect axes (effect Y up = host Z, 100 units per metre):
-//  - Top-down (orthographic SceneCapture; the deferred decal is measured in Base Color, so it shows without lights,
-//    and the unlit marker in Scene Color): the Direct Decal
-//    (2 x 0.5 m box, the engine's default decal material) lies along a flat Box model of the same footprint (both
-//    turned 30 degrees about Y) and is long and narrow like it.
+// ground (albedo 0.25) under one directional light straight down (#282: the scene of every engine's check), with the
+// default effect axes (effect Y up = host Z, 100 units per metre):
+//  - Top-down (orthographic SceneCapture, Scene Color HDR): the Direct Decal (2 x 0.5 m box, the shipped default decal
+//    material M_LiberaDecal: Decal Color x shape) lies along a flat Box model of the same footprint (both turned 30
+//    degrees about Y) and is long and narrow like it.
 //  - Side view (Scene Color HDR): twin sprites cut the ground; the one with Depth Fade (soft) is fainter than the hard
 //    one near the ground and matches it 0.8 m up.
 //  - #219 the same with the built-in sprite material (M_LiberaSprite_Alpha: Soft distance 0.6 m against off) at effect
@@ -133,8 +135,12 @@ float Luminance(const TArray<FFloat16Color>& image, const FIntPoint& at)
     return .2126f * pixel.R.GetFloat() + .7152f * pixel.G.GetFloat() + .0722f * pixel.B.GetFloat();
 }
 
-void Save(const TArray<FFloat16Color>& pixels, const TCHAR* name)
+// Saves a view (linear, written as sRGB). scale multiplies it first: the HDR preview of every engine is linear / 4 (#282).
+void Save(const TArray<FFloat16Color>& source, const TCHAR* name, float scale = 1)
 {
+    auto pixels = source;
+    if (scale != 1)
+        for (auto& pixel : pixels) pixel = FFloat16Color(pixel.GetFloats() * scale);
     LiberaTestCapture::Save(name, Width, pixels);
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVisualCheckOutput="), directory)) return;
@@ -144,8 +150,9 @@ void Save(const TArray<FFloat16Color>& pixels, const TCHAR* name)
         FImageView(copy.GetData(), Width, Height, ERawImageFormat::RGBA16F));
 }
 
-// A gray, rough, default-lit material: deferred decals write into its GBuffer.
-UMaterial* MakeGround()
+// A gray, rough, default-lit material: deferred decals write into its GBuffer. #282: Specular 0 by default, so the
+// ground shows its albedo under the light as a Lambert surface does in Unity and Godot.
+UMaterial* MakeGround(float specularValue = 0)
 {
     auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     auto* gray = NewObject<UMaterialExpressionConstant3Vector>(material);
@@ -156,6 +163,10 @@ UMaterial* MakeGround()
     material->GetExpressionCollection().AddExpression(rough);
     material->GetEditorOnlyData()->BaseColor.Connect(0, gray);
     material->GetEditorOnlyData()->Roughness.Connect(0, rough);
+    auto* specular = NewObject<UMaterialExpressionConstant>(material);
+    specular->R = specularValue;
+    material->GetExpressionCollection().AddExpression(specular);
+    material->GetEditorOnlyData()->Specular.Connect(0, specular);
     material->PostEditChange();
     return material;
 }
@@ -193,9 +204,11 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Accept visual-check.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
 
     auto* groundMaterial = MakeGround();
-    groundMaterial->ForceRecompileForRendering();
+    auto* specularGround = MakeGround(.5f); // #282 diagnosis: the engine's default Specular, for one comparison capture
+    for (auto* compiling : {groundMaterial, specularGround})
     {
-        auto* resource = groundMaterial->GetMaterialResource(GMaxRHIShaderPlatform);
+        compiling->ForceRecompileForRendering();
+        auto* resource = compiling->GetMaterialResource(GMaxRHIShaderPlatform);
         const auto deadline = FPlatformTime::Seconds() + 120;
         while (resource && !resource->IsGameThreadShaderMapComplete() && FPlatformTime::Seconds() < deadline)
         {
@@ -203,7 +216,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
             FAssetCompilingManager::Get().ProcessAsyncTasks(true);
             if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, true);
             FPlatformProcess::Sleep(0.05f);
-            resource = groundMaterial->GetMaterialResource(GMaxRHIShaderPlatform);
+            resource = compiling->GetMaterialResource(GMaxRHIShaderPlatform);
         }
         if (!TestTrue(TEXT("Ground material compiles"), resource && resource->IsGameThreadShaderMapComplete())) return false;
     }
@@ -242,7 +255,14 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     ground->GetStaticMeshComponent()->SetStaticMesh(plane);
     ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
-    ground->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
+    ground->GetStaticMeshComponent()->SetMaterial(0, specularGround);
+
+    // #282 the light of every engine's check: one directional light straight down and nothing else (no sky light, no
+    // ambient). Pi lux on a Lambert surface shows its albedo, 0.25.
+    auto* sun = world->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
+    sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    sun->GetLightComponent()->SetIntensity(UE_PI);
+    sun->GetLightComponent()->SetCastShadows(false);
 
     auto* capture = world->SpawnActor<ASceneCapture2D>();
     auto* view = capture->GetCaptureComponent2D();
@@ -291,26 +311,39 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
         return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) && pixels.Num() == Width * Height;
     };
 
-    // Top-down, orthographic, 16 x 9 m; Base Color shows the decal without lights.
+    // Top-down, orthographic, 16 x 9 m, in scene colour (#282: lit, as in Unity and Godot).
     view->ProjectionType = ECameraProjectionMode::Orthographic;
     view->OrthoWidth = 16 * unitsPerMetre;
-    view->CaptureSource = ESceneCaptureSource::SCS_BaseColor;
+    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
     look(world3(0, 10, 0), (world3(0, 0, 0) - world3(0, 10, 0)).Rotation(), 30);
+    // #282 diagnosis of the ground's level: the engine's own exposure and Specular 0.5 first, then manual exposure
+    // (EV100 0, no physical camera exposure), then the test ground (Specular 0). Scene Color HDR leaves emissive values
+    // as they are (the sort row reads its exact linear colours), so a difference here is the lighting's.
+    TArray<FFloat16Color> probe;
+    if (!TestTrue(TEXT("Capture top-down (engine exposure, Specular 0.5)"), shoot(probe))) return false;
+    const auto defaultExposureGround = probe[2 * Width + 2].GetFloats();
+    auto& post = view->PostProcessSettings;
+    post.bOverride_AutoExposureMethod = true;
+    post.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+    post.bOverride_AutoExposureBias = true;
+    post.AutoExposureBias = 0;
+    post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    post.AutoExposureApplyPhysicalCameraExposure = false;
+    view->PostProcessBlendWeight = 1;
+    if (!TestTrue(TEXT("Capture top-down (manual exposure, Specular 0.5)"), shoot(probe))) return false;
+    const auto manualExposureGround = probe[2 * Width + 2].GetFloats();
+    ground->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
+    look(world3(0, 10, 0), (world3(0, 0, 0) - world3(0, 10, 0)).Rotation(), 2);
     TArray<FFloat16Color> top;
     if (!TestTrue(TEXT("Capture top-down"), shoot(top))) return false;
+    AddInfo(FString::Printf(TEXT("ground level: engine exposure + Specular 0.5 %.4f; manual exposure + Specular 0.5 %.4f; manual + Specular 0 %.4f (albedo 0.25)"),
+        defaultExposureGround.R, manualExposureGround.R, top[2 * Width + 2].GetFloats().R));
     Save(top, TEXT("visual-top"));
     const auto groundColour = top[2 * Width + 2].GetFloats();
     const auto decalAt = Project(*view, world3(-2.5, 0, 0)).X;
     const auto split = (decalAt + Project(*view, world3(2.5, 0, 0)).X) / 2;
     const auto decal = decalAt < split ? Footprint(top, 0, split, groundColour) : Footprint(top, split, Width, groundColour);
-    // The marker's Procedural Material is unlit (emissive), so it is not in Base Color: its footprint comes from
-    // Scene Color of the same view, where the unlit ground is black.
-    view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
-    TArray<FFloat16Color> topColour;
-    if (!TestTrue(TEXT("Capture top-down scene colour"), shoot(topColour))) return false;
-    Save(topColour, TEXT("visual-top-colour"));
-    const auto blackGround = topColour[2 * Width + 2].GetFloats();
-    const auto marker = decalAt < split ? Footprint(topColour, split, Width, blackGround) : Footprint(topColour, 0, split, blackGround);
+    const auto marker = decalAt < split ? Footprint(top, split, Width, groundColour) : Footprint(top, 0, split, groundColour);
     AddInfo(FString::Printf(TEXT("ground %s; decal %d px %.1f deg x%.2f; marker %d px %.1f deg x%.2f"), *groundColour.ToString(),
         decal.Count, decal.Angle, decal.Elongation, marker.Count, marker.Angle, marker.Elongation));
     TestTrue(TEXT("The decal draws with the default material"), decal.Count > 200);
@@ -320,7 +353,8 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
 
     // Side view: twin sprites cutting the ground.
     view->ProjectionType = ECameraProjectionMode::Perspective;
-    view->FOVAngle = 90;
+    // #282: 60 degrees vertical at 16:9, as Unity's and Godot's side views (Unreal's angle is horizontal).
+    view->FOVAngle = FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(30.0)) * Width / Height));
     view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
     look(world3(0, 1.2, 2), (world3(0, .4, -6) - world3(0, 1.2, 2)).Rotation(), 10);
     TArray<FFloat16Color> side;
@@ -362,7 +396,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     look(world3(0, 10, 10), (world3(0, .5, 10) - world3(0, 10, 10)).Rotation(), 10);
     TArray<FFloat16Color> rings;
     if (!TestTrue(TEXT("Capture the ribbon rings"), shoot(rings))) return false;
-    Save(rings, TEXT("visual-ribbon-hdr"));
+    Save(rings, TEXT("visual-ribbon-hdr"), .25f);
     const auto rim = [&](double x)
     {
         auto sum = FLinearColor(0, 0, 0, 0);
@@ -390,7 +424,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     const FSortPair pairs[]{{-7, false, TEXT("CPU None")}, {-5, true, TEXT("CPU Exact")}, {-3, true, TEXT("CPU Cells")},
         {-1, true, TEXT("CPU Buckets")}, {1, false, TEXT("GPU None")}, {3, true, TEXT("GPU Exact")}, {5, true, TEXT("GPU Cells")},
         {7, true, TEXT("GPU Buckets")}};
-    view->OrthoWidth = 18 * unitsPerMetre;
+    view->OrthoWidth = 11.0 * Width / Height * unitsPerMetre; // #282: 11 m tall, as Unity's and Godot's sort view
     look(world3(0, 20, 12), (world3(0, 20, 0) - world3(0, 20, 12)).Rotation(), 10);
     TArray<FFloat16Color> sortRow;
     if (!TestTrue(TEXT("Capture the sort row"), shoot(sortRow))) return false;

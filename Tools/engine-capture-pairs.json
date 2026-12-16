@@ -17,10 +17,10 @@
         "godot": "visual_decal_soft_smoke.forward_plus"
       },
       "images": {
-        "visual-top": "Unreal: Base Color (no lights); Unity and Godot: lit scene colour",
-        "visual-side": "",
-        "visual-side-builtin": "",
-        "visual-ribbon-hdr": "HDR: Unreal and Unity linear float written as sRGB (clamped at 1); Godot linear tonemap, exposure 0.2",
+        "visual-top": "Lit scene colour in every engine: albedo 0.25 under one light straight down, no ambient (#282); Unreal ground x0.69 (engine shading, visual-checks.md)",
+        "visual-side": "Unreal ground x0.69 (engine shading, visual-checks.md); the sprites are the effect",
+        "visual-side-builtin": "Unreal ground x0.69 (engine shading, visual-checks.md); the sprites are the effect",
+        "visual-ribbon-hdr": "HDR preview in every engine: linear / 4 written as sRGB (#282)",
         "visual-sort": ""
       }
     }

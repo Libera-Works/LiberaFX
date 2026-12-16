@@ -77,20 +77,23 @@ namespace LiberaFx.Unity.Editor
             QualitySettings.renderPipeline = pipeline;
         }
 
-        // A 30 x 30 m gray URP Lit ground at y = 0, flat ambient light and a sun straight down.
+        // A 30 x 30 m gray URP Lit ground at y = 0 (albedo 0.25 linear) lit only by a sun of intensity 1 straight down: no
+        // ambient light, no reflections. #282: the same scene as Unreal's and Godot's checks, so the ground shows 0.25.
         internal static void GroundAndSun()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.transform.localScale = new Vector3(3, 1, 3);
             var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            lit.SetColor("_BaseColor", new Color(.25f, .25f, .25f));
+            lit.SetColor("_BaseColor", new Color(.25f, .25f, .25f).gamma); // SetColor takes sRGB: 0.25 linear
             lit.SetFloat("_Smoothness", 0);
             ground.GetComponent<MeshRenderer>().sharedMaterial = lit;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.2f, .2f, .2f);
+            RenderSettings.ambientLight = Color.black;
+            RenderSettings.skybox = null;
+            RenderSettings.reflectionIntensity = 0;
             var light = new GameObject("Sun").AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = .6f;
+            light.intensity = 1;
             light.transform.rotation = Quaternion.Euler(90, 0, 0);
         }
 
@@ -134,11 +137,18 @@ namespace LiberaFx.Unity.Editor
                 var image = new Texture2D(width, height, TextureFormat.RGBAHalf, false, true);
                 image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 image.Apply();
-                LiberaTestCapture.Save(image, label);
                 var pixels = image.GetPixels();
+                // #282 the HDR preview of every engine: linear / 4, written as sRGB (so 4 shows as white).
+                var quarter = new Color[pixels.Length];
+                for (var i = 0; i < pixels.Length; i++) quarter[i] = new Color(pixels[i].r / 4, pixels[i].g / 4, pixels[i].b / 4, 1);
+                var saved = new Texture2D(width, height, TextureFormat.RGBAHalf, false, true);
+                saved.SetPixels(quarter);
+                saved.Apply();
+                LiberaTestCapture.Save(saved, label);
+                Object.DestroyImmediate(saved);
                 var preview = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 var scaled = new Color[pixels.Length];
-                for (var i = 0; i < pixels.Length; i++) scaled[i] = new Color(pixels[i].r / 4, pixels[i].g / 4, pixels[i].b / 4, 1).gamma;
+                for (var i = 0; i < pixels.Length; i++) scaled[i] = quarter[i].gamma;
                 preview.SetPixels(scaled);
                 preview.Apply();
                 File.WriteAllBytes(Path.Combine(Directory.GetParent(Application.dataPath).FullName, label + ".png"), preview.EncodeToPNG());

@@ -175,7 +175,8 @@ checked in all three engines.
   material, so it does not batch with the others. The default decal takes
   the colour as its Base_Map. An Engine Material receives it only through a
   Color property named `_LiberaDecalColor`; without that property it is not
-  tinted. Unity
+  tinted. In Unreal Engine the default decal and an Engine Material get the
+  colour through the material's Decal Color node. Unity
   fades a decal out between 90 % of Max angle and Max angle. Godot cannot
   tell surfaces facing away from the box, so a Max angle of 90 or more
   projects on every surface in the box; Godot takes a StandardMaterial3D's

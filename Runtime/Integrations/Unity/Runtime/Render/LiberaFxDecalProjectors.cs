@@ -84,7 +84,7 @@ namespace LiberaFx.Unity
                 {
                     if (!tinted[index]) continue;
                     tinted[index].CopyPropertiesFromMaterial(material.material);
-                    if (tinted[index].HasProperty(DecalColorId)) tinted[index].SetColor(DecalColorId, tints[index]);
+                    if (tinted[index].HasProperty(DecalColorId)) tinted[index].SetVector(DecalColorId, tints[index]);
                 }
         }
 
@@ -156,12 +156,15 @@ namespace LiberaFx.Unity
             var copy = tinted[index];
             if (material != null)
             {
-                if (copy.HasProperty(DecalColorId)) copy.SetColor(DecalColorId, rgb);
+                // #282: SetVector, not SetColor: a LIBERA FX colour is linear already, and SetColor would treat it as
+                // sRGB and darken it once more in a Linear project.
+                if (copy.HasProperty(DecalColorId)) copy.SetVector(DecalColorId, rgb);
             }
             else if (copy.HasProperty(BaseMapId))
             {
                 if (!tintTextures[index])
-                    tintTextures[index] = new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = "Libera FX decal tint", hideFlags = HideFlags.DontSave };
+                    // #282: a linear texture: the tint is a linear LIBERA FX colour, not an sRGB one.
+                    tintTextures[index] = new Texture2D(1, 1, TextureFormat.RGBA32, false, true) { name = "Libera FX decal tint", hideFlags = HideFlags.DontSave };
                 tintTextures[index].SetPixel(0, 0, rgb);
                 tintTextures[index].Apply(false);
                 copy.SetTexture(BaseMapId, tintTextures[index]);

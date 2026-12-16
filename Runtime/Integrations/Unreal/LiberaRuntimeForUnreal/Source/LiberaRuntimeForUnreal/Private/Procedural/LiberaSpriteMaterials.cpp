@@ -475,6 +475,66 @@ UMaterialInterface* DefaultRibbon(FString& error)
     return material;
 }
 
+UMaterialInterface* DefaultDecal(FString& error)
+{
+    // #282: what a Direct Decal draws with when it has no Engine Material. The engine's own default decal material
+    // ignores the decal colour (it drew black); this one is the Decal Color times its Texture parameter, which the
+    // runtime sets to the shape (a white square, the whole box, like Unity's decal and Godot's with a texture).
+    // After changing this generator, delete Content/Materials/M_LiberaDecal to regenerate it.
+    static TStrongObjectPtr<UMaterialInterface> cached;
+    if (cached.IsValid()) return cached.Get();
+    const auto name = FString(TEXT("M_LiberaDecal"));
+    auto* material = LoadShipped<UMaterial>(name);
+#if WITH_EDITOR
+    if (!material)
+    {
+        auto* package = CreatePackage(*(Folder + name));
+        material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
+        material->MaterialDomain = MD_DeferredDecal;
+        material->BlendMode = BLEND_Translucent;
+        auto graph = FGraph{material, material, nullptr};
+        auto* texture = graph.Add<UMaterialExpressionTextureSampleParameter2D>();
+        texture->ParameterName = TEXT("Texture");
+        texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+        texture->AutoSetSampleType();
+        // Decal Color: output 0 is RGB, output 4 is A. The texture sample's output 0 is RGB and output 4 is A. The
+        // engine does not export its class, so it is made by name.
+        auto* decalColor = FindObject<UClass>(nullptr, TEXT("/Script/Engine.MaterialExpressionDecalColor"));
+        if (!decalColor)
+        {
+            error = TEXT("This Unreal has no Decal Color material expression.");
+            return nullptr;
+        }
+        auto* tint = NewObject<UMaterialExpression>(material, decalColor);
+        tint->Material = material;
+        material->GetExpressionCollection().AddExpression(tint);
+        auto* colour = graph.Add<UMaterialExpressionMultiply>();
+        colour->A.Connect(0, texture);
+        colour->B.Connect(0, tint);
+        auto* alpha = graph.Add<UMaterialExpressionMultiply>();
+        alpha->A.Connect(4, texture);
+        alpha->B.Connect(4, tint);
+        material->GetEditorOnlyData()->BaseColor.Connect(0, colour);
+        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        material->UpdateCachedExpressionData();
+        material->PostEditChange();
+        material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        if (!Save(package, material, error)) return nullptr;
+    }
+#endif
+    if (!material)
+    {
+        error = TEXT("The shipped decal material was not cooked: ") + name;
+        return nullptr;
+    }
+#if WITH_EDITOR
+    material->UpdateCachedExpressionData();
+    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+#endif
+    cached.Reset(material);
+    return material;
+}
+
 bool IsDefault(const FString& identity, bool& additive)
 {
     additive = identity == TEXT("builtin:default-sprite-additive");

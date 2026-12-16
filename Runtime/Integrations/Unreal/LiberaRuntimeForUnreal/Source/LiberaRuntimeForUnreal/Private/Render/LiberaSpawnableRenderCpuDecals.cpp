@@ -5,6 +5,7 @@
 // (depth, width, length). Color goes to the decal's Decal Color (alpha fades it in a material that reads it); Max
 // angle has no Unreal decal setting and is ignored (docs/site/engine-differences.md).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSpriteMaterials.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "Runtime/Launch/Resources/Version.h"
 
@@ -27,12 +28,22 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw
     return true;
 }
 
+namespace
+{
+// #282 the shape of a decal without an Engine Material: false = the whole box (a white square, as Unity's decal), true =
+// the soft round dot of the built-in sprites. The one switch for that choice.
+constexpr bool kLbDefaultDecalSoft = false;
+}
+
 UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(const FCpuParticleDraw& system)
 {
-    // The Engine Material (a Deferred Decal material), or the engine's default decal material.
-    auto* base = system.Material.IsValid() ? system.Material.Get() : UMaterial::GetDefaultMaterial(MD_DeferredDecal);
+    // The Engine Material (a Deferred Decal material), or the shipped default decal material (Decal Color x shape).
+    auto error = FString{};
+    auto* base = system.Material.IsValid() ? system.Material.Get() : LiberaSpriteMaterials::DefaultDecal(error);
+    if (!base) base = UMaterial::GetDefaultMaterial(MD_DeferredDecal);
     auto* material = base ? UMaterialInstanceDynamic::Create(base, &Owner) : nullptr;
     if (!material) return nullptr;
+    if (!system.Material.IsValid()) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture(kLbDefaultDecalSoft));
     for (const auto& input : system.SpriteMaterial.Inputs)
     {
         if (!input.bMaterial) continue;

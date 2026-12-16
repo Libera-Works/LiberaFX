@@ -60,6 +60,9 @@ bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
         defaults->ProceduralMaterialMasters.AddUnique(procedural);
         defaults->ProceduralMaterialMasters.AddUnique(sprite);
     }
+    auto* decal = LiberaSpriteMaterials::DefaultDecal(error);
+    if (!decal) return false;
+    defaults->ProceduralMaterialMasters.AddUnique(decal);
     return true;
 }
 

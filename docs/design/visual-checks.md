@@ -113,10 +113,13 @@ Unity findings (two product bugs, both fixed):
   they make one strip, 99 144 px, 0.0°, elongation 8.5, as expected for 8.5 × 1 m.
 
 Unreal check (`Libera.Runtime.VisualDecalSoft`, `-LiberaVisualCheckFixtures`, PNGs with `-LiberaVisualCheckOutput`):
-an isolated game world with a gray default-lit ground and no lights, and orthographic and perspective SceneCaptures.
-The decal footprint is read from **Base Color**, where a deferred decal shows without lights. The marker's Procedural
-Material is unlit, so it is not in Base Color; its footprint is read from **Scene Color HDR** of the same view, where
-the unlit ground is black. The sprites are read from Scene Color HDR from the side.
+an isolated game world with a gray default-lit ground and orthographic and perspective SceneCaptures. Every view is
+read from **Scene Color HDR**. Until #282 the world had no lights and the decal was read from Base Color; now it has
+the one directional light of every engine's check (below). A decal without an Engine Material draws with the shipped
+`M_LiberaDecal` (#282): Decal Color times a Texture parameter that holds the shape. The engine's own default decal
+material ignored the decal colour and drew black. The shape is one switch, `kLbDefaultDecalSoft` in
+`LiberaSpawnableRenderCpuDecals.cpp`: off is the whole box (a white square, like Unity's decal), on is the soft round
+dot of the built-in sprites.
 
 Later Unity additions:
 - The check also asserts the fixture's red decal tint. The mean decal colour is (0.78, 0.09, 0.09).
@@ -144,11 +147,25 @@ this fixture, pair by pair. It only reports; it never fails a run.
 | | Unreal 5.9 | Unity 6.3 URP | Godot 4.8 (Forward+) |
 | --- | --- | --- | --- |
 | Capture | SceneCapture2D into PF_FloatRGBA (linear), Scene Color HDR | camera into an ARGB32 render texture (sRGB) | the window's viewport (sRGB) |
-| Tonemap | none (before tonemapping) | none (camera post-processing off) | none (no Environment), except the ribbon view: linear, exposure 0.2 |
+| Colour space | linear | Linear project (#282; staged projects are switched, a Gamma project showed linear colours unconverted) | linear |
+| Scene (#282) | ground albedo 0.25, one directional light straight down (π lux, no shadows), no sky light | ground albedo 0.25, one directional light straight down (intensity 1), ambient black, reflections 0 | ground albedo 0.25, one directional light straight down (energy 1), Environment: black background, no ambient or reflections |
+| Cameras (#282) | sort view OrthoWidth 11 m × 16:9; side views FOV 60° vertical (Unreal's angle is horizontal) | the same | the same (`size` is the height, `fov` vertical) |
+| Tonemap | none (before tonemapping) | none (camera post-processing off) | linear, exposure 1; the ribbon view reads exposure 0.2 |
 | Anti-aliasing | off (TAA, AA show flags) | none | none (MSAA, FXAA, TAA off by default) |
 | Bloom, fog, eye adaptation | off (show flags) | off | off |
 | Written as | linear float → sRGB, clamped at 1 | as read | as read |
+| HDR ribbon preview (#282) | linear / 4 → sRGB | linear / 4 → sRGB | the exposure-0.2 image rescaled to linear / 4 → sRGB |
 
-- Known differences: the Unreal top view is read from Base Color (no lights), the others from the lit scene; the HDR
-  ribbon view is float in Unreal and Unity (clamped at 1 when written) and tonemapped with exposure 0.2 in Godot. Each
-  engine's ground lighting is its own (a sun in Unity and Godot, no lights in Unreal).
+- Known Unreal difference (#282): the lit ground is about 0.69 times as bright as in Unity and Godot. It is the engine's
+  shading, not LIBERA FX output. Measured in the top view (albedo 0.25, π lux straight down): 0.1798 with the
+  engine's exposure and Specular 0.5, 0.1798 with manual exposure (EV100 0, no physical camera exposure), 0.1715 with
+  manual exposure and Specular 0 (the test ground since #282); Unity reads 0.246. Ruled out: exposure (the capture's
+  exposure is 1: emissive sprites read their exact linear colours), specular (adds 0.008), the rough diffuse model
+  (`r.Material.RoughDiffuse` and `r.Substrate.RoughDiffuse` are 0), shadows (off on the light), sky light and
+  atmosphere (none), the light's direction (pitch −90). The test project runs Substrate (`r.Substrate=True`); whether
+  its default-lit conversion scales the diffuse is not settled. The ground region of the Unreal pairs differs by this
+  much (about 18/255 in sRGB) wherever the ground shows; the effect pixels (sprites, ribbons, sort pairs) are not
+  affected.
+- Known differences after #282: the shape of the default sprite and decal (Unreal's built-in sprite is a soft round dot,
+  Unity's and Godot's a square; Godot's default decal a soft disc) is the user's choice and not changed yet. Each
+  engine's own shading (specular, filtering, anti-aliasing of edges) remains.

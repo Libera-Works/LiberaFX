@@ -16,7 +16,7 @@
 # -MaxAgeDays, or marked broken: the warm-up of a seeded copy that logs an import error marks it (Test-UnityImportErrors),
 # and its build is rejected when its own logs show one.
 
-$script:TemplateRecipe = 1   # bump when the build steps below change
+$script:TemplateRecipe = 2   # bump when the build steps below change (2: Linear colour space, #282)
 $script:ImportErrorPatterns = @(
     'Failed to add object of type',
     'Incorrect path',

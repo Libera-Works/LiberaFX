@@ -3691,6 +3691,7 @@
       "summary": "CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal); GPU rows are read back.",
       "paths": [
         "Runtime/tests/cmake/decal.cmake",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*",
         "Assets/Nodes/CpuParticleDecalRenderer.json",
         "Assets/Nodes/GpuParticleDecalRenderer.json",
         "Assets/Samples/GpuDecalSplats.lfxproj", "Services/Samples/ParticleSamples.GpuDecal.cs",

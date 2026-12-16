@@ -36,14 +36,26 @@ func run() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(30, 30)
 	ground.mesh = plane
+	# #282 the scene of every engine's check: albedo 0.25 linear (albedo_color is sRGB), one light of energy 1 straight
+	# down, no ambient light or reflections, no tonemapping: the ground shows 0.25.
 	var gray := StandardMaterial3D.new()
-	gray.albedo_color = Color(0.5, 0.5, 0.5)
+	gray.albedo_color = Color(0.25, 0.25, 0.25).linear_to_srgb()
 	ground.material_override = gray
 	root.add_child(ground)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-90, 0, 0)
 	root.add_child(light)
+	var plain := Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color.BLACK
+	plain.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	plain.ambient_light_color = Color.BLACK
+	plain.ambient_light_energy = 0.0
+	plain.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	plain.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	plain.tonemap_exposure = 1.0
 	var camera := Camera3D.new()
+	camera.environment = plain
 	root.add_child(camera)
 	camera.make_current()
 	var bytes := FileAccess.get_file_as_bytes("res://visual-check.lfxp")
@@ -76,6 +88,7 @@ func run() -> void:
 
 	# Side view: twin sprites cutting the ground. Effect z = -6 is Godot z = +6 (the effect's forward is Godot's -Z).
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 60.0 # #282: 60 degrees vertical, as Unity's side view (and Unreal's 91.5 degrees horizontal at 16:9)
 	camera.look_at_from_position(Vector3(0, 1.2, -2), Vector3(0, 0.4, 6), Vector3.UP)
 	var side := await picture("visual-side")
 	var near_soft := lift(side, camera, Vector3(-1.5, 0.03, 6))
@@ -110,17 +123,15 @@ func run() -> void:
 			"The built-in camera fade sprite is fainter than the hard one but still shows"):
 		return
 	# #223 HDR ribbon colours. Effect z = +10 is Godot z = -10.
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color.BLACK
-	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var environment := plain.duplicate() as Environment
 	environment.tonemap_exposure = 0.2
 	camera.environment = environment
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 4.5
 	camera.look_at_from_position(Vector3(0, 10, -10), Vector3(0, 0.5, -10), Vector3(0, 0, -1))
-	var rings := await picture("visual-ribbon-hdr")
-	camera.environment = null
+	# #282 the saved preview is linear / 4 as in every engine: this image is linear x 0.2, so it is saved x 1.25.
+	var rings := await picture("visual-ribbon-hdr", 1.25)
+	camera.environment = plain
 	var hdr := rim(rings, camera, -1.5)
 	var grey := rim(rings, camera, 1.5)
 	print("OBS: ribbon rings (linear, exposure 0.2) HDR %s gray %s" % [hdr, grey])
@@ -207,13 +218,22 @@ func run_width(image: Image, at: Vector2i, background: Color) -> int:
 	return right - left + 1
 
 
-func picture(label: String) -> Image:
+# Renders and reads the view. The saved images are scaled by preview_scale in linear light (#282 HDR preview).
+func picture(label: String, preview_scale := 1.0) -> Image:
 	for frame in 30:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
-	load("res://liberafx_test_capture.gd").save(image, label)
-	image.save_png("res://" + label + ".png")
+	var preview := image
+	if preview_scale != 1.0:
+		preview = image.duplicate() as Image
+		preview.convert(Image.FORMAT_RGBA8)
+		for y in preview.get_height():
+			for x in preview.get_width():
+				var c := preview.get_pixel(x, y).srgb_to_linear()
+				preview.set_pixel(x, y, Color(c.r * preview_scale, c.g * preview_scale, c.b * preview_scale, 1.0).linear_to_srgb())
+	load("res://liberafx_test_capture.gd").save(preview, label)
+	preview.save_png("res://" + label + ".png")
 	return image
 
 

@@ -128,8 +128,10 @@ namespace LiberaFx.Unity.Editor
                 Require(decal.Elongation > 2, "The decal is long and narrow like its box: " + report);
                 // The fixture tints the decal red (1, 0.1, 0.1): Color's RGB reaches the decal.
                 var tint = decalAt < split ? LiberaVisualScene.MeanDifferent(top, 0, split, groundColor) : LiberaVisualScene.MeanDifferent(top, split, Width, groundColor);
-                report += $"decal mean colour {tint}\n";
-                Require(tint.r > .3f && tint.r > 3 * tint.g && tint.r > 3 * tint.b, "The decal takes Color's red tint: " + report);
+                // The image is sRGB: the ratio is read in linear light (#282: in a Linear project 0.1 shows as 0.35).
+                var linearTint = tint.linear;
+                report += $"decal mean colour {tint} (linear {linearTint})\n";
+                Require(linearTint.r > .3f && linearTint.r > 3 * linearTint.g && linearTint.r > 3 * linearTint.b, "The decal takes Color's red tint: " + report);
 
                 // Side view: twin sprites cutting the ground (Procedural Material Depth Fade at effect z = -6; #219 the built-in
                 // sprite material's Soft distance and Camera fade at z = +6, seen from the other side).
