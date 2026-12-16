@@ -7,6 +7,13 @@
 
 namespace liberafx
 {
+// #251 (thread-provider.md §6a): the order the parallel phase takes effects in. Results never depend on it.
+enum class EffectSchedule : std::uint8_t
+{
+    Adaptive, // longest first by measured advance time (EWMA); the work estimate until an effect is measured
+    Static,   // longest first by the work estimate only
+    None,     // frame order
+};
 struct EffectWorldOptions final
 {
     std::size_t maximumEffects = 1024;
@@ -20,6 +27,7 @@ struct EffectWorldOptions final
     // An effect with at least this work estimate (about its live CPU particles) runs alone with the threads as its
     // systems' lanes instead of as one task of the parallel phase.
     std::size_t bigEffectWork = 2048;
+    EffectSchedule schedule = EffectSchedule::Adaptive;
 };
 struct EffectFrame final
 {

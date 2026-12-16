@@ -204,6 +204,8 @@ auto passthroughDescriptor(CustomNodeDescriptor &out) noexcept -> void;
 
 namespace liberafx {
 struct SpawnableHost::Impl final {
+  // #251: measured effect-world advance time (scheduling only): the last sample and its EWMA, negative until measured.
+  double lastAdvanceSeconds = -1, measuredAdvanceSeconds = -1;
   enum class ExecutionReservation : std::uint8_t { None, DirectAdvance, EffectWorld };
   // EffectWorld and private CPU playback admission, plus the explicitly
   // guarded strict input methods. Not a general Host or renderer lock.

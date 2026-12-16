@@ -30,8 +30,11 @@ struct EffectWorld::Impl final
     EffectFrame *frames = nullptr;
     struct Scheduled
     {
-        std::size_t index = 0, work = 0, rank = 0;
+        std::size_t index = 0, rank = 0;
+        double cost = 0; // seconds (measured or work x secondsPerWork), or work units before anything is measured
     };
+    // #251 §6a: seconds per work-estimate unit, learned from measured effects (EWMA); 0 until one is measured.
+    double secondsPerWork = 0;
     std::vector<Scheduled> order;
     std::vector<SpawnableHost *> unique;
     std::vector<std::size_t> ownerIndices, bigIndices;
@@ -66,6 +69,7 @@ struct EffectWorld::Impl final
                 return;
             }
             auto &frame = frames[order[task].index];
+            const auto start = std::chrono::steady_clock::now();
             try
             {
                 frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta);
@@ -74,6 +78,7 @@ struct EffectWorld::Impl final
             {
                 frame.result = Result::NotReady;
             }
+            frame.host->recordAdvanceSeconds(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
         }
     }
     // #251: one task of the parallel phase; every task pulls the next effect (longest first) until none is left.
@@ -254,7 +259,17 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     // 3. owner-affine effects here, in frame order, with lanes as in 2.
     const auto &threads = impl.options.threads;
     const auto lanes = threads.parallel() ? threads.lanes : 1u;
-    auto totalWork = std::size_t{}, safeWork = std::size_t{};
+    // Each worker-safe effect's cost (§6a): its measured advance time (EWMA) when the world has one, otherwise its work
+    // estimate in the same unit (x seconds per work unit, learned from measured effects). Only the order uses it.
+    const auto schedule = impl.options.schedule;
+    const auto perWork = schedule == EffectSchedule::Adaptive && impl.secondsPerWork > 0 ? impl.secondsPerWork : 0.0;
+    const auto costOf = [&](const SpawnableHost &host, std::size_t work) {
+        if (perWork <= 0) return static_cast<double>(work);
+        const auto measured = host.measuredAdvanceSeconds();
+        return measured >= 0 ? measured : static_cast<double>(work) * perWork;
+    };
+    auto totalWork = std::size_t{};
+    auto safeCost = 0.0;
     auto workerCount = std::size_t{}, ownerCount = std::size_t{}, bigCount = std::size_t{};
     for (auto i = std::size_t{}; i < count; ++i)
     {
@@ -263,23 +278,25 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             impl.ownerIndices[ownerCount++] = i;
             continue;
         }
-        impl.order[workerCount] = {i, frames[i].host->simulationWorkEstimate(), (i + count - impl.rotation) % count};
-        safeWork += impl.order[workerCount++].work;
+        const auto work = frames[i].host->simulationWorkEstimate();
+        totalWork += work;
+        impl.order[workerCount] = {i, (i + count - impl.rotation) % count, costOf(*frames[i].host, work)};
+        safeCost += impl.order[workerCount++].cost;
     }
-    // Big: at least bigEffectWork AND more than one lane's share of the frame. Such an effect would leave the other
-    // lanes idle at the end of the parallel phase, so it runs alone with every lane; many effects of similar size all
-    // stay in the parallel phase (one per lane beats lanes inside each).
+    // Big: at least bigEffectWork (in the cost's unit) AND more than one lane's share of the frame. Such an effect
+    // would leave the other lanes idle at the end of the parallel phase, so it runs alone with every lane; many effects
+    // of similar size all stay in the parallel phase (one per lane beats lanes inside each).
+    const auto bigCost = static_cast<double>(impl.options.bigEffectWork) * (perWork > 0 ? perWork : 1.0);
     auto kept = std::size_t{};
     for (auto slot = std::size_t{}; slot < workerCount; ++slot)
     {
         const auto entry = impl.order[slot];
-        if (lanes > 1 && entry.work >= impl.options.bigEffectWork && entry.work * lanes > safeWork)
+        if (lanes > 1 && entry.cost >= bigCost && entry.cost * lanes > safeCost)
         {
             impl.bigIndices[bigCount++] = entry.index;
             continue;
         }
         impl.order[kept++] = entry;
-        totalWork += entry.work;
     }
     workerCount = kept;
     impl.count = workerCount;
@@ -289,8 +306,10 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     const auto phaseStart = Clock::now();
     if (parallel)
     {
-        std::sort(impl.order.begin(), impl.order.begin() + workerCount, [](const auto &left, const auto &right)
-                  { return left.work != right.work ? left.work > right.work : left.rank < right.rank; });
+        // Longest first (LPT) with dynamic claiming; equal costs rotate each frame. None: frame order.
+        if (schedule != EffectSchedule::None)
+            std::sort(impl.order.begin(), impl.order.begin() + workerCount, [](const auto &left, const auto &right)
+                      { return left.cost != right.cost ? left.cost > right.cost : left.rank < right.rank; });
         parallelFor(threads, static_cast<std::uint32_t>(std::min<std::size_t>(lanes, workerCount)), Impl::task, &impl);
     }
     else
@@ -301,6 +320,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     for (auto index = std::size_t{}; index < bigCount; ++index)
     {
         auto &frame = frames[impl.bigIndices[index]];
+        const auto start = Clock::now();
         try
         {
             frame.result = frame.host->advanceForEffectWorld(frame.time, frame.delta, threads);
@@ -309,6 +329,16 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         {
             frame.result = Result::NotReady;
         }
+        frame.host->recordAdvanceSeconds(seconds(start, Clock::now()));
+    }
+    // §6a: what a work unit cost this frame, over every worker-safe effect (EWMA), to place effects not measured yet.
+    if (totalWork > 0)
+    {
+        auto measured = 0.0;
+        for (auto i = std::size_t{}; i < count; ++i)
+            if (frames[i].host->supportsWorkerExecution()) measured += std::max(0.0, frames[i].host->lastAdvanceSeconds());
+        const auto sample = measured / static_cast<double>(totalWork);
+        impl.secondsPerWork = impl.secondsPerWork > 0 ? impl.secondsPerWork * 0.75 + sample * 0.25 : sample;
     }
     const auto ownerStart = Clock::now();
     impl.lastSeconds[0] = seconds(phaseStart, bigStart);

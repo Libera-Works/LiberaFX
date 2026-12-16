@@ -126,6 +126,13 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_THREAD_FIXTURES": "{fixtures}/batch"
+      },
+      "timeoutSeconds": 600,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_SHARED_CHANDELIER_FIXTURES": "{fixtures}/shared-chandelier"

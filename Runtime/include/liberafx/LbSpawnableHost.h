@@ -329,6 +329,9 @@ public:
     bool supportsSharedExecution() const noexcept;
     bool supportsParallelPreparation() const noexcept;
     std::size_t simulationWorkEstimate() const noexcept;
+    // #251 (thread-provider.md §6a): one effect-world advance of this host, measured and smoothed (EWMA, seconds);
+    // negative until an effect world has measured one. Only the order effects run in uses it, never their results.
+    double measuredAdvanceSeconds() const noexcept;
 
     Result rootValue(const std::uint8_t nodeId[16], double out[4],
                      std::uint8_t& width) const;
@@ -588,6 +591,8 @@ public:
 private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
+    void recordAdvanceSeconds(double seconds) noexcept; // #251: by the thread that advanced it, inside the frame
+    double lastAdvanceSeconds() const noexcept;
     friend struct SpawnableHostTestAccess;
     // #201: what the host holds under a shared read's key, and a new set for it (the shared effect world, before an advance).
     std::shared_ptr<const point_set::PointSet> sharedPointSet(const std::string& key) const;

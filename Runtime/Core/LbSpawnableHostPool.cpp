@@ -48,6 +48,15 @@ bool SpawnableHost::supportsParallelPreparation() const noexcept
 {
     return impl_->callbackPreparationSafe;
 }
+double SpawnableHost::measuredAdvanceSeconds() const noexcept { return impl_->measuredAdvanceSeconds; }
+double SpawnableHost::lastAdvanceSeconds() const noexcept { return impl_->lastAdvanceSeconds; }
+void SpawnableHost::recordAdvanceSeconds(double seconds) noexcept
+{
+    // EWMA with weight 1/4: follows a change of cost within a few frames, ignores a single slow frame.
+    impl_->lastAdvanceSeconds = seconds;
+    impl_->measuredAdvanceSeconds =
+        impl_->measuredAdvanceSeconds < 0 ? seconds : impl_->measuredAdvanceSeconds * 0.75 + seconds * 0.25;
+}
 std::size_t SpawnableHost::simulationWorkEstimate() const noexcept
 {
     auto work = std::max<std::size_t>(1, impl_->parentProgram.nodeCount()) +

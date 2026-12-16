@@ -62,6 +62,8 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
         out.advanceMaxNs = host.advanceMaxNs;
         out.advanceTotalNs = host.advanceTotalNs;
         out.engine = host.engineStatistics;
+        out.scheduleWork = simulationWorkEstimate();
+        out.scheduleCostNs = host.measuredAdvanceSeconds > 0 ? static_cast<std::uint64_t>(host.measuredAdvanceSeconds * 1e9) : 0;
         if (systems) *systems = std::move(merged);
         return Result::Ok;
     }

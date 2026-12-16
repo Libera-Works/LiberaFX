@@ -9,6 +9,7 @@
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbSpawnableHost.h"
+#include "liberafx/LbStatistics.h"
 
 #include <array>
 #include <atomic>
@@ -109,6 +110,7 @@ struct Config final {
     Threads threads;
     Order order;
     std::size_t bigEffectWork = 2048;
+    EffectSchedule schedule = EffectSchedule::Adaptive;
 };
 struct Run final {
     std::vector<std::uint64_t> digests; // per effect
@@ -135,6 +137,7 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
     options.threads = config.threads;
     options.minimumParallelWork = 0;
     options.bigEffectWork = config.bigEffectWork;
+    options.schedule = config.schedule;
     auto world = std::unique_ptr<EffectWorld>{};
     check(EffectWorld::create(options, world));
     auto order = std::vector<std::size_t>(kinds.size());
@@ -158,6 +161,13 @@ auto run(const std::vector<Effect>& effects, const std::vector<std::size_t>& kin
         result.parallel = std::max(result.parallel, world->stats().lastParallelEffects);
     }
     result.milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    // §6a: every effect was measured (its EWMA is in its statistics) and carries its work estimate.
+    for (const auto& host : hosts)
+    {
+        auto statistics = EffectStatistics{};
+        check(host->statistics(statistics, nullptr));
+        require(statistics.scheduleCostNs > 0 && statistics.scheduleWork > 0, "An effect's schedule cost was not measured.");
+    }
     for (auto index = std::size_t{}; index < hosts.size(); ++index)
     {
         auto hash = std::uint64_t{1469598103934665603ull};
@@ -252,6 +262,10 @@ int main(int argc, char** argv)
             {"form B, 1 worker, shuffled", workers1.threads(), Order::Shuffled},
             {"form B, 7 workers, shuffled every frame", workers7.threads(), Order::ShuffledEachFrame},
             {"one thread, reversed", {}, Order::Reversed},
+            // §6a: the schedule changes the order only; the comparison below also times them.
+            {"form B, 7 workers, static schedule", workers7.threads(), Order::InOrder, 2048, EffectSchedule::Static},
+            {"form B, 7 workers, frame order", workers7.threads(), Order::InOrder, 2048, EffectSchedule::None},
+            {"form B, 7 workers, adaptive schedule", workers7.threads(), Order::InOrder, 2048, EffectSchedule::Adaptive},
         };
         std::cout << "one thread: " << reference.milliseconds << " ms\n";
         for (const auto& config : configs)
