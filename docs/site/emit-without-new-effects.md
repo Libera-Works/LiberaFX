@@ -60,15 +60,17 @@ Timings are CPU time per frame in a steady state, from the native test `liberafx
 
 | Case | ms per frame |
 | --- | --- |
-| 100 waiting launchers, nothing alive | 0.1 |
-| 1000 waiting launchers, nothing alive | 1.4 |
-| 4 hits a frame, one launcher (≈140 live instances, 48 sparks each) | 0.9 |
-| 4 hits a frame, one prepared effect per hit (≈140 live effects) | 1.0 |
-| 16 hits a frame, one launcher (≈560 live instances) | 4.7 |
-| 16 hits a frame, one prepared effect per hit (≈560 live effects) | 5.2 |
-| BulletHell, 2048 bullets sent every frame | 0.28 |
+| 100 waiting launchers, nothing alive | 0.08 |
+| 1000 waiting launchers, nothing alive | 0.86 |
+| 4 hits a frame, one launcher (≈140 live instances, 48 sparks each) | 0.43 |
+| 4 hits a frame, one prepared effect per hit (≈140 live effects) | 0.57 |
+| 16 hits a frame, one launcher (≈560 live instances, ≈20,000 sparks) | 2.1 |
+| 16 hits a frame, one prepared effect per hit (≈560 live effects) | 3.1 |
+| BulletHell, 2048 bullets sent every frame | 0.27 |
 
-A waiting launcher costs about a microsecond and a half a frame. While hits play, a launcher costs about what the same hits cost as separate effects, and it never creates anything when a hit happens: the per-hit effects above were already created and only taken from a prepared pool, and creating them during play costs more. Most of the time goes into the sparks themselves.
+A waiting launcher costs under a microsecond a frame in the runtime. While hits play, a launcher costs less than the same hits as separate effects, and it allocates nothing when a hit happens: an ended hit's particle storage is reset and used by the next one. Most of the time goes into the sparks themselves.
+
+In the engines the frame also pays for each component's own work (its transform and camera, the hand-off to the renderer). 1000 waiting launchers in one scene, measured by each engine's test (`emit_idle_smoke`, `LiberaEmitIdleVerification`, `Libera.Runtime.EmitIdle`), cost about 4 ms per frame in Godot 4.8, 5 ms in Unity 6.3 and 3 ms in Unreal 5.9: for hundreds of waiting launchers, prefer fewer launchers with more variants each.
 
 ## Limits {#limits}
 
