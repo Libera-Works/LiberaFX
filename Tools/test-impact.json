@@ -76,7 +76,7 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the warmed Unity template logic (#238)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248)",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
@@ -84,7 +84,8 @@
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestSelection.ps1"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-EngineLockCancel.ps1"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-CrashDialogs.ps1"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UnityLibraryTemplate.ps1"] }
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UnityLibraryTemplate.ps1"] },
+        { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
       ]
     },
     "docs-pages": {
@@ -422,6 +423,11 @@
       "name": "Unity staging runner",
       "globs": [".agents/skills/liberafx-local-test-suites/scripts/stage-unity.ps1", ".agents/skills/liberafx-local-test-suites/scripts/UnityLibraryTemplate.psm1", "Tools/Test-UnityLibraryTemplate.ps1", ".agents/skills/liberafx-local-test-suites/scripts/run-unity-verifications.ps1", "Runtime/Integrations/Unity/Editor/Tests/verifications.json"],
       "suites": ["unity", "docs-links"]
+    },
+    {
+      "name": "Committed Unreal assets and the supported Unreal versions (#248: saved by the oldest supported version)",
+      "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json", "Tools/Test-UnrealAssetVersions.py"],
+      "suites": ["docs-links"]
     },
     {
       "name": "Test selection data, the feature graph and its page",

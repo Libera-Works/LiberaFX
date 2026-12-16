@@ -22,6 +22,7 @@
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionDistance.h"
 #include "Engine/Texture2D.h"
+#include "Misc/EngineVersion.h"
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
 #include "HAL/FileManager.h"
@@ -276,6 +277,8 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
             error = TEXT("Cannot save shipped procedural material master: ") + filename;
             return nullptr;
         }
+        // Generated only when missing; commit only a copy saved by the oldest supported Unreal (#248).
+        UE_LOG(LogTemp, Display, TEXT("Generated the shipped asset %s with Unreal %s. Commit it only when saved by the oldest supported Unreal (#248)."), *filename, *FEngineVersion::Current().ToString());
     }
 #endif
     if (!material)

@@ -30,6 +30,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
+#include "Misc/EngineVersion.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UObject/SavePackage.h"
@@ -61,6 +62,9 @@ bool Save(UPackage* package, UObject* asset, FString& error)
         error = TEXT("Cannot save shipped sprite material asset: ") + filename;
         return false;
     }
+    // Shipped assets are generated only when missing. Plugin assets are committed as saved by the oldest supported
+    // Unreal (a newer engine reads older packages, not the reverse); Tools/Test-UnrealAssetVersions.py checks it.
+    UE_LOG(LogTemp, Display, TEXT("Generated the shipped asset %s with Unreal %s. Commit it only when saved by the oldest supported Unreal (#248)."), *filename, *FEngineVersion::Current().ToString());
     return true;
 }
 

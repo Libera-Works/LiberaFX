@@ -131,7 +131,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - Save the captures and look at them.
   - A black capture of a batch that looks correct usually means a material or shader problem, not geometry.
 - **Generated shipped assets** (`Content/Materials/M_Libera*`, `MF_Libera*`, `M_Procedural_*`).
-  - To regenerate them, delete the files and run once.
+  - To regenerate them, delete the files and run once **with the oldest supported Unreal** (today 5.8: the `unreal-5.8` suite's plugin copy), then copy the generated files back into the checkout (#248). Assets a newer engine saved fail `Tools/Test-UnrealAssetVersions.py` and do not load in the older engine. The plugin saves them only when they are missing and logs `Generated the shipped asset ...` when it does.
   - Then run a second time: freshly generated assets can pass while their saved copies are broken.
   - Known case: a generated `UMaterialFunction` input or output without `ConditionallyGenerateId(true)` loses every link when it is loaded.
 - **PowerShell 7 quoting.** PowerShell 7 doubles embedded quotes in native arguments. Launch `UnrealEditor-Cmd.exe` with `Start-Process -ArgumentList (<args> -join " ")`.
