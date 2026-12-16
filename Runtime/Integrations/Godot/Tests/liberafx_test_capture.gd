@@ -3,7 +3,8 @@ extends RefCounted
 ## LIBERAFX_TEST_CAPTURE_DIR to captures/godot/<smoke>.<renderer> (from Select-Tests -Run -IncludeEngines) and leaves it
 ## unset for timed smokes; unset, save() returns the image at once and the smoke runs exactly as before.
 ## Use: load("res://liberafx_test_capture.gd").save(image, "name"); it returns the image, so it can wrap an expression.
-## Files are <name>.png (<name>_2.png, ... when a name repeats). Float images are linear: they are written as sRGB.
+## Files are <name>.png, the first image of a name, and <name>_last.png, overwritten by every later one (a polling loop
+## keeps two images, the last being the one a failure saw). Float images are linear: they are written as sRGB.
 ## Alpha is dropped (opaque). A failed save is ignored: a capture never changes a smoke's result.
 
 const _FLOAT_FORMATS := [Image.FORMAT_RF, Image.FORMAT_RGF, Image.FORMAT_RGBF, Image.FORMAT_RGBAF,
@@ -24,9 +25,7 @@ static func save(image: Image, name: String) -> Image:
 	copy.convert(Image.FORMAT_RGB8)
 	DirAccess.make_dir_recursive_absolute(folder)
 	var path := folder.path_join(name + ".png")
-	var index := 2
-	while FileAccess.file_exists(path):
-		path = folder.path_join("%s_%d.png" % [name, index])
-		index += 1
+	if FileAccess.file_exists(path):
+		path = folder.path_join(name + "_last.png")
 	copy.save_png(path)
 	return image

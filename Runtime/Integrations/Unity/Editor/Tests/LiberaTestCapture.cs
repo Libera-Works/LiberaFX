@@ -8,7 +8,8 @@ namespace LiberaFx.Unity.Editor
     /// #279: saves an image a verification read back as PNG, only in a full engine run. run-unity-verifications.ps1
     /// sets LIBERAFX_TEST_CAPTURE_DIR to captures/unity/&lt;verification&gt; (from Select-Tests -Run -IncludeEngines) and
     /// leaves it unset for timed verifications; unset, Save returns at once and the verification runs exactly as before.
-    /// Files are &lt;name&gt;.png (&lt;name&gt;_2.png, ... when a name repeats). Float textures are linear: they are written as
+    /// Files are &lt;name&gt;.png, the first image of a name, and &lt;name&gt;_last.png, overwritten by every later one (a polling
+    /// loop keeps two images, the last being the one a failure saw). Float textures are linear: they are written as
     /// sRGB. Alpha is written opaque. A failed save is ignored: a capture never changes a verification's result.
     /// </summary>
     public static class LiberaTestCapture
@@ -35,7 +36,7 @@ namespace LiberaFx.Unity.Editor
                 var png = copy.EncodeToPNG();
                 Directory.CreateDirectory(Folder);
                 var path = Path.Combine(Folder, name + ".png");
-                for (var index = 2; File.Exists(path); index++) path = Path.Combine(Folder, $"{name}_{index}.png");
+                if (File.Exists(path)) path = Path.Combine(Folder, name + "_last.png");
                 File.WriteAllBytes(path, png);
             }
             catch (Exception)
