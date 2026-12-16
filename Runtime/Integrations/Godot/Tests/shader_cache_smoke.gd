@@ -3,7 +3,7 @@ extends SceneTree
 # #268: every compute shader LIBERA FX compiles in Godot goes through one SPIR-V cache, so the second player of a
 # package compiles nothing. Checks, with the test hook _test_shader_cache (compiles, hits since the process started):
 # - a second player of the GPU procedural model package compiles no shader and reuses the first player's, and it draws
-#   the same picture (lit pixels within 5% of the first player's alone);
+#   the same picture: both are advanced 60 times by 1/60 s by hand, and the two frames match pixel for pixel;
 # - 1000 players of ElementHits (procedural textures, CPU sprites on the GPU) compile what the first one compiled and
 #   nothing more.
 # Prints the time to create the 1000 players and the first frame after (ms; provisional, measured on a shared machine).
@@ -22,15 +22,23 @@ func check(condition: bool, message: String) -> bool:
 	return condition
 
 
-func lit_pixels() -> int:
-	await RenderingServer.frame_post_draw
-	var image := root.get_texture().get_image()
+func lit_pixels(image: Image) -> int:
 	var lit := 0
 	for y in range(0, image.get_height(), 2):
 		for x in range(0, image.get_width(), 2):
 			if image.get_pixel(x, y).get_luminance() > 0.2:
 				lit += 1
 	return lit
+
+
+# 60 manual advances of 1/60 s (no wall-clock time), then the drawn frame.
+func picture(player: Variant) -> Image:
+	player.set_process(false)
+	for frame in 60:
+		check(player.advance(1.0 / 60.0) == 0, "advance: " + player.get_gpu_error())
+		await process_frame
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
 
 
 func play(bytes: PackedByteArray, label: String) -> Variant:
@@ -59,16 +67,14 @@ func run() -> void:
 	camera.make_current()
 
 	var first: Variant = play(model, "first GPU procedural model player")
-	for frame in 60:
-		await process_frame
-	var first_lit := await lit_pixels()
+	var first_image: Image = await picture(first)
+	var first_lit := lit_pixels(first_image)
 	var before: Dictionary = first.call("_test_shader_cache")
 	first.queue_free()
 	await process_frame
 	var second: Variant = play(model, "second GPU procedural model player")
-	for frame in 60:
-		await process_frame
-	var second_lit := await lit_pixels()
+	var second_image: Image = await picture(second)
+	var second_lit := lit_pixels(second_image)
 	var after: Dictionary = second.call("_test_shader_cache")
 	print("shader_cache_smoke: GPU procedural model: compiles %d -> %d, hits %d -> %d; lit pixels %d / %d" %
 		[before.compiles, after.compiles, before.hits, after.hits, first_lit, second_lit])
@@ -77,7 +83,7 @@ func run() -> void:
 		(int(after.compiles) - int(before.compiles)))
 	check(int(after.hits) > int(before.hits), "the second player reuses the cached shaders")
 	check(first_lit > 100, "the first player draws (%d lit pixels)" % first_lit)
-	check(absf(second_lit - first_lit) <= first_lit * 0.05, "the second player draws the same picture (%d vs %d lit pixels)" %
+	check(first_image.get_data() == second_image.get_data(), "the second player draws the same picture (%d vs %d lit pixels)" %
 		[second_lit, first_lit])
 	second.queue_free()
 	await process_frame

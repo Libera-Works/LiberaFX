@@ -267,9 +267,11 @@ sampler and 1×1 white texture (`procedural_gpu_detail::Shared`), because every 
 texture made its own. `LIBERAFX_GODOT_SHADER_CACHE=0` turns the cache off for before/after measurements; the test hook
 `_test_shader_cache` returns the compile and hit counts (`shader_cache_smoke`).
 
-Measured on a shared machine (provisional until the measuring lock, #269), Forward+, 1000 ElementHits launchers each
-taking their first hit in one frame: 11.5 s without the cache → 2.36 s with the SPIR-V cache → 0.46 s with the shared
-procedural shader. What remains is each instance's own procedural texture (its storage buffer, image, uniform set and a
-render-thread `force_sync` on creation). Creating the 1000 waiting players takes ~1.1 s either way (no shader compile
-happens at creation). Unity clones its procedural ComputeShader per instance (`LiberaFxProceduralResources.cs`;
+Forward+, 1000 ElementHits launchers each taking their first hit in one frame (each hit creates a Spawnable instance
+with a procedural texture). Before: that frame took 11.5 s (2000 procedural shader compiles, shared machine). With the
+SPIR-V cache alone it took 2.36 s; with the shared procedural shader it takes 0.43 s under the measuring lock (#269),
+cache on or off, and no shader compiles. What remains is each instance's own procedural texture: its storage buffer,
+image and uniform set, plus a render-thread `force_sync` on creation. Creating the 1000 waiting players takes about
+1.05 s either way, and their first frame about 9 ms: no shader is compiled at creation. A second GPU player of a package
+compiled 6 compute shaders before and compiles none now. Unity clones its procedural ComputeShader per instance (`LiberaFxProceduralResources.cs`;
 in the editor a clone compiles on its own, #253); Unreal uses global shaders, compiled once.
