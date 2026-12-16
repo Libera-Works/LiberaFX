@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
     /// band rule (Core's libera_lod_band_for with hysteresis). #236: at Low green and blue are "off (quality/LOD)" and
     /// build nothing. #231: quality-stop-gpu.lfxp (a GPU Particle set to Stop, off on Low) has no particle alive on Low and
     /// resumes empty on High. #249: quality-lod-fade.lfxp seen by two cameras: the one that moves out fades it (yellow)
-    /// while the near one still shows it (red). LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
+    /// while the near one still shows it (red); #258 quality-lod-fade-ribbon.lfxp the same with a CPU ribbon. LIBERAFX_LOD_VIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaLodViewVerification
     {
@@ -135,7 +135,8 @@ namespace LiberaFx.Unity.Editor
             finally { LiberaFxLodViews.DistanceOverride = -1; }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
-            FadePerView(directory, near, far);
+            FadePerView(directory, near, far, "quality-lod-fade.lfxp");
+            FadePerView(directory, near, far, "quality-lod-fade-ribbon.lfxp"); // #258 a CPU ribbon
             GpuStop(directory);
         }
 
@@ -234,10 +235,10 @@ namespace LiberaFx.Unity.Editor
 
         // #249 (quality-lod.md §8.2.8) quality-lod-fade.lfxp: a sprite coloured (1, -LOD Fade direction, 0) with a 10 s
         // window. Both cameras near see red; the other moves to 30 m and fades it out (yellow) while the near one still
-        // sees red.
-        static void FadePerView(string directory, Camera near, Camera other)
+        // sees red. #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon.
+        static void FadePerView(string directory, Camera near, Camera other, string file)
         {
-            var path = Path.Combine(directory, "quality-lod-fade.lfxp");
+            var path = Path.Combine(directory, file);
             Require(File.Exists(path), "Missing fixture " + path);
             LiberaFxQuality.Tier = 2;
             other.transform.position = new Vector3(0, 0, -6);
@@ -265,12 +266,12 @@ namespace LiberaFx.Unity.Editor
                     Object.DestroyImmediate(otherImage);
                     LiberaFxLodViews.Redecide();
                 }
-                Debug.Log($"OBS: LOD Fade {step}: near red {nearCount.red} yellow {nearCount.yellow}; other red {otherCount.red} yellow {otherCount.yellow}");
-                Check(nearCount.red > MinimumPixels && nearCount.yellow == 0, $"LOD Fade {step}: the 5 m camera shows the sprite fully (red): {nearCount}.");
+                Debug.Log($"OBS: LOD Fade {file} {step}: near red {nearCount.red} yellow {nearCount.yellow}; other red {otherCount.red} yellow {otherCount.yellow}");
+                Check(nearCount.red > MinimumPixels && nearCount.yellow == 0, $"LOD Fade {file} {step}: the 5 m camera shows the sprite fully (red): {nearCount}.");
                 if (step == "near")
-                    Check(otherCount.red > MinimumPixels && otherCount.yellow == 0, $"LOD Fade, both near: the other camera shows it fully too: {otherCount}.");
+                    Check(otherCount.red > MinimumPixels && otherCount.yellow == 0, $"LOD Fade {file}, both near: the other camera shows it fully too: {otherCount}.");
                 else
-                    Check(otherCount.yellow > MinimumPixels && otherCount.red == 0, $"LOD Fade: the 30 m camera inside the window fades it out (yellow): {otherCount}.");
+                    Check(otherCount.yellow > MinimumPixels && otherCount.red == 0, $"LOD Fade {file}: the 30 m camera inside the window fades it out (yellow): {otherCount}.");
             }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);

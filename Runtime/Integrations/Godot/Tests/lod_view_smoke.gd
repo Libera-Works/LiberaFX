@@ -10,6 +10,7 @@ extends SceneTree
 #   - #236: at Low green and blue are "off (quality/LOD)" and build nothing (their built count stands still);
 #   - #249 (quality-lod.md §8.2.8) quality-lod-fade.lfxp, a sprite with colour (1, -direction, 0) and a 10 s LOD
 #     transition: both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red;
+#     #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon (a second instance of the strip for the other camera);
 #   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
 #     alive on Low, and the first frame back on High holds at most what one frame spawns.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
@@ -130,6 +131,7 @@ func run() -> void:
 			image.save_png(artifact_dir.path_join("lod-view.override%s.png" % ("30" if distance > 0.0 else "-auto")))
 	player.stop()
 	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade.lfxp")
+	await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-ribbon.lfxp")
 	if RenderingServer.get_rendering_device() != null:
 		await fade_per_view(near_view, far_view, far_camera, "quality-lod-fade-gpu.lfxp")
 	if RenderingServer.get_rendering_device() != null:

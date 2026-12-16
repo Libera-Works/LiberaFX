@@ -6,12 +6,18 @@ namespace LiberaFx.Unity
 {
     // #233 budget and significance (docs/design/quality-lod.md §8.3): the shared world ranks the effects it advances
     // against the active profile's budget. Before each advance it gets the cameras' positions (Unity world space, the
-    // hosts' coordinates) and, when the profile changed, its budget; after it, the owners of hidden effects draw nothing
-    // (LiberaFxLodViews asks HiddenByBudget).
+    // hosts' coordinates) and, when the profile changed, its budget; the owners of hidden effects draw nothing
+    // (LiberaFxLodViews asks HiddenByBudget). #261: the hidden state is read from Core once per frame for every effect
+    // the shared world ranked, also in frames it did not advance (paused, or not queued): Core's report holds until
+    // the next decision (its epoch), so a hidden effect stays hidden however often the host advances it.
     internal sealed unsafe partial class LiberaFxSharedSimulation
     {
         private ulong budgetProfile = ulong.MaxValue;
         private static readonly HashSet<Transform> budgetHidden = new HashSet<Transform>();
+        // #261: the effects the shared world advanced while a profile was set (Core ranks them); empty without a profile.
+        private static readonly HashSet<LiberaFxSpawnableComponent> budgetMembers = new HashSet<LiberaFxSpawnableComponent>();
+        private static readonly List<LiberaFxSpawnableComponent> budgetGone = new List<LiberaFxSpawnableComponent>();
+        private static int budgetHiddenFrame = -1;
         private static Camera[] budgetCameras = new Camera[8];
         private static readonly double[] budgetViews = new double[BudgetMaximumViews * 3];
         private const int BudgetMaximumViews = 64;
@@ -44,17 +50,43 @@ namespace LiberaFx.Unity
         /// <summary>Whether the budget hides the effect owning this transform (it or a parent is a hidden owner).</summary>
         internal static bool HiddenByBudget(Transform owner)
         {
+            if (budgetMembers.Count == 0) return false;
+            if (budgetHiddenFrame != Time.frameCount) ReadBudgetHidden();
             if (budgetHidden.Count == 0) return false;
             for (var node = owner; node; node = node.parent)
                 if (budgetHidden.Contains(node)) return true;
             return false;
         }
 
+        // #261: every ranked effect's hidden state as Core reports it now.
+        private static void ReadBudgetHidden()
+        {
+            budgetHiddenFrame = Time.frameCount;
+            budgetHidden.Clear();
+            foreach (var member in budgetMembers)
+            {
+                var host = member ? member.BudgetHost : null;
+                if (host == null) { budgetGone.Add(member); continue; }
+                BudgetReport report;
+                try
+                {
+                    if (BudgetNative.libera_spawnable_host_budget(host.RuntimeHandle, out report) != NativeResult.Ok) continue;
+                }
+                catch (System.ObjectDisposedException) { budgetGone.Add(member); continue; }
+                if (report.state == 1) budgetHidden.Add(member.transform);
+            }
+            foreach (var gone in budgetGone) budgetMembers.Remove(gone);
+            budgetGone.Clear();
+        }
+
         private void BeforeBudgetAdvance()
         {
             var profile = LiberaFxRuntimeProfile.Handle;
             if (profile != budgetProfile && BudgetNative.libera_effect_world_set_profile_budget(world, profile) == NativeResult.Ok)
+            {
                 budgetProfile = profile;
+                if (profile == 0) budgetMembers.Clear(); // no budget: nothing is hidden, nothing to read
+            }
             if (Camera.allCamerasCount > budgetCameras.Length) budgetCameras = new Camera[Camera.allCamerasCount * 2];
             var cameras = Camera.GetAllCameras(budgetCameras);
             var count = 0;
@@ -74,15 +106,10 @@ namespace LiberaFx.Unity
 
         private void AfterBudgetAdvance(int valid)
         {
-            budgetHidden.Clear();
-            for (var i = 0; i < valid; ++i)
-            {
-                var next = ready[i];
-                if (!next.component || next.host == null) continue;
-                if (BudgetNative.libera_spawnable_host_budget(next.host.RuntimeHandle, out var report) == NativeResult.Ok &&
-                    report.state == 1)
-                    budgetHidden.Add(next.component.transform);
-            }
+            if (budgetProfile != 0)
+                for (var i = 0; i < valid; ++i)
+                    if (ready[i].component && ready[i].host != null) budgetMembers.Add(ready[i].component);
+            budgetHiddenFrame = -1; // the decision changed: read again
         }
     }
 }

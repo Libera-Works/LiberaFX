@@ -135,7 +135,7 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>Owner-thread-only dynamic geometry submitted without a renderer GameObject.</summary>
-    internal sealed unsafe class LiberaFxRibbonRenderer : IDisposable
+    internal sealed unsafe partial class LiberaFxRibbonRenderer : IDisposable
     {
         private readonly LiberaFxPreparedRibbon definition;
         private readonly Transform parent;
@@ -331,6 +331,7 @@ namespace LiberaFx.Unity
                 for (var index = 0; index < 16; index++) scope.container[index] = container[index];
             }
             if (!topologyConfigured) ConfigureTopology(host);
+            var fadeGroups = BeginFade(); // #258 / #254
             var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
             if (updated != NativeResult.Ok)
             {
@@ -356,8 +357,20 @@ namespace LiberaFx.Unity
                 uv.Clear();
                 colors.Clear();
                 submission.enabled = false;
+                EndFade(1, effectToWorld);
                 return;
             }
+            Fill(mesh, nativeVertices, nativeIndices, counts);
+            submission.layer = parent.gameObject.layer;
+            submission.SetMatrix(effectToWorld);
+            submission.effectToWorld = effectToWorld;
+            submission.enabled = true;
+            statistics?.GeometryUpload(vertices.Count);
+            EndFade(fadeGroups, effectToWorld);
+        }
+
+        private void Fill(Mesh target, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts)
+        {
             vertices.Clear();
             uv.Clear();
             colors.Clear();
@@ -373,18 +386,13 @@ namespace LiberaFx.Unity
             {
                 indices.Add((int)nativeIndices[index]);
             }
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetUVs(0, uv);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(indices, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            submission.layer = parent.gameObject.layer;
-            submission.SetMatrix(effectToWorld);
-            submission.effectToWorld = effectToWorld;
-            submission.enabled = true;
-            statistics?.GeometryUpload(vertices.Count);
+            target.Clear();
+            target.SetVertices(vertices);
+            target.SetUVs(0, uv);
+            target.SetColors(colors);
+            target.SetTriangles(indices, 0);
+            target.RecalculateNormals();
+            target.RecalculateBounds();
         }
 
         private void ConfigureTopology(NativeInstance.NativeSpawnableHostBase host)
@@ -489,6 +497,7 @@ namespace LiberaFx.Unity
             topologyCompute?.Dispose();
             topologyCompute = null;
             submission?.Dispose();
+            DisposeFade();
             DestroyOwned(mesh);
             DestroyOwned(ownedMaterial);
         }

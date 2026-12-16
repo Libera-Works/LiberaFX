@@ -9,7 +9,8 @@ namespace LiberaFx.Unity.Editor
     /// #233 budget (docs/design/quality-lod.md §8.3) in Unity's shared effect world: two quality-lod.lfxp effects
     /// (CommentImageSmokeTests --draw-order-fixtures DIR; set LIBERAFX_UNITY_BUDGET_FIXTURES=DIR) and two game cameras.
     /// With the profile "budgetEffects = 1" exactly one is hidden, steadily; with no profile (the default) and with
-    /// "budgetEffects = unlimited" none is. Run LiberaFx.Unity.Editor.LiberaBudgetVerification.Run in a dedicated project
+    /// "budgetEffects = unlimited" none is. #261: while the hidden one is paused (not advanced; the other still is) it
+    /// stays hidden, and so do both while both are paused (no advance at all in those frames). Run LiberaFx.Unity.Editor.LiberaBudgetVerification.Run in a dedicated project
     /// (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -84,6 +85,27 @@ namespace LiberaFx.Unity.Editor
                     if (limited == null) limited = hidden;
                     Require(limited[0] == hidden[0], "The hidden effect stays the same.");
                     if (frames < 40) return;
+                    // #261: frames that do not advance the hidden effect read its state from Core all the same.
+                    var hiddenIndex = hidden[0] ? 0 : 1;
+                    Require(effects[hiddenIndex].Pause() == NativeResult.Ok, "Pause the hidden effect.");
+                    stage = 3;
+                    startFrame = Time.frameCount;
+                    return;
+                }
+                if (stage == 3 || stage == 4)
+                {
+                    var hiddenIndex = limited[0] ? 0 : 1;
+                    Require(hidden[hiddenIndex] && !hidden[1 - hiddenIndex],
+                        $"Stage {stage}: the paused hidden effect stays hidden: {hidden[0]}, {hidden[1]}");
+                    if (frames < 30) return;
+                    if (stage == 3)
+                    {
+                        Require(effects[1 - hiddenIndex].Pause() == NativeResult.Ok, "Pause the shown effect.");
+                        stage = 4;
+                        startFrame = Time.frameCount;
+                        return;
+                    }
+                    Require(effects[0].Resume() == NativeResult.Ok && effects[1].Resume() == NativeResult.Ok, "Resume.");
                     Require(LiberaFxRuntimeProfile.SetText("", out var error), error); // no profile: no budget
                     stage = 1;
                     startFrame = Time.frameCount;

@@ -46,6 +46,7 @@ auto builtInRibbonShaderCode(bool additive, bool doubleSided, bool repeat) -> go
 RibbonRenderer::RibbonRenderer(const ribbon_adapter::Definition& definition)
     : definition_(definition), geometry_(definition)
 {
+    readsLodFade_ = ribbon_adapter::Geometry::readsLodFade(definition);
 }
 
 auto RibbonRenderer::prepare(const ribbon_adapter::Definition& described,
@@ -262,6 +263,8 @@ auto RibbonRenderer::updateSurface(godot::String& error) -> bool
 
 RibbonRenderer::~RibbonRenderer()
 {
+    lod_views::forget(static_cast<std::uint64_t>(instance_.get().get_id()));
+    fadeVariants_.clear();
     instance_.reset();
 }
 
@@ -325,6 +328,10 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
     if (exiting || !scope.is_inside_tree()) {
         server->instance_set_visible(instance_.get(), false);
         server->instance_set_scenario(instance_.get(), godot::RID{});
+        for (auto& variant : fadeVariants_) {
+            server->instance_set_visible(variant->instance.get(), false);
+            server->instance_set_scenario(variant->instance.get(), godot::RID{});
+        }
         return;
     }
     auto world = worldOf(scope);
@@ -332,6 +339,13 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
         world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(instance_.get(), hasPlaced_ ? placed_ : scope.get_global_transform());
     server->instance_set_visible(instance_.get(), enabled && hasGeometry_ && scope.is_visible_in_tree());
+    for (auto& variant : fadeVariants_)
+    {
+        server->instance_set_scenario(variant->instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
+        server->instance_set_transform(variant->instance.get(), hasPlaced_ ? placed_ : scope.get_global_transform());
+        server->instance_set_visible(variant->instance.get(),
+            enabled && hasGeometry_ && variant->data.counts.indices != 0 && scope.is_visible_in_tree());
+    }
 }
 
 void RibbonRenderer::configureTopology(const SpawnableHost& host)
@@ -384,12 +398,19 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     const auto placement = hasScopeRelative_ ? draw_order::placeRelative(scopeRelative_, sortAnchor_)
                                              : draw_order::place(scopeTransform, sortAnchor_);
     server->instance_set_transform(instance_.get(), placement.instance);
+    auto lodMask = draw_order::kLbUnmanagedMask;
     if (sortKey_.levels.table) // #146/#185 LOD view layers of a limited ribbon, every frame
     {
+        if (readsLodFade_ && sortKey_.framebuffer) // #258: marked before its cameras are grouped
+        {
+            lod_views::markFades(static_cast<std::uint64_t>(instance_.get().get_id()));
+            lod_views::splitsByFade(static_cast<std::uint64_t>(instance_.get().get_id()));
+        }
         const auto quality = host.hostQuality();
-        draw_order::applyInstance(instance_.get(), sortKey_, sortUnitsPerMetre_, &placement.instance.origin,
+        lodMask = draw_order::applyInstance(instance_.get(), sortKey_, sortUnitsPerMetre_, &placement.instance.origin,
             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     }
+    const auto fadeGroups = beginFade(lodMask);
     placed_ = placement.instance;
     sortShift_ = placement.shift;
     hasPlaced_ = true;
@@ -490,6 +511,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     if (counts.indices == 0) {
         hasGeometry_ = false;
         server->instance_set_visible(instance_.get(), false);
+        hideFadeVariants(0);
         return true;
     }
     auto minimum = godot::Vector3{};
@@ -536,6 +558,6 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     hasGeometry_ = true;
     ++surfaceUpdates_;
     server->instance_set_visible(instance_.get(), scope.is_visible_in_tree());
-    return true;
+    return updateFadeVariants(scope, fadeGroups, error);
 }
 }

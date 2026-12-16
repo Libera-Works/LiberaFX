@@ -22,6 +22,7 @@
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <memory>
+#include <vector>
 
 namespace liberafx::godot_adapter {
 
@@ -80,6 +81,19 @@ private:
     auto reserve(std::uint32_t vertices, std::uint32_t indices) -> bool;
     auto initializeSurface(godot::String& error) -> bool;
     auto updateSurface(godot::String& error) -> bool;
+    // #258 per-view LOD Fade (quality-lod.md §8.2.8) and #254: before the strip is built, whether any camera draws it
+    // (else only its Trail history and topology run) and the first group of cameras' LOD Fade; after it, one more
+    // instance per further group of cameras, shown only to that group (RibbonFade.cpp).
+    auto beginFade(std::uint32_t mask) -> int;
+    auto updateFadeVariants(godot::Node3D& scope, int groups, godot::String& error) -> bool;
+    void hideFadeVariants(std::size_t keep);
+    struct FadeVariant final {
+        godot::Ref<godot::ArrayMesh> mesh;
+        OwnedRenderingRid instance;
+        ribbon_adapter::Geometry::Mesh data;
+    };
+    std::vector<std::unique_ptr<FadeVariant>> fadeVariants_;
+    bool readsLodFade_ = false;
 
     ribbon_adapter::Definition definition_;
     ribbon_adapter::Geometry geometry_;
