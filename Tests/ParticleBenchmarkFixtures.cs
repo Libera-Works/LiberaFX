@@ -113,7 +113,7 @@ internal static class ParticleBenchmarkFixtures
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, divideByZero: true), options: referenceOptions)));
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-error-order.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph, mixedError: true), options: referenceOptions)));
-                foreach (var mode in new[] { "divide", "mixed", "zero-life", "unsupported" })
+                foreach (var mode in new[] { "divide", "mixed", "zero-life", "unsupported", "neighbor" })
                     File.WriteAllBytes(Path.Combine(directory, "CpuBirth-" + mode + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BirthVariant(graph, mode), options: referenceOptions)));
             }
@@ -161,8 +161,14 @@ internal static class ParticleBenchmarkFixtures
                     { Parameters = [new("value", "float", JsonSerializer.SerializeToElement(0d))] }).ToList();
                 else Add("Divide", ("a", "float", 1d), ("b", "float", 0d));
             }
-            // Nearby Particles reads the start-of-step neighbour index, which the batch plan does not cover (#144 stage 4).
-            if (spawn && mode == "unsupported") Add("CpuParticleNeighborScalar", ("radius", "float", .5));
+            // A Logical node (Compare) keeps Spawn on the interpreter while Update stays batched.
+            if (spawn && mode == "unsupported")
+            {
+                var id = Add("CpuParticleId");
+                var compare = Add("Compare"); Wire(id, compare, "a"); Wire(id, compare, "b");
+            }
+            // #151 part 2: Nearby Particles runs on the batch path (one thread: its index builds lazily).
+            if (spawn && mode == "neighbor") Add("CpuParticleNeighborScalar", ("radius", "float", .5));
             return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
         }
         system = system with { ChildGraph = system.ChildGraph! with
