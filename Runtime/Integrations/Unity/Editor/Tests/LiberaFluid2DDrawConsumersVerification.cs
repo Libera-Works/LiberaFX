@@ -126,6 +126,7 @@ namespace LiberaFx.Unity.Editor
         {
             camera.Render(); RenderTexture.active = target;
             image.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); image.Apply();
+            LiberaTestCapture.Save(image, "image");
             RenderTexture.active = null;
             var colored = 0;
             foreach (var pixel in image.GetPixels())

@@ -125,7 +125,7 @@ func cpu_case() -> bool:
 			elapsed += step
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		var counts := count_pixels(viewport.get_texture().get_image())
+		var counts := count_pixels(load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport"))
 		print("OBS: CPU time %.2f phase %d red/green/blue pixels %s" % [sample[0], sample[1], counts])
 		var phase: int = sample[1]
 		if not check(counts[phase] > 32 and counts[(phase + 1) % 3] == 0 and counts[(phase + 2) % 3] == 0,

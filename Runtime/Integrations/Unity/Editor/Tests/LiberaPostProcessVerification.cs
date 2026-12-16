@@ -143,6 +143,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
                 pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
                 File.WriteAllBytes(Path.Combine(ProjectDirectory, "post-process-" + label + ".png"), pixels.EncodeToPNG());
                 return pixels.GetPixels32();
             }

@@ -153,6 +153,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
                 pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
                 File.WriteAllBytes(Path.Combine(Directory.GetParent(Application.dataPath).FullName,
                     "metaball-" + phase + (stopped ? "-stopped" : "") + ".png"), pixels.EncodeToPNG());
                 var count = 0;

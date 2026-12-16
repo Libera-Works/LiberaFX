@@ -99,7 +99,7 @@ func coverage(bytes: PackedByteArray, base: Vector3, label: String) -> Dictionar
 		player.advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var image: Image = viewport.get_texture().get_image()
+	var image: Image = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport")
 	if not artifact_dir.is_empty():
 		image.save_png(artifact_dir.path_join("far-origin-" + label + ".png"))
 	var origin: PackedFloat64Array = player.get_effect_origin()

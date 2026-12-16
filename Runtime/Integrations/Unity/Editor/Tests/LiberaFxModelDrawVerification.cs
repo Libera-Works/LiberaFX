@@ -108,6 +108,7 @@ namespace LiberaFx.Unity.Editor
                     RenderTexture.active = target;
                     pixels.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
                     pixels.Apply();
+                    LiberaTestCapture.Save(pixels, "pixels");
                     var center = pixels.GetPixel(128, 128);
                     Require(center.b > 0.5f && (materialAnimation
                         ? time == 2 ? center.r < 0.08f && center.g < 0.08f

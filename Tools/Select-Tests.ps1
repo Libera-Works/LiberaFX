@@ -69,6 +69,7 @@ param(
     [string] $Unity7Exe,
     [string] $Unity7Project,
     [switch] $SerialEngines,
+    [switch] $NoCaptures,
     [switch] $FreshWorkRoot,
     [string] $OnlySuite,
     [switch] $SkipSetup,
@@ -979,6 +980,18 @@ $buildLocks = foreach ($folder in @($repository, $values.work)) {
 }
 foreach ($lock in $buildLocks) { Enter-EngineLock -Engine $lock -Purpose "Select-Tests -Run builds ($repository, $($values.work))" }
 
+# #279: a full engine run (-Run -IncludeEngines) saves the images the engine tests read back as PNG under
+# <work>/captures/<engine>/<test>/ (emptied first); the runners pass the folder on to the engines. -NoCaptures, and
+# every run without -IncludeEngines, saves nothing. Suites started for one suite (-OnlySuite) inherit the variable.
+Import-Module (Join-Path $repository '.agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1') -Force
+$captureRoot = ''
+if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite -and @($selected | Where-Object { $willRun[$_] -and $map.suites.$_.engine }).Count) {
+    $captureRoot = Join-Path $values.work 'captures'
+    if (Test-Path -LiteralPath $captureRoot) { Remove-Item -LiteralPath $captureRoot -Recurse -Force }
+    [IO.Directory]::CreateDirectory($captureRoot) | Out-Null
+    $env:LIBERAFX_TEST_CAPTURES = $captureRoot
+}
+
 $failed = $false
 $runStarted = Get-Date
 $runWatch = [Diagnostics.Stopwatch]::StartNew()
@@ -1036,6 +1049,13 @@ $timingPath = Join-Path $values.work $(if ($OnlySuite) { "test-timing-$OnlySuite
 } | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
 Write-Host "`n=== Selected test summary ($($totalSeconds)s wall; timing: $timingPath) ===" -ForegroundColor White
 $results | Format-Table -AutoSize | Out-String | Write-Host
+if ($captureRoot) {
+    $env:LIBERAFX_TEST_CAPTURES = $null
+    $captureRows = @(Get-TestCaptureSummary $captureRoot)
+    Write-Host "Captures (read-back images of the engine tests; FAIL_ = a failed test): $captureRoot" -ForegroundColor White
+    if ($captureRows.Count) { $captureRows | Format-Table -AutoSize | Out-String -Width 220 | Write-Host }
+    else { Write-Host '  (none saved)' }
+}
 if ($manual.Count) {
     Write-Host 'Manual follow-up (not run by this script):' -ForegroundColor Yellow
     foreach ($line in $manual) { Write-Host "  $line" -ForegroundColor Yellow }

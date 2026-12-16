@@ -89,7 +89,9 @@ func views() -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var near_image := near_view.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(near_image, "near_image")
 	var far_image := far_view.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(far_image, "far_image")
 	save(near_image, "lod-renderers.near")
 	save(far_image, "lod-renderers.far")
 	var near := sample(near_image, near_camera)

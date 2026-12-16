@@ -149,6 +149,7 @@ func capture_surface(label: String, _fixture: String, player: Variant) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(picture, "picture")
 	picture.save_png("res://metaball-" + label + ".png")
 	var count := coverage(picture)
 	print("OBS: ", label, " coverage=", count)
@@ -158,7 +159,7 @@ func capture_surface(label: String, _fixture: String, player: Variant) -> bool:
 	for frame in 5:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	return check(coverage(root.get_texture().get_image()) < 10, label + " Stop removes pixels")
+	return check(coverage(load("res://liberafx_test_capture.gd").save(root.get_texture().get_image(), "root")) < 10, label + " Stop removes pixels")
 
 
 # The GPU surface under an Engine Material. With the include its red fragment draws the surface;
@@ -182,6 +183,7 @@ func capture_engine_material(with_include: bool) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(picture, "picture")
 	picture.save_png("res://metaball-" + label + ".png")
 	var red := 0
 	for y in picture.get_height():
@@ -204,7 +206,7 @@ func capture_engine_material(with_include: bool) -> bool:
 	for frame in 5:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	if not check(coverage(root.get_texture().get_image()) < 10, label + " Stop removes pixels"):
+	if not check(coverage(load("res://liberafx_test_capture.gd").save(root.get_texture().get_image(), "root")) < 10, label + " Stop removes pixels"):
 		return false
 	player.queue_free()
 	return true

@@ -27,6 +27,7 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "LiberaTestCapture.h"
 
 // #175 box 7 visual check in Unreal Engine, same expectations as Godot's visual_decal_soft_smoke and Unity's
 // LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray lit
@@ -286,7 +287,9 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
             FlushRenderingCommands();
             WaitForShaders();
         }
-        return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) && pixels.Num() == Width * Height;
+        const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+        LiberaTestCapture::Save(TEXT("top-down"), target, pixels);
+        return read && pixels.Num() == Width * Height;
     };
 
     // Top-down, orthographic, 16 x 9 m; Base Color shows the decal without lights.

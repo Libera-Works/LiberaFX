@@ -21,9 +21,13 @@ param(
     [string[]] $Smokes = @('all'),
     [string[]] $Renderers = @(),
     [string] $TestBin = '',
+    # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
+    [string] $CaptureName = 'godot',
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
+$captureRoot = Get-TestCaptureRoot $CaptureName
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godot/Tests/smokes.json') -Raw | ConvertFrom-Json
 $all = @($manifest.smokes.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
@@ -158,10 +162,13 @@ foreach ($smoke in $wanted) {
         }
         $log = Join-Path $logs "$smoke.driver.log"
         $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
+        $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName $smoke) } else { '' }
+        $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try { $exit = Invoke-Godot @($entry.driver | ForEach-Object { '"' + (Expand-Value $_) + '"' }) $log $timeout $testExe }
         finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
         $passed = $exit -is [int] -and $exit -eq 0
+        Complete-TestCapture $captureFolder (-not $passed)
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
         $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = 'driver'; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
         Write-Host ("{0,-4} {1} (driver) {2}s {3}" -f $results[-1].Result, $smoke, $results[-1].Seconds, $detail)
@@ -187,10 +194,14 @@ foreach ($smoke in $wanted) {
         if ($extra.Count) { $arguments += @('--') + $extra }
         $log = Join-Path $logs "$smoke.$method.log"
         $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
+        # #279: the smoke's images go to <captures>/godot/<smoke>.<renderer>; timed smokes never capture.
+        $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName "$smoke.$method") } else { '' }
+        $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
         $watch = [Diagnostics.Stopwatch]::StartNew()
         try { $exit = Invoke-Godot $arguments $log $timeout }
         finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
         $passed = $exit -is [int] -and $exit -eq 0
+        Complete-TestCapture $captureFolder (-not $passed)
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } elseif ($exit -eq 'script error') { "script error; $log.err" } else { "exit $exit; $log" }
         $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
         Write-Host ("{0,-4} {1} ({2}) {3}s {4}" -f $results[-1].Result, $smoke, $method, $results[-1].Seconds, $detail)

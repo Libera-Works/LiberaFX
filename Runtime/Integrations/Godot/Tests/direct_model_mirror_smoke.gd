@@ -110,6 +110,7 @@ func capture(viewport: SubViewport, label: String) -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(image, "image")
 	image.save_png(artifact_dir.path_join(label + ".png"))
 	return image
 

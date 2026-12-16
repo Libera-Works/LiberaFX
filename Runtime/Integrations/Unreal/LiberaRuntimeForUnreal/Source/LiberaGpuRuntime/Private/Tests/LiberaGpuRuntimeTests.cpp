@@ -6,6 +6,7 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
+#include "LiberaTestCapture.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
@@ -1757,6 +1758,7 @@ bool FLiberaGpuFluid2DModelsTest::RunTest(const FString& parameters)
         FlushRenderingCommands();
         auto pixels = TArray<FColor>{};
         target->GameThread_GetRenderTargetResource()->ReadPixels(pixels);
+        LiberaTestCapture::Save(TEXT("capture"), target, pixels);
         return pixels;
     };
     for (auto scenario = 0; scenario < 6; ++scenario)

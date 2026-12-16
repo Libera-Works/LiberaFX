@@ -134,6 +134,7 @@ namespace LiberaFx.Unity.Editor
             camera.orthographicSize = size;
             camera.Render(); RenderTexture.active = target;
             capture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); capture.Apply();
+            LiberaTestCapture.Save(capture, "capture");
             RenderTexture.active = null;
             var colored = 0;
             foreach (var pixel in capture.GetPixels())

@@ -95,6 +95,7 @@ func sample(viewport: SubViewport) -> Dictionary:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(image, "image")
 	return {
 		"centre": image.get_pixel(SIZE.x / 2, SIZE.y / 2),
 		"corner": image.get_pixel(2, 2),

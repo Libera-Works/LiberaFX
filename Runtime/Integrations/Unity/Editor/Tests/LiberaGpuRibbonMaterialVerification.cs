@@ -133,6 +133,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
                 pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
                 int lit = 0, red = 0;
                 foreach (var pixel in pixels.GetPixels32())
                 {

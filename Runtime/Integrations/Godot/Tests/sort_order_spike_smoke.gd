@@ -224,7 +224,7 @@ func capture(scene: Dictionary) -> Image:
 	for i in range(3):
 		await process_frame
 	await RenderingServer.frame_post_draw
-	return scene.viewport.get_texture().get_image()
+	return load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
 
 
 func release(scene: Dictionary) -> void:

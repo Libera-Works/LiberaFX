@@ -33,6 +33,7 @@
       "$comment": "Draw order (#130) and bounds (#133): bounds parsing and arithmetic, then the draw-order fixtures in the built-in pipeline and URP when installed (LIBERAFX_DRAW_ORDER_REQUIRE_URP=1 makes a missing URP fail)."
     },
     "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run": {
+      "timed": true,
       "env": {
         "LIBERAFX_CPU_SPRITE_GPU_FIXTURES": "{fixtures}"
       },
@@ -136,6 +137,7 @@
       "timeoutSeconds": 600
     },
     "LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run": {
+      "timed": true,
       "env": {
         "LIBERAFX_UNITY_THREAD_FIXTURES": "{fixtures}/batch"
       },
@@ -149,6 +151,7 @@
       "timeoutSeconds": 600
     },
     "LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run": {
+      "timed": true,
       "env": {
         "LIBERAFX_UNITY_SPAWN_TIMING_FIXTURES": "{fixtures}/spawn-timing"
       },
@@ -171,6 +174,7 @@
       "timeoutSeconds": 600
     },
     "LiberaFx.Unity.Editor.LiberaEmitIdleVerification.Run": {
+      "timed": true,
       "env": {
         "LIBERAFX_UNITY_EMIT_FIXTURES": "{fixtures}/batch"
       },

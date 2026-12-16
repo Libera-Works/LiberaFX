@@ -258,6 +258,7 @@ namespace LiberaFx.Unity.Editor
                     camera.Render();
                     RenderTexture.active = target;
                     pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); pixels.Apply();
+                    LiberaTestCapture.Save(pixels, "pixels");
                     var point = camera.WorldToScreenPoint(world);
                     return pixels.GetPixel(Mathf.RoundToInt(point.x), Mathf.RoundToInt(point.y));
                 }

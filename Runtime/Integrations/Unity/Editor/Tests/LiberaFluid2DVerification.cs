@@ -166,6 +166,7 @@ namespace LiberaFx.Unity.Editor
                 var textureRead = new Texture2D(settings.width, settings.height, TextureFormat.RGBA32, false);
                 RenderTexture.active = first.Output;
                 textureRead.ReadPixels(new Rect(0, 0, settings.width, settings.height), 0, 0); textureRead.Apply();
+                LiberaTestCapture.Save(textureRead, "textureRead");
                 var textureMax = 0f;
                 foreach (var pixel in textureRead.GetPixels()) textureMax = Math.Max(textureMax, pixel.r);
                 UnityEngine.Object.DestroyImmediate(textureRead);
@@ -173,6 +174,7 @@ namespace LiberaFx.Unity.Editor
                 camera.Render();
                 RenderTexture.active = target;
                 capture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); capture.Apply();
+                LiberaTestCapture.Save(capture, "capture");
                 var pixels = capture.GetPixels();
                 var max = 0f;
                 foreach (var pixel in pixels) max = Math.Max(max, pixel.r);
@@ -185,6 +187,7 @@ namespace LiberaFx.Unity.Editor
                 var cleared = new Texture2D(settings.width, settings.height, TextureFormat.RGBA32, false);
                 RenderTexture.active = first.Output;
                 cleared.ReadPixels(new Rect(0, 0, settings.width, settings.height), 0, 0); cleared.Apply();
+                LiberaTestCapture.Save(cleared, "cleared");
                 foreach (var pixel in cleared.GetPixels())
                     Require(pixel.a == 0 && pixel.r == 0 && pixel.g == 0 && pixel.b == 0, "Reset output was not transparent.");
                 RenderTexture.active = null;
@@ -193,6 +196,7 @@ namespace LiberaFx.Unity.Editor
                 camera.Render();
                 RenderTexture.active = target;
                 capture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); capture.Apply();
+                LiberaTestCapture.Save(capture, "capture");
                 foreach (var pixel in capture.GetPixels())
                     Require(pixel.r < .005f && pixel.g < .005f && pixel.b < .005f, "Disposed fluid still drew.");
                 File.WriteAllText(Path.Combine(outputDirectory, "fluid-proof.txt"),
@@ -256,6 +260,7 @@ namespace LiberaFx.Unity.Editor
                 var readback = new Texture2D(output.width, output.height, TextureFormat.RGBA32, false);
                 RenderTexture.active = output;
                 readback.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0); readback.Apply();
+                LiberaTestCapture.Save(readback, "readback");
                 var beforePause = readback.GetPixels32();
                 var alpha = 0;
                 foreach (var pixel in beforePause) alpha = Math.Max(alpha, pixel.a);
@@ -264,6 +269,7 @@ namespace LiberaFx.Unity.Editor
                 Require(component.AdvancePreview(.06) == NativeResult.Ok, "Paused preview failed.");
                 RenderTexture.active = output;
                 readback.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0); readback.Apply();
+                LiberaTestCapture.Save(readback, "readback");
                 var afterPause = readback.GetPixels32();
                 for (var i = 0; i < beforePause.Length; i++)
                     Require(beforePause[i].Equals(afterPause[i]), "Zero-delta pause changed fluid output.");
@@ -284,6 +290,7 @@ namespace LiberaFx.Unity.Editor
                 Require(component.RenderStatistics.drawCalls > 0, "Package camera did not submit the fluid draw.");
                 RenderTexture.active = target;
                 capture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); capture.Apply();
+                LiberaTestCapture.Save(capture, "capture");
                 var maximum = 0f;
                 foreach (var pixel in capture.GetPixels()) maximum = Math.Max(maximum, pixel.r);
                 Require(maximum > .005f && maximum < .99f, "Package quad did not draw translucent dye: " + maximum);
@@ -320,6 +327,7 @@ namespace LiberaFx.Unity.Editor
                 camera.Render();
                 RenderTexture.active = target;
                 capture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); capture.Apply();
+                LiberaTestCapture.Save(capture, "capture");
                 foreach (var pixel in capture.GetPixels())
                     Require(pixel.r < .005f && pixel.g < .005f && pixel.b < .005f, "Fluid survived package Stop.");
                 RenderTexture.active = null;
@@ -328,6 +336,7 @@ namespace LiberaFx.Unity.Editor
                 var restart = new Texture2D(output.width, output.height, TextureFormat.RGBA32, false);
                 RenderTexture.active = output;
                 restart.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0); restart.Apply();
+                LiberaTestCapture.Save(restart, "restart");
                 foreach (var pixel in restart.GetPixels())
                     Require(pixel.a == 0, "Restart retained previous fluid density.");
                 RenderTexture.active = null;
@@ -555,6 +564,7 @@ namespace LiberaFx.Unity.Editor
             RenderTexture.active = target;
             capture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             capture.Apply();
+            LiberaTestCapture.Save(capture, "capture");
             RenderTexture.active = null;
             var pixels = capture.GetPixels();
             double weight = 0, xSum = 0, ySum = 0;

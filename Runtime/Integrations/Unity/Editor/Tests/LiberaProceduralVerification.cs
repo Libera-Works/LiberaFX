@@ -90,6 +90,7 @@ namespace LiberaFx.Unity.Editor
         {
             camera.Render(); RenderTexture.active = target;
             image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0); image.Apply();
+            LiberaTestCapture.Save(image, "image");
             RenderTexture.active = null; return image.GetPixels32();
         }
     }

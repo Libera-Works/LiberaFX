@@ -128,6 +128,7 @@ namespace LiberaFx.Unity.Editor
                         camera.Render();
                         RenderTexture.active = target;
                         capture.ReadPixels(new Rect(0, 0, 320, 240), 0, 0); capture.Apply();
+                        LiberaTestCapture.Save(capture, "capture");
                         RenderTexture.active = null;
                         var colored = 0;
                         foreach (var color in capture.GetPixels()) if (Math.Max(color.r, Math.Max(color.g, color.b)) > .005) colored++;

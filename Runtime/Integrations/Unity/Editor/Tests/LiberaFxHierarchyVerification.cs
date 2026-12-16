@@ -175,6 +175,7 @@ namespace LiberaFx.Unity.Editor
             RenderTexture.active = target;
             pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             pixels.Apply();
+            LiberaTestCapture.Save(pixels, "pixels");
             return pixels.GetPixels32().Count(pixel => pixel.r > 25 || pixel.g > 25 || pixel.b > 25);
         }
 

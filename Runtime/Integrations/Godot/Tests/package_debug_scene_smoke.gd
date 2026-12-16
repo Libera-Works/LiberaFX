@@ -96,6 +96,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var pixels := root.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(pixels, "pixels")
 		var center := pixels.get_pixel(pixels.get_width() / 2, pixels.get_height() / 2)
 		if not check(center.r > 0.5 and center.r > center.g * 2.0,
 				"Completed CPU debug frame produced red center pixels: %s" % center):

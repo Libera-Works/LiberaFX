@@ -31,6 +31,7 @@
 #include "ShaderCompiler.h"
 #include "ImageUtils.h"
 #include "ImageCore.h"
+#include "LiberaTestCapture.h"
 
 // #112 render targets (docs/design/post-process.md §1.2–§1.4, §2.1) on a real RHI. Renderers under the Distortion
 // slot draw the builtin:distortion-ring Procedural Material into the slot (registered here as a game texture to read
@@ -274,8 +275,11 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             FlushRenderingCommands();
             view->CaptureScene();
             FlushRenderingCommands();
-            return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(scene) && scene.Num() == CaptureSize * CaptureSize &&
+            const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(scene) && scene.Num() == CaptureSize * CaptureSize &&
                 slotTexture->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(slot) && slot.Num() == CaptureSize * CaptureSize;
+            LiberaTestCapture::Save(TEXT("scene"), target, scene);
+            LiberaTestCapture::Save(TEXT("slot"), slotTexture, slot);
+            return read;
         };
         const auto slotCoverage = [](const TArray<FFloat16Color>& slot, float& largest)
         {

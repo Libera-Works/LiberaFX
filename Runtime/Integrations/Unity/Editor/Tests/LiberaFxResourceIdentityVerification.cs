@@ -683,6 +683,7 @@ namespace LiberaFx.Unity.Editor
                 UnityEngine.RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
                 pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
                 Require(pixels.GetPixels32().Count(pixel => pixel.r > 24 || pixel.g > 24 || pixel.b > 24) > 32,
                     "The WSS-mapped Unity model did not render visible pixels.");
                 File.WriteAllBytes(imagePath, pixels.EncodeToPNG());

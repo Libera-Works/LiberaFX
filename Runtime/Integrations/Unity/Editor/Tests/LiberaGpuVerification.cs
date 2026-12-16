@@ -144,6 +144,7 @@ namespace LiberaFx.Unity.Editor
                 runtime.Step(0, 0, 64, Vector3.zero, camera);
                 camera.Render();
                 RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); image.Apply();
+                LiberaTestCapture.Save(image, "image");
                 var orange = image.GetPixel(64, 64);
                 File.WriteAllBytes(Output("orange.png"), image.EncodeToPNG());
                 Require(orange.r > .4f && orange.g > .2f && orange.b < orange.r, "Orange GPU framebuffer " + orange);
@@ -163,6 +164,7 @@ namespace LiberaFx.Unity.Editor
                 Near(data[0].positionAge.x, 0, "Draw Matrix must not rewrite simulated position");
                 camera.Render();
                 RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); image.Apply();
+                LiberaTestCapture.Save(image, "image");
                 var matrixPixel = image.GetPixel(96, 64);
                 File.WriteAllBytes(Output("draw-matrix.png"), image.EncodeToPNG());
                 Require(matrixPixel.r > .4f && matrixPixel.g > .2f && matrixPixel.b < matrixPixel.r,
@@ -172,6 +174,7 @@ namespace LiberaFx.Unity.Editor
                 runtime.Step(0, 0, 64, new Vector3(10, 0, 0), camera);
                 camera.Render();
                 RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); image.Apply();
+                LiberaTestCapture.Save(image, "image");
                 var legacyPlacementPixel = image.GetPixel(64, 64);
                 Require(legacyPlacementPixel.r < .1f && legacyPlacementPixel.g < .1f && legacyPlacementPixel.b < .1f,
                     "Disconnected Matrix preserves legacy world-space emitter placement " + legacyPlacementPixel);
@@ -182,6 +185,7 @@ namespace LiberaFx.Unity.Editor
                 runtime.Step(0, 0, 64, Vector3.zero, camera);
                 camera.Render();
                 RenderTexture.active = rt; image.ReadPixels(new Rect(0, 0, 128, 128), 0, 0); image.Apply();
+                LiberaTestCapture.Save(image, "image");
                 var bluePixel = image.GetPixel(64, 64);
                 File.WriteAllBytes(Output("blue.png"), image.EncodeToPNG());
                 Require(bluePixel.b > .4f && bluePixel.r < .1f, "Blue GPU framebuffer " + bluePixel);

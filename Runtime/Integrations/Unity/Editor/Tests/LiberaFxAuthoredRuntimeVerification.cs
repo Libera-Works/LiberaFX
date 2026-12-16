@@ -258,6 +258,7 @@ namespace LiberaFx.Unity.Editor
                         RenderTexture.active = target;
                         pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
                         pixels.Apply();
+                        LiberaTestCapture.Save(pixels, "pixels");
                         var visible = pixels.GetPixels32().Count(pixel => phase == 0
                             ? pixel.r > 128 && pixel.g < 32 && pixel.b < 32
                             : phase == 1 ? pixel.g > 128 && pixel.r < 32 && pixel.b < 32

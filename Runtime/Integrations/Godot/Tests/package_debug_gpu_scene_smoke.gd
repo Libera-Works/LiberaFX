@@ -83,6 +83,7 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var pixels := root.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(pixels, "pixels")
 	var middle := pixels.get_pixel(pixels.get_width() / 2, pixels.get_height() / 2)
 	if not check(middle.r > 0.1, "GPU debug billboard produced center pixels: %s" % middle):
 		return

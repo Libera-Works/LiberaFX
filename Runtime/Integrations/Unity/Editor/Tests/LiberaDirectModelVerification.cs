@@ -75,6 +75,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
                 pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
                 var center = pixels.GetPixel(64, 64);
                 var corner = pixels.GetPixel(2, 2);
                 Require(center.r > 0.9f && center.g > 0.9f && center.b > 0.9f, "The cube is not drawn white at the centre: " + center);

@@ -195,6 +195,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, 320, 240), 0, 0);
                 image.Apply();
+                LiberaTestCapture.Save(image, "image");
                 RenderTexture.active = null;
                 var count = 0;
                 foreach (var pixel in image.GetPixels())

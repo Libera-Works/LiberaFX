@@ -176,6 +176,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 image.Apply();
+                LiberaTestCapture.Save(image, "image");
                 var artifacts = Environment.GetEnvironmentVariable("LIBERAFX_SCENE_PREVIEW_ARTIFACTS");
                 if (!string.IsNullOrEmpty(artifacts))
                 {

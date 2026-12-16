@@ -169,6 +169,7 @@ public static class LiberaFxParticleSpriteCameraVerification
         var image = new Texture2D(512, 512, TextureFormat.RGBA32, false);
         image.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
         image.Apply();
+        LiberaFx.Unity.Editor.LiberaTestCapture.Save(image, "image");
         RenderTexture.active = previous;
         var counts = new int[3];
         foreach (var c in image.GetPixels32())

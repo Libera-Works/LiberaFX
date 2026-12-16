@@ -14,7 +14,7 @@ func check(condition: bool, message: String) -> bool:
 	return condition
 
 func centre(viewport: SubViewport) -> Color:
-	return viewport.get_texture().get_image().get_pixel(128, 128)
+	return load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport").get_pixel(128, 128)
 
 func run() -> void:
 	if not GDExtensionManager.is_extension_loaded("res://liberafx.gdextension"):
@@ -52,7 +52,7 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var second := centre(viewport)
-	viewport.get_texture().get_image().save_png("res://sprite-flipbook-material.png")
+	load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport").save_png("res://sprite-flipbook-material.png")
 	if not check(first.r > 0.05 and second.r > first.r + 0.2, "The material did not follow the flipbook cell: %s then %s" % [first, second]):
 		return
 	if not check(first.g > 0.1 and absf(first.g - second.g) < 0.05, "Sprite Time frame count did not reach the material: %s" % first):

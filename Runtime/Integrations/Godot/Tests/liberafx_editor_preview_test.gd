@@ -52,7 +52,7 @@ func tick() -> void:
 
 func _capture() -> Image:
 	var viewport := EditorInterface.get_editor_viewport_3d(0)
-	return viewport.get_texture().get_image() if viewport != null else null
+	return load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport") if viewport != null else null
 
 
 func _verify() -> void:

@@ -109,6 +109,7 @@ namespace LiberaFx.Unity.Editor
             {
                 RenderTexture.active = output;
                 data.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0); data.Apply();
+                LiberaTestCapture.Save(data, "data");
                 values = data.GetPixels();
             }
             finally { RenderTexture.active = null; UnityEngine.Object.DestroyImmediate(data); }

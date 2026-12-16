@@ -29,9 +29,13 @@ param(
     # Shader warm-up before the verifications (LiberaShaderWarmup.Run), with its own limit; 0 = no limit. -NoWarmup skips it.
     [int] $WarmupTimeoutSeconds = 7200,
     [switch] $NoWarmup,
+    # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
+    [string] $CaptureName = 'unity',
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
+$captureRoot = Get-TestCaptureRoot $CaptureName
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
@@ -220,7 +224,7 @@ if ($shardCount -gt 1) {
         }
         $env:LIBERAFX_UNITY_SHARD = "$i"
         $arguments = @('-NoProfile', '-File', $PSCommandPath, '-UnityExe', $UnityExe, '-UnityProject', $shardProject, '-Fixtures', $Fixtures,
-            '-Output', $shardOutput, '-Methods', ($shards[$i].Methods -join ','), '-Workers', '1', '-Repo', $Repo)
+            '-Output', $shardOutput, '-Methods', ($shards[$i].Methods -join ','), '-Workers', '1', '-Repo', $Repo, '-CaptureName', $CaptureName)
         if ($TestBin) { $arguments += @('-TestBin', $TestBin) }
         # Each shard warms the shaders of its own project copy.
         $arguments += @('-WarmupTimeoutSeconds', "$WarmupTimeoutSeconds")
@@ -329,6 +333,9 @@ foreach ($method in $wanted) {
     $projects[$method] = $project
     $log = Join-Path $logs "$short.log"
     $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 600 }
+    # #279: the verification's images go to <captures>/unity/<Class.Method>; timed verifications never capture.
+    $captureFolder = if ($captureRoot -and -not $entry.timed) { Join-Path $captureRoot (ConvertTo-TestCaptureName $short) } else { '' }
+    $saved['LIBERAFX_TEST_CAPTURE_DIR'] = Set-TestCaptureDir $captureFolder
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
         if ($entry.driver) {
@@ -343,6 +350,7 @@ foreach ($method in $wanted) {
     }
     finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
     $passed = $exit -is [int] -and $exit -eq 0
+    Complete-TestCapture $captureFolder (-not $passed)
     $detail = if ($passed) { '' } elseif ($exit -eq 'timeout-shaders') { "timeout while compiling shaders after ${timeout}s (the warm-up missed a variant); $log" }
         elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
     $results.Add([pscustomobject]@{ Method = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })

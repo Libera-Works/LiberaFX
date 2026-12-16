@@ -19,6 +19,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "LiberaTestCapture.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDebugDrawCleanupTest, "Libera.Editor.DebugDraw.WorldAndCleanup",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -260,6 +261,7 @@ bool FLiberaDebugEngineAssetPreviewTest::RunTest(const FString&)
             if (!target->GameThread_GetRenderTargetResource()->ReadPixels(pixels) ||
                 pixels.Num() != 128 * 128)
                 continue;
+            LiberaTestCapture::Save(TEXT("direction"), target, pixels);
             visiblePixels = pixels.FilterByPredicate([](const auto& pixel)
             {
                 return pixel.R > 12 || pixel.G > 12 || pixel.B > 12;

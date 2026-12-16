@@ -40,6 +40,7 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(image, "image")
 	var gpu := OS.get_environment("LIBERAFX_PARTICLE_MATERIAL_GPU") == "1"
 	var left := 0.0
 	var right := 0.0
@@ -61,6 +62,7 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var stopped := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(stopped, "stopped")
 	if not check(stopped.get_pixel(128 if gpu and not gpu_pair else 166, 128).r < 0.01, "Stopped particle batch remained visible"):
 		return
 	print("PASS particle material: distinct values in one GPU batch, real Vulkan framebuffer, stop disappearance" if gpu_pair else "PASS particle material: mapped Custom2, real Vulkan framebuffer, stop disappearance" if gpu else "PASS particle material: distinct scalar values in one CPU batch, real Vulkan framebuffer, stop disappearance")

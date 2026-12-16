@@ -380,6 +380,7 @@
       "testHooks": false
     },
     "thread_provider_smoke": {
+      "timed": true,
       "$comment": "#251 thread provider: 120 effects bit-identical on 1/2/8 WorkerThreadPool lanes; timing of 100 Fountain effects.",
       "files": [
         {
@@ -448,6 +449,7 @@
       "testHooks": true
     },
     "emit_idle_smoke": {
+      "timed": true,
       "$comment": "#257 launchers: 100 and 1000 players of ElementHits (End automatically when idle off) wait with nothing alive; process time in ms per frame, and every launcher still plays and takes a hit.",
       "files": [
         {
@@ -491,6 +493,7 @@
       "testHooks": true
     },
     "spawn_timing_smoke": {
+      "timed": true,
       "files": [
         {
           "from": "spawn-timing/spawn-timing.lfxp",

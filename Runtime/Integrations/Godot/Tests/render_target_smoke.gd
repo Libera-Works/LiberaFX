@@ -75,7 +75,7 @@ func framebuffer() -> bool:
 	var player: Variant = await play(scene, "framebuffer-default")
 	if player == null:
 		return false
-	var image: Image = scene.viewport.get_texture().get_image()
+	var image: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
 	var count := 0
 	var sum := Vector2.ZERO
 	for y in range(image.get_height()):
@@ -113,11 +113,11 @@ func distortion(name: String, game_texture: bool) -> bool:
 	for i in range(4):
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var before: Image = scene.viewport.get_texture().get_image()
+	var before: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
 	var player: Variant = await play(scene, name)
 	if player == null:
 		return false
-	var after: Image = scene.viewport.get_texture().get_image()
+	var after: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
 	var changed := 0
 	var drawn_in_scene := 0
 	for y in range(SIZE.y):
@@ -203,7 +203,7 @@ func layer(name: String, occluded: bool) -> bool:
 	var player: Variant = await play(scene, name)
 	if player == null:
 		return false
-	var after: Image = scene.viewport.get_texture().get_image()
+	var after: Image = load("res://liberafx_test_capture.gd").save(scene.viewport.get_texture().get_image(), "scene-viewport")
 	var tinted := 0
 	for y in range(SIZE.y):
 		for x in range(SIZE.x):

@@ -89,6 +89,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 readback.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
                 readback.Apply();
+                LiberaTestCapture.Save(readback, "readback");
                 var center = readback.GetPixel(32, 32);
                 Debug.Log("Direct draw pixel " + center + ", pipeline " +
                     (GraphicsSettings.currentRenderPipeline ? GraphicsSettings.currentRenderPipeline.name : "Built-in") +
@@ -245,6 +246,7 @@ namespace LiberaFx.Unity.Editor
                     RenderTexture.active = target;
                     pixels.ReadPixels(new Rect(0, 0, 128, 64), 0, 0);
                     pixels.Apply();
+                    LiberaTestCapture.Save(pixels, "pixels");
                     var prefix = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_PARITY_PNG_PREFIX");
                     if (!string.IsNullOrEmpty(prefix))
                     {
@@ -345,6 +347,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 readback.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
                 readback.Apply();
+                LiberaTestCapture.Save(readback, "readback");
                 var center = readback.GetPixel(32, 32);
                 Require(center.r > 0.8f && center.g < 0.2f,
                     "The parent-transformed Ribbon did not render its vertex color.");
@@ -466,6 +469,7 @@ namespace LiberaFx.Unity.Editor
                     RenderTexture.active = target;
                     pixels.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
                     pixels.Apply();
+                    LiberaTestCapture.Save(pixels, "pixels");
                 }
             }
             finally
@@ -569,6 +573,7 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
                 pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
                 var center = pixels.GetPixel(32, 32);
                 Require(center.r > 0.15f && center.g > 0.15f &&
                     (ribbon ? center.b < 0.1f : center.b > 0.15f),

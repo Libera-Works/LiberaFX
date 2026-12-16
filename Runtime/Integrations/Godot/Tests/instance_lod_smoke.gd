@@ -63,7 +63,9 @@ func run() -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var here_image := here_view.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(here_image, "here_image")
 	var there_image := there_view.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(there_image, "there_image")
 	var here := count(here_image)
 	var there := count(there_image)
 	print("OBS: here ", here, " there ", there)

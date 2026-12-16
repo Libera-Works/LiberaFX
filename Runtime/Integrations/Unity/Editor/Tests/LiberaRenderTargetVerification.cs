@@ -307,6 +307,7 @@ namespace LiberaFx.Unity.Editor
             var image = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
             image.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
             image.Apply();
+            LiberaTestCapture.Save(image, "image");
             RenderTexture.active = previous;
             Save(image, name);
             var pixels = image.GetPixels32();
@@ -325,6 +326,7 @@ namespace LiberaFx.Unity.Editor
             var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBAFloat, false, true);
             image.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
             image.Apply();
+            LiberaTestCapture.Save(image, "image");
             RenderTexture.active = previous;
             RenderTexture.ReleaseTemporary(copy);
             Save(image, name);

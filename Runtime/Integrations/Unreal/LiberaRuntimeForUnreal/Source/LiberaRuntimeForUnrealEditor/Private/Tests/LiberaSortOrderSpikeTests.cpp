@@ -26,6 +26,7 @@
 #include "StaticMeshSceneProxy.h"
 #include "StaticMeshSceneProxyDesc.h"
 #include <atomic>
+#include "LiberaTestCapture.h"
 
 // #130 draw order spike (docs/design/sort-order.md §2, §5) on a real RHI. Translucent quads are added the way Libera
 // adds its draws: component-less FPrimitiveSceneDesc + scene proxy (here FStaticMeshSceneProxy, as Direct Draw models;
@@ -319,7 +320,9 @@ bool FLiberaSortOrderSpikeTest::RunTest(const FString&)
             capture->CaptureScene();
             FlushRenderingCommands();
         }
-        return target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) && pixels.Num() == Size * Size;
+        const auto read = target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+        LiberaTestCapture::Save(TEXT("eye"), target, pixels);
+        return read && pixels.Num() == Size * Size;
     };
 
     const auto observe = [&](const FEye& eye, const TArray<FFloat16Color>& pixels)

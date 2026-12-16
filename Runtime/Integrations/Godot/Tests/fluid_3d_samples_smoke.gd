@@ -136,7 +136,7 @@ func run() -> void:
 			var pixels: Dictionary = await capture(viewport, true)
 			report.append("Fluid3DSmoke volume covers %d pixels" % pixels.colored)
 			print(report[-1])
-			viewport.get_texture().get_image().save_png("user://fluid3d-volume.png")
+			load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport").save_png("user://fluid3d-volume.png")
 			if not check(pixels.colored > 0, "The Fluid 3D volume draws"):
 				return
 		player.stop()

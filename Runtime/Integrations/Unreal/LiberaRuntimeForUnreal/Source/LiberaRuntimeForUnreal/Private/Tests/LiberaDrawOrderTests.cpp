@@ -21,6 +21,7 @@
 #include "RenderingThread.h"
 #include "Render/LiberaRenderTargets.h"
 #include "ShaderCompiler.h"
+#include "LiberaTestCapture.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) in Unreal.
 //  - Package reading: target.order / target.group / sortGroups (absent = 0, unsorted) and bounds (auto, fixed, absent,
@@ -316,6 +317,7 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
             }
         }
         if (!target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != Size * Size) return TEXT("unread");
+        LiberaTestCapture::Save(name, target, pixels);
         Save(pixels, name);
         auto lit = 0;
         auto brightest = 0.f;

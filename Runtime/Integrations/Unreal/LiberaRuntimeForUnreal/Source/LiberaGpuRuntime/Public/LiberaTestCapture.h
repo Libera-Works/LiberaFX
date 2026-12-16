@@ -1,0 +1,87 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Engine/TextureRenderTarget2D.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
+#include "ImageUtils.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+// #279: saves an image an automation test read back as PNG, only in a full engine run. run-ue-tests.ps1 sets
+// LIBERAFX_TEST_CAPTURE_DIR (from Select-Tests -Run -IncludeEngines); unset, every call returns at once and the test
+// runs exactly as before. Files go to <dir>/<test path>/<name>.png (name_2.png, ... when a name repeats). Benchmark
+// tests never capture (their timings must not change). Float pixels are linear: they are written as sRGB. Alpha is
+// written opaque so a scene capture with an empty alpha channel stays visible. A failed save is ignored: a capture
+// never changes a test's result.
+namespace LiberaTestCapture
+{
+    inline const FString& Folder()
+    {
+        static const FString folder = FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_TEST_CAPTURE_DIR"));
+        return folder;
+    }
+
+    // The current test's folder, or empty when captures are off or the test is a benchmark.
+    inline FString TestFolder()
+    {
+        if (Folder().IsEmpty())
+            return {};
+        const auto* test = FAutomationTestFramework::Get().GetCurrentTest();
+        auto name = test ? test->GetTestFullName() : FString(TEXT("_outside_a_test"));
+        if (name.Contains(TEXT("Benchmark")))
+            return {};
+        for (auto& character : name)
+            if (FCString::Strchr(TEXT("<>:\"/\\|?*"), character) || character < 32)
+                character = TEXT('_');
+        return FPaths::Combine(Folder(), name);
+    }
+
+    inline void Write(const FString& name, int32 width, TArray<FColor>&& pixels)
+    {
+        const auto folder = TestFolder();
+        if (folder.IsEmpty() || width <= 0 || pixels.Num() < width || pixels.Num() % width != 0)
+            return;
+        for (auto& pixel : pixels)
+            pixel.A = 255;
+        auto png = TArray64<uint8>{};
+        FImageUtils::PNGCompressImageArray(width, pixels.Num() / width, TArrayView64<const FColor>(pixels.GetData(), pixels.Num()), png);
+        if (png.IsEmpty())
+            return;
+        IFileManager::Get().MakeDirectory(*folder, true);
+        auto path = FPaths::Combine(folder, name + TEXT(".png"));
+        for (auto index = 2; IFileManager::Get().FileExists(*path); ++index)
+            path = FPaths::Combine(folder, FString::Printf(TEXT("%s_%d.png"), *name, index));
+        FFileHelper::SaveArrayToFile(png, *path);
+    }
+
+    inline void Save(const FString& name, int32 width, const TArray<FColor>& pixels)
+    {
+        if (!Folder().IsEmpty())
+            Write(name, width, TArray<FColor>(pixels));
+    }
+
+    template <typename TPixel>
+    void Save(const FString& name, int32 width, const TArray<TPixel>& pixels)
+    {
+        if (Folder().IsEmpty())
+            return;
+        auto colors = TArray<FColor>{};
+        colors.Reserve(pixels.Num());
+        for (const auto& pixel : pixels)
+            colors.Add(FLinearColor(pixel).ToFColor(true));
+        Write(name, width, MoveTemp(colors));
+    }
+
+    // The pixels just read from this render target (ReadPixels / ReadFloat16Pixels / ReadLinearColorPixels).
+    template <typename TPixel>
+    void Save(const FString& name, const UTextureRenderTarget2D* target, const TArray<TPixel>& pixels)
+    {
+        if (!Folder().IsEmpty() && target)
+            Save(name, static_cast<int32>(target->SizeX), pixels);
+    }
+}
+#endif

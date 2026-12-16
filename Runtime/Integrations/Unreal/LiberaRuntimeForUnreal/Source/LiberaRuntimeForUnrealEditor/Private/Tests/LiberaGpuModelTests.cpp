@@ -20,6 +20,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "UObject/UObjectIterator.h"
+#include "LiberaTestCapture.h"
 
 // GPU Model Renderer: engine Cubes at the live GPU particles, written into the GPU Scene by a compute
 // pass (no readback) and drawn by engine instancing. A scene capture of the base colour must show them,
@@ -98,6 +99,7 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
         FlushRenderingCommands();
         auto pixels = TArray<FFloat16Color>{};
         if (!target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != 256 * 256) return false;
+        LiberaTestCapture::Save(TEXT("model"), target, pixels);
         count = 0;
         for (const auto& pixel : pixels)
             count += use.bRed ? pixel.R.GetFloat() > 0.5f && pixel.G.GetFloat() < 0.2f && pixel.B.GetFloat() < 0.2f

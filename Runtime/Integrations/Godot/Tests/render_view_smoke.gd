@@ -87,7 +87,9 @@ func run() -> void:
 		fail("the untagged camera got the Minimap layer")
 
 	var game_image := game_view.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(game_image, "game_image")
 	var minimap_image := minimap_view.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(minimap_image, "minimap_image")
 	var counts := count(game_image)
 	if counts.red + counts.green <= MIN_PIXELS or counts.blue + counts.yellow != 0:
 		fail("the untagged camera must show the Game scope only: %s" % str(counts))

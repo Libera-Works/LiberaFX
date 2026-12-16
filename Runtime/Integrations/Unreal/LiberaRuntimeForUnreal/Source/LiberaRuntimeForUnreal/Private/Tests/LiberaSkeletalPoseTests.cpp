@@ -20,6 +20,7 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "liberafx/LbSpawnablePackage.h"
+#include "LiberaTestCapture.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSkeletalPosePackageTest, "Libera.Runtime.SkeletalPose.AnimatedPackage",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -160,6 +161,7 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
         {
             return false;
         }
+        LiberaTestCapture::Save(TEXT("source"), target, pixels);
         auto count = 0;
         auto sum = FVector2D::ZeroVector;
         for (auto index = 0; index < pixels.Num(); ++index)

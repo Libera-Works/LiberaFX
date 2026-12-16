@@ -16,6 +16,7 @@
 #include "TextureResource.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "LiberaTestCapture.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaBillboardWorldTest,
     "Libera.Runtime.Matrix.WorldBillboards",
@@ -114,6 +115,7 @@ bool FLiberaBillboardWorldTest::RunTest(const FString&)
             auto pixels = TArray<FColor>{};
             TestTrue(TEXT("The actual engine render target is readable"),
                 target->GameThread_GetRenderTargetResource()->ReadPixels(pixels));
+            LiberaTestCapture::Save(FString::Printf(TEXT("billboard-%.1f"), time), target, pixels);
             TestTrue(TEXT("Actual rendering contains Billboard meshes"), pixels.ContainsByPredicate(
                 [](const auto& pixel) { return pixel.R > 16 || pixel.G > 16 || pixel.B > 16; }));
             auto png = TArray64<uint8>{};

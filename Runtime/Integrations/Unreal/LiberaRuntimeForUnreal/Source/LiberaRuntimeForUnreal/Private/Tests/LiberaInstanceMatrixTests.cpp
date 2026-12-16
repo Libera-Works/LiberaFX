@@ -20,6 +20,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "liberafx/LbCoordinateBasis.h"
+#include "LiberaTestCapture.h"
 
 // #262 (docs/design/instance-matrix.md): each Spawnable instance sorts, centres its bounds and measures its LOD distance
 // at its own Instance Matrix, never at the owner. Fixture (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests
@@ -187,6 +188,7 @@ bool FLiberaInstanceMatrixTest::RunTest(const FString&)
             }
         }
         view->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+        LiberaTestCapture::Save(TEXT("view"), view->TextureTarget.Get(), pixels);
         Count(pixels, red, green);
     };
     auto hereRed = 0, hereGreen = 0, thereRed = 0, thereGreen = 0;

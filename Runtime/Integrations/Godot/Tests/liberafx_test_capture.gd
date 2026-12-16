@@ -1,0 +1,32 @@
+extends RefCounted
+## #279: saves an image a smoke read back as PNG, only in a full engine run. run-godot-smokes.ps1 sets
+## LIBERAFX_TEST_CAPTURE_DIR to captures/godot/<smoke>.<renderer> (from Select-Tests -Run -IncludeEngines) and leaves it
+## unset for timed smokes; unset, save() returns the image at once and the smoke runs exactly as before.
+## Use: load("res://liberafx_test_capture.gd").save(image, "name"); it returns the image, so it can wrap an expression.
+## Files are <name>.png (<name>_2.png, ... when a name repeats). Float images are linear: they are written as sRGB.
+## Alpha is dropped (opaque). A failed save is ignored: a capture never changes a smoke's result.
+
+const _FLOAT_FORMATS := [Image.FORMAT_RF, Image.FORMAT_RGF, Image.FORMAT_RGBF, Image.FORMAT_RGBAF,
+	Image.FORMAT_RH, Image.FORMAT_RGH, Image.FORMAT_RGBH, Image.FORMAT_RGBAH, Image.FORMAT_RGBE9995]
+
+
+static func save(image: Image, name: String) -> Image:
+	var folder := OS.get_environment("LIBERAFX_TEST_CAPTURE_DIR")
+	if folder.is_empty() or image == null or image.is_empty():
+		return image
+	var copy := image.duplicate() as Image
+	if copy.is_compressed() and copy.decompress() != OK:
+		return image
+	var linear := _FLOAT_FORMATS.has(copy.get_format())
+	copy.convert(Image.FORMAT_RGBA8)
+	if linear:
+		copy.linear_to_srgb()
+	copy.convert(Image.FORMAT_RGB8)
+	DirAccess.make_dir_recursive_absolute(folder)
+	var path := folder.path_join(name + ".png")
+	var index := 2
+	while FileAccess.file_exists(path):
+		path = folder.path_join("%s_%d.png" % [name, index])
+		index += 1
+	copy.save_png(path)
+	return image

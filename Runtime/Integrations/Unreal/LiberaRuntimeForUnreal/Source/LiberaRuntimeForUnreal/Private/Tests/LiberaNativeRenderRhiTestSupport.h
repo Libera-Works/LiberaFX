@@ -41,6 +41,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "HAL/PlatformTime.h"
+#include "LiberaTestCapture.h"
 
 namespace LiberaNativeRenderRhiTests
 {
@@ -140,6 +141,7 @@ inline auto CapturePixels(UWorld& world, FSceneCapture& capture, TArray<FColor>&
     pixels.Reset();
     const auto pixelsRead = capture.Target->GameThread_GetRenderTargetResource()->ReadPixels(pixels);
     UE_LOG(LogTemp, Warning, TEXT("Libera RHI acceptance: render-target pixels read"));
+    LiberaTestCapture::Save(TEXT("capture"), capture.Target, pixels);
     return pixelsRead &&
         pixels.Num() == 256 * 256;
 }

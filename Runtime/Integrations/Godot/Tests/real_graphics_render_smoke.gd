@@ -113,6 +113,7 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 		return false
 	if plane:
 		var pixels := viewport.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(pixels, "pixels")
 		var left := pixels.get_pixel(125, 120)
 		var right := pixels.get_pixel(194, 120)
 		if not check(left.r > left.g and right.g > right.r,
@@ -331,6 +332,7 @@ func capture(viewport: SubViewport, label: String) -> Dictionary:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(image, "image")
 	var result := {"count": 0, "x": 0.0}
 	for y in range(image.get_height()):
 		for x in range(image.get_width()):

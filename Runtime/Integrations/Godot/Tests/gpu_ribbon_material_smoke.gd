@@ -54,6 +54,7 @@ func capture(path: String, engine: bool) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var picture := root.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(picture, "picture")
 	picture.save_png("res://" + label + ".png")
 	var red := 0
 	var lit := 0

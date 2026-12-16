@@ -26,6 +26,7 @@
 #include "TextureResource.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "LiberaTestCapture.h"
 
 // #146/#185 LOD per view (docs/design/quality-lod.md §3.4, §3.5, §7) in Unreal.
 //  - Fixture (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests --draw-order-fixtures <dir>`): quality-lod.lfxp,
@@ -211,6 +212,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             }
         }
         view->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+        LiberaTestCapture::Save(name, view->TextureTarget.Get(), pixels);
         Save(pixels, name);
         const auto counts = Count(pixels);
         AddInfo(FString::Printf(TEXT("%s: red %d, green %d, blue %d"), *name, counts.FindRef(TEXT("red")),
@@ -348,6 +350,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             FlushRenderingCommands();
             TArray<FFloat16Color> pixels;
             nearView->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+            LiberaTestCapture::Save(TEXT("fade-near"), nearView->TextureTarget.Get(), pixels);
             return Count(pixels).FindRef(TEXT("red"));
         };
         const auto ribbon = [&]() -> TPair<FString, int64>

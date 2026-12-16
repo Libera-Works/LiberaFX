@@ -515,6 +515,7 @@ func capture(viewport: SubViewport, all_colors: bool = false) -> Dictionary:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(image, "image")
 	var result := {
 		"colored": 0, "translucent": 0, "centroid_x": 0.0, "centroid_y": 0.0,
 		"bounds_width": 0, "bounds_height": 0
@@ -637,7 +638,7 @@ func save_capture(viewport: SubViewport, file_name: String) -> String:
 	if error != OK and error != ERR_ALREADY_EXISTS:
 		return "capture directory error: " + str(error)
 	var path := directory.path_join(file_name)
-	error = viewport.get_texture().get_image().save_png(path)
+	error = load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport").save_png(path)
 	return path if error == OK else "capture save error: " + str(error)
 
 

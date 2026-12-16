@@ -28,6 +28,7 @@
 #include "Serialization/JsonWriter.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
+#include "LiberaTestCapture.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaResourceIdentityTest,
     "Libera.Editor.Resources.Identity",
@@ -321,6 +322,7 @@ bool FLiberaResourceIdentityTest::RunTest(const FString&)
             framebuffer->GameThread_GetRenderTargetResource()->ReadPixels(pixels) &&
             pixels.ContainsByPredicate([](const FColor& pixel)
                 { return pixel.R > 24 || pixel.G > 24 || pixel.B > 24; }));
+        LiberaTestCapture::Save(TEXT("framebuffer"), framebuffer, pixels);
     }
     return passed;
 }

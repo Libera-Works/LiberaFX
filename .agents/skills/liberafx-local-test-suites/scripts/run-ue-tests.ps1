@@ -17,10 +17,13 @@ param(
     [string]$Filter = "StartsWith:Libera",
     [string]$Log = "",
     [ValidateSet("engine", "text")] [string]$DebugPreview = "engine",
-    [string]$Extra = "")
+    [string]$Extra = "",
+    # #279: the folder under LIBERAFX_TEST_CAPTURES (set by Select-Tests for full engine runs) for this engine version.
+    [string]$CaptureName = "unreal")
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
 Import-Module (Join-Path $PSScriptRoot 'UeAutomationLog.psm1')
+Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
 if ($Filter -match 'Benchmark') { Enter-EngineLock -Engine measure -Purpose "Unreal benchmarks ($Filter)" }
@@ -46,6 +49,10 @@ $a = @(
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""
+# #279: in a full engine run the tests' read-back images go to <captures>/unreal/<test path> (LiberaTestCapture.h adds the
+# test; Benchmark tests never capture). The runner leaves the variable unset otherwise, so nothing is saved.
+$captureRoot = Get-TestCaptureRoot $CaptureName
+$previousCaptureDir = Set-TestCaptureDir $captureRoot
 # PowerShell 7 re-quotes native arguments; one joined string keeps them intact.
 $editor = Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") -ArgumentList ($a -join " ") -Wait -NoNewWindow -PassThru
 # The run passes only when the log shows every matched test completed, none failed and the editor did not crash
@@ -53,6 +60,13 @@ $editor = Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\Unre
 $lines = if (Test-Path -LiteralPath $Log) { @(Get-Content -LiteralPath $Log) } else { @() }
 $outcome = Read-UeAutomationLog -Lines $lines -EditorExitCode $editor.ExitCode
 $crashName = Format-CrashExitCode $editor.ExitCode
+[Environment]::SetEnvironmentVariable('LIBERAFX_TEST_CAPTURE_DIR', $previousCaptureDir)
+if ($captureRoot -and (Test-Path -LiteralPath $captureRoot)) {
+    $failedTests = @($outcome.Failed) + @($outcome.CrashTest | Where-Object { $_ })
+    foreach ($folder in @(Get-ChildItem -LiteralPath $captureRoot -Directory | Where-Object { -not $_.Name.StartsWith('FAIL_') })) {
+        Complete-TestCapture $folder.FullName (@($failedTests | Where-Object { (ConvertTo-TestCaptureName $_) -eq $folder.Name }).Count -gt 0)
+    }
+}
 "Success: $($outcome.Passed) of $(if ($outcome.Requested -ge 0) { $outcome.Requested } else { '?' })"
 Select-String -Path $Log -Pattern "Result={Fail}" -SimpleMatch -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
 if ($outcome.Problems.Count -gt 0) {

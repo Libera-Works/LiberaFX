@@ -88,7 +88,9 @@ func run() -> void:
 		if near_bits == 0 or far_bits == 0 or near_bits == far_bits or (near_bits & (near_bits - 1)) != 0:
 			fail("each camera must keep one LOD layer of its own (near %x far %x)" % [near_bits, far_bits])
 		var near_image := near_view.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(near_image, "near_image")
 		var far_image := far_view.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(far_image, "far_image")
 		var near := count(near_image)
 		var far := count(far_image)
 		if tier == 2:
@@ -127,6 +129,7 @@ func run() -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var image := near_view.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(image, "image")
 		var seen := count(image)
 		if distance > 0.0:
 			if seen.red <= MIN_PIXELS or seen.green <= MIN_PIXELS or seen.blue != 0:
@@ -222,7 +225,9 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var near_image := near_view.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(near_image, "near_image")
 		var far_image := far_view.get_texture().get_image()
+		load("res://liberafx_test_capture.gd").save(far_image, "far_image")
 		var near := count(near_image)
 		var far := count(far_image)
 		print("OBS: LOD Fade %s %s: near %s, other %s" % [file, step, str(near), str(far)])
@@ -285,7 +290,7 @@ func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera
 		player.advance(1.0 / 60.0)
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var reference: int = count(near_view.get_texture().get_image()).red
+	var reference: int = count(load("res://liberafx_test_capture.gd").save(near_view.get_texture().get_image(), "near_view")).red
 	place(near_camera, 30.0)
 	for i in range(4):
 		player.advance(1.0 / 60.0)
@@ -296,7 +301,7 @@ func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var after := ribbon_entry(player, kind)
-	var hidden: int = count(near_view.get_texture().get_image()).red
+	var hidden: int = count(load("res://liberafx_test_capture.gd").save(near_view.get_texture().get_image(), "near_view")).red
 	place(near_camera, 5.0)
 	var back := 0
 	var frames := 0
@@ -304,7 +309,7 @@ func skip_while_unseen(near_view: SubViewport, near_camera: Camera3D, far_camera
 		player.advance(1.0 / 60.0)
 		await process_frame
 		await RenderingServer.frame_post_draw
-		back = count(near_view.get_texture().get_image()).red
+		back = count(load("res://liberafx_test_capture.gd").save(near_view.get_texture().get_image(), "near_view")).red
 		frames += 1
 	print("OBS: skip %s: drawn red %d; unseen %s, built %d -> %d, red %d; first frame back (%d) red %d" % [file, reference,
 		after.state, before.built, after.built, hidden, frames, back])

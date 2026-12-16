@@ -79,7 +79,7 @@ func capture(viewport: SubViewport) -> Image:
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
-	return viewport.get_texture().get_image()
+	return load("res://liberafx_test_capture.gd").save(viewport.get_texture().get_image(), "viewport")
 
 
 func colored_pixels(image: Image, from_x: int, to_x: int) -> int:

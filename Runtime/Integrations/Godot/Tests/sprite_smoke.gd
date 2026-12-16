@@ -113,6 +113,7 @@ func advance_and_capture(player: Variant, viewport: SubViewport, seconds: float,
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(image, "image")
 	var result := {"count": 0, "color": Vector3.ZERO}
 	for y in range(image.get_height()):
 		for x in range(image.get_width()):

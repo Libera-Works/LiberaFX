@@ -48,6 +48,7 @@ func run() -> void:
 				live += 1
 				break
 	var picture := root.get_texture().get_image()
+	load("res://liberafx_test_capture.gd").save(picture, "picture")
 	picture.save_png("res://gpu-procedural-model.png")
 	var lit := 0
 	for y in picture.get_height():

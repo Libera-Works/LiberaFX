@@ -34,6 +34,7 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "UObject/SavePackage.h"
 #include "UObject/UObjectGlobals.h"
+#include "LiberaTestCapture.h"
 
 // An unlit material whose emissive is the exposed "Color" vector parameter, the slot the ModelDraw graph drives.
 static UMaterial* NewModelDrawColorMaterial(UObject* outer, FName name, EObjectFlags flags)
@@ -246,6 +247,7 @@ bool FLiberaModelDrawTest::RunTest(const FString& parameters)
             }
             FPlatformProcess::Sleep(0.01f);
         } while (FPlatformTime::Seconds() < deadline);
+        LiberaTestCapture::Save(TEXT("camera"), target, linearPixels);
         if (!TestTrue(TEXT("Read actual camera pixels after mesh/PSO readiness"), read) ||
             !TestEqual(TEXT("Camera dimensions"), linearPixels.Num(), 256 * 256)) return false;
         auto pixels = TArray<FColor>{};
