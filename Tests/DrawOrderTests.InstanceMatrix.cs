@@ -10,8 +10,9 @@ public static partial class DrawOrderTests
     /// <summary>
     /// instance-lod.lfxp: two Spawnable Groups started with the effect, each a Direct Draw sprite placed by its Instance
     /// Matrix node and drawn only closer than 20 m (band 0, every tier). "Here" (red, 1 m) leaves its Instance Matrix pin
-    /// unconnected: the identity, the effect's world origin. "There" (green, 4 m) has a Transform at effect (3, 0, 30)
-    /// wired into its pin. Engine tests put the owner at the origin and look from 5 m in front of each instance: the
+    /// unconnected: the identity, the effect's world origin. "There" (green, 4 m) is spawned when a "Launch" group (no
+    /// draws, 0.02 s) ends, which hands it a Transform at effect (3, 0, 30) through a Group Output (Matrix) into its pin
+    /// (#273). Engine tests put the owner at the origin and look from 5 m in front of each instance: the
     /// view near "Here" sees red and no green (There is 35 m away; measured from the owner it would be 5 m), the view
     /// near "There" sees green (measured from the owner it would be 25 m away and hidden).
     /// </summary>
@@ -31,7 +32,7 @@ public static partial class DrawOrderTests
         var nodes = new List<GraphNodeSnapshot> { start, sequence };
         var edges = new List<GraphConnectionSnapshot> { new(start.Id, sequence.Id, "signal", "then") };
         var branch = 0;
-        void Instance(string name, double size, double[] color, double[]? position, double scale)
+        void Instance(string name, double size, double[] color, double[]? position, double scale, bool launched = false)
         {
             var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = name };
             var tint = Make("Color", Value("value", "color", color));
@@ -63,14 +64,29 @@ public static partial class DrawOrderTests
             var group = Node(GraphNodeKind.SpawnableGroup,
                 new GraphSnapshot([read, draw], [new(read.Id, draw.Id, "drawMatrix", "value")])) with { Name = name };
             nodes.Add(group);
-            edges.Add(new(sequence.Id, group.Id, "spawn", $"then_{branch++}"));
-            if (position is null) return;
+            if (position is null)
+            {
+                edges.Add(new(sequence.Id, group.Id, "spawn", $"then_{branch++}"));
+                return;
+            }
             var place = Make("Transform", Value("position", "vector3", position), Value("scale", "vector3", new[] { scale, scale, scale }));
-            nodes.Add(place);
-            edges.Add(new(place.Id, group.Id, InstanceMatrixLowering.PortId, "value"));
+            if (!launched)
+            {
+                nodes.Add(place);
+                edges.Add(new(sequence.Id, group.Id, "spawn", $"then_{branch++}"));
+                edges.Add(new(place.Id, group.Id, InstanceMatrixLowering.PortId, "value"));
+                return;
+            }
+            var output = Make(SpawnInputMatrixLowering.OutputKindName);
+            var launch = Node(GraphNodeKind.SpawnableGroup, new GraphSnapshot(
+                [Make("LifeTime", Value("seconds", "float", 0.02)), place, output], [new(place.Id, output.Id, "a", "value")])) with { Name = "Launch" };
+            nodes.Add(launch);
+            edges.Add(new(sequence.Id, launch.Id, "spawn", $"then_{branch++}"));
+            edges.Add(new(launch.Id, group.Id, "spawn", "destroy"));
+            edges.Add(new(launch.Id, group.Id, InstanceMatrixLowering.PortId, SpawnableGroupSchema.OutputPortId(output.Id)));
         }
         Instance("Here", 1, [1, 0, 0, 1], null, 1);
-        Instance("There", 4, [0, 1, 0, 1], [3.0, 0.0, 30.0], 1);
+        Instance("There", 4, [0, 1, 0, 1], [3.0, 0.0, 30.0], 1, launched: true);
         var near = new LodTierBands(null, [20]);
         var document = new GraphSnapshot(nodes, edges)
         {

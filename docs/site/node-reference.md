@@ -16,15 +16,15 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 403 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 404 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
   - [Lifecycle (15)](#family-7)
-  - [Spawnable Group (18)](#family-16)
+  - [Spawnable Group (19)](#family-16)
     - [Instance events and age (3)](#family-16-scope)
     - [Spawnable inputs (8)](#family-16-inputs)
-    - [Spawnable outputs (7)](#family-16-outputs)
+    - [Spawnable outputs (8)](#family-16-outputs)
   - [Logic (8)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
@@ -407,6 +407,15 @@ This reference covers 403 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Value `value` (`float`): `0`
+
+<span id="node-spawnoutputmatrix"></span>
+##### Group Output (Matrix)
+
+`SpawnOutputMatrix` — Hands a matrix to the sibling this group spawns when it ends (Destroy → Spawn). Wire the pin into that group's Instance Matrix to place the next instance where this one finished, or into a Spawn Input (Matrix). The value is taken when the instance ends. Unconnected, it is identity.
+
+- **Inputs:** Value `a`: `Matrix`
+- **Outputs:** Implicit definition port: `Matrix`
+- **Usable in:** Spawnable Group
 
 <span id="node-spawnoutputsignal"></span>
 ##### Group Output (Signal)

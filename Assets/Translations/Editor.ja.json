@@ -108,6 +108,8 @@
   "Editor.Node.SpawnOutputFloat": "Group 出力 (Float)",
   "Editor.Node.SpawnOutputVector2": "Group 出力 (Vector2)",
   "Editor.Node.SpawnOutputVector4": "Group 出力 (Vector4)",
+  "Editor.Node.SpawnOutputMatrix": "Group 出力 (Matrix)",
+  "Editor.NodeHelp.SpawnOutputMatrix": "このグループが終わったときに生成する兄弟のグループ（Destroy → Spawn）へ行列を渡します。そのグループのインスタンスの行列につなぐと、次のインスタンスをこのインスタンスが終わった場所に置けます。スポーン入力（Matrix）にもつなげます。値はインスタンスが終わるときに取り込みます。つながなければ単位行列です。",
   "Editor.Node.SpawnOutputColor": "Group 出力 (Color)",
   "Editor.Node.GroupInputFloat": "Group 入力 (Float)",
   "Editor.Node.GroupInputVector2": "Group 入力 (Vector2)",

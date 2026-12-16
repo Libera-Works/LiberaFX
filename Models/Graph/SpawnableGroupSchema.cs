@@ -30,7 +30,7 @@ public static class SpawnableGroupSchema
     public static string PortId(Guid id) => "p_" + id.ToString("N");
     public static bool IsOutput(GraphNodeKind kind) => kind.Value is
         "SpawnOutputFloat" or "SpawnOutputBool" or "SpawnOutputVector2" or "SpawnOutputVector3" or
-        "SpawnOutputVector4" or "SpawnOutputColor";
+        "SpawnOutputVector4" or "SpawnOutputColor" or SpawnInputMatrixLowering.OutputKindName;
     public static string OutputPortId(Guid id) => "o_" + id.ToString("N");
 
     public static string? RemapPort(GraphNodeSnapshot original, GraphSnapshot? clone, string? port)

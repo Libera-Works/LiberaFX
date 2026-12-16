@@ -619,18 +619,25 @@ public static partial class ParticleSamples
         var launch = new Builder();
         launch.System(true, 1, 0, 1.2, [2, .8, .1, 1], launch: true);
         launch.Add("LifeTime", "Launch duration", ("seconds", "float", 1.2));
-        var final = launch.Add("SpawnOutputVector3", "Burst centre",
-            ("value", "vector3", new double[] { 0, 5.04, 0 }));
+        // #273: the launch hands its end point (5.04 m above the owner) to the burst as a matrix; the burst is anchored
+        // there (Instance Matrix: LOD, sort, bounds) and draws there (Instance Matrix node → its particles' position).
+        var owner = launch.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
+        var end = launch.Add("Transform", "Launch end point", ("position", "vector3", new double[] { 0, 5.04, 0 }));
+        launch.Wire(owner, end, "parent", "value");
+        var final = launch.Add(SpawnInputMatrixLowering.OutputKindName, "Burst centre");
+        launch.Wire(end, final, "a", "value");
         var launchGroup = root.AddChild("SpawnableGroup", "Launch", launch.Graph);
         var burst = new Builder();
-        var center = burst.Add("SpawnInputVector3", "Captured burst centre");
+        var anchor = burst.Add(InstanceMatrixLowering.KindName, "Burst centre (Instance Matrix)");
+        var center = burst.Add("MatrixAxes", "Burst centre position");
+        burst.Wire(anchor, center, "matrix", "value");
         var system = burst.System(false, 384, 0, 2.5, [1, .3, .08, 1], externalPosition: true);
-        burst.Wire(center, system.Node, CpuParticleSchema.PortId(system.PositionInput!.Value));
+        burst.Wire(center, system.Node, CpuParticleSchema.PortId(system.PositionInput!.Value), "translation");
         burst.Add("LifeTime", "Burst duration", ("seconds", "float", 2.5));
         var burstGroup = root.AddChild("SpawnableGroup", "Burst", burst.Graph);
         root.Wire(start, launchGroup, "spawn", "then");
         root.Wire(launchGroup, burstGroup, "spawn", "destroy");
-        root.Wire(launchGroup, burstGroup, SpawnableGroupSchema.PortId(center), SpawnableGroupSchema.OutputPortId(final));
+        root.Wire(launchGroup, burstGroup, InstanceMatrixLowering.PortId, SpawnableGroupSchema.OutputPortId(final));
         root.Comment("Fireworks · Y-up / metres · generated radial glow sprites\n" +
             "Launch 1.2 s → capture centre → burst 384 CPU particles, gravity and fade.\n" +
             "Preview: 60 FPS, frames 0–300.\n打ち上げ後に384パーティクルを放射。外部テクスチャは不要です。");

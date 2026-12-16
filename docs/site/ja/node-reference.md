@@ -16,15 +16,15 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 403 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 404 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
   - [ライフサイクル (15)](#family-7)
-  - [Spawnable Group (18)](#family-16)
+  - [Spawnable Group (19)](#family-16)
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
     - [Spawnable の入力 (8)](#family-16-inputs)
-    - [Spawnable の出力 (7)](#family-16-outputs)
+    - [Spawnable の出力 (8)](#family-16-outputs)
   - [ロジック (8)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
@@ -407,6 +407,15 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - Value `value` (`float`): `0`
+
+<span id="node-spawnoutputmatrix"></span>
+##### Group 出力 (Matrix)
+
+`SpawnOutputMatrix` — このグループが終わったときに生成する兄弟のグループ（Destroy → Spawn）へ行列を渡します。そのグループのインスタンスの行列につなぐと、次のインスタンスをこのインスタンスが終わった場所に置けます。スポーン入力（Matrix）にもつなげます。値はインスタンスが終わるときに取り込みます。つながなければ単位行列です。
+
+- **入力:** Value `a`: `Matrix`
+- **出力:** 定義上の既定ピン: `Matrix`
+- **使える場所:** Spawnable Group
 
 <span id="node-spawnoutputsignal"></span>
 ##### Group 出力（Signal）

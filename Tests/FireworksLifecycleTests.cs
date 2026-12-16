@@ -22,7 +22,7 @@ internal static class FireworksLifecycleTests
         workspace.InitializeFromSnapshot(graph);
         var launch = graph.Nodes.Single(node => node.Name == "Launch");
         var burst = graph.Nodes.Single(node => node.Name == "Burst");
-        var final = launch.ChildGraph!.Nodes.Single(node => SpawnableGroupSchema.IsOutput(node.Kind));
+        var final = launch.ChildGraph!.Nodes.Single(node => node.Kind.Value == "SpawnOutputVector3");
         var launchInput = launch.ChildGraph.Nodes.Single(node => SpawnableGroupSchema.IsInput(node.Kind));
         var burstInput = burst.ChildGraph!.Nodes.Single(node => SpawnableGroupSchema.IsInput(node.Kind));
         var group = workspace.Nodes.Single(node => node.Id == launch.Id);

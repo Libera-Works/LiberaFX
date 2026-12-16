@@ -9,28 +9,39 @@ namespace LiberaFx.Models.Graph;
 /// Spawn inputs carry at most four lanes, so compilation splits it into four Spawn Input (Vector4) rows with
 /// the same binding mode, recomposed inside the group; outside, the wired Matrix is broken into rows that
 /// each pass through a FloatX4 (a spawn input binds one value node). Unconnected, the rows are identity.
+/// #273 Group Output (Matrix) is split the same way: a Matrix Break into four Group Output (Vector4) rows inside its
+/// group; an edge from it into a sibling's Spawn Input (Matrix) (or Instance Matrix, lowered to one) is wired row to
+/// row, so the Destroy -> Spawn route captures four Vector4 values from the expiring instance.
 /// </summary>
 public static class SpawnInputMatrixLowering
 {
     public const string KindName = "SpawnInputMatrix";
+    public const string OutputKindName = "SpawnOutputMatrix";
     private const string BindingEnum = "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65";
 
     public static bool IsNode(GraphNodeKind kind) => kind.Value == KindName;
+    public static bool IsOutputNode(GraphNodeKind kind) => kind.Value == OutputKindName;
 
     public static GraphSnapshot Lower(GraphSnapshot graph) => Contains(graph) ? Scope(graph) : graph;
 
     private static bool Contains(GraphSnapshot graph) =>
-        graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Contains(child));
+        graph.Nodes.Any(node => IsNode(node.Kind) || IsOutputNode(node.Kind) || node.ChildGraph is { } child && Contains(child));
 
     private static GraphSnapshot Scope(GraphSnapshot graph)
     {
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
+        // A sibling's Group Output (Matrix) pins, by (group, port): the output node they come from.
+        var matrixOutputs = graph.Nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup && node.ChildGraph is not null)
+            .SelectMany(node => node.ChildGraph!.Nodes.Where(item => IsOutputNode(item.Kind))
+                .Select(item => (Group: node.Id, Port: SpawnableGroupSchema.OutputPortId(item.Id), Output: item.Id)))
+            .ToDictionary(item => (item.Group, item.Port), item => item.Output);
         for (var index = 0; index < nodes.Count; index++)
         {
             var group = nodes[index];
             if (group.ChildGraph is not { } child || !Contains(child)) continue;
             child = Scope(child);
+            if (group.Kind == GraphNodeKind.SpawnableGroup) child = LowerOutputs(child);
             if (group.Kind != GraphNodeKind.SpawnableGroup || !child.Nodes.Any(node => IsNode(node.Kind)))
             {
                 nodes[index] = group with { ChildGraph = child };
@@ -47,7 +58,16 @@ public static class SpawnInputMatrixLowering
                 var outer = edges.SingleOrDefault(edge => edge.TargetNodeId == group.Id &&
                     edge.TargetPortId == SpawnableGroupSchema.PortId(input.Id));
                 GraphNodeSnapshot? split = null;
-                if (outer is not null)
+                if (outer is not null && outer.SourcePortId is { } port &&
+                    matrixOutputs.TryGetValue((outer.SourceNodeId, port), out var output))
+                {
+                    // #273: row k of the sibling's Group Output (Matrix) feeds row k of this input.
+                    edges.Remove(outer);
+                    for (var row = 0; row < 4; row++)
+                        edges.Add(new(outer.SourceNodeId, group.Id, SpawnableGroupSchema.PortId(RowId(input.Id, row)),
+                            SpawnableGroupSchema.OutputPortId(OutputRowId(output, row))));
+                }
+                else if (outer is not null)
                 {
                     edges.Remove(outer);
                     split = Create("MatrixBreak", Derived(group.Id, input.Id, "break"), $"{group.Name}: {input.Name}", group.X, group.Y);
@@ -76,6 +96,32 @@ public static class SpawnInputMatrixLowering
         }
         return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }
+
+    // Each Group Output (Matrix) becomes a Matrix Break into four Group Output (Vector4) rows (OutputRowId).
+    private static GraphSnapshot LowerOutputs(GraphSnapshot child)
+    {
+        if (!child.Nodes.Any(node => IsOutputNode(node.Kind))) return child;
+        var nodes = new List<GraphNodeSnapshot>();
+        var edges = child.Connections.ToList();
+        foreach (var node in child.Nodes)
+        {
+            if (!IsOutputNode(node.Kind)) { nodes.Add(node); continue; }
+            var split = Create("MatrixBreak", Derived(node.Id, "output-break"), node.Name, node.X, node.Y);
+            nodes.Add(split);
+            edges = edges.Select(edge => edge.TargetNodeId == node.Id
+                ? edge with { TargetNodeId = split.Id, TargetPortId = "matrix" } : edge).ToList();
+            for (var row = 0; row < 4; row++)
+            {
+                var lane = Create("SpawnOutputVector4", OutputRowId(node.Id, row), $"{node.Name} row {row}", node.X, node.Y);
+                nodes.Add(lane);
+                edges.Add(new(split.Id, lane.Id, "a", $"row{row}"));
+            }
+        }
+        return child with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+    }
+
+    /// <summary>The id of row <paramref name="row"/>'s Group Output (Vector4) of a Group Output (Matrix).</summary>
+    public static Guid OutputRowId(Guid output, int row) => Derived(output, $"output-row{row}");
 
     private static GraphNodeSnapshot Create(string typeName, Guid id, string name, double x, double y,
         params NodeParameterSnapshot[] parameters)

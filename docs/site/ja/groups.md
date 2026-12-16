@@ -95,7 +95,7 @@ Group の中に **スポーン入力** ノード（真偽値・Color・Float・M
 
 どの Spawnable Group にも **インスタンスの行列**（Instance Matrix）のピンがあります。各インスタンスがどこにあるかを表し、エンジンはそこから LOD の距離を測り、レンダラーをそこで並べ替え、バウンズの中心をそこに置きます（[品質と LOD](quality-lod.md)、[描画順](draw-order.md)）。このピン自体は何も動かしません。
 
-* 持ち主と一緒に動くインスタンスには **親の行列**（Owner Matrix） を、別の場所で始まるインスタンスには取り込んだ位置（ヒットのワールド位置、Destroy で渡された中心など）の **Transform** をつなぎます。
+* 持ち主と一緒に動くインスタンスには **親の行列**（Owner Matrix） を、別の場所で始まるインスタンスには取り込んだ位置（ヒットのワールド位置など）の **Transform** を、Destroy (natural) で生成されるインスタンスには、生成元の兄弟の **Group 出力（Matrix）** をつなぎます。
 * つながなければ単位行列、つまりエフェクトのワールド原点です。暗黙に持ち主になることはありません。
 * Group の中では **インスタンスの行列** ノードが同じ行列を読みます。インスタンスが描くものの Emitter Matrix や Draw Matrix につなぐと、描画と位置が一致します。
 * Group の **インスタンスの行列の取り込み** は、スポーン入力と同じく **生成時に固定**（既定）か **随時更新** です。
@@ -105,9 +105,9 @@ Group の中に **スポーン入力** ノード（真偽値・Color・Float・M
 ### イベントや値を外へ出す
 
 * Group の中の **Group 出力（Signal）** は、Group に Signal 出力を追加します。そこに到達したインスタンスごとに、親側で 1 回発火します。インスタンスの中で起きたことを親へ（出力 Signal を通せばゲームへ）知らせるのに使います。
-* 値の **Group 出力**（真偽値・Color・Float・Vector2・Vector3・Vector4）を読めるのは、この Group の **Destroy (natural)** で起動される兄弟の Spawnable Group だけで、**生成時に固定** の入力で受け取ります。値は、終わりかけのインスタンスが持っていたものです。
+* 値の **Group 出力**（真偽値・Color・Float・Vector2・Vector3・Vector4・Matrix）を読めるのは、この Group の **Destroy (natural)** で起動される兄弟の Spawnable Group だけで、**生成時に固定** の入力で受け取ります。値は、終わりかけのインスタンスが持っていたものです。**Group 出力（Matrix）** は、その兄弟の **インスタンスの行列** ピンにもつなげます。次のインスタンスを、このインスタンスが終わった場所に置けます。
 
-`Fireworks.lfxproj` が後者の例です。**Launch** は 1.2 秒上昇し、**Group 出力（Vector3）**「*Burst centre*」を持っています。その **Destroy (natural)** が **Burst** を生成し、*Burst centre* が Burst のスポーン入力「**Captured burst centre**」に入るので、玉が消えた場所で爆発が始まります。
+`Fireworks.lfxproj` が後者の例です。**Launch** は 1.2 秒上昇し、**Group 出力（Matrix）**「*Burst centre*」を持っています。親の行列（Owner Matrix）から 5.04 m 上、玉が消える場所の Transform です。その **Destroy (natural)** が **Burst** を生成し、*Burst centre* が Burst の **インスタンスの行列** ピンに入ります。Burst の中では **インスタンスの行列** ノード（**Matrix Axes** › Translation 経由）が粒の位置を決めるので、玉が消えた場所で爆発が始まり、LOD・描画順・バウンズもそこで測られます。
 
 **Destroy (natural)** でつなげる先は、同じグラフにある兄弟の Spawnable Group だけです。直接、**シーケンス** 経由、または **遅延** 1 つを経由してつなぎます。それ以外につなぐとコンパイルエラーになります。
 

@@ -95,7 +95,7 @@ When the pin is not connected, the node's **Default** is used. **Life Time** is 
 
 Every Spawnable Group has an **Instance Matrix** pin. It says where each instance is: the engines measure the instance's level of detail distance from it, sort its renderers at it and centre its bounds there ([Quality and LOD](quality-lod.md), [Draw order](draw-order.md)). It moves nothing by itself.
 
-* Wire **Owner Matrix** for an instance that stays with the owner, or a **Transform** of a captured position (a hit's world position, the centre a Destroy hands over) for one that starts elsewhere.
+* Wire **Owner Matrix** for an instance that stays with the owner, a **Transform** of a captured position (a hit's world position) for one that starts elsewhere, or the **Group Output (Matrix)** of the sibling whose **Destroy (natural)** spawns it.
 * Left unconnected, the pin is identity: the effect's world origin. It is never the owner implicitly.
 * Inside the group, an **Instance Matrix** node reads the same matrix. Wire it into the Emitter or Draw Matrix of what the instance draws, so the drawing and the anchor agree.
 * The group's **Instance Matrix binding** is **Capture at spawn** (the default) or **Live**, like a Spawn Input.
@@ -105,9 +105,9 @@ The effect's root always measures from the effect's owner. An **Effect node** us
 ### Send events and values out
 
 * **Group Output (Signal)** inside the group adds a Signal output to the group. It fires in the parent once for each instance that reaches it. Use it to tell the parent (or, through an Output Signal, the game) that something happened in an instance.
-* **Group Output** value nodes (Bool, Color, Float, Vector2, Vector3, Vector4) can only be read by a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had.
+* **Group Output** value nodes (Bool, Color, Float, Vector2, Vector3, Vector4, Matrix) can only be read by a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had. A **Group Output (Matrix)** can also feed that sibling's **Instance Matrix** pin, so the next instance is anchored where this one ended.
 
-`Fireworks.lfxproj` shows the second case. **Launch** rises for 1.2 seconds and has a **Group Output (Vector3)** named *Burst centre*. Its **Destroy (natural)** spawns **Burst**, and *Burst centre* feeds Burst's **Captured burst centre** Spawn Input, so the explosion starts where the shell ended.
+`Fireworks.lfxproj` shows the second case. **Launch** rises for 1.2 seconds and has a **Group Output (Matrix)** named *Burst centre*: a Transform 5.04 m above the Owner Matrix, where the shell ends. Its **Destroy (natural)** spawns **Burst**, and *Burst centre* feeds Burst's **Instance Matrix** pin. Inside Burst, an **Instance Matrix** node (through **Matrix Axes** › Translation) places the particles, so the explosion starts where the shell ended and its level of detail, draw order and bounds are measured there too.
 
 **Destroy (natural)** can only start sibling Spawnable Groups (in the same graph): directly, through a **Sequence**, or through one **Delay**. Any other target is a compile error.
 

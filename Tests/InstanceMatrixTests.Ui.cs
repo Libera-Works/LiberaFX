@@ -26,6 +26,7 @@ internal static class InstanceMatrixUiTests
         var node = workspace.CreateNode(reader.Kind);
         Require(node.Definition.OutputPorts!.Single().PortType == "Matrix3x4", "Instance Matrix outputs a 3x4 matrix.");
         KeepsWireThroughGroupEdits();
+        OffersMatrixOutput();
         Console.WriteLine("Instance Matrix UI tests passed.");
     }
 
@@ -46,6 +47,26 @@ internal static class InstanceMatrixUiTests
         workspace.CreateNode(new GraphNodeKind(InstanceMatrixLowering.KindName));
         workspace.NavigateToGraph(0);
         Require(workspace.CreateSnapshot().Connections.Contains(wire), "Editing inside the group must keep its Instance Matrix wire.");
+    }
+
+    // #273: a Group Output (Matrix) inside a group gives the group a Matrix output pin, which the editor lets the
+    // sibling's Instance Matrix pin take.
+    private static void OffersMatrixOutput()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var launch = workspace.CreateNode(GraphNodeKind.SpawnableGroup);
+        var burst = workspace.CreateNode(GraphNodeKind.SpawnableGroup, 400, 0);
+        Require(workspace.EnterGraph(launch), "The launch group must open.");
+        var kind = new GraphNodeKind(SpawnInputMatrixLowering.OutputKindName);
+        Require(workspace.CanCreateNode(kind, out _), "Inside a Spawnable Group the node menu must offer Group Output (Matrix).");
+        var output = workspace.CreateNode(kind);
+        workspace.NavigateToGraph(0);
+        launch = workspace.GetNode(launch.Id);
+        var pin = launch.OutputPorts.SingleOrDefault(port => port.Id == SpawnableGroupSchema.OutputPortId(output.Id));
+        Require(pin is not null && pin.PortType == "Matrix", "The group must show a Matrix output for its Group Output (Matrix).");
+        Require(GraphMatrixTypes.Compatible(pin.PortType, workspace.GetNode(burst.Id).InputPorts
+                .Single(port => port.Id == InstanceMatrixLowering.PortId).PortType),
+            "The Matrix output must fit the sibling's Instance Matrix pin.");
     }
 
     private static void Require(bool condition, string message)

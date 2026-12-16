@@ -58,6 +58,11 @@ public static class FireworksSample
         var position = launch.Move(initial, launchTime, [0, 0, 120], "Launch rising position");
         var final = launch.Node("SpawnOutputVector3", "Final position");
         launch.Connect(position, final, "a");
+        // #273: the same end point as a matrix, the burst's Instance Matrix (its LOD, sort and bounds anchor).
+        var endPoint = launch.Node("Transform", "End point");
+        launch.Connect(position, endPoint, "position");
+        var endMatrix = launch.Node(SpawnInputMatrixLowering.OutputKindName, "End point matrix");
+        launch.Connect(endPoint, endMatrix, "a", "value");
         launch.Draw(position, "Launch particle", [1, 0.75, 0.1, 1], 0.05);
         var launchGroup = root.Group("Launch", launch.Graph);
 
@@ -76,12 +81,12 @@ public static class FireworksSample
         root.Connect(start, launchGroup, "spawn", "then");
         root.Connect(origin, launchGroup, SpawnableGroupSchema.PortId(initial));
         root.Connect(launchGroup, burstGroup, "spawn", "destroy");
-        // #262: both instances are anchored (LOD distance, sort point, bounds centre) at the launch position. A Group
-        // Output is readable only on its Destroy -> Spawn route, so the burst cannot take its own centre as its anchor.
+        // #262/#273: the launch is anchored (LOD distance, sort point, bounds centre) at its initial position, each burst
+        // at the end point the launch hands over on Destroy (Group Output (Matrix) → Instance Matrix).
         var anchor = root.Node("Transform", "Launch anchor");
         root.Connect(origin, anchor, "position");
         root.Connect(anchor, launchGroup, InstanceMatrixLowering.PortId, "value");
-        root.Connect(anchor, burstGroup, InstanceMatrixLowering.PortId, "value");
+        root.Connect(launchGroup, burstGroup, InstanceMatrixLowering.PortId, SpawnableGroupSchema.OutputPortId(endMatrix));
         root.Connect(launchGroup, burstGroup, SpawnableGroupSchema.PortId(center), SpawnableGroupSchema.OutputPortId(final));
         root.Node("Comment", PreviewSetupTitle, ("text", "string", PreviewSetupText),
             ("width", "float", PreviewSetupWidth), ("height", "float", PreviewSetupHeight));

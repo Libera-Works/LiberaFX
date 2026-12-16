@@ -1934,12 +1934,14 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceMatrixTests.cpp",
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeInstanceMatrix.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaInstanceMatrixVerification.cs",
-        "docs/design/instance-matrix.md"
+        "docs/design/instance-matrix.md",
+        "docs/design/spawn-output-matrix.md",
+        "Assets/Nodes/SpawnOutputMatrix.json"
       ],
       "dependsOn": ["runtime-host", "scalability"],
       "ui": ["--instance-matrix-ui"],
       "tests": {
-        "dotnet": ["--instance-matrix", "--instance-matrix-ui", "--draw-order", "--sample-spawn-sources", "--particle-samples"],
+        "dotnet": ["--instance-matrix", "--instance-matrix-ui", "--draw-order", "--sample-spawn-sources", "--particle-samples", "--fireworks-lifecycle"],
         "godot": ["instance_lod_smoke", "lod_view_smoke", "draw_order_smoke"],
         "unreal": ["Libera.Runtime.InstanceMatrix", "Libera.Runtime.LodViews"],
         "unity": ["LiberaFx.Unity.Editor.LiberaInstanceMatrixVerification.Run", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]

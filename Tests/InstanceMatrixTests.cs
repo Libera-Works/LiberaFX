@@ -9,13 +9,14 @@ namespace LiberaFx.Tests;
 // #262 (docs/design/instance-matrix.md): every Spawnable Group's built-in Instance Matrix pin, the Instance Matrix
 // node, the package header flag 256 and the runtime query (libera_spawnable_host_instance_matrix / _position).
 // --instance-matrix
-internal static class InstanceMatrixTests
+internal static partial class InstanceMatrixTests
 {
     public static void Run()
     {
         VerifyLowering();
         VerifyPackage();
         VerifyNative();
+        VerifySiblingMatrix();
         Console.WriteLine("Instance Matrix tests passed.");
     }
 

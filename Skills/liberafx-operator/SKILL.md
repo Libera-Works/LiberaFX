@@ -293,6 +293,9 @@ instance measures LOD, sorts and centres its bounds at its group's **Instance
 Matrix** pin (#262): wire the hit position (Transform) or Owner Matrix into it;
 unconnected is identity (world origin), never the owner. Inside the group the
 **Instance Matrix** node reads the same matrix (wire it into Emitter/Draw Matrix).
+A sibling spawned by Destroy (natural) gets its anchor from the ending
+instance's **Group Output (Matrix)** wired into its Instance Matrix pin (#273;
+sample Fireworks: launch end point → burst).
 Time is exact (ticks): Delay / timeline keys / Life Time of whole frames end on
 that frame after any play length; absolute effect time read as float coarsens
 (~8 ms a day in), so prefer age / phase time.

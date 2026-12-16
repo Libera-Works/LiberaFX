@@ -110,6 +110,8 @@
   "Editor.Node.SpawnOutputFloat": "Group Output (Float)",
   "Editor.Node.SpawnOutputVector2": "Group Output (Vector2)",
   "Editor.Node.SpawnOutputVector4": "Group Output (Vector4)",
+  "Editor.Node.SpawnOutputMatrix": "Group Output (Matrix)",
+  "Editor.NodeHelp.SpawnOutputMatrix": "Hands a matrix to the sibling this group spawns when it ends (Destroy → Spawn). Wire the pin into that group's Instance Matrix to place the next instance where this one finished, or into a Spawn Input (Matrix). The value is taken when the instance ends. Unconnected, it is identity.",
   "Editor.Node.SpawnOutputColor": "Group Output (Color)",
   "Editor.Node.GroupInputFloat": "Group Input (Float)",
   "Editor.Node.GroupInputVector2": "Group Input (Vector2)",

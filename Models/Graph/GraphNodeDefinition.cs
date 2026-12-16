@@ -267,6 +267,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000007")] = "SpawnOutputColor",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000008")] = "SpawnInputSignal",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000009")] = "SpawnOutputSignal",
+        [Guid.Parse("eb710a39-f520-4c02-9140-ec110000000b")] = "SpawnOutputMatrix",
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800001")] = "SpawnInputFloat",
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800002")] = "SpawnInputVector2",
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800003")] = "SpawnInputVector3",
