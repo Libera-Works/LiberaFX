@@ -156,12 +156,47 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (!buildCpuDraw(scope, draw, renderable, off))
             {
                 // Its layers are set when it is built: hide it so no camera shows the surface not built this frame.
-                if (off) godot::RenderingServer::get_singleton()->instance_set_layer_mask(renderable.instance.get(), 0u);
+                if (off)
+                {
+                    godot::RenderingServer::get_singleton()->instance_set_layer_mask(renderable.instance.get(), 0u);
+                    for (auto& variant : renderable.fadeVariants)
+                        if (variant && variant->instance.isValid())
+                            godot::RenderingServer::get_singleton()->instance_set_layer_mask(variant->instance.get(), 0u);
+                }
                 continue;
             }
-            // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp).
-            const auto result = updateCpuMetaball(host, scope, draw, renderable, node);
-            if (result != Result::Ok) return result;
+            // The fused surface: its own draw transform, Render View and mesh (LiberaFxGodotCpuMetaball.cpp); #249 one
+            // surface per group of cameras that see different LOD Fades, each shown to its group's cameras.
+            const auto key = lodKey(renderable);
+            lod_views::splitsByFade(key);
+            const auto groups = lod_views::fadeVariants(key);
+            if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
+                renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));
+            {
+                const lod_views::ScopedVariant scoped(0);
+                const auto result = updateCpuMetaball(host, scope, draw, renderable, node);
+                if (result != Result::Ok) return result;
+            }
+            auto container = std::array<std::uint8_t, 16>{};
+            if (scope.kind == SpawnableScopeKind::Instance)
+                std::copy(std::begin(scope.containerId), std::end(scope.containerId), container.begin());
+            for (auto group = 1; group < groups; ++group)
+            {
+                auto& slot = renderable.fadeVariants.size() >= static_cast<std::size_t>(group)
+                    ? renderable.fadeVariants[static_cast<std::size_t>(group - 1)]
+                    : renderable.fadeVariants.emplace_back();
+                if (!slot)
+                {
+                    slot = std::make_unique<CpuParticleRenderInstance>();
+                    const auto made = makeCpuRenderable(node, draw, *slot, container, scope.instanceId);
+                    if (made != Result::Ok) return made;
+                    slot->fadeKey = key;
+                }
+                const lod_views::ScopedVariant scoped(group);
+                const auto result = updateCpuMetaball(host, scope, draw, *slot, node);
+                if (result != Result::Ok) return result;
+                godot::RenderingServer::get_singleton()->instance_set_layer_mask(slot->instance.get(), lod_views::variantMask(key, group));
+            }
             continue;
         }
         // #144 stage 5 … the draw itself (updateCpuParticleDraw); #249 (quality-lod.md §8.2.8) one set of render data per

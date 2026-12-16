@@ -163,9 +163,10 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
     server->instance_set_transform(renderable.instance.get(), surfacePlacement.instance);
     const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
-    draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
-        &surfacePlacement.instance.origin,
-        lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+    if (renderable.fadeKey == 0) // #249 a group's copy gets its group's cameras from updateCpuParticles
+        draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+            &surfacePlacement.instance.origin,
+            lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     renderable.drawWorld = surfaceTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = surfacePlacement.instance;
@@ -236,7 +237,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).
         if (result == Result::Ok) result = renderable.renderEvaluator->setQuality(host.hostQuality());
         if (result == Result::Ok) // #249
-            result = lod_views::applyLodFade(*renderable.renderEvaluator, static_cast<std::uint64_t>(renderable.instance.get().get_id()));
+            result = lod_views::applyLodFade(*renderable.renderEvaluator, lodKey(renderable));
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), count,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;

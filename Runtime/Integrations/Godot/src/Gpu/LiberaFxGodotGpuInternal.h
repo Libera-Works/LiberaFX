@@ -179,6 +179,9 @@ struct GpuFadeVariant {
     godot::Ref<godot::MultiMesh> multiMesh;
     godot::RID modelParameters, modelUniforms, spriteCustom, spriteChannels, spriteChannelUniforms;
     godot::Ref<godot::Texture2DRD> spriteChannelTexture;
+    // A GPU metaball group: its own surface (set up by present, then given a node by the next main-thread update).
+    GpuMetaballResources metaballSurface;
+    bool metaball = false;
 };
 
 struct EmitterResources {

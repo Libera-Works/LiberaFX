@@ -72,6 +72,7 @@ struct GpuTopologyDraw {
     // size 3-4, color 5-8, normal 9-11) evaluated per built point by GpuTopologyRender; empty = the default graph.
     godot::PackedByteArray renderPacket;
     std::uint32_t renderRegisters = 0;
+    bool readsLodFade = false; // #249: the Ribbon renderer's Render Graph reads LOD Fade
     // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix.
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
@@ -106,6 +107,8 @@ struct GpuTopologyDraw {
 
 // The device objects of one built topology; released by releaseTopologies, never by the destructor.
 struct GpuTopologyResources {
+    // #249: this frame's LOD Fade of the topology's node (fade, progress, direction, 0; gpu-topology-render LodFade).
+    std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
     godot::RID history, meta, points, segments, counters, output;
     std::array<godot::RID, 7> uniforms{}; // Trail, Neighbors, Seed, Relax, Build, Args, Publish
     std::uint32_t counterWords = 8;

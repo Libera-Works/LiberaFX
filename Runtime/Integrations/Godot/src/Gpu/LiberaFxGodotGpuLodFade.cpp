@@ -44,6 +44,15 @@ void hideNode(std::uint64_t visualId)
 auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot::GeometryInstance3D& source) -> GpuFadeVariant
 {
     auto variant = GpuFadeVariant{};
+    if (config.metaball)
+    {
+        // Its own material (its own surface image); the node comes once present has set the surface up.
+        if (resources.material.is_null()) return variant;
+        variant.material = godot::Ref<godot::ShaderMaterial>(godot::Object::cast_to<godot::ShaderMaterial>(
+            resources.material->duplicate().ptr()));
+        variant.metaball = variant.material.is_valid();
+        return variant;
+    }
     if (resources.multiMesh.is_null()) return variant;
     auto mesh = resources.multiMesh->get_mesh();
     if (!config.model)
@@ -87,6 +96,7 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
 
 void freeDevice(godot::RenderingDevice& device, GpuFadeVariant& variant)
 {
+    if (variant.metaball) releaseMetaball(device, variant.metaballSurface);
     // The uniform sets reference the buffers (and the MultiMesh buffer): free them first.
     for (auto* set : {&variant.modelUniforms, &variant.spriteChannelUniforms})
     {
@@ -129,8 +139,8 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
 {
     auto& resources = emitter.particleResources();
     const auto key = node ? static_cast<std::uint64_t>(node->get_instance_id()) : 0u;
-    const auto eligible = node && emitter.readsLodFade && !emitter.decal && !emitter.metaball &&
-        !emitter.target.renderTexture && resources.multiMesh.is_valid();
+    const auto eligible = node && emitter.readsLodFade && !emitter.decal && !emitter.target.renderTexture &&
+        (emitter.metaball ? resources.material.is_valid() : resources.multiMesh.is_valid());
     if (eligible) lod_views::splitsByFade(key);
     const auto groups = eligible ? lod_views::fadeVariants(key) : 1;
     emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
@@ -147,19 +157,25 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
     {
         hideNode(resources.fadeVariants.back().visualId);
         resources.fadeVariants.back().visualId = 0;
+        if (resources.fadeVariants.back().metaball) detachMetaball(resources.fadeVariants.back().metaballSurface);
         resources.retiredFadeVariants.push_back(std::move(resources.fadeVariants.back()));
         resources.fadeVariants.pop_back();
     }
     while (resources.fadeVariants.size() < static_cast<std::size_t>(groups - 1))
     {
         auto variant = makeVariant(emitter, resources, *node);
-        if (variant.visualId == 0)
+        if (variant.visualId == 0 && !variant.metaball)
         {
             emitter.lodFadeGroups.resize(resources.fadeVariants.size() + 1);
             break;
         }
         resources.fadeVariants.push_back(std::move(variant));
     }
+    // A metaball group set up by present gets its node.
+    for (auto& variant : resources.fadeVariants)
+        if (variant.metaball && variant.visualId == 0 && variant.metaballSurface.output.is_valid() && node->get_parent())
+            if (auto* parent = godot::Object::cast_to<godot::Node3D>(node->get_parent()))
+                variant.visualId = attachMetaball(*parent, variant.material, variant.metaballSurface);
     // Each group's node sits where the emitter's does and shows to its group's cameras only.
     for (auto index = std::size_t{}; index < resources.fadeVariants.size(); ++index)
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
@@ -182,8 +198,29 @@ auto PackageGpuRenderer::Impl::recordFadeVariants(godot::RenderingDevice& device
     for (auto index = std::size_t{}; ok && index < resources.fadeVariants.size(); ++index)
     {
         auto& variant = resources.fadeVariants[index];
-        if (!emitter.model && !ensureSpriteStorage(device, emitter, variant)) return false;
         if (index + 1 < emitter.lodFadeGroups.size()) emitter.lodFade = emitter.lodFadeGroups[index + 1];
+        if (variant.metaball)
+        {
+            if (!variant.metaballSurface.uniforms.back().is_valid())
+            {
+                auto error = godot::String{};
+                if (setupMetaball(device, metaballPipelines, resources.particles, resources.renderOutputs,
+                        emitter.metaballMaxGridResolution, variant.metaballSurface, error) != Result::Ok)
+                    return false;
+            }
+            auto frame = GpuMetaballFrame{};
+            frame.capacity = emitter.capacity;
+            frame.outputStride = emitter.renderStride;
+            for (auto slot = 0u; slot < 4u; ++slot) frame.slots[slot] = emitter.renderSlots[slot];
+            frame.isoLevel = emitter.metaballIsoLevel;
+            frame.voxelSize = emitter.metaballVoxelSize;
+            frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
+            frame.rows = anchoredRows(emitter);
+            ok = recordRenderGraph(device, renderPipeline, emitter) &&
+                recordMetaball(device, metaballPipelines, frame, variant.metaballSurface);
+            continue;
+        }
+        if (!emitter.model && !ensureSpriteStorage(device, emitter, variant)) return false;
         swapPresentation(resources, variant);
         ok = recordRenderGraph(device, renderPipeline, emitter) &&
             recordModelInstances(device, modelShader, modelPipeline, emitter) &&
@@ -201,6 +238,7 @@ void PackageGpuRenderer::Impl::releaseFadeVariants(EmitterResources& resources)
     {
         hideNode(variant.visualId);
         variant.visualId = 0;
+        if (variant.metaball) detachMetaball(variant.metaballSurface);
         resources.retiredFadeVariants.push_back(std::move(variant));
     }
     resources.fadeVariants.clear();

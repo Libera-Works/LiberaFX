@@ -146,6 +146,10 @@ void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuT
     putWord(bytes + 12, frame.qualityTier);
     for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80 + lane * 4, frame.projection[lane]);
+    // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
+    putFloat(bytes + 96, 1.0f - topology.lodFade[0]);
+    putFloat(bytes + 100, 1.0f - topology.lodFade[1]);
+    putFloat(bytes + 104, topology.lodFade[2]);
     for (auto kernel = 0u; kernel < 2u; ++kernel)
     {
         device.compute_list_bind_compute_pipeline(list, pipelines.renderPipelines[kernel]);
