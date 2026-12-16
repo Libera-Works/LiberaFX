@@ -6,6 +6,13 @@
 
 #include <array>
 #include <cstddef>
+#include <utility>
+
+#if defined(_MSC_VER)
+#define LIBERAFX_VM_REFERENCE_INLINE __forceinline
+#else
+#define LIBERAFX_VM_REFERENCE_INLINE inline __attribute__((always_inline))
+#endif
 #include <cstring>
 #include <limits>
 
@@ -106,7 +113,8 @@ void storeDecomposed(float* out, const typed::LbDecomposed& value, bool valid) n
     out[11] = validWord(valid);
 }
 
-auto evaluate(LbVmOp op, const float* const* in, float* out) noexcept -> bool
+// Forced inline: a column kernel calls it with a constant op, so the switch folds away.
+LIBERAFX_VM_REFERENCE_INLINE auto evaluate(LbVmOp op, const float* const* in, float* out) noexcept -> bool
 {
     const auto add = [](float a, float b) noexcept { return a + b; };
     const auto subtract = [](float a, float b) noexcept { return a - b; };
@@ -352,7 +360,58 @@ auto evaluate(LbVmOp op, const float* const* in, float* out) noexcept -> bool
     }
     return false;
 }
+
+// #270: evaluateReference lane by lane with the op, its word counts and its Float outputs known at compile time.
+template <std::uint16_t index>
+auto column(float* out, const float* const* in, std::size_t lanes, std::size_t stride) noexcept -> LbColumnStatus
+{
+    constexpr auto& info = kLbVmOperations[index];
+    constexpr auto op = static_cast<LbVmOp>(index);
+    float gathered[kLbVmMaxInputs][16];
+    const float* pointers[kLbVmMaxInputs]{};
+    for (auto input = 0u; input < kLbVmMaxInputs; ++input) pointers[input] = gathered[input];
+    float result[32];
+    for (auto lane = std::size_t{}; lane < lanes; ++lane)
+    {
+        for (auto input = 0u; input < info.inputCount; ++input)
+        {
+            const auto words = kLbVmTypeWords[static_cast<std::uint8_t>(info.inputs[input])];
+            for (auto word = 0u; word < words; ++word) gathered[input][word] = in[input][word * stride + lane];
+        }
+        for (auto word = 0u; word < info.resultWords; ++word) result[word] = 0.0f;
+        if (!evaluate(op, pointers, result)) return LbColumnStatus::Invalid;
+        auto bad = 0u;
+        for (auto output = 0u; output < info.outputCount; ++output)
+        {
+            if (info.outputs[output] == LbVmType::Int32) continue;
+            const auto words = kLbVmTypeWords[static_cast<std::uint8_t>(info.outputs[output])];
+            for (auto word = 0u; word < words; ++word)
+            {
+                auto bits = std::uint32_t{};
+                std::memcpy(&bits, &result[info.outputOffsets[output] + word], sizeof(bits));
+                bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
+            }
+        }
+        if (bad != 0) return LbColumnStatus::NonFinite;
+        for (auto word = 0u; word < info.resultWords; ++word) out[word * stride + lane] = result[word];
+    }
+    return LbColumnStatus::Ok;
+}
+
+template <std::size_t... indices>
+constexpr auto columnTable(std::index_sequence<indices...>) noexcept -> std::array<LbColumnKernel, sizeof...(indices)>
+{
+    return {{(indices == 0 ? nullptr : &column<static_cast<std::uint16_t>(indices)>)...}};
+}
+
+inline constexpr auto kLbColumnKernels = columnTable(std::make_index_sequence<kLbVmOpCount>{});
 } // namespace vm_reference_detail
+
+auto columnKernel(LbVmOp op) noexcept -> LbColumnKernel
+{
+    const auto index = static_cast<std::uint16_t>(op);
+    return index < kLbVmOpCount ? vm_reference_detail::kLbColumnKernels[index] : nullptr;
+}
 
 auto int32ToWord(std::int32_t value) noexcept -> float
 {

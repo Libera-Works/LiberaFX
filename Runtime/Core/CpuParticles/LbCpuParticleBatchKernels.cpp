@@ -68,36 +68,6 @@ auto integer(LbVmOp op, float* out, const float* a, const float* b, std::size_t 
     return Result::Ok;
 }
 
-// Any other table operation: the interpreter's reference() per particle.
-auto reference(LbVmOp op, float* out, const float* const* inputs, std::size_t size) noexcept -> Result
-{
-    const auto& info = vm::kLbVmOperations[static_cast<std::uint16_t>(op)];
-    alignas(16) float gathered[vm::kLbVmMaxInputs][16];
-    const float* pointers[vm::kLbVmMaxInputs]{};
-    for (auto input = 0u; input < info.inputCount; ++input) pointers[input] = gathered[input];
-    alignas(16) float result[32];
-    for (auto p = std::size_t{}; p < size; ++p)
-    {
-        for (auto input = 0u; input < info.inputCount; ++input)
-        {
-            const auto words = vmTypeWords(static_cast<std::uint8_t>(info.inputs[input]));
-            for (auto word = 0u; word < words; ++word)
-                std::memcpy(&gathered[input][word], inputs[input] + std::size_t{word} * kLbLanes + p, sizeof(float));
-        }
-        if (!vm::evaluateReference(op, pointers, result)) return Result::InvalidValueType;
-        for (auto output = 0u; output < info.outputCount; ++output)
-        {
-            if (info.outputs[output] == vm::LbVmType::Int32) continue;
-            const auto words = vmTypeWords(static_cast<std::uint8_t>(info.outputs[output]));
-            for (auto word = 0u; word < words; ++word)
-                if (!std::isfinite(result[info.outputOffsets[output] + word])) return Result::NonFinite;
-        }
-        for (auto word = 0u; word < info.resultWords; ++word)
-            std::memcpy(out + std::size_t{word} * kLbLanes + p, &result[word], sizeof(float));
-    }
-    return Result::Ok;
-}
-
 auto table(ParticleBatchPlan& plan, const BatchStep& step, std::size_t size) noexcept -> Result
 {
     const auto op = static_cast<LbVmOp>(step.op);
@@ -179,7 +149,16 @@ auto table(ParticleBatchPlan& plan, const BatchStep& step, std::size_t size) noe
     case LbVmOp::ComposeMatrixM44:
         for (auto row = 0u; row < 4; ++row) copyWords(out + row * 4 * kLbLanes, in[row], 4, size);
         return finiteWords(out, 16, size) ? Result::Ok : Result::NonFinite;
-    default: return reference(op, out, in, size);
+    default:
+    {
+        // #270: every other op through its compile-time column kernel (the same results as reference(), lane by lane).
+        switch (vm::columnKernel(op)(out, in, size, kLbLanes))
+        {
+        case vm::LbColumnStatus::Ok: return Result::Ok;
+        case vm::LbColumnStatus::NonFinite: return Result::NonFinite;
+        default: return Result::InvalidValueType;
+        }
+    }
     }
 }
 } // namespace liberafx::cpu_particle_batch_kernels_detail
