@@ -70,6 +70,8 @@ namespace LiberaFx.Unity
 
         internal override bool InUse => active || prepare != null;
 
+        protected override Transform LodOwner => owner;
+
         protected override bool PrepareFor(Camera camera)
         {
             if (!Visible(owner, camera)) return false;

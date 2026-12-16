@@ -55,7 +55,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},
 };
 
-inline constexpr std::uint32_t kLbCounterCount = 7;
+inline constexpr std::uint32_t kLbCounterCount = 8;
 inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
     {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
@@ -64,6 +64,7 @@ inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"particleFieldTruncations", "truncation", "particle-field-points", "Particle Field frames truncated (65536)", false},
     {"fluidDrops", "drop", "fluid-memory-cap", "Fluids not run (memory cap)", true},
     {"visibilitySkips", "skip", "", "Render data builds skipped (not visible)", true},
+    {"qualityStopSpawns", "skip", "", "Spawns dropped (Spawnable Group stopped at the quality tier)", false},
 };
 
 } // namespace liberafx::limits

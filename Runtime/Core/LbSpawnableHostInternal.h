@@ -164,6 +164,8 @@ struct SpawnCallbackContext final {
   std::uint64_t *ownerTag = nullptr;
   // #231: the target template's quality Stop (TemplateState::qualityStopped): spawns are dropped while it holds.
   const bool *stopped = nullptr;
+  // #254: counts the spawns dropped while stopped (TemplateState::qualitySkippedSpawns).
+  std::uint64_t *skipped = nullptr;
   std::array<std::array<std::uint8_t, 16>, 4> nodeIds{};
   std::array<std::uint8_t, 4> widths{};
   std::uint8_t inputCount = 0;

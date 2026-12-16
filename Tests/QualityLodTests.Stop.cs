@@ -110,6 +110,10 @@ public static partial class QualityLodTests
         host.SendSignal(spawn.Id);
         Frame(1);
         Require(host.ActiveCount == 0, "A Spawnable Group stopped at Medium drops its spawns.");
+        // #254: the dropped spawn is counted in the effect statistics (counter qualityStopSpawns, Limits.json order).
+        var counterIndex = LiberaFx.Models.Graph.LimitRegistry.Counters.Select((counter, index) => (counter, index))
+            .Single(item => item.counter.Id == "qualityStopSpawns").index;
+        Require(host.ReadStatistics().Counters[counterIndex] == 1, "A spawn dropped while stopped is counted.");
         Frame(2);
         Require(host.ActiveCount == 0, "Nothing is replayed when it comes back.");
         host.SendSignal(spawn.Id);

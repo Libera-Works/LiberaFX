@@ -52,6 +52,8 @@ namespace LiberaFx.Unity
         /// <summary>World to clip for the slot texture (render into texture; valid inside record).</summary>
         internal Matrix4x4 ViewProjection { get; private set; }
 
+        protected override Transform LodOwner => owner;
+
         protected override bool PrepareFor(Camera camera) => (ReferenceEquals(owner, null) || Visible(owner, camera)) && prepare(camera);
 
         internal override void Record(CommandBuffer commands, LiberaFxRenderTargetFrame.Pass pass, LiberaFxRenderTargetFrame frame)

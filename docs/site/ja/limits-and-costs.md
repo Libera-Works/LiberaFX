@@ -104,7 +104,7 @@ GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の�
 この時間は、プロジェクトのシェーダーのキャッシュ（Unity の `Library` フォルダー）
 ごとに 1 回だけかかります。そのフォルダーを消すと、もう一度かかります。
 
-## 数えるもの
+## 数えるもの {#what-is-counted}
 
 | カウンター | 内容 | 制限 |
 | --- | --- | --- |
@@ -115,6 +115,7 @@ GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の�
 | `particleFieldTruncations` | 65536 パーティクルを超えた Particle Field の収集 | `particle-field-points` |
 | `fluidDrops` | 動かなかった流体 | `fluid-memory-cap` |
 | `visibilitySkips` | 見えていないので省いた描画データの作成 | なし（損失ではありません: [描画順](draw-order.md#bounds)） |
+| `qualityStopSpawns` | Spawnable Group が品質ティアで止まっているあいだに捨てた Spawn | なし（設定どおり: [オフのとき](quality-lod.md#when-off)） |
 
 エフェクトが初めて処理を落としたり切り詰めたりすると、エンジンはカウンターごとに 1 回だけ制限付きの警告を出し、エフェクトはそのまま動き続けます。
 

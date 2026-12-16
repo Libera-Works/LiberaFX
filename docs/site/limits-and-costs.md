@@ -111,7 +111,7 @@ every other kernel under 5 seconds, and all graphics passes (every sprite varian
 together. Unity 7.0 takes about the same. Times scale with the PC. The time is paid once per
 project's shader cache (Unity's `Library` folder); deleting that folder pays it again.
 
-## What is counted
+## What is counted {#what-is-counted}
 
 | Counter | Kind | Limit |
 | --- | --- | --- |
@@ -122,6 +122,7 @@ project's shader cache (Unity's `Library` folder); deleting that folder pays it 
 | `particleFieldTruncations` | Particle Field gathers beyond 65536 particles | `particle-field-points` |
 | `fluidDrops` | fluids that did not run | `fluid-memory-cap` |
 | `visibilitySkips` | render data builds skipped because the draw was not visible | — (not a loss: [Draw order](draw-order.md#bounds)) |
+| `qualityStopSpawns` | spawns dropped while their Spawnable Group is stopped at the quality tier | — (as set: [When off](quality-lod.md#when-off)) |
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 

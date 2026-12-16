@@ -20,7 +20,8 @@ enum class StatisticsCounter : std::uint32_t {
     ParticleFieldTruncations = 4, // Particle Field gathers beyond 65536 particles
     FluidDrops = 5,               // engine: fluids that did not run (fluid memory cap)
     VisibilitySkips = 6,          // engine: render data builds skipped (not visible)
-    Count = 7
+    QualityStopSpawns = 7,        // spawns dropped while their Spawnable Group is stopped at the quality tier (#231, #254)
+    Count = 8
 };
 static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
     "StatisticsCounter must follow the counters of Assets/Limits/Limits.json");

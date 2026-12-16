@@ -309,6 +309,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
         continue;
       }
       state.spawnCallbacks[childIndex].stopped = &candidate->qualityStopped; // #231
+      state.spawnCallbacks[childIndex].skipped = &candidate->qualitySkippedSpawns; // #254
       state.spawnCallbacks[childIndex++].pool = candidate->pool.get();
       if (candidate->data->signalInputs) {
         for (const auto &input : *candidate->data->signalInputs) {
@@ -353,6 +354,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     context.callback.pool = state.pool.get();
     context.callback.ownerTag = &currentOwnerTag;
     context.callback.stopped = &state.qualityStopped; // #231
+    context.callback.skipped = &state.qualitySkippedSpawns; // #254
     const auto extended =
         state.data->inputs.size() > 4 ||
         std::accumulate(state.data->inputs.begin(), state.data->inputs.end(),

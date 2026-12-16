@@ -51,6 +51,10 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
         counters[static_cast<std::size_t>(StatisticsCounter::CpuSignals)] = drops.signals;
         counters[static_cast<std::size_t>(StatisticsCounter::FieldTruncations)] = truncations.fields;
         counters[static_cast<std::size_t>(StatisticsCounter::ParticleFieldTruncations)] = truncations.particleFields;
+        auto qualityStopSpawns = std::uint64_t{};
+        for (const auto& state : host.templates)
+            if (state) qualityStopSpawns += state->qualitySkippedSpawns;
+        counters[static_cast<std::size_t>(StatisticsCounter::QualityStopSpawns)] = qualityStopSpawns;
         for (std::size_t index = 0; index < counters.size(); ++index)
             if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
         out.advanceCount = host.advanceCount;

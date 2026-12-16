@@ -121,6 +121,7 @@ auto enqueueSpawn(CustomNodeInvocation &call) noexcept -> Result {
   auto &context = *static_cast<SpawnCallbackContext *>(call.context);
   // #231: a Spawnable Group stopped at this tier drops its spawns (nothing is replayed later).
   if (context.stopped && *context.stopped) {
+    if (context.skipped) ++*context.skipped; // #254: counted in the statistics (QualityStopSpawns)
     call.selectedBranch = 0;
     return Result::Ok;
   }

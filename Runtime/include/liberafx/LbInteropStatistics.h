@@ -23,7 +23,8 @@ enum {
     LIBERA_STATISTICS_PARTICLE_FIELD_TRUNCATIONS = 4, /* Particle Field gathers beyond 65536 particles */
     LIBERA_STATISTICS_FLUID_DROPS = 5,                /* engine: fluids that did not run (fluid memory cap) */
     LIBERA_STATISTICS_VISIBILITY_SKIPS = 6,           /* engine: render data builds skipped (not visible) */
-    LIBERA_STATISTICS_COUNTER_COUNT = 7,
+    LIBERA_STATISTICS_QUALITY_STOP_SPAWNS = 7,        /* spawns dropped while their Spawnable Group is stopped at the quality tier (#254) */
+    LIBERA_STATISTICS_COUNTER_COUNT = 8,
     LIBERA_STATISTICS_COUNTER_SLOTS = 16              /* room in LiberaEffectStatistics.counters */
 };
 

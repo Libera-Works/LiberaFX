@@ -293,6 +293,13 @@
     { "id": "fieldTruncations", "kind": "truncation", "limit": "field-max-sources", "source": "runtime", "title": "Field frames truncated (Max Sources)" },
     { "id": "particleFieldTruncations", "kind": "truncation", "limit": "particle-field-points", "source": "runtime", "title": "Particle Field frames truncated (65536)" },
     { "id": "fluidDrops", "kind": "drop", "limit": "fluid-memory-cap", "source": "engine", "title": "Fluids not run (memory cap)" },
-    { "id": "visibilitySkips", "kind": "skip", "limit": "", "source": "engine", "title": "Render data builds skipped (not visible)" }
+    { "id": "visibilitySkips", "kind": "skip", "limit": "", "source": "engine", "title": "Render data builds skipped (not visible)" },
+    {
+      "id": "qualityStopSpawns",
+      "kind": "skip",
+      "limit": "",
+      "source": "runtime",
+      "title": "Spawns dropped (Spawnable Group stopped at the quality tier)"
+    }
   ]
 }

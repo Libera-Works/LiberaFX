@@ -37,6 +37,8 @@ namespace LiberaFx.Unity
         internal readonly LiberaFxRenderTargetBlend? blend;
         // #128: the scope's Render View; the draw records only for cameras that draw it.
         readonly string renderView;
+        // #254: the renderer's quality / LOD entry; the draw records only for cameras whose band includes it.
+        readonly LiberaFxDrawSort lodSort;
         readonly long sequence;
         bool disposed;
 
@@ -47,6 +49,7 @@ namespace LiberaFx.Unity
             order = sort.order;
             blend = sort.slotBlend;
             renderView = sort.renderView;
+            lodSort = sort;
             sequence = nextSequence++;
             all.Add(this);
             LiberaFxPostProcess.EnsureBuiltinHook();
@@ -62,6 +65,9 @@ namespace LiberaFx.Unity
 
         /// <summary>Before the camera renders: false when the draw is hidden from camera or has nothing to draw.</summary>
         protected abstract bool PrepareFor(Camera camera);
+
+        /// <summary>#254: the scope owner the LOD distance is measured from, or null when PrepareFor checks LOD itself.</summary>
+        protected virtual Transform LodOwner => null;
 
         /// <summary>Records the draw into the bound slot texture (pass.texture, and pass.depth for depth-buffer draws).</summary>
         internal abstract void Record(CommandBuffer commands, LiberaFxRenderTargetFrame.Pass pass, LiberaFxRenderTargetFrame frame);
@@ -143,7 +149,9 @@ namespace LiberaFx.Unity
                 var pass = frame.Begin(definition, game);
                 foreach (var draw in all)
                     if (!draw.disposed && draw.slot == definition.Name &&
-                        LiberaFxRenderViewFilter.Draws(camera, draw.renderView) && draw.PrepareFor(camera)) pass.draws.Add(draw);
+                        LiberaFxRenderViewFilter.Draws(camera, draw.renderView) &&
+                        (!draw.LodOwner || LiberaFxLodViews.Draws(camera, draw.lodSort, draw.LodOwner)) && // #254 LOD per camera
+                        draw.PrepareFor(camera)) pass.draws.Add(draw);
                 SlotTexture slotTexture = null;
                 textures?.TryGetValue(definition.Name, out slotTexture);
                 if (pass.draws.Count == 0)
