@@ -152,6 +152,62 @@ void FLiberaRibbonRenderer::SetOwnerPresentation(const FTransform& worldTransfor
         primitive_->SetTransform(worldTransform);
         primitive_->SetVisible(visible);
     }
+    visible_ = visible;
+    for (auto& variant : variants_)
+    {
+        variant->Primitive->SetTransform(worldTransform);
+        variant->Primitive->SetVisible(visible);
+    }
+}
+
+void FLiberaRibbonRenderer::SetLodFade(const double fade[4])
+{
+    geometry_.setLodFade(fade);
+}
+
+bool FLiberaRibbonRenderer::ReadsLodFade() const
+{
+    return liberafx::ribbon_adapter::Geometry::readsLodFade(definition_.native);
+}
+
+bool FLiberaRibbonRenderer::UpdateVariants(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
+    TFunctionRef<void(int32, double*)> fadeOf, TFunctionRef<FPrimitiveComponentId(int32)> tokenOf, FString& error)
+{
+    check(IsInGameThread());
+    // #258 (quality-lod.md §8.2.8): one more primitive per further group of views, its strip evaluated with that group's
+    // LOD Fade and drawn only in the group's views (its FadeToken); none while every view sees the same value.
+    const auto wanted = FMath::Clamp(groups - 1, 0, int32(liberafx::levels::kLbMaxLodFadeVariants) - 1);
+    while (variants_.Num() > wanted)
+    {
+        auto variant = variants_.Pop();
+        variant->Primitive.Reset();
+        for (auto& buffer : variant->Buffers) buffer.Fence.Wait(); // the render thread may still hold the swapped arrays
+    }
+    for (auto index = 0; index < wanted; ++index)
+    {
+        if (!variants_.IsValidIndex(index))
+        {
+            auto variant = MakeUnique<FVariant>();
+            variant->Primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+            variant->Primitive->Placement = definition_.placement;
+            variant->Primitive->Placement.FadeToken = tokenOf(index + 1);
+            if (!variant->Primitive->Create(owner, materialInstance_.Get(), worldTransform))
+            {
+                error = TEXT("Could not register a Ribbon LOD Fade variant primitive.");
+                return false;
+            }
+            variant->Primitive->SetVisible(visible_);
+            variants_.Add(MoveTemp(variant));
+        }
+        auto& variant = *variants_[index];
+        double fade[4]{1, 1, 0, 0};
+        fadeOf(index + 1, fade);
+        if (geometry_.buildVariant(fade, variant.Mesh) != LIBERA_OK) variant.Mesh.counts = {};
+        if (!Upload(*variant.Primitive, variant.Buffers, variant.Next, variant.Mesh.vertices.data(),
+                variant.Mesh.indices.data(), variant.Mesh.counts, worldTransform, error))
+            return false;
+    }
+    return true;
 }
 
 void FLiberaRibbonRenderer::SetTexture(UTexture* texture, FName textureParameter)
@@ -257,19 +313,26 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
                     static_cast<float>(values[2]), static_cast<float>(values[3])));
         }
     }
-    auto& upload = geometryUploadBuffers_[nextGeometryUploadBuffer_];
+    return Upload(*primitive_, geometryUploadBuffers_, nextGeometryUploadBuffer_, geometry_.vertices().data(),
+        geometry_.indices().data(), geometry_.counts(), worldTransform, error);
+}
+
+bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
+    const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
+    FString& error)
+{
+    auto& upload = buffers[next];
     if (!upload.Fence.IsFenceComplete())
     {
         upload.Fence.Wait();
     }
     upload.Vertices.Reset();
     upload.Indices.Reset();
-    const auto counts = geometry_.counts();
     upload.Vertices.Reserve(static_cast<int32>(counts.vertices));
     upload.Indices.Reserve(static_cast<int32>(counts.indices));
     for (auto index = 0u; index < counts.vertices; ++index)
     {
-        auto vertex = geometry_.vertices()[index];
+        auto vertex = vertices[index];
         if (!FMath::IsFinite(vertex.r) || !FMath::IsFinite(vertex.g) || !FMath::IsFinite(vertex.b) || !FMath::IsFinite(vertex.a))
         {
             error = TEXT("Unreal Ribbon vertex colors must be finite.");
@@ -285,9 +348,9 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
         vertex.a = FMath::Clamp(vertex.a, 0.f, 1.f);
         const auto pair = index & ~1u;
         const auto other = pair + 2 < counts.vertices ? pair + 2 : pair - 2;
-        const auto& left = geometry_.vertices()[pair];
-        const auto& right = geometry_.vertices()[pair + 1];
-        const auto& neighbor = geometry_.vertices()[other];
+        const auto& left = vertices[pair];
+        const auto& right = vertices[pair + 1];
+        const auto& neighbor = vertices[other];
         auto tangent = FVector3f(neighbor.x - left.x, neighbor.y - left.y, neighbor.z - left.z);
         if (other < pair)
         {
@@ -311,15 +374,14 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     }
     for (auto index = 0u; index < counts.indices; ++index)
     {
-        upload.Indices.Add(geometry_.indices()[index]);
+        upload.Indices.Add(indices[index]);
     }
-    if (!primitive_->SetGeometry(upload.Vertices, upload.Indices, upload.Fence, worldTransform))
+    if (!primitive.SetGeometry(upload.Vertices, upload.Indices, upload.Fence, worldTransform))
     {
         error = TEXT("Ribbon scene geometry was not accepted.");
         return false;
     }
-    nextGeometryUploadBuffer_ = (nextGeometryUploadBuffer_ + 1) %
-        UE_ARRAY_COUNT(geometryUploadBuffers_);
+    next = (next + 1) % 2;
     return true;
 }
 

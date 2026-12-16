@@ -37,6 +37,7 @@
 //    back on High green draws again.
 //  - #249 quality-lod-fade.lfxp (§8.2.8): two views near the sprite both see red; one moves to 30 m and starts its
 //    LOD transition window (fading out: yellow) while the other still sees it fully (red): each view its own LOD Fade.
+//    #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
 //    frame back on High holds at most what one frame spawns.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
@@ -264,18 +265,20 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     const auto nearAuto = read(nearView, TEXT("near-override-auto"));
     TestTrue(TEXT("High, 5 m view, LOD distance cleared: blue again"), nearAuto.FindRef(TEXT("blue")) > 20);
 
-    // #249 (§8.2.8) per-view LOD Fade: one view fades the sprite out while the other shows it fully.
+    // #249 (§8.2.8) per-view LOD Fade: one view fades the sprite out while the other shows it fully. #258: the same for a
+    // CPU ribbon (its strip is built once more for the other group of views).
+    for (const auto* fixture : {TEXT("quality-lod-fade.lfxp"), TEXT("quality-lod-fade-ribbon.lfxp")})
     {
         TArray<uint8> fadeBytes;
-        if (!TestTrue(TEXT("Read quality-lod-fade.lfxp"),
-                FFileHelper::LoadFileToArray(fadeBytes, *FPaths::Combine(directory, TEXT("quality-lod-fade.lfxp")))))
+        if (!TestTrue(*FString::Printf(TEXT("Read %s"), fixture),
+                FFileHelper::LoadFileToArray(fadeBytes, *FPaths::Combine(directory, fixture))))
             return false;
         auto* fadePackage = NewObject<ULiberaSpawnableAsset>();
-        if (!TestEqual(TEXT("Accept quality-lod-fade.lfxp"), fadePackage->SetPackageBytes(fadeBytes), ELiberaRuntimeResult::Ok))
+        if (!TestEqual(*FString::Printf(TEXT("Accept %s"), fixture), fadePackage->SetPackageBytes(fadeBytes), ELiberaRuntimeResult::Ok))
             return false;
         effect->Stop();
         effect->Package = fadePackage;
-        if (!TestEqual(*FString::Printf(TEXT("Play the LOD Fade fixture: %s"), *effect->LastError), effect->Play(),
+        if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), fixture, *effect->LastError), effect->Play(),
                 ELiberaRuntimeResult::Ok))
             return false;
         const auto place = [&](USceneCaptureComponent2D* view, double metres)
@@ -290,8 +293,8 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         {
             return FString::Printf(TEXT("red %d, yellow %d"), counts.FindRef(TEXT("red")), counts.FindRef(TEXT("yellow")));
         };
-        AddInfo(TEXT("Both near: ") + summary(nearBoth) + TEXT(" / ") + summary(otherBoth));
-        TestTrue(TEXT("Both views near: red, no window"), nearBoth.FindRef(TEXT("red")) > 20 && otherBoth.FindRef(TEXT("red")) > 20 &&
+        AddInfo(FString(fixture) + TEXT(" both near: ") + summary(nearBoth) + TEXT(" / ") + summary(otherBoth));
+        TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("Both views near: red, no window")), nearBoth.FindRef(TEXT("red")) > 20 && otherBoth.FindRef(TEXT("red")) > 20 &&
             nearBoth.FindRef(TEXT("yellow")) + otherBoth.FindRef(TEXT("yellow")) == 0);
         // The far view crosses the border: its window starts when it draws; the next build gives it its own render data.
         place(farView, 30);
@@ -300,10 +303,10 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         FlushRenderingCommands();
         const auto fading = read(farView, TEXT("fade-far-fading"));
         const auto shown = read(nearView, TEXT("fade-near-shown"));
-        AddInfo(TEXT("Far fading: ") + summary(fading) + TEXT("; near shown: ") + summary(shown));
-        TestTrue(TEXT("30 m view inside the window: fading out (yellow)"), fading.FindRef(TEXT("yellow")) > 20 &&
+        AddInfo(FString(fixture) + TEXT(" far fading: ") + summary(fading) + TEXT("; near shown: ") + summary(shown));
+        TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("30 m view inside the window: fading out (yellow)")), fading.FindRef(TEXT("yellow")) > 20 &&
             fading.FindRef(TEXT("red")) == 0);
-        TestTrue(TEXT("5 m view at the same time: fully shown (red)"), shown.FindRef(TEXT("red")) > 20 &&
+        TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("5 m view at the same time: fully shown (red)")), shown.FindRef(TEXT("red")) > 20 &&
             shown.FindRef(TEXT("yellow")) == 0);
     }
 

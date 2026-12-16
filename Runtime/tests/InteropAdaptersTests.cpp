@@ -243,7 +243,7 @@ int main(int argc, char** argv)
     }
     ribbon(argv[1]);
     procedural(argv[2]);
-    if (argc > 3) ribbonLodFade(argv[3]);
+    for (auto index = 3; index < argc; ++index) ribbonLodFade(argv[index]);
     std::puts("interop adapters: ok");
     return 0;
 }

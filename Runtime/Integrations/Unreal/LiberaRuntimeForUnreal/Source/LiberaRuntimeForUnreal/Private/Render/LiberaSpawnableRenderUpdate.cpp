@@ -138,6 +138,23 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             }
             auto error = FString{};
             const auto& planeDef = instance->Definition->Ribbons[planeIndex].Definition;
+            // #258 / #254 (quality-lod.md §8.2.8): a ribbon no view draws keeps its Trail history and topology but builds
+            // no strip; one that draws reads the LOD Fade of its first group of views, and each further group gets its
+            // own primitive after the update. Slot draws follow LOD themselves (one texture for every view).
+            const auto& lod = instance->Definition->Lod;
+            const auto lodEntry = planeDef.placement.Slot.IsNone() ? planeDef.placement.LodEntry : liberafx::levels::kLbNoLevels;
+            const auto fades = plane->ReadsLodFade();
+            if (fades) LiberaLodViews::MarkFades(lod, lodEntry);
+            const auto builds = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), -1000.0f, true,
+                lodEntry);
+            plane->SetBuildMesh(builds);
+            if (builds && fades)
+            {
+                const LiberaLodViews::FScopedVariant scoped(0);
+                double fade[4];
+                LiberaLodViews::LodFade(lod, lodEntry, fade);
+                plane->SetLodFade(fade);
+            }
             if (instance->Procedural &&
                 (!planeDef.proceduralMaterial.IsEmpty() || !planeDef.proceduralTexture.IsEmpty()))
             {
@@ -191,6 +208,15 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 return Fail(error);
             }
+            const auto groups = builds && fades ? LiberaLodViews::FadeVariants(lod, lodEntry) : 1;
+            if (!plane->UpdateVariants(Owner, transform, groups,
+                    [&lod, lodEntry](int32 variant, double* fade)
+                    {
+                        const LiberaLodViews::FScopedVariant scoped(variant);
+                        LiberaLodViews::LodFade(lod, lodEntry, fade);
+                    },
+                    [&lod, lodEntry](int32 variant) { return LiberaLodViews::FadeToken(lod, lodEntry, variant); }, error))
+                return Fail(error);
         }
         if (instance->Debug)
         {

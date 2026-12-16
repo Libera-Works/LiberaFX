@@ -82,6 +82,16 @@ public:
     const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }
     const liberafx::ribbon_adapter::Geometry& Geometry() const { return geometry_; }
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);
+    // #258 (quality-lod.md §8.2.8): the LOD Fade the next Update's Render Graph reads (the main primitive's group of views),
+    // whether the Render Graph reads it at all, and one primitive per further group (UpdateVariants, after Update; groups
+    // = LiberaLodViews::FadeVariants, 1 removes them). #254: SetBuildMesh(false) keeps Trail history and the topology
+    // running but builds no strip.
+    void SetLodFade(const double fade[4]);
+    bool ReadsLodFade() const;
+    void SetBuildMesh(bool build) { geometry_.setBuildMesh(build); }
+    bool UpdateVariants(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
+        TFunctionRef<void(int32, double*)> fadeOf, TFunctionRef<FPrimitiveComponentId(int32)> tokenOf, FString& error);
+    int32 VariantCount() const { return variants_.Num(); }
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;
     // #130 / #133: the sort keys and bounds its primitive got (tests).
@@ -96,6 +106,18 @@ private:
     };
 
     explicit FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition);
+    static bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
+        const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
+        FString& error);
+    struct FVariant
+    {
+        FGeometryUploadBuffer Buffers[2]; // destroyed after the primitive, like the main one's
+        TUniquePtr<FLiberaNativeRibbonPrimitive> Primitive;
+        int32 Next = 0;
+        liberafx::ribbon_adapter::Geometry::Mesh Mesh;
+    };
+    TArray<TUniquePtr<FVariant>> variants_;
+    bool visible_ = true;
     FLiberaRibbonDefinition definition_;
     liberafx::ribbon_adapter::Geometry geometry_;
     TUniquePtr<FLiberaGpuTopologyCompute> topologyCompute_; // #88 ComputeOnly with compute available

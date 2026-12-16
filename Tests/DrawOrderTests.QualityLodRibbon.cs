@@ -8,11 +8,15 @@ namespace LiberaFx.Tests;
 public static partial class DrawOrderTests
 {
     /// <summary>
-    /// #258 quality-lod-fade-ribbon.lfxp: the CpuRibbonFaceCamera sample (a CPU Particle drawn as a Chain ribbon) whose
+    /// #258 quality-lod-fade-ribbon.lfxp: the Direct Draw's camera-facing list ribbon (DirectDrawTests.Sample "ribbon") whose
     /// Ribbon renderer reads LOD Fade: colour (1, −direction, 0), width 1 m, drawn only closer than 20 m with a 10 s LOD
-    /// transition. Red while no window runs, yellow while it fades out (as quality-lod-fade.lfxp).
+    /// transition. Red while no window runs, yellow while it fades out (as quality-lod-fade.lfxp). Engine two-view tests.
     /// </summary>
     public const string QualityLodFadeRibbonFixture = "quality-lod-fade-ribbon.lfxp";
+
+    /// <summary>#258 quality-lod-fade-chain-ribbon.lfxp: the same LOD Fade colour on the CpuRibbonFaceCamera sample (a CPU
+    /// Particle drawn as a Chain ribbon: a particle topology). Native adapter test.</summary>
+    public const string QualityLodFadeChainRibbonFixture = "quality-lod-fade-chain-ribbon.lfxp";
 
     /// <summary>
     /// #258 quality-lod-fade-gpu-ribbon.lfxp: the GpuGlowTrails sample's GPU ribbons with the same LOD Fade colour.
@@ -38,11 +42,25 @@ public static partial class DrawOrderTests
 
     private static void WriteQualityLodFadeRibbonFixtures(string directory)
     {
-        foreach (var (sample, file) in new[] { ("CpuRibbonFaceCamera", QualityLodFadeRibbonFixture), ("GpuGlowTrails", QualityLodFadeGpuRibbonFixture) })
+        var direct = DirectDrawTests.Sample(out _, "ribbon");
+        direct = direct with { Nodes = direct.Nodes.Select(node => node.ChildGraph is null ? node : node with
+        {
+            ChildGraph = node.ChildGraph with
+            {
+                Nodes = node.ChildGraph.Nodes.Select(child => !RibbonRendererSchema.Is(child.Kind) ? child : child with
+                {
+                    Parameters = [.. (child.Parameters ?? []).Where(p => p.Id != "cameraFacing"),
+                        new("cameraFacing", "bool", System.Text.Json.JsonSerializer.SerializeToElement(true))]
+                }).ToArray()
+            }
+        }).ToArray() };
+        foreach (var (graph0, file) in new[] { (direct, QualityLodFadeRibbonFixture),
+                     (ParticleSamples.Create("CpuRibbonFaceCamera"), QualityLodFadeChainRibbonFixture),
+                     (ParticleSamples.Create("GpuGlowTrails"), QualityLodFadeGpuRibbonFixture) })
         {
             var replaced = 0;
-            var graph = FadeRibbons(ParticleSamples.Create(sample), ref replaced);
-            Require(replaced > 0, $"{file}: {sample} has a Ribbon renderer.");
+            var graph = FadeRibbons(graph0, ref replaced);
+            Require(replaced > 0, $"{file} has a Ribbon renderer.");
             WriteFadeFixture(directory, file, graph);
         }
     }
