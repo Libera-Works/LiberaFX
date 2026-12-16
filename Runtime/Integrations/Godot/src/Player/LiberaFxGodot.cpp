@@ -1,4 +1,5 @@
 // The shared effect world and the GDExtension entry point.
+#include <optional>
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/project_settings.hpp>
@@ -66,7 +67,15 @@ void LiberaSharedEffectWorld::_process(double)
     auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(ready_[0].player));
     updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
     beforeBudget(firstPlayer); // #233
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    ++spanTimes().frames;
+    auto worldSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().world});
+#endif
     const auto status = world_->advance(frames_.data(), count);
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    worldSpan.reset();
+    auto completeSpan = SpanTimer{spanTimes().complete};
+#endif
     physics_.clear();
     if (status == Result::Ok) {
         applyPhysicsEvents();

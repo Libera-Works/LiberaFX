@@ -352,6 +352,9 @@ void signalLimit(const Hits& hits)
     check(launcher->statistics(statistics));
     require(statistics.counters[static_cast<std::size_t>(StatisticsCounter::SignalValueRejects)] == 1,
         "The rejected firing is not counted.");
+    auto counters = decltype(EffectStatistics::counters){};
+    check(launcher->counters(counters));
+    require(counters == statistics.counters, "counters() differs from statistics().counters."); // #257 engines' per-frame read
     check(launcher->setValuedSignalFiringsPerFrame(8));
     for (auto index = 0; index < 4; ++index) check(launcher->fireGameSignal("HitFire", at, 3));
     require(launcher->fireGameSignal("HitFire", at, 3) == Result::QueueRejected, "A raised limit of 8 took a ninth firing.");

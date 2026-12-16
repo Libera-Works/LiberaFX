@@ -17,6 +17,21 @@ static_assert(sizeof(LiberaSystemStatistics) == 144, "LiberaSystemStatistics lay
 static_assert(LIBERA_CPU_BATCH_FALLBACK_COUNT == static_cast<int>(liberafx::CpuBatchFallback::Count), "CpuBatchFallback is ABI");
 static_assert(sizeof(LiberaEngineStatistics) == 56, "LiberaEngineStatistics layout is ABI");
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_counters(
+    LiberaSpawnableHostHandle host, uint64_t* counters, uint32_t capacity, uint32_t* count) {
+  if (!count || (capacity && !counters)) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto values = decltype(liberafx::EffectStatistics::counters){};
+    const auto status = native->counters(values);
+    if (status != liberafx::Result::Ok) return toLiberaResult(status);
+    *count = LIBERA_STATISTICS_COUNTER_COUNT;
+    std::copy_n(values.begin(), std::min<std::size_t>(capacity, values.size()), counters);
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
     LiberaSpawnableHostHandle host, LiberaEffectStatistics* statistics) {
   if (!statistics || statistics->structSize < 8) return LIBERA_INVALID_ARGUMENT;

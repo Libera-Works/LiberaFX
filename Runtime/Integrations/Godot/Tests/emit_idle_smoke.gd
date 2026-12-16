@@ -3,7 +3,8 @@ extends SceneTree
 # #257 (docs/site/emit-without-new-effects.md): launchers that wait for signals cost close to nothing. N players of
 # ElementHits.lfxp (batch fixtures; End automatically when idle off) play with nothing alive; the wall-clock time of a frame
 # (headless, so mostly the scene's processing) is measured with 0, 100 and 1000 of them (ms per frame, steady state after a warm-up). Checks: every
-# launcher is still playing after the measured frames and takes a hit afterwards.
+# launcher is still playing after the measured frames and takes a hit afterwards. The test hooks split each frame
+# into the players' frame inputs, their queueing, the shared world's advance and the work after it.
 const FRAMES := 120
 const WARMUP := 30
 var failures := 0
@@ -50,7 +51,13 @@ func run() -> void:
 				quit(1)
 				return
 			players.append(player)
+		players[0].call("_test_span_times")
 		var ms := await process_ms(FRAMES)
+		var spans: Dictionary = players[0].call("_test_span_times")
+		var frames := maxf(1.0, float(spans.get("frames", 0)))
+		print("emit_idle_smoke: %d launchers, ms per frame: inputs %.3f, queue %.3f, world advance %.3f, after the advance %.3f (renderer hand-off %.3f)" %
+			[count, float(spans.process) / frames, float(spans.queue) / frames, float(spans.world) / frames,
+			float(spans.complete) / frames, float(spans.render) / frames])
 		print("emit_idle_smoke: %d waiting launchers, nothing alive: %.3f ms per frame (%.3f without launchers, %.2f us per launcher)" %
 			[count, ms, baseline, (ms - baseline) * 1000.0 / count])
 	var playing := 0

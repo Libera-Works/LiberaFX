@@ -2,6 +2,7 @@
 // all players' native hosts in one frame. Methods: LiberaFxGodotPlayer.cpp (playback),
 // LiberaFxGodotPlayerGameIo.cpp, LiberaFxGodotPlayerBindings.cpp, LiberaFxGodotPlayerTestHooks.cpp.
 #pragma once
+#include <chrono>
 #include "liberafx/host/LbFrameInputs.h"
 #include "liberafx/host/LbProjectNodes.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
@@ -48,6 +49,18 @@
 #include <vector>
 
 namespace liberafx::godot_adapter {
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+// #257: where a frame's time goes with many players (ms, summed since the last _test_span_times): every player's own
+// frame inputs (process: camera, owner, quality, point poses), its queueing into the shared world (queue), the shared
+// world's advance (world), and the work after it per player (complete, of which the renderer's hand-off is render).
+struct SpanTimes final { double process = 0, queue = 0, world = 0, complete = 0, render = 0; std::int64_t frames = 0; };
+inline SpanTimes& spanTimes() { static SpanTimes times; return times; }
+struct SpanTimer final {
+    double& into;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~SpanTimer() { into += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(); }
+};
+#endif
 
 using godot::Node;
 using godot::Array;
@@ -256,6 +269,9 @@ public:
         const godot::PackedFloat64Array& camera, double p00, double p11);
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
+    // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
+    // render and frames; reading resets them.
+    Dictionary _test_span_times();
     // #151 fix 2b: the first root CPU sprite drawn on the CPU path and on the GPU sprite chain from the same particles:
     // result, eligible, instances, worst (relative difference), failures and first_failure.
     Dictionary _test_cpu_sprite_parity();
@@ -488,6 +504,9 @@ private:
     // from what updateCurrentCamera samples. One frame per _process (or script advance); when the shared queue refuses
     // a frame, advance() publishes the same frame again (repeatFrame_), cuts and discontinuities included.
     mutable host::FrameInputs frameInputs_;
+    // #257: updateCurrentCamera's camera views, read once per package (cameraViewsPackage_).
+    mutable std::vector<std::string> cameraViews_cache_;
+    mutable const SpawnablePackage* cameraViewsPackage_ = nullptr;
     bool repeatFrame_ = false;
     void resetDiscontinuity();
     // The host quality before every advance, shared or not (Godot has no single built-in tier: quality_tier).

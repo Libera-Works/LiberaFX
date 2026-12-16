@@ -14,25 +14,17 @@
 
 namespace liberafx::godot_adapter {
 
-namespace {
-auto integer(const godot::Dictionary& stats, const char* key) -> std::uint64_t
-{
-    const auto value = stats.get(key, 0);
-    const auto number = static_cast<std::int64_t>(value);
-    return number > 0 ? static_cast<std::uint64_t>(number) : 0u;
-}
-} // namespace
-
 void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
 {
     auto engine = EngineStatistics{};
     auto visibilitySkips = std::uint64_t{}, fluidDrops = std::uint64_t{};
     if (playback_ && playback_->renderer)
     {
-        const auto stats = playback_->renderer->renderStats();
-        engine.vertices = integer(stats, "ribbon_vertices");
-        engine.instances = integer(stats, "cpu_particle_active_records");
-        visibilitySkips += integer(stats, "draw_skips");
+        auto vertices = std::uint64_t{}, records = std::uint64_t{}, skips = std::uint64_t{};
+        playback_->renderer->engineCounts(vertices, records, skips);
+        engine.vertices = vertices;
+        engine.instances = records;
+        visibilitySkips += skips;
     }
     if (playback_ && playback_->gpu)
     {
@@ -51,18 +43,18 @@ void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
     reportedFluidDrops_ = fluidDrops;
 
     // #109: warn once per counter when this effect first drops work; it keeps running. The warning names the limit.
-    auto statistics = EffectStatistics{};
-    if (host.statistics(statistics) != Result::Ok) return;
-    for (auto index = std::size_t{}; index < statistics.counters.size(); ++index)
+    auto counters = decltype(EffectStatistics::counters){};
+    if (host.counters(counters) != Result::Ok) return;
+    for (auto index = std::size_t{}; index < counters.size(); ++index)
     {
         const auto& entry = limits::kLbCounters[index];
-        if (statistics.counters[index] == 0 || std::string_view(entry.kind) == "skip" || index >= 16 ||
+        if (counters[index] == 0 || std::string_view(entry.kind) == "skip" || index >= 16 ||
             (reportedDrops_ & (1u << index)))
             continue;
         reportedDrops_ |= static_cast<uint16_t>(1u << index);
         const auto* limit = findLimit(entry.limit);
         godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", entry.title, ": ",
-            static_cast<int64_t>(statistics.counters[index]),
+            static_cast<int64_t>(counters[index]),
             limit ? godot::String(" [limit ") + limit->id + ": " + limitClassName(limit->limitClass) + "]" : godot::String());
     }
 }

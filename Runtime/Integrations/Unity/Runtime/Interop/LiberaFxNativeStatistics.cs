@@ -152,6 +152,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_statistics(ulong host, NativeEffectStatistics* statistics);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_counters(ulong host, ulong* counters, uint capacity, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_report_engine_statistics(ulong host, NativeEngineStatistics* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_add_engine_count(ulong host, uint counter, ulong count);
@@ -174,6 +176,10 @@ namespace LiberaFx.Unity
                 statistics = values;
                 return result;
             }
+
+            /// <summary>#257: only the counters (no per-system numbers, nothing allocated): read every frame.</summary>
+            internal NativeResult ReadCounters(ulong* counters, uint capacity, out uint count) =>
+                StatisticsInterop.libera_spawnable_host_counters(Alive, counters, capacity, out count);
 
             internal NativeResult ReportEngineStatistics(NativeEngineStatistics values)
             {

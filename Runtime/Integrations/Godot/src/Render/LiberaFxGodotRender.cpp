@@ -286,6 +286,19 @@ auto PackageRenderRenderer::topologyRibbons() const -> godot::Dictionary
     return result;
 }
 
+void PackageRenderRenderer::engineCounts(std::uint64_t& ribbonVertices, std::uint64_t& cpuActiveRecords,
+                                         std::uint64_t& drawSkips) const
+{
+    ribbonVertices = 0;
+    for (const auto& renderable : rootRenderables_)
+        if (renderable.ribbon) ribbonVertices += renderable.ribbon->vertexCount();
+    for (const auto& child : children_)
+        for (const auto& renderable : child.renderables)
+            if (renderable.ribbon) ribbonVertices += renderable.ribbon->vertexCount();
+    cpuActiveRecords = cpuActiveRecords_;
+    drawSkips = visibility_.totals().skipped;
+}
+
 auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
 {
     auto renderInstances = std::uint64_t{};

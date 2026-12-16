@@ -373,6 +373,9 @@ public:
     /// engine's last report and every counter (drops, truncations, skips; ended scopes included). systems, when
     /// given, is replaced by one entry per CPU Particle system (merged over scopes). Owner thread, between advances.
     Result statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems = nullptr) const;
+    /// #257: only statistics' counters, without the per-system numbers (no allocation): what an engine checks every
+    /// frame to warn about the first drop of each kind.
+    Result counters(std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& out) const noexcept;
     /// #153 Estimated bytes this host holds now (host state, queues, child storage, idle and live CPU worlds), not
     /// counting the package it shares with the other hosts of its pool. Prepared pools budget with it.
     std::uint64_t reservedBytes() const noexcept;

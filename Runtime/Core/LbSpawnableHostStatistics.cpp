@@ -13,6 +13,41 @@ void SpawnableHost::Impl::resetStatistics() noexcept
     advanceCount = advanceLastNs = advanceMaxNs = advanceTotalNs = 0;
 }
 
+auto SpawnableHost::counters(
+    std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& counters) const noexcept -> Result
+{
+    counters = {};
+    const auto& host = *impl_;
+    if (host.operationActive) return Result::Busy;
+    auto truncations = host.retiredTruncations;
+    const auto addWorld = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        const auto counted = world->fieldTruncations();
+        truncations.fields += counted.fields;
+        truncations.particleFields += counted.particleFields;
+    };
+    addWorld(host.cpuParticles.get());
+    for (const auto& state : host.templates)
+    {
+        if (!state) continue;
+        for (const auto& instance : state->instances) addWorld(instance.cpuParticles.get());
+    }
+    const auto drops = cpuParticleDrops();
+    counters[static_cast<std::size_t>(StatisticsCounter::CpuSpawns)] = drops.spawns;
+    counters[static_cast<std::size_t>(StatisticsCounter::CpuEvents)] = drops.events;
+    counters[static_cast<std::size_t>(StatisticsCounter::CpuSignals)] = drops.signals;
+    counters[static_cast<std::size_t>(StatisticsCounter::FieldTruncations)] = truncations.fields;
+    counters[static_cast<std::size_t>(StatisticsCounter::ParticleFieldTruncations)] = truncations.particleFields;
+    auto qualityStopSpawns = std::uint64_t{};
+    for (const auto& state : host.templates)
+        if (state) qualityStopSpawns += state->qualitySkippedSpawns;
+    counters[static_cast<std::size_t>(StatisticsCounter::QualityStopSpawns)] = qualityStopSpawns;
+    counters[static_cast<std::size_t>(StatisticsCounter::SignalValueRejects)] = host.valuedSignalRejects; // #257
+    for (std::size_t index = 0; index < counters.size(); ++index)
+        if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
+    return Result::Ok;
+}
+
 auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems) const -> Result
 {
     out = {};
@@ -45,20 +80,7 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
             out.cpuCapacity += system.capacity;
             out.cpuBytes += system.bytes;
         }
-        const auto drops = cpuParticleDrops();
-        auto& counters = out.counters;
-        counters[static_cast<std::size_t>(StatisticsCounter::CpuSpawns)] = drops.spawns;
-        counters[static_cast<std::size_t>(StatisticsCounter::CpuEvents)] = drops.events;
-        counters[static_cast<std::size_t>(StatisticsCounter::CpuSignals)] = drops.signals;
-        counters[static_cast<std::size_t>(StatisticsCounter::FieldTruncations)] = truncations.fields;
-        counters[static_cast<std::size_t>(StatisticsCounter::ParticleFieldTruncations)] = truncations.particleFields;
-        auto qualityStopSpawns = std::uint64_t{};
-        for (const auto& state : host.templates)
-            if (state) qualityStopSpawns += state->qualitySkippedSpawns;
-        counters[static_cast<std::size_t>(StatisticsCounter::QualityStopSpawns)] = qualityStopSpawns;
-        counters[static_cast<std::size_t>(StatisticsCounter::SignalValueRejects)] = host.valuedSignalRejects; // #257
-        for (std::size_t index = 0; index < counters.size(); ++index)
-            if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
+        (void)counters(out.counters);
         out.advanceCount = host.advanceCount;
         out.advanceLastNs = host.advanceLastNs;
         out.advanceMaxNs = host.advanceMaxNs;

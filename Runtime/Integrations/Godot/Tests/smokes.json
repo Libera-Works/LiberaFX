@@ -441,7 +441,7 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 300,
-      "testHooks": false
+      "testHooks": true
     },
     "shared_chandelier_smoke": {
       "files": [

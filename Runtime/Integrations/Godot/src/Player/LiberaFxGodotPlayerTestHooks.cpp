@@ -8,6 +8,20 @@
 namespace liberafx::godot_adapter {
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+Dictionary LiberaEffectPlayer::_test_span_times()
+{
+    auto& times = spanTimes();
+    auto out = Dictionary{};
+    out["process"] = times.process;
+    out["queue"] = times.queue;
+    out["world"] = times.world;
+    out["complete"] = times.complete;
+    out["render"] = times.render;
+    out["frames"] = times.frames;
+    times = {};
+    return out;
+}
+
 Dictionary LiberaEffectPlayer::_test_selected_gpu_spatial(std::int64_t operation)
 {
     auto fields = Dictionary{};

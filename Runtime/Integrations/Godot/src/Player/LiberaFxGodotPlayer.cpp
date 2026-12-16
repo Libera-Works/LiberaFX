@@ -362,7 +362,12 @@ int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Res
             playback_->elapsed = elapsed;
             if (playback_->renderer) {
                 playback_->renderer->setSkipUnseenDraws(skipUnseenDraws_);
-                result = playback_->renderer->advance(*playback_->packageHost, clock.effectTime, playback_->gpu.get(), gpuError_);
+                {
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+                    auto span = SpanTimer{spanTimes().render};
+#endif
+                    result = playback_->renderer->advance(*playback_->packageHost, clock.effectTime, playback_->gpu.get(), gpuError_);
+                }
                 if (result != Result::Ok) {
                     if (!gpuError_.is_empty()) {
                         stop();
@@ -645,7 +650,14 @@ void LiberaEffectPlayer::_process(double delta)
     if (playback_ && playback_->packageHost && playback_->packageHost->supportsSharedExecution())
     {
         const auto time = playback_->elapsed + delta;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        auto inputSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().process});
+#endif
         const auto input = updateCurrentCamera(*playback_->packageHost);
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        inputSpan.reset();
+        auto queueSpan = SpanTimer{spanTimes().queue};
+#endif
         if (input == Result::Ok && std::isfinite(time) && delta >= 0 &&
             shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
         repeatFrame_ = input == Result::Ok; // advance() publishes this frame again (#128, #139)
@@ -670,9 +682,14 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
     frameInputs_.settings.detectReattach = detectReattach_;
     frameInputs_.settings.cameraCutDiscontinuity = detectCameraCut_;
     auto* camera = gameCamera();
-    auto views = std::vector<std::string>{};
-    auto result = host::FrameInputs::cameraViews(host, views);
-    if (result != Result::Ok) return result;
+    // #257: the views come from the package's ports: read them once per package, not every frame.
+    if (cameraViewsPackage_ != &host.package()) {
+        auto result = host::FrameInputs::cameraViews(host, cameraViews_cache_);
+        if (result != Result::Ok) return result;
+        cameraViewsPackage_ = &host.package();
+    }
+    const auto& views = cameraViews_cache_;
+    auto result = Result::Ok;
     frameInputs_.setCamera(host::kLbGameView, cameraSample(camera));
     for (const auto& view : views) {
         if (view == host::kLbGameView) continue;

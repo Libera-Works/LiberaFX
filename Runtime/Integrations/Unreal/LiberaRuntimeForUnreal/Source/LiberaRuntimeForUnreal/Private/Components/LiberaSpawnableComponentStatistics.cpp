@@ -50,23 +50,28 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::VisibilitySkips, visibilitySkips - ReportedVisibilitySkips));
     ReportedVisibilitySkips = visibilitySkips;
 
-    auto statistics = liberafx::EffectStatistics{};
-    if (host.statistics(statistics) != liberafx::Result::Ok) return;
+    // #257: only the counters every frame (no allocation); the full statistics only while stats are collected.
+    auto counters = decltype(liberafx::EffectStatistics::counters){};
+    if (host.counters(counters) != liberafx::Result::Ok) return;
     auto drops = uint64{};
-    for (auto index = size_t{}; index < statistics.counters.size(); ++index)
+    for (auto index = size_t{}; index < counters.size(); ++index)
     {
         const auto& entry = liberafx::limits::kLbCounters[index];
-        drops += statistics.counters[index];
+        drops += counters[index];
         // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
-        if (statistics.counters[index] == 0 || FCStringAnsi::Strcmp(entry.kind, "skip") == 0 || index >= 16 ||
+        if (counters[index] == 0 || FCStringAnsi::Strcmp(entry.kind, "skip") == 0 || index >= 16 ||
             (ReportedDrops & (1u << index)))
             continue;
         ReportedDrops |= uint16(1u << index);
         const auto* limit = liberafx::findLimit(entry.limit);
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s: %llu [limit %s: %s]"), *GetPathName(), ANSI_TO_TCHAR(entry.title),
-            statistics.counters[index], ANSI_TO_TCHAR(entry.limit),
+            counters[index], ANSI_TO_TCHAR(entry.limit),
             limit ? ANSI_TO_TCHAR(liberafx::limitClassName(limit->limitClass)) : TEXT(""));
     }
+#if STATS
+    if (!FThreadStats::IsCollectingData()) return;
+    auto statistics = liberafx::EffectStatistics{};
+    if (host.statistics(statistics) != liberafx::Result::Ok) return;
     INC_DWORD_STAT(STAT_LiberaFxEffects);
     INC_FLOAT_STAT_BY(STAT_LiberaFxCpuMs, float(double(statistics.advanceLastNs) / 1e6));
     INC_DWORD_STAT_BY(STAT_LiberaFxCpuParticles, uint32(statistics.cpuParticles));
@@ -80,6 +85,9 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     SET_DWORD_STAT(STAT_LiberaFxPreparedIdle, uint32(prepared.available));
     SET_DWORD_STAT(STAT_LiberaFxPreparedKiB, uint32(prepared.reservedBytes / 1024));
     SET_DWORD_STAT(STAT_LiberaFxPreparedExhausted, uint32(prepared.exhausted));
+#else
+    static_cast<void>(drops);
+#endif
 }
 
 bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Out) const

@@ -42,6 +42,7 @@ std::uint64_t LiberaEffectPlayer::ownerParentIdentity() const
 void LiberaEffectPlayer::resetDiscontinuity()
 {
     frameInputs_.reset();
+    cameraViewsPackage_ = nullptr; // a new playback reads its package's views again
     repeatFrame_ = false;
 }
 

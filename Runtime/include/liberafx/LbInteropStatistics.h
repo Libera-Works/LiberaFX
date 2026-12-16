@@ -128,6 +128,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEngineStatistics {
 /* statistics->structSize must be at least 8. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
     LiberaSpawnableHostHandle host, LiberaEffectStatistics* statistics);
+/* #257: only the counters of libera_spawnable_host_statistics (LIBERA_STATISTICS_*), without allocating: what an
+   engine reads every frame to warn about the first drop of each kind. Writes min(capacity, *count) values; *count =
+   LIBERA_STATISTICS_COUNTER_COUNT. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_counters(
+    LiberaSpawnableHostHandle host, uint64_t* counters, uint32_t capacity, uint32_t* count);
 /* Per CPU Particle system, merged over scopes. stride = sizeof(LiberaSystemStatistics) as the caller knows it (at
    least 24). Writes min(capacity, *count) elements; *count = all systems. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(

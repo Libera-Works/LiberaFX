@@ -30,17 +30,19 @@ namespace LiberaFx.Unity
             host != null && NativeTopologyCompute.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) == NativeResult.Ok &&
             backend == 1 ? LiberaFxTopologyBackend.ComputeOnly : LiberaFxTopologyBackend.Parent;
 
-        private void ReportStatistics(NativeSpawnableHost current)
+        private unsafe void ReportStatistics(NativeSpawnableHost current)
         {
             GetDrawVisibility(out _, out var skipped, out _);
             if (skipped < reportedVisibilitySkips) reportedVisibilitySkips = 0;
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
             reportedVisibilitySkips = skipped;
-            if (current.ReadStatistics(out var statistics) != NativeResult.Ok) return;
-            for (var index = 0u; index < statistics.counterCount && index < 16; ++index)
+            // #257: the counters only, every frame (the full statistics merge every system and allocate).
+            const int capacity = 16;
+            var counters = stackalloc ulong[capacity];
+            if (current.ReadCounters(counters, capacity, out var count) != NativeResult.Ok) return;
+            for (var index = 0u; index < count && index < capacity; ++index)
             {
-                ulong value;
-                unsafe { value = statistics.counters[index]; }
+                var value = counters[index];
                 if (value == 0 || (reportedDrops & (1 << (int)index)) != 0) continue;
                 // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
                 reportedDrops |= (ushort)(1 << (int)index);
