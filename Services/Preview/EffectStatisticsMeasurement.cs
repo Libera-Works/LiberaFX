@@ -69,6 +69,10 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
         // #274: only GPU systems of templates whose instances run one by one get a line.
         foreach (var row in (GpuBatch ?? []).Where(row => !row.Batched))
             lines.Add($"GPU {row.Name} ({row.TemplateName}): one dispatch per instance ({row.Batch}: {row.Text})");
+        // An engine that does not batch a batching template yet is named, not left silent.
+        foreach (var row in (GpuBatch ?? []).Where(row => row.Batched))
+            foreach (var engine in row.Engines.Where(engine => engine.Value != "batch"))
+                lines.Add($"GPU {row.Name} ({row.TemplateName}) on {engine.Key}: one dispatch per instance ({engine.Value}: {GpuBatchReport.Describe(engine.Value)})");
         lines.AddRange(Counters.Where(counter => counter.Value > 0).Select(counter =>
             $"{counter.Title}: {counter.Value}" + (counter.LimitId is { Length: > 0 } limit ? LimitRegistry.Cite(limit) : "")));
         if (Budget is { } budget) lines.AddRange(budget.Lines()); // #233

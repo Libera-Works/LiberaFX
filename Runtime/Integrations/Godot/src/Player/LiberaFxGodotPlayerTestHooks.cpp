@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuBatch.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 
 namespace liberafx::godot_adapter {
@@ -31,6 +32,11 @@ Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
     out["dispatches"] = static_cast<std::int64_t>(counts.dispatches);
     out["uploads"] = static_cast<std::int64_t>(counts.uploads);
     return out;
+}
+
+void LiberaEffectPlayer::_test_set_gpu_batching(bool enabled)
+{
+    gpu_runtime_detail::setGpuBatching(enabled);
 }
 
 Dictionary LiberaEffectPlayer::_test_shader_cache()

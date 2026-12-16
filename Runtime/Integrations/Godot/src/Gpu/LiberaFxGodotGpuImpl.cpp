@@ -309,6 +309,7 @@ PackageGpuRenderer::Impl::~Impl()
         {
             release(texture);
         }
+        releaseGpuBatchPools(*device, batchPools); // #274
         for (const auto& buffer : standIns)
         {
             release(buffer);

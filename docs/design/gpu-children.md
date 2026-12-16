@@ -23,6 +23,12 @@ bindings and textures. These never split a batch, they are per-instance data: de
 local time, the number of fixed steps this frame, the seed, the Emitter Matrix and its delta, Owner Discontinuity,
 quality tier, field mappings (scene depth and other per-instance mappings), World Field data.
 
+Scope: one placed effect (one player, one Spawnable host). On every engine a batch holds the children of one
+template inside one player: Unreal opens the batch per Spawnable render state (`IssueGpuFrame`), Godot inside one
+`PackageGpuRenderer::advance`, Unity inside one player's frame. Children of the same package played by different
+players do not share a pool yet; joining them across players (one pool per package per world) is a later extension,
+not an engine difference.
+
 Fixed steps: the k-th step of every instance is dispatched together (round k); an instance with fewer steps this
 frame is not in the later rounds' table. Unreal records each round when it ends (one batch scope per round in `IssueGpuFrame`):
 #250 render interpolation copies a system's particles just before its last step, and that copy must see the step
@@ -86,6 +92,18 @@ list is meant to shrink.
 | `particleFields` | Particle Fields and World Field readback of its particles |
 | `instanceFluid` | a texture slot reads a fluid generated in the instance |
 | `worldFields` | the packets read World Fields or Point Sets (per-scope data not in the table yet) |
+
+Engine difference (not a Core reason): **Unity batches GPU children from stage 2.** Stage 1 copies each member's
+particles into the pool and back; Unity copies only whole buffers (Graphics/CommandBuffer.CopyBuffer take no
+offsets) and binds no buffer at an offset, so the copies would be compute dispatches, 4 per member per frame, more
+than the 2 they replace. Unity therefore steps each instance on its own until the pool is the particle storage
+(stage 2, #265 contract: slices, alive counts, a row table, a ParticleBase constant for the per-system passes).
+Statistics and MCP name it per engine (`engines.unity.reason = engineStage1Unsupported`), never silently.
+
+Godot (stage 1, same shape as Unreal): `PackageGpuRenderer::advance` groups the joining systems of one template in
+the player (`LiberaFxGodotGpuBatch.cpp`), copies them into a pool with `buffer_copy` before the compute list, records
+one Spawn and one Update dispatch per pool and copies back after the list. The Spawn and Update passes read the same
+Instances rows (as Godot's single path pushes the same constants to both).
 | `disabled` | batching turned off by the host (comparison tests) |
 | `single` | only one live instance: nothing to batch (not a limit) |
 
@@ -110,7 +128,26 @@ gpu-children: 4,096 particles a child (2 s life). Sparse: 16,384 slots a child, 
 | sparse 64 | 5.30 | 2.48 | GPU wait 2.73 → 1.61: the copies of mostly empty slots |
 
 No case is slower (1 child runs the same path in both, the difference is noise). The large-capacity, low-alive case
-gains least, as the copies move every slot: stage 2 (the pool as the storage) removes them. Godot and Unity: to do.
+gains least, as the copies move every slot: stage 2 (the pool as the storage) removes them.
+
+Godot 4.8 (Forward+), stage 1, 2026-12-17, `gpu_children_smoke` under the measure lock (vsync off, wall-clock ms per
+frame in a steady state, the same build with `_test_set_gpu_batching` off and on). Sparse stops at 60 children: 64 x
+16,384 slots is over Godot's active GPU capacity (1,000,000 particles).
+
+| Children | Unbatched | Batched | Simulation dispatches / uploads per frame |
+|---|---|---|---|
+| 1 | 0.56 | 0.63 | 1 / 1 → 1 / 1 (one system takes the old path in both) |
+| 4 | 0.61 | 0.62 | 4 / 4 → 1 / 2 |
+| 16 | 1.29 | 0.68 | 18 / 16 → 1.3 / 2 |
+| 64 | 4.62 | 1.50 | 93 / 64 → 1.9 / 2 |
+| sparse 1 | 0.51 | 0.62 | (same path in both) |
+| sparse 4 | 0.68 | 0.69 | |
+| sparse 16 | 1.85 | 1.28 | |
+| sparse 60 | 6.40 | 5.75 | the copies of mostly empty slots |
+
+1 child runs the same code in both columns (a group of one never forms a pool), so its difference is run-to-run
+noise. 4 children are even (+0.01 ms): the copies cost about what the 3 saved dispatches did. From 16 up, batching
+wins. Unity: per instance until stage 2 (§5).
 
 ## 7. Tests
 

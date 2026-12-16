@@ -202,6 +202,17 @@ struct GpuDispatchCounts
 void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads) noexcept;
 auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts;
 
+// One simulation step's values of one system (#274): the spawn range, the spawn total before it and the local clock.
+// prepareParticleStep advances the emitter's spawn state (remainder, burst, cursor, totals) as the step records; false:
+// nothing to step this frame (no delta and no burst).
+struct GpuParticleStep
+{
+    std::uint32_t spawnStart = 0, count = 0, spawnTotal = 0;
+    float delta = 0, time = 0;
+};
+auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, bool recordEmptyStep,
+    GpuParticleStep& out) -> bool;
+
 // Record both real interpreter stages against one acquired payload owner.
 // CPU clocks still advance under the existing mode; this is not a transaction.
 // constraints (#108): with ready pipelines and the emitter's solver resources, Begin is recorded before

@@ -14,6 +14,17 @@ public sealed record GpuBatchRow(Guid TemplateId, string TemplateName, Guid Syst
 
     /// <summary>A readable sentence for the reason (a current limit of the batch, not advice about nodes).</summary>
     public string Text => GpuBatchReport.Describe(Batch);
+
+    /// <summary>
+    /// The reason per engine: Core's reason, except where an engine does not batch yet (Unity batches GPU children from
+    /// stage 2, the pool as the particle storage: <see cref="GpuBatchReport.EngineStage1Unsupported"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Engines => new Dictionary<string, string>
+    {
+        ["unreal"] = Batch,
+        ["godot"] = Batch,
+        ["unity"] = Batched ? GpuBatchReport.EngineStage1Unsupported : Batch
+    };
 }
 
 public static class GpuBatchReport
@@ -49,7 +60,13 @@ public static class GpuBatchReport
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate IntPtr FallbackName(uint fallback);
 
-    /// <summary>Reason ids (Core gpu_batch::fallbackName) and their texts.</summary>
+    /// <summary>
+    /// An engine difference, not a Core reason: the engine has no batch over a scratch pool (stage 1) and batches from
+    /// stage 2 (Unity: buffers are copied whole only, so the copies would cost more than the batch saves).
+    /// </summary>
+    public const string EngineStage1Unsupported = "engineStage1Unsupported";
+
+    /// <summary>Reason ids (Core gpu_batch::fallbackName, and the engine difference) and their texts.</summary>
     public static string Describe(string batch) => batch switch
     {
         "batch" => "the instances run together, one dispatch per step",
@@ -62,6 +79,7 @@ public static class GpuBatchReport
         "particleFields" => "Particle Fields and field readback still run per instance",
         "instanceFluid" => "a texture slot reads a fluid of the instance: still per instance",
         "worldFields" => "World Field and Point Set reads still run per instance",
+        EngineStage1Unsupported => "this engine batches GPU children from stage 2 (the pool as the particle storage); per instance until then",
         _ => batch
     };
 

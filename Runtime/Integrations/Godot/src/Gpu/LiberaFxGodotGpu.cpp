@@ -711,16 +711,31 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         auto& device = *impl_->device;
         for (auto& emitter : impl_->emitters)
         {
-            auto& resourceOwner = emitter.particleResources();
-            if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, kLbFieldMappingBytes, resourceOwner.fieldMappingData) != OK)
+            emitter.qualityTier = impl_->qualityTier;
+            if (!emitter.qualityStopped) emitter.stopCleared = false;
+        }
+        // #274: the systems of one template step in one pool (copied in here, back after the compute list). Stopped
+        // systems never join, so the clears below do not touch a pool member.
+        if (!prepareGpuBatches(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, impl_->emitters,
+                impl_->batchPools, elapsed, delta, spawnPerSecond, impl_->batchRounds, impl_->batchedEmitters))
+            return fail(error, "Could not prepare the GPU template pools", Result::NotReady);
+        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
+        {
+            auto& resourceOwner = impl_->emitters[index].particleResources();
+            // #274: a system that steps in its template's pool reads its field rows from the pool's upload.
+            if (!impl_->batchedEmitters[index])
             {
-                return fail(error, "Could not upload generated field coordinates", Result::NotReady);
+                if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, kLbFieldMappingBytes, resourceOwner.fieldMappingData) != OK)
+                {
+                    return fail(error, "Could not upload generated field coordinates", Result::NotReady);
+                }
+                countGpuDispatch(0, 0, 1);
             }
             if (!uploadWorldFields(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, resourceOwner))
             {
                 return fail(error, "Could not upload World Fields", Result::NotReady);
             }
-            countGpuDispatch(0, 0, 2);
+            if (resourceOwner.worldFieldWords != 0) countGpuDispatch(0, 0, 1);
         }
         // #140: Point Set snapshots of the previous frame, installed into the readers' uploaded World Field data.
         if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters))
@@ -757,11 +772,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         }
         countGpuDispatch(1, 0, 0);
         device.compute_list_bind_compute_pipeline(list, impl_->pipeline);
-        for (auto& emitter : impl_->emitters) {
+        recordGpuBatches(device, list, impl_->parameters, impl_->batchRounds);
+        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index) {
+            auto& emitter = impl_->emitters[index];
             auto& resourceOwner = emitter.particleResources();
-            emitter.qualityTier = impl_->qualityTier;
             if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
-            emitter.stopCleared = false;
+            if (impl_->batchedEmitters[index]) continue; // #274: stepped in its template's pool
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
                     nullptr, nullptr, false, &impl_->constraintPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
             {
@@ -770,6 +786,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
         }
         device.compute_list_end();
+        if (!finishGpuBatches(device, impl_->batchRounds))
+            return fail(error, "Could not copy the GPU template pools back", Result::NotReady);
         for (auto& emitter : impl_->emitters)
         {
             if (emitter.qualityStopped) continue; // #231

@@ -793,7 +793,7 @@ GPU particle compiler (LiberaGpu.Core), GPU editor workspace, program delivery a
 
 - Depends on: `gpu-particles`, `emit-patterns`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/gpu/LbGpuBatch.h`, `Runtime/Core/LbGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd`, `Services/Preview/GpuBatchReport.cs`, `Tests/DrawOrderTests.GpuChildren.cs`, `docs/design/gpu-children.md`
+- Files: `Runtime/include/liberafx/gpu/LbGpuBatch.h`, `Runtime/Core/LbGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuBatch.*`, `Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd`, `Services/Preview/GpuBatchReport.cs`, `Tests/DrawOrderTests.GpuChildren.cs`, `docs/design/gpu-children.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

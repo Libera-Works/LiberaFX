@@ -1341,7 +1341,9 @@ GPU children (#274): `gpuBatch` lists each GPU Particle inside a Spawnable
 Group with `batch` (the engines run all its live instances in one dispatch per
 step, whatever their time speed) or `perInstance` with a `reason` (topology,
 constraints, events, pointSetPublish, particleFields, instanceFluid,
-worldFields). These are current limits of the batch that are being extended:
+worldFields). `engines` gives the same per engine: Unity says
+`engineStage1Unsupported` until its stage 2 (Unreal and Godot batch today).
+These are current limits of the batch that are being extended:
 mention them when the user asks why many hits cost GPU time, but never tell the
 user to avoid those nodes.
 CPU cost (#271, `cpuCost`, on by default): `libera_statistics` also times the

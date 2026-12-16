@@ -882,21 +882,14 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     return Result::Ok;
 }
 
-auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitter& emitter,
-    EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t),
-    void* prepareContext, bool recordEmptyStep, const GpuConstraintPipelines* constraints,
-    const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
+auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, bool recordEmptyStep,
+    GpuParticleStep& out) -> bool
 {
-    if (resourceOwner.writeSealed)
-    {
-        return false;
-    }
     const auto localTime = std::max(0.0, elapsed - emitter.startTime);
     const auto localDelta = std::min(delta, localTime);
     if (localDelta == 0 && emitter.pendingBurst == 0 && !recordEmptyStep)
     {
-        return true;
+        return false;
     }
     const auto amount = emitter.remainder + (emitter.dynamicSpawnRate ? emitter.sampledSpawnRate :
         emitter.spawnRate >= 0 ? emitter.spawnRate : spawnPerSecond) * std::min(localDelta, emitter.emissionSeconds);
@@ -910,29 +903,53 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         count += std::min(room, emitter.pendingBurst);
         emitter.pendingBurst = 0;
     }
-    // gpu-particle push constants (std430, 128 bytes): Capacity, SpawnStart, SpawnCount, DeltaTime,
-    // Time, EmitterSeed, SpawnTotal (#213), WorldFieldWordCount, TracePass, TraceCount, QualityTier (#109, tier + 1),
-    // EmitterPosition at 48, EmitterRows at 64. The spawn range wraps around the ring in one dispatch.
-    auto* parameters = uniforms.ptrw();
-    std::fill_n(parameters, kLbPushConstantBytes, std::uint8_t{0});
-    putWord(parameters, emitter.capacity);
-    putWord(parameters + 4, emitter.cursor);
-    putWord(parameters + 8, count);
-    putFloat(parameters + 12, static_cast<float>(localDelta));
-    putFloat(parameters + 16, static_cast<float>(localTime));
-    putWord(parameters + 20, emitter.seed);
-    putWord(parameters + 24, emitter.spawnTotal);
+    out.spawnStart = emitter.cursor;
+    out.count = count;
+    out.spawnTotal = emitter.spawnTotal;
+    out.delta = static_cast<float>(localDelta);
+    out.time = static_cast<float>(localTime);
     ++emitter.frame;
     emitter.spawnTotal += count;
-    putWord(parameters + 28, resourceOwner.worldFieldWords);
-    putWord(parameters + 40, emitter.qualityTier);
-    // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.
-    const auto spawnStart = emitter.cursor;
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;
     if (emitter.constraints.enabled)
     {
-        emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, spawnStart, count, emitter.capacity);
+        emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
     }
+    return true;
+}
+
+auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitter& emitter,
+    EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
+    double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t),
+    void* prepareContext, bool recordEmptyStep, const GpuConstraintPipelines* constraints,
+    const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
+{
+    if (resourceOwner.writeSealed)
+    {
+        return false;
+    }
+    auto step = GpuParticleStep{};
+    if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, recordEmptyStep, step))
+    {
+        return true;
+    }
+    const auto count = step.count;
+    const auto localDelta = double{step.delta};
+    // gpu-particle push constants (std430, 128 bytes): Capacity, SpawnStart, SpawnCount, DeltaTime,
+    // Time, EmitterSeed, SpawnTotal (#213), WorldFieldWordCount, TracePass, TraceCount, QualityTier (#109, tier + 1),
+    // EmitterPosition at 48, EmitterRows at 64. The spawn range wraps around the ring in one dispatch.
+    // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.
+    auto* parameters = uniforms.ptrw();
+    std::fill_n(parameters, kLbPushConstantBytes, std::uint8_t{0});
+    putWord(parameters, emitter.capacity);
+    putWord(parameters + 4, step.spawnStart);
+    putWord(parameters + 8, count);
+    putFloat(parameters + 12, step.delta);
+    putFloat(parameters + 16, step.time);
+    putWord(parameters + 20, emitter.seed);
+    putWord(parameters + 24, step.spawnTotal);
+    putWord(parameters + 28, resourceOwner.worldFieldWords);
+    putWord(parameters + 40, emitter.qualityTier);
     const auto solve = constraints && constraints->ready() && emitter.constraints.enabled &&
         resourceOwner.constraintSolver.ready() && interpreterPipeline.is_valid();
     const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal,

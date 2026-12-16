@@ -4,6 +4,7 @@
 // View fallback and the emitter seed. Sprite materials and models stay Core's types for the player's resolvers.
 #include "LiberaFxGodotGpuInternal.h"
 #include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/gpu/LbGpuBatch.h"
 
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -146,6 +147,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         return fail(error, "Godot GPU requires one Spawn, Update and RenderSprite per GPU program", Result::UnsupportedBinary);
     const auto& renderer = program.renderers[0];
     out.nodeId = program.nodeId;
+    out.batchFallback = static_cast<std::uint8_t>(liberafx::gpu_batch::programFallback(program)); // #274
     out.capacity = program.capacity;
     out.customFloatStride = program.customFloatStride;
     out.spawnRate = program.spawnRate.value_or(-1.0);

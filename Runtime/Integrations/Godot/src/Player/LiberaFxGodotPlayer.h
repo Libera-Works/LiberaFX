@@ -282,6 +282,8 @@ public:
     Dictionary _test_shader_cache();
     // #274: GPU particle simulation since the last call (any player): compute lists, dispatches and uploads; reading resets.
     Dictionary _test_gpu_dispatch_counts();
+    // #274: the systems of one template step in one pool (true, the default) or each on its own (any player).
+    void _test_set_gpu_batching(bool enabled);
     // #151 fix 2b: the first root CPU sprite drawn on the CPU path and on the GPU sprite chain from the same particles:
     // result, eligible, instances, worst (relative difference), failures and first_failure.
     Dictionary _test_cpu_sprite_parity();

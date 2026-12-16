@@ -128,10 +128,15 @@ internal static class StatisticsTests
         var children = EffectStatisticsMeasurement.Measure(DrawOrderTests.GpuChildrenDocument(), library, 0.1);
         Require(children.GpuBatch is [{ Batch: "batch", Name: "Child sparks", TemplateName: "Child" }],
             "the GPU children template batches: " + string.Join("; ", children.GpuBatch?.Select(row => $"{row.TemplateName}/{row.Name}: {row.Batch}") ?? []));
-        Require(!children.Lines().Any(line => line.Contains("one dispatch per instance")), "a batched template shows no per-instance line");
+        Require(children.Lines().Where(line => line.Contains("one dispatch per instance")).ToList() is [var unityLine] &&
+            unityLine.Contains("on unity") && unityLine.Contains("engineStage1Unsupported"),
+            "a batched template shows only the engine that does not batch yet (Unity)");
         var childrenJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(children));
         Require(childrenJson.Contains("\"gpuBatch\":[{") && childrenJson.Contains("\"batch\":\"batch\""), "MCP gpuBatch: " + childrenJson);
-        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields" })
+        Require(childrenJson.Contains("\"reason\":\"engineStage1Unsupported\"") &&
+            children.GpuBatch is [{ Engines: var engines }] && engines["godot"] == "batch" && engines["unity"] == GpuBatchReport.EngineStage1Unsupported,
+            "MCP gpuBatch names the engine that does not batch yet (Unity): " + childrenJson);
+        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields", GpuBatchReport.EngineStage1Unsupported })
             Require(GpuBatchReport.Describe(reason) != reason, "a text for the batch reason " + reason);
         Console.WriteLine($"Statistics: {report.Last.CpuParticles} particles, {report.AdvanceAverageMs:0.000} ms a frame; " +
                           $"capacity 8 dropped {spawns.Value} spawns.");

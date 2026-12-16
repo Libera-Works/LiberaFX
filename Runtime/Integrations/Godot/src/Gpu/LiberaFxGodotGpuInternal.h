@@ -139,6 +139,8 @@ struct EmitterConfig {
     // Ribbon renderers of these particles built on the GPU (#82 W8-4); at most 8.
     std::vector<GpuTopologyDraw> topologyDraws;
     NodeId nodeId{}; // The GPU program's node.
+    // #274: why this program's instances cannot share one dispatch per step (Core gpu_batch; 0 = they can).
+    std::uint8_t batchFallback = 2; // Disabled until the payload says
     // World Field source through GPU readback (#82 W8-5); no tags: not a source.
     GpuFieldSourceConfig fieldSource;
     // Particle Fields this system feeds (#120, GPU gather + readback); empty: none.
