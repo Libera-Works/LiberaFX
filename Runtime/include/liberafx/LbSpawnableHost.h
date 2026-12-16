@@ -71,6 +71,9 @@ struct SpawnableHostEvent final {
 // particles always build theirs on the GPU. Values match LIBERA_TOPOLOGY_BACKEND_*.
 enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
+// #151: whether hosts may start LIBERA FX's own thread pool when the engine gives no scheduler (see
+// SpawnableHostOptions::cpuParticleCorePool).
+inline constexpr bool kLbCpuParticleCorePoolDefault = true;
 struct SpawnableHostOptions final {
     std::size_t maxActivePerTemplate = 32;
     std::size_t memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
@@ -85,6 +88,9 @@ struct SpawnableHostOptions final {
     // The engine's jobs for those lanes (Unreal tasks); empty = LIBERA FX's own process-wide pool. Jobs are joined
     // before advance returns; a refused job only costs its lane.
     JobScheduler cpuParticleScheduler{};
+    // Without a scheduler: whether LIBERA FX may start its own pool of threads for those lanes (false = one lane
+    // unless the engine gives a scheduler). kLbCpuParticleCorePoolDefault is the one place that sets the default.
+    bool cpuParticleCorePool = kLbCpuParticleCorePoolDefault;
     // Live particles a system needs per lane before it uses one more (below it, waking a lane costs more than it
     // saves; measured in docs/design/cpu-particle-speed.md, part 3). Tests lower it.
     std::uint32_t cpuParticlesPerLane = 1024;

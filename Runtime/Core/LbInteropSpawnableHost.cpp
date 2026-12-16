@@ -94,8 +94,12 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
     options.topologyBackend = static_cast<liberafx::TopologyBackend>(c.topologyBackend);
     if (c.cpuTopologyMaxCoordinators)
       options.cpuTopologyMaxCoordinators = static_cast<std::size_t>(c.cpuTopologyMaxCoordinators);
-    if (c.structSize >= offsetof(LiberaSpawnableHostOptions, reservedWorkers))
+    if (c.structSize >= offsetof(LiberaSpawnableHostOptions, cpuParticleThreadPool))
       options.cpuParticleWorkers = c.cpuParticleWorkers;
+    if (c.structSize >= sizeof(LiberaSpawnableHostOptions)) {
+      if (c.cpuParticleThreadPool > 2) return LIBERA_INVALID_ARGUMENT;
+      if (c.cpuParticleThreadPool != 0) options.cpuParticleCorePool = c.cpuParticleThreadPool == 1;
+    }
   }
   return LIBERA_OK;
 }

@@ -120,7 +120,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
        system's Update may use, the caller included; 0 = automatic (hardware threads, at most 8), 1 = one thread.
        Results are bit-identical for any value. */
     uint32_t cpuParticleWorkers;
-    uint32_t reservedWorkers;
+    uint32_t cpuParticleThreadPool; /* 0 = the runtime's default, 1 = may start its own threads, 2 = never (one thread) */
 } LiberaSpawnableHostOptions;
 /* structSize of a caller built before cpuParticleWorkers. */
 #define LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1 64u
