@@ -83,8 +83,13 @@ namespace LiberaFx.Unity
         {
             if (hooked) return;
             hooked = true;
+            // Workers blocked in native code keep the runtime from shutting down (the editor hangs in "Cleanup mono"),
+            // so every way out stops them: player quit, editor quit, domain reload and process exit.
             Application.quitting += Shutdown;
+            AppDomain.CurrentDomain.DomainUnload += (sender, args) => Shutdown();
+            AppDomain.CurrentDomain.ProcessExit += (sender, args) => Shutdown();
 #if UNITY_EDITOR
+            UnityEditor.EditorApplication.quitting += Shutdown;
             UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Shutdown;
 #endif
         }
