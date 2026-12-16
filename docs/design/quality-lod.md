@@ -353,7 +353,7 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
 - Per engine: Unity decides with this frame's camera bands (`LiberaFxLodViews.Builds`, the band is kept for the frame
   so the per-camera check agrees), Godot with this frame's camera bands (`lod_views::drawnAnywhere`, the same key and
   anchor as the layer mask), Unreal with the views of the last two frames (`LiberaLodViews::Builds`): a draw not built
-  this frame is hidden in this frame's views (`OffFrame`), so it comes back one frame after a view's band includes it.
+  stays hidden in every view until it is built again (`FScope::Off`), so it comes back one frame after a view's band includes it.
 - Where it lives: the per-view band state and the "builds / comes back / goes away" decision stay in one place per
   engine, next to the per-view filter (Unreal `LiberaLodViews::Builds` and `Apply`, Unity `LiberaFxLodViews.Builds` and
   `Draws`, Godot `lod_views::drawnAnywhere` and `layerMask`). #249 (an LOD transition window: at a band border the

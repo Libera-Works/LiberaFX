@@ -28,9 +28,10 @@ struct FScope
     TArray<FPrimitiveComponentId> Tokens; // by entry
     // The last frame some view drew each entry, and the last frame Apply decided for the scope (0 = never).
     TArray<uint64> DrawnFrame;
-    // #236: the frame Builds last said no for each entry; Apply hides it in that frame even where the band draws it, so
-    // render data not built this frame is never shown.
-    TArray<uint64> OffFrame;
+    // #236: Builds said no for the entry when it last decided; Apply hides it even where the band draws it until Builds
+    // says yes again, so render data that was not built is never shown. (Not a frame number: an automation test runs
+    // many updates inside one engine frame.)
+    TArray<bool> Off;
     uint64 AppliedFrame = 0;
     uint64 Key = 0;
 };

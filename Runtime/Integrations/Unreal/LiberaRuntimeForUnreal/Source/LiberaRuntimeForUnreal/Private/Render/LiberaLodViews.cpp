@@ -67,7 +67,7 @@ TSharedPtr<FScope> Register(const UObject* owner, double unitsPerMetre, liberafx
         const FPrimitiveSceneInfoData allocation;
         scope->Tokens.Add(allocation.PrimitiveSceneId);
         scope->DrawnFrame.Add(0);
-        scope->OffFrame.Add(0);
+        scope->Off.Add(false);
     }
     scope->Levels = std::make_shared<const liberafx::levels::DrawLevels>(std::move(levels));
     Registry::Scopes().RemoveAll([](const TWeakPtr<FScope>& item) { return !item.IsValid(); });
@@ -91,12 +91,15 @@ bool Builds(const TSharedPtr<FScope>& scope, int32 entry)
     if (!scope || !scope->DrawnFrame.IsValidIndex(entry)) return true;
     const auto& levels = *scope->Levels;
     const auto tier = CurrentTier(levels.defaultTier);
-    if (!liberafx::levels::limited(levels, entry, tier)) return true;
-    const auto& membership = levels.entries[static_cast<std::size_t>(entry)].tiers[tier];
-    const auto never = !membership.all && membership.bands == 0;
-    if (!never && (scope->AppliedFrame == 0 || GFrameCounter - scope->DrawnFrame[entry] <= 2)) return true;
-    scope->OffFrame[entry] = GFrameCounter;
-    return false;
+    auto build = !liberafx::levels::limited(levels, entry, tier);
+    if (!build)
+    {
+        const auto& membership = levels.entries[static_cast<std::size_t>(entry)].tiers[tier];
+        const auto never = !membership.all && membership.bands == 0;
+        build = !never && (scope->AppliedFrame == 0 || GFrameCounter - scope->DrawnFrame[entry] <= 2);
+    }
+    scope->Off[entry] = !build;
+    return build;
 }
 
 uint32 CurrentTier(uint32 projectDefault)
@@ -152,7 +155,7 @@ void Apply(const UWorld* world, FSceneView& view)
             const auto drawn = liberafx::levels::enabled(levels, entry, tier, band);
             if (drawn) scope->DrawnFrame[entry] = GFrameCounter;
             // #236: an entry not built this frame stays hidden in this frame's views.
-            if (!drawn || scope->OffFrame[entry] == GFrameCounter) view.HiddenPrimitives.Add(scope->Tokens[entry]);
+            if (!drawn || scope->Off[entry]) view.HiddenPrimitives.Add(scope->Tokens[entry]);
         }
     }
 }

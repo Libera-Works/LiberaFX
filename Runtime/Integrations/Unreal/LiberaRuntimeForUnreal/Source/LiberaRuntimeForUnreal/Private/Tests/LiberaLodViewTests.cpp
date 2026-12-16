@@ -285,6 +285,8 @@ bool FLiberaLodViewTest::RunTest(const FString&)
                 auto report = FString{};
                 if (!runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), bytes, report))
                 {
+                    // A stopped system holds a fresh state whose particle buffer is made by its next step: none exist.
+                    if (runtime->IsQualityStopped()) continue;
                     AddError(TEXT("GPU particle readback: ") + report);
                     return -1;
                 }
