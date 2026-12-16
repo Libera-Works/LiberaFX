@@ -36,7 +36,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
     {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},
     {"gpu-particle-capacity", LimitClass::Constraint, "GPU particle capacity", "Capacity of each GPU Particle system (bytes and 32-bit addressing)"},
-    {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "128 registers per kernel"},
+    {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "512 register words per kernel"},
     {"gpu-texture-slots", LimitClass::Constraint, "Textures per GPU Particle", "4 texture reads per GPU Particle (Spawn and Update together)"},
     {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},
     {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},

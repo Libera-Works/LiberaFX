@@ -42,7 +42,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
 | `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
-| `gpu-registers` | 本当の制約 | カーネルあたり 128 レジスタ（同じ命令は 1 つのレジスタを共有） |
+| `gpu-registers` | 本当の制約 | カーネルあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
 | `gpu-texture-slots` | 本当の制約 | GPU パーティクルあたりテクスチャ 4 枚（フローマップ、Fluid 2D と Fluid 3D の Field、Scene Depth） |
 | `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU パーティクルは 8） |
 | `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV（GPU パーティクルは 4） |

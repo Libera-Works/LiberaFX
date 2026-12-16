@@ -16,15 +16,17 @@ All three profiles cover GPU instruction IDs `0..43` (including noise and FlowMa
 sampling); changes to that list belong in `GpuBackendCapabilities`. No
 profile advertises writable storage textures or arbitrary buffers. Work memory
 is capped at 256 MiB per program in the compiler profiles. The Unreal profile
-also checks the 256-register limit and charges the declared scratch and packet
-memory. Engine admission may impose additional limits on device resources or
+and Godot profiles also check the 512-register-word limit and charge the declared scratch and
+packet memory. Engine admission may impose additional limits on device resources or
 aggregate usage.
 
 ## ABI, resources, and ownership
 
-- LGPK (version 1) is little-endian, with a 64-byte header and 64-byte instructions.
-  `CompiledRegisterKernel` is the authoritative encoder; do not marshal
-  host-language structs directly. The shared particle stride is 80 bytes
+- LGPK (version 1) is little-endian: a 64-byte header, 32-byte instructions and a
+  constant pool (#225; the format is in `docs/design/vm-typed-values.md`, "#225: the
+  concrete GPU format"). Registers are 32-bit words, word-major in a `uint` buffer
+  of capacity × register words. `CompiledRegisterKernel` and `GpuEncodedKernel` are
+  the authoritative encoder; do not marshal host-language structs directly. The shared particle stride is 80 bytes
   (`ParticleAbi`), and the exported dispatch width is 64 threads.
 - Extended attributes use a deterministic uint sidecar with typed bit decoding,
   included in the work-memory budget. Program metadata (version 1) always describes
