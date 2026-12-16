@@ -250,8 +250,33 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
         const auto local = pose ? matrix * pose->GetComponentSpaceTransforms()[parent].ToInverseMatrixWithScale() : FMatrix{};
         const auto worldMatrix = pose ? pose->GetBoneMatrix(bone) : FMatrix{};
         auto pass = true;
-        auto checkSpace = [&](const char* space, const FMatrix& expected)
+        // SOURCE matrices reach the effect in effect space (#161, #162): column vectors, effect axes taken from the
+        // host axes by EffectAxes (+X=1, +Y=2, +Z=3, signed) and translation in metres (HostUnitsPerMetre).
+        auto toEffect = [&](const FMatrix& host)
         {
+            const auto axes = effect->EffectAxes;
+            const int32 picks[3] = {axes.X, axes.Y, axes.Z};
+            auto hostAxis = [&](int32 row, const FVector& value)
+            {
+                return FMath::Sign(double(picks[row])) * value[FMath::Abs(picks[row]) - 1];
+            };
+            auto result = FMatrix{FMatrix::Identity};
+            for (auto row = 0; row < 3; ++row)
+            {
+                for (auto col = 0; col < 3; ++col)
+                {
+                    // Host column vector of the effect's col axis is the image (row vector of the UE matrix) of that host axis.
+                    const auto image = host.GetScaledAxis(EAxis::Type(FMath::Abs(picks[col])));
+                    result.M[col][row] = FMath::Sign(double(picks[col])) * hostAxis(row, image);
+                }
+            }
+            const auto origin = host.GetOrigin() / effect->HostUnitsPerMetre;
+            for (auto row = 0; row < 3; ++row) result.M[3][row] = hostAxis(row, origin);
+            return result;
+        };
+        auto checkSpace = [&](const char* space, const FMatrix& hostExpected)
+        {
+            const auto expected = toEffect(hostExpected);
             const auto name = std::string(prefix) + space;
             auto values = TArray<double>{}, valid = TArray<double>{};
             auto equal = read(name, values) && values.Num() == 16 &&
@@ -262,6 +287,14 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
                 {
                     equal = FMath::IsNearlyEqual(values[row * 4 + col], pose ? expected.M[col][row] : 0.0, 0.001);
                 }
+            }
+            if (!equal)
+            {
+                auto actual = FString{};
+                for (const auto value : values) actual += FString::Printf(TEXT("%.4f "), value);
+                AddInfo(FString::Printf(TEXT("%hs: valid %s, values %s; expected %s"), name.c_str(),
+                    valid.Num() == 1 ? *FString::SanitizeFloat(valid[0]) : TEXT("missing"), *actual,
+                    pose ? *expected.ToString() : TEXT("zero")));
             }
             pass &= TestTrue(UTF8_TO_TCHAR(name.c_str()), equal);
         };
