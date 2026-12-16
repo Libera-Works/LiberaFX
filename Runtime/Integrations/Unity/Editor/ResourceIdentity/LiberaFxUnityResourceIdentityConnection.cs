@@ -41,6 +41,9 @@ namespace LiberaFx.Unity
         private bool showLivePreview = true;
         private int queuedPreviewBytes;
         private LiberaFxUnityWssPreview preview;
+        private ulong programSequence;          // #263: the last program the preview applied
+        private string lastStatistics;          // #263: the last "statistics" message sent
+        private double nextStatistics;
         internal GameObject PreviewObject => preview?.PreviewObject;
         internal string Status => status;
 
@@ -244,7 +247,7 @@ namespace LiberaFx.Unity
                     ? new UriBuilder(uri) { Query = "protocol=3&unityPackagePreview=1" }.Uri : uri;
                 candidate = await OpenPinnedWebSocketAsync(connectionUri, accessToken, expectedFingerprint, stop.Token);
                 var acceptedCapabilities = showLivePreview
-                    ? "\"assets\",\"resourceIdentity\",\"unityPackagePreview\"" : "\"assets\",\"resourceIdentity\"";
+                    ? "\"assets\",\"resourceIdentity\",\"unityPackagePreview\",\"statistics\"" : "\"assets\",\"resourceIdentity\"";
                 var hello = Encoding.UTF8.GetBytes(
                     "{\"type\":\"hello\",\"engine\":\"Unity\",\"role\":\"editor\",\"version\":1," +
                     "\"capabilities\":[" + acceptedCapabilities + "],\"viewerName\":\"Unity Editor\"}");
@@ -487,6 +490,7 @@ namespace LiberaFx.Unity
                     }
                     if (sequence != 0)
                     {
+                        programSequence = sequence;
                         _ = SendResponseAsync(client, "{\"type\":\"package_preview_ack\",\"programSequence\":" +
                             sequence.ToString(CultureInfo.InvariantCulture) + "}", stop.Token);
                     }
@@ -498,6 +502,7 @@ namespace LiberaFx.Unity
                     Repaint();
                 }
             }
+            SendStatistics(client, stop);
             // #239 the effect plays in the Scene view: follow Place at, step toward the preview time and repaint.
             try { preview?.Tick(); }
             catch (Exception error)
@@ -506,6 +511,19 @@ namespace LiberaFx.Unity
                 status = "Unity preview stopped: " + error.Message;
                 Repaint();
             }
+        }
+
+        // #263: the previewed effect's counters, when they changed (once a second at most). Nothing is sent until a
+        // counter is nonzero; afterwards every change, a return to zero included (a new program starts a new host).
+        private void SendStatistics(WebSocket client, CancellationTokenSource stop)
+        {
+            if (preview == null || programSequence == 0 || EditorApplication.timeSinceStartup < nextStatistics) return;
+            nextStatistics = EditorApplication.timeSinceStartup + 1.0;
+            var message = preview.StatisticsMessage(programSequence);
+            if (message == null || message == lastStatistics) return;
+            if (lastStatistics == null && message.Contains("\"counters\":{}")) return;
+            lastStatistics = message;
+            _ = SendResponseAsync(client, message, stop.Token);
         }
 
         private async Task SendResponseAsync(WebSocket client, string response, CancellationToken stop)
@@ -538,6 +556,8 @@ namespace LiberaFx.Unity
             }
             socket = null;
             connecting = false;
+            programSequence = 0;
+            lastStatistics = null;
             cancellation?.Dispose();
             cancellation = null;
             requests.Clear();

@@ -713,6 +713,9 @@ public:
         (docs/site/limits-and-costs.md). False when nothing plays. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetEffectStatistics(FLiberaEffectStatistics& Statistics) const;
+    /** #263: the counters (LbStatistics.h ids, cumulative) and the per-frame limit of valued signal firings, without
+        allocating in Core; what the editor connection sends as its "statistics" message. False when nothing plays. */
+    bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
 
     /** #153 the prepared playback pools of this component's world: hosts, idle hosts, growth and estimated bytes.
         False outside a game world. Also in "stat LiberaFX". */

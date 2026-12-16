@@ -39,7 +39,7 @@
     <ListBox Grid.Row="1" x:Name="Peers" SelectionChanged="OnSelectionChanged">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="servicesPreview:PreviewPeer">
-          <Grid Margin="8,6" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto">
+          <Grid Margin="8,6" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Classes="editor-title" Text="{Binding Engine}" />
               <TextBlock Text="{Binding EngineVersion}" VerticalAlignment="Center" />
@@ -50,6 +50,8 @@
             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RemoteAddress}" Margin="12,4,0,4" />
             <TextBlock Grid.Row="2" Classes="editor-label" Text="{Binding ClientId}" />
             <TextBlock Grid.Row="2" Grid.Column="1" Classes="editor-label" Text="{Binding ConnectedAt}" />
+            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Classes="editor-warning" Text="{Binding StatisticsWarning}" TextWrapping="Wrap"
+                       Margin="0,4,0,0" IsVisible="{Binding StatisticsWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </Grid>
         </DataTemplate>
       </ListBox.ItemTemplate>

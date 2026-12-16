@@ -1631,6 +1631,7 @@ internal static class Program
             EditorInterfaceTests.VerifyGraphToolbars();
             CompiledPreviewProtocolTests.Run();
             PreviewTelemetryTests.Run();
+            PreviewStatisticsTests.Run();
             McpParameterTests.Run();
             PreviewAssetMcpTests.Run();
             ProjectFileMcpTests.Run();
@@ -1760,6 +1761,7 @@ internal static class Program
         Console.WriteLine("Preview parameter deltas, slow-client baselines and TLS resynchronization checks passed.");
         CompiledPreviewProtocolTests.Run();
         PreviewTelemetryTests.Run();
+        PreviewStatisticsTests.Run();
         McpParameterTests.Run();
         ProjectFileMcpTests.Run();
         Console.WriteLine("Compiled preview protocol, playback baselines and TLS transport checks passed.");

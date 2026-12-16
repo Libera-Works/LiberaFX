@@ -18,19 +18,31 @@ public sealed record PreviewProfile(long ProgramSequence, ulong SnapshotId, ulon
 public sealed record PreviewValue(Guid NodeId, IReadOnlyList<double> Components);
 public sealed record PreviewValues(long ProgramSequence, double EvaluationTime, IReadOnlyList<PreviewValue> Values);
 public sealed record PreviewProfileControl(bool Enabled, bool Nodes, bool Accessors, int IntervalMs);
+// #263: the engine's statistics of the previewed effect (cumulative counters of LbStatistics.h and the limits behind
+// them), sent when they change. Only the keys in PreviewTelemetryStore.StatisticsCounters / StatisticsLimits are kept.
+public sealed record PreviewStatistics(long ProgramSequence, IReadOnlyDictionary<string, ulong> Counters,
+    IReadOnlyDictionary<string, ulong> Limits);
 public sealed record PreviewPeer(Guid ClientId, int Protocol, string? Engine, string? Role,
     IReadOnlyList<string> Capabilities, PreviewProfile? Profile, PreviewValues? Values,
     bool ProfilePending, PreviewProfileControl? RequestedProfile, IReadOnlyList<Guid> WatchedNodes,
     string? ViewerName = null, string? EngineVersion = null, string? Platform = null,
     string? RemoteAddress = null, DateTimeOffset ConnectedAt = default, DateTimeOffset LastReceivedAt = default,
     long? SentProgramSequence = null, long? AcknowledgedProgramSequence = null,
-    bool AwaitingProgramAcknowledgement = false);
+    bool AwaitingProgramAcknowledgement = false, PreviewStatistics? Statistics = null)
+{
+    /// <summary>The warning the editor shows for this engine's statistics (#263), or null.</summary>
+    public string? StatisticsWarning => PreviewStatisticsWarnings.Describe(this);
+}
 
 // Host-scoped, bounded and independent of the UI dispatcher. Only complete snapshots are published.
 public sealed class PreviewTelemetryStore
 {
     public const int MaxFrameBytes = 128 * 1024;
     public const int MaxMetrics = 10013;
+    /// <summary>#263: counters (StatisticsCounter ids, LbLimits.generated.h) and limits the store keeps from a
+    /// "statistics" message; other keys are ignored, so engines can send every counter.</summary>
+    public static readonly IReadOnlySet<string> StatisticsCounters = new HashSet<string>(StringComparer.Ordinal) { "signalValueRejects" };
+    public static readonly IReadOnlySet<string> StatisticsLimits = new HashSet<string>(StringComparer.Ordinal) { "signalValuesPerFrame" };
     private readonly object _sync = new();
     private readonly Dictionary<Guid, PeerState> _peers = [];
 
@@ -43,6 +55,7 @@ public sealed class PreviewTelemetryStore
         public string[] Capabilities = [];
         public PreviewProfile? Profile;
         public PreviewValues? Values;
+        public PreviewStatistics? Statistics;
         public PendingProfile? Pending;
         public PreviewProfileControl? RequestedProfile;
         public IReadOnlyList<Guid> WatchedNodes = System.Array.Empty<Guid>();
@@ -92,7 +105,7 @@ public sealed class PreviewTelemetryStore
                     p.RequestedProfile, p.WatchedNodes, p.ViewerName, p.EngineVersion, p.Platform,
                     p.RemoteAddress, p.ConnectedAt, p.LastReceivedAt,
                     p.SentProgramSequence, p.AcknowledgedProgramSequence,
-                    p.SentProgramSequence is { } sent && p.AcknowledgedProgramSequence != sent);
+                    p.SentProgramSequence is { } sent && p.AcknowledgedProgramSequence != sent, p.Statistics);
             }).ToArray();
         }
     }
@@ -157,6 +170,9 @@ public sealed class PreviewTelemetryStore
                     case "values":
                         if (!peer.Capabilities.Contains("values", StringComparer.Ordinal)) return false;
                         return ReceiveValues(peer, root);
+                    case "statistics":
+                        if (!peer.Capabilities.Contains("statistics", StringComparer.Ordinal)) return false;
+                        return ReceiveStatistics(peer, root);
                     default: return false;
                 }
             }
@@ -254,6 +270,34 @@ public sealed class PreviewTelemetryStore
         peer.Values = new(sequence, time, parsed.AsReadOnly());
         if (peer.SentProgramSequence == sequence) peer.AcknowledgedProgramSequence = sequence;
         return true;
+    }
+
+    // #263: {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{id:u64}}. Every value is an
+    // unsigned integer and every object has at most 32 keys; a message about an older program is refused.
+    private static bool ReceiveStatistics(PeerState peer, JsonElement root)
+    {
+        if (root.EnumerateObject().Any(p => p.Name is not ("type" or "programSequence" or "counters" or "limits"))) return false;
+        var sequence = Sequence(root);
+        var counters = Numbers(root.GetProperty("counters"), StatisticsCounters);
+        var limits = Numbers(root.GetProperty("limits"), StatisticsLimits);
+        if (counters is null || limits is null) return false;
+        if (peer.Statistics is { } previous && sequence < previous.ProgramSequence) return false;
+        peer.Statistics = new(sequence, counters, limits);
+        return true;
+    }
+
+    private static IReadOnlyDictionary<string, ulong>? Numbers(JsonElement value, IReadOnlySet<string> known)
+    {
+        ValidateObject(value);
+        var kept = new SortedDictionary<string, ulong>(StringComparer.Ordinal);
+        var count = 0;
+        foreach (var property in value.EnumerateObject())
+        {
+            if (++count > 32 || property.Name.Length is 0 or > 64 || property.Value.ValueKind != JsonValueKind.Number ||
+                !property.Value.TryGetUInt64(out var number)) return null;
+            if (known.Contains(property.Name)) kept[property.Name] = number;
+        }
+        return kept.AsReadOnly();
     }
 
     public async Task ProfileControlAsync(bool enabled, bool nodes, bool accessors, int intervalMs, Guid? clientId = null)

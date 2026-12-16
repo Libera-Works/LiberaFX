@@ -203,6 +203,9 @@ namespace LiberaFx.Unity
                 /// <summary>#257: valued signal firings accepted per frame (1 to 65536; the profile's signalValuesPerFrame).</summary>
                 public NativeResult SetSignalValuesPerFrame(uint limit) =>
                     Native.libera_spawnable_host_set_signal_values_per_frame(Alive, limit);
+                /// <summary>#263: the limit in use (shown next to the signalValueRejects counter).</summary>
+                public NativeResult SignalValuesPerFrame(out uint limit) =>
+                    Native.libera_spawnable_host_signal_values_per_frame(Alive, out limit);
                 // #213: the root instance's seed (set before the first advance) and the seed in use (the Fixed Seed wins).
                 public NativeResult SetSeed(uint seed) => Native.libera_spawnable_host_set_seed(Alive, seed);
                 public NativeResult InstanceSeed(out uint seed) => Native.libera_spawnable_host_instance_seed(Alive, out seed);

@@ -61,6 +61,12 @@
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- #263: a warning the author should act on (preview statistics). -->
+    <Style Selector="TextBlock.editor-warning">
+        <Setter Property="Foreground" Value="{DynamicResource EffectErrorBrush}" />
+        <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style Selector="TextBlock.editor-heading">
         <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />

@@ -6,7 +6,9 @@ extends SceneTree
 #     (read back through the instance signal "report" -> "where"; Godot (x, y, z) is effect (x, y, -z));
 #   - "ping" -> "pong" carries each firing's number, in order;
 #   - an Instance Input Signal "kick" -> "kicked" answers with its own instance's value;
-#   - a valued signal fired without its value, or a plain one with a value, is refused (11, InvalidValueType).
+#   - a valued signal fired without its value, or a plain one with a value, is refused (11, InvalidValueType);
+#   - #263: firings past the per-frame limit (256) are dropped and counted, and the live preview's "statistics"
+#     message (liberafx_package_preview.gd statistics_message) carries the count and the limit.
 var failures := 0
 var events: Array[Dictionary] = []
 
@@ -72,6 +74,19 @@ func run() -> void:
 			and values_of(kicked[1]) == PackedFloat64Array([8.0])
 			and kicked[0]["instance_id"] == str(instances[0]) and kicked[1]["instance_id"] == str(instances[1]),
 			"each instance answers with its own value")
+	var preview: Variant = load("res://liberafx_package_preview.gd").new()
+	preview.initialize(player)
+	var before := str(preview.statistics_message(7))
+	check(before.begins_with('{"type":"statistics","programSequence":7,"counters":{') and not before.contains("signalValueRejects")
+		and before.ends_with(',"limits":{"signalValuesPerFrame":256}}'), "statistics before any drop: " + before)
+	check(player.advance(1.0 / 60.0) == 0, "advance before the burst")
+	var rejected := 0
+	for index in range(1000):
+		if player.fire_game_signal_value("ping", PackedFloat64Array([1.0])) != 0:
+			rejected += 1
+	var statistics := str(preview.statistics_message(7))
+	check(rejected == 1000 - 256 and (statistics.contains('"signalValueRejects":%d,' % rejected)
+		or statistics.contains('"signalValueRejects":%d}' % rejected)), "statistics count the %d dropped firings: %s" % [rejected, statistics])
 	player.queue_free()
 	if failures == 0:
 		print("PASS: signal values")

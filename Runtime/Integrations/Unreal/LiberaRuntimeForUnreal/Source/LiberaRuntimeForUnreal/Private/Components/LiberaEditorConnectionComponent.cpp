@@ -1,4 +1,5 @@
 #include "LiberaEditorConnectionComponent.h"
+#include "LiberaEditorConnectionStatistics.h"
 #include "Render/LiberaLodViews.h"
 #include "Transport/LiberaQualityContext.h"
 
@@ -39,6 +40,9 @@ struct FLiberaEditorConnectionState final
     int64 lastValueSequence = -1;
     double lastValueTime = 0;
     double nextFeedback = 0;
+    // #263: the last "statistics" message sent (sent again only when it changes, at most once a second).
+    FString lastStatistics;
+    double nextStatistics = 0;
     // #179 preview motion: one owner transform per instance (host space, in the owner's own frame). Instance 0 moves
     // the target's owner (its relative transform before the motion is kept to restore it); Random scatter adds
     // transient copies of the target effect, each on its own actor, playing the same package and the same time.
@@ -317,6 +321,21 @@ void SendFeedback(FLiberaEditorConnectionState& state, int64 programSequence)
 }
 }
 
+// #263: the counters of the previewed effect and its preview copies, when they changed (once a second at most).
+void SendStatistics(FLiberaEditorConnectionState& state, int64 programSequence)
+{
+    auto now = FPlatformTime::Seconds();
+    if (now < state.nextStatistics || !state.sequence.hasProgram()) return;
+    state.nextStatistics = now + 1.0;
+    auto effects = TArray<const ULiberaEffectComponent*>{state.target.Get()};
+    for (const auto& copy : state.previewCopies) effects.Add(copy.Get());
+    auto text = FString{};
+    if (!LiberaBuildPreviewStatistics(effects, programSequence, text) || text == state.lastStatistics) return;
+    // Nothing to report until a counter is nonzero; afterwards every change, a return to zero included.
+    if (state.lastStatistics.IsEmpty() && text.Contains(TEXT("\"counters\":{}"))) return;
+    if (state.transport.QueueText(text)) state.lastStatistics = MoveTemp(text);
+}
+
 ULiberaEditorConnectionComponent::ULiberaEditorConnectionComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
@@ -382,7 +401,7 @@ auto ULiberaEditorConnectionComponent::ConnectToEditor() -> bool
     hello->SetStringField(TEXT("role"), TEXT("editor"));
     hello->SetNumberField(TEXT("version"), 1);
     auto capabilities = TArray<TSharedPtr<FJsonValue>>{};
-    for (const auto& capability : {TEXT("values"), TEXT("assets"), TEXT("thumbnails"),
+    for (const auto& capability : {TEXT("values"), TEXT("statistics"), TEXT("assets"), TEXT("thumbnails"),
         TEXT("resourceIdentity"), TEXT("unrealPackagePreview")})
     {
         capabilities.Add(MakeShared<FJsonValueString>(capability));
@@ -402,7 +421,7 @@ auto ULiberaEditorConnectionComponent::ConnectToEditor() -> bool
 #if WITH_EDITOR
         helloText
 #else
-        TEXT("{\"type\":\"hello\",\"engine\":\"Unreal\",\"role\":\"runtime\",\"version\":1,\"capabilities\":[\"values\",\"unrealPackagePreview\"]}")
+        TEXT("{\"type\":\"hello\",\"engine\":\"Unreal\",\"role\":\"runtime\",\"version\":1,\"capabilities\":[\"values\",\"statistics\",\"unrealPackagePreview\"]}")
 #endif
     );
     if (!helloQueued)
@@ -831,6 +850,7 @@ void ULiberaEditorConnectionComponent::TickComponent(float deltaTime, ELevelTick
         if (State != state) return;
     }
     SendFeedback(*state, state->programSequence);
+    SendStatistics(*state, state->programSequence);
     // #179: outside a game world nothing else advances the frames the preview's instances queued (the editor preview
     // session ticks the target before this component); a game world advances them after its actors' tick.
     if (auto* queued = state->target.Get(); queued && queued->GetWorld() && !queued->GetWorld()->IsGameWorld())

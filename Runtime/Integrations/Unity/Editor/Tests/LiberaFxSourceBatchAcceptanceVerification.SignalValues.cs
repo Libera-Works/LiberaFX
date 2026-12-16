@@ -92,9 +92,23 @@ namespace LiberaFx.Unity.Editor
                         "An Instance Output Signal must carry its own firing's value.");
                 }
 
+                // #263: firings past the per-frame limit are dropped and counted; the preview's "statistics" message
+                // carries the count and the limit (the LIBERA FX editor shows them as a warning).
+                var before = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
+                Require(before != null && before.StartsWith("{\"type\":\"statistics\",\"programSequence\":7,\"counters\":{") &&
+                    !before.Contains("signalValueRejects") && before.EndsWith(",\"limits\":{\"signalValuesPerFrame\":256}}"),
+                    "Before any drop the statistics message has no signalValueRejects and the default limit of 256: " + before);
+                var rejected = 0;
+                for (var index = 0; index < 1000; ++index)
+                    if (component.FireGameSignal("ping", 1f) != NativeResult.Ok) ++rejected;
+                var statistics = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
+                Require(rejected > 0 && statistics != null && (statistics.Contains("\"signalValueRejects\":" + rejected + ",") ||
+                    statistics.Contains("\"signalValueRejects\":" + rejected + "}")),
+                    "The statistics message must count the " + rejected + " dropped firings: " + statistics);
+
                 Require(component.Stop() == NativeResult.Ok, "Signal value cleanup Stop failed.");
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
-                    "PASS: two valued firings per frame; pong values; per-instance where/kicked values; validation\n");
+                    "PASS: two valued firings per frame; pong values; per-instance where/kicked values; validation; preview statistics\n");
                 Debug.Log("PASS source-batch signal value acceptance.");
             }
             finally

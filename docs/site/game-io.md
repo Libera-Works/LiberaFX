@@ -215,7 +215,7 @@ change of the Emitter Matrix since the previous step, as on CPU.
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.
-* An effect accepts 256 signal firings with a value per frame (root and instance signals together) unless the platform profile's `signalValuesPerFrame` ([Quality and platform limits](scalability.md)) sets another number, 1 to 65536. The next one returns *QueueRejected*, runs nothing until the effect advances and is counted in the statistics (`signalValueRejects`, with one warning in the engine's log). See [Limits and costs](limits-and-costs.md) and, for hundreds of game objects a frame, [Emit without new effects](emit-without-new-effects.md).
+* An effect accepts 256 signal firings with a value per frame (root and instance signals together) unless the platform profile's `signalValuesPerFrame` ([Quality and platform limits](scalability.md)) sets another number, 1 to 65536. The next one returns *QueueRejected*, runs nothing until the effect advances and is counted in the statistics (`signalValueRejects`, with one warning in the engine's log). While the effect plays in the live preview, the engine also sends the count to LIBERA FX, which shows a warning with the number and the limit in the status bar and in **Preview Connections**, so you notice the limit while building the effect. See [Limits and costs](limits-and-costs.md) and, for hundreds of game objects a frame, [Emit without new effects](emit-without-new-effects.md).
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 

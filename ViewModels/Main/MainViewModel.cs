@@ -61,7 +61,13 @@ public partial class MainViewModel : ViewModelBase
             }));
         }
     }
-    public void RefreshPreviewConnections() => OnPropertyChanged(nameof(PreviewConnectionSummary));
+    /// <summary>#263: warnings from the connected engines' statistics of the previewed effect (empty when none).</summary>
+    public string PreviewWarning => PreviewStatisticsWarnings.Summary(PreviewTelemetry.Clients());
+    public void RefreshPreviewConnections()
+    {
+        OnPropertyChanged(nameof(PreviewConnectionSummary));
+        OnPropertyChanged(nameof(PreviewWarning));
+    }
     public string McpEndpoint { get; }
     public string PreviewEndpoint { get; }
     public string PreviewAccessToken { get; }

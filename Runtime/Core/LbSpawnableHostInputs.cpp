@@ -387,6 +387,9 @@ auto SpawnableHost::setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept
   impl_->options.valuedSignalFiringsPerFrame = limit;
   return Result::Ok;
 }
+auto SpawnableHost::valuedSignalFiringsPerFrame() const noexcept -> std::uint32_t {
+  return impl_->options.valuedSignalFiringsPerFrame;
+}
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
   auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
   if (!reservation.acquired || impl_->operationActive) return Result::Busy;

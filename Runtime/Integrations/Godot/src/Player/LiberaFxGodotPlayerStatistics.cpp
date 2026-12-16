@@ -111,6 +111,8 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     result["gpu_time_ms"] = statistics.engine.gpuTimeValid ? milliseconds(statistics.engine.gpuTimeNs) : -1.0;
     result["vertices"] = static_cast<int64_t>(statistics.engine.vertices);
     result["instances"] = static_cast<int64_t>(statistics.engine.instances);
+    // #263: the per-frame limit of valued signal firings (the counter signalValueRejects counts those past it).
+    result["signal_values_per_frame"] = static_cast<int64_t>(playback_->packageHost->valuedSignalFiringsPerFrame());
     auto list = godot::Array{};
     for (const auto& system : systems)
     {

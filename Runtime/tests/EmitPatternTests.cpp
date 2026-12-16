@@ -355,7 +355,9 @@ void signalLimit(const Hits& hits)
     auto counters = decltype(EffectStatistics::counters){};
     check(launcher->counters(counters));
     require(counters == statistics.counters, "counters() differs from statistics().counters."); // #257 engines' per-frame read
+    require(launcher->valuedSignalFiringsPerFrame() == 4, "The limit in use is not the options' 4."); // #263
     check(launcher->setValuedSignalFiringsPerFrame(8));
+    require(launcher->valuedSignalFiringsPerFrame() == 8, "The limit in use is not the raised 8.");
     for (auto index = 0; index < 4; ++index) check(launcher->fireGameSignal("HitFire", at, 3));
     require(launcher->fireGameSignal("HitFire", at, 3) == Result::QueueRejected, "A raised limit of 8 took a ninth firing.");
     require(launcher->setValuedSignalFiringsPerFrame(0) == Result::InvalidArgument, "A limit of 0 was accepted.");

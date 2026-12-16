@@ -177,6 +177,8 @@ public:
     // #257: changes SpawnableHostOptions::valuedSignalFiringsPerFrame (1 to kLbMaxValuedSignalFiringsPerFrame), from the
     // next firing on. Owner thread. Engines that create hosts without options (or reuse prepared ones) call it.
     Result setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept;
+    // #263: the limit in use, for engines that show it next to SignalValueRejects (the editor preview warning).
+    std::uint32_t valuedSignalFiringsPerFrame() const noexcept;
     // #213 (docs/design/shared-random.md): the root instance's seed, set by the game (default 0). With the effect's
     // Fixed Seed it changes nothing. Set it before the first advance: particles already born keep their Seeds.
     Result setSeed(std::uint32_t seed);

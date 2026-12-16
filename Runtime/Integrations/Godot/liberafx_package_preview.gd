@@ -98,6 +98,38 @@ func _parse_nonnegative_i64(text: String) -> int:
 	return text.to_int()
 
 
+## #263: the "statistics" message for the editor: the nonzero counters of the previewed effect (summed over the
+## player and its copies, cumulative) and the per-frame limit of valued signal firings; "" when nothing plays.
+## {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}
+func statistics_message(program_sequence: int) -> String:
+	var counters := {}
+	var limit := 0
+	var read := false
+	var players: Array[Node] = [_player]
+	players.append_array(_copies)
+	for player in players:
+		if not is_instance_valid(player):
+			continue
+		var statistics: Dictionary = player.call("get_effect_statistics")
+		if statistics.is_empty():
+			continue
+		read = true
+		limit = maxi(limit, int(statistics.get("signal_values_per_frame", 0)))
+		var effect_counters: Dictionary = statistics.get("counters", {})
+		for id in effect_counters:
+			counters[id] = int(counters.get(id, 0)) + int(effect_counters[id]["value"])
+	if not read:
+		return ""
+	var ids := counters.keys()
+	ids.sort()
+	var parts := PackedStringArray()
+	for id in ids:
+		if int(counters[id]) != 0:
+			parts.append("\"%s\":%d" % [id, int(counters[id])])
+	return "{\"type\":\"statistics\",\"programSequence\":%d,\"counters\":{%s},\"limits\":{\"signalValuesPerFrame\":%d}}" % [
+			program_sequence, ",".join(parts), limit]
+
+
 ## The preview copies (Random scatter), in instance order 1..N-1.
 func get_copies() -> Array[Node]:
 	return _copies

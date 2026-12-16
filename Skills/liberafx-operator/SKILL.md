@@ -273,7 +273,10 @@ a property when only the latest state matters. Preview keys use **previewValue**
 (Vector4). The game must fire with exactly the type's value count; 256
 valued firings per frame unless the platform profile's `signalValuesPerFrame`
 (1-65536) sets another limit; one more returns QueueRejected and is counted
-(`signalValueRejects`, limit game-signal-values-per-frame).
+(`signalValueRejects`, limit game-signal-values-per-frame). In the live
+preview (#263) the engine sends the count to the editor, which shows a warning
+in the status bar and in Preview Connections; `libera_preview_clients` returns
+it per peer (`statistics`, `statisticsWarning`).
 
 Emit without new effects (#257): for hits, shots and enemy moves build a
 *launcher*: one effect placed once, `AutoDestroyWhenIdle` false (the inspector's

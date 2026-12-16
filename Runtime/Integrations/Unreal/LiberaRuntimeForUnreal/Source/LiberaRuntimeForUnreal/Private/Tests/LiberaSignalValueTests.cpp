@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
+#include "Components/LiberaEditorConnectionStatistics.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
 #include "RenderingThread.h"
@@ -108,6 +109,25 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
         containerId, targets[0].Key, TEXT("kick"), {7.0}), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("A valued instance signal needs its value"), component->FireInstanceSignal(targets[0].Value,
         containerId, targets[0].Key, TEXT("kick")), ELiberaRuntimeResult::InvalidValueType);
+
+    // #263: firings past the per-frame limit are dropped and counted; the editor connection's "statistics" message
+    // carries the count and the limit (the editor shows them as a warning).
+    auto rejected = 0;
+    for (auto index = 0; index < 1000; ++index)
+        if (component->FireGameSignalWithFloat(TEXT("ping"), 1.0) != ELiberaRuntimeResult::Ok) ++rejected;
+    auto statistics = FString{};
+    TestTrue(TEXT("The statistics message is built"),
+        LiberaBuildPreviewStatistics({component}, 7, statistics));
+    TestTrue(TEXT("Some firings past the limit were dropped"), rejected > 0);
+    TestTrue(TEXT("The message names its type and program"),
+        statistics.StartsWith(TEXT("{\"type\":\"statistics\",\"programSequence\":7,\"counters\":{")));
+    TestTrue(TEXT("The message counts the dropped firings: ") + statistics,
+        statistics.Contains(FString::Printf(TEXT("\"signalValueRejects\":%d"), rejected)));
+    const auto limitKey = FString(TEXT("\"limits\":{\"signalValuesPerFrame\":"));
+    const auto limitAt = statistics.Find(limitKey);
+    const auto limit = limitAt >= 0 ? FCString::Atoi(*statistics.Mid(limitAt + limitKey.Len())) : 0;
+    TestTrue(TEXT("The message carries the per-frame limit, which the accepted firings stay within: ") + statistics,
+        limit > 0 && 1000 - rejected <= limit && 1000 - rejected >= limit - 4);
     return finish(true);
 }
 

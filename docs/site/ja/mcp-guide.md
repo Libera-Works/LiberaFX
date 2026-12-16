@@ -73,7 +73,7 @@ http://127.0.0.1:8765/mcp
 | 依存関係 | `libera_dependencies` | プロジェクトの依存関係（開いているエフェクトのフォルダーとグループライブラリにあるすべてのエフェクト。開いていないファイルも含みます）に問い合わせます。`depends_on`（頼っている先）、`depended_by`（頼られている先）、`impact`（削除や名前変更で壊れるもの）、`checks`（だれも出していないタグの読み取り、種類の違い、1 文字違いのタグ、読み合い）、`vertices`（すべての頂点）。頂点は ID で表します（`effect:<assetId>`、`channel:fields:Wind` など）。`incomplete: true` は読めないファイルがあったことを示し、空の答えでも「何もない」とは言えません。[だれが何を読むか](fields.md#dependencies)を参照してください。 |
 | 見つからないアセット | `libera_missing_assets`、`libera_missing_assets_reassign` | エフェクトが見つけられないアセットの参照（消えたローカルファイル、接続中のエンジンにないエンジンのパス。`check: true` で今エンジンに問い合わせます）を、使っている場所と一緒に一覧にします。1 か所だけ、またはそのパスのすべての使用箇所を、元に戻す 1 回分の編集で割り当て直します。[「見つからないアセット」と出る](troubleshooting.md#missing-asset) を参照してください。 |
 | 制限とコスト | `libera_limits`、`libera_statistics` | すべての制限を種類（一時的な制限、未実装の機能、本当の制約）付きで一覧にします。開いているエフェクトをエディターのランタイムで数秒動かし、CPU 時間、パーティクル、メモリ、カウンターを原因の制限と一緒に読みます。CPU パーティクルのどの段階が速い経路から外れたかと、その理由も読めます（[制限とコスト](limits-and-costs.md)）。`profilePath`（`.lfxprofile`）を渡すと、そのプロファイルのバジェットの下で再生し、非表示や停止になるか、どの上限を超えたかを返します（[品質と LOD](quality-lod.md#budget)）。 |
-| プレビュー | `libera_preview_clients`、`libera_preview_reconnect`、`libera_preview_playback`、`libera_preview_telemetry`、`libera_preview_watch_values`、`libera_preview_profile_control` | 共有のタイムラインを操作し、接続中のエンジンが報告する値を読みます。 |
+| プレビュー | `libera_preview_clients`、`libera_preview_reconnect`、`libera_preview_playback`、`libera_preview_telemetry`、`libera_preview_watch_values`、`libera_preview_profile_control` | 共有のタイムラインを操作し、接続中のエンジンが報告する値を読みます（`libera_preview_clients` には、エンジンごとのプレビュー中のエフェクトの `statistics`（捨てた値付き Signal の発火数など）と、エディターが出す警告が入ります）。 |
 | ドキュメント | `libera_docs_list`、`libera_docs_search`、`libera_docs_read` | 上の節を参照してください。 |
 
 ## エディター内の AI チャット

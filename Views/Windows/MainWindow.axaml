@@ -152,6 +152,9 @@
                                IsVisible="{Binding WindowLayouts.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                TextTrimming="CharacterEllipsis" />
                 </StackPanel>
+                <TextBlock Grid.Column="1" Classes="editor-warning" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           Margin="8,0" TextWrapping="Wrap" MaxWidth="520" Text="{Binding PreviewWarning}"
+                           IsVisible="{Binding PreviewWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <Button Grid.Column="2" Classes="editor-tool" Content="{Binding PreviewConnectionSummary}"
                         Tag="PreviewConnections" Click="OnDockPanelClick" Padding="8,4" />
             </Grid>

@@ -53,6 +53,25 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>#263: adds this effect's counters (cumulative, by counter id) to <paramref name="counters"/> and gives
+        /// the per-frame limit of valued signal firings; false when nothing plays. What the editor preview sends as its
+        /// "statistics" message.</summary>
+        internal unsafe bool ReadStatisticsCounters(Dictionary<string, ulong> counters, out uint signalValuesPerFrame)
+        {
+            signalValuesPerFrame = 0;
+            var current = host;
+            const int capacity = 16;
+            var values = stackalloc ulong[capacity];
+            if (current == null || current.ReadCounters(values, capacity, out var count) != NativeResult.Ok ||
+                current.SignalValuesPerFrame(out signalValuesPerFrame) != NativeResult.Ok) return false;
+            for (var index = 0u; index < count && index < capacity; ++index)
+            {
+                var id = LiberaFxLimits.Counter(index, 0).Id;
+                counters[id] = (counters.TryGetValue(id, out var sum) ? sum : 0) + values[index];
+            }
+            return true;
+        }
+
         /// <summary>#128 CPU time, particles, memory and every counter with the limit behind it; null when nothing plays.</summary>
         public LiberaFxEffectStatistics GetEffectStatistics()
         {

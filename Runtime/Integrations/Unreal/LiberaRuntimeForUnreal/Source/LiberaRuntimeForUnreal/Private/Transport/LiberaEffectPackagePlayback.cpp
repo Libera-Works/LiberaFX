@@ -371,6 +371,11 @@ auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containe
     return LastResult = result;
 }
 
+bool ULiberaEffectComponent::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
+{
+    return Package && PackagePlayback && PackagePlayback->ReadStatisticsCounters(Counters, SignalValuesPerFrame);
+}
+
 auto ULiberaEffectComponent::ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
 {
     value = FVector4(0, 0, 0, 0);

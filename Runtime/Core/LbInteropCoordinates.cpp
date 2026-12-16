@@ -16,6 +16,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_signal_values_per_fra
         return native ? toLiberaResult(native->setValuedSignalFiringsPerFrame(limit)) : LIBERA_INVALID_HANDLE;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_signal_values_per_frame(LiberaSpawnableHostHandle host,
+    uint32_t* limit) {
+    if (!limit) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *limit = native->valuedSignalFiringsPerFrame();
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_seed(LiberaSpawnableHostHandle host, uint32_t seed) {
     return guardedSpawnable(host, [&]() -> LiberaResult {
         const auto native = findSpawnableHost(host);

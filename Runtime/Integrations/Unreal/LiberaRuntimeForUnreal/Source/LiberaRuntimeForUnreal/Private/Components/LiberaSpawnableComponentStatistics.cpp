@@ -111,6 +111,18 @@ bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolSta
     return true;
 }
 
+bool ULiberaSpawnableComponent::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    if (!NativeHost) return false;
+    auto counters = decltype(liberafx::EffectStatistics::counters){};
+    if (NativeHost->counters(counters) != liberafx::Result::Ok) return false;
+    for (auto index = size_t{}; index < counters.size(); ++index)
+        Counters.FindOrAdd(ANSI_TO_TCHAR(liberafx::limits::kLbCounters[index].id)) += counters[index];
+    SignalValuesPerFrame = NativeHost->valuedSignalFiringsPerFrame();
+    return true;
+}
+
 bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done

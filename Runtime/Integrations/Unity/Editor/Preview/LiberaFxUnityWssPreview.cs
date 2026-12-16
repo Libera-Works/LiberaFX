@@ -42,6 +42,8 @@ namespace LiberaFx.Unity
         internal GameObject PreviewObject => effect ? effect.gameObject : null;
         internal int InstanceCount => effect ? 1 + copies.Count : 0;
         internal LiberaFxSpawnableComponent Instance(int index) => index == 0 ? effect : copies[index - 1];
+        /// <summary>#263: the "statistics" message for the effect and its copies, or null when nothing plays.</summary>
+        internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence);
         internal bool IsSeeking => effect && !effect.IsRootFinished && effect.ElapsedTime + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;

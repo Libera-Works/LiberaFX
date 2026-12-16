@@ -18,6 +18,10 @@ var _resync_pending := false
 var _package_preview: RefCounted
 var _resource_adapter: Script
 var _hello_sent := false
+# #263: the last program the preview acknowledged and the last "statistics" message sent (once a second at most).
+var _program_sequence := -1
+var _last_statistics := ""
+var _next_statistics_msec := 0
 
 
 ## Uses a dedicated, idle player with its asset bindings already configured.
@@ -104,6 +108,8 @@ func disconnect_preview() -> void:
 	_player = null
 	_resync_pending = false
 	_hello_sent = false
+	_program_sequence = -1
+	_last_statistics = ""
 	set_process(false)
 
 
@@ -120,7 +126,7 @@ func _process(_delta: float) -> void:
 	if state != WebSocketPeer.STATE_OPEN:
 		return
 	if _package_preview != null and not _hello_sent:
-		var caps := ["godotPackagePreview"]
+		var caps := ["godotPackagePreview", "statistics"]
 		if _resource_adapter != null:
 			caps.append("assets")
 			caps.append("resourceIdentity")
@@ -177,6 +183,7 @@ func _process(_delta: float) -> void:
 					disconnect_preview()
 					connection_closed.emit()
 					return
+				_program_sequence = int(outcome["sequence"])
 				package_preview_ready.emit(int(outcome["sequence"]))
 			continue
 	if _package_preview != null:
@@ -184,6 +191,23 @@ func _process(_delta: float) -> void:
 		if tick_result != 0:
 			preview_error.emit(str(_package_preview.get("error")))
 			frame_rejected.emit(tick_result)
+			return
+		_send_statistics()
+
+
+# #263: the previewed effect's counters, when they changed (once a second at most). Nothing is sent until a counter
+# is nonzero; afterwards every change, a return to zero included (a new program starts a new host).
+func _send_statistics() -> void:
+	if _program_sequence < 0 or Time.get_ticks_msec() < _next_statistics_msec:
+		return
+	_next_statistics_msec = Time.get_ticks_msec() + 1000
+	var message := str(_package_preview.call("statistics_message", _program_sequence))
+	if message.is_empty() or message == _last_statistics:
+		return
+	if _last_statistics.is_empty() and message.contains("\"counters\":{}"):
+		return
+	if _peer.send_text(message) == OK:
+		_last_statistics = message
 
 
 func _exit_tree() -> void:
