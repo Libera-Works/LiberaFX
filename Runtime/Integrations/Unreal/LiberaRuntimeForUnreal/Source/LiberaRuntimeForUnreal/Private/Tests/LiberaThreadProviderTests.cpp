@@ -1,4 +1,4 @@
-#if WITH_DEV_AUTOMATION_TESTS
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 // #251 (docs/design/thread-provider.md): LIBERA FX runs on Unreal's task graph through ParallelFor, with the number of
 // threads from libera.Threads.Lanes. 120 CPU Particle effects of four sizes advance 120 frames in one shared effect world
 // on 1, 2 and 8 threads: every particle of every effect is equal bit for bit. Then 100 Fountain effects are timed on one
@@ -22,6 +22,7 @@
 #include "Misc/ScopeExit.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnablePackage.h"
+#include "Transport/LiberaSharedEffectWorld.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaThreadProviderTest, "Libera.Runtime.ThreadProvider",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -37,7 +38,11 @@ struct FEffect
 struct FRun
 {
     TArray<uint64> Digests;
-    double AdvanceSeconds = 0;
+    double AdvanceSeconds = 0; // the whole post-actor-tick broadcast
+    // #251 breakdown (seconds over all frames): TickComponent of every component, then inside the broadcast the
+    // gather, the effect world's advance (and its parallel / big / owner phases) and the per-component completion.
+    double TickSeconds = 0, Gather = 0, Advance = 0, Complete = 0, Parallel = 0, Big = 0, Owner = 0;
+    std::size_t ParallelEffects = 0, BigEffects = 0, OwnerEffects = 0;
     bool Ok = true;
 };
 
@@ -106,10 +111,25 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
     }
     for (auto frame = 0; frame < frames; ++frame)
     {
+        const auto tickStart = FPlatformTime::Seconds();
         for (auto* effect : components) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         const auto start = FPlatformTime::Seconds();
+        run.TickSeconds += start - tickStart;
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         run.AdvanceSeconds += FPlatformTime::Seconds() - start;
+        auto timings = LiberaSharedEffects::FFrameTimings{};
+        if (LiberaSharedEffects::LastFrameTimings(world, timings))
+        {
+            run.Gather += timings.Gather;
+            run.Advance += timings.Advance;
+            run.Complete += timings.Complete;
+            run.Parallel += timings.World.lastParallelSeconds;
+            run.Big += timings.World.lastBigSeconds;
+            run.Owner += timings.World.lastOwnerSeconds;
+            run.ParallelEffects = timings.World.lastParallelEffects;
+            run.BigEffects = timings.World.lastBigEffects;
+            run.OwnerEffects = timings.World.lastOwnerEffects;
+        }
     }
     for (auto index = 0; index < components.Num(); ++index)
     {
@@ -199,8 +219,13 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
         const auto warm = Run(*this, effects, fountains, 30, additive, alpha, false);
         const auto timed = Run(*this, effects, fountains, 150, additive, alpha, false);
         TestTrue(TEXT("Timing run"), warm.Ok && timed.Ok);
-        AddInfo(FString::Printf(TEXT("Timing: 100 Fountain effects, %s: %.3f ms per frame"),
-                                count == 1 ? TEXT("one thread") : TEXT("automatic threads"), timed.AdvanceSeconds * 1000 / 150));
+        const auto ms = [](double value) { return value * 1000 / 150; };
+        AddInfo(FString::Printf(TEXT("Timing: 100 Fountain effects, %s, ms per frame: TickComponent %.3f, post-tick %.3f = ")
+                                TEXT("gather %.3f + advance %.3f (parallel %.3f [%d effects], big %.3f [%d], owner %.3f [%d]) + complete %.3f"),
+                                count == 1 ? TEXT("one thread") : TEXT("automatic threads"), ms(timed.TickSeconds), ms(timed.AdvanceSeconds),
+                                ms(timed.Gather), ms(timed.Advance), ms(timed.Parallel), static_cast<int32>(timed.ParallelEffects),
+                                ms(timed.Big), static_cast<int32>(timed.BigEffects), ms(timed.Owner), static_cast<int32>(timed.OwnerEffects),
+                                ms(timed.Complete)));
     }
     return !HasAnyErrors();
 }

@@ -197,8 +197,9 @@ int main(int argc, char** argv)
             for (auto index = std::size_t{}; index < kinds.size(); ++index)
                 require(other.digests[index] == reference.digests[index],
                         std::string(config.name) + ": effect " + std::to_string(index) + " differs from one thread");
+            // With 8 lanes the two 10000-particle effects are each more than a lane's share: they run alone with lanes.
             if (config.threads.parallel() && config.bigEffectWork == 2048)
-                require(other.big >= 2 && other.parallel > 0,
+                require(other.parallel > 0 && (config.threads.lanes < 8 || other.big >= 2),
                         std::string(config.name) + ": the big and parallel phases were not both used");
             std::cout << config.name << ": " << other.milliseconds << " ms\n";
         }

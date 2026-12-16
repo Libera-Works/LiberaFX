@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -24,6 +25,7 @@ struct EffectWorld::Impl final
     bool active = false;
     std::size_t count = 0, rotation = 0, lastEffects = 0, lastExecutingLanes = 0;
     std::size_t lastParallel = 0, lastBig = 0, lastOwner = 0;
+    double lastSeconds[3]{};
     std::atomic<std::size_t> cursor{0};
     EffectFrame *frames = nullptr;
     struct Scheduled
@@ -252,7 +254,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     // 3. owner-affine effects here, in frame order, with lanes as in 2.
     const auto &threads = impl.options.threads;
     const auto lanes = threads.parallel() ? threads.lanes : 1u;
-    auto totalWork = std::size_t{};
+    auto totalWork = std::size_t{}, safeWork = std::size_t{};
     auto workerCount = std::size_t{}, ownerCount = std::size_t{}, bigCount = std::size_t{};
     for (auto i = std::size_t{}; i < count; ++i)
     {
@@ -261,17 +263,30 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             impl.ownerIndices[ownerCount++] = i;
             continue;
         }
-        const auto work = frames[i].host->simulationWorkEstimate();
-        if (lanes > 1 && work >= impl.options.bigEffectWork)
+        impl.order[workerCount] = {i, frames[i].host->simulationWorkEstimate(), (i + count - impl.rotation) % count};
+        safeWork += impl.order[workerCount++].work;
+    }
+    // Big: at least bigEffectWork AND more than one lane's share of the frame. Such an effect would leave the other
+    // lanes idle at the end of the parallel phase, so it runs alone with every lane; many effects of similar size all
+    // stay in the parallel phase (one per lane beats lanes inside each).
+    auto kept = std::size_t{};
+    for (auto slot = std::size_t{}; slot < workerCount; ++slot)
+    {
+        const auto entry = impl.order[slot];
+        if (lanes > 1 && entry.work >= impl.options.bigEffectWork && entry.work * lanes > safeWork)
         {
-            impl.bigIndices[bigCount++] = i;
+            impl.bigIndices[bigCount++] = entry.index;
             continue;
         }
-        impl.order[workerCount] = {i, work, (i + count - impl.rotation) % count};
-        totalWork += impl.order[workerCount++].work;
+        impl.order[kept++] = entry;
+        totalWork += entry.work;
     }
+    workerCount = kept;
     impl.count = workerCount;
     const auto parallel = lanes > 1 && workerCount > 1 && totalWork >= impl.options.minimumParallelWork;
+    using Clock = std::chrono::steady_clock;
+    const auto seconds = [](Clock::time_point from, Clock::time_point to) { return std::chrono::duration<double>(to - from).count(); };
+    const auto phaseStart = Clock::now();
     if (parallel)
     {
         std::sort(impl.order.begin(), impl.order.begin() + workerCount, [](const auto &left, const auto &right)
@@ -282,6 +297,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     {
         impl.consume();
     }
+    const auto bigStart = Clock::now();
     for (auto index = std::size_t{}; index < bigCount; ++index)
     {
         auto &frame = frames[impl.bigIndices[index]];
@@ -294,6 +310,9 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             frame.result = Result::NotReady;
         }
     }
+    const auto ownerStart = Clock::now();
+    impl.lastSeconds[0] = seconds(phaseStart, bigStart);
+    impl.lastSeconds[1] = seconds(bigStart, ownerStart);
     impl.lastParallel = parallel ? workerCount : 0;
     impl.lastBig = bigCount;
     impl.lastOwner = ownerCount;
@@ -312,6 +331,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             frame.result = Result::NotReady;
         }
     }
+    impl.lastSeconds[2] = seconds(ownerStart, Clock::now());
     ++impl.rotation;
     impl.frames = nullptr;
     impl.count = 0;
@@ -328,6 +348,9 @@ EffectWorldStats EffectWorld::stats() const noexcept
     stats.lastParallelEffects = impl_->lastParallel;
     stats.lastBigEffects = impl_->lastBig;
     stats.lastOwnerEffects = impl_->lastOwner;
+    stats.lastParallelSeconds = impl_->lastSeconds[0];
+    stats.lastBigSeconds = impl_->lastSeconds[1];
+    stats.lastOwnerSeconds = impl_->lastSeconds[2];
     return stats;
 }
 } // namespace liberafx

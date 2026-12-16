@@ -1507,7 +1507,7 @@
         "Runtime/tests/ThreadProviderTests.cpp",
         "Runtime/tests/TestThreads.h",
         "Runtime/tests/cmake/thread-provider.cmake",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaThreadProviderTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaThreadProviderTests.cpp",
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*"
       ],
       "dependsOn": [

@@ -47,6 +47,7 @@ struct FState
     // #203 stage C: shared names effects read with nothing publishing them, by the advance they were first seen.
     int64 Advances = 0;
     uint64 BudgetSerial = MAX_uint64; // #233: the profile serial the budget was last read at
+    LiberaSharedEffects::FFrameTimings Timings; // #251
     TMap<FString, int64> DanglingSince;
     TSet<FString> DanglingWarned;
     FState()
@@ -136,6 +137,7 @@ class FWorlds
         {
             return;
         }
+        const auto gatherStart = FPlatformTime::Seconds();
         Swap(state->Pending, state->Ready);
         auto count = std::size_t{};
         for (auto i = 0; i < state->Ready.Num(); ++i)
@@ -168,7 +170,9 @@ class FWorlds
             state->BudgetSerial = serial;
         }
         SetBudgetViews(world, *state->Executor);
+        const auto advanceStart = FPlatformTime::Seconds();
         const auto status = state->Executor->advance(state->Frames.data(), count);
+        const auto completeStart = FPlatformTime::Seconds();
         state->LastPhysics.Reset();
         if (status == liberafx::Result::Ok)
         {
@@ -196,6 +200,9 @@ class FWorlds
             }
         }
         state->Ready.Reset();
+        const auto end = FPlatformTime::Seconds();
+        state->Timings = {advanceStart - gatherStart, completeStart - advanceStart, end - completeStart,
+                          state->Executor->stats()};
     }
 };
 // #203 stage C (dependency-graph.md §6): a shared Point Set name an effect reads that nothing has published for a
@@ -353,6 +360,14 @@ liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
     auto *state = Worlds().Find(world);
     return state ? state->Prepared.acquire(bytes, size, options, out) : liberafx::Result::NotReady;
 }
+bool LastFrameTimings(UWorld *world, FFrameTimings &out)
+{
+    auto *state = IsInGameThread() ? Worlds().Find(world) : nullptr;
+    if (!state) return false;
+    out = state->Timings;
+    return true;
+}
+
 liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world)
 {
     if (!IsInGameThread() || !world || !world->IsGameWorld())

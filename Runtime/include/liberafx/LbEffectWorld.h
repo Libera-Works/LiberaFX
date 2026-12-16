@@ -79,6 +79,8 @@ struct EffectWorldStats final
     std::size_t maximumEffects = 0, workers = 0, lastEffects = 0, lastExecutingLanes = 0;
     // #251: effects of the last advance run in the parallel phase, alone with lanes (big), and on the owner thread.
     std::size_t lastParallelEffects = 0, lastBigEffects = 0, lastOwnerEffects = 0;
+    // #251: wall time of each phase of the last advance, in seconds (statistics only, never used for results).
+    double lastParallelSeconds = 0, lastBigSeconds = 0, lastOwnerSeconds = 0;
 };
 // One bounded simulation executor shared by all instances in an engine world.
 // Gather inputs first on the engine thread, advance, then publish render data.

@@ -11,6 +11,14 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options);
 liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out);
+// #251: where the last shared frame's game-thread time went, in seconds: gathering the queued effects (and scene
+// depth), the effect world's advance (its phases in World), and completing each component's frame (render hand-off).
+struct FFrameTimings
+{
+    double Gather = 0, Advance = 0, Complete = 0;
+    liberafx::EffectWorldStats World;
+};
+bool LastFrameTimings(UWorld *world, FFrameTimings &out);
 // #153: the world's prepared pools summed (empty outside a game world).
 liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
 // #153: frees idle prepared hosts of the world's pools down to `keep` each (0 = each pool's starting capacity).
