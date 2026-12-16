@@ -14,6 +14,8 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
   in its file's liberafx_fixture_tests(...), so native-ctest would skip it silently (#255);
 - changing one feature's registration file selects more than native ctest and this check (docs-links), or misses that feature's tests;
 - changing Runtime/CMakeLists.txt itself stops selecting every suite;
+- Tests/Program.cs has a layout Select-Tests cannot read, an args check naming no --switch literal,
+  or a .NET test a feature lists that no switch block registers (#260: a change to one block selects only its switches);
 - the other engine versions' suites (unreal-5.8, godot-4.7, unity-7) run without -AllEngineVersions, or do not
   follow their everyday suite with it (#246).
 #>
@@ -145,6 +147,27 @@ foreach ($id in 'bake', 'live-game', 'cpu-particles') {
         if ($name -and $name -notin $selection.Ctest) { $failures.Add("$path does not select its own test $name.") }
     }
     if ($selection.Ctest.Count -ge $registered.Count) { $failures.Add("$path selects every ctest ($($selection.Ctest.Count)).") }
+}
+# #260: Select-Tests narrows a Tests/Program.cs change to the switches of the changed MainCore blocks.
+. (Join-Path $PSScriptRoot 'ProgramSwitchBlocks.ps1')
+$knownSwitches = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($feature in $features) { foreach ($name in @($feature.tests.dotnet) + @($feature.ui)) { if ($name) { [void]$knownSwitches.Add($name) } } }
+$programLines = @(Get-Content -LiteralPath (Join-Path $repository 'Tests/Program.cs'))
+$program = Get-ProgramBlocks $programLines $knownSwitches
+if (-not $program) {
+    $failures.Add('Tests/Program.cs: the Program class has a layout Tools/ProgramSwitchBlocks.ps1 cannot read; Select-Tests would run every .NET test for any change.')
+}
+else {
+    $inBlocks = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($block in $program.Blocks) {
+        foreach ($name in $block.Tests) { [void]$inBlocks.Add($name) }
+        if ($block.ArgsIf -and -not $block.Names.Count) {
+            $failures.Add("Tests/Program.cs lines $($block.Start)-$($block.End): an args check that names no --switch literal; Select-Tests cannot narrow a change to it.")
+        }
+    }
+    foreach ($name in $knownSwitches) {
+        if (-not $inBlocks.Contains($name)) { $failures.Add("A feature lists the .NET test $name, which no Tests/Program.cs switch block registers.") }
+    }
 }
 $global = Get-Selection 'Runtime/CMakeLists.txt'
 foreach ($suite in 'native-ctest', 'dotnet-smoke', 'unreal', 'godot', 'unity', 'packaging-verify') {

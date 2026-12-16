@@ -366,6 +366,66 @@ function Add-Why([string] $Reason, [string] $File, [string] $Kind, [string[]] $N
         foreach ($name in @($Names | Where-Object { $_ })) { [void]$entry.tests[$Kind].Add($name) }
     }
 }
+# #260: Tests/Program.cs registers every .NET switch. A change inside the if-blocks of MainCore selects only the
+# switches those blocks name; a change anywhere else (Main, helpers, between blocks), an unparsable layout or -Paths
+# (no diff to read) keeps the old answer: every .NET test.
+$programPath = 'Tests/Program.cs'
+. (Join-Path $PSScriptRoot 'ProgramSwitchBlocks.ps1')
+function Add-ProgramDiffSwitches([string[]] $DiffArguments, [string[]] $NewLines, $Known, $Into) {
+    $diff = & git -C $repository diff -U0 --no-renames @DiffArguments -- $programPath 2>$null
+    if ($LASTEXITCODE -ne 0) { return $false }
+    $parsed = Get-ProgramBlocks $NewLines $Known
+    if (-not $parsed) { return $false }
+    $hunks = [Collections.Generic.List[object]]::new()
+    $current = $null
+    foreach ($line in @($diff)) {
+        if ($line -match '^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@') {
+            $current = [pscustomobject]@{ NewStart = [int]$Matches[1]; NewCount = $(if ($Matches[2]) { [int]$Matches[2] } else { 1 }); Removed = [Collections.Generic.List[string]]::new() }
+            $hunks.Add($current)
+        }
+        elseif ($current -and $line.StartsWith('-') -and -not $line.StartsWith('---')) { $current.Removed.Add($line.Substring(1)) }
+    }
+    function Find-Block([int] $Line) { foreach ($block in $parsed.Blocks) { if ($block.Start -le $Line -and $Line -le $block.End) { return $block } } $null }
+    foreach ($hunk in $hunks) {
+        $blocks = @()
+        if ($hunk.NewCount -gt 0) {
+            for ($line = $hunk.NewStart; $line -lt $hunk.NewStart + $hunk.NewCount; $line++) {
+                $block = Find-Block $line
+                if ($block) { $blocks += $block; continue }
+                if ($NewLines[$line - 1].Trim()) { return $false }
+            }
+        }
+        else {
+            # A pure deletion after line NewStart: whole removed blocks need no test; otherwise the block around it.
+            $removed = @($hunk.Removed | Where-Object { $_.Trim() })
+            if ($removed.Count -and $removed[0] -match '^\s{8}if \(' -and $removed[-1] -match '^\s{8}\}\s*$') { continue }
+            $block = Find-Block $hunk.NewStart
+            if (-not $block -or $block.End -eq $hunk.NewStart) { return $false }
+            $blocks += $block
+        }
+        foreach ($block in $blocks) {
+            # A block of fixture-writer switches only (no feature lists them) needs no .NET test: fixtures-regen covers it.
+            if (-not $block.Names.Count) { return $false }
+            foreach ($name in $block.Tests) { [void]$Into.Add($name) }
+        }
+    }
+    $true
+}
+$programSwitches = $null
+if (-not $Paths -and -not $All -and -not $failSafe -and $graph -and $changed.Contains($programPath)) {
+    $known = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($feature in $graph.features) { foreach ($name in @($feature.tests.dotnet) + @($feature.ui)) { if ($name) { [void]$known.Add($name) } } }
+    foreach ($name in @($graph.sharedStyles.tests)) { if ($name) { [void]$known.Add($name) } }
+    $switches = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+    $headLines = @(& git -C $repository show "HEAD:$programPath" 2>$null)
+    $ok = $LASTEXITCODE -eq 0 -and (Add-ProgramDiffSwitches @("$Base...HEAD") $headLines $known $switches)
+    if ($ok -and -not $NoUncommitted) {
+        $file = Join-Path $repository $programPath
+        $ok = (Test-Path -LiteralPath $file) -and (Add-ProgramDiffSwitches @('HEAD') @(Get-Content -LiteralPath $file) $known $switches)
+    }
+    if ($ok) { $programSwitches = $switches }
+}
+
 if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
     $everyTest = @{}
     foreach ($kind in $kindSuite.Keys) { $everyTest[$kind] = $false }
@@ -408,6 +468,11 @@ if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
                     foreach ($kind in $kindSuite.Keys) { Add-Why "[$layer] $owner (all tests)" $path $kind @($t.$kind) }
                 }
             }
+            continue
+        }
+        if ($path -eq $programPath -and $null -ne $programSwitches) {
+            if ($programSwitches.Count) { Add-Why '[switch] Tests/Program.cs: the switches of the changed blocks' $path 'dotnet' @($programSwitches) }
+            else { $featureNotes.Add('Tests/Program.cs: the changed blocks are fixture writers or were removed whole; no .NET test lists them (fixtures-regen still runs)') }
             continue
         }
         # A path outside every feature runs every test of the kinds it selects.
