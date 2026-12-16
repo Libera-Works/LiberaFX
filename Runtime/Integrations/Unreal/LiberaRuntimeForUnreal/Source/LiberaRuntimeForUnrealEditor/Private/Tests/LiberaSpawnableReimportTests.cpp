@@ -432,8 +432,15 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
         }
 
         auto updated = bytes;
-        // LFXP stores AutoDestroyWhenIdle immediately after its 24-byte header.
-        updated[24] = updated[24] ? 0 : 1;
+        // LFXP stores the target engine (u32 length, UTF-8) after its 24-byte header, then AutoDestroyWhenIdle.
+        const auto engineLength = bytes.Num() >= 28 ?
+            uint32(bytes[24]) | uint32(bytes[25]) << 8 | uint32(bytes[26]) << 16 | uint32(bytes[27]) << 24 : 0u;
+        const auto autoDestroy = 28 + int32(engineLength);
+        if (!TestTrue(TEXT("The fixture holds AutoDestroyWhenIdle"), engineLength <= 64 && autoDestroy < bytes.Num()))
+        {
+            return false;
+        }
+        updated[autoDestroy] = updated[autoDestroy] ? 0 : 1;
         if (!TestEqual(TEXT("Updated fixture is valid"), ULiberaSpawnableAsset::ValidatePackageBuffer(updated),
             ELiberaRuntimeResult::Ok) ||
             !TestTrue(TEXT("Source update is written"), FFileHelper::SaveArrayToFile(updated, *sourcePath)))

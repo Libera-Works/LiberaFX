@@ -32,6 +32,15 @@ TArray<ULiberaGpuEffectRuntime*> FindGpuRuntimes(AActor* actor, bool activeOnly 
     }
     return runtimes;
 }
+
+// One game frame (#256): the component tick, then the post-actor tick that advances the shared simulation and
+// dispatches the GPU steps, then the render thread. A bare TickComponent only queues the advance.
+void AdvanceFrame(UWorld* world, ULiberaEffectComponent* component, float delta)
+{
+    component->TickComponent(delta, LEVELTICK_All, nullptr);
+    FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+    FlushRenderingCommands();
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpawnableGpuFixtureTest,
@@ -68,7 +77,7 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     TestEqual(TEXT("Compiled GPU package starts"), component->Play(), ELiberaRuntimeResult::Ok);
     AddInfo(component->LastError);
     TestEqual(TEXT("One GPU emitter is owned by first child"), component->GetGpuInstanceCount(), 1);
-    component->TickComponent(0.5f, LEVELTICK_All, nullptr);
+    AdvanceFrame(world, component, 0.5f);
     auto emitters = FindGpuRuntimes(actor);
     if (TestEqual(TEXT("One actual child GPU runtime"), emitters.Num(), 1))
     {
@@ -76,11 +85,11 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
         TestTrue(TEXT("Actual GPU dispatch and particle readback"), emitters[0]->VerifyGpuSmoke(report));
         AddInfo(report);
         component->PlayRate = 0;
-        component->TickComponent(1, LEVELTICK_All, nullptr);
+        AdvanceFrame(world, component, 1);
         TestTrue(TEXT("PlayRate zero does not advance GPU time"), FMath::IsNearlyEqual(emitters[0]->GetSimulationTime(), 0.5));
         component->PlayRate = 1;
         component->Pause();
-        component->TickComponent(0.25f, LEVELTICK_All, nullptr);
+        AdvanceFrame(world, component, 0.25f);
         TestTrue(TEXT("Public Pause retains a frozen GPU scope"),
             !component->bIsPlaying && component->GetGpuInstanceCount() == 1 &&
             FMath::IsNearlyEqual(emitters[0]->GetSimulationTime(), 0.5));
@@ -89,14 +98,14 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     auto start = FGuid{};
     FGuid::ParseExact(BytesToHex(metadata.onStartNodeId->data(), 16), EGuidFormats::Digits, start);
     TestEqual(TEXT("Second GPU scope spawns at independent time"), component->DispatchNodeSignal(start), ELiberaRuntimeResult::Ok);
-    component->TickComponent(0.25f, LEVELTICK_All, nullptr);
+    AdvanceFrame(world, component, 0.25f);
     emitters = FindGpuRuntimes(actor);
     TestEqual(TEXT("Independent GPU buffers for both children"), emitters.Num(), 2);
     TestTrue(TEXT("First GPU retains its local time"), emitters.ContainsByPredicate(
         [](const auto* item) { return FMath::IsNearlyEqual(item->GetSimulationTime(), 0.75); }));
     TestTrue(TEXT("Second GPU begins at local zero"), emitters.ContainsByPredicate(
         [](const auto* item) { return FMath::IsNearlyEqual(item->GetSimulationTime(), 0.25); }));
-    component->TickComponent(1.25f, LEVELTICK_All, nullptr);
+    AdvanceFrame(world, component, 1.25f);
     TestEqual(TEXT("First natural expiry releases only its own GPU"), component->GetGpuInstanceCount(), 1);
     component->Stop();
     TestEqual(TEXT("Stop releases the remaining GPU"), component->LastResult, ELiberaRuntimeResult::Ok);
@@ -156,11 +165,19 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     component->Package = package;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
-    TestEqual(TEXT("Legacy GPU snapshots load as a package"), package->SetPackageBytes(legacy), ELiberaRuntimeResult::Ok);
-    TestEqual(TEXT("Non-executable legacy GPU rejects playback"), component->Play(), ELiberaRuntimeResult::UnsupportedBinary);
-    TestTrue(TEXT("Legacy rejection explains re-export"), component->LastError.Contains(TEXT("re-export")));
+    // Prerelease (no old-format readers): an older container version is refused when it loads, not at Play.
+    TestNotEqual(TEXT("An older GPU package version is refused"), package->SetPackageBytes(legacy), ELiberaRuntimeResult::Ok);
+    TestNotEqual(TEXT("The refused package does not play"), component->Play(), ELiberaRuntimeResult::Ok);
+    // AutoDestroyWhenIdle follows the 24-byte header and the target engine (u32 length, UTF-8).
     auto automatic = bytes;
-    automatic[24] = 1;
+    const auto engineLength = bytes.Num() >= 28 ?
+        uint32(bytes[24]) | uint32(bytes[25]) << 8 | uint32(bytes[26]) << 16 | uint32(bytes[27]) << 24 : 0u;
+    if (!TestTrue(TEXT("The fixture holds AutoDestroyWhenIdle"), engineLength <= 64 && 28 + int32(engineLength) < bytes.Num()))
+    {
+        world->DestroyWorld(false);
+        return false;
+    }
+    automatic[28 + engineLength] = 1;
     TestEqual(TEXT("Root auto-idle package loads"), package->SetPackageBytes(automatic), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root GPU rejects undefined auto-idle draining"), component->Play(), ELiberaRuntimeResult::UnsupportedBinary);
     TestTrue(TEXT("Auto-idle rejection is actionable"), component->LastError.Contains(TEXT("AutoDestroyWhenIdle")));
@@ -168,7 +185,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     TestEqual(TEXT("Manual root GPU package loads"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Manual root GPU starts"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root owns one GPU scope without children"), component->GetGpuInstanceCount(), 1);
-    component->TickComponent(0.25f, LEVELTICK_All, nullptr);
+    AdvanceFrame(world, component, 0.25f);
     auto emitters = FindGpuRuntimes(actor);
     TestEqual(TEXT("One actual root GPU runtime"), emitters.Num(), 1);
     auto standaloneAsset = emitters.Num() == 1 ? emitters[0]->Effect.Get() : nullptr;

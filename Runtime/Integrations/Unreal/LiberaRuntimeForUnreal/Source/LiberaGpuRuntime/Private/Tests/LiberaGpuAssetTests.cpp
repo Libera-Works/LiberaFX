@@ -161,16 +161,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuWriteBuiltinPackageTest,
 
 bool FLiberaGpuWriteBuiltinPackageTest::RunTest(const FString& parameters)
 {
-    if (!FParse::Param(FCommandLine::Get(), TEXT("LiberaGpuWriteBindingFixture")))
-    {
-        return LiberaTestSkip::Skip(*this, TEXT("opt-in:LiberaGpuWriteBindingFixture"),
-            TEXT("writes a package into the project: runs only with -LiberaGpuWriteBindingFixture in an isolated test project"));
-    }
-    auto packageName = FString(TEXT("/Game/LiberaGpuBindingValidation/FX_ExplicitWhite"));
+    // Step "write" of the two-step pass: save into the work root; NativePackageGameplayLifecycle reloads it in a fresh process.
+    auto root = FString{};
+    if (!LiberaTestSkip::MountTwoStepWorkRoot(root)) return LiberaTestSkip::TwoStep(*this, TEXT("write"));
+    auto packageName = FString(TEXT("/LiberaTestWork/FX_ExplicitWhite"));
     auto filename = FPackageName::LongPackageNameToFilename(packageName, FPackageName::GetAssetPackageExtension());
     if (IFileManager::Get().FileExists(*filename))
     {
-        AddError(TEXT("Refusing to overwrite an existing GPU package fixture."));
+        AddError(TEXT("The two-step work root must start empty: the runner clears it before step \"write\"."));
         return false;
     }
     auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));

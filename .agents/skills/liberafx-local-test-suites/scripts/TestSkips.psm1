@@ -21,7 +21,7 @@ function Get-LiberaSkips([AllowEmptyCollection()] [AllowEmptyString()] [string[]
         $key = "$name|$($Matches['condition'])"
         if ($seen.ContainsKey($key)) { continue }
         $seen[$key] = $true
-        [pscustomobject]@{ Test = $name; Condition = $Matches['condition']; Reason = $Matches['reason'].Trim() }
+        [pscustomobject]@{ Test = $name; Condition = $Matches['condition']; Reason = ($Matches['reason'] -replace '\s*\[[^\]]*\(\d+\)\]\s*$', '').Trim() }
     }
 }
 

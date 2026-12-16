@@ -71,11 +71,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuNativeAssetLifecycleTest,
 
 bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
 {
-    FString objectPath;
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuAsset="), objectPath))
-    {
-        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaGpuAsset"));
-    }
+    // Step "read" of the two-step pass: reload the package SaveExplicitBuiltinPackage saved in the previous process.
+    auto root = FString{};
+    if (!LiberaTestSkip::MountTwoStepWorkRoot(root)) return LiberaTestSkip::TwoStep(*this, TEXT("read"));
+    FString objectPath = TEXT("/LiberaTestWork/FX_ExplicitWhite.FX_ExplicitWhite");
+    FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuAsset="), objectPath);
     auto asset = LoadObject<ULiberaGpuEffectAsset>(nullptr, *objectPath);
     if (!TestNotNull(TEXT("Saved native GPU asset loads from package"), asset)) return false;
     FString error;

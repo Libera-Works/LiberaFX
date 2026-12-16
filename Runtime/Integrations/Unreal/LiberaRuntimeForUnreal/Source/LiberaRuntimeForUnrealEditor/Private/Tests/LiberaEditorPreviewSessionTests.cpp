@@ -166,11 +166,14 @@ bool FLiberaPreviewProfileRestartTest::RunTest(const FString&)
 {
     auto fixture = FString{};
     auto phase = FString{};
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPreviewProfileTestDir="), fixture) ||
-        !FParse::Value(FCommandLine::Get(), TEXT("LiberaPreviewProfileTestPhase="), phase))
+    // Both steps of the two-step pass: the editor runs with -UserDir=<work root>/user, so its config is the fixture's.
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaTwoStepWorkRoot="), fixture) ||
+        !FParse::Value(FCommandLine::Get(), TEXT("LiberaTwoStep="), phase))
     {
-        return LiberaTestSkip::Skip(*this, TEXT("argument:LiberaPreviewProfileTestDir+LiberaPreviewProfileTestPhase"), TEXT("needs -LiberaPreviewProfileTestDir= and -LiberaPreviewProfileTestPhase="));
+        return LiberaTestSkip::TwoStep(*this, TEXT("write+read"));
     }
+    fixture = FPaths::ConvertRelativePathToFull(FPaths::Combine(fixture, TEXT("user")));
+    phase = phase == TEXT("write") ? TEXT("Write") : phase == TEXT("read") ? TEXT("Read") : phase;
     if (!TestTrue(TEXT("Both active config paths belong to the isolated fixture"),
             !FPaths::IsRelative(fixture) &&
             FPaths::IsUnderDirectory(FPaths::ConvertRelativePathToFull(GEditorIni), fixture) &&

@@ -57,39 +57,71 @@ $a = @(
  "-LiberaSpawnableFixture=$S\fireworks\Fireworks.lfxp", "-LiberaSpawnableGameIoFixture=$S\adapter\GameIo.lfxp",
  "-LiberaSpawnableGpuFixture=$S\spawnable\spawnable.gpu.lfxp", "-LiberaSpawnableRootGpuFixture=$S\adapter\RootGpu.lfxp",
  "-LiberaFluid3DSamples=$S\samples", "-LiberaSharedFixture=$S\cpu\cpu-particles-render.lfxp",
+ # The engine's tutorial mannequin and its idle clip; regen-fixtures.sh binds the fixture to the same bone path.
+ "-LiberaSkeletalFixture=$S\skeletal\UnrealAnimatedSkeletalSpaces.lfxp",
+ "-LiberaSkeletalMesh=/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP",
+ "-LiberaSkeletalAnimation=/Engine/Tutorial/SubEditors/TutorialAssets/Character/Tutorial_Idle.Tutorial_Idle",
+ "-LiberaSkeletalBone=Root/pelvis/spine_01/spine_02/spine_03/clavicle_r/upperarm_r/lowerarm_r/hand_r",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
-$a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""
 # #279: in a full engine run the tests' read-back images go to <captures>/unreal/<test path> (LiberaTestCapture.h adds the
 # test; Benchmark tests never capture). The runner leaves the variable unset otherwise, so nothing is saved.
 $captureRoot = Get-TestCaptureRoot $CaptureName
 $previousCaptureDir = Set-TestCaptureDir $captureRoot
-# PowerShell 7 re-quotes native arguments; one joined string keeps them intact.
-$editor = Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") -ArgumentList ($a -join " ") -Wait -NoNewWindow -PassThru
-# The run passes only when the log shows every matched test completed, none failed and the editor did not crash
-# (UeAutomationLog.psm1); the exit code says so, so Select-Tests and batch runs cannot pass a crashed run.
-$lines = if (Test-Path -LiteralPath $Log) { @(Get-Content -LiteralPath $Log) } else { @() }
-$outcome = Read-UeAutomationLog -Lines $lines -EditorExitCode $editor.ExitCode
-$crashName = Format-CrashExitCode $editor.ExitCode
+# One editor process: the run passes only when the log shows every matched test completed, none failed and the editor
+# did not crash (UeAutomationLog.psm1); the exit code says so, so Select-Tests and batch runs cannot pass a crashed run.
+function Invoke-UeAutomationRun([string[]]$Arguments, [string]$RunFilter, [string]$RunLog) {
+    $runArgs = @($Arguments | ForEach-Object { $_ -replace [regex]::Escape("-abslog=`"$Log`""), "-abslog=`"$RunLog`"" })
+    $runArgs += "-ExecCmds=`"Automation RunTests $RunFilter; Quit`""
+    # PowerShell 7 re-quotes native arguments; one joined string keeps them intact.
+    $editor = Start-Process -FilePath (Join-Path $Engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") -ArgumentList ($runArgs -join " ") -Wait -NoNewWindow -PassThru
+    $lines = if (Test-Path -LiteralPath $RunLog) { @(Get-Content -LiteralPath $RunLog) } else { @() }
+    [pscustomobject]@{ Outcome = Read-UeAutomationLog -Lines $lines -EditorExitCode $editor.ExitCode; Crash = Format-CrashExitCode $editor.ExitCode; Log = $RunLog }
+}
+$runs = @(Invoke-UeAutomationRun $a $Filter $Log)
+# #280 two-step pass: a check that must survive an editor restart (a saved package reloads, an editor setting persists)
+# skips in the main run with {two-step:write|read|write+read}. Step "write" runs those tests in a fresh editor with an
+# empty work root, step "read" in another one reading what it left. Both use -UserDir under the work root, so the
+# editor config they write is the work root's, never the project's.
+$twoStep = @($runs[0].Outcome.Skipped | Where-Object { $_.Condition -like 'two-step:*' })
+if ($twoStep.Count -gt 0) {
+    $work = Join-Path $O 'two-step'
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    New-Item -ItemType Directory -Force (Join-Path $work 'user') | Out-Null
+    foreach ($step in 'write', 'read') {
+        $tests = @($twoStep | Where-Object { ($_.Condition -replace '^two-step:', '').Split('+') -contains $step } | ForEach-Object { $_.Test })
+        if ($tests.Count -eq 0) { continue }
+        $stepArgs = $a + @("-LiberaTwoStepWorkRoot=`"$work`"", "-LiberaTwoStep=$step", "-UserDir=`"$(Join-Path $work 'user')`"")
+        if ($step -eq 'read') { $stepArgs += @('-LiberaGpuExpectedMaterial=builtin:default-sprite-additive', '-LiberaGpuExpectedSizeScale=100') }
+        $runs += Invoke-UeAutomationRun $stepArgs ($tests -join '+') (Join-Path $O "ue-two-step-$step.log")
+    }
+}
 [Environment]::SetEnvironmentVariable('LIBERAFX_TEST_CAPTURE_DIR', $previousCaptureDir)
 if ($captureRoot -and (Test-Path -LiteralPath $captureRoot)) {
-    $failedTests = @($outcome.Failed) + @($outcome.CrashTest | Where-Object { $_ })
+    $failedTests = @($runs | ForEach-Object { @($_.Outcome.Failed) + @($_.Outcome.CrashTest | Where-Object { $_ }) })
     foreach ($folder in @(Get-ChildItem -LiteralPath $captureRoot -Directory | Where-Object { -not $_.Name.StartsWith('FAIL_') })) {
         Complete-TestCapture $folder.FullName (@($failedTests | Where-Object { (ConvertTo-TestCaptureName $_) -eq $folder.Name }).Count -gt 0)
     }
 }
-"Success: $($outcome.Passed) of $(if ($outcome.Requested -ge 0) { $outcome.Requested } else { '?' })"
-Select-String -Path $Log -Pattern "Result={Fail}" -SimpleMatch -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
-# #280: every skip by name; a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1) fails on one the allowlist lacks.
-$skipped = @($outcome.Skipped)
-"Skipped: $($skipped.Count)"
-foreach ($skip in $skipped) { "SKIP $($skip.Test) {$($skip.Condition)} $($skip.Reason)" }
-$problems = @($outcome.Problems) + @(Get-LiberaUnallowedSkips 'unreal' $skipped | ForEach-Object {
-    "$($_.Test) skipped ({$($_.Condition)}) and Tools/test-skip-allowlist.json does not allow it." })
+$problems = @()
+foreach ($run in $runs) {
+    $outcome = $run.Outcome
+    "Success: $($outcome.Passed) of $(if ($outcome.Requested -ge 0) { $outcome.Requested } else { '?' }) ($(Split-Path -Leaf $run.Log))"
+    Select-String -Path $run.Log -Pattern "Result={Fail}" -SimpleMatch -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+    # #280: every skip by name; a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1) fails on one the allowlist lacks.
+    # A two-step skip in the main run is not one: the steps above ran it, and their own runs count.
+    $skipped = @($outcome.Skipped | Where-Object { -not ($run -eq $runs[0] -and $_.Condition -like 'two-step:*') })
+    "Skipped: $($skipped.Count)"
+    foreach ($skip in $skipped) { "SKIP $($skip.Test) {$($skip.Condition)} $($skip.Reason)" }
+    $runProblems = @($outcome.Problems) + @(Get-LiberaUnallowedSkips 'unreal' $skipped | ForEach-Object {
+        "$($_.Test) skipped ({$($_.Condition)}) and Tools/test-skip-allowlist.json does not allow it." })
+    if ($runProblems.Count -gt 0) {
+        if ($run.Crash) { $runProblems = @("the editor $($run.Crash)") + $runProblems }
+        $problems += @($runProblems | ForEach-Object { "$_ (log: $($run.Log))" })
+    }
+}
 if ($problems.Count -gt 0) {
-    if ($crashName) { "FAIL: the editor $crashName" }
     $problems | ForEach-Object { "FAIL: $_" }
-    "Log: $Log"
     exit 1
 }
 exit 0

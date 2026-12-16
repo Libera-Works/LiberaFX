@@ -101,9 +101,17 @@ bool FLiberaSignalTimelineTest::RunTest(const FString&)
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
         TestEqual(TEXT("Canonical component starts timeline"), component->Play(), ELiberaRuntimeResult::Ok);
-        component->TickComponent(1.125f, LEVELTICK_All, nullptr);
+        // Game frames (1/60 s) past the last key at 1.125 s, as the other engines' timeline checks run.
+        auto elapsed = 0.0;
+        while (elapsed < 1.25 && component->LastResult == ELiberaRuntimeResult::Ok && !component->bRootFinished)
+        {
+            component->TickComponent(1.0f / 60.0f, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60.0f);
+            elapsed += 1.0 / 60.0;
+        }
         TestEqual(TEXT("Timeline component tick succeeds"), component->LastResult, ELiberaRuntimeResult::Ok);
-        TestEqual(TEXT("Scoped effect completes, manual root remains live"), component->bRootFinished, scoped);
+        TestEqual(FString::Printf(TEXT("%s (after %.3f s)"), scoped ? TEXT("Scoped effect completes") :
+            TEXT("Manual root remains live"), elapsed), component->bRootFinished, scoped);
         if (!scoped)
             TestEqual(TEXT("Canonical component retains named game input"),
                 component->FireGameSignal(TEXT("trigger")), ELiberaRuntimeResult::Ok);
