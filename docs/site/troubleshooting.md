@@ -88,7 +88,8 @@ rather than copying another engine's binding names.
 
 On a project whose `.godot` folder does not exist yet (a fresh checkout, a CI build), the first
 `godot --headless --import` (or `--editor --quit`) can end with exit code `-1073741819` (`0xC0000005`, access
-violation) instead of 0. This is a Godot 4.8 bug, not LIBERA FX: any GDExtension that registers a class, loaded
+violation) instead of 0. This is a Godot bug, not LIBERA FX, and it happens on Godot 4.7.2 as well as 4.8, so an
+older Godot does not avoid it: any GDExtension that registers a class, loaded
 for the first time during that run, makes Godot crash while it quits. The import itself has finished, and the
 `.godot` folder is complete. Opening the project in the editor is not affected.
 

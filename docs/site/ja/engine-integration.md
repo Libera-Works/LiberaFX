@@ -70,6 +70,15 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
 [エンジンごとの違い](engine-differences.md)に載っている少数の項目を除き、
 どの機能も Unreal Engine・Unity・Godot で同じように動きます。
 
+### エンジン側の既知の不具合 {#known-engine-bugs}
+
+LIBERA FX ではなく、エンジンそのものの不具合です。回避策はそれぞれのリンク先にあります。
+
+- **Godot 4.7 と 4.8:** `.godot` フォルダーがまだないプロジェクトで、最初の
+  `godot --headless --import` (または `--editor --quit`) が終了の途中でアクセス違反になります。
+  import 自体は終わっています。4.7.2 と 4.8 で起き、Godot を古くしても避けられません。
+  [Godot をコマンドラインで初めて import すると、アクセス違反で終わる](troubleshooting.md#godot-first-import) を参照してください。
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

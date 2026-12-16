@@ -71,6 +71,16 @@ compilation or import tests alone are not visual acceptance.
 Every feature works the same in Unreal Engine, Unity and Godot except the few
 listed in [Engine differences](engine-differences.md).
 
+### Known engine bugs {#known-engine-bugs}
+
+These are bugs in the engines themselves, not in LIBERA FX. Each link gives the workaround.
+
+- **Godot 4.7 and 4.8:** on a project with no `.godot` folder yet, the first
+  `godot --headless --import` (or `--editor --quit`) ends with an access violation
+  while quitting. The import itself finished. Seen on 4.7.2 and 4.8; an older
+  Godot is not a way around it. See
+  [Godot exits with an access violation on the first command-line import](troubleshooting.md#godot-first-import).
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
