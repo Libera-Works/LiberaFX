@@ -47,21 +47,6 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <Button Classes="editor-tool" Padding="8,2" Click="OnNodeTagsClick" IsVisible="{Binding !IsRootOverview}"
                         Content="{DynamicResource Text.Layers.Tags}" ToolTip.Tip="{DynamicResource Text.Layers.Tags}" />
-                <viewsControls:IconButton Classes="editor-tool" Icon="Settings"
-                                  IsVisible="{Binding IsRootGraph}"
-                                  ToolTip.Tip="{DynamicResource Text.Editor.EffectSettings}"
-                                  AutomationProperties.Name="{DynamicResource Text.Editor.EffectSettings}">
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <StackPanel Spacing="6" Margin="4" MaxWidth="320">
-                                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.EffectSettings}" />
-                                <CheckBox Content="{DynamicResource Text.Editor.AutoDestroyWhenIdle}"
-                                          IsChecked="{Binding AutoDestroyWhenIdle, Mode=TwoWay}"
-                                          ToolTip.Tip="{DynamicResource Text.Editor.AutoDestroyWhenIdleHelp}" />
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </viewsControls:IconButton>
                 </StackPanel>
             </Grid>
         </Border>

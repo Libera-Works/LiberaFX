@@ -1556,6 +1556,7 @@ internal static class Program
         {
             SpawnableGroupTests.Run();
             ContainingSpawnableInspectorTests.Run();
+            RootLifecycleInspectorTests.Run();
             LiberaFx.Tests.LifecycleNodePresentationTests.Run();
             EditorInterfaceTests.VerifyContainerPresentation();
             Console.WriteLine("Spawnable Group checks passed.");

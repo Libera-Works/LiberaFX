@@ -66,7 +66,7 @@ the same pixel size. See [Sprite Animation](sprite-animation.md).
 
 The preview range/loop and **Life Time** serve different purposes. Check both.
 Continuously running root GPU/Fluid2D effects also need the appropriate
-**End automatically when idle** setting (the **Effect settings** button on the root graph);
+**End automatically when idle** setting (click empty space in the root Effect Graph: the inspector's **Effect lifetime** card);
 spawned effects need a Spawn Signal and lifetime.
 See [time and lifetime](glossary.md#time).
 

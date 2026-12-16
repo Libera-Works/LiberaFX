@@ -762,6 +762,7 @@
         "Tests/SpawnablePackageBinaryTests.cs",
         "Tests/SequenceNodeTests.cs",
         "Tests/ContainingSpawnableInspectorTests.cs",
+        "Tests/RootLifecycleInspectorTests.cs",
         "Tests/LifecycleNodePresentationTests.cs",
         "Tests/SpawnableAdapterFixtureTests.cs",
         "Runtime/tests/SpawnablePackageTests.cpp",

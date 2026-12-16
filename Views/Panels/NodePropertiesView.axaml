@@ -74,6 +74,17 @@
                         IsEnabled="{Binding CanEditEffectTags}" Click="OnEditEffectTagsClick" />
             </StackPanel>
         </Border>
+        <Border x:Name="RootLifecycleCard" Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.EffectLifetime}" />
+                <CheckBox x:Name="RootAutoDestroyBox" Content="{DynamicResource Text.Editor.AutoDestroyWhenIdle}"
+                          IsChecked="{Binding RootAutoDestroyWhenIdle, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
+                <TextBlock Text="{DynamicResource Text.Editor.AutoDestroyWhenIdleHelp}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBlock x:Name="RootLifecycleStaysHint" Text="{DynamicResource Text.Editor.EffectStaysUntilStopped}" TextWrapping="Wrap"
+                           IsVisible="{Binding ShowRootLifecycleStaysHint}" />
+            </StackPanel>
+        </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="Effect Warmup" />
