@@ -150,14 +150,14 @@ func run() -> void:
 
 
 # A copy of the package carrying ASSET (Core's host::withAssetId): the identity follows the package, the header's
-# size grows by 16 and flag bit 0 says it is there.
+# size grows by 16 and flag bit 0 says it is there. The other header flags (e.g. the compiled cost weight) are kept.
 func stamp(bytes: PackedByteArray) -> PackedByteArray:
 	if bytes.size() < 24 or (bytes.decode_u32(20) & 1) != 0:
 		return PackedByteArray()
 	var out := bytes.duplicate()
 	out.append_array(ASSET.replace("-", "").hex_decode())
 	out.encode_u64(8, out.size())
-	out.encode_u32(20, 1)
+	out.encode_u32(20, bytes.decode_u32(20) | 1)
 	return out
 
 
