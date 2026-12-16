@@ -75,6 +75,9 @@ auto launcher(const SpawnablePackage& package, const Variant& variant) -> std::u
     options.instanceGroupParticlesPerTask = 32; // tests: threads from the second instance on
     auto out = std::unique_ptr<SpawnableHost>{};
     check(SpawnableHost::create(package, options, out));
+    // The frames compare the simulation: read the last fixed step, not the drawing between the previous and the
+    // last one (#250 render interpolation, on by default), so the digest stays comparable across builds.
+    check(out->setRenderInterpolation(false));
     return out;
 }
 
