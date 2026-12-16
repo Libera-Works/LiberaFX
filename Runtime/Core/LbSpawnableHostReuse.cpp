@@ -45,6 +45,8 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
     {
         return Result::Ok;
     }
+    // #264: an instance ending while its advance waits for its template's group advances first, as it did before.
+    if (const auto flushed = flushCpuStep(instance); flushed != Result::Ok) return flushed;
     // #109: keep the instance's counted drops before its world is reset or released.
     const auto drops = instance.cpuParticles->drops();
     retiredDrops.spawns += drops.spawns;
@@ -80,7 +82,7 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
         try { state.idleCpuWorlds.reserve(std::max<std::size_t>(8, state.idleCpuWorlds.capacity() * 2)); }
         catch (...) { return Result::Ok; } // not kept: the world is released with its instance
     }
-    state.idleCpuWorlds.push_back(std::move(instance.cpuParticles));
+    state.idleCpuWorlds.push_back(instance.cpuParticles.release());
     return Result::Ok;
 }
 Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size_t target) noexcept

@@ -259,6 +259,9 @@ public:
     // is none (a Direct Ribbon drawing a Point Set topology has no particle program). SpawnableHost decides with it
     // whether the scope is lifetime-less (it then stays until stopped).
     bool lifetimeless() const noexcept;
+    // #264: true when a stage binds a project custom node (typeId receives the first one's type id, may be null): unless
+    // the host's project nodes are declared worker-safe, the world then does not advance on a thread beside another.
+    bool usesProjectNode(std::uint8_t* typeId) const noexcept;
     std::size_t reservedCapacity() const noexcept;
     // Allocates every system's particle slots up to its capacity now (they otherwise grow as spawning needs them),
     // so later frames never grow them. Prepared pool hosts call it; InsufficientWork when memory runs out.

@@ -644,6 +644,9 @@ struct System final {
         return result;
     }
     bool customUpdateAge = false;
+    // #264: a stage binds a project custom node (its type id): the world may not advance beside another one.
+    bool projectNode = false;
+    std::array<std::uint8_t, 16> projectNodeType{};
     bool usesReadById = false;
     // #231: bit t = stopped at quality tier t (CpuParticleWorld::setQualityStops); qualityStopped: stopped last advance.
     std::uint8_t stoppedTiers = 0;

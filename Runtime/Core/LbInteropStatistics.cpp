@@ -12,7 +12,7 @@ using namespace liberafx::interop_detail;
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kLbCounterCount,
     "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
-static_assert(sizeof(LiberaEffectStatistics) == 280, "LiberaEffectStatistics layout is ABI");
+static_assert(sizeof(LiberaEffectStatistics) == 320, "LiberaEffectStatistics layout is ABI");
 static_assert(sizeof(LiberaSystemStatistics) == 144, "LiberaSystemStatistics layout is ABI");
 static_assert(LIBERA_CPU_BATCH_FALLBACK_COUNT == static_cast<int>(liberafx::CpuBatchFallback::Count), "CpuBatchFallback is ABI");
 static_assert(sizeof(LiberaEngineStatistics) == 56, "LiberaEngineStatistics layout is ABI");
@@ -63,6 +63,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
     out.scheduleWork = values.scheduleWork;
     out.scheduleWeight = values.scheduleWeight;
     out.scheduleCostNs = values.scheduleCostNs;
+    out.groupFallback = static_cast<uint8_t>(values.instanceGroups.fallback);
+    out.groupLanes = static_cast<uint8_t>(std::min<std::uint32_t>(values.instanceGroups.lanes, 255));
+    out.groupWorlds = values.instanceGroups.worlds;
+    std::copy(values.instanceGroups.node.begin(), values.instanceGroups.node.end(), out.groupFallbackNode);
+    out.groups = values.instanceGroups.groups;
+    out.serialGroups = values.instanceGroups.serialGroups;
     const auto bytes = std::min<uint32_t>(statistics->structSize, sizeof(out));
     out.structSize = bytes;
     std::memcpy(statistics, &out, bytes);
@@ -141,6 +147,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
 const char* LIBERA_INTEROP_CALL libera_cpu_batch_fallback_name(uint32_t fallback) {
   return fallback < static_cast<uint32_t>(liberafx::CpuBatchFallback::Count)
              ? liberafx::cpuBatchFallbackName(static_cast<liberafx::CpuBatchFallback>(fallback))
+             : "unknown";
+}
+
+const char* LIBERA_INTEROP_CALL libera_cpu_group_fallback_name(uint32_t fallback) {
+  return fallback < static_cast<uint32_t>(liberafx::CpuGroupFallback::Count)
+             ? liberafx::cpuGroupFallbackName(static_cast<liberafx::CpuGroupFallback>(fallback))
              : "unknown";
 }
 

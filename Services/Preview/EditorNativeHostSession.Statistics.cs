@@ -18,7 +18,7 @@ public sealed record NativeEffectStatistics(uint Systems, uint Scopes, ulong Cpu
     ulong AdvanceCount, ulong AdvanceLastNs, ulong AdvanceMaxNs, ulong AdvanceTotalNs,
     ulong GpuCapacity, ulong GpuBytes, ulong GpuTimeNs, bool GpuTimeValid, ulong Vertices, ulong RenderBytes, ulong Instances,
     IReadOnlyList<ulong> Counters, IReadOnlyList<NativeSystemStatistics> SystemList,
-    ulong ScheduleWork = 0, ulong ScheduleWeight = 0, ulong ScheduleCostNs = 0);
+    ulong ScheduleWork = 0, ulong ScheduleWeight = 0, ulong ScheduleCostNs = 0, NativeGroupPath? Groups = null);
 
 // #128 limits and costs: the statistics C ABI of the editor's native host (docs/design/limits-and-costs.md).
 public sealed partial class EditorNativeHostSession
@@ -28,7 +28,11 @@ public sealed partial class EditorNativeHostSession
     public NativeEffectStatistics ReadStatistics()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var effect = new EffectStatistics { StructSize = (uint)Marshal.SizeOf<EffectStatistics>(), Counters = new ulong[16] };
+        var effect = new EffectStatistics
+        {
+            StructSize = (uint)Marshal.SizeOf<EffectStatistics>(), Counters = new ulong[16], ReservedGroup = new byte[2],
+            GroupFallbackNode = new byte[16]
+        };
         Check(Fn<ReadEffect>("libera_spawnable_host_statistics")(_handle, ref effect));
         var read = Fn<ReadSystems>("libera_spawnable_host_system_statistics");
         Check(read(_handle, null, (uint)Marshal.SizeOf<SystemStatistics>(), 0, out var count));
@@ -50,8 +54,14 @@ public sealed partial class EditorNativeHostSession
             effect.AdvanceCount, effect.AdvanceLastNs, effect.AdvanceMaxNs, effect.AdvanceTotalNs,
             effect.GpuCapacity, effect.GpuBytes, effect.GpuTimeNs, effect.GpuTimeValid != 0, effect.Vertices, effect.RenderBytes, effect.Instances,
             effect.Counters.Take((int)Math.Min(effect.CounterCount, (uint)effect.Counters.Length)).ToArray(), list,
-            effect.ScheduleWork, effect.ScheduleWeight, effect.ScheduleCostNs);
+            effect.ScheduleWork, effect.ScheduleWeight, effect.ScheduleCostNs,
+            effect.StructSize >= EffectStatisticsGroupSize
+                ? new NativeGroupPath((CpuGroupFallback)effect.GroupFallback, new Guid(effect.GroupFallbackNode, bigEndian: true),
+                    effect.GroupWorlds, effect.GroupLanes, effect.Groups, effect.SerialGroups) : null);
     }
+
+    // A runtime older than #264 writes 280 bytes and no instance groups.
+    private const uint EffectStatisticsGroupSize = 320;
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct EffectStatistics
@@ -63,6 +73,11 @@ public sealed partial class EditorNativeHostSession
         public uint GpuTimeValid, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public ulong[] Counters;
         public ulong ScheduleWork, ScheduleWeight, ScheduleCostNs; // #251 §6a/§6b
+        public byte GroupFallback, GroupLanes; // #264
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public byte[] ReservedGroup;
+        public uint GroupWorlds;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] GroupFallbackNode;
+        public ulong Groups, SerialGroups;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

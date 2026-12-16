@@ -10,6 +10,8 @@ namespace liberafx {
 
 using GeneratorInstanceId = std::uint64_t;
 using GeneratorInstanceAccess = Result (*)(void *, Instance &) noexcept;
+// #264: several instances at once (instances[index] for ids[index]).
+using GeneratorInstancesAccess = Result (*)(void *, Instance *const *, std::size_t) noexcept;
 
 struct GeneratorCapture final {
     std::uint8_t nodeId[16]{};
@@ -131,6 +133,10 @@ public:
                           double realEffectTime, double realInstanceAge, double realFrameDelta) noexcept;
     Result withInstance(GeneratorInstanceId id, GeneratorInstanceAccess access,
                         void *context) noexcept;
+    // #264: access(context, instances, count) with every id resolved under one lock; scratch holds count pointers.
+    // The pool is executing meanwhile (other calls return Busy), so the instances stay in place.
+    Result withInstances(const GeneratorInstanceId *ids, std::size_t count, Instance **scratch,
+                         GeneratorInstancesAccess access, void *context) noexcept;
     Result setHostQuality(GeneratorInstanceId id, const HostQualitySnapshot& snapshot) noexcept;
     // #213: the instance's seed for its Effect Graph and Emission Random nodes.
     Result setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed) noexcept;

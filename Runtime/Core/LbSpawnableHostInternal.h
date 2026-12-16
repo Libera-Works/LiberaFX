@@ -29,6 +29,8 @@ namespace liberafx {
 inline constexpr const char *kLbWorldOriginProperty = "__LFX_WORLD_ORIGIN";
 }
 namespace liberafx::spawnable_host_detail {
+// #264: GuardedCpuWorld's stop for a missed flush (test and Debug builds): prints and aborts.
+[[noreturn]] void pendingCpuWorldTouched() noexcept;
 inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
   static auto generation=std::atomic<std::uint64_t>{1};
   auto next=generation.load(std::memory_order_relaxed);
@@ -235,18 +237,62 @@ struct SpawnableHost::Impl final {
       }
     }
   };
+  // #264: a Spawnable instance's CPU Particle world. Its advance may be pending (recorded in the instance loop and run
+  // with the template's other instances, Impl::runCpuGroup): touching the world then is a missed flush. Builds with
+  // LIBERAFX_PENDING_CPU_GUARD (tests, Debug) stop there; the host flushes the instance first (flushCpuStep).
+  class GuardedCpuWorld final {
+  public:
+    GuardedCpuWorld() = default;
+    GuardedCpuWorld(std::unique_ptr<CpuParticleWorld> world) noexcept : world_(std::move(world)) {}
+    GuardedCpuWorld(GuardedCpuWorld &&other) noexcept
+        : world_(std::move(other.world_)), pending_(other.pending_) { other.pending_ = false; }
+    GuardedCpuWorld &operator=(GuardedCpuWorld &&other) noexcept {
+      check();
+      world_ = std::move(other.world_);
+      pending_ = other.pending_;
+      other.pending_ = false;
+      return *this;
+    }
+    GuardedCpuWorld &operator=(std::unique_ptr<CpuParticleWorld> world) noexcept {
+      check();
+      world_ = std::move(world);
+      return *this;
+    }
+    explicit operator bool() const noexcept { return static_cast<bool>(world_); }
+    auto operator->() const noexcept -> CpuParticleWorld * { check(); return world_.get(); }
+    auto operator*() const noexcept -> CpuParticleWorld & { check(); return *world_; }
+    auto get() const noexcept -> CpuParticleWorld * { check(); return world_.get(); }
+    void reset() noexcept { check(); world_.reset(); }
+    auto release() noexcept -> std::unique_ptr<CpuParticleWorld> { check(); return std::move(world_); }
+    // The pending machinery only.
+    auto raw() const noexcept -> CpuParticleWorld * { return world_.get(); }
+    auto pending() const noexcept -> bool { return pending_; }
+    void setPending(bool value) noexcept { pending_ = value; }
+
+  private:
+    void check() const noexcept {
+#if defined(LIBERAFX_PENDING_CPU_GUARD)
+      if (pending_) spawnable_host_detail::pendingCpuWorldTouched();
+#endif
+    }
+    std::unique_ptr<CpuParticleWorld> world_;
+    bool pending_ = false;
+  };
   struct InstanceInfo final {
     GeneratorInstanceId id = 0;
     double start = 0;
     double life = std::numeric_limits<double>::infinity();
     std::uint64_t ownerTag = 0;
     std::uint64_t scopeTag = 0;
-    std::unique_ptr<CpuParticleWorld> cpuParticles;
+    GuardedCpuWorld cpuParticles;
     bool retiring = false;
     std::uint64_t retirementSeed = 0;
     bool destroyPublished = false;
     bool executionDebugAttached = false;
     double realStart = 0;
+    // #264: the advance pass that last evaluated this instance (Impl::evaluationPass), so each pass evaluates an
+    // instance once without searching the ones already done.
+    std::uint64_t evaluatedPass = 0;
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -413,9 +459,28 @@ struct SpawnableHost::Impl final {
   std::size_t childGameCount = 0;
   std::vector<OwnerNotice> ownerNotices;
   // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
-  spawnable_host_detail::ScratchVector<OwnerNotice> scratchEvaluated, scratchPending;
+  spawnable_host_detail::ScratchVector<OwnerNotice> scratchPending;
+  std::uint64_t evaluationPass = 0; // #264: InstanceInfo::evaluatedPass
   spawnable_host_detail::ScratchVector<std::uint64_t> scratchOwnerTags;
   spawnable_host_detail::ScratchVector<GeneratorInstanceId> scratchInstanceIds;
+  // #264 (LbSpawnableHostCpuGroups.cpp): the CPU advances recorded in the instance loop, run together per template.
+  struct PendingCpuStep final {
+    GeneratorInstanceId id = 0;
+    CpuParticleWorld *world = nullptr;
+    double time = 0, frameDelta = 0;
+    bool emitting = false;
+    bool done = false;
+    HostQualitySnapshot quality{};
+    std::uint64_t scopeTag = 0;
+    std::size_t particles = 0;
+    Result result = Result::Ok;
+  };
+  TemplateState *pendingCpuTemplate = nullptr;
+  std::vector<PendingCpuStep> pendingCpuSteps, cpuGroupSteps; // recorded; the group running now
+  std::vector<GeneratorInstanceId> pendingCpuIds;
+  std::vector<Instance *> pendingCpuRoots;
+  std::vector<std::uint32_t> pendingCpuChunks;
+  CpuGroupPath cpuGroupPath{}, cpuGroupFrame{};
   std::vector<RetiredCpuEvent> retiredCpuEvents;
   std::vector<ScheduledRoute> scheduledRoutes;
   double time = -1;
@@ -968,6 +1033,16 @@ struct SpawnableHost::Impl final {
   auto tryBeginAutoEnd(double at, bool &began) -> Result;
   // #180: ends an Effect node instance (endWhenIdle template) once nothing in it can still emit or signal.
   auto endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result;
+  // #264: record the instance's CPU advance (run later with its template's others), run one now, run them all.
+  auto deferCpuStep(TemplateState &state, InstanceInfo &instance, double at, double frameDelta, bool emitting,
+                    const HostQualitySnapshot &stepQuality) -> Result;
+  auto flushCpuStep(InstanceInfo &instance) noexcept -> Result;
+  auto runCpuStepNow(TemplateState &state, PendingCpuStep &step) noexcept -> Result;
+  auto runCpuGroup() -> Result;
+  auto advanceInstances(double at) -> Result;
+  auto advanceInstanceLoop(double at) -> Result;
+  void beginCpuGroupFrame() noexcept;
+  void endCpuGroupFrame() noexcept;
   // #194: the one definition of a lifetime-less scope. A scope (the root: container null; or a template's instance)
   // whose particle programs are all Direct Draw items (or that has none, like Direct Ribbons of a Point Set topology)
   // and which has no Spawnable or Effect node template of its own has nothing that ends by itself: End automatically

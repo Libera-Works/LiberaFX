@@ -68,6 +68,10 @@ Timings are CPU time per frame in a steady state, from the native test `liberafx
 | 16 hits a frame, one prepared effect per hit (≈560 live effects) | 3.1 |
 | BulletHell, 2048 bullets sent every frame | 0.27 |
 
+With the game's threads, a launcher's hits advance in groups on them (#264, results identical): 16 hits a frame drop from
+1.7 to 1.0 ms per frame on 8 threads, 64 hits (≈80,000 sparks) from 11.6 to 5.6 ms (`liberafx_instance_group_tests
+--timings`). Effects at different time scales are not split apart: per spark they cost the same as at one speed.
+
 A waiting launcher costs under a microsecond a frame in the runtime. While hits play, a launcher costs less than the same hits as separate effects, and it allocates nothing when a hit happens: an ended hit's particle storage is reset and used by the next one. Most of the time goes into the sparks themselves.
 
 In the engines the frame also pays for each component's own work (its transform and camera, the hand-off to the renderer). 1000 waiting launchers in one scene, measured by each engine's test (`emit_idle_smoke`, `LiberaEmitIdleVerification`, `Libera.Runtime.EmitIdle`), cost about 4 ms per frame in Godot 4.8, 5 ms in Unity 6.3 and 3 ms in Unreal 5.9: for hundreds of waiting launchers, prefer fewer launchers with more variants each.

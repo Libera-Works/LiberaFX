@@ -89,6 +89,7 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
         out.scheduleWork = simulationWorkEstimate();
         out.scheduleWeight = costWeight();
         out.scheduleCostNs = host.measuredAdvanceSeconds > 0 ? static_cast<std::uint64_t>(host.measuredAdvanceSeconds * 1e9) : 0;
+        out.instanceGroups = host.cpuGroupPath;
         if (systems) *systems = std::move(merged);
         return Result::Ok;
     }

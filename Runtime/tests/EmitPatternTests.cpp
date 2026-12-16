@@ -11,6 +11,7 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbStatistics.h"
+#include "../Core/LbPhaseTimers.h"
 
 #include <algorithm>
 #include <array>
@@ -213,15 +214,32 @@ void bulletHell(const SpawnablePackage& package, const Id& system, bool batching
 }
 
 constexpr auto kWarmupFrames = 30, kFrames = 150;
+// #264: with LIBERAFX_PHASE_TIMERS (benchmarks only), the CPU particle phases of the timed frames, ms per frame.
+void printPhases()
+{
+#if defined(LIBERAFX_PHASE_TIMERS)
+    const auto& all = liberafx::phase_timers::totals();
+    std::printf("  phases, ms per frame:");
+    for (auto phase = std::size_t{}; phase < liberafx::phase_timers::kLbPhaseCount; ++phase)
+        std::printf(" %s %.3f", liberafx::phase_timers::phaseName(phase), all.nanoseconds[phase] / 1e6 / (kFrames - kWarmupFrames));
+    std::printf("\n");
+#endif
+}
 template <typename Frame> double millisecondsPerFrame(Frame frame)
 {
     auto start = std::chrono::steady_clock::now();
     for (auto index = 0; index < kFrames; ++index)
     {
-        if (index == kWarmupFrames) start = std::chrono::steady_clock::now();
+        if (index == kWarmupFrames)
+        {
+            start = std::chrono::steady_clock::now();
+            liberafx::phase_timers::totals() = {}; // #264: a LIBERAFX_PHASE_TIMERS build prints where the timed frames went
+        }
         frame(index);
     }
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / (kFrames - kWarmupFrames);
+    const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / (kFrames - kWarmupFrames);
+    printPhases();
+    return ms;
 }
 
 auto world(std::size_t effects) -> std::unique_ptr<EffectWorld>

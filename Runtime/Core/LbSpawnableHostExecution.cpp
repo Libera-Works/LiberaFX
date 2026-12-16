@@ -3,6 +3,8 @@
 #include "liberafx/LbTicks.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <new>
@@ -12,6 +14,12 @@
 #include <vector>
 
 namespace liberafx::spawnable_host_detail {
+void pendingCpuWorldTouched() noexcept {
+  std::fputs("LIBERA FX: a Spawnable instance's CPU world was used while its advance was pending (#264: a missed "
+             "flushCpuStep)\n", stderr);
+  std::abort();
+}
+
 struct CpuStep final {
   CpuParticleWorld *world = nullptr;
   double time = 0;
@@ -240,9 +248,23 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
     failure = result;
     return result;
   }
-  auto evaluatedLease = ScratchLease<OwnerNotice>(scratchEvaluated);
+  return advanceInstances(at);
+}
+
+// The Spawnable instances, depth by depth and template by template. #264: each instance's CPU particle world advance
+// is recorded where it ran (deferCpuStep) and the template's recorded ones run after its last instance
+// (runCpuGroup), so they can go to the game's threads together; whatever needs one of those worlds sooner advances it
+// first (flushCpuStep). Every way out runs what is recorded, so the frame ends with every world advanced.
+auto SpawnableHost::Impl::advanceInstances(double at) -> Result {
+  auto result = advanceInstanceLoop(at);
+  const auto grouped = runCpuGroup();
+  return result != Result::Ok ? result : grouped;
+}
+
+auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
+  auto result = Result::Ok;
   auto idsLease = ScratchLease<GeneratorInstanceId>(scratchInstanceIds);
-  auto &evaluated = evaluatedLease.value;
+  const auto pass = ++evaluationPass;
   for (auto round = 0u; round < 128; ++round) {
     auto foundPending = false;
     for (auto depth = std::uint8_t{1}; depth <= 12; ++depth) {
@@ -258,21 +280,12 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
         instanceIds.push_back(instance.id);
       }
       for (auto id : instanceIds) {
-        const auto alreadyEvaluated = std::any_of(
-            evaluated.begin(), evaluated.end(), [&](const auto &item) {
-              return item.instanceId == id &&
-                     sameId(item.containerId.data(),
-                            state.data->containerId.data());
-            });
-        if (alreadyEvaluated) {
-          continue;
-        }
         auto instance = findInstance(state, id);
-        if (!instance) {
+        if (!instance || instance->evaluatedPass == pass) {
           continue;
         }
         foundPending = true;
-        evaluated.push_back({state.data->containerId, id});
+        instance->evaluatedPass = pass;
         auto ownerContext = OwnerTagOperation(currentOwnerTag,
                                               instance->scopeTag);
         auto cpuContext =
@@ -281,8 +294,11 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
           if (instance->cpuParticles) {
             auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                                 options.instructionBudget, false, true, true,
-                                true, quality, options.cpuTopologyJournal ? &failure : nullptr};
+                                false, quality, options.cpuTopologyJournal ? &failure : nullptr};
             result = state.pool->withInstance(id, runCpuStep, &step);
+            if (result == Result::Ok) {
+              result = deferCpuStep(state, *instance, at, frameDelta, false, quality);
+            }
             if (result != Result::Ok) {
               return result;
             }
@@ -316,8 +332,12 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
           auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                               options.instructionBudget,
                               at < ticks::add(instance->start, instance->life),
-                              false, true, true, quality, options.cpuTopologyJournal ? &failure : nullptr};
+                              false, true, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
           result = state.pool->withInstance(id, runCpuStep, &step);
+          if (result == Result::Ok) {
+            result = deferCpuStep(state, *instance, at, frameDelta, at < ticks::add(instance->start, instance->life),
+                                  quality);
+          }
         }
         if (result == Result::Ok) {
           result = pump(at);
@@ -328,6 +348,10 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
         if (rootForced) {
           return Result::Ok;
         }
+      }
+      result = runCpuGroup();
+      if (result != Result::Ok) {
+        return result;
       }
     }
     }
@@ -444,6 +468,9 @@ auto SpawnableHost::Impl::dispatchOwnerSignal(std::uint64_t ownerTag,
   if (!findScope(ownerTag, parentState, parent) || !parentState || !parent) {
     return Result::InvalidHandle;
   }
+  if (const auto flushed = flushCpuStep(*parent); flushed != Result::Ok) { // #264
+    return flushed;
+  }
   return parentState->pool->dispatchSignal(
       parent->id, nodeId, at, options.instructionBudget);
 }
@@ -496,9 +523,11 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         }
         else
         {
+            auto made = std::unique_ptr<CpuParticleWorld>{};
             result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
                                               projectDescriptors.data(), projectDescriptors.size(),
-                                              instance->cpuParticles, options.cpuParticleBatching);
+                                              made, options.cpuParticleBatching);
+            instance->cpuParticles = std::move(made);
             if (result == Result::Ok) instance->cpuParticles->usePointSetMeshes(&pointSetMeshes);
             if (result == Result::Ok && options.recycleInstanceWorlds && ++state.madeCpuWorlds > state.idleCpuWorlds.capacity())
             {

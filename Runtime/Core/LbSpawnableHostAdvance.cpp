@@ -314,8 +314,11 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
   phase_timers::Scope advancePhase{phase_timers::Phase::HostAdvance};
   const auto costAdvance = cost_timing::Advance{impl_->costTiming.get()}; // #271
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
-  return impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
-                                                : advanceStepImpl(at, delta, effectWorld);
+  impl_->beginCpuGroupFrame(); // #264
+  const auto result = impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
+                                                            : advanceStepImpl(at, delta, effectWorld);
+  impl_->endCpuGroupFrame();
+  return result;
 }
 
 // #147 (docs/design/time-determinism.md, "Fixed step"): the engine's time feeds an accumulator; the simulation runs

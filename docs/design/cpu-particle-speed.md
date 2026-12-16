@@ -517,6 +517,66 @@ machine): the host on the calling thread with the Core pool 0.38–0.63 ms per f
 `ULiberaEffectComponent` (its lanes on UE tasks, `FLiberaTaskScheduler::GetLaneScheduler`) 0.56–0.67 ms of world time
 above an empty world. The 138 `Libera.*` automation tests pass with the UE task lanes.
 
+## Instance groups: a Spawnable's instance worlds together (#264)
+
+A launcher's hits are Spawnable instances, each with its own CPU particle world (48 sparks, two blocks). At 64 hits a
+frame that is about 2,240 worlds stepped one after another inside the instance loop, each too small to use lanes
+(part 3), so the frame stayed on one thread.
+
+- **Record, then run together.** The instance loop (`SpawnableHost::Impl::advanceInstanceLoop`) still prepares each
+  world and delivers its signals where it did, but records the world's advance (`deferCpuStep`: time, frame delta,
+  emitting flag, quality, owner tag) instead of running it. After a template's last instance the recorded advances run
+  (`runCpuGroup`, `LbSpawnableHostCpuGroups.cpp`).
+- **Why the order does not matter.** A world's advance reads only its own instance (its root values, real time and
+  delta) and writes only its own particles and its instance's Point Set counts. What the frame does after it — the
+  pump, the next instances — does not read the world before the next frame: CPU events are popped by the game and
+  routed signals are delivered at the next frame's `deliverSignals`. Each world keeps its own time and delta, so
+  different speeds (time dilation per effect, fixed steps) never split a group.
+- **Anything that needs a waiting world advances it first** (`flushCpuStep`): an instance that ends or is destroyed in
+  the pump (`recycleCpuWorld`, `preserveCpuEvents`), a force-terminate (`forceTerminate` runs the whole group), an
+  owner signal or deferred signal sent to the instance, owner-destroy. The world's holder
+  (`InstanceInfo::cpuParticles`, `GuardedCpuWorld`) stops test and Debug builds (`LIBERAFX_PENDING_CPU_GUARD`) when a
+  waiting world is touched without that, so a missed place fails loudly instead of reading a stale world. Every way
+  out of the loop (errors, a root force-terminate) runs what was recorded.
+- **Threads.** With the game's threads (`SpawnableHostOptions::threads`, or the effect world's for a big effect, #251)
+  and at least twice `instanceGroupParticlesPerTask` (512, measured below) live particles, the group is cut into runs of whole worlds
+  with about equal particles (at most 4 per lane) and given to one parallel-for; each task sets one lane
+  (`LaneScope`), so nothing nests. The pool hands all the instances over at once (`GeneratorPool::withInstances`).
+  Results are read back in instance order; the first failure in that order is the one returned.
+- **One world after another, and why** (`CpuGroupFallback`, `EffectStatistics::instanceGroups`, C ABI
+  `LiberaEffectStatistics.groupFallback` / `libera_cpu_group_fallback_name`, MCP `instanceGroups`): `oneThread` (no
+  threads given), `small` (too few particles), `projectCustomNode` (a stage binds a project custom node and not every
+  project node is declared worker-safe in its `CustomNodePolicy`; the node's type id is given), `phaseTimers`,
+  `disabled` (`SpawnableHostOptions::instanceGroups` off, for comparisons). Also the largest group's worlds and
+  threads, and how many groups ran and how many of them ran one after another.
+- **Tests.** `liberafx_instance_group_tests` (ElementHits): groups off, on with one thread, 2 and 8 lanes; every frame
+  every live hit's particles and timings and the event stream match bit for bit, with hits ending mid-frame and one
+  force-terminated every 23 frames; again with a 30 Hz fixed step and with the time scale changing every frame.
+
+The instance loop also stamps each instance with the pass that evaluated it (`InstanceInfo::evaluatedPass`) instead
+of searching a list of the instances already done, which grew with the square of the live instances.
+
+`liberafx_instance_group_tests --timings` (CMake Release, 16 cores / 32 threads, the measure lock, 2026-12-17), ms per
+frame; a hit is an ElementHits instance of 48 sparks living 0.6 s, so N hits a frame keep about 35 N instances:
+
+| Hits a frame (live sparks) | groups off, one thread | groups on, one thread | groups off, 8 lanes | groups on, 8 lanes |
+| --- | --- | --- | --- | --- |
+| 1 (1,248) | 0.105 | 0.100 | 0.104 | 0.097 |
+| 4 (4,992) | 0.410 | 0.395 | 0.408 | 0.312 |
+| 16 (19,968) | 1.725 | 1.674 | 1.725 | 0.984 |
+| 64 (79,872) | 11.616 | 11.466 | 11.579 | 5.553 |
+
+The 8-lane column uses 512 particles per task (the default); with 2048 it was 0.396 / 1.159 / 5.715 for 4 / 16 / 64
+hits (the three elements are three templates, so each group holds a third of the sparks). What stays on one thread at
+64 hits is the per-instance evaluation and the pump, about 5 ms; the time still grows faster than the sparks.
+
+Time scales do not split anything: per 10,000 live sparks, four launchers sharing the hits cost 0.875 ms at one speed
+and 0.948 at speeds spread from 0.25x to 2x (64 hits); one pooled effect per hit 0.703 and 0.648. A slower effect keeps
+its sparks longer, so the mixed runs have more live sparks (131,328 against 79,872); per spark they cost the same.
+
+Not done here: one 32-lane block across several instances (instances with 48 sparks leave half-empty blocks), and
+groups across effects (the effect world already runs separate effects on separate threads).
+
 ## Part 2, first step: more particle reads on the batch path
 
 `pureParticleOperation` (`LbCpuParticleBatch.cpp`) now also takes Spawn Index (0x29), World Field reads (0x70, 0x72,

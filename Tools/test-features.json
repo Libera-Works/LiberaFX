@@ -1619,6 +1619,35 @@
       }
     },
     {
+      "id": "instance-groups",
+      "title": "Instance groups (a Spawnable's instance worlds advance together)",
+      "group": "core",
+      "summary": "#264: the CPU particle worlds of one Spawnable template's instances advance together after the template's instances are evaluated, on the game's threads when they have enough particles; each keeps its own time, delta, inputs and random streams, so results match groups off bit for bit (1 / 2 / 8 lanes, fixed step, changing time scale). Anything that needs a waiting world advances it first; test and Debug builds stop on a missed one. The group path and why it ran one world after another are in the effect statistics, the C ABI and the MCP statistics.",
+      "paths": [
+        "Runtime/Core/LbSpawnableHostCpuGroups.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostCpuGroups.cpp",
+        "Runtime/tests/InstanceGroupTests.cpp",
+        "Runtime/tests/cmake/instance-groups.cmake"
+      ],
+      "dependsOn": [
+        "runtime-host",
+        "thread-provider",
+        "emit-patterns"
+      ],
+      "tests": {
+        "ctest": [
+          "liberafx_instance_group_fixture_tests",
+          "liberafx_emit_pattern_fixture_tests",
+          "liberafx_thread_provider_tests"
+        ]
+      },
+      "smoke": {
+        "ctest": [
+          "liberafx_instance_group_fixture_tests"
+        ]
+      }
+    },
+    {
       "id": "fixed-step-engines",
       "title": "Fixed step in the engines (GPU per step)",
       "group": "particles",

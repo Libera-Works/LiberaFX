@@ -63,6 +63,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectStatistics {
     uint64_t scheduleWork;
     uint64_t scheduleWeight;
     uint64_t scheduleCostNs;
+    /* #264, written when structSize reaches them: how the CPU particle worlds of one Spawnable template's instances
+       advanced together in the last advance that ran a group: LIBERA_CPU_GROUP_FALLBACK_NONE (on the game's threads) or why one after
+       another; the custom node that caused it (PROJECT_CUSTOM_NODE); worlds in the largest group and the threads it
+       ran on; groups of two or more worlds since the host started, and of those the ones that ran one after another. */
+    uint8_t groupFallback;
+    uint8_t groupLanes;
+    uint8_t reservedGroup[2];
+    uint32_t groupWorlds;
+    uint8_t groupFallbackNode[16];
+    uint64_t groups;
+    uint64_t serialGroups;
 } LiberaEffectStatistics;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSystemStatistics {
@@ -114,6 +125,18 @@ enum {
     LIBERA_CPU_BATCH_FALLBACK_COUNT = 19
 };
 
+/* #264: LiberaEffectStatistics.groupFallback (liberafx/LbStatistics.h CpuGroupFallback). */
+enum {
+    LIBERA_CPU_GROUP_FALLBACK_NONE = 0,                /* on the game's threads */
+    LIBERA_CPU_GROUP_FALLBACK_NOT_RUN = 1,             /* no group of two or more worlds has advanced yet */
+    LIBERA_CPU_GROUP_FALLBACK_DISABLED = 2,            /* the host turned instance groups off */
+    LIBERA_CPU_GROUP_FALLBACK_ONE_THREAD = 3,          /* the game gave one thread (or none) */
+    LIBERA_CPU_GROUP_FALLBACK_SMALL = 4,               /* too few particles for a second thread */
+    LIBERA_CPU_GROUP_FALLBACK_PROJECT_CUSTOM_NODE = 5, /* a project custom node not declared worker-safe */
+    LIBERA_CPU_GROUP_FALLBACK_PHASE_TIMERS = 6,        /* a phase-timer build (benchmarks) */
+    LIBERA_CPU_GROUP_FALLBACK_COUNT = 7
+};
+
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEngineStatistics {
     uint32_t structSize;
     uint32_t gpuTimeValid;
@@ -159,6 +182,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system
 /* #151: the stable name of a LIBERA_CPU_BATCH_FALLBACK_* value ("batch", "enumSelect", ...; "unknown" past the end).
    Static string. */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_batch_fallback_name(uint32_t fallback);
+/* #264: the stable name of a LIBERA_CPU_GROUP_FALLBACK_* value ("threads", "oneThread", ...; "unknown" past the end).
+   Static string. */
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_group_fallback_name(uint32_t fallback);
 /* The engine's numbers of the last frame; replaces the previous report. values->structSize at least 8. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
     LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values);

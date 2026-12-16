@@ -721,6 +721,15 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         for (const auto& binding : stage.bindings)
         {
+            // #264: a project custom node (from the registry, not a particle node) may keep state the engine shares:
+            // the instance worlds of this system's template then advance one after another, not on several threads.
+            if (binding.descriptor && binding.descriptor >= descriptors.data() &&
+                binding.descriptor < descriptors.data() + descriptors.size() &&
+                binding.descriptor->function != System::invoke && !projectNode)
+            {
+                projectNode = true;
+                std::copy_n(binding.descriptor->typeId, 16, projectNodeType.begin());
+            }
             if (binding.descriptor && binding.descriptor->function == System::invoke && binding.descriptor->context)
             {
                 const auto* callback = static_cast<const Callback*>(binding.descriptor->context);

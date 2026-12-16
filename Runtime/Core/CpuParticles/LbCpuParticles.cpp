@@ -1249,6 +1249,17 @@ auto CpuParticleWorld::holdsIdle() const noexcept -> bool
     }
     return false;
 }
+auto CpuParticleWorld::usesProjectNode(std::uint8_t* typeId) const noexcept -> bool
+{
+    for (const auto& system : impl_->systems)
+        if (system->projectNode)
+        {
+            if (typeId) std::copy_n(system->projectNodeType.data(), 16, typeId);
+            return true;
+        }
+    return false;
+}
+
 auto CpuParticleWorld::lifetimeless() const noexcept -> bool
 {
     for (auto& system : impl_->systems)

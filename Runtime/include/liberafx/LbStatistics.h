@@ -80,6 +80,47 @@ inline const char* cpuBatchFallbackName(CpuBatchFallback value) noexcept
     return "unknown";
 }
 
+// #264: how the CPU particle worlds of one Spawnable template's instances advanced together (a group): on the game's
+// threads (None), or one after another and why. The values are the C ABI's LIBERA_CPU_GROUP_FALLBACK_*; names:
+// cpuGroupFallbackName.
+enum class CpuGroupFallback : std::uint8_t {
+    None = 0,              // the group's worlds advanced on the game's threads
+    NotRun = 1,            // no group of two or more instance worlds has advanced yet
+    Disabled = 2,          // the host turned instance groups off (comparisons): each world advances in the instance loop
+    OneThread = 3,         // the game gave no threads (or one): one after another
+    Small = 4,             // too few live particles to be worth more than one thread (instanceGroupParticlesPerTask)
+    ProjectCustomNode = 5, // a stage binds a project custom node not declared worker-safe (node = its type id)
+    PhaseTimers = 6,       // a LIBERAFX_PHASE_TIMERS build (benchmarks): its timers are single-threaded
+    Count = 7
+};
+
+inline const char* cpuGroupFallbackName(CpuGroupFallback value) noexcept
+{
+    switch (value) {
+    case CpuGroupFallback::None: return "threads";
+    case CpuGroupFallback::NotRun: return "notRun";
+    case CpuGroupFallback::Disabled: return "disabled";
+    case CpuGroupFallback::OneThread: return "oneThread";
+    case CpuGroupFallback::Small: return "small";
+    case CpuGroupFallback::ProjectCustomNode: return "projectCustomNode";
+    case CpuGroupFallback::PhaseTimers: return "phaseTimers";
+    case CpuGroupFallback::Count: break;
+    }
+    return "unknown";
+}
+
+// #264: the instance groups of the last advance that ran one (NotRun until one has). The reason is that frame's most
+// telling one (a project custom node first, then
+// phase timers, one thread, few particles, then the game's threads).
+struct CpuGroupPath final {
+    CpuGroupFallback fallback = CpuGroupFallback::NotRun;
+    std::array<std::uint8_t, 16> node{}; // ProjectCustomNode: the custom node's type id
+    std::uint32_t worlds = 0;            // instance worlds of the largest group in the last frame
+    std::uint32_t lanes = 0;             // threads the largest group ran on (1 = one after another)
+    std::uint64_t groups = 0;            // groups of two or more worlds since the host started
+    std::uint64_t serialGroups = 0;      // of those, the ones that ran one after another
+};
+
 // One stage's path: the reason of its last step and the program node that caused it (zero when no single node does).
 struct CpuStagePath final {
     CpuBatchFallback fallback = CpuBatchFallback::NotRun;
@@ -124,6 +165,7 @@ struct EffectStatistics final {
     // #251 (thread-provider.md §6a/§6b): what the effect world schedules this effect by: the work estimate, the
     // package's compiled cost weight (0 = none), and the measured effect-world advance time (EWMA, ns; 0 until measured).
     std::uint64_t scheduleWork = 0, scheduleWeight = 0, scheduleCostNs = 0;
+    CpuGroupPath instanceGroups{}; // #264
 };
 
 // The registry entry of a limit id (null when unknown).

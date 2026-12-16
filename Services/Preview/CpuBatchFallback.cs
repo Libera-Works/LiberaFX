@@ -46,3 +46,40 @@ public static class CpuBatchFallbackText
         _ => "unknown reason"
     };
 }
+
+/// <summary>
+/// #264: how the CPU particle worlds of one Spawnable template's instances advanced together (a group) in the last frame
+/// (liberafx/LbStatistics.h CpuGroupFallback, the C ABI's LIBERA_CPU_GROUP_FALLBACK_*). <see cref="None"/> is the
+/// game's threads.
+/// </summary>
+public enum CpuGroupFallback : byte
+{
+    None = 0, NotRun = 1, Disabled = 2, OneThread = 3, Small = 4, ProjectCustomNode = 5, PhaseTimers = 6
+}
+
+/// <summary>#264: the last frame's instance groups (LiberaEffectStatistics group fields).</summary>
+public sealed record NativeGroupPath(CpuGroupFallback Fallback, Guid Node, uint Worlds, uint Lanes, ulong Groups, ulong SerialGroups);
+
+public static class CpuGroupFallbackText
+{
+    /// <summary>The stable name (the runtime's cpuGroupFallbackName): threads, oneThread, ...</summary>
+    public static string Id(CpuGroupFallback value) => value switch
+    {
+        CpuGroupFallback.None => "threads",
+        _ when Enum.IsDefined(value) => char.ToLowerInvariant(value.ToString()[0]) + value.ToString()[1..],
+        _ => "unknown"
+    };
+
+    /// <summary>What the creator can read: why the group's worlds advanced one after another (empty on threads).</summary>
+    public static string Describe(CpuGroupFallback value) => value switch
+    {
+        CpuGroupFallback.None => "",
+        CpuGroupFallback.NotRun => "no two instances of one Spawnable have advanced together yet",
+        CpuGroupFallback.Disabled => "instance groups are turned off by the host",
+        CpuGroupFallback.OneThread => "the game gave one thread",
+        CpuGroupFallback.Small => "too few particles to be worth a second thread",
+        CpuGroupFallback.ProjectCustomNode => "a project custom node not declared worker-safe (workerSafe in its policy)",
+        CpuGroupFallback.PhaseTimers => "a phase-timer build (benchmarks)",
+        _ => "unknown reason"
+    };
+}

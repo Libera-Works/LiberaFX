@@ -142,6 +142,10 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
             if (!instance) {
               return Result::InvalidHandle;
             }
+            result = flushCpuStep(*instance); // #264
+            if (result != Result::Ok) {
+              return result;
+            }
             auto ownerContext =
                 OwnerTagOperation(currentOwnerTag, instance->scopeTag);
             result = state.pool->dispatchDeferredSignal(
@@ -230,6 +234,9 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
       }
       if (state->data->lifecycle &&
           state->data->lifecycle->ownerDestroyNodeId) {
+        if (const auto flushed = flushCpuStep(*instance); flushed != Result::Ok) { // #264
+          return flushed;
+        }
         auto ownerContext =
             OwnerTagOperation(currentOwnerTag, instance->scopeTag);
         auto result = state->pool->ownerDestroy(
@@ -619,6 +626,9 @@ auto SpawnableHost::Impl::preserveCpuEvents(TemplateState &state,
   if (!instance.cpuParticles) {
     return Result::Ok;
   }
+  if (const auto flushed = flushCpuStep(instance); flushed != Result::Ok) { // #264
+    return flushed;
+  }
   const auto pending = instance.cpuParticles->pendingEventCount();
   if (pending > retiredCpuEvents.max_size() - retiredCpuEvents.size()) {
     return Result::InsufficientWork;
@@ -685,6 +695,10 @@ auto SpawnableHost::Impl::applyAuthoredForce() -> Result {
 auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
     -> Result {
   auto &host = *this;
+  // #264: the worlds whose advance waits for their template's group advance first, as they did before.
+  if (const auto flushed = host.runCpuGroup(); flushed != Result::Ok) {
+    return flushed;
+  }
   auto at = host.started ? host.rootAge : 0;
   if (scope.kind == SpawnableScopeKind::Effect) {
     if (host.rootForced) {
@@ -849,6 +863,9 @@ auto SpawnableHost::Impl::forceTerminate(const SpawnableScope &scope)
 
   for (auto index = subtree.size(); index > 0; --index) {
     const auto &owned = subtree[index - 1];
+    if (auto *instance = host.findInstance(*owned.state, owned.id)) { // #264
+      if (const auto flushed = host.flushCpuStep(*instance); flushed != Result::Ok) return flushed;
+    }
     const auto result = owned.state->pool->forceTerminate(owned.id);
     if (result != Result::Ok) {
       return result;

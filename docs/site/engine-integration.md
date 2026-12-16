@@ -324,6 +324,9 @@ object (each CPU sprite draw's particles, packed for the GPU sprite chain, its b
 values) is read for every effect at once on the same threads. The game thread then only hands it to the renderer.
 One big draw (one effect with many particles, such as an effect that draws a fountain at every point of a Point
 Source) is read and packed in pieces of 8,192 particles on those threads too, so it does not stay on one thread (#266).
+Many instances of one Spawnable Group (a launcher's hits, each with its own small particle system) advance together
+on those threads as well, a run of whole instances per task (#264); each keeps its own time and speed, so effects at
+different time scales are not split apart.
 The result is the same bits for any thread count. `libera.Threads.PrepareRender 0` reads it on the game thread, one
 effect after another. In a game world the advance
 itself runs on a task (`libera.Threads.AsyncAdvance`, default 1). It starts after `TG_PrePhysics` when every effect ticks

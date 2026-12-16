@@ -629,6 +629,39 @@ auto GeneratorPool::withInstance(GeneratorInstanceId id,
     return result;
 }
 
+auto GeneratorPool::withInstances(const GeneratorInstanceId *ids, std::size_t count, Instance **scratch,
+                                  GeneratorInstancesAccess access, void *context) noexcept -> Result
+{
+    if (!access || (count && (!ids || !scratch)))
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::unique_lock<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    for (auto index = std::size_t{}; index < count; ++index)
+    {
+        auto slot = impl_->find(ids[index]);
+        if (!slot)
+        {
+            return Result::InvalidHandle;
+        }
+        if (!slot->instance)
+        {
+            return Result::NotReady;
+        }
+        scratch[index] = &*slot->instance;
+    }
+    impl_->executing = true;
+    lock.unlock();
+    auto result = access(context, scratch, count);
+    lock.lock();
+    impl_->executing = false;
+    return result;
+}
+
 auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     -> Result
 {
