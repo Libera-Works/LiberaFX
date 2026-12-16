@@ -20,6 +20,8 @@ $module = Join-Path $PSScriptRoot 'EngineLock.psm1'
 $lockDir = Join-Path ([IO.Path]::GetTempPath()) "liberafx-lock-cancel-test-$PID"
 New-Item -ItemType Directory -Force -Path $lockDir | Out-Null
 $env:LIBERAFX_LOCK_DIR = $lockDir
+Remove-Item Env:LIBERAFX_LOCK_WAIT_LOG -ErrorAction SilentlyContinue   # the test's waits are not the run's lock waits
+$env:LIBERAFX_ENGINE_SLOTS = 'unity=1,unreal=1,godot=1'   # one Unity slot, so the second Unity job waits (#269)
 $pwsh = (Get-Process -Id $PID).Path
 $failures = [Collections.Generic.List[string]]::new()
 $started = [Collections.Generic.List[Diagnostics.Process]]::new()

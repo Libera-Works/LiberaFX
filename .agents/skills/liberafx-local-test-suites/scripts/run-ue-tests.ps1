@@ -21,7 +21,9 @@ param(
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
-Enter-EngineLock -Engine unreal -Purpose 'Unreal automation run'  # one Unreal job at a time; freed when this process ends
+# Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
+if ($Filter -match 'Benchmark') { Enter-EngineLock -Engine measure -Purpose "Unreal benchmarks ($Filter)" }
+Enter-EngineLock -Engine unreal -Purpose 'Unreal automation run'  # a slot of the Unreal lock; freed when this process ends
 $S = $Fixtures; $O = $Output
 if (-not $Log) { $Log = Join-Path $O "ue.log" }
 New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball", "$O\visual" | Out-Null

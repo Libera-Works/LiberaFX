@@ -47,7 +47,7 @@ if (@($wanted | Where-Object { $manifest.smokes.$_.driver }).Count) {
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
-Enter-EngineLock -Engine godot -Purpose 'Godot smoke run'  # one Godot job at a time; freed when this process ends
+Enter-EngineLock -Engine godot -Purpose 'Godot smoke run'  # a slot of the Godot lock; freed when this process ends
 $Fixtures = [IO.Path]::GetFullPath($Fixtures)
 $project = Join-Path $Output 'project'
 $artifacts = Join-Path $Output 'artifacts'

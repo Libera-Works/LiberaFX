@@ -1,13 +1,21 @@
-# Machine-wide locks for heavy engine work (builds, packaging, engine test runs), one lock per engine.
-# Several AIs or people working on one machine take the lock of the engine they use, so only one heavy job
-# per engine runs at a time; jobs on different engines (Unreal, Unity, Godot) run side by side.
+# Machine-wide locks for heavy engine work (builds, packaging, engine test runs), counted per engine (#269).
+# Several AIs or people working on one machine take a slot of the engine they use. Each engine has a number of
+# slots: Unity 2, Unreal 1, Godot 1 by default ($env:LIBERAFX_ENGINE_SLOTS, e.g. 'unity=2,unreal=1,godot=1').
+# Correctness runs (pass/fail) may share the machine: two Unity runs, each in its own project copy and work folder,
+# run side by side. Jobs on different engines also run side by side. -Exclusive takes every slot of the engine (a
+# job that writes something the others read, such as the Unity template build).
+#
+# Timings need a quiet machine: 'measure' is a separate lock. Enter-EngineLock -Engine measure takes it, then waits
+# until no other process holds an engine slot or a build-<hash> lock; while it is held, no other process can take an
+# engine slot or a build lock (the measuring process and its children can). Anything that reports ms per frame
+# (Benchmark.*, Measure-VmBaseline, Tools/Benchmarks) runs under it.
 #
 #   Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
 #   Enter-EngineLock -Engine unreal -Purpose 'UE 5.9 binary plugin packaging'
 #   ... heavy work ...
 #   Exit-EngineLock -Engine unreal   # optional: the lock also frees itself when this process exits
 #
-# A lock is a file created atomically in the lock folder:
+# A slot is a file created atomically in the lock folder (<engine>.lock is slot 1, <engine>.slot<k>.lock slot k):
 #   $env:LIBERAFX_LOCK_DIR, else G:\libera_agent_test_work_space\.locks when that workspace exists,
 #   else <temp>\liberafx-locks.
 # It records the holder's process id, purpose, user and start time. A lock whose process is gone is
@@ -18,7 +26,39 @@
 # Enter-EngineLock appends one JSON line {engine, purpose, waitSeconds} to it (Select-Tests reads it).
 
 $script:Depth = @{}
+$script:Held = @{}
+$script:Queued = @{}
 $script:EngineNames = @('unreal', 'unity', 'godot')
+$script:DefaultSlots = @{ unity = 2; unreal = 1; godot = 1 }
+$script:MeasureOwnerVariable = 'LIBERAFX_ENGINE_LOCK_OWNER_MEASURE'
+
+function Get-EngineLockSlots([string] $Name) {
+    <# How many processes may hold this engine's lock at once. build-<hash> and measure: 1. #>
+    if ($script:EngineNames -notcontains $Name) { return 1 }
+    $count = $script:DefaultSlots[$Name]
+    if ($env:LIBERAFX_ENGINE_SLOTS) {
+        foreach ($pair in $env:LIBERAFX_ENGINE_SLOTS -split '[,;]') {
+            $parts = $pair -split '=', 2
+            if ($parts.Count -eq 2 -and $parts[0].Trim().ToLowerInvariant() -eq $Name) {
+                $value = 0
+                if ([int]::TryParse($parts[1].Trim(), [ref]$value) -and $value -ge 1 -and $value -le 8) { $count = $value }
+            }
+        }
+    }
+    return $count
+}
+
+function Get-EngineLockSlotPath([string] $Name, [int] $Slot) {
+    if ($Slot -le 1) { return (Get-EngineLockPath $Name) }
+    return (Get-EngineLockPath "$Name.slot$Slot")
+}
+
+function Get-EngineLockFiles {
+    <# Every lock file in the lock folder: engine slots, build-<hash>, measure and the old 'engine' lock. #>
+    $directory = Get-EngineLockDirectory
+    if (-not (Test-Path -LiteralPath $directory)) { return @() }
+    @(Get-ChildItem -LiteralPath $directory -Filter '*.lock' -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+}
 
 function Get-EngineLockDirectory {
     if ($env:LIBERAFX_LOCK_DIR) { return $env:LIBERAFX_LOCK_DIR }
@@ -30,8 +70,8 @@ function Get-EngineLockDirectory {
 function Resolve-EngineLockName([string] $Engine) {
     $name = $Engine.Trim().ToLowerInvariant()
     # build-<hash>: Select-Tests' per-checkout / per-work-folder build lock (one run at a time per folder).
-    if ($script:EngineNames -notcontains $name -and $name -notmatch '^build-[0-9a-f]{16}$') {
-        throw "Unknown engine lock '$Engine'; use one of: $($script:EngineNames -join ', ') (or build-<hash>)."
+    if ($script:EngineNames -notcontains $name -and $name -ne 'measure' -and $name -notmatch '^build-[0-9a-f]{16}$') {
+        throw "Unknown engine lock '$Engine'; use one of: $($script:EngineNames -join ', '), measure (or build-<hash>)."
     }
     return $name
 }
@@ -67,12 +107,15 @@ function Test-EngineLockHolderAlive($Holder) {
 function Get-EngineLock {
     <# Shows who holds an engine's lock, or nothing when it is free. Without -Engine: every held lock. #>
     param([string] $Engine)
-    $names = if ($Engine) { @(Resolve-EngineLockName $Engine) } else { $script:EngineNames }
+    $names = if ($Engine) { @(Resolve-EngineLockName $Engine) } else { $script:EngineNames + 'measure' }
     foreach ($name in $names) {
-        $holder = Read-EngineLock (Get-EngineLockPath $name)
-        if ($holder -and (Test-EngineLockHolderAlive $holder)) {
-            $holder | Add-Member -NotePropertyName engine -NotePropertyValue $name -Force
-            $holder
+        for ($slot = 1; $slot -le (Get-EngineLockSlots $name); $slot++) {
+            $holder = Read-EngineLock (Get-EngineLockSlotPath $name $slot)
+            if ($holder -and (Test-EngineLockHolderAlive $holder)) {
+                $holder | Add-Member -NotePropertyName engine -NotePropertyValue $name -Force
+                $holder | Add-Member -NotePropertyName slot -NotePropertyValue $slot -Force
+                $holder
+            }
         }
     }
 }
@@ -88,16 +131,49 @@ function Write-EngineLockWait([string] $Name, [string] $Purpose, [double] $Secon
     }
 }
 
+function Test-EngineLockMine($Holder, [string] $OwnerVariable) {
+    <# This process holds it, or the process that started this one holds it (the owner variable carries its PID). #>
+    if (-not $Holder) { return $false }
+    if ([int]$Holder.pid -eq $PID) { return $true }
+    $owner = [Environment]::GetEnvironmentVariable($OwnerVariable)
+    return ($owner -and [int]$Holder.pid -eq [int]$owner -and (Test-EngineLockHolderAlive $Holder))
+}
+
+function Get-OtherMeasureHolder {
+    <# The measuring lock's holder when another process (not this one or the process that started it) holds it. #>
+    $holder = Read-EngineLock (Get-EngineLockPath 'measure')
+    if (-not $holder -or -not (Test-EngineLockHolderAlive $holder)) { return $null }
+    if (Test-EngineLockMine $holder $script:MeasureOwnerVariable) { return $null }
+    return $holder
+}
+
+function Get-OtherEngineHolders {
+    <# Live holders of engine slots and build locks that are not this process or its starter (for the measuring lock). #>
+    foreach ($file in Get-EngineLockFiles) {
+        $leaf = [IO.Path]::GetFileNameWithoutExtension($file)
+        $base = ($leaf -split '\.')[0]
+        if ($base -eq 'measure' -or $leaf -like '*.wait') { continue }   # a queued -Exclusive job holds no slot yet
+        $holder = Read-EngineLock $file
+        if (-not $holder -or -not (Test-EngineLockHolderAlive $holder)) { continue }
+        if (Test-EngineLockMine $holder (Get-EngineLockOwnerVariable $base)) { continue }
+        if ([int]$holder.pid -eq $PID) { continue }
+        $holder | Add-Member -NotePropertyName engine -NotePropertyValue $leaf -Force
+        $holder
+    }
+}
+
 function Enter-EngineLock {
-    <# Waits until the engine's lock is free, then takes it for this process. #>
+    <# Waits until a slot of the engine is free (every slot with -Exclusive), then takes it for this process.
+       -Engine measure takes the quiet-machine lock and then waits for every other engine and build job to end. #>
     param(
         [Parameter(Mandatory)] [Alias('Name')] [string] $Engine,
         [Parameter(Mandatory)] [string] $Purpose,
-        [int] $TimeoutMinutes = 240
+        [int] $TimeoutMinutes = 240,
+        [switch] $Exclusive
     )
     $name = Resolve-EngineLockName $Engine
     if ($script:Depth[$name] -gt 0) { $script:Depth[$name]++; return }
-    $path = Get-EngineLockPath $name
+    $slots = Get-EngineLockSlots $name
     $ownerVariable = Get-EngineLockOwnerVariable $name
     $self = Get-Process -Id $PID
     $record = [ordered]@{
@@ -107,63 +183,135 @@ function Enter-EngineLock {
         user = [Environment]::UserName
         machine = [Environment]::MachineName
         started = (Get-Date).ToString('o')
+        exclusive = [bool]$Exclusive
     } | ConvertTo-Json -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($record)
     $begin = Get-Date
     $deadline = $begin.AddMinutes($TimeoutMinutes)
     $lastReport = [datetime]::MinValue
     $legacyPath = Get-EngineLockPath 'engine'
+    $taken = [Collections.Generic.List[int]]::new()
+    $report = {
+        param([string] $Text)
+        if ((Get-Date) -gt $deadline) {
+            foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
+            if ($script:Queued[$name]) { Remove-Item -LiteralPath (Get-EngineLockPath "$name.wait") -Force -ErrorAction SilentlyContinue; $script:Queued[$name] = $false }
+            throw "Engine lock '$name' not taken after $TimeoutMinutes minutes: $Text"
+        }
+        if (((Get-Date) - $script:LastLockReport).TotalSeconds -ge 60) {
+            Write-Host "Waiting for engine lock '$name': $Text ..."
+            $script:LastLockReport = Get-Date
+        }
+        Start-Sleep -Seconds 5
+    }
+    $script:LastLockReport = [datetime]::MinValue
     while ($true) {
         # Scripts from before the per-engine locks take one 'engine' lock for everything: wait for it too.
         $legacy = if ($script:EngineNames -contains $name) { Read-EngineLock $legacyPath } else { $null }
         if ($legacy -and [int]$legacy.pid -ne $PID -and [int]$legacy.pid -ne [int]("0" + $env:LIBERAFX_ENGINE_LOCK_OWNER) -and
             (Test-EngineLockHolderAlive $legacy)) {
-            if ((Get-Date) -gt $deadline) { throw "The old machine-wide engine lock is still held by process $($legacy.pid): $($legacy.purpose)." }
-            if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
-                Write-Host "Waiting for the old machine-wide engine lock held by process $($legacy.pid), $($legacy.purpose) ..."
-                $lastReport = Get-Date
-            }
-            Start-Sleep -Seconds 5
+            & $report "the old machine-wide engine lock is held by process $($legacy.pid), $($legacy.purpose)"
             continue
         }
-        try {
-            $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
-            try {
-                $bytes = [Text.Encoding]::UTF8.GetBytes($record)
-                $stream.Write($bytes, 0, $bytes.Length)
-            }
-            finally { $stream.Dispose() }
+        # A process started under a holder of this engine's lock shares it instead of waiting on its own parent.
+        $shared = $null
+        for ($slot = 1; $slot -le $slots -and -not $shared; $slot++) {
+            $holder = Read-EngineLock (Get-EngineLockSlotPath $name $slot)
+            if ($holder -and [int]$holder.pid -ne $PID -and (Test-EngineLockMine $holder $ownerVariable)) { $shared = $holder }
+        }
+        if ($shared -and -not $Exclusive -and $taken.Count -eq 0) {
             $script:Depth[$name] = 1
-            Set-Item -Path "Env:$ownerVariable" -Value "$PID"
-            Write-Host "Engine lock '$name' taken: $Purpose"
-            Write-EngineLockWait $name $Purpose ((Get-Date) - $begin).TotalSeconds
+            $script:Held[$name] = @()
+            Write-Host "Engine lock '$name' is held by parent process $($shared.pid); running under it."
             return
         }
-        catch [System.IO.IOException] {
-            $holder = Read-EngineLock $path
-            if ($holder -and [int]$holder.pid -eq $PID) { $script:Depth[$name] = 1; return }
-            # A process started under the holder inherits the owner's PID: share its lock
-            # instead of waiting on its own parent. Exit-EngineLock removes only a lock of this PID.
-            $owner = [Environment]::GetEnvironmentVariable($ownerVariable)
-            if ($holder -and $owner -and [int]$holder.pid -eq [int]$owner -and (Test-EngineLockHolderAlive $holder)) {
-                $script:Depth[$name] = 1
-                Write-Host "Engine lock '$name' is held by parent process $($holder.pid); running under it."
-                return
-            }
-            if ($null -ne $holder -and -not (Test-EngineLockHolderAlive $holder)) {
-                Write-Host "Engine lock '$name': removing a stale lock of process $($holder.pid) ($($holder.purpose))."
-                Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        # Nobody takes an engine slot or a build lock while another process measures.
+        if ($name -ne 'measure') {
+            $measuring = Get-OtherMeasureHolder
+            if ($measuring) {
+                # An -Exclusive job gives back the slots it has so far: the measuring lock waits for every slot holder.
+                foreach ($slot in $taken) { Remove-Item -LiteralPath (Get-EngineLockSlotPath $name $slot) -Force -ErrorAction SilentlyContinue }
+                $taken.Clear()
+                & $report "process $($measuring.pid) is measuring ($($measuring.purpose)) and needs a quiet machine"
                 continue
             }
-            if ((Get-Date) -gt $deadline) {
-                throw "Engine lock '$name' is still held after $TimeoutMinutes minutes by process $($holder.pid): $($holder.purpose) (since $($holder.started))."
-            }
-            if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
-                $who = if ($holder) { "process $($holder.pid), $($holder.purpose), since $($holder.started)" } else { 'another process' }
-                Write-Host "Waiting for engine lock '$name' held by $who ..."
-                $lastReport = Get-Date
-            }
-            Start-Sleep -Seconds 5
         }
+        # An -Exclusive job queues in <engine>.wait.lock (one at a time); later jobs leave the freed slots to it instead
+        # of overtaking it.
+        $waitPath = Get-EngineLockPath "$name.wait"
+        $queued = Read-EngineLock $waitPath
+        if ($queued -and -not (Test-EngineLockHolderAlive $queued)) {
+            Remove-Item -LiteralPath $waitPath -Force -ErrorAction SilentlyContinue
+            $queued = $null
+        }
+        if ($Exclusive -and -not ($queued -and [int]$queued.pid -eq $PID)) {
+            if ($queued) { & $report "another exclusive job, process $($queued.pid), $($queued.purpose), is queued"; continue }
+            try {
+                $stream = [IO.File]::Open($waitPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+                try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+                $script:Queued[$name] = $true
+            }
+            catch [System.IO.IOException] { continue }
+        }
+        $blockedByExclusive = $queued -and [int]$queued.pid -ne $PID
+        $first = $queued
+        $busy = $null
+        for ($slot = 1; $slot -le $slots; $slot++) {
+            if ($taken.Contains($slot)) { continue }
+            if ($blockedByExclusive -and -not $Exclusive) { $busy = $first; break }
+            $path = Get-EngineLockSlotPath $name $slot
+            try {
+                $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+                try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+                $taken.Add($slot)
+                if (-not $Exclusive) { break }
+            }
+            catch [System.IO.IOException] {
+                $holder = Read-EngineLock $path
+                # This process's own slot, or (for -Exclusive) the slot of the process that started this one.
+                if ($holder -and ([int]$holder.pid -eq $PID -or ($Exclusive -and (Test-EngineLockMine $holder $ownerVariable)))) {
+                    $taken.Add($slot); if (-not $Exclusive) { break }; continue
+                }
+                if ($null -ne $holder -and -not (Test-EngineLockHolderAlive $holder)) {
+                    Write-Host "Engine lock '$name': removing a stale lock of process $($holder.pid) ($($holder.purpose))."
+                    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+                    $slot--
+                    continue
+                }
+                if (-not $busy) { $busy = $holder }
+            }
+        }
+        $done = if ($Exclusive) { $taken.Count -eq $slots } else { $taken.Count -ge 1 }
+        if (-not $done) {
+            $who = if ($busy) { "held by process $($busy.pid), $($busy.purpose), since $($busy.started)" } else { 'every slot is busy' }
+            & $report $who
+            continue
+        }
+        $script:Depth[$name] = 1
+        $script:Held[$name] = @($taken)
+        if ($script:Queued[$name]) { Remove-Item -LiteralPath $waitPath -Force -ErrorAction SilentlyContinue; $script:Queued[$name] = $false }
+        Set-Item -Path "Env:$ownerVariable" -Value "$PID"
+        $slotText = if ($Exclusive -and $slots -gt 1) { " (all $slots slots)" } elseif ($slots -gt 1) { " (slot $($taken[0]) of $slots)" } else { '' }
+        Write-Host "Engine lock '$name' taken$($slotText): $Purpose"
+        if ($name -eq 'measure') {
+            # Quiet machine: wait for every engine and build job that started before this lock to end.
+            while ($true) {
+                $others = @(Get-OtherEngineHolders)
+                if (-not $others.Count) { break }
+                if ((Get-Date) -gt $deadline) {
+                    Exit-EngineLock -Engine measure
+                    throw "The measuring lock waited $TimeoutMinutes minutes for: $(($others | ForEach-Object { "$($_.engine) (process $($_.pid), $($_.purpose))" }) -join '; ')."
+                }
+                if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
+                    Write-Host "Measuring lock: waiting for $(($others | ForEach-Object { "$($_.engine) (process $($_.pid), $($_.purpose))" }) -join '; ') to end ..."
+                    $lastReport = Get-Date
+                }
+                Start-Sleep -Seconds 5
+            }
+            Write-Host 'Measuring lock: the machine is quiet.'
+        }
+        Write-EngineLockWait $name $Purpose ((Get-Date) - $begin).TotalSeconds
+        return
     }
 }
 
@@ -174,12 +322,17 @@ function Exit-EngineLock {
     if (-not ($script:Depth[$name] -gt 0)) { return }
     $script:Depth[$name]--
     if ($script:Depth[$name] -gt 0) { return }
-    $path = Get-EngineLockPath $name
-    $holder = Read-EngineLock $path
-    if ($holder -and [int]$holder.pid -eq $PID) {
-        Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-        Write-Host "Engine lock '$name' released."
+    $released = $false
+    foreach ($slot in @($script:Held[$name])) {
+        $path = Get-EngineLockSlotPath $name $slot
+        $holder = Read-EngineLock $path
+        if ($holder -and [int]$holder.pid -eq $PID) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            $released = $true
+        }
     }
+    $script:Held[$name] = @()
+    if ($released) { Write-Host "Engine lock '$name' released." }
 }
 
 function Get-ProcessTreeIds([int] $Root) {
@@ -198,9 +351,9 @@ function Stop-EngineLockWaiters {
        behind. Returns the ids of the stopped roots. #>
     param([Parameter(Mandatory)] [int[]] $ProcessId)
     $holders = @{}
-    foreach ($name in $script:EngineNames + 'engine') {
-        $holder = Read-EngineLock (Get-EngineLockPath $name)
-        if ($holder -and (Test-EngineLockHolderAlive $holder)) { $holders[[int]$holder.pid] = $name }
+    foreach ($file in Get-EngineLockFiles) {
+        $holder = Read-EngineLock $file
+        if ($holder -and (Test-EngineLockHolderAlive $holder)) { $holders[[int]$holder.pid] = [IO.Path]::GetFileNameWithoutExtension($file) }
     }
     foreach ($root in $ProcessId) {
         if (-not (Get-Process -Id $root -ErrorAction SilentlyContinue)) { continue }
@@ -213,4 +366,4 @@ function Stop-EngineLockWaiters {
     }
 }
 
-Export-ModuleMember -Function Enter-EngineLock, Exit-EngineLock, Get-EngineLock, Get-EngineLockDirectory, Stop-EngineLockWaiters
+Export-ModuleMember -Function Enter-EngineLock, Exit-EngineLock, Get-EngineLock, Get-EngineLockDirectory, Get-EngineLockSlots, Stop-EngineLockWaiters

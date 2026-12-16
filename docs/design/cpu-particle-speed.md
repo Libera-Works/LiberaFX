@@ -11,7 +11,7 @@ baseline below.
 ### Conditions
 
 - One machine (16 physical / 32 logical cores, AMD Radeon RX 6700 XT), Unreal Engine 5.9 editor process
-  (`UnrealEditor-Cmd`, Development, `-RenderOffscreen`), one heavy job at a time (engine lock). The UE 5.9 VectorVM
+  (`UnrealEditor-Cmd`, Development, `-RenderOffscreen`), on a quiet machine (the `measure` lock: no other engine run or build). The UE 5.9 VectorVM
   and Niagara are the engine's shipped binaries.
 - **Niagara:** the engine's `Fountain` emitter template as shipped, with only Spawn Rate changed from 90 to
   **10000/s** and its renderer disabled (`/Game/LiberaComparison/NS_LiberaFountain_Template`, built by
@@ -89,7 +89,7 @@ scales as a small fixed cost plus a linear part: 0.0063 ms at ~525 live particle
 dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --engine-comparison-fixtures <new dir>
 # an isolated UE 5.9 project with LiberaRuntimeForUnreal (Install-LiberaRuntimeForUnreal.ps1 -Link) and
 # Tools/Benchmarks/Unreal/LiberaEngineComparison junctioned into Plugins; build MyProjectEditor, then, under the
-# unreal engine lock, one group per launch:
+# measuring lock (Tools/Invoke-WithEngineLock.ps1 -Engine measure), then the unreal engine lock, one group per launch:
 UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="<1k>,<10k>"
 UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Fountain.TemplateTiming; Quit" -unattended -RenderOffscreen -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 ```

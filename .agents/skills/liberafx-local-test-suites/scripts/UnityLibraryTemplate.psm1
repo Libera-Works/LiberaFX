@@ -126,7 +126,12 @@ function New-UnityTemplate([string] $UnityExe, [string] $Repo, [string] $NativeD
     $editor = Get-UnityEditorVersion $UnityExe
     if (-not $editor) { throw "Cannot tell the editor version of $UnityExe" }
     Import-Module (Join-Path $Repo 'Tools/EngineLock.psm1')
-    Enter-EngineLock -Engine unity -Purpose "Unity template build ($editor)"
+    # Every Unity slot (#269): a template is what other Unity runs copy, so nothing else runs Unity while it is built.
+    $asked = Get-Date
+    Enter-EngineLock -Engine unity -Purpose "Unity template build ($editor)" -Exclusive
+    # Another run built a good template while this one waited for the slots: use it.
+    $ready = Get-UnityTemplate $editor 0
+    if ($ready -and [datetime]$ready.built -gt $asked) { Exit-EngineLock -Engine unity; return $ready }
     $folder = Join-Path (Get-UnityTemplateRoot) $editor
     [IO.Directory]::CreateDirectory($folder) | Out-Null
     $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')

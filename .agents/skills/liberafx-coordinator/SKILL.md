@@ -20,7 +20,7 @@ This replaces the "reserved areas" split of `liberafx-parallel-work` for this mo
 
 ## 1. Batches (decided with the user, 2026-12-15)
 
-Work goes in **batches of about five issues**, not "a slot frees up, start the next one". The limit of five exists because agents fight over the engines (one lock per engine); once engine runs can share the machine (#269: several copies per engine, a separate lock only for timings), run more agents at once (user, 2026-12-16). A full engine run per branch, repeated after every rebase as `main` moved, made the day slow; a batch runs the full suite once.
+Work goes in **batches of about five issues**, not "a slot frees up, start the next one". The limit of five came from agents fighting over the engines (one lock per engine); engine runs now share the machine (#269: Unity has two slots, a separate `measure` lock only for timings), so a batch may run more agents at once (user, 2026-12-16). A full engine run per branch, repeated after every rebase as `main` moved, made the day slow; a batch runs the full suite once.
 
 1. **Pick the batch.** Label **今やる** first, then **RC前** (`gh issue list --label <label>`); do not start issues the user has parked. About five issues, of similar size; issues that touch the same files go to one agent (for example #216 + #217, #215 + #227). Tell the user the batch.
 2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/wt<n> batch/<N>`.
@@ -38,7 +38,7 @@ The main session never waits for everything to finish. The parts that used to st
 - **A finished agent with time left takes the next small piece** of the same batch (a follow-up it found, a test it could not write, the next 今やる issue in its area) on a new branch from the current `batch/<N>`, instead of stopping.
 - **The full run goes to a lighter-model sub-agent** (§1 step 6) with the previous run's script to adapt; main keeps answering the user and integrating meanwhile.
 - **After the push, CI goes to another light sub-agent** (`gh run watch`, failed-job summary). Main does not wait: it closes the issues, cleans up, and starts the next batch's agents at once. A CI failure comes back as a report and is fixed on `main` (hotfix) with the running batch rebased.
-- **Correctness tests may share the machine; timings may not** (#269): engine tests that only decide pass/fail can run side by side (Unity up to two copies once #269 lands). Anything that reports ms per frame waits for a quiet machine (the measuring lock) — numbers taken while other agents build are noise.
+- **Correctness tests may share the machine; timings may not** (#269): engine tests that only decide pass/fail run side by side (engine lock slots: Unity 2, Unreal 1, Godot 1; each run in its own copy). Anything that reports ms per frame runs under the measuring lock (`Tools/Invoke-WithEngineLock.ps1 -Engine measure -Run ...`, taken by the benchmark scripts themselves): it waits until every engine run and build has ended and keeps new ones out while it measures — numbers taken while other agents build are noise. Tell fork agents which of their tests are timings.
 - **Product questions do not block**: ask the user, and keep the agent working on everything else meanwhile (§3).
 
 ### 1.3 Exceptions the main session does itself
@@ -58,7 +58,7 @@ Read .agents/skills <the matching skills> first.
 Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .cpp needs an Unreal wrapper;
 the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
-Engine tests only in your OWN copies under G:\libera_agent_test_work_space\t<n>, with the engine locks
+Engine tests only in your OWN copies under G:\libera_agent_test_work_space\t<n>, with the engine locks (slots; timings: -Engine measure)
 (never stage into another agent's project); a new Unity copy: use the template (stage-unity -UnityExe seeds it, #238); stage-unity adds URP; Unity batchmode needs Time.captureFramerate = 60.
 Quick tests only (batch mode): Tools/Select-Tests.ps1 -Check -Base batch/<N>, the .NET/native suites it selects
 (Select-Tests -Base batch/<N> -Run -Engines None), and the engine tests of what you changed in your own copies.

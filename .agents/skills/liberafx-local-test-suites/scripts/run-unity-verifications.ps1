@@ -36,7 +36,7 @@ Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 Import-Module (Join-Path $PSScriptRoot 'UnityLibraryTemplate.psm1')
-Enter-EngineLock -Engine unity -Purpose 'Unity verification run'  # one Unity job at a time; freed when this process ends
+Enter-EngineLock -Engine unity -Purpose 'Unity verification run'  # a slot of the Unity lock (2 by default, #269); freed when this process ends
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Unity/Editor/Tests/verifications.json') -Raw | ConvertFrom-Json
 $all = @($manifest.verifications.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
