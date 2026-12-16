@@ -20,7 +20,7 @@ This replaces the "reserved areas" split of `liberafx-parallel-work` for this mo
 
 ## 1. Batches (decided with the user, 2026-12-15)
 
-Work goes in **batches of about five issues**, not "a slot frees up, start the next one". A full engine run per branch, repeated after every rebase as `main` moved, made the day slow; a batch runs the full suite once.
+Work goes in **batches of about five issues**, not "a slot frees up, start the next one". The limit of five exists because agents fight over the engines (one lock per engine); once engine runs can share the machine (#269: several copies per engine, a separate lock only for timings), run more agents at once (user, 2026-12-16). A full engine run per branch, repeated after every rebase as `main` moved, made the day slow; a batch runs the full suite once.
 
 1. **Pick the batch.** Label **今やる** first, then **RC前** (`gh issue list --label <label>`); do not start issues the user has parked. About five issues, of similar size; issues that touch the same files go to one agent (for example #216 + #217, #215 + #227). Tell the user the batch.
 2. **Create the batch branch** from `main`: `git branch batch/<N> main`, and each agent's worktree from it: `git worktree add -q -b feat/<n>-<short> G:/libera_agent_test_work_space/wt<n> batch/<N>`.
