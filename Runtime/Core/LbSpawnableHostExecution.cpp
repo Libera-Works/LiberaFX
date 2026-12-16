@@ -61,7 +61,9 @@ auto SpawnableHost::Impl::applyCaptures(
   if (!inputs || inputs->empty()) {
     return Result::Ok;
   }
-  auto captures = std::vector<GeneratorCapture>{};
+  auto &captures = captureScratch;
+  captures.clear();
+  if (captures.capacity() < 256) captures.reserve(256); // the most one call appends (appendCapture)
   for (const auto &binding : *inputs) {
     auto values = std::array<double, 4>{};
     auto width = std::uint8_t{};
@@ -485,12 +487,25 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
             state.idleCpuWorlds.pop_back();
             result = Result::Ok;
         }
+        else if (!state.idleCpuWorlds.empty())
+        {
+            // #257: a world an ended instance of this template left (recycleCpuWorld), reset like a new one.
+            instance->cpuParticles = std::move(state.idleCpuWorlds.back());
+            state.idleCpuWorlds.pop_back();
+        }
         else
         {
             result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
                                               projectDescriptors.data(), projectDescriptors.size(),
                                               instance->cpuParticles, options.cpuParticleBatching);
             if (result == Result::Ok) instance->cpuParticles->usePointSetMeshes(&pointSetMeshes);
+            if (result == Result::Ok && options.recycleInstanceWorlds && ++state.madeCpuWorlds > state.idleCpuWorlds.capacity())
+            {
+                // #257: room in the bank for every world made, now (this spawn allocates anyway), so returning one
+                // when its hit ends never allocates.
+                try { state.idleCpuWorlds.reserve(std::max(state.madeCpuWorlds, state.idleCpuWorlds.capacity() * 2)); }
+                catch (...) {}
+            }
             if (result == Result::Ok) result = configureCpuStops(*instance->cpuParticles, state.data->containerId.data()); // #231
             if (result == Result::Ok && options.cpuTopologyJournal)
             {

@@ -12,7 +12,12 @@
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbStatistics.h"
 
+#include <algorithm>
 #include <array>
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
+#include <new>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -23,6 +28,52 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#ifdef _WIN32
+#include <malloc.h>
+#endif
+
+// Allocation count while enabled (the host-pool test pattern): a launcher's steady frames allocate nothing (#257).
+namespace allocation_check {
+std::atomic<bool> enabled{false};
+std::atomic<std::size_t> count{0};
+void note() noexcept { if (enabled.load(std::memory_order_relaxed)) count.fetch_add(1, std::memory_order_relaxed); }
+} // namespace allocation_check
+void* operator new(std::size_t bytes)
+{
+    allocation_check::note();
+    if (auto* pointer = std::malloc(bytes ? bytes : 1)) return pointer;
+    throw std::bad_alloc{};
+}
+void* operator new[](std::size_t bytes) { return ::operator new(bytes); }
+void operator delete(void* pointer) noexcept { std::free(pointer); }
+void operator delete[](void* pointer) noexcept { std::free(pointer); }
+void operator delete(void* pointer, std::size_t) noexcept { std::free(pointer); }
+void operator delete[](void* pointer, std::size_t) noexcept { std::free(pointer); }
+void* operator new(std::size_t bytes, std::align_val_t alignment)
+{
+    allocation_check::note();
+#ifdef _WIN32
+    auto* pointer = _aligned_malloc(bytes ? bytes : 1, static_cast<std::size_t>(alignment));
+#else
+    auto* pointer = static_cast<void*>(nullptr);
+    if (posix_memalign(&pointer, static_cast<std::size_t>(alignment), bytes ? bytes : 1) != 0) pointer = nullptr;
+#endif
+    if (pointer) return pointer;
+    throw std::bad_alloc{};
+}
+void* operator new[](std::size_t bytes, std::align_val_t alignment) { return ::operator new(bytes, alignment); }
+void operator delete(void* pointer, std::align_val_t) noexcept
+{
+#ifdef _WIN32
+    _aligned_free(pointer);
+#else
+    std::free(pointer);
+#endif
+}
+void operator delete[](void* pointer, std::align_val_t alignment) noexcept { ::operator delete(pointer, alignment); }
+void operator delete(void* pointer, std::size_t, std::align_val_t alignment) noexcept { ::operator delete(pointer, alignment); }
+void operator delete[](void* pointer, std::size_t, std::align_val_t alignment) noexcept { ::operator delete(pointer, alignment); }
 
 namespace liberafx::emit_pattern_tests {
 void require(bool condition, const std::string& message)
@@ -311,6 +362,92 @@ void signalLimit(const Hits& hits)
     auto invalid = std::unique_ptr<SpawnableHost>{};
     require(SpawnableHost::create(hits.package, options, invalid) == Result::InvalidArgument, "A host took a limit of 0.");
 }
+// #257: a launcher keeps the CPU particle worlds of ended hits for the next ones, and skips captures that did not
+// change. 8 Fire hits a frame for 2.5 s (each lives 0.6 s, so worlds are reused many times): every live hit's sparks
+// match, bit for bit, a host that makes every world anew. Afterwards the steady frames (firing included) allocate
+// nothing, and neither do idle frames.
+void recycledWorlds(const Hits& hits)
+{
+    auto make = [&](bool recycle) {
+        auto options = SpawnableHostOptions{};
+        options.maxActivePerTemplate = 512;
+        options.eventCapacity = 8192;
+        options.recycleInstanceWorlds = recycle;
+        auto out = std::unique_ptr<SpawnableHost>{};
+        check(SpawnableHost::create(hits.package, options, out));
+        check(out->advance(0, 0));
+        return out;
+    };
+    auto hosts = std::array<std::unique_ptr<SpawnableHost>, 2>{make(true), make(false)};
+    auto live = std::array<std::vector<GeneratorInstanceId>, 2>{};
+    auto snapshots = std::array<std::vector<CpuParticleSnapshot>, 2>{std::vector<CpuParticleSnapshot>(64),
+                                                                     std::vector<CpuParticleSnapshot>(64)};
+    auto timings = std::vector<CpuParticleTiming>(64);
+    auto compared = std::size_t{};
+    const auto frameOf = [&](int frame, bool compare) {
+        for (auto which = 0; which < 2; ++which)
+        {
+            for (auto shot = 0; shot < 8; ++shot)
+            {
+                const double at[3] = {hitPosition(frame, shot, 0), 0, hitPosition(frame, shot, 2)};
+                check(hosts[which]->fireGameSignal("HitFire", at, 3));
+            }
+            check(hosts[which]->advance((frame + 1) / 60.0, 1.0 / 60));
+            for (auto event = SpawnableHostEvent{}; hosts[which]->popEvent(event);)
+            {
+                if (!std::equal(hits.group.begin(), hits.group.end(), event.containerId)) continue;
+                auto& ids = live[which];
+                if (event.kind == SpawnableHostEventKind::Spawn) ids.push_back(event.instanceId);
+                else if (event.kind == SpawnableHostEventKind::Stop)
+                    ids.erase(std::remove(ids.begin(), ids.end(), event.instanceId), ids.end());
+            }
+        }
+        if (!compare) return;
+        require(live[0] == live[1], "The two launchers' live hits differ at frame " + std::to_string(frame) + ".");
+        for (const auto id : live[0])
+        {
+            std::size_t written[2] = {};
+            for (auto which = 0; which < 2; ++which)
+            {
+                auto scope = SpawnableScope{SpawnableScopeKind::Instance, {}, id};
+                std::copy(hits.group.begin(), hits.group.end(), scope.containerId);
+                check(hosts[which]->cpuParticleRead(scope, hits.sparks.data(), 0, snapshots[which].data(), timings.data(),
+                                                    snapshots[which].size(), written[which]));
+            }
+            require(written[0] == written[1] &&
+                        std::memcmp(snapshots[0].data(), snapshots[1].data(), written[0] * sizeof(CpuParticleSnapshot)) == 0,
+                    "A hit in a reused world differs from one in a new world (frame " + std::to_string(frame) + ", instance " +
+                        std::to_string(id) + ").");
+            compared += written[0];
+        }
+    };
+    for (auto frame = 0; frame < 150; ++frame) frameOf(frame, true);
+    require(compared > 100000, "Too few sparks were compared (" + std::to_string(compared) + ").");
+    // Steady state: the recycling launcher only, firing and idle.
+    allocation_check::count = 0;
+    allocation_check::enabled = true;
+    for (auto frame = 150; frame < 210; ++frame)
+    {
+        for (auto shot = 0; shot < 8; ++shot)
+        {
+            const double at[3] = {hitPosition(frame, shot, 0), 0, hitPosition(frame, shot, 2)};
+            check(hosts[0]->fireGameSignal("HitFire", at, 3));
+        }
+        check(hosts[0]->advance((frame + 1) / 60.0, 1.0 / 60));
+        for (auto event = SpawnableHostEvent{}; hosts[0]->popEvent(event);) {}
+    }
+    const auto firing = allocation_check::count.exchange(0);
+    for (auto frame = 210; frame < 300; ++frame)
+    {
+        check(hosts[0]->advance((frame + 1) / 60.0, 1.0 / 60));
+        for (auto event = SpawnableHostEvent{}; hosts[0]->popEvent(event);) {}
+    }
+    allocation_check::enabled = false;
+    const auto idle = allocation_check::count.exchange(0);
+    require(firing == 0 && idle == 0, "A launcher's steady frames allocated (" + std::to_string(firing) + " while firing, " +
+                                          std::to_string(idle) + " idle).");
+}
+
 } // namespace liberafx::emit_pattern_tests
 
 int main(int argc, char** argv)
@@ -333,6 +470,7 @@ int main(int argc, char** argv)
         std::copy_n(bulletId.begin(), 16, system.begin());
         elementHits(hits);
         signalLimit(hits);
+        recycledWorlds(hits);
         bulletHell(bullets, system, true);
         bulletHell(bullets, system, false);
         if (argc >= 3 && std::string(argv[2]) == "--timings") timings(hits, bullets);

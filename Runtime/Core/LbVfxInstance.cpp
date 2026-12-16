@@ -110,8 +110,9 @@ auto Instance::initialize(const Program &program, double *work,
   logicalQueueCount_ = 0;
   generatedQueueSeeded_ = false;
   generatedSignalsPending_ = false;
+  setForceScope(0);
   forceRequestsEnabled_ = false;
-  forceScope_ = 0;
+  forcePending_ = nullptr;
   currentPhase_ = pendingPhase_ = 0;
   phaseStartTime_ = pendingPhaseTime_ = 0;
   quality_ = {};
@@ -135,7 +136,7 @@ auto Instance::deinitialize() noexcept -> Result {
   deferredSignals_=nullptr; deferredCapacity_=deferredCount_=0;
   logicalQueueHead_=logicalQueueCount_=0;
   generatedQueueSeeded_=generatedSignalsPending_=false;
-  forceRequestsEnabled_=false; forceScope_=0;
+  setForceScope(0); forceRequestsEnabled_=false; forcePending_=nullptr;
   profiling_={}; debugging_={}; result_=Result::NotReady;
   phase_.store(Phase::Idle,std::memory_order_release);
   return Result::Ok;
@@ -394,7 +395,15 @@ auto Instance::setSignalObserver(SignalObserver observer,
   return Result::Ok;
 }
 
-auto Instance::enableForceRequests() noexcept -> Result {
+void Instance::setForceScope(std::uint8_t scope) noexcept {
+  if (forcePending_ && (forceScope_ != 0) != (scope != 0)) {
+    if (scope != 0) forcePending_->fetch_add(1, std::memory_order_relaxed);
+    else forcePending_->fetch_sub(1, std::memory_order_relaxed);
+  }
+  forceScope_ = scope;
+}
+
+auto Instance::enableForceRequests(std::atomic<std::uint32_t>* pending) noexcept -> Result {
   if (dispatching_ ||
       phase_.load(std::memory_order_acquire) == Phase::Running) {
     return Result::Busy;
@@ -402,6 +411,8 @@ auto Instance::enableForceRequests() noexcept -> Result {
   if (!program_) {
     return Result::NotReady;
   }
+  setForceScope(0);
+  forcePending_ = pending;
   forceRequestsEnabled_ = true;
   return Result::Ok;
 }

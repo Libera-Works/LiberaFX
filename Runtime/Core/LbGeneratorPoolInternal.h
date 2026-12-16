@@ -3,6 +3,7 @@
 #include "liberafx/LbGeneratorPool.h"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -74,6 +75,9 @@ struct Slot final
     void *observerOwner = nullptr;
     Result startResult = Result::Ok;
     Result ownerDestroyResult = Result::Ok;
+    // #257: the live captures last applied (setLive); the same values again change nothing and are skipped. The
+    // capacity stays with the slot, so a reused slot does not allocate.
+    std::vector<GeneratorCapture> liveApplied;
 };
 struct SpawnCommand final
 {
@@ -152,6 +156,7 @@ struct GeneratorPool::Impl final
     // #257: live slots sorted by id (ids only grow, so a new one goes last), for a find in O(log n): a launcher with
     // hundreds of live instances looks each one up several times a step. Reserved at maxActive: no allocation.
     std::vector<std::pair<GeneratorInstanceId, Slot *>> live;
+    std::atomic<std::uint32_t> forcePending{0}; // instances of this pool holding a force request (Instance::setForceScope)
     void track(Slot &slot) noexcept { live.emplace_back(slot.id, &slot); }
     void untrack(Slot &slot) noexcept
     {

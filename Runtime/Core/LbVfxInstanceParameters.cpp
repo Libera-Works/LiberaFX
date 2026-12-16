@@ -297,6 +297,19 @@ auto Instance::valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std:
     return Result::Ok;
 }
 
+auto Instance::bindUnconnectedParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot,
+                                        std::uint8_t component, ParameterHandle& out) const noexcept -> Result
+{
+    if (program_ == nullptr || inputSlot >= kLbCustomMaxInputs) return Result::InvalidArgument;
+    auto status = bindParameter(nodeId, inputSlot, component, out);
+    if (status != Result::Ok) return status;
+    auto record = std::uint32_t{};
+    if (findParameter(out.nodeIndex, inputSlot, record) != Result::Ok) return Result::InvalidValueType;
+    if ((readParameter(program_->bytes_, program_->parametersOffset_, record).flags & kLbParameterFlagConnected) != 0)
+        return Result::InvalidValueType;
+    return Result::Ok;
+}
+
 auto Instance::setUnconnectedParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
                                        double value) noexcept -> Result
 {

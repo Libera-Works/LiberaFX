@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "LbSpawnableHostInternal.h"
 
 namespace liberafx
@@ -55,27 +56,29 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
     const auto truncations = instance.cpuParticles->fieldTruncations();
     retiredTruncations.fields += truncations.fields;
     retiredTruncations.particleFields += truncations.particleFields;
-    if (!retainForPool)
+    // #257: every host keeps the worlds of ended instances for its next spawns when they can be reset (a launcher
+    // spawns the same template again and again); a prepared host has reserved the bank, another grows it here.
+    if (!retainForPool && (!options.recycleInstanceWorlds || !instance.cpuParticles->supportsPoolReuse()))
     {
         return Result::Ok;
     }
     auto result = instance.cpuParticles->resetForPoolReuse();
-    if (result != Result::Ok)
-    {
-        return result;
-    }
-    if (options.cpuTopologyJournal)
+    if (result == Result::Ok && options.cpuTopologyJournal)
     {
         result = instance.cpuParticles->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
+    }
+    if (result != Result::Ok)
+    {
+        // A host that is not prepared releases the world with its instance instead (as before #257).
+        if (!retainForPool) instance.cpuParticles.reset();
+        return retainForPool ? result : Result::Ok;
     }
     // Storage is reserved before playback. Never allocate a bank entry on return.
     if (state.idleCpuWorlds.size() == state.idleCpuWorlds.capacity())
     {
-        return Result::InsufficientWork;
+        if (retainForPool) return Result::InsufficientWork;
+        try { state.idleCpuWorlds.reserve(std::max<std::size_t>(8, state.idleCpuWorlds.capacity() * 2)); }
+        catch (...) { return Result::Ok; } // not kept: the world is released with its instance
     }
     state.idleCpuWorlds.push_back(std::move(instance.cpuParticles));
     return Result::Ok;

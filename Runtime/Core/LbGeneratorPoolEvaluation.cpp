@@ -248,6 +248,10 @@ auto GeneratorPool::nextForceRequest(GeneratorInstanceId after, GeneratorInstanc
     {
         return Result::Busy;
     }
+    if (impl_->forcePending.load(std::memory_order_relaxed) == 0)
+    {
+        return Result::Ok; // no instance asked to end (every frame without a Destroy)
+    }
     auto at = std::upper_bound(impl_->live.begin(), impl_->live.end(), after,
         [](GeneratorInstanceId key, const auto &item) { return key < item.first; });
     for (; at != impl_->live.end(); ++at)
@@ -266,6 +270,42 @@ auto GeneratorPool::nextForceRequest(GeneratorInstanceId after, GeneratorInstanc
     }
     return Result::Ok;
 }
+
+namespace generator_pool_detail
+{
+// setLive / setCaptured: each value goes to an input nothing is wired to; on a failure the values written so far are
+// put back. One bind per value (#257: this runs for every spawn and every live instance whose captures changed).
+inline Result applyParameters(Instance &instance, const GeneratorCapture *values, std::size_t count) noexcept
+{
+    std::array<double, 256> previous; // written before read, up to count
+    const auto undo = [&](std::size_t written) {
+        for (auto i = written; i-- > 0;)
+        {
+            auto handle = ParameterHandle{};
+            if (instance.bindParameter(values[i].nodeId, values[i].inputSlot, values[i].component, handle) == Result::Ok)
+                (void)instance.setParameter(handle, previous[i]);
+        }
+    };
+    for (auto i = std::size_t{}; i < count; ++i)
+    {
+        if (!std::isfinite(values[i].value))
+        {
+            undo(i);
+            return Result::NonFinite;
+        }
+        auto handle = ParameterHandle{};
+        auto result = instance.bindUnconnectedParameter(values[i].nodeId, values[i].inputSlot, values[i].component, handle);
+        if (result == Result::Ok) result = instance.parameter(handle, previous[i]);
+        if (result == Result::Ok) result = instance.setParameter(handle, values[i].value);
+        if (result != Result::Ok)
+        {
+            undo(i);
+            return result;
+        }
+    }
+    return Result::Ok;
+}
+} // namespace generator_pool_detail
 
 auto GeneratorPool::setLive(GeneratorInstanceId id,
                             const GeneratorCapture *values,
@@ -289,46 +329,28 @@ auto GeneratorPool::setLive(GeneratorInstanceId id,
     {
         return Result::Busy;
     }
-    auto handles = std::array<ParameterHandle, 256>{};
-    auto previous = std::array<double, 256>{};
-    for (auto i = std::size_t{}; i < count; ++i)
+    const auto same = [](const GeneratorCapture &a, const GeneratorCapture &b) {
+        return a.inputSlot == b.inputSlot && a.component == b.component &&
+               std::memcmp(a.nodeId, b.nodeId, sizeof(a.nodeId)) == 0 &&
+               std::memcmp(&a.value, &b.value, sizeof(a.value)) == 0;
+    };
+    if (count && slot->liveApplied.size() == count &&
+        std::equal(values, values + count, slot->liveApplied.begin(), same))
     {
-        if (!std::isfinite(values[i].value))
-        {
-            return Result::NonFinite;
-        }
-        auto result =
-            slot->instance->bindParameter(values[i].nodeId, values[i].inputSlot,
-                                          values[i].component, handles[i]);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
-        result = slot->instance->parameter(handles[i], previous[i]);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
-        result = slot->instance->setUnconnectedParameter(
-            values[i].nodeId, values[i].inputSlot, values[i].component,
-            previous[i]);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
+        return Result::Ok; // #257: unchanged since the last frame (an owner that did not move)
     }
-    for (auto i = std::size_t{}; i < count; ++i)
+    auto result = generator_pool_detail::applyParameters(*slot->instance, values, count);
+    if (result != Result::Ok)
     {
-        auto result = slot->instance->setParameter(handles[i], values[i].value);
-        if (result != Result::Ok)
-        {
-            while (i)
-            {
-                --i;
-                (void)slot->instance->setParameter(handles[i], previous[i]);
-            }
-            return result;
-        }
+        return result;
+    }
+    try
+    {
+        slot->liveApplied.assign(values, values + count);
+    }
+    catch (...)
+    {
+        slot->liveApplied.clear(); // applied, only not remembered: the next frame applies again
     }
     return Result::Ok;
 }
@@ -355,46 +377,10 @@ auto GeneratorPool::setCaptured(GeneratorInstanceId id,
     {
         return Result::Busy;
     }
-    auto handles = std::array<ParameterHandle, 256>{};
-    auto previous = std::array<double, 256>{};
-    for (auto i = std::size_t{}; i < count; ++i)
+    auto result = generator_pool_detail::applyParameters(*slot->instance, values, count);
+    if (result != Result::Ok)
     {
-        if (!std::isfinite(values[i].value))
-        {
-            return Result::NonFinite;
-        }
-        auto result =
-            slot->instance->bindParameter(values[i].nodeId, values[i].inputSlot,
-                                          values[i].component, handles[i]);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
-        result = slot->instance->parameter(handles[i], previous[i]);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
-        result = slot->instance->setUnconnectedParameter(
-            values[i].nodeId, values[i].inputSlot, values[i].component,
-            previous[i]);
-        if (result != Result::Ok)
-        {
-            return result;
-        }
-    }
-    for (auto i = std::size_t{}; i < count; ++i)
-    {
-        auto result = slot->instance->setParameter(handles[i], values[i].value);
-        if (result != Result::Ok)
-        {
-            while (i)
-            {
-                --i;
-                (void)slot->instance->setParameter(handles[i], previous[i]);
-            }
-            return result;
-        }
+        return result;
     }
     return Result::Ok;
 }

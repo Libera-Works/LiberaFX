@@ -484,7 +484,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         if (invocation.forceScope > 2) {
           return Result::InvalidArgument;
         }
-        forceScope_ = invocation.forceScope;
+        setForceScope(invocation.forceScope);
         deferredCount_ = logicalQueueCount_ = 0;
         generatedQueueSeeded_ = generatedSignalsPending_ = false;
         return Result::Ok;

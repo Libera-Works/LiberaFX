@@ -168,7 +168,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         }
         if (result == Result::Ok)
         {
-            result = slot->instance->enableForceRequests();
+            result = slot->instance->enableForceRequests(&impl_->forcePending);
         }
         if (result == Result::Ok && impl_->lifecycle.enableDeferredSignals)
         {
@@ -202,6 +202,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         slot->id = impl_->nextId++;
         impl_->track(*slot);
         slot->ownerTag = ownerTag;
+        slot->liveApplied.clear();
         slot->start = time;
         slot->lifetime = Lifetime::infinite();
         slot->started = !impl_->lifecycleConfigured;
@@ -413,10 +414,16 @@ auto GeneratorPool::processSpawns(std::size_t maxCommands,
                                   std::size_t &processed) noexcept -> Result
 {
     processed = 0;
+    {
+        // Nothing queued (every idle frame): no capture copy below.
+        auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+        if (impl_->executing) return Result::Busy;
+        if (!impl_->commandCount) return Result::Ok;
+    }
+    auto captures = std::array<GeneratorCapture, 256>{};
     while (processed < maxCommands)
     {
         auto command = SpawnCommand{};
-        auto captures = std::array<GeneratorCapture, 256>{};
         {
             auto lock = std::lock_guard<std::mutex>(impl_->mutex);
             if (impl_->executing)

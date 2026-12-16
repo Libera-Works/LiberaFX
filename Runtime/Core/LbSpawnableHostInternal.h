@@ -264,6 +264,7 @@ struct SpawnableHost::Impl final {
     // #153: CPU worlds this prepared host made for the template (idle or in use). Preparation makes a few; a spawn
     // that finds none idle makes kLbIdleWorldGrowth more, up to maxActivePerTemplate.
     std::size_t preparedCpuWorlds = 0;
+    std::size_t madeCpuWorlds = 0; // #257: worlds made by spawns of a host that is not prepared (the bank holds them all)
     struct ParameterOverride final {
       std::array<std::uint8_t, 16> nodeId{};
       std::uint32_t inputSlot = 0;
@@ -364,6 +365,7 @@ struct SpawnableHost::Impl final {
   static constexpr std::size_t kLbIdleWorldGrowth = 4;
   Result prepareIdleCpuWorlds(TemplateState &state, std::size_t target) noexcept;
   std::vector<std::unique_ptr<TemplateState>> templates;
+  std::vector<GeneratorCapture> captureScratch; // applyCaptures, every live instance every frame: no allocation
   CpuParticleWorld::Drops retiredDrops{}; // #109: drops of instances that already ended
   // #128 statistics (LbSpawnableHostStatistics.cpp): counts of ended scopes, the engine's report, advance timing.
   std::vector<SystemStatistics> retiredSystems;

@@ -82,6 +82,10 @@ struct SpawnableHostOptions final {
     std::size_t instructionBudget = 10000;
     // Disable for interpreter comparisons; unsupported stages always use the VM.
     bool cpuParticleBatching = true;
+    // #257: an ended Spawnable instance's CPU particle world is reset and kept for the template's next spawn (a
+    // launcher spawns the same templates again and again) instead of being made anew. The results are the same
+    // either way; off only for comparisons. A host prepared for pool reuse always keeps them.
+    bool recycleInstanceWorlds = true;
     // #151 / #251 (docs/design/thread-provider.md): the game's threads, which one CPU Particle system's batched Update
     // may split over when it has many particles (lanes = threads.lanes, the caller included). Unset = one thread:
     // LIBERA FX never starts threads of its own. Results are bit-identical for any value. A host advanced by an

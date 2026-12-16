@@ -382,7 +382,12 @@ public:
     static constexpr std::uint32_t kMaxPointSetCounts = 128;
     // #152: `eventTotals` (size / 2 values, may be null) are the events each set has held so far (Event Points).
     void setPointSetCounts(const std::uint32_t* counts, std::uint32_t size, const double* eventTotals = nullptr) noexcept;
-    Result enableForceRequests() noexcept;
+    // `pending`, when given, counts the instances sharing it that hold a force request (a pool skips its scan at 0).
+    Result enableForceRequests(std::atomic<std::uint32_t>* pending = nullptr) noexcept;
+    // bindParameter for an input that nothing is wired to (InvalidValueType when it is connected): the check
+    // setUnconnectedParameter makes, without writing.
+    Result bindUnconnectedParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
+                                    ParameterHandle& out) const noexcept;
     Result pendingForceRequest(std::uint8_t& scope) const noexcept;
     Result updateAsync(double time, Enqueue enqueue, void* queueContext) noexcept;
     Result updateAsync(double time, const JobScheduler& scheduler) noexcept
@@ -480,6 +485,8 @@ private:
     bool dispatching_ = false;
     bool forceRequestsEnabled_ = false;
     std::uint8_t forceScope_ = 0;
+    std::atomic<std::uint32_t>* forcePending_ = nullptr;
+    void setForceScope(std::uint8_t scope) noexcept;
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
     HostQualitySnapshot quality_{};
