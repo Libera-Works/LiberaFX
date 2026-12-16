@@ -525,6 +525,10 @@ the step fixed before any particle ran (the Field view, the depth image, the sta
 step's first spawned ID), so a block gives the interpreter's bits. Nearby Particles builds its grid lazily and caches the
 last query, so a plan with it runs on one lane (`ParticleBatchPlan::threadSafe`); the others may run on several.
 
+`liberafx_math_backend_benchmarks` builds its VM program in the typed layout again (through
+`Runtime/tests/ProgramFixture.h`) and checks the VM against float steps; `Tools/Measure-VmBaseline.ps1` no longer
+tolerates its failure. Quick run: about 8.5 ns per VM instruction against 3.9 ns direct.
+
 The birth fixtures changed with it: `CpuBirth-unsupported` now uses a Logical node (Compare) to keep Spawn on the
 interpreter, and `CpuBirth-neighbor` checks Nearby Particles in a batched Spawn.
 

@@ -1,6 +1,7 @@
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/math/LbMatrixMath.h"
 #include "liberafx/math/LbVectorMath.h"
+#include "ProgramFixture.h"
 
 #include <algorithm>
 #include <array>
@@ -357,6 +358,8 @@ auto writeDouble(std::vector<std::uint8_t>& bytes, std::size_t offset, double va
 
 // Each independent effect-like chain is SourceA, SourceB, Add, Multiply,
 // Subtract, Divide, Source(copy of the connected result). All values are live.
+// Written as the compact 96-byte test description and expanded into the typed
+// program layout by the test fixture (Runtime/tests/ProgramFixture.h, #144/#151).
 auto makeVmBytes(std::size_t chainCount, std::size_t width,
                  const std::vector<Vector4>& sources) -> std::vector<std::uint8_t>
 {
@@ -440,7 +443,9 @@ auto runVmBenchmarks(const Options& options, std::size_t chainCount,
             sources[chain * 2].lane[lane] = 0.75 + static_cast<double>((chain + lane) % 31) * 0.01;
             sources[chain * 2 + 1].lane[lane] = 1.1 + static_cast<double>((chain + lane) % 17) * 0.01;
         }
-    auto bytes = makeVmBytes(chainCount, width, sources);
+    auto bytes = std::vector<std::uint8_t>{};
+    try { bytes = runtime_test_fixture::promoteSimpleProgram(makeVmBytes(chainCount, width, sources)); }
+    catch (const std::exception& error) { fail(std::string("production VM fixture: ") + error.what()); }
     auto program = liberafx::Program{};
     if (liberafx::Program::load(bytes.data(), bytes.size(), program) != liberafx::Result::Ok)
         fail("production VM fixture load failed");
@@ -449,7 +454,13 @@ auto runVmBenchmarks(const Options& options, std::size_t chainCount,
     if (instance.initialize(program, storage.values, program.workBytes() / sizeof(double)) !=
         liberafx::Result::Ok) fail("production VM initialize failed");
     auto expected = std::vector<Vector4>(nodeCount);
+    // The VM computes in float (#144): its reference is the same steps in float.
+    auto expectedVm = std::vector<Vector4>(nodeCount);
     auto observed = std::vector<Vector4>(nodeCount);
+    auto nodeIds = std::vector<std::array<std::uint8_t, 16>>(nodeCount);
+    for (auto node = std::size_t{0}; node < nodeCount; ++node)
+        for (auto byte = 0u; byte < 8; ++byte)
+            nodeIds[node][byte] = static_cast<std::uint8_t>((node + 1) >> (byte * 8));
     auto direct = std::vector<Vector4>(nodeCount);
     auto operations = std::array{Arithmetic::Add, Arithmetic::Multiply,
                                  Arithmetic::Subtract, Arithmetic::Divide};
@@ -463,6 +474,13 @@ auto runVmBenchmarks(const Options& options, std::size_t chainCount,
                                  expected[base + 1], width, operations[step]))
                 fail("VM independent scalar reference failed");
         expected[base + 6] = expected[base + 5];
+        for (auto lane = std::size_t{0}; lane < width; ++lane)
+        {
+            float a = static_cast<float>(sources[chain * 2].lane[lane]), b = static_cast<float>(sources[chain * 2 + 1].lane[lane]);
+            const float add = a + b, multiply = add * b, subtract = multiply - b, divide = subtract / b;
+            const float chainValues[7] = {a, b, add, multiply, subtract, divide, divide};
+            for (auto step = 0u; step < 7; ++step) expectedVm[base + step].lane[lane] = chainValues[step];
+        }
     }
     std::cout << "# vm workload=" << workload << ",width=" << width
               << ",instructions_per_update=" << nodeCount << ",updates_per_sample=" << updates
@@ -481,10 +499,16 @@ auto runVmBenchmarks(const Options& options, std::size_t chainCount,
         },
         [&] {
             for (auto node = std::size_t{0}; node < nodeCount; ++node)
-                for (auto lane = std::size_t{0}; lane < width; ++lane)
-                    observed[node].lane[lane] = storage.values[node * 4 + lane];
+            {
+                double lanes[4]{};
+                auto componentCount = std::uint8_t{};
+                if (instance.valueComponents(nodeIds[node].data(), lanes, componentCount) != liberafx::Result::Ok ||
+                    componentCount != width)
+                    fail("production VM value read failed");
+                for (auto lane = std::size_t{0}; lane < width; ++lane) observed[node].lane[lane] = lanes[lane];
+            }
             return std::pair{vectorChecksum(observed, width),
-                             maximumRelativeError(observed, expected, width)};
+                             maximumRelativeError(observed, expectedVm, width)};
         }, width);
     // Same live slots and checked math API, but no bytecode decode, general VM
     // routing, scheduler or instance phase management. Not an interpreter speedup.

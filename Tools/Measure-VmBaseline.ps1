@@ -94,6 +94,6 @@ foreach ($mode in $modes) {
     }
 }
 $templateRows | Set-Content (Join-Path $OutDir 'template.csv')
-# The math backend benchmark still builds untyped records and does not load (docs/design/vm-typed-values.md, Progress).
-try { & $mathExe | Set-Content (Join-Path $OutDir 'math-backend.csv') } catch { Write-Warning "liberafx_math_backend_benchmarks failed: $_" }
+# Typed program layout since #151 (the test fixture expands its compact description); a failure stops the script.
+& $mathExe | Set-Content (Join-Path $OutDir 'math-backend.csv')
 Write-Host "Wrote $OutDir"
