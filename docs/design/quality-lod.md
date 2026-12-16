@@ -325,6 +325,12 @@ at the **current tier** (§8.1.3):
   frame after a view's band includes it (the band border has hysteresis, so this does not flicker).
 - The engines report these frames to the visibility tracker as a new state, **Off (quality/LOD)**, separate from
   "skipped (not visible)", so the debugger shows why nothing was built.
+- Where it lives: the per-view band state and the "builds / comes back / goes away" decision stay in one place per
+  engine, next to the per-view filter (Unreal `LiberaLodViews::Builds` and `Apply`, Unity `LiberaFxLodViews.Builds` and
+  `Draws`, Godot `lod_views::drawnAnywhere` and `layerMask`). #249 (an LOD transition window: at a band border the
+  outgoing and incoming draws both draw for a time, with a signal and a 0→1 progress the Render Graph can fade with;
+  per view and draw-only) builds on this and replaces the hysteresis step with the timed overlap there; a draw inside
+  its window counts as drawn, so it keeps building.
 
 ## 9. Not in this stage (follow-ups)
 
