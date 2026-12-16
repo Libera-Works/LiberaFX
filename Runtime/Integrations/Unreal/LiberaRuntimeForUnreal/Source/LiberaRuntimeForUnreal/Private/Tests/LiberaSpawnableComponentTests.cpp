@@ -147,9 +147,9 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     const auto persistentPath = FPaths::Combine(FPaths::GetPath(fixture), FPaths::GetBaseFilename(fixture) + TEXT(".persistent.lfxp"));
     if (!FFileHelper::LoadFileToArray(persistent, *persistentPath))
     {
-        AddInfo(TEXT("No .persistent.lfxp beside the fixture: overlapping instances are not checked."));
         world->DestroyWorld(false);
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("fixture:persistent"),
+            TEXT("no .persistent.lfxp beside the fixture: overlapping instances are not checked"));
     }
     auto persistentAsset = NewObject<ULiberaSpawnableAsset>(component);
     TestEqual(TEXT("Persistent fixture remains valid"), persistentAsset->SetPackageBytes(persistent), ELiberaRuntimeResult::Ok);

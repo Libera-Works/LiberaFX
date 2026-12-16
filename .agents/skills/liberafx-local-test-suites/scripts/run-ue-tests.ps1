@@ -52,6 +52,11 @@ $a = @(
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples", "-LiberaThreadFixture=$S\batch",
  "-LiberaWorldFieldFixtures=$S\wf", "-LiberaUnitsFixtures=$S\units", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaDrawOrderPixels", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaEmitterDeltaFixtures=$S\emitter-delta", "-LiberaGpuModulesFixtures=$S\gpu-modules", "-LiberaMovingHomeFixtures=$S\moving-home", "-LiberaSpawnTimingFixtures=$S\spawn-timing", "-LiberaFixedStepFixtures=$S\fixed-step", "-LiberaSharedChandelierFixtures=$S\shared-chandelier", "-LiberaEngineContentFixtures=$S\engine-content", "-LiberaReferenceFixtures=$S\samples", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph", "-LiberaVisualCheckFixtures=$S\visual-check", "-LiberaVisualCheckOutput=$O\visual",
+ # #280: tests that skipped (and so never ran) because no run passed their fixture.
+ "-LiberaBillboardFixture=$S\billboard\moving-camera.lfxp", "-LiberaSignalTimelineFixtures=$S\timeline",
+ "-LiberaSpawnableFixture=$S\fireworks\Fireworks.lfxp", "-LiberaSpawnableGameIoFixture=$S\adapter\GameIo.lfxp",
+ "-LiberaSpawnableGpuFixture=$S\spawnable\spawnable.gpu.lfxp", "-LiberaSpawnableRootGpuFixture=$S\adapter\RootGpu.lfxp",
+ "-LiberaFluid3DSamples=$S\samples", "-LiberaSharedFixture=$S\cpu\cpu-particles-render.lfxp",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""
