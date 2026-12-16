@@ -1500,7 +1500,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostFixedStep.cpp",
         "Tests/FixedStepFixtures.cs",
         "Runtime/tests/FixedStepTests.cpp",
-        "Runtime/tests/cmake/fixed-step.cmake",
+        "Runtime/tests/cmake/fixed-step-engines.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp",
         "Runtime/Integrations/Godot/Tests/fixed_step_smoke.gd",
