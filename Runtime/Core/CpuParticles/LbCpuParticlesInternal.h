@@ -732,11 +732,13 @@ struct System final {
     // UINT32_MAX outside a particle evaluation. Particle callbacks read it.
     auto currentSlot() const noexcept -> std::uint32_t { return currentParticle.system == this ? currentParticle.slot : UINT32_MAX; }
     void setCurrent(std::uint32_t slot) noexcept { currentParticle = {this, slot}; }
+    // No default member initializers: GCC rejects them in a nested type used by the enclosing class's own
+    // static member before the class is complete.
     struct CurrentParticle final {
-        const System* system = nullptr;
-        std::uint32_t slot = UINT32_MAX;
+        const System* system;
+        std::uint32_t slot;
     };
-    static inline thread_local CurrentParticle currentParticle{};
+    static inline thread_local CurrentParticle currentParticle{nullptr, UINT32_MAX};
     std::vector<CustomNodeDescriptor> descriptors;
     std::vector<Callback> callbacks;
     std::vector<Inbound> incoming;

@@ -19,6 +19,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
 else()
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests)
 endif()
-set_tests_properties(liberafx_cpu_particle_batch_tests PROPERTIES SKIP_RETURN_CODE 77)
+# Every fixture runs on 1, 2 and 8 lanes (#151): about 3x the old time, past the CI's 90 s default under ASan.
+set_tests_properties(liberafx_cpu_particle_batch_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
 target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
