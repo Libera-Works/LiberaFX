@@ -361,6 +361,68 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
   per view and draw-only) builds on this and replaces the hysteresis step with the timed overlap there; a draw inside
   its window counts as drawn, so it keeps building.
 
+## 8.2 LOD transition window (#249)
+
+Status: design 2026-12-16 (batch 6). At a band border a draw that turns off keeps drawing for a short **time** while the
+draw that turns on starts, and the Render Graph reads how far the switch has gone, so an artist can fade one, the other,
+both or neither. It replaces the instant switch at the border (the hysteresis of §3.3 stays: it decides *when* the band
+changes; the window decides *how* the draws hand over).
+
+### 8.2.1 Rules
+
+- **Time, not distance.** The window is a duration in seconds of the effect's time (`lodTransition`, default 0.5 s,
+  0 = instant). A camera parked on the border still finishes the switch.
+- **Only draws that change at that border take part.** A draw on in both bands (or off in both) is untouched.
+- **Per view, draw only.** The state is kept per (scope instance, view) next to the band (§3.4). Nothing here touches the
+  simulation (§8.1.1 rule): LOD-limited rows keep simulating (§8.1.3), so the incoming draw already has live particles
+  and needs no warm-up.
+- **One mechanism, both directions.** The Render Graph node **LOD Fade** gives, for the draw being evaluated:
+  **Fade** (0..1: 1 = fully shown; rises 0→1 while coming in, falls 1→0 while going out), **Progress** (0→1 through the
+  window, 1 outside one) and **Direction** (+1 coming in, −1 going out, 0 not switching).
+- **Opt-in by connection.** A draw whose Render Graph does not read LOD Fade switches instantly as before (no overlap,
+  no extra cost). A draw whose Render Graph reads it gets the window: going out it keeps drawing (and building, an
+  exception to §8.1.5's skip) until the window ends; coming in it starts at the border as before and only gets the value.
+- **Back and forth.** A band change back to the band the window came from, before the window ends, reverses it from the
+  current progress (no jump): the new window starts at `window − elapsed`.
+- **Tier changes are instant** (one value per world, decided by the game's menu); a tier change ends any window.
+- A view seen for the first time starts with no window (its draws appear as they are).
+
+### 8.2.2 Core and C ABI
+
+- `liberafx::levels::LodViewState { band, fromBand, elapsed }` and `stepView(state, bands, distance, hysteresis, dt,
+  window)`: the band with hysteresis (`bandFor`), plus the window bookkeeping above. `ViewBandTracker` keeps a state per
+  (instance, view) and gains `step(...)`.
+- `transition(levels, entry, tier, state, window) -> LodTransition { drawn, fade, progress, direction }`: drawn = on in
+  the current band, or going out inside the window; fade/progress/direction as in §8.2.1.
+- `LbDrawLevels` JSON: `"transition": 0.5` (seconds; absent = 0.5; 0..10).
+- C: `libera_render_description_lod_transition` (the scope's window), `libera_lod_view_step` (the struct
+  `LiberaLodViewState`), `libera_render_description_level_transition` (entry, tier, state → drawn + Float4 fade,
+  progress, direction, 0) — the same rule for #139 custom engines.
+- Render Graph: input source **LodFade** (one Float4: fade, progress, direction, 0); `RenderGraphProgram::readsLodFade()`
+  tells the host whether the draw takes part; `RenderGraphEvaluator::setLodFade(const double[4])` (default 1, 1, 0, 0:
+  fully shown, not switching). GPU render kernels read it as the render-graph constant `LodFade` (render uniform slot 25).
+
+### 8.2.3 One value per draw, several views
+
+Render data are built once per draw and shared by every view (§3.4), so the Render Graph gets **one** LOD Fade per
+draw per frame: the engines take the view that shows the draw most (largest Fade among the views that draw it). With
+one view this is exact. Known limit (like Render Texture slots, §3.5): in split screen, a draw fading out in one view
+while fully shown in another reads Fade 1 in both, so the fading view switches it off at the end of its window.
+
+### 8.2.4 Editor and MCP
+
+- The LOD card's inspector gets **Transition (s)** next to Hysteresis (one value per effect, written into every scope
+  like the hysteresis). MCP `libera_quality_lod` gains `transition`.
+- Render Graph node **LOD Fade** (group Render Graph, CPU and GPU render places), EN/JA, node reference.
+
+### 8.2.5 Tests
+
+- Core: window step (in, out, reverse mid-window, first view, tier change, window 0), transition per entry.
+- .NET: package JSON, the node lowering (CPU and GPU programs read the input), MCP, the inspector field.
+- Engines: the LOD fixture gains a card whose Render Graph multiplies its alpha by LOD Fade; crossing the border:
+  during the window both the outgoing and incoming cards draw (pixel counts), after it only the incoming one; a card
+  without LOD Fade switches instantly.
+
 ## 9. Not in this stage (follow-ups)
 
 From the #146 draft, filed as their own issues on top of this one (each changes the simulation or needs a priority
@@ -371,7 +433,8 @@ model):
 - #233 budgets by category with significance (importance/priority inputs);
 - #234 material swap per level;
 - #235 update-rate LOD;
-- #236 skip building cards that no view draws: §8.1.5.
+- #236 skip building cards that no view draws: §8.1.5;
+- #249 LOD transition window: §8.2.
 
 ## 10. Choices for the user
 
