@@ -109,6 +109,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_release(LiberaPreparedCac
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
+    const LiberaThreads* threads)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        auto converted = liberafx::Threads{};
+        result = toThreads(threads, converted);
+        if (result != LIBERA_OK) return result;
+        owner->cache->setThreads(converted);
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache, const uint8_t* bytes,
     uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host)
 {

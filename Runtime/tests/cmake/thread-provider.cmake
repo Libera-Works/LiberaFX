@@ -10,3 +10,6 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         COMMAND liberafx_thread_provider_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
 endif()
 liberafx_fixture_tests(liberafx_thread_provider_fixture_tests)
+# #259: Core starts no thread of its own (a source check).
+add_test(NAME liberafx_no_core_threads
+    COMMAND "${CMAKE_COMMAND}" "-DCORE=${CMAKE_CURRENT_SOURCE_DIR}/Core" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/NoCoreThreads.cmake")

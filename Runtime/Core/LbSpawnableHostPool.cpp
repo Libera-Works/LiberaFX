@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 
 namespace liberafx {
@@ -235,6 +237,59 @@ Result SpawnableHost::resetForPoolReuse() noexcept
 }
 
 // #153: the pool starts with options.capacity hosts and grows in chunks (see LbSpawnableHostPool.h).
+namespace host_pool_detail {
+// #259: one piece of work on the game's background function (Threads::background), never a thread of our own.
+// start() returns false when nobody took it: the caller does that work itself.
+struct BackgroundJob final {
+    std::mutex mutex;
+    std::condition_variable done;
+    bool pending = false;
+    void (*work)(void*) noexcept = nullptr;
+    void* argument = nullptr;
+    static void run(void* context, std::uint32_t) noexcept
+    {
+        auto& job = *static_cast<BackgroundJob*>(context);
+        job.work(job.argument);
+        auto lock = std::lock_guard<std::mutex>(job.mutex);
+        job.pending = false;
+        job.done.notify_all(); // under the lock: the waiter cannot destroy the job before this returns
+    }
+    bool start(const Threads& threads, void (*w)(void*) noexcept, void* a) noexcept
+    {
+        work = w; argument = a;
+        { auto lock = std::lock_guard<std::mutex>(mutex); pending = true; }
+        if (runInBackground(threads, &run, this)) return true;
+        auto lock = std::lock_guard<std::mutex>(mutex); pending = false;
+        return false;
+    }
+    bool busy() noexcept { auto lock = std::lock_guard<std::mutex>(mutex); return pending; }
+    void wait() noexcept { auto lock = std::unique_lock<std::mutex>(mutex); done.wait(lock, [&] { return !pending; }); }
+};
+// The tasks preparing hosts: each lane pulls the next index.
+struct Preparation final {
+    const void* pool = nullptr;
+    Result (*prepareOne)(const void* pool, std::unique_ptr<SpawnableHost>& out) noexcept = nullptr;
+    std::vector<std::unique_ptr<SpawnableHost>>* out = nullptr;
+    std::size_t count = 0;
+    std::atomic<std::size_t> cursor{0};
+    std::atomic<Result> failure{Result::Ok};
+    static void lane(void* context, std::uint32_t) noexcept
+    {
+        auto& self = *static_cast<Preparation*>(context);
+        while (self.failure.load(std::memory_order_relaxed) == Result::Ok) {
+            const auto index = self.cursor.fetch_add(1, std::memory_order_relaxed);
+            if (index >= self.count) break;
+            const auto result = self.prepareOne(self.pool, (*self.out)[index]);
+            if (result != Result::Ok) {
+                auto expected = Result::Ok;
+                self.failure.compare_exchange_strong(expected, result, std::memory_order_relaxed);
+            }
+        }
+    }
+};
+} // namespace host_pool_detail
+using namespace host_pool_detail;
+
 struct SpawnableHostPool::Impl final {
     struct Slot final {
         std::unique_ptr<SpawnableHost> host;
@@ -253,18 +308,18 @@ struct SpawnableHostPool::Impl final {
     std::shared_ptr<const SpawnablePackage> package;
     SpawnableHostPoolOptions options;
     std::vector<CustomNodeDescriptor> registry;
-    // Background growth: one thread prepares `staging` hosts into `staged`, then sets `grown`; the owner adopts them.
-    std::thread grower;
-    std::atomic<bool> grown{false};
+    // Background growth: a job prepares `staging` hosts into `staged`; the owner adopts them once it is done.
+    BackgroundJob grower;
+    bool growing = false;
     std::vector<std::unique_ptr<SpawnableHost>> staged;
     Result stagedResult=Result::Ok;
     std::size_t staging=0;
-    // #153: trim hands freed hosts to this thread so their memory is returned off the owner thread.
-    std::thread reaper;
+    // #153: trim hands freed hosts to this job so their memory is returned off the owner thread.
+    BackgroundJob reaper;
     std::vector<std::unique_ptr<SpawnableHost>> retiring;
     ~Impl() {
-        if (grower.joinable()) grower.join();
-        if (reaper.joinable()) reaper.join();
+        grower.wait();
+        reaper.wait();
         if (options.sharedBudget) options.sharedBudget->reservedBytes.fetch_sub(reservedBytes);
     }
     void account(std::uint64_t added, std::uint64_t removed) noexcept {
@@ -299,32 +354,20 @@ struct SpawnableHostPool::Impl final {
         } catch (const std::bad_alloc&) { out.reset(); return Result::InsufficientWork; }
         catch (...) { out.reset(); return Result::NotReady; }
     }
-    // Prepares `count` hosts with up to `lanes` threads (the caller included). Hosts made before a failure stay.
+    // Prepares `count` hosts on up to `lanes` lanes of the game's parallel-for (the caller included; 1 = this thread).
+    // Hosts made before a failure stay.
     Result prepareHosts(std::size_t count, std::size_t lanes, std::vector<std::unique_ptr<SpawnableHost>>& out) const noexcept {
         try { out.clear(); out.resize(count); }
         catch (...) { return Result::InsufficientWork; }
-        auto cursor=std::atomic<std::size_t>{0};
-        auto failure=std::atomic<Result>{Result::Ok};
-        const auto prepare=[&]() noexcept {
-            while (failure.load(std::memory_order_relaxed)==Result::Ok) {
-                const auto index=cursor.fetch_add(1,std::memory_order_relaxed);
-                if (index>=count) break;
-                const auto result=prepareOne(out[index]);
-                if (result!=Result::Ok) {
-                    auto expected=Result::Ok;
-                    failure.compare_exchange_strong(expected,result,std::memory_order_relaxed);
-                }
-            }
+        auto preparation=Preparation{};
+        preparation.pool=this; preparation.out=&out; preparation.count=count;
+        preparation.prepareOne=[](const void* pool, std::unique_ptr<SpawnableHost>& host) noexcept {
+            return static_cast<const Impl*>(pool)->prepareOne(host);
         };
-        std::vector<std::thread> threads;
-        try {
-            threads.reserve(lanes ? lanes-1 : 0);
-            for (auto lane=std::size_t{1};lane<lanes && lane<count;++lane) threads.emplace_back(prepare);
-        } catch (...) {} // fewer lanes; the caller still prepares every host
-        prepare();
-        for (auto& thread : threads) thread.join();
+        const auto tasks=static_cast<std::uint32_t>(std::max<std::size_t>(1,std::min(lanes,count)));
+        parallelFor(tasks>1 ? options.threads : Threads{},tasks,&Preparation::lane,&preparation);
         out.erase(std::remove(out.begin(),out.end(),nullptr),out.end());
-        return failure.load();
+        return preparation.failure.load();
     }
     // Takes prepared hosts into the pool. Allocates (slots and the free list grow).
     Result adopt(std::vector<std::unique_ptr<SpawnableHost>>& hosts) noexcept {
@@ -364,7 +407,7 @@ struct SpawnableHostPool::Impl final {
         target=std::max(target,active);
         if (prepared()<=target) return Result::Ok;
         try {
-            if (reaper.joinable()) reaper.join();
+            reaper.wait();
             retiring.clear();
             retiring.reserve(prepared()-target);
             vacant.reserve(slots.size());
@@ -387,33 +430,32 @@ struct SpawnableHostPool::Impl final {
             free.erase(free.begin(),free.begin()+static_cast<std::ptrdiff_t>(kept));
         } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
         growthFailed=false;
-        if (!retiring.empty()) {
-            try { reaper=std::thread([this]() noexcept { retiring.clear(); }); }
-            catch (...) { retiring.clear(); } // no thread: free them here
-        }
+        if (!retiring.empty() &&
+            !reaper.start(options.threads,[](void* pool) noexcept { static_cast<Impl*>(pool)->retiring.clear(); },this))
+            retiring.clear(); // no background function: free them here
         return Result::Ok;
     }
     void finishBackgroundGrowth(bool wait) noexcept {
-        if (!grower.joinable() || (!wait && !grown.load(std::memory_order_acquire))) return;
-        grower.join();
-        grown.store(false,std::memory_order_relaxed);
+        if (!growing || (!wait && grower.busy())) return;
+        grower.wait();
+        growing=false;
         staging=0;
         if (!staged.empty()) { ++growths; (void)adopt(staged); }
         if (stagedResult!=Result::Ok) growthFailed=true;
         staged.clear();
     }
     void startBackgroundGrowth() noexcept {
-        if (!parallelPreparation || growthFailed || grower.joinable() || free.size()>=std::max<std::size_t>(1,chunk/4))
+        if (!parallelPreparation || growthFailed || growing || !options.threads.background ||
+            free.size()>=std::max<std::size_t>(1,chunk/4))
             return;
         const auto count=std::min(chunk,room());
         if (!count) return;
         staging=count;
-        try {
-            grower=std::thread([this]() noexcept {
-                stagedResult=prepareHosts(staging,1,staged);
-                grown.store(true,std::memory_order_release);
-            });
-        } catch (...) { staging=0; }
+        growing=grower.start(options.threads,[](void* argument) noexcept {
+            auto& pool=*static_cast<Impl*>(argument);
+            pool.stagedResult=pool.prepareHosts(pool.staging,1,pool.staged);
+        },this);
+        if (!growing) staging=0; // not taken: the next acquire that finds no host free grows on this thread
     }
     // Owner-thread growth by up to `count` hosts. Ok when at least one host was added.
     Result growNow(std::size_t count) noexcept {
@@ -456,8 +498,9 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
         if (status!=Result::Ok) return status;
         impl->bytesPerHost=std::max<std::uint64_t>(1,first->reservedBytes());
         impl->parallelPreparation=first->supportsParallelPreparation();
-        const auto hardware=std::max(1u,std::thread::hardware_concurrency());
-        impl->workers=std::min({options.capacity,options.preparationWorkers,static_cast<std::size_t>(hardware)});
+        // #259: lanes of the game's parallel-for; without one, preparation runs on this thread.
+        const auto lanes=options.threads.parallel() ? static_cast<std::size_t>(options.threads.lanes) : 1;
+        impl->workers=std::min({options.capacity,options.preparationWorkers,lanes});
         if (!impl->parallelPreparation) impl->workers=1;
         // The budget caps the initial reservation too; not even one host fitting is a failure.
         auto capacity=std::min(options.capacity,impl->room());

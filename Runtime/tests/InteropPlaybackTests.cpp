@@ -30,6 +30,16 @@ void LIBERA_INTEROP_CALL parallelFor(void*, uint32_t count, LiberaParallelTask t
 
 } // namespace
 
+// #259: the game's background function: each job on a thread the test (the game) keeps.
+std::atomic<int> backgroundJobs{0};
+std::vector<std::thread> jobs;
+int32_t LIBERA_INTEROP_CALL runInBackground(void*, LiberaParallelTask task, void* context)
+{
+    ++backgroundJobs;
+    jobs.emplace_back([task, context] { task(context, 0); });
+    return 1;
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2) {
@@ -61,6 +71,40 @@ int main(int argc, char** argv)
         other.eventCapacity = 64;
         require(libera_prepared_cache_prepare(growing, bytes.data(), bytes.size(), 2, 1, &other) == LIBERA_INSUFFICIENT_WORK);
         require(libera_prepared_cache_release(growing) == LIBERA_OK);
+    }
+
+    // #259: the game's threads for the pools: growth runs as a job on the game's background function.
+    {
+        auto threaded = LiberaPreparedCacheHandle{};
+        require(libera_prepared_cache_create(&threaded) == LIBERA_OK && threaded);
+        auto threads = LiberaThreads{};
+        threads.structSize = sizeof(threads) - 8;
+        require(libera_prepared_cache_set_threads(threaded, &threads) == LIBERA_INVALID_ARGUMENT);
+        threads.structSize = sizeof(threads);
+        threads.lanes = 3;
+        threads.parallelFor = parallelFor;
+        threads.runInBackground = runInBackground;
+        require(libera_prepared_cache_set_threads(threaded, &threads) == LIBERA_OK);
+        require(libera_prepared_cache_prepare(threaded, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
+        LiberaSpawnableHostHandle hosts[5]{};
+        for (auto& host : hosts)
+            require(libera_prepared_cache_acquire(threaded, bytes.data(), bytes.size(), 2, 1, nullptr, &host) == LIBERA_OK);
+        require(backgroundJobs.load() >= 1);
+        for (auto host : hosts) require(libera_spawnable_host_release(host) == LIBERA_OK);
+        require(libera_prepared_cache_release(threaded) == LIBERA_OK);
+        auto pool = LiberaSpawnableHostPoolHandle{};
+        auto worker = LiberaWorkerThreadsHandle{};
+        require(libera_worker_threads_create(1, &worker) == LIBERA_OK);
+        threads.workerThreads = worker; // form B runs background jobs itself: no runInBackground with it
+        threads.parallelFor = nullptr;
+        require(libera_spawnable_host_pool_create_ex(bytes.data(), bytes.size(), nullptr, nullptr, &threads, &pool) ==
+            LIBERA_INVALID_ARGUMENT);
+        threads.runInBackground = nullptr;
+        require(libera_spawnable_host_pool_create_ex(bytes.data(), bytes.size(), nullptr, nullptr, &threads, &pool) ==
+            LIBERA_OK && pool);
+        require(libera_spawnable_host_pool_release(pool) == LIBERA_OK);
+        require(libera_worker_threads_stop(worker) == LIBERA_OK && libera_worker_threads_release(worker) == LIBERA_OK);
+        for (auto& job : jobs) job.join();
     }
 
     auto cache = LiberaPreparedCacheHandle{};

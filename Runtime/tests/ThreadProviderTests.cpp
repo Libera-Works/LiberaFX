@@ -250,6 +250,47 @@ void workerThreadsContract()
 }
 } // namespace liberafx::thread_provider_tests
 
+namespace liberafx::thread_provider_tests {
+// #259: the three orders (§6a) timed against each other, rounds interleaved so a slow moment hits them all alike;
+// the median and the fastest of each, ms per frame. Two sets: the mixed 120 effects, and 119 small effects with one
+// 10000-particle effect last in frame order and no big phase (where the order alone decides when it starts).
+void scheduleTiming(const std::vector<Effect>& effects, const std::vector<std::size_t>& mixed, Threads threads,
+                    const Run& reference, int rounds)
+{
+    auto skewed = std::vector<std::size_t>(120, 0);
+    skewed.back() = 3;
+    const std::pair<const char*, EffectSchedule> schedules[] = {
+        {"adaptive (measured time)", EffectSchedule::Adaptive},
+        {"static (weight only)", EffectSchedule::Static},
+        {"frame order", EffectSchedule::None}};
+    for (const auto set : {0, 1})
+    {
+        const auto& kinds = set == 0 ? mixed : skewed;
+        const auto big = set == 0 ? std::size_t{2048} : ~std::size_t{};
+        auto times = std::vector<std::vector<double>>(3);
+        auto digests = std::vector<std::vector<std::uint64_t>>(3);
+        for (auto round = 0; round < rounds; ++round)
+            for (auto index = 0; index < 3; ++index)
+            {
+                const auto result = run(effects, kinds, {"timing", threads, Order::InOrder, big, schedules[index].second});
+                times[index].push_back(result.frameMilliseconds);
+                if (round == 0) digests[index] = result.digests;
+            }
+        require(digests[0] == digests[1] && digests[1] == digests[2], "The schedules changed a result.");
+        if (set == 0) require(digests[0] == reference.digests, "The timing set differs from one thread.");
+        std::cout << "schedule timing, " << (set == 0 ? "120 mixed effects" : "119 small + 1 big last, no big phase")
+                  << ", " << (threads.parallel() ? threads.lanes : 1u) << " lanes, " << rounds << " rounds:\n";
+        for (auto index = 0; index < 3; ++index)
+        {
+            auto sorted = times[index];
+            std::sort(sorted.begin(), sorted.end());
+            std::cout << "  " << schedules[index].first << ": median " << sorted[sorted.size() / 2] << " ms/frame, fastest "
+                      << sorted.front() << ", slowest " << sorted.back() << "\n";
+        }
+    }
+}
+} // namespace liberafx::thread_provider_tests
+
 int main(int argc, char** argv)
 {
     using namespace liberafx;
@@ -258,7 +299,11 @@ int main(int argc, char** argv)
     {
         workerThreadsContract();
         auto effects = std::vector<Effect>{};
-        const auto fixtures = argc >= 2;
+        // #259: --schedule-timing ROUNDS (after the fixture folder) times the three orders on a quiet machine.
+        auto timingRounds = 0;
+        for (auto index = 1; index + 1 < argc; ++index)
+            if (std::string(argv[index]) == "--schedule-timing") timingRounds = std::stoi(argv[index + 1]);
+        const auto fixtures = argc >= 2 && std::string(argv[1]) != "--schedule-timing";
         if (fixtures)
         {
             const auto root = std::string(argv[1]);
@@ -315,6 +360,7 @@ int main(int argc, char** argv)
                       << other.frameMilliseconds << " ms/frame\n";
         }
         require(spawn8.peak.load() > 1, "The 8-lane parallel-for never ran two tasks at once.");
+        if (timingRounds > 0) scheduleTiming(effects, kinds, workers7.threads(), reference, timingRounds);
         std::cout << "Thread provider: 120 " << (fixtures ? "fixture" : "built-in") <<
             " effects x 120 frames bit-identical on one thread, forms A and B, any order.\n";
         return 0;

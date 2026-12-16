@@ -547,6 +547,7 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
         LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolMemoryMiB), 0);
     prepared.setLimits(static_cast<std::size_t>(FMath::Min<uint64>(maximum, liberafx::kLbMaxPreparedHosts)), 0,
                        mebibytes > MAX_uint64 / (1024 * 1024) ? MAX_uint64 : mebibytes * 1024 * 1024);
+    prepared.setThreads(FLiberaTaskScheduler::GetGameThreads()); // #259: preparation, growth and freeing on UE tasks
     prepared.setIdleTrimSeconds(static_cast<double>(
         LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolIdleTrimSeconds), 0)));
     return prepared.prepare(bytes, size, options);

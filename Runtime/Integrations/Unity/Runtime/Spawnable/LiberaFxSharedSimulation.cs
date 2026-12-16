@@ -61,7 +61,13 @@ namespace LiberaFx.Unity
         {
             if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
             var owner = Ensure();
-            if (owner.preparedCache == 0) NativeInstance.Check(PreparedNative.libera_prepared_cache_create(out owner.preparedCache));
+            if (owner.preparedCache == 0)
+            {
+                NativeInstance.Check(PreparedNative.libera_prepared_cache_create(out owner.preparedCache));
+                // #259: pools prepare, grow and free hosts on Unity's LIBERA FX workers, not on threads of their own.
+                var threads = NativeThreads.Workers();
+                NativeInstance.Check(PreparedNative.libera_prepared_cache_set_threads(owner.preparedCache, ref threads));
+            }
             // #153: the profile caps how far pools grow (preparedHostPool) and what they hold together (preparedPoolMemoryMiB).
             var tier = LiberaFxRuntimeProfile.Tier(default);
             var maximum = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool, tier, 0);

@@ -22,8 +22,12 @@ struct SpawnableHostPoolBudget final {
 struct SpawnableHostPoolOptions final {
     // Hosts prepared when the pool is created (1 to kLbMaxPreparedHosts).
     std::size_t capacity = kLbDefaultPreparedHosts;
-    // Bounded workers used only during preparation, including the caller.
+    // The most lanes preparation uses, the caller included (1 to 16); the lanes come from `threads`.
     std::size_t preparationWorkers = 4;
+    // #259: the game's threads (Core starts none). threads.parallelFor prepares hosts in parallel; threads.background
+    // runs growth and the freeing of trimmed hosts off the owner thread. Unset, both happen on the owner thread
+    // (growth then in the acquire that finds no host free). Not part of host compatibility.
+    Threads threads{};
     // The most hosts the pool grows to. A value below capacity means capacity: the pool never grows.
     std::size_t maximumCapacity = kLbDefaultMaximumPreparedHosts;
     // Hosts added per growth step; 0 = capacity. Never one at a time unless this is 1.
@@ -51,9 +55,9 @@ struct SpawnableHostPoolStats final {
     std::size_t peakActive = 0;  // the most hosts in use at once
 };
 // Prepares complete Core instances and their memory before gameplay. The pool starts with `capacity` hosts. An
-// acquire that leaves fewer than a quarter of a chunk free starts preparing the next chunk on a background thread
-// (when every used project callback allows parallel preparation; otherwise on the next acquire that finds no host
-// free, on the owner thread). An acquire with no free host waits for that chunk. Past maximumCapacity or the memory
+// acquire that leaves fewer than a quarter of a chunk free starts preparing the next chunk as a background job on the
+// game's threads (options.threads.background, when every used project callback allows parallel preparation;
+// otherwise on the next acquire that finds no host free, on the owner thread). An acquire with no free host waits for that chunk. Past maximumCapacity or the memory
 // budget, acquire returns InsufficientWork and counts it in `exhausted`. Release resets state while retaining
 // programs, buffers and queues. Host pointers are valid only for the current lease. Owner-thread operations;
 // preparation hands quiescent worker-built instances to that owner. Hierarchies and Core procedural mesh emitters

@@ -108,6 +108,18 @@ namespace LiberaFx.Unity
         public double radius, strength;
         public uint forceMode, impulse; // 0 attract, 1 along direction, 2 vortex
     }
+    // liberafx/LbInteropPlayback.h LiberaThreads (#259): Unity hands its form B workers; they also run the pools'
+    // background jobs (growth, freeing trimmed hosts). 0 workers = everything on the owner thread.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeThreads
+    {
+        public uint structSize, lanes;
+        public IntPtr parallelFor, parallelForUser;
+        public ulong workerThreads;
+        public IntPtr runInBackground, backgroundUser;
+        internal static NativeThreads Workers() => new NativeThreads {
+            structSize = (uint)Marshal.SizeOf<NativeThreads>(), workerThreads = LiberaFxWorkerThreads.Handle };
+    }
     internal static unsafe class PreparedNative
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -116,10 +128,10 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_pool_create(byte* bytes, ulong count, ref NativeHostPoolOptions options, out ulong pool);
+        internal static extern NativeResult libera_spawnable_host_pool_create_ex(byte* bytes, ulong count,
+            ref NativeHostPoolOptions options, CpuTopologyJournalOptions* journal, ref NativeThreads threads, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_pool_create_with_cpu_topology(byte* bytes, ulong count,
-            ref NativeHostPoolOptions options, ref CpuTopologyJournalOptions journal, out ulong pool);
+        internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, ref NativeThreads threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
         // Core's prepared playback cache (liberafx/LbInteropPlayback.h, #139).
@@ -203,8 +215,10 @@ namespace LiberaFx.Unity
             NativeResult result;
             ulong value;
             var native = NativeHostPoolOptions.From(options);
+            var threads = NativeThreads.Workers(); // #259: preparation on Unity's workers
             fixed (byte* source = bytes)
-                result = PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref native, out value);
+                result = PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native, null,
+                    ref threads, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
         }
@@ -217,9 +231,10 @@ namespace LiberaFx.Unity
             NativeResult result;
             ulong value;
             var native = NativeHostPoolOptions.From(options);
+            var threads = NativeThreads.Workers();
             fixed (byte* source = bytes)
-                result = PreparedNative.libera_spawnable_host_pool_create_with_cpu_topology(
-                    source, (ulong)bytes.Length, ref native, ref journal, out value);
+                result = PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native, &journal,
+                    ref threads, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
         }
@@ -227,8 +242,10 @@ namespace LiberaFx.Unity
         {
             if (bytes == null || bytes.Length == 0) throw new ArgumentException("Empty effect package.");
             var native = NativeHostPoolOptions.From(options);
+            var threads = NativeThreads.Workers();
             fixed (byte* source = bytes)
-                NativeInstance.Check(PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref native, out handle));
+                NativeInstance.Check(PreparedNative.libera_spawnable_host_pool_create_ex(source, (ulong)bytes.Length, ref native,
+                    null, ref threads, out handle));
             returned = OnReturn;
         }
         public NativeResult Acquire(out NativeSpawnableHost host)

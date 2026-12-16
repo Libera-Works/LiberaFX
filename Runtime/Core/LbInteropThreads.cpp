@@ -11,6 +11,10 @@ struct ParallelForAdapter final {
     LiberaParallelFor function = nullptr;
     void* user = nullptr;
 };
+struct BackgroundAdapter final {
+    LiberaRunInBackground function = nullptr;
+    void* user = nullptr;
+};
 // Own lock, not registryMutex: a worker blocks in libera_worker_threads_main for the life of the game, and an effect
 // world advance holds registryMutex while the workers run its tasks.
 inline std::mutex threadsMutex;
@@ -19,6 +23,7 @@ inline std::unordered_map<LiberaWorkerThreadsHandle, std::shared_ptr<WorkerThrea
 // library unloads (an engine makes a handful).
 inline std::vector<std::shared_ptr<WorkerThreads>> retained;
 inline std::vector<std::unique_ptr<ParallelForAdapter>> adapters;
+inline std::vector<std::unique_ptr<BackgroundAdapter>> backgroundAdapters;
 inline LiberaWorkerThreadsHandle nextWorkerThreads = 1;
 
 inline void runAdapter(void* user, std::uint32_t count, ParallelTask task, void* context) noexcept
@@ -26,6 +31,12 @@ inline void runAdapter(void* user, std::uint32_t count, ParallelTask task, void*
     const auto& adapter = *static_cast<const ParallelForAdapter*>(user);
     // Core's task and LiberaParallelTask are the same plain C function (two arguments, the C convention).
     adapter.function(adapter.user, count, reinterpret_cast<LiberaParallelTask>(task), context);
+}
+
+inline bool runBackground(void* user, ParallelTask task, void* context) noexcept
+{
+    const auto& adapter = *static_cast<const BackgroundAdapter*>(user);
+    return adapter.function(adapter.user, reinterpret_cast<LiberaParallelTask>(task), context) != 0;
 }
 
 inline auto find(LiberaWorkerThreadsHandle handle) -> std::shared_ptr<WorkerThreads>
@@ -63,6 +74,31 @@ auto toThreads(std::uint32_t lanes, LiberaParallelFor function, void* user, Libe
         adapter = adapters.back().get();
     }
     out = {lanes, runAdapter, adapter};
+    return LIBERA_OK;
+}
+
+auto toThreads(const LiberaThreads* threads, Threads& out) -> LiberaResult
+{
+    out = {};
+    if (threads == nullptr) return LIBERA_OK;
+    if (threads->structSize < sizeof(LiberaThreads)) return LIBERA_INVALID_ARGUMENT;
+    const auto result = toThreads(threads->lanes, threads->parallelFor, threads->parallelForUser,
+                                  threads->workerThreads, out);
+    if (result != LIBERA_OK || threads->runInBackground == nullptr) return result;
+    if (threads->workerThreads != 0) return LIBERA_INVALID_ARGUMENT; // form B runs background jobs itself
+    auto lock = std::lock_guard<std::mutex>(threadsMutex);
+    auto* adapter = static_cast<BackgroundAdapter*>(nullptr);
+    for (const auto& existing : backgroundAdapters)
+        if (existing->function == threads->runInBackground && existing->user == threads->backgroundUser)
+            adapter = existing.get();
+    if (adapter == nullptr)
+    {
+        backgroundAdapters.push_back(
+            std::make_unique<BackgroundAdapter>(BackgroundAdapter{threads->runInBackground, threads->backgroundUser}));
+        adapter = backgroundAdapters.back().get();
+    }
+    out.background = runBackground;
+    out.backgroundUser = adapter;
     return LIBERA_OK;
 }
 } // namespace liberafx::interop_detail

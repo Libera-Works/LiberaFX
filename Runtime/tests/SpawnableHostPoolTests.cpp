@@ -370,11 +370,83 @@ void hierarchicalAllocationCheck(const char *path)
         require(allocation_check::count.load() == before, "Hierarchical reset/return allocated memory.");
     }
 }
+namespace liberafx::pool_tests {
+// #259: the game's background function, as an engine gives it: each job on a thread the game owns (here the test).
+struct GameBackground final {
+    bool accept=true;
+    std::atomic<int> jobs{0};
+    std::vector<std::thread> threads;
+    std::thread::id owner=std::this_thread::get_id();
+    std::atomic<int> offOwner{0};
+    struct Job final { GameBackground* self; ParallelTask task; void* context; };
+    static bool run(void* user,ParallelTask task,void* context) noexcept {
+        auto& self=*static_cast<GameBackground*>(user);
+        if (!self.accept) return false;
+        self.jobs.fetch_add(1);
+        try {
+            self.threads.emplace_back([&self,task,context] {
+                if (std::this_thread::get_id()!=self.owner) self.offOwner.fetch_add(1);
+                task(context,0);
+            });
+        } catch (...) { return false; }
+        return true;
+    }
+    ~GameBackground() { for (auto& thread:threads) thread.join(); }
+};
+// Growth and the freeing of trimmed hosts run as jobs on the game's threads, never on threads of the pool's own;
+// without a background function they run on the owner thread; a pool destroyed mid-job waits for it.
+void gameThreads() {
+    auto options=SpawnableHostPoolOptions{}; options.capacity=2; options.growthChunk=4; options.maximumCapacity=10;
+    {
+        auto background=GameBackground{};
+        options.threads.background=&GameBackground::run; options.threads.backgroundUser=&background;
+        auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),options,pool));
+        std::array<SpawnableHostLease,10> leases{}; std::array<SpawnableHost*,10> hosts{};
+        check(pool->acquire(leases[0],hosts[0])); check(pool->acquire(leases[1],hosts[1]));
+        require(background.jobs.load()==1 && pool->stats().preparing==4,"Growth was not handed to the game's background function.");
+        for (auto i=2u;i<10;++i) check(pool->acquire(leases[i],hosts[i]));
+        for (auto i=0u;i<10;++i) for (auto j=i+1;j<10;++j) require(hosts[i]!=hosts[j],"Background growth handed out one host twice.");
+        require(pool->stats().capacity==10 && pool->stats().growths==2,"Background growth did not reach the maximum.");
+        for (auto i=0u;i<10;++i) check(pool->release(leases[i]));
+        const auto before=background.jobs.load();
+        check(pool->trim(2));
+        require(background.jobs.load()==before+1 && pool->stats().capacity==2,"Trimmed hosts were not freed by a background job.");
+        check(pool->acquire(leases[0],hosts[0])); check(pool->acquire(leases[1],hosts[1]));
+        pool.reset(); // a growth job may still run: the pool waits for it
+        require(background.offOwner.load()==background.jobs.load(),"A background job ran on the owner thread.");
+    }
+    {
+        auto refusing=GameBackground{}; refusing.accept=false;
+        options.threads.background=&GameBackground::run; options.threads.backgroundUser=&refusing;
+        auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),options,pool));
+        std::array<SpawnableHostLease,3> leases{}; std::array<SpawnableHost*,3> hosts{};
+        check(pool->acquire(leases[0],hosts[0])); check(pool->acquire(leases[1],hosts[1]));
+        require(pool->stats().preparing==0 && pool->stats().capacity==2,"A refused job left growth pending.");
+        check(pool->acquire(leases[2],hosts[2]));
+        require(pool->stats().capacity==6 && pool->stats().growths==1,"Without a background function, the acquire did not grow.");
+        for (auto i=0u;i<3;++i) check(pool->release(leases[i]));
+        check(pool->trim(2)); require(pool->stats().capacity==2,"Trim without a background function failed.");
+    }
+    {
+        // Form B: the workers run the jobs; preparation uses them as lanes.
+        auto workers=test_threads::TestWorkerThreads{2}; workers.waitReady();
+        options.threads=workers.threads(); options.capacity=6; options.preparationWorkers=3;
+        auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),options,pool));
+        require(pool->stats().preparationWorkers==3,"Preparation did not use the game's lanes.");
+        std::array<SpawnableHostLease,10> leases{}; std::array<SpawnableHost*,10> hosts{};
+        for (auto i=0u;i<10;++i) check(pool->acquire(leases[i],hosts[i]));
+        require(pool->stats().capacity==10,"Form B growth did not reach the maximum.");
+        for (auto i=0u;i<10;++i) check(pool->release(leases[i]));
+        check(pool->trim(6));
+    }
+}
+}
 int main(int argc,char** argv) {
     try {
         liberafx::pool_tests::instanceCleanup();
         liberafx::pool_tests::contracts();
         liberafx::pool_tests::growth();
+        liberafx::pool_tests::gameThreads();
         fieldFrameRecycling();
         for (auto index=1;index<argc;++index) {
             if (std::strcmp(argv[index], "--hierarchy") == 0)

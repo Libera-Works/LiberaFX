@@ -149,7 +149,19 @@ the measured time of each effect.
   (`ScheduleWeight`, `ScheduleMs`), Godot `get_statistics()` (`schedule_weight`, `schedule_ms`), Unity
   `LiberaFxEffectStatistics` (`ScheduleWeight`, `ScheduleMs`) and MCP `libera_statistics` (`schedule.work`,
   `schedule.weight`, `schedule.measuredMs`; measuredMs is 0 there, as the editor plays one effect without a world).
-- **Leftovers.** A timing comparison on an idle machine.
+- **Timing on a quiet machine (#259).** `liberafx_thread_provider_tests <batch fixtures> --schedule-timing 15`
+  under the measuring lock: form B, 7 workers (8 lanes), the three orders interleaved over 15 rounds, median (fastest
+  to slowest) ms per frame for the whole world:
+
+  | Set | Adaptive (measured time) | Static (weight only) | Frame order |
+  | --- | --- | --- | --- |
+  | 120 mixed CpuFountain effects (100 to 10000 particles) | 0.250 (0.236–0.278) | 0.275 (0.249–0.319) | 0.271 (0.254–0.327) |
+  | 119 small + one 10000-particle effect last, no big phase | 0.202 (0.200–0.208) | 0.202 (0.199–0.208) | 0.268 (0.263–0.279) |
+
+  With one heavy effect last in frame order, any cost order starts it first and the frame is 25 % shorter; the
+  compiled weight alone is enough there. With many mixed effects only the measured time helps (8 % over frame
+  order); the weight alone is no better than frame order, because the time scales the test gives each effect
+  (0.5 to 1.5) change their cost and the weight does not see them. Adaptive stays the default.
 
 ## 6b. The compiled cost weight (as built)
 
@@ -169,16 +181,35 @@ the measured time of each effect.
 
 ## 7. Shutdown
 
-- Form A: nothing to stop; the world never calls the function after it is destroyed.
+- Form A: nothing to stop; the world never calls the function after it is destroyed. A pool waits for its background
+  job (growth, freeing) in its destructor, so the background function's thread may finish it after the frame.
 - Form B: the engine calls `stop()` (wakes all workers, `workerMain` returns), joins its threads, then destroys the
   object. A world or host that still uses a stopped `WorkerThreads` runs serially. Releasing before stop is refused
-  (`Busy`) while a worker is inside `workerMain`.
+  (`Busy`) while a worker is inside `workerMain`. `stop()` runs the background jobs still queued on the stopping
+  thread, so a pool waiting for one never hangs; after `stop()` no job is taken (the pool does that work itself).
 
-## 8. Not in scope
+## 8. The prepared-host pools on the game's threads (#259, as built)
 
-The prepared-host pool's preparation threads and its grower / reaper (`LbSpawnableHostPool.cpp`, load time, not per
-frame) and the execution debugger's pipe thread (editor only) still use their own threads; moving the pool's
-preparation onto `Threads` is a follow-up.
+Core starts no thread of its own anywhere now; `liberafx_no_core_threads` (a source check of `Runtime/Core`) fails
+when one appears. The only exception is the execution debugger's pipe thread (editor only), marked in the source.
+
+- `Threads` has an optional background function, `background(user, task, context)`: it runs `task(context, 0)` once
+  on another thread, later, and returns false when it will not (Core then does that work itself). C ABI:
+  `LiberaThreads.runInBackground` (`LbInteropPlayback.h`), a struct with `structSize`.
+- `SpawnableHostPoolOptions::threads` (C ABI `libera_spawnable_host_pool_create_ex`; for every pool of a prepared
+  cache `PreparedPlaybackCache::setThreads`, `libera_prepared_cache_set_threads`). The parallel-for prepares hosts
+  (at most `preparationWorkers` lanes); the background function grows the pool (a chunk, when fewer than a quarter of
+  one stay free) and frees the hosts `trim` removed. Without a parallel-for, preparation runs on the owner thread;
+  without a background function, growth happens in the acquire that finds no host free and freeing in `trim`.
+- Form B fills the background function itself: `WorkerThreads` queues the job and an idle worker runs it (a frame's
+  batch first). A queued job always runs: `stop()` runs those left.
+- Engines: Unreal `FLiberaTaskScheduler::GetGameThreads` (a `UE::Tasks` background task) for its prepared cache;
+  Godot `godotThreads` (a `WorkerThreadPool` task, collected once finished) for `prewarm_package`; Unity its
+  `LiberaFxWorkerThreads` handle for the prepared cache and `NativePreparedHostPool`.
+- Tests: `liberafx_spawnable_host_pool_tests` (`gameThreads`: growth and freeing as jobs on the game's threads,
+  never the owner's; a refused job grows in the acquire; a pool destroyed during a job waits; form B),
+  `liberafx_prepared_execution_tests` (parallel preparation on the game's workers) and
+  `liberafx_interop_playback_tests` (`libera_prepared_cache_set_threads`, `libera_spawnable_host_pool_create_ex`).
 
 ## 9. Progress (2026-12-16, branch feat/251-threads)
 

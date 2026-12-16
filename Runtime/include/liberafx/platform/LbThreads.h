@@ -16,6 +16,10 @@ using ParallelTask = void (*)(void* context, std::uint32_t index) noexcept;
 // Runs task(context, i) once for every i in [0, count) on any threads, and returns when all have run.
 using ParallelForFunction = void (*)(void* user, std::uint32_t count, ParallelTask task, void* context) noexcept;
 
+// #259: runs task(context, 0) exactly once on another thread, later (fire and forget). Returns false when it did not
+// take the job (it never runs then); Core then does that work on the calling thread.
+using BackgroundFunction = bool (*)(void* user, ParallelTask task, void* context) noexcept;
+
 inline constexpr std::uint32_t kLbMaxThreadLanes = 16;
 
 struct Threads final {
@@ -23,6 +27,10 @@ struct Threads final {
     std::uint32_t lanes = 1;
     ParallelForFunction parallelFor = nullptr;
     void* user = nullptr;
+    // #259, optional: work that must not hold up a frame (the prepared-host pool's growth and freeing). Unset, that
+    // work runs on the thread that asks for it.
+    BackgroundFunction background = nullptr;
+    void* backgroundUser = nullptr;
     bool parallel() const noexcept { return parallelFor != nullptr && lanes > 1; }
 };
 
@@ -30,9 +38,13 @@ struct Threads final {
 LIBERA_RUNTIME_CORE_API void parallelFor(const Threads& threads, std::uint32_t count, ParallelTask task,
                                          void* context) noexcept;
 
+// Hands task(context, 0) to threads.background; false when unset or refused (the caller then runs it itself).
+LIBERA_RUNTIME_CORE_API bool runInBackground(const Threads& threads, ParallelTask task, void* context) noexcept;
+
 // Form B: the engine starts `workers` threads of its own; each calls workerMain(index) once, which blocks and runs
 // LIBERA FX work until stop(). threads() is the parallel-for over them (the caller helps, so lanes = workers + 1).
 // A batch waits only for the workers that joined it: a worker that is not running yet never stalls a frame.
+// threads().background queues jobs that an idle worker runs (#259); stop() runs the jobs still queued.
 class LIBERA_RUNTIME_CORE_API WorkerThreads final {
 public:
     static Result create(std::uint32_t workers, std::unique_ptr<WorkerThreads>& out) noexcept;

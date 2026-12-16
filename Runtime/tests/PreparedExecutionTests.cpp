@@ -158,9 +158,12 @@ void callbackPolicies()
                 !ordinary->supportsParallelPreparation(),
             "Worker safety implicitly granted reuse or parallel initialization.");
     ordinary.reset();
+    auto preparationThreads = test_threads::TestWorkerThreads{3}; // #259: the game's threads prepare the hosts
+    preparationThreads.waitReady();
     auto options = SpawnableHostPoolOptions{};
     options.capacity = 8;
     options.preparationWorkers = 3;
+    options.threads = preparationThreads.threads();
     options.registry = &d;
     options.registryCount = 1;
     auto ownerPool = std::unique_ptr<SpawnableHostPool>{}, workerPool = std::unique_ptr<SpawnableHostPool>{};

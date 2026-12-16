@@ -331,6 +331,7 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
         prepared.applyProfile(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
             : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High));
     }
+    prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
     const auto result = prepared.prepare(played.bytes, played.count, options);
     return code(result);
 }

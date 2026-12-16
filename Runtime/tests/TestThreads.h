@@ -28,6 +28,11 @@ public:
     TestWorkerThreads(const TestWorkerThreads&) = delete;
     TestWorkerThreads& operator=(const TestWorkerThreads&) = delete;
     auto threads() -> Threads { return workers_ ? workers_->threads() : Threads{}; }
+    // Until at least one worker is inside workerMain (a batch or job started before runs on the caller instead).
+    void waitReady() const
+    {
+        while (workers_ && !workers_->busy()) std::this_thread::yield();
+    }
 
 private:
     std::unique_ptr<WorkerThreads> workers_;

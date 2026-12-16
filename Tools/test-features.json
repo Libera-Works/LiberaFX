@@ -1509,6 +1509,7 @@
         "Runtime/tests/ThreadProviderTests.cpp",
         "Runtime/tests/TestThreads.h",
         "Runtime/tests/cmake/thread-provider.cmake",
+        "Runtime/tests/NoCoreThreads.cmake",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaThreadProviderTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBigEffectTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaHandoffTimings.h",
@@ -1530,6 +1531,7 @@
         "ctest": [
           "liberafx_thread_provider_tests",
           "liberafx_thread_provider_fixture_tests",
+          "liberafx_no_core_threads",
           "liberafx_effect_world_tests",
           "liberafx_interop_playback_tests"
         ],

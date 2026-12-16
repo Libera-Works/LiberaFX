@@ -114,7 +114,7 @@ struct NativeSpawnableDebug final {
   liberafx::SpawnableDebugTarget target;
   liberafx::host::SpawnableDebugJob job;
   liberafx::host::WindowsExecutionDebugClient client;
-  std::thread worker;
+  std::thread worker; // editor-only execution debugger pipe (#259 exempt: not a game thread path)
   bool hooked = false;
   NativeSpawnableDebug(liberafx::SpawnableHost &owner,
                        liberafx::SpawnableDebugTarget selected,
@@ -133,7 +133,7 @@ struct NativeSpawnableDebug final {
                       void *argument) noexcept {
     try {
       static_cast<NativeSpawnableDebug *>(context)->worker =
-          std::thread(run, argument);
+          std::thread(run, argument); // #259 exempt: editor-only execution debugger
       return true;
     } catch (...) {
       return false;

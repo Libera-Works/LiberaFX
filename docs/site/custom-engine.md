@@ -251,6 +251,15 @@ LIBERA FX never starts simulation threads; your engine hands them over in one of
   game thread. C++: `EffectWorld::claimOwnerThread()`.
 - **Your own threads.** `libera_worker_threads_create(workers, &threads)`, then start `workers` threads that each call `libera_worker_threads_main(threads, index)`. The call blocks and runs LIBERA FX work. Pass the handle as `LiberaEffectWorldOptions.workerThreads`, as `libera_effect_world_create(maximum, threads, &world)`, or in `LiberaSpawnableHostOptions.workerThreads`. To shut down, call `libera_worker_threads_stop`, join your threads, then call `libera_worker_threads_release`. Unity's adapter does this with managed threads.
 
+- **Prepared-host pools (#259).** Pools prepare hosts on the same threads. Hand them over with a `LiberaThreads`
+  (`structSize`, `lanes` + `parallelFor` + `parallelForUser`, or `workerThreads`) in
+  `libera_prepared_cache_set_threads(cache, &threads)` or `libera_spawnable_host_pool_create_ex`. Its optional
+  `runInBackground(user, task, context)` runs `task(context, 0)` exactly once on another thread, later, and returns
+  1 (or 0 when it will not; the task then never runs). The pools grow there, and free the hosts a trim removed, so
+  neither holds up a frame. It may be called with the library lock held: only hand the job over. With your own
+  threads (`workerThreads`), an idle worker runs these jobs and you leave `runInBackground` unset. Without it, a pool
+  grows in the acquire that finds no host free and frees trimmed hosts in the trim call, on your thread.
+
 Give neither and everything runs on the calling thread. Results are bit-identical for any number of threads and any order. The effect world runs small effects as one task each, longest first. Until an effect has been timed, its order comes from the cost weight the compiler wrote into its package; after that, from its measured time. `LiberaEffectStatistics` gives both (`scheduleWeight`, `scheduleCostNs`) when your `structSize` includes them. A big effect runs alone, with the threads as its particle systems' lanes. The two never nest.
 
 ## Verify your adapter

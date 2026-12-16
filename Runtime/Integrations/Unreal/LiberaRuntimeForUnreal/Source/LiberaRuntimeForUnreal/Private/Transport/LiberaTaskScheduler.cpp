@@ -49,7 +49,18 @@ auto FLiberaTaskScheduler::GetGameThreads() -> liberafx::Threads
     if (lanes <= 0) lanes = FTaskGraphInterface::Get().GetNumWorkerThreads() + 1;
     lanes = FMath::Clamp(lanes, 1, static_cast<int32>(liberafx::kLbMaxThreadLanes));
     if (lanes <= 1 || !FApp::ShouldUseThreadingForPerformance()) return {};
-    return {static_cast<uint32_t>(lanes), &RunParallelFor, nullptr};
+    return {static_cast<uint32_t>(lanes), &RunParallelFor, nullptr, &RunInBackground, nullptr};
+}
+
+auto FLiberaTaskScheduler::RunInBackground(void*, liberafx::ParallelTask task, void* context) noexcept -> bool
+{
+    // #259: work that must not hold up a frame (the prepared-host pools' growth and freeing), as a background task.
+    UE::Tasks::Launch(UE_SOURCE_LOCATION, [task, context]
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_BackgroundJob);
+        task(context, 0);
+    }, LowLevelTasks::ETaskPriority::BackgroundNormal);
+    return true;
 }
 
 void FLiberaTaskScheduler::RunParallelFor(void*, uint32 count, liberafx::ParallelTask task, void* context) noexcept

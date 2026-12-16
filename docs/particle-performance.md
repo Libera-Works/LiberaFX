@@ -414,9 +414,10 @@ about 140 GB to about 4.5 GB, and the editor no longer stalls freeing it on exit
 This reuses whole instance storage rather than merely caching raw allocation
 blocks and repeating the same program setup on every cast.
 
-Preparation uses a bounded worker group (default four, configurable 1–16 and
-clamped to hardware/capacity). The caller participates; workers are joined before
-`create` returns. No worker thread is created per playback or per particle.
+Preparation runs on the game's threads (`SpawnableHostPoolOptions::threads`, #259):
+at most `preparationWorkers` lanes (default four, 1–16) of its parallel-for, the
+caller included, all done before `create` returns. Core starts no thread of its own;
+without a parallel-for, preparation runs on the calling thread.
 The preparation time is a **loading cost**, separate from acquire, initial
 particle emission, regular Update and drawing. This does not parallelize the
 regular owner-thread Update or implement the proposed shared frame scheduler.

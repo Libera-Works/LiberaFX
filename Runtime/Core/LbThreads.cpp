@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <mutex>
 #include <new>
 #include <vector>
@@ -19,6 +20,11 @@ void parallelFor(const Threads& threads, std::uint32_t count, ParallelTask task,
         return;
     }
     threads.parallelFor(threads.user, count, task, context);
+}
+
+bool runInBackground(const Threads& threads, ParallelTask task, void* context) noexcept
+{
+    return task != nullptr && threads.background != nullptr && threads.background(threads.backgroundUser, task, context);
 }
 
 struct WorkerThreads::Impl final {
@@ -39,10 +45,30 @@ struct WorkerThreads::Impl final {
     std::mutex mutex, caller;
     std::condition_variable wake, done;
     std::vector<std::uint8_t> entered;
+    struct Job final {
+        ParallelTask task = nullptr;
+        void* context = nullptr;
+    };
+    std::deque<Job> jobs; // #259: background jobs, run by an idle worker
+
     Batch* current = nullptr;
     std::uint64_t generation = 0;
     std::uint32_t inside = 0;
     bool stopping = false;
+
+    // Taken only while a worker is inside workerMain and before stop(): a queued job always runs.
+    static bool queue(void* user, ParallelTask task, void* context) noexcept
+    {
+        auto& self = *static_cast<Impl*>(user);
+        {
+            auto lock = std::lock_guard<std::mutex>(self.mutex);
+            if (self.stopping || self.inside == 0) return false;
+            try { self.jobs.push_back({task, context}); }
+            catch (...) { return false; }
+        }
+        self.wake.notify_one();
+        return true;
+    }
 
     static void run(void* user, std::uint32_t count, ParallelTask task, void* context) noexcept
     {
@@ -110,8 +136,20 @@ Result WorkerThreads::workerMain(std::uint32_t index) noexcept
     auto seen = self.generation;
     for (;;)
     {
-        self.wake.wait(lock, [&] { return self.stopping || (self.current != nullptr && self.generation != seen); });
+        self.wake.wait(lock, [&] {
+            return self.stopping || (self.current != nullptr && self.generation != seen) || !self.jobs.empty();
+        });
         if (self.stopping) break;
+        // A frame's batch first; a background job only when there is none to join.
+        if (self.current == nullptr || self.generation == seen)
+        {
+            const auto job = self.jobs.front();
+            self.jobs.pop_front();
+            lock.unlock();
+            job.task(job.context, 0);
+            lock.lock();
+            continue;
+        }
         seen = self.generation;
         auto* batch = self.current;
         ++batch->joined;
@@ -127,11 +165,14 @@ Result WorkerThreads::workerMain(std::uint32_t index) noexcept
 
 void WorkerThreads::stop() noexcept
 {
+    auto left = std::deque<Impl::Job>{};
     {
         auto lock = std::lock_guard<std::mutex>(impl_->mutex);
         impl_->stopping = true;
+        left.swap(impl_->jobs);
     }
     impl_->wake.notify_all();
+    for (const auto& job : left) job.task(job.context, 0); // queued jobs still run once
 }
 
 bool WorkerThreads::busy() const noexcept
@@ -140,7 +181,10 @@ bool WorkerThreads::busy() const noexcept
     return impl_->inside != 0;
 }
 
-Threads WorkerThreads::threads() noexcept { return {impl_->workers + 1, &Impl::run, impl_.get()}; }
+Threads WorkerThreads::threads() noexcept
+{
+    return {impl_->workers + 1, &Impl::run, impl_.get(), &Impl::queue, impl_.get()};
+}
 
 std::uint32_t WorkerThreads::workers() const noexcept { return impl_->workers; }
 

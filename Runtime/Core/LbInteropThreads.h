@@ -9,4 +9,6 @@ namespace liberafx::interop_detail {
 // for the life of the library.
 auto toThreads(std::uint32_t lanes, LiberaParallelFor function, void* user, LiberaWorkerThreadsHandle handle,
                Threads& out) -> LiberaResult;
+// #259: LiberaThreads (NULL = one thread, nothing in the background).
+auto toThreads(const LiberaThreads* threads, Threads& out) -> LiberaResult;
 } // namespace liberafx::interop_detail

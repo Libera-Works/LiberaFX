@@ -19,6 +19,7 @@ struct PreparedPlaybackCache::Impl final
     std::thread::id owner = std::this_thread::get_id();
     std::size_t maximumCapacity = 0, growthChunk = 0;
     double idleTrimSeconds = 0; // #153: 0 = automatic shrinking off
+    Threads threads{};          // #259: set by setThreads; unset keeps each request's own
     std::shared_ptr<SpawnableHostPoolBudget> budget = std::make_shared<SpawnableHostPoolBudget>();
     // The request as this cache prepares it: its growth limits applied, its shared budget attached.
     SpawnableHostPoolOptions effective(const SpawnableHostPoolOptions &options) const
@@ -27,6 +28,7 @@ struct PreparedPlaybackCache::Impl final
         if (maximumCapacity) out.maximumCapacity = maximumCapacity;
         if (growthChunk) out.growthChunk = growthChunk;
         out.sharedBudget = budget;
+        if (threads.parallelFor || threads.background) out.threads = threads;
         return out;
     }
     static bool sameHost(const SpawnableHostOptions &a, const SpawnableHostOptions &b) noexcept
@@ -260,6 +262,13 @@ Result PreparedPlaybackCache::trim(std::size_t keep) noexcept
         }
     }
     return result;
+}
+void PreparedPlaybackCache::setThreads(const Threads &threads) noexcept
+{
+    if (impl_->owner == std::this_thread::get_id())
+    {
+        impl_->threads = threads;
+    }
 }
 void PreparedPlaybackCache::setIdleTrimSeconds(double seconds) noexcept
 {

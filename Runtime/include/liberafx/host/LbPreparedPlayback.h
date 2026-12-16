@@ -62,6 +62,9 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     // hosts after `seconds` with no more than their starting capacity in use. update() does the check: call it once
     // a frame (cheap when there is nothing to do).
     void setIdleTrimSeconds(double seconds) noexcept;
+    // #259: the game's threads for pools prepared from now on (SpawnableHostPoolOptions::threads): their parallel
+    // preparation, background growth and the freeing of trimmed hosts. Unset (the default), all on the owner thread.
+    void setThreads(const Threads &threads) noexcept;
     Result update() noexcept;
     // #153: the platform profile's limits for a tier: preparedHostPool = the most hosts one pool grows to,
     // preparedPoolMemoryMiB = the budget all pools share. Keys the profile does not set mean no limit.

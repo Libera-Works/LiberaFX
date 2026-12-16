@@ -1,5 +1,6 @@
 #include "LbInteropInternal.h"
 #include "liberafx/host/LbProjectNodes.h"
+#include "LbInteropThreads.h"
 
 namespace liberafx::interop_detail {
 using HostMap=std::unordered_map<LiberaSpawnableHostHandle,NativeSpawnableHost>;
@@ -51,7 +52,7 @@ auto releasePooledSpawnableHost(LiberaSpawnableHostHandle handle) -> LiberaResul
 using namespace liberafx::interop_detail;
 static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
     const LiberaSpawnableHostPoolOptions* configuration, const LiberaCpuTopologyJournalOptions* journal,
-    LiberaSpawnableHostPoolHandle* outPool) -> LiberaResult {
+    const LiberaThreads* threads, LiberaSpawnableHostPoolHandle* outPool) -> LiberaResult {
     if (!outPool) return LIBERA_INVALID_ARGUMENT;
     *outPool=0;
     if (!bytes || !byteCount || byteCount>std::numeric_limits<std::size_t>::max()) return LIBERA_INVALID_ARGUMENT;
@@ -68,6 +69,8 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
             if (result != liberafx::Result::Ok)
                 return toLiberaResult(result);
             auto options = liberafx::SpawnableHostPoolOptions{};
+            const auto converted = toThreads(threads, options.threads); // #259
+            if (converted != LIBERA_OK) return converted;
             options.registry = registry.descriptors;
             options.registryCount = registry.count;
             if (registry.policyCount)
@@ -128,7 +131,13 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create(const uint8_t* bytes, uint64_t byteCount,
     const LiberaSpawnableHostPoolOptions* configuration, LiberaSpawnableHostPoolHandle* outPool)
 {
-    return createSpawnableHostPool(bytes, byteCount, configuration, nullptr, outPool);
+    return createSpawnableHostPool(bytes, byteCount, configuration, nullptr, nullptr, outPool);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes, uint64_t byteCount,
+    const LiberaSpawnableHostPoolOptions* configuration, const LiberaCpuTopologyJournalOptions* journal,
+    const LiberaThreads* threads, LiberaSpawnableHostPoolHandle* outPool)
+{
+    return createSpawnableHostPool(bytes, byteCount, configuration, journal, threads, outPool);
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_with_cpu_topology(
     const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostPoolOptions* configuration,
@@ -142,7 +151,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_with_cpu_topo
     {
         return LIBERA_INVALID_ARGUMENT;
     }
-    return createSpawnableHostPool(bytes, byteCount, configuration, journal, outPool);
+    return createSpawnableHostPool(bytes, byteCount, configuration, journal, nullptr, outPool);
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire(LiberaSpawnableHostPoolHandle poolHandle,
     LiberaSpawnableHostHandle* outHost) {

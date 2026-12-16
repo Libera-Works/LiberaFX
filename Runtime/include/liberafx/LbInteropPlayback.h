@@ -92,6 +92,33 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_worker_threads_stop(L
 /* After stop and after every libera_worker_threads_main has returned (LIBERA_BUSY otherwise). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_worker_threads_release(LiberaWorkerThreadsHandle threads);
 
+/* #259: all the game's threads in one struct, for the prepared-host pools (Core starts no thread of its own).
+   Form A (parallelFor, lanes) or form B (workerThreads), as above; neither = one thread. runInBackground is optional:
+   it runs task(context, 0) exactly once on another thread, later, and returns 1, or returns 0 when it will not (the
+   task never runs then; Core does that work on the calling thread). Pools use it to grow and to free trimmed hosts
+   off the owner thread; unset, both happen on the owner thread (growth in the acquire that finds no host free).
+   Form B fills it itself (an idle worker runs the job). It may be called with the library lock held: it must only
+   hand the job over. structSize = sizeof(LiberaThreads). */
+typedef int32_t(LIBERA_INTEROP_CALL* LiberaRunInBackground)(void* user, LiberaParallelTask task, void* context);
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaThreads {
+    uint32_t structSize;
+    uint32_t lanes;                   /* form A: 1 to 16, the caller included */
+    LiberaParallelFor parallelFor;    /* form A; NULL = none */
+    void* parallelForUser;
+    LiberaWorkerThreadsHandle workerThreads; /* form B; 0 = none */
+    LiberaRunInBackground runInBackground;   /* optional; NULL = none (form B: its workers) */
+    void* backgroundUser;
+} LiberaThreads;
+
+/* #259: the threads pools of this cache prepared from now on use (NULL = none: everything on the owner thread). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
+    const LiberaThreads* threads);
+/* #259: libera_spawnable_host_pool_create (LbInterop.h) with the game's threads (NULL = none) and an optional CPU
+   topology journal (NULL = none). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes,
+    uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaCpuTopologyJournalOptions* journal,
+    const LiberaThreads* threads, LiberaSpawnableHostPoolHandle* outPool);
+
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectWorldOptions {
     uint32_t structSize;
     uint32_t maximumEffects;        /* 0 = 1024 */

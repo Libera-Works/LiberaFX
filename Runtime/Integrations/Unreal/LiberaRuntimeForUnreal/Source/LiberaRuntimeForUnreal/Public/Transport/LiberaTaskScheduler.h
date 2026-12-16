@@ -17,6 +17,7 @@ public:
     // #251 (docs/design/thread-provider.md): the threads LIBERA FX may use, as ParallelFor on the task graph (the
     // calling thread helps). Lanes: the console variable libera.Threads.Lanes (0 automatic = task graph workers + 1,
     // at most 16; 1 = one thread). Used by the shared effect world and by components advancing on their own.
+    // #259: background = a UE background task (the prepared-host pools grow and free hosts there).
     static auto GetGameThreads() -> liberafx::Threads;
     bool IsCompleted() const;
     void Wait();
@@ -24,5 +25,6 @@ public:
 private:
     static auto Enqueue(void* context, liberafx::Job job, void* data) noexcept -> bool;
     static void RunParallelFor(void* user, uint32 count, liberafx::ParallelTask task, void* context) noexcept;
+    static auto RunInBackground(void* user, liberafx::ParallelTask task, void* context) noexcept -> bool;
     UE::Tasks::FTask task;
 };
