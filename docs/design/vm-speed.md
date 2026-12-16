@@ -1,0 +1,163 @@
+# VM speed (#270)
+
+Goal: make the CPU VM faster without leaving the VM. No rebuild per effect, no native code made at run time, and the
+same speed-up for every graph however it is written.
+
+## Rules
+
+- **No superinstructions.** No special opcodes for frequent op sequences: they grow the VM and its upkeep.
+- **No per-effect C++ and no JIT.** Run-time native code is not allowed on consoles or iOS.
+- **No hidden fast paths.** An optimization must apply the same way to every node and every way of wiring them. If
+  one way of writing a graph were faster, designers would learn to avoid some nodes. Cost is made visible in the
+  statistics instead (#271), and the docs never say which nodes to avoid.
+- **Bit-identical.** Results match the current VM bit for bit: fixed step (#147), lanes 1, 2 and 8, and the error a
+  block reports (first error in particle order, as the interpreter gives it).
+- **Measured in ms per frame** on a quiet machine, under the measure lock (#269), taken per measurement run.
+
+## Baseline (2026-12-17, batch/8 f998bd769)
+
+Machine: AMD Ryzen 9 9950X. Build: CMake Release, MSVC 19.52. Tool: `liberafx_particle_phase_benchmarks`
+(600 warm-up and 600 measured frames at 1/60 s). Fixtures come from `fixtures-regen`.
+
+| Fixture | Live particles | Lanes | ms per frame | ns per particle |
+| --- | --- | --- | --- | --- |
+| `comparison/engine-fountain-template.lfxp` | 15,834 | 1 | 0.594 | 37.5 |
+| same | 15,834 | 8 | 0.182 | 11.5 (wall) |
+| same, interpreter (`--interpreter`) | 15,829 | 8 | 16.27 | 1,028 (wall) |
+| `batch/CpuMatrix-10000.lfxp` | 10,000 | 1 | 3.198 | 320 |
+| same | 10,000 | 8 | 0.461 | 46 (wall) |
+
+The earlier figures (about 90 ns per particle for LIBERA FX, about 1.2 ns for Niagara on the same fountain) predate
+the #151 fixes. The fountain is now at 37.5 ns per particle on one thread, about 30× the comparison engine's figure.
+
+Phase timers build (`LIBERAFX_PHASE_TIMERS=ON`; it runs on one thread):
+
+| Phase | Fountain template | CpuMatrix-10000 |
+| --- | --- | --- |
+| Update stage | 0.616 ms | 3.210 ms |
+| – value steps (`batch_values`) | 0.472 ms (29.8 ns per particle) | 3.021 ms (302 ns per particle) |
+| – per-particle commands (`batch_commands`) | 0.173 ms (10.9 ns per particle) | 0.168 ms (16.8 ns per particle) |
+| Spawn stage (about 167 newborns a frame) | 0.075 ms (about 450 ns per newborn) | 0 |
+| inputs, emission, finish | under 0.01 ms | under 0.01 ms |
+
+Value steps, per particle (blocks of 32 particles):
+
+| | Fountain template | CpuMatrix-10000 |
+| --- | --- | --- |
+| steps per particle | 25.5 | 20.0 |
+| ns per step per particle (mean) | 1.17 | 15.1 |
+
+The costliest steps (TSC cycles per particle, about 3.4–4.2 cycles per ns):
+
+| Step | Fountain template | CpuMatrix-10000 |
+| --- | --- | --- |
+| F-Curve (kind Curve) | 29.1 | — |
+| custom built-in nodes on `functionBatch` (Compose Vector4, Clamp, Max, …) | 5–8 each | — |
+| per-particle custom calls (kind Call) | 79–264 | — |
+| `DecomposeM34` (table op through `reference()`) | 337 (6 blocks) | 492 |
+| `InverseM34`, `ComposeTransform`, `MatrixMultiplyM34`, `TransformPointM34` | — | 271, 211, 121, 67 |
+| column arithmetic (`MultiplyF3`, `DivideF1`, `Float3`) | 1.8 | 2.2 |
+
+## Where the time goes
+
+1. **Ops without a column kernel.** Only the arithmetic, move, broadcast, extend, truncate, conversion and matrix
+   compose ops have column kernels. Every other table op goes through `reference()`. That path gathers each
+   particle's inputs into a scratch array, calls the scalar implementation and checks finiteness per particle: 100 to
+   500 cycles per particle for the matrix ops. CpuMatrix spends 97 % of its value time there. Column arithmetic costs
+   about 2 cycles per particle.
+2. **Per-particle commands.** The stage's Signal commands (attribute writes) run one particle at a time in dispatch
+   order: about 27 % of the fountain's Update stage.
+3. **Curves.** The F-Curve searches its key per particle: the largest single step in the fountain (about 30 % of its
+   values).
+4. **Values that are the same for every particle are computed per particle.** For example, a value built from
+   constants, properties, delta time or the Emitter Matrix (constant columns are filled once, but every step reading
+   them runs 32 lanes wide). Their share is not yet counted; the stage-1 analysis gives it.
+5. **Spawn.** About 450 ns per newborn, roughly 12× an updated particle.
+6. **Graphs outside particles.** The root graph, Render Graph and Field programs are evaluated again every frame even
+   when their inputs did not change. In the #257 measurement this was about 30 % of an idle launcher's native cost.
+7. **Instruction dispatch** (a `switch` per step and block of 32) is small next to items 1–5 at a width of 32. It
+   becomes visible once the kernels are cheap, which is why the column width matters (item C below).
+
+## Directions
+
+All of them follow from the data flow (which values change, and how often), never from which nodes a graph uses.
+
+### A. Converter-wide optimizations (every program the converter writes)
+
+- **Dead value removal:** values that no output, command or Signal reads are not emitted.
+- **Common value sharing:** the same op on the same inputs is computed once.
+- **Column allocation:** values whose lifetimes do not overlap share columns. Fewer columns keep a block in L1.
+- **Constant folding through Core (one implementation):** a value that depends on nothing from outside is replaced by
+  its result. Outside means a property, a Signal value, delta time, a Spawn Input, random or a particle attribute.
+  The converter does not compute that result in C#. It calls the native Core the editor already loads, through one
+  new C ABI function: `libera_vm_fold_constants(program, programBytes, request, results)`. The function evaluates the
+  given values with the runtime's own VM and returns their bits. The fold is therefore bit-identical to run time by
+  construction. A folded value whose evaluation errs (for example a division by zero) is not folded, so the error
+  still happens at run time as it does today. Values built from a Fixed Seed belong to the per-instance class
+  (below): they are computed once at load, not folded.
+- Folding removes instructions, so the package's compiled weight (#251) drops with it, and the statistics show it.
+
+### B. Segments by change frequency, decided at convert time
+
+- The converter gives every value a class from its inputs: **constant** (folded, see A), **per instance** (Spawn
+  Input, seed, Fixed Seed), **per frame** (delta time, properties, Signal values, Emitter Matrix) or **per particle**.
+  A value's class is the most frequent class of its inputs.
+- The lfxp gets a segment table: the program's instructions grouped by class, each segment with its input words. The
+  format version stays 1 (prerelease policy: tool equals runtime).
+- At run time:
+  - Per-instance segments run once when the instance starts.
+  - Per-frame segments run once per step and system ("uniform values once per chunk") and fill constant columns.
+    Per-particle steps then read those columns.
+  - In non-particle programs (root graph, Render Graph, Field), a segment whose input words equal the previous frame's
+    keeps its outputs and is skipped. "Equal" means bit-equal words. Equal inputs to a deterministic op give equal
+    outputs, so reuse is bit-identical. This is the user's "split and reuse the earlier results" idea. Whether a
+    segment reruns depends on whether its inputs changed, not on how the graph is written.
+  - Per-particle segments are cut where their working set would leave the cache (see C).
+
+### C. Pre-decoded ops and column kernels for every op
+
+- At load, a stage's program is already decoded into `BatchStep`s (op, input and output columns). That table
+  becomes a table of kernel function pointers with column offsets, so there is no op `switch` and no input lookup per
+  block.
+- **Every table op gets a column kernel.** The kernels are generated from the op table (`LbVmOperations`) as one
+  template per op shape, not hand-written for chosen ops. Each kernel runs the op's scalar arithmetic over the whole
+  column, in the same float operations and the same order per lane, so results stay bit-identical. `reference()`
+  remains only as the interpreter's path. This removes item 1 for every op at once.
+- The per-particle Signal commands become column writes when they only write attributes. Commands whose order is
+  observable (events, emits) keep dispatch order per particle.
+- The F-Curve gets a column kernel: per-lane key search, and the same segment cache whichever input drives it.
+
+### D. Column width (SIMD across particles)
+
+- The block width grows from 32 to a chunk of 256–1024 particles, chosen per stage at load so that the stage's live
+  columns fit in L1/L2 (SoA). Dispatch and per-step overhead are then divided by the chunk.
+- The kernels are written as plain loops over contiguous columns with `__restrict`, which compilers vectorize with
+  SSE2/NEON. No intrinsics per platform are needed for the first step.
+- Errors: a chunk that reports an error replays its first 32-particle block in the interpreter, as today. The first
+  error and its code stay those of particle order.
+
+## Existing code these rules affect
+
+`VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,
+`LifetimeColor`. That is a superinstruction that only that wiring gets. Proposal: remove it once C/D make the generic
+path at least as fast, measured on `CpuMatrix-10000` and the fountain (it accounts for 7.5 cycles per particle
+there). The decision is the coordinator's.
+
+## Stages
+
+1. **Measure** (this page). Add counters for steps per particle by class (constant, per instance, per frame,
+   per particle) to the phase-timers build, to size B before building it.
+2. **A**: dead value removal, common value sharing and column allocation in the converter, then
+   `libera_vm_fold_constants` and folding.
+3. **C**: generated column kernels for every op, the kernel table, column writes for commands, the curve kernel.
+4. **B**: classes and segments (per frame once per step; per instance once at start; reuse in root, Render Graph
+   and Field).
+5. **D**: wider chunks.
+
+After each stage: bit-identity against the current runtime (fixed step, lanes 1/2/8, error order), the fixture
+benchmarks above in ms per frame, and the editor's CPU cost card (#271) before and after on the same machine.
+
+## Docs
+
+The user docs say that these optimizations do not depend on how a graph is written. There is no guide to which nodes
+to avoid. Cost is read from the Statistics card's "CPU on this machine" and the compiled weight.
