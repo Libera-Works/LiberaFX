@@ -10,7 +10,8 @@ namespace LiberaFx.Services.Preview;
 /// 95th percentile, max) and the mean of each section a frame (Runtime/Core/LbCostTiming.h).
 /// </summary>
 public sealed record CpuCostRun(int Threads, int Frames, double MeanMs, double P95Ms, double MaxMs, double ParticlesMs,
-    double ChildrenMs, double FieldTopologyMs, double RestMs, double MeanParticles, ulong PeakParticles);
+    double ChildrenMs, double FieldTopologyMs, double RestMs, double MeanParticles, ulong PeakParticles,
+    double ScheduleMs = 0);
 
 /// <summary>
 /// #271: what the effect's CPU side costs on this machine in the native runtime (EffectWorld, steady state after the
@@ -136,6 +137,8 @@ public static class EffectCpuCostMeasurement
         }
         var cost = host.ReadCostTiming();
         host.SetCostTiming(false);
+        // #251 §6a: the smoothed advance time the effect world measured, what a game's world orders the effect by.
+        var scheduleMs = host.ReadStatistics().ScheduleCostNs / 1e6;
         var count = Math.Max(times.Count, 1);
         double PerFrame(ulong ns) => ns / 1e6 / count;
         var mean = times.Count == 0 ? 0 : times.Average();
@@ -145,7 +148,7 @@ public static class EffectCpuCostMeasurement
         var childrenMs = PerFrame(cost.ChildrenNs);
         var fieldMs = PerFrame(cost.FieldTopologyNs);
         return new(lanes, times.Count, mean, p95, sorted.Length == 0 ? 0 : sorted[^1], particlesMs, childrenMs, fieldMs,
-            Math.Max(0, mean - particlesMs - childrenMs - fieldMs), particles / count, peak);
+            Math.Max(0, mean - particlesMs - childrenMs - fieldMs), particles / count, peak, scheduleMs);
     }
 
     /// <summary>The CPU's name where the system says it, else the architecture.</summary>

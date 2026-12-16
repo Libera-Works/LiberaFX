@@ -35,6 +35,7 @@ internal static class CpuCostTests
                     parallel.Threads == EffectCpuCostMeasurement.ParallelLanes, "the parallel run");
         Require(cost.LogicalCores == Environment.ProcessorCount && cost.Machine.Length > 0, "the machine");
         Require(cost.CompiledWeight == report.Last.ScheduleWeight, "the compiled weight is the #251 estimate");
+        Require(single.ScheduleMs > 0, "the effect world measured the schedule time");
 
         var lines = report.Lines();
         Require(lines.Any(line => line.StartsWith("CPU on this machine (1 thread", StringComparison.Ordinal)) &&
@@ -43,7 +44,8 @@ internal static class CpuCostTests
                 lines.Any(line => line.Contains("Not included: rendering, GPU")), "the card's block: " + string.Join("; ", lines));
         var json = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(report));
         Require(json.Contains("\"cpuCost\":{\"single\":{\"threads\":1") && json.Contains("\"restMs\"") &&
-                json.Contains("\"compiledWeight\"") && json.Contains("\"caveat\""), "MCP cpuCost: " + json);
+                json.Contains("\"compiledWeight\"") && json.Contains("\"caveat\"") && !json.Contains("\"measuredMs\":0,") && !json.Contains("\"measuredMs\":0}"),
+            "MCP cpuCost and schedule.measuredMs: " + json);
 
         // An effect that ends within the warm-up is measured over its whole life.
         var burst = EffectStatisticsMeasurement.Measure(LoadSample("ReferenceHitImpact"), library, 0.5, cpuCost: true).CpuCost!;
