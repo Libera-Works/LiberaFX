@@ -151,7 +151,19 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     render.Time = time;
     render.QualityTier = QualityTier;
     render.Projection = LiberaGpuRenderProjection(hostProjection, bHasRenderBasis ? &RenderBasis : nullptr, UnitsPerMetre);
+    if (!step.Id.IsEmpty()) render.LodFade = LodFadeFor(step.Id); // #249
     return render;
+}
+
+FVector4f FLiberaGpuState::LodFadeFor(const FString& key) const
+{
+    auto fades = TSharedPtr<const TMap<FString, FVector4f>, ESPMode::ThreadSafe>{};
+    {
+        FScopeLock lock(&LodFadesLock);
+        fades = LodFades;
+    }
+    const auto* found = fades ? fades->Find(key) : nullptr;
+    return found ? *found : FVector4f(0, 0, 0, 0);
 }
 
 FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpuFlowStep &step)

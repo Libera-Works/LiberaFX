@@ -105,6 +105,13 @@ public:
     // #146/#185: the tokens of the scope's quality / LOD entries (by entry, LiberaLodViews.h): a Ribbon Renderer drawn
     // by this program skips views whose HiddenPrimitives hold its entry's token.
     void SetLodTokens(TArray<uint32> tokens);
+    // #249 (quality-lod.md §8.2): whether a RenderSprite step's / a ribbon's Render Graph reads LOD Fade, and its LOD
+    // Fade (fade, progress, direction, 0) for the next frames' dispatches. Game thread.
+    bool ReadsLodFade(const FString& flowId) const;
+    bool TopologyReadsLodFade(int32 topology) const;
+    int32 TopologyLodEntry(int32 topology) const; // the ribbon's quality / LOD entry (-1 = none)
+    void SetLodFade(const FString& flowId, const double fade[4]);
+    void SetTopologyLodFade(int32 topology, const double fade[4]);
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
@@ -327,6 +334,8 @@ private:
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
     uint32 RenderViewToken = 0;
     TArray<uint32> LodTokens;
+    TMap<FString, FVector4f> LodFades; // #249, published to State->LodFades
+    void PublishLodFade(const FString& key, const double fade[4]);
     TSharedPtr<FLiberaGpuFluid2DConfiguration, ESPMode::ThreadSafe> FluidConfiguration;
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;

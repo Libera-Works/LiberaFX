@@ -389,6 +389,11 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // the program renders, and replaced whole (render thread reads a snapshot).
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> LodTokens;
     FCriticalSection LodTokensLock;
+    // #249: the LOD Fade constant (LiberaGpuLodFadeConstant) per render key: a RenderSprite step id, or
+    // LiberaGpuTopologyLodKey(index) for a ribbon; replaced whole from the game thread (ULiberaGpuEffectRuntime::SetLodFade).
+    TSharedPtr<const TMap<FString, FVector4f>, ESPMode::ThreadSafe> LodFades;
+    mutable FCriticalSection LodFadesLock;
+    FVector4f LodFadeFor(const FString& key) const;
     FLiberaGpuRenderView RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const;
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.

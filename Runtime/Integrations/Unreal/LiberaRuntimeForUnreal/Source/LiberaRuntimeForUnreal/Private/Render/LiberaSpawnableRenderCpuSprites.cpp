@@ -220,7 +220,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Render View."));
-    if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
+    if (SetLiberaRenderGraphQuality(evaluator, instance.Definition->Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden();
     // #151 fix 2b: sprites under a Render Texture target stay on the CPU path.
     if (system.GpuSprites && system.GpuProgram && system.TargetSlot.IsNone() &&
@@ -502,6 +502,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     // The GPU constant is tier + 1, 0 when the game has not provided one (reads High, as on the CPU).
     frame->QualityTier = quality.availability == liberafx::HostQualityAvailability::Unprovided ? 0u
         : static_cast<uint32>(quality.tier) + 1u;
+    double lodFade[4];
+    LiberaLodViews::LodFade(instance.Definition->Lod, system.Placement.LodEntry, lodFade); // #249
+    frame->LodFade = FVector4f(1 - static_cast<float>(lodFade[0]), 1 - static_cast<float>(lodFade[1]),
+        static_cast<float>(lodFade[2]), 0);
     auto& sprites = *system.GpuSprites;
     const auto needed = FMath::Max(sprites.InstanceCount(count), 1);
     if (!batch.GpuSpritePrimitive || batch.GpuSpriteCapacity < needed)

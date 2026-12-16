@@ -68,6 +68,9 @@ TSharedPtr<FScope> Register(const UObject* owner, double unitsPerMetre, liberafx
         scope->Tokens.Add(allocation.PrimitiveSceneId);
         scope->DrawnFrame.Add(0);
         scope->Off.Add(false);
+        scope->Fades.Add(false);
+        scope->LodFade.Add(FVector4f(1, 1, 0, 0));
+        scope->FadeViews.Add(0);
     }
     scope->Levels = std::make_shared<const liberafx::levels::DrawLevels>(std::move(levels));
     Registry::Scopes().RemoveAll([](const TWeakPtr<FScope>& item) { return !item.IsValid(); });
@@ -100,6 +103,19 @@ bool Builds(const TSharedPtr<FScope>& scope, int32 entry)
     }
     scope->Off[entry] = !build;
     return build;
+}
+
+void MarkFades(const TSharedPtr<FScope>& scope, int32 entry)
+{
+    if (scope && scope->Fades.IsValidIndex(entry)) scope->Fades[entry] = true;
+}
+
+void LodFade(const TSharedPtr<FScope>& scope, int32 entry, double out[4])
+{
+    out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 0;
+    if (!scope || !scope->LodFade.IsValidIndex(entry) || scope->FadeViews[entry] == 0) return;
+    const auto& fade = scope->LodFade[entry];
+    out[0] = fade.X, out[1] = fade.Y, out[2] = fade.Z;
 }
 
 uint32 CurrentTier(uint32 projectDefault)
@@ -148,11 +164,24 @@ void Apply(const UWorld* world, FSceneView& view)
         if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) continue;
         const auto distance = Registry::PreviewDistance() >= 0 ? Registry::PreviewDistance()
                                                                : FVector::Distance(origin, anchor) / scope->UnitsPerMetre;
-        const auto band = tracker.band(scope->Key, viewKey, levels.bands[tier], distance, levels.hysteresis, GFrameCounter);
+        // #249: the window runs on the world's real time (paused worlds keep fading, as views keep moving).
+        tracker.band(scope->Key, viewKey, levels.bands[tier], distance, levels.hysteresis, GFrameCounter,
+            world ? world->GetRealTimeSeconds() : 0.0, levels.transition);
+        const auto state = tracker.state(scope->Key, viewKey);
+        if (scope->AppliedFrame != GFrameCounter)
+            for (auto& views : scope->FadeViews) views = 0; // a new frame gathers its views again
         scope->AppliedFrame = GFrameCounter;
         for (auto entry = 0; entry < scope->Tokens.Num(); ++entry)
         {
-            const auto drawn = liberafx::levels::enabled(levels, entry, tier, band);
+            // #249: an entry whose draw reads LOD Fade keeps drawing through the window; the others switch at once.
+            const auto transition = liberafx::levels::transition(levels, entry, tier, state,
+                scope->Fades[entry] ? levels.transition : 0.0);
+            const auto drawn = transition.drawn;
+            if (drawn)
+            {
+                const auto fade = FVector4f(transition.fade, transition.progress, transition.direction, 0);
+                if (scope->FadeViews[entry]++ == 0 || fade.X > scope->LodFade[entry].X) scope->LodFade[entry] = fade;
+            }
             if (drawn) scope->DrawnFrame[entry] = GFrameCounter;
             // #236: an entry not built this frame stays hidden in this frame's views.
             if (!drawn || scope->Off[entry]) view.HiddenPrimitives.Add(scope->Tokens[entry]);

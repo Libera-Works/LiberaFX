@@ -139,6 +139,9 @@ struct FLiberaGpuFlowStep
     // float offsets of its Sprite contract outputs in the per-particle output row.
     UPROPERTY()
     TArray<uint8> RenderPacket;
+    // #249: the Render Graph reads LOD Fade (render uniform 25).
+    UPROPERTY()
+    bool bReadsLodFade = false;
 
     UPROPERTY()
     int32 RenderStride = 0;
@@ -347,6 +350,7 @@ struct FLiberaGpuTopologyDraw
     // #128: the Ribbon renderer's non-default Render Graph (Render-stage register packet, Ribbon contract, stride 12),
     // evaluated per built point by GpuTopologyRender. Empty: the default graph, the built points draw as they are.
     UPROPERTY() TArray<uint8> RenderPacket;
+    UPROPERTY() bool bReadsLodFade = false; // #249: the Render Graph reads LOD Fade
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     UPROPERTY() bool bPublishOnly = false;
     // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend. Built with the identify bit.

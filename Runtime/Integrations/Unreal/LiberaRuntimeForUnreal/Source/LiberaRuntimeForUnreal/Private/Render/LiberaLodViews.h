@@ -32,6 +32,12 @@ struct FScope
     // says yes again, so render data that was not built is never shown. (Not a frame number: an automation test runs
     // many updates inside one engine frame.)
     TArray<bool> Off;
+    // #249 (quality-lod.md §8.2): an entry some draw's Render Graph reads LOD Fade for (it takes part in transition
+    // windows; the others switch at once), and per entry the LOD Fade (fade, progress, direction) of the view that
+    // shows it most, gathered over the frame's views (FadeViews = how many views drew it).
+    TArray<bool> Fades;
+    TArray<FVector4f> LodFade;
+    TArray<int32> FadeViews;
     uint64 AppliedFrame = 0;
     uint64 Key = 0;
 };
@@ -49,6 +55,11 @@ bool DrawnAnywhere(const TSharedPtr<FScope>& scope, int32 entry);
 /// in the last two frames; the entry is then hidden in every view this frame and comes back the frame after a view's
 /// band includes it. True for kLbNoLevels, without a scope and before any view decided.
 bool Builds(const TSharedPtr<FScope>& scope, int32 entry);
+/// #249: marks an entry whose draw reads LOD Fade (game thread; called when the draw is set up each frame).
+void MarkFades(const TSharedPtr<FScope>& scope, int32 entry);
+/// #249: the entry's LOD Fade for this frame's draw data: fade, progress, direction, 0 from the views of the last frame
+/// (1, 1, 0, 0 when no window runs, for kLbNoLevels and without a scope). Game thread.
+void LodFade(const TSharedPtr<FScope>& scope, int32 entry, double out[4]);
 /// Hides from View the entries not drawn at its band (game thread, from SetupView).
 void Apply(const UWorld* world, FSceneView& view);
 /// #146/#185 editor preview: a fixed distance in metres every view uses instead of its own (negative = Auto, the view's

@@ -134,11 +134,15 @@ public:
                 if (lodTokens && lodTokens->IsValidIndex(entry)) lod.PrimIDValue = (*lodTokens)[entry];
                 return LiberaRenderViews::Draws(view, lod);
             };
-            for (const auto& topology : State->Topologies)
+            for (auto index = 0; index < State->Topologies.Num(); ++index)
+            {
+                const auto& topology = State->Topologies[index];
                 // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
-                if (!topology.Draw.bPublishOnly && !topology.Draw.bSurface && lodDraws(topology.Draw.LodEntry))
-                    AddLiberaGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
-                        output.Texture, output.ViewRect, *State->ProfileName);
+                if (topology.Draw.bPublishOnly || topology.Draw.bSurface || !lodDraws(topology.Draw.LodEntry)) continue;
+                auto render = State->RenderView(view, topologyStep);
+                render.LodFade = State->LodFadeFor(LiberaGpuTopologyLodKey(index)); // #249
+                AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName);
+            }
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
         {
@@ -409,6 +413,40 @@ void ULiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
     if (!State) return;
     FScopeLock lock(&State->LodTokensLock);
     State->LodTokens = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(LodTokens);
+}
+
+bool ULiberaGpuEffectRuntime::ReadsLodFade(const FString& flowId) const
+{
+    const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; }) : nullptr;
+    return step && step->bReadsLodFade;
+}
+
+bool ULiberaGpuEffectRuntime::TopologyReadsLodFade(int32 topology) const
+{
+    return State && State->Topologies.IsValidIndex(topology) && State->Topologies[topology].Draw.bReadsLodFade;
+}
+
+int32 ULiberaGpuEffectRuntime::TopologyLodEntry(int32 topology) const
+{
+    return State && State->Topologies.IsValidIndex(topology) ? State->Topologies[topology].Draw.LodEntry : -1;
+}
+
+void ULiberaGpuEffectRuntime::SetLodFade(const FString& flowId, const double fade[4]) { PublishLodFade(flowId, fade); }
+
+void ULiberaGpuEffectRuntime::SetTopologyLodFade(int32 topology, const double fade[4])
+{
+    PublishLodFade(LiberaGpuTopologyLodKey(topology), fade);
+}
+
+void ULiberaGpuEffectRuntime::PublishLodFade(const FString& key, const double fade[4])
+{
+    const float values[4]{static_cast<float>(fade[0]), static_cast<float>(fade[1]), static_cast<float>(fade[2]), 0};
+    const auto constant = LiberaGpuLodFadeConstant(values);
+    if (const auto* existing = LodFades.Find(key); existing && *existing == constant) return;
+    LodFades.Add(key, constant);
+    if (!State) return;
+    FScopeLock lock(&State->LodFadesLock);
+    State->LodFades = MakeShared<const TMap<FString, FVector4f>, ESPMode::ThreadSafe>(LodFades);
 }
 
 void ULiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
@@ -809,6 +847,11 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     {
         FScopeLock lock(&state->LodTokensLock);
         state->LodTokens = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(LodTokens);
+    }
+    if (!LodFades.IsEmpty())
+    {
+        FScopeLock lock(&state->LodFadesLock);
+        state->LodFades = MakeShared<const TMap<FString, FVector4f>, ESPMode::ThreadSafe>(LodFades);
     }
     State = MoveTemp(state);
     ViewExtension.Reset();

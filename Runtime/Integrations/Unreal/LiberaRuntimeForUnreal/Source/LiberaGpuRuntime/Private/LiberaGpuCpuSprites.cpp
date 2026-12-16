@@ -140,6 +140,7 @@ FRDGBufferRef Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpu
     render.Time = 0; // the CPU Render Graph's Time reads 0
     render.QualityTier = frame.QualityTier;
     render.Projection = frame.Projection;
+    render.LodFade = frame.LodFade; // #249
     const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
         TEXT("LiberaCpuSprite"));
     if (!outputs) return nullptr;

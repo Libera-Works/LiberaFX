@@ -121,6 +121,8 @@ struct RenderProgram final {
     std::vector<std::uint8_t> packet;
     std::uint32_t stride = 0, instructions = 0, registers = 0;
     std::array<std::int32_t, 6> slots{-1, -1, -1, -1, -1, -1};
+    // #249: the graph reads LOD Fade (render uniform 25), so its draw takes part in LOD transition windows.
+    bool readsLodFade = false;
 };
 
 enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, Decal = 3 };

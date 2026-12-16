@@ -87,7 +87,8 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
             if (topology.bBuilt && topology.Points && topology.Segments && topology.Counters && maxVertices >= 6u)
             {
                 static const FLiberaGpuFlowStep topologyStep{};
-                const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, topologyStep, cameraProjection);
+                auto render = state->RenderView(cameraInverseView, cameraOrigin, time, topologyStep, cameraProjection);
+                render.LodFade = state->LodFadeFor(LiberaGpuTopologyLodKey(topologyIndex)); // #249
                 // #128: a Ribbon renderer with a Render Graph expands this camera's evaluated copy of the points.
                 const auto rendered = AddLiberaGpuTopologyRenderPasses(graph, topology, render, *state->ProfileName);
                 drawArgs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 4), TEXT("LiberaGpu.RibbonSurfaceDrawArgs"));

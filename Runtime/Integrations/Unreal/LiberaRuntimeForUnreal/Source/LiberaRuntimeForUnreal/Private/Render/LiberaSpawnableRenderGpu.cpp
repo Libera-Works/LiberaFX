@@ -759,6 +759,31 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 runtime->SetTopologyTexture(texture.TopologyIndex, instance->Procedural
                     ? instance->Procedural->GetResourceTexture(texture.ProceduralMaterial) : nullptr);
         if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
+        // #249: GPU Render Graphs that read LOD Fade take part in the transition windows and get their draw's value.
+        if (instance->Definition->Lod)
+        {
+            double fade[4];
+            for (const auto& model : instance->Definition->GpuModels)
+                if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex); runtime && runtime->ReadsLodFade(model.FlowId))
+                {
+                    LiberaLodViews::MarkFades(instance->Definition->Lod, model.Placement.LodEntry);
+                    LiberaLodViews::LodFade(instance->Definition->Lod, model.Placement.LodEntry, fade);
+                    runtime->SetLodFade(model.FlowId, fade);
+                }
+            for (auto index = 0; index < instance->Gpu.Num(); ++index)
+            {
+                auto* runtime = instance->Gpu[index].Get();
+                if (!runtime || (instance->GpuRuntimeIsFluid.IsValidIndex(index) && instance->GpuRuntimeIsFluid[index])) continue;
+                for (auto topology = 0; topology < runtime->GetTopologyCount(); ++topology)
+                    if (runtime->TopologyReadsLodFade(topology))
+                    {
+                        const auto entry = runtime->TopologyLodEntry(topology);
+                        LiberaLodViews::MarkFades(instance->Definition->Lod, entry);
+                        LiberaLodViews::LodFade(instance->Definition->Lod, entry, fade);
+                        runtime->SetTopologyLodFade(topology, fade);
+                    }
+            }
+        }
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
             const auto& model = instance->Definition->GpuModels[index];

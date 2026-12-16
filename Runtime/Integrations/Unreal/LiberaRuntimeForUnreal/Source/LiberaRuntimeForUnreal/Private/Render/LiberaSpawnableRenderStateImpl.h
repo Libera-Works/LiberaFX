@@ -70,12 +70,19 @@
 #include "liberafx/procedural/LbParticleMaterial.h"
 
 // #109: Scalability / Quality Tier in a CPU Render Graph follow the live tier. Called on the game thread next to
-// setContext/setView; a tier that is not Known (or a failed read) reaches the graph as High.
-inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator)
+// setContext/setView; a tier that is not Known (or a failed read) reaches the graph as High. #249: the draw's LOD Fade
+// too (a graph that reads it marks its entry, which then takes part in transition windows).
+inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator,
+    const TSharedPtr<LiberaLodViews::FScope>& lod = nullptr, int32 lodEntry = liberafx::levels::kLbNoLevels)
 {
     auto snapshot = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, snapshot);
-    return evaluator.setQuality(snapshot);
+    const auto status = evaluator.setQuality(snapshot);
+    if (status != liberafx::Result::Ok || !evaluator.program().readsLodFade()) return status;
+    LiberaLodViews::MarkFades(lod, lodEntry);
+    double fade[4];
+    LiberaLodViews::LodFade(lod, lodEntry, fade);
+    return evaluator.setLodFade(fade);
 }
 
 namespace LiberaCpuParticleRendering

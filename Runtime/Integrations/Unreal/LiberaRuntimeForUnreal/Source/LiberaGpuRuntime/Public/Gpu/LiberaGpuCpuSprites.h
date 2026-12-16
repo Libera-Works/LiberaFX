@@ -30,6 +30,8 @@ struct FLiberaGpuCpuSpriteFrame
     FVector4f Projection = FVector4f(0, UE_HALF_PI, 1, 0.1f);
     float SizeScale = 1; // the draw's Draw scale
     uint32 QualityTier = 0;
+    // #249: the gpu-render-graph LodFade constant (1 - fade, 1 - progress, direction, 0); zero = fully shown.
+    FVector4f LodFade = FVector4f(0, 0, 0, 0);
     // Procedural materials: write each instance's particle index as channel 20 (the primitive needs 24 custom floats).
     bool bParticleIndex = false;
     // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in host space

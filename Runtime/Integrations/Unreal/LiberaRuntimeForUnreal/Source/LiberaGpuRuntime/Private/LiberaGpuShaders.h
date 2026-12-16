@@ -371,6 +371,9 @@ struct FLiberaGpuRenderView
     FVector4f LodFade = FVector4f(0, 0, 0, 0);
 };
 
+/// #249: the LOD Fade key of a ribbon (topology) in FLiberaGpuState::LodFades.
+inline FString LiberaGpuTopologyLodKey(int32 topology) { return FString::Printf(TEXT("topology:%d"), topology); }
+
 /// #249: LOD Fade (fade, progress, direction) as the gpu-render-graph / gpu-topology-render LodFade constant.
 inline FVector4f LiberaGpuLodFadeConstant(const float fade[4])
 {
