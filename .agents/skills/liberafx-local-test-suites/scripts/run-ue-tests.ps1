@@ -33,6 +33,11 @@ if (-not $Log) { $Log = Join-Path $O "ue.log" }
 New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball", "$O\visual" | Out-Null
 $a = @(
  "`"$Project`"", "-d3d12", "-unattended", "-nopause", "-nosplash", "-abslog=`"$Log`"",
+ # -RenderOffscreen: Slate renders into offscreen textures and makes no OS windows, so a run never takes the focus or
+ # the mouse from the person at the machine (Libera.Editor.Preview.* opens and raises a preview tab window). The editor
+ # still renders and reads back pixels. bThrottleCPUWhenNotForeground=False: the editor is never in the foreground here,
+ # so it must not slow its ticks down for that.
+ "-RenderOffscreen", "-ini:EditorPerProjectUserSettings:[/Script/UnrealEd.EditorPerformanceSettings]:bThrottleCPUWhenNotForeground=False",
  "-LiberaParticleSpriteFixtures=$S\particle-sprite",
  "-LiberaOpaqueBatchFixture=$S\rhi\OpaqueBatch.lfxp", "-LiberaRibbonFixture=$S\rhi\Ribbon.lfxp",
  "-LiberaCpuParticleFixture=$S\cpu\cpu-particles-render.lfxp", "-LiberaRealRenderOutput=$O\rr",
