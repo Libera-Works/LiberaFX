@@ -1,6 +1,7 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotQuality.h"
+#include "LiberaFxGodotThreads.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
@@ -145,6 +146,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
             : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
     }
     options.topologyBackend = hostTopologyBackend();
+    options.threads = godotThreads(); // #251: large systems' lanes on the WorkerThreadPool
     const auto projectNodes = liberafx::host::projectNodes();
     if (projectNodes.policyCount && !projectNodes.policies)
     {

@@ -1,0 +1,207 @@
+#if WITH_DEV_AUTOMATION_TESTS
+// #251 (docs/design/thread-provider.md): LIBERA FX runs on Unreal's task graph through ParallelFor, with the number of
+// threads from libera.Threads.Lanes. 120 CPU Particle effects of four sizes advance 120 frames in one shared effect world
+// on 1, 2 and 8 threads: every particle of every effect is equal bit for bit. Then 100 Fountain effects are timed on one
+// thread and on the automatic number of threads.
+#include "Camera/CameraComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/LbSpawnablePackage.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaThreadProviderTest, "Libera.Runtime.ThreadProvider",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaThreadProviderTest
+{
+struct FEffect
+{
+    ULiberaSpawnableAsset* Package = nullptr;
+    FGuid System;
+};
+
+struct FRun
+{
+    TArray<uint64> Digests;
+    double AdvanceSeconds = 0;
+    bool Ok = true;
+};
+
+static UMaterial* MakeMaterial(EBlendMode blend)
+{
+    auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    material->BlendMode = blend;
+    material->TwoSided = true;
+    material->SetShadingModel(MSM_Unlit);
+    auto* texture = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
+    texture->ParameterName = TEXT("Texture");
+    texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+    material->GetExpressionCollection().AddExpression(texture);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
+    material->GetEditorOnlyData()->Opacity.Connect(4, texture);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+    material->PostEditChange();
+    return material;
+}
+
+static void Mix(uint64& hash, const void* data, SIZE_T size)
+{
+    const auto* bytes = static_cast<const uint8*>(data);
+    for (SIZE_T index = 0; index < size; ++index) hash = (hash ^ bytes[index]) * 1099511628211ull;
+}
+
+// One shared effect world (a new game world, so the effect world is created with the current lane setting).
+static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const TArray<int32>& kinds, int32 frames,
+                UMaterial* additive, UMaterial* alpha, bool digest)
+{
+    auto run = FRun{};
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false)
+        .RequiresHitProxies(false).CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!test.TestNotNull(TEXT("Isolated game world"), world))
+    {
+        run.Ok = false;
+        return run;
+    }
+    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    TArray<ULiberaSpawnableComponent*> components;
+    for (auto index = 0; index < kinds.Num(); ++index)
+    {
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorLocation(FVector(100.0 * (index % 12), 100.0 * (index / 12), 0));
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = effects[kinds[index]].Package;
+        auto* camera = NewObject<UCameraComponent>(actor);
+        camera->RegisterComponent();
+        effect->EffectCameraOverride = camera;
+        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-additive"), additive});
+        effect->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), alpha});
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!test.TestEqual(TEXT("Prepare"), effect->PrewarmEffect(), ELiberaRuntimeResult::Ok) ||
+            !test.TestEqual(TEXT("Play"), effect->Play(), ELiberaRuntimeResult::Ok))
+        {
+            run.Ok = false;
+            return run;
+        }
+        components.Add(effect);
+    }
+    for (auto frame = 0; frame < frames; ++frame)
+    {
+        for (auto* effect : components) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        const auto start = FPlatformTime::Seconds();
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        run.AdvanceSeconds += FPlatformTime::Seconds() - start;
+    }
+    for (auto index = 0; index < components.Num(); ++index)
+    {
+        auto* effect = components[index];
+        run.Ok &= effect->LastResult == ELiberaRuntimeResult::Ok && effect->LastSimulationBatchSize == components.Num();
+        if (!digest) continue;
+        auto hash = uint64{1469598103934665603ull};
+        auto count = uint32{};
+        run.Ok &= effect->ReadCpuParticleCount(effects[kinds[index]].System, count) == ELiberaRuntimeResult::Ok;
+        Mix(hash, &count, sizeof(count));
+        TArray<liberafx::CpuParticleSnapshot> snapshots;
+        TArray<liberafx::CpuParticleTiming> timings;
+        snapshots.SetNumZeroed(static_cast<int32>(count));
+        timings.SetNumZeroed(static_cast<int32>(count));
+        auto written = SIZE_T{};
+        if (count) run.Ok &= effect->ReadCpuParticleBatch(FGuid{}, 0, effects[kinds[index]].System, 0, snapshots.GetData(),
+                                                         timings.GetData(), count, written) == ELiberaRuntimeResult::Ok;
+        Mix(hash, snapshots.GetData(), sizeof(liberafx::CpuParticleSnapshot) * written);
+        for (SIZE_T particle = 0; particle < written; ++particle)
+        {
+            Mix(hash, &timings[particle].age, sizeof(double));
+            Mix(hash, &timings[particle].life, sizeof(double));
+        }
+        run.Digests.Add(hash);
+    }
+    for (auto* effect : components) effect->Stop();
+    return run;
+}
+} // namespace LiberaThreadProviderTest
+
+bool FLiberaThreadProviderTest::RunTest(const FString&)
+{
+    using namespace LiberaThreadProviderTest;
+    FString folder;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaThreadFixture="), folder))
+    {
+        AddWarning(TEXT("Pass -LiberaThreadFixture=<regen>/batch (CpuFountain-*.lfxp) to run the thread provider test."));
+        return true;
+    }
+    TArray<FEffect> effects;
+    for (const auto* name : {TEXT("CpuFountain-100"), TEXT("CpuFountain-512"), TEXT("CpuFountain-1000"), TEXT("CpuFountain-10000")})
+    {
+        TArray<uint8> bytes;
+        if (!TestTrue(TEXT("Read fixture"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(folder, FString(name) + TEXT(".lfxp")))))
+            return false;
+        auto native = liberafx::SpawnablePackage{};
+        if (!TestTrue(TEXT("Load fixture"), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), native) == liberafx::Result::Ok &&
+                                                native.cpuPrograms.size() > 24))
+            return false;
+        const auto* id = native.cpuPrograms.data() + 8;
+        const auto word = [id](int32 at) { return (uint32(id[at]) << 24) | (uint32(id[at + 1]) << 16) | (uint32(id[at + 2]) << 8) | uint32(id[at + 3]); };
+        auto effect = FEffect{NewObject<ULiberaSpawnableAsset>(), FGuid(word(0), word(4), word(8), word(12))};
+        if (!TestEqual(TEXT("Accept fixture"), effect.Package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+        effects.Add(effect);
+    }
+    auto* additive = MakeMaterial(BLEND_Additive);
+    auto* alpha = MakeMaterial(BLEND_Translucent);
+    auto* lanes = IConsoleManager::Get().FindConsoleVariable(TEXT("libera.Threads.Lanes"));
+    if (!TestNotNull(TEXT("libera.Threads.Lanes"), lanes)) return false;
+    const auto previous = lanes->GetInt();
+    ON_SCOPE_EXIT { lanes->Set(previous, ECVF_SetByCode); };
+
+    TArray<int32> mixed;
+    for (auto index = 0; index < 120; ++index)
+        mixed.Add(index % 60 == 7 ? 3 : index % 15 == 3 ? 2 : index % 4 == 1 ? 1 : 0);
+    TArray<FRun> runs;
+    for (const auto count : {1, 2, 8})
+    {
+        lanes->Set(count, ECVF_SetByCode);
+        runs.Add(Run(*this, effects, mixed, 120, additive, alpha, true));
+        if (!TestTrue(FString::Printf(TEXT("%d thread(s) ran every effect"), count), runs.Last().Ok)) return false;
+        AddInfo(FString::Printf(TEXT("120 mixed effects x 120 frames on %d thread(s): %.1f ms advancing"), count,
+                                runs.Last().AdvanceSeconds * 1000));
+    }
+    for (auto index = 0; index < mixed.Num(); ++index)
+    {
+        TestEqual(FString::Printf(TEXT("Effect %d: 2 threads equal one"), index), runs[1].Digests[index], runs[0].Digests[index]);
+        TestEqual(FString::Printf(TEXT("Effect %d: 8 threads equal one"), index), runs[2].Digests[index], runs[0].Digests[index]);
+    }
+
+    // Timing: 100 Fountain effects (1000 particles each): a 30-frame run to warm up, then 150 frames from the start, timed.
+    TArray<int32> fountains;
+    fountains.Init(2, 100);
+    for (const auto count : {1, 0})
+    {
+        lanes->Set(count, ECVF_SetByCode);
+        const auto warm = Run(*this, effects, fountains, 30, additive, alpha, false);
+        const auto timed = Run(*this, effects, fountains, 150, additive, alpha, false);
+        TestTrue(TEXT("Timing run"), warm.Ok && timed.Ok);
+        AddInfo(FString::Printf(TEXT("Timing: 100 Fountain effects, %s: %.3f ms per frame"),
+                                count == 1 ? TEXT("one thread") : TEXT("automatic threads"), timed.AdvanceSeconds * 1000 / 150));
+    }
+    return !HasAnyErrors();
+}
+#endif

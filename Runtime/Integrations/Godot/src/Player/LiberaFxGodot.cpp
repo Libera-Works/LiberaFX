@@ -14,14 +14,22 @@
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotQuality.h"
+#include "LiberaFxGodotThreads.h"
 
 namespace liberafx::godot_adapter {
+
+EffectWorldOptions LiberaSharedEffectWorld::worldOptions()
+{
+    auto options = EffectWorldOptions{};
+    options.threads = godotThreads();
+    return options;
+}
 
 bool LiberaSharedEffectWorld::queue(LiberaEffectPlayer& player, uint64_t generation, double time, double delta)
 {
     if (pending_.size() == 1024) { return false; }
     if (!world_) {
-        const auto result = EffectWorld::create({}, world_);
+        const auto result = EffectWorld::create(worldOptions(), world_);
         if (result != Result::Ok) { return false; }
     }
     const auto id = static_cast<uint64_t>(player.get_instance_id());
@@ -79,7 +87,7 @@ void LiberaSharedEffectWorld::_process(double)
 
 int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>& players, double delta)
 {
-    if (!world_ && EffectWorld::create({}, world_) != Result::Ok) { return static_cast<int>(Result::NotReady); }
+    if (!world_ && EffectWorld::create(worldOptions(), world_) != Result::Ok) { return static_cast<int>(Result::NotReady); }
     struct Entry { uint64_t player = 0, generation = 0, revision = 0; double time = 0; std::size_t frame = SIZE_MAX; };
     auto entries = std::vector<Entry>{};
     auto frames = std::vector<EffectFrame>{};
@@ -189,6 +197,7 @@ void initialize(godot::ModuleInitializationLevel level)
             info["hint_string"] = "Parent,ComputeOnly";
             settings->add_property_info(info);
         }
+        registerThreadSettings(); // #251
     }
 }
 

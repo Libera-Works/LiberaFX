@@ -1,5 +1,9 @@
 #include "LiberaTaskScheduler.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Async/ParallelFor.h"
+#include "Async/TaskGraphInterfaces.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 
 FLiberaTaskScheduler::~FLiberaTaskScheduler() { Wait(); }
 
@@ -34,18 +38,25 @@ auto FLiberaTaskScheduler::Enqueue(void* context, liberafx::Job job, void* data)
     return true;
 }
 
-auto FLiberaTaskScheduler::GetLaneScheduler() -> liberafx::JobScheduler
+static TAutoConsoleVariable<int32> CVarLiberaThreadLanes(TEXT("libera.Threads.Lanes"), 0,
+    TEXT("Threads LIBERA FX may use for effects and large particle systems, the calling thread included. ")
+    TEXT("0 = automatic (task graph workers + 1, at most 16), 1 = one thread."),
+    ECVF_Default);
+
+auto FLiberaTaskScheduler::GetGameThreads() -> liberafx::Threads
 {
-    return {&EnqueueLane, nullptr};
+    auto lanes = CVarLiberaThreadLanes.GetValueOnAnyThread();
+    if (lanes <= 0) lanes = FTaskGraphInterface::Get().GetNumWorkerThreads() + 1;
+    lanes = FMath::Clamp(lanes, 1, static_cast<int32>(liberafx::kLbMaxThreadLanes));
+    if (lanes <= 1 || !FApp::ShouldUseThreadingForPerformance()) return {};
+    return {static_cast<uint32_t>(lanes), &RunParallelFor, nullptr};
 }
 
-auto FLiberaTaskScheduler::EnqueueLane(void*, liberafx::Job job, void* data) noexcept -> bool
+void FLiberaTaskScheduler::RunParallelFor(void*, uint32 count, liberafx::ParallelTask task, void* context) noexcept
 {
-    if (job == nullptr) return false;
-    UE::Tasks::Launch(UE_SOURCE_LOCATION, [job, data]
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_ParallelFor);
+    ParallelFor(TEXT("LiberaFX"), static_cast<int32>(count), 1, [task, context](int32 index)
     {
-        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuParticleLane);
-        job(data);
+        task(context, static_cast<uint32_t>(index));
     });
-    return true;
 }

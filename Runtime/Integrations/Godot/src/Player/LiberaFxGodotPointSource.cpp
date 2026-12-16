@@ -19,7 +19,7 @@ using godot::Vector3;
 bool LiberaSharedEffectWorld::set_shared_points(uint64_t publisher, const std::string& name, const std::vector<double>& positions,
                                                 const std::vector<std::string>& attributes, const std::vector<float>& values)
 {
-    if (!world_ && EffectWorld::create({}, world_) != Result::Ok) return false;
+    if (!world_ && EffectWorld::create(worldOptions(), world_) != Result::Ok) return false;
     const auto count = positions.size() / 3;
     if (positions.size() != count * 3 || values.size() != count * attributes.size() * 4) return false;
     auto ids = std::vector<std::uint64_t>(count);

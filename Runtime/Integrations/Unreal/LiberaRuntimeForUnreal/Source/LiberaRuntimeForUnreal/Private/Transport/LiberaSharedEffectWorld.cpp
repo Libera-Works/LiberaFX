@@ -1,4 +1,5 @@
 #include "LiberaSharedEffectWorld.h"
+#include "Transport/LiberaTaskScheduler.h"
 #include "Transport/LiberaQualityContext.h"
 #include "liberafx/LbRuntimeProfile.h"
 #include "Components/SceneComponent.h"
@@ -25,7 +26,6 @@ struct FPending
     uint64 Generation = 0;
     double Time = 0, Delta = 0;
 };
-static bool Enqueue(void *, liberafx::Job job, void *data) noexcept;
 struct FState
 {
     liberafx::host::PreparedPlaybackCache Prepared;
@@ -56,17 +56,10 @@ struct FState
         auto options = liberafx::EffectWorldOptions{};
         options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
             static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
-        options.scheduler = {Enqueue, nullptr};
+        options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
         if (liberafx::EffectWorld::create(options, Executor) == liberafx::Result::Ok) ApplyLiberaRuntimeProfileBudget(*Executor); // #233
     }
 };
-// The engine owns the workers. Core bounds submitted consumer tasks for the
-// complete world and joins them before any UObject/render/event operation.
-static bool Enqueue(void *, liberafx::Job job, void *data) noexcept
-{
-    UE::Tasks::Launch(UE_SOURCE_LOCATION, [job, data] { job(data); });
-    return true;
-}
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
 // #233 (quality-lod.md §8.3): the players' camera locations (host coordinates) the budget measures distances from.
 static void SetBudgetViews(UWorld *world, liberafx::EffectWorld &executor)
@@ -307,7 +300,7 @@ void ResetSharedWorld(UWorld *world)
     auto options = liberafx::EffectWorldOptions{};
     options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
         static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
-    options.scheduler = {Enqueue, nullptr};
+    options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
     auto fresh = std::unique_ptr<liberafx::EffectWorld>{};
     if (liberafx::EffectWorld::create(options, fresh) == liberafx::Result::Ok)
     {
@@ -522,7 +515,7 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
         auto options = liberafx::EffectWorldOptions{};
         options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
             static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
-        options.scheduler = {Enqueue, nullptr};
+        options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
         if (liberafx::EffectWorld::create(options, state.Executor) != liberafx::Result::Ok)
         {
             return false;

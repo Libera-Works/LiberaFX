@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Tasks/Task.h"
 #include "liberafx/platform/LbJobScheduler.h"
+#include "liberafx/platform/LbThreads.h"
 
 // One owner thread submits/waits; task bodies run on UE workers.
 class LIBERARUNTIMEFORUNREAL_API FLiberaTaskScheduler final
@@ -13,14 +14,15 @@ public:
     FLiberaTaskScheduler(const FLiberaTaskScheduler&) = delete;
     FLiberaTaskScheduler& operator=(const FLiberaTaskScheduler&) = delete;
     auto GetScheduler() -> liberafx::JobScheduler;
-    // #151 part 3: lanes of one CPU Particle system's Update as UE tasks, any number at once. The runtime joins every
-    // accepted job before the host's advance returns, so the tasks need no owner.
-    static auto GetLaneScheduler() -> liberafx::JobScheduler;
+    // #251 (docs/design/thread-provider.md): the threads LIBERA FX may use, as ParallelFor on the task graph (the
+    // calling thread helps). Lanes: the console variable libera.Threads.Lanes (0 automatic = task graph workers + 1,
+    // at most 16; 1 = one thread). Used by the shared effect world and by components advancing on their own.
+    static auto GetGameThreads() -> liberafx::Threads;
     bool IsCompleted() const;
     void Wait();
 
 private:
     static auto Enqueue(void* context, liberafx::Job job, void* data) noexcept -> bool;
-    static auto EnqueueLane(void* context, liberafx::Job job, void* data) noexcept -> bool;
+    static void RunParallelFor(void* user, uint32 count, liberafx::ParallelTask task, void* context) noexcept;
     UE::Tasks::FTask task;
 };

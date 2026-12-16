@@ -1506,7 +1506,9 @@
         "Runtime/Core/LbInteropThreads.h",
         "Runtime/tests/ThreadProviderTests.cpp",
         "Runtime/tests/TestThreads.h",
-        "Runtime/tests/cmake/thread-provider.cmake"
+        "Runtime/tests/cmake/thread-provider.cmake",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaThreadProviderTests.cpp",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotThreads.*"
       ],
       "dependsOn": [
         "runtime-host",
@@ -1517,11 +1519,18 @@
           "liberafx_thread_provider_tests",
           "liberafx_effect_world_tests",
           "liberafx_interop_playback_tests"
+        ],
+        "unreal": [
+          "Libera.Runtime.ThreadProvider",
+          "Libera.Runtime.SharedSimulation"
         ]
       },
       "smoke": {
         "ctest": [
           "liberafx_thread_provider_tests"
+        ],
+        "unreal": [
+          "Libera.Runtime.ThreadProvider"
         ]
       }
     },

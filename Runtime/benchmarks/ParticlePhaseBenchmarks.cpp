@@ -2,6 +2,7 @@
 // reports the mean wall time per frame of SpawnableHost::advance and, when built with LIBERAFX_PHASE_TIMERS, of each
 // phase of the step (LbPhaseTimers.h). Unlike particle_host_benchmarks the particle count may change (continuous
 // emission). Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter]
+#include "../tests/TestThreads.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "LbPhaseTimers.h"
 #include <algorithm>
@@ -40,12 +41,14 @@ int main(int argc, char** argv)
         const auto warmup = std::stoi(argv[2]), frames = std::stoi(argv[3]);
         if (warmup < 0 || frames < 1) throw std::runtime_error("Invalid frame counts.");
         auto options = SpawnableHostOptions{};
-        // #151 part 3: --lanes 1 is one thread; the default is automatic (at most 8).
+        // #151 part 3 / #251: --lanes 1 is one thread; the default is the hardware threads, at most 8, on worker threads
+        // the benchmark starts (form B of docs/design/thread-provider.md).
+        auto lanes = std::min(8u, std::max(1u, std::thread::hardware_concurrency()));
         for (auto index = 4; index < argc; ++index)
         {
             const auto option = std::string(argv[index]);
             if (option == "--interpreter") options.cpuParticleBatching = false;
-            else if (option == "--lanes" && index + 1 < argc) options.cpuParticleWorkers = static_cast<std::uint32_t>(std::stoul(argv[++index]));
+            else if (option == "--lanes" && index + 1 < argc) lanes = static_cast<std::uint32_t>(std::stoul(argv[++index]));
             else if (option == "--per-lane" && index + 1 < argc) options.cpuParticlesPerLane = static_cast<std::uint32_t>(std::stoul(argv[++index]));
             else throw std::runtime_error("Unknown option.");
         }
@@ -56,6 +59,9 @@ int main(int argc, char** argv)
             throw std::runtime_error("The package does not load or has no CPU system.");
         std::uint8_t system[16]{};
         std::memcpy(system, package.cpuPrograms.data() + 8, 16);
+        if (lanes == 0 || lanes > kLbMaxThreadLanes) throw std::runtime_error("Invalid lane count.");
+        auto gameThreads = test_threads::TestWorkerThreads{lanes - 1};
+        options.threads = gameThreads.threads();
         auto host = std::unique_ptr<SpawnableHost>{};
         if (SpawnableHost::create(package, options, host) != Result::Ok || host->advance(0, 0) != Result::Ok)
             throw std::runtime_error("The host does not start.");
@@ -75,7 +81,7 @@ int main(int argc, char** argv)
         auto live = std::size_t{};
         host->cpuParticleCount(system, live);
         std::cout << std::fixed << std::setprecision(4) << "# batching=" << (options.cpuParticleBatching ? "auto" : "disabled")
-                  << ",lanes=" << options.cpuParticleWorkers << ",per_lane=" << options.cpuParticlesPerLane << ",warmup_frames=" << warmup << ",frames=" << frames << ",live_particles=" << live
+                  << ",lanes=" << lanes << ",per_lane=" << options.cpuParticlesPerLane << ",warmup_frames=" << warmup << ",frames=" << frames << ",live_particles=" << live
 #if defined(LIBERAFX_PHASE_TIMERS)
                   << ",phase_timers=on"
 #else

@@ -129,8 +129,10 @@ public:
         frameIndices_.resize(1024);
         set_process_priority(2147483647);
         set_process_mode(Node::PROCESS_MODE_ALWAYS);
-        EffectWorld::create({}, world_);
+        EffectWorld::create(worldOptions(), world_);
     }
+    // #251: the effect world on Godot's WorkerThreadPool (LiberaFxGodotThreads.h).
+    static EffectWorldOptions worldOptions();
     bool queue(LiberaEffectPlayer& player, uint64_t generation, double time, double delta);
     // #179: steps these players now, together, in one frame of this world (the editor preview's copies), so they
     // write and read World Fields together as game players do. Players queued by _process are left for _process.

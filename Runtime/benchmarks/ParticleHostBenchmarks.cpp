@@ -1,3 +1,4 @@
+#include "../tests/TestThreads.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbStatistics.h"
@@ -61,11 +62,14 @@ int main(int argc, char** argv) {
         std::array<std::uint8_t,16> system{};
         std::copy_n(package.cpuPrograms.data() + 8, 16, system.data());
         std::vector<std::unique_ptr<SpawnableHost>> hosts(instances);
+        // #251: the world's lanes are worker threads this benchmark starts (form B), the caller included.
+        auto gameThreads=std::unique_ptr<test_threads::TestWorkerThreads>{};
         auto world=std::unique_ptr<EffectWorld>{};
         std::vector<EffectFrame> submitted(instances);
         const auto worldStart=Clock::now();
         if (worldWorkers) {
-            auto worldOptions=EffectWorldOptions{}; worldOptions.workers=worldWorkers;
+            gameThreads=std::make_unique<test_threads::TestWorkerThreads>(static_cast<std::uint32_t>(worldWorkers-1));
+            auto worldOptions=EffectWorldOptions{}; worldOptions.threads=gameThreads->threads();
             worldOptions.maximumEffects=static_cast<std::size_t>(instances);
             require(EffectWorld::create(worldOptions,world));
         }
