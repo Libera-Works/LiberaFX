@@ -997,7 +997,11 @@ and refreshes the graph context before the next shared message.
   #249 LOD Fade: a Render Graph LOD Fade node (Fade, Progress, Direction)
   makes a draw that turns off/on at a border keep drawing through the
   effect's transition window (`transition` seconds, default 0.5, 0 = instant)
-  and fade; graphs without it switch at once (all renderers in Unreal; CPU renderers in Unity/Godot, plus GPU particles in Godot; elsewhere LOD Fade reads 1).
+  and fade; graphs without it switch at once. Each view (split screen) reads
+  its own value (the card is built once more per group of views only while
+  they disagree). Decals in Unreal and Unity do not fade (they read 1 and
+  switch at once); ribbons read the strongest view's value. Project default:
+  `libera_quality_settings` action `transition`.
   Read/edit with `libera_quality_lod` (action read / hysteresis / transition / preset /
   bands / membership with `nodeId` / whenOff with `nodeId` + membership
   "stop"|"hide"; band edits keep each row on its distances); project

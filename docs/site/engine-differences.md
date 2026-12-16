@@ -50,9 +50,13 @@ checked in all three engines.
   draws it. Unreal and Unity place decals the same way; Godot draws decals per
   camera like other cards. Godot gives LOD bands to one camera per reserved
   layer (`libera_fx/lod/view_layer_count`, default 8, within layers 1 to 20).
-  LOD Fade (the transition window, #249) runs for every renderer in Unreal; in
-  Godot for CPU renderers (not decals) and GPU particles; in Unity for CPU
-  renderers. Elsewhere the draw switches at once and LOD Fade reads 1.
+  LOD Fade (the transition window, #249) gives each view its own value (see
+  [LOD Fade with several views](quality-lod.md#lod-fade-views)). Decals do not
+  fade in Unreal and Unity: engine decals cannot differ per view, so they read
+  1 and switch at once at the border; Godot decals fade per camera. In Unreal a
+  Scene Capture that renders on demand needs **Always Persist Rendering State**
+  to get its own LOD Fade. Ribbons read the value of the view that shows them
+  most (GPU ribbons drawn with an Engine Material in Unreal are per view).
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
 * **Live preview:** **Connect to LIBERA FX** finds LIBERA FX on this PC on
   Windows in all three engines; on other platforms paste the invitation

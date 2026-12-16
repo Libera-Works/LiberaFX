@@ -404,10 +404,8 @@ changes; the window decides *how* the draws hand over).
 
 ### 8.2.3 One value per draw, several views
 
-Render data are built once per draw and shared by every view (§3.4), so the Render Graph gets **one** LOD Fade per
-draw per frame: the engines take the view that shows the draw most (largest Fade among the views that draw it). With
-one view this is exact. Known limit (like Render Texture slots, §3.5): in split screen, a draw fading out in one view
-while fully shown in another reads Fade 1 in both, so the fading view switches it off at the end of its window.
+Superseded by §8.2.8 (user decision 2026-12-16): each view reads its own LOD Fade. What stays: draws built once for
+every view (ribbons, see §8.2.8) read the value of the view that shows them most.
 
 ### 8.2.4 Editor and MCP
 
@@ -439,7 +437,7 @@ while fully shown in another reads Fade 1 in both, so the fading view switches i
   on the GPU; GPU Render Graphs and ribbons read 1 (their dispatches reset `_LodFade` to zero every time, as the compute
   shader object is shared).
 
-### 8.2.7 Decisions of 2026-12-16 still to build
+### 8.2.7 Decisions of 2026-12-16 (built; see §8.2.8 for the per-view part)
 
 1. **Window length: project preset + per-effect override.** Add a project default `lodTransition` (seconds, default 0.5)
    to the project settings (`ProjectSettingsFile`, Settings ▸ Quality and LOD, `libera_quality_settings`), set into
@@ -459,6 +457,38 @@ while fully shown in another reads Fade 1 in both, so the fading view switches i
      today), so the change is in what is built per view, not in the window rule.
    - Tests: two views, one fading out while the other shows the draw fully; each view's pixels match its own Fade, in
      all three engines (standard runners).
+
+### 8.2.8 Per-view LOD Fade (built 2026-12-16)
+
+- Project transition: `ProjectSettings.LodTransition` (null = 0.5 s), Settings ▸ Quality and LOD, MCP
+  `libera_quality_settings` action `transition`; `ScopeLodLevels.Transition` is optional (null = the project's value,
+  baked at compile); `libera_quality_lod` transition < 0 clears the effect's own value.
+- Core `levels::LodFadeVariants` groups the views that draw an entry by the LOD Fade they see (`kLbMaxLodFadeVariants`
+  = 4; a fifth value joins the nearest by Fade); C ABI `libera_lod_fade_group`.
+- While the views agree nothing extra is built. While they disagree, each extra group gets its own render data built
+  with its value and shown only to its views; group 0 is the draw's own.
+  - Unreal: per update `BeginBuild` snapshots each entry's groups (per-view last values, forgotten after 60 builds);
+    each group has a view token, each view hides the other groups' tokens. CPU batches are spawned per group
+    (`FBatch::FadeVariants`, built under `FScopedVariant`); GPU models, sprites, procedural models, metaballs and ribbon
+    surfaces get one primitive per group, written with `LodFadeOfVariant`. Topology passes drawn per view use
+    `FLiberaGpuLodFades::For(viewKey)`. View key: view state, else ViewActor, else player/stereo index; an on-demand
+    Scene Capture needs `bAlwaysPersistRenderingState` to be its own view.
+  - Godot: `lod_views` keeps per draw the camera groups and each group's layer bits; a draw that splits
+    (`splitsByFade`) shows group 0 on its own instance and gets a copy per other group (CPU sprites, models, metaballs,
+    decals; GPU sprites, models, metaballs: an extra node + MultiMesh / surface, present runs the Render Graph and
+    instance pass once more per group, group 0 last). Draws that do not split read the strongest camera's value.
+  - Unity: GPU Render Graphs run per camera already and read `FadeFor(camera)`; CPU sprites, models and metaballs build
+    one copy per camera group (`LiberaFxLodViews.FadeGroups`), each submission filtered by `fadeGroup`.
+- Not per view, by decision or by construction:
+  - Decals in Unreal and Unity (engine decal components / URP projectors are not per view): they read 1 (fully shown)
+    and switch at once — user decision 2026-12-16 (option b). Godot decals are instances with layers: per camera.
+  - Ribbons built once for every view (CPU ribbons in every engine read no LOD Fade yet; GPU ribbons in Godot and Unity)
+    read the strongest view's value.
+- #254 build skip: decals (Unreal CPU/GPU, Godot CPU, Unity) and Unreal GPU ribbon surfaces build nothing while no view
+  draws them.
+- Tests: Unreal `Libera.Runtime.LodViews` (two scene captures: one fading yellow, one red), Godot `lod_view_smoke`
+  (CPU and GPU fixtures, two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras); fixtures
+  `quality-lod-fade.lfxp` and `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`).
 
 ## 9. Not in this stage (follow-ups)
 
