@@ -30,6 +30,17 @@ Work goes in **batches of about five issues**, not "a slot frees up, start the n
 6. **When every issue of the batch is in**: rebase `batch/<N>` onto `main` (normally a no-op), run `Select-Tests -Base main -Run -IncludeEngines` **once** (a lighter-model sub-agent may run it). It runs **one version per engine** (the default `-Engines`): Unreal 5.9, Unity 6.3 LTS, Godot 4.8. Do not add Unity 7.0 or other versions to a batch run; every supported version runs only in the pre-release run (`-AllEngineVersions`; see *Engine versions* in `liberafx-local-test-suites`, #246). On a failure, the feature graph (test → feature → files) points at the issue; send it to that issue's agent (or a fresh fork), fix on the batch branch, rerun the failed suites, then the full run once more if engine code changed.
 7. **Land**: `git merge --ff-only batch/<N>` on `main`, plain push, tick and close every issue of the batch (Japanese comments), file follow-ups, remove worktrees and branches, delete `batch/<N>`. Report the batch to the user, then pick the next one.
 
+### 1.2 Keep work flowing (user, 2026-12-16)
+
+The main session never waits for everything to finish. The parts that used to stall a day, and what replaces them:
+
+- **Land each branch as it finishes**, not when the batch is complete: rebase it onto `batch/<N>`, `-Check`, fast-forward (§4). Then tell every agent still running "batch/<N> is now <sha>, rebase onto it before your final report" in one message each, so nobody waits for a big merge at the end.
+- **A finished agent with time left takes the next small piece** of the same batch (a follow-up it found, a test it could not write, the next 今やる issue in its area) on a new branch from the current `batch/<N>`, instead of stopping.
+- **The full run goes to a lighter-model sub-agent** (§1 step 6) with the previous run's script to adapt; main keeps answering the user and integrating meanwhile.
+- **After the push, CI goes to another light sub-agent** (`gh run watch`, failed-job summary). Main does not wait: it closes the issues, cleans up, and starts the next batch's agents at once. A CI failure comes back as a report and is fixed on `main` (hotfix) with the running batch rebased.
+- **Correctness tests may share the machine; timings may not** (#269): engine tests that only decide pass/fail can run side by side (Unity up to two copies once #269 lands). Anything that reports ms per frame waits for a quiet machine (the measuring lock) — numbers taken while other agents build are noise.
+- **Product questions do not block**: ask the user, and keep the agent working on everything else meanwhile (§3).
+
 ### 1.3 Exceptions the main session does itself
 
 - Small things from the conversation with the user that are quick: doc wording, issue triage, settings, skills, a one-line fix. Main edits on `main` directly (or on the batch branch when they touch batch files), runs the tests the selector picks, and pushes.
