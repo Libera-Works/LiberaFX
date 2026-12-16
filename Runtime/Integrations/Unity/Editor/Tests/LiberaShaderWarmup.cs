@@ -20,10 +20,10 @@ namespace LiberaFx.Unity.Editor
     /// the asset (one at a time: ComputeShader.IsSupported compiles a missing kernel synchronously; the runtime dispatches
     /// clones, whose kernels are compiled and cached apart from the asset's, #253), then compiles every pass of every package shader
     /// for each combination of its local keywords and each instancing mode (none, INSTANCING_ON, PROCEDURAL_INSTANCING_ON
-    /// for the indirect and procedural draws), plus the default variant of the shaders the package finds by name, waits
-    /// until ShaderUtil.IsPassCompiled reports each one (with a stall limit) and exits cleanly. The passes compile
-    /// synchronously at their request: asynchronous requests in template-seeded projects never reported IsPassCompiled
-    /// (every seeded warm-up ended at "2/40 shader passes" after the stall limit, #253).
+    /// for the indirect and procedural draws), plus the default variant of the shaders the package finds by name,
+    /// and exits cleanly. The passes compile synchronously at their request and count as done when it returns: in
+    /// template-seeded projects ShaderUtil.IsPassCompiled never reported them (every seeded warm-up waited out the stall
+    /// limit and ended at "2/40 shader passes", #253).
     /// Exit code 0 unless the step itself throws; compile errors stay the verifications' job to report.
     /// With URP installed it also makes the project's first URP activation happen here (#241): the URP visual checks switch
     /// to a URP asset, and the first switch in a project creates the URP global settings and runs the Material Upgrader,
@@ -247,12 +247,13 @@ namespace LiberaFx.Unity.Editor
                         material.enableInstancing ? new[] { "instanced" } : Array.Empty<string>())) + "]";
                     for (var pass = 0; pass < material.passCount; pass++)
                     {
-                        // #253: synchronously. Asynchronous requests in a project seeded from the template (#238) never
-                        // reported IsPassCompiled: every seeded warm-up stopped at "2/40 shader passes" after the 15-minute
-                        // stall limit (the Editor's first Search indexing runs meanwhile), so each run lost 15 minutes and
-                        // still left the passes to the verifications.
+                        // #253: synchronously, and done when CompilePass returns. In a project seeded from the template
+                        // (#238) IsPassCompiled never reported the package's passes, asynchronous or not, although they
+                        // were compiled (the changed Libera/Sprite took 29 s here, the others were in the template's cache):
+                        // every seeded warm-up waited out the 15-minute stall limit and ended at "2/40 shader passes".
                         ShaderUtil.CompilePass(material, pass, true);
-                        Pending.Add(new Request { Label = name + " pass " + pass, Material = material, Pass = pass });
+                        Pending.Add(new Request { Label = name + " pass " + pass, Material = material, Pass = pass, Done = true });
+                        done++;
                         requested++;
                     }
                 }
