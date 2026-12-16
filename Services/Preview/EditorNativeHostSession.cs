@@ -91,13 +91,19 @@ public sealed partial class EditorNativeHostSession : IDisposable
         }
     }
 
+    /// <summary>#271: the wall time of the last Advance's native calls (event draining not included).</summary>
+    public double LastAdvanceSeconds { get; private set; }
+
     public void Advance(double time, double delta = 0)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        LastAdvanceSeconds = 0;
         for (var attempt = 0; attempt < 64; ++attempt)
         {
-            var result = _budgetWorld != 0 ? AdvanceThroughWorld(time, delta) // #233
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var result = _world != 0 ? AdvanceThroughWorld(time, delta) // #233
                 : Fn<AdvanceHost>("libera_spawnable_host_advance")(_handle, time, delta);
+            LastAdvanceSeconds += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds; // #271
             Drain();
             if (result == 6) continue;
             Check(result);

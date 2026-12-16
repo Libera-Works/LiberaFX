@@ -11,6 +11,7 @@ public sealed record LimitRowViewModel(string Id, string ClassTitle, string Titl
 
 // #128 limits and costs (docs/design/limits-and-costs.md): the Preview panel's Statistics card. Measure plays the
 // effect from zero on the native runtime and lists CPU time, particles, bytes and every drop with the limit behind it.
+// #271: then the CPU cost on this machine, on one thread and on several (EffectCpuCostMeasurement).
 public partial class MainViewModel
 {
     private string _statisticsStatus = "";
@@ -63,14 +64,18 @@ public partial class MainViewModel
         if (_measuringStatistics) throw new InvalidOperationException("A measurement is already running.");
         _measuringStatistics = true;
         StatisticsStatus = LocalizationService.Shared.Get("Panels.StatisticsMeasuring");
+        // #271: the CPU cost runs on a quiet editor: the shared timeline (and the engine previews it drives) holds
+        // still until the measurement ends, and the transport says so.
+        IDisposable? hold = null;
         try
         {
+            hold = Playback.Hold("Timeline.HoldMeasuring");
             var root = RequireGraph().Document.CreateSnapshot();
             var seconds = StatisticsSeconds;
             var library = PreviewNativeLibrary.ResolveLibraryPath();
             var path = StatisticsBudgetProfile.Trim().Trim('"');
             var profile = path.Length == 0 ? null : await File.ReadAllTextAsync(path);
-            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds, 60, profile));
+            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds, 60, profile, cpuCost: true));
             LastStatistics = report;
             StatisticsLines.Clear();
             foreach (var line in report.Lines()) StatisticsLines.Add(line);
@@ -85,6 +90,7 @@ public partial class MainViewModel
         }
         finally
         {
+            hold?.Dispose();
             _measuringStatistics = false;
         }
     }

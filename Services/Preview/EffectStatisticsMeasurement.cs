@@ -38,7 +38,7 @@ public sealed record StatisticsCounterRow(string Id, string Kind, string Title, 
 /// </summary>
 public sealed record EffectStatisticsReport(double Seconds, int Frames, double AdvanceAverageMs, double AdvanceMaxMs,
     ulong PeakCpuParticles, NativeEffectStatistics Last, IReadOnlyList<StatisticsSystemRow> Systems,
-    IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null)
+    IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null, EffectCpuCostReport? CpuCost = null)
 {
     public bool HasDrops => Counters.Any(counter => counter.Value > 0);
 
@@ -55,6 +55,7 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
             string.Format(CultureInfo.InvariantCulture, "CPU particles {0} (peak {1}) of {2}, {3}",
                 Last.CpuParticles, PeakCpuParticles, Last.CpuCapacity, Bytes(Last.CpuBytes)),
         };
+        if (CpuCost is { } cost) lines.AddRange(cost.Lines()); // #271
         foreach (var system in Systems)
         {
             lines.Add(string.Format(CultureInfo.InvariantCulture,
@@ -78,10 +79,11 @@ public static class EffectStatisticsMeasurement
     /// <summary>
     /// Compiles the effect, plays it from zero for <paramref name="seconds"/> and reads the statistics. #233: with
     /// <paramref name="budgetProfile"/> (.lfxprofile text) it plays inside an effect world with that profile's budget at
-    /// <paramref name="qualityTier"/> (null: High) and reports what the budget made of the instance.
+    /// <paramref name="qualityTier"/> (null: High) and reports what the budget made of the instance. #271: with
+    /// <paramref name="cpuCost"/> it then measures the CPU cost on this machine (EffectCpuCostMeasurement).
     /// </summary>
     public static EffectStatisticsReport Measure(GraphSnapshot root, string nativeLibrary, double seconds = 2,
-        double framesPerSecond = 60, string? budgetProfile = null, int? qualityTier = null)
+        double framesPerSecond = 60, string? budgetProfile = null, int? qualityTier = null, bool cpuCost = false)
     {
         if (!double.IsFinite(seconds) || seconds <= 0 || seconds > MaximumSeconds)
             throw new ArgumentException($"seconds must be more than 0 and at most {MaximumSeconds}.");
@@ -117,9 +119,12 @@ public static class EffectStatisticsMeasurement
             names.GetValueOrDefault(system.SystemId) ?? system.SystemId.ToString("D"), system.Scopes, system.Particles,
             peaks.GetValueOrDefault(system.SystemId), system.Capacity, system.Bytes, system.DroppedSpawns,
             system.DroppedEvents, system.DroppedSignals, Path(system.Spawn, names), Path(system.Update, names))).ToArray();
+        var cost = cpuCost
+            ? EffectCpuCostMeasurement.Measure(package, nativeLibrary, seconds, framesPerSecond, budgetProfile, qualityTier)
+            : null;
         return new(time, played,
             last.AdvanceCount == 0 ? 0 : last.AdvanceTotalNs / (double)last.AdvanceCount / 1e6, last.AdvanceMaxNs / 1e6,
-            peak, last, systems, Counters(last.Counters), budget.Build());
+            peak, last, systems, Counters(last.Counters), budget.Build(), cost);
     }
 
     /// <summary>The counters with their registry entries (engine counters read 0 in the editor).</summary>

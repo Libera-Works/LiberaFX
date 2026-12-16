@@ -34,6 +34,7 @@
   "Timeline.PreviewFrameRate": "Game FPS",
   "Timeline.PreviewFrameRateHelp": "Plays the preview in whole frames of this game frame rate (1-240), e.g. 30 to see how the effect steps in a 30 fps game. Empty plays at the editor's own rate. A fixed-step effect gives the same results at any rate.",
   "Timeline.PlayPause": "Play / pause",
+  "Timeline.HoldMeasuring": "Measuring CPU cost: the timeline is paused…",
   "Timeline.Stop": "Stop and rewind",
   "Timeline.StepBack": "Previous frame",
   "Timeline.StepForward": "Next frame",

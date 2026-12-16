@@ -315,7 +315,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
 
     public void Play()
     {
-        if (_playing) return;
+        if (_playing || IsHeld) return; // #271: not while a measurement holds the timeline
         _debugDrawStopped = false;
         if (!_endless && Frame >= _end) { SetFrame(_start); MarkSeek(restart: true); }
         _signalStart ??= TimeSeconds;

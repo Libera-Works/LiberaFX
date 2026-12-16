@@ -17,39 +17,39 @@ public sealed record NativeBudgetSnapshot(uint State, uint Reason, int Priority,
 // native effect world that carries a runtime profile's budget, so it shows what the budget makes of one instance of it.
 public sealed partial class EditorNativeHostSession
 {
-    private ulong _budgetWorld;
+    private ulong _world;
     private ulong _budgetProfile;
+    private readonly WorldFrame[] _worldFrames = new WorldFrame[1];
 
-    public bool UsesBudget => _budgetWorld != 0;
+    public bool UsesBudget => _budgetProfile != 0;
 
     /// <summary>From now on the session advances through an effect world with this profile's budget (.lfxprofile text).</summary>
     public void UseBudgetProfile(string profileText)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_budgetWorld != 0) throw new InvalidOperationException("The session already uses a budget profile.");
+        if (_budgetProfile != 0) throw new InvalidOperationException("The session already uses a budget profile.");
         var text = Encoding.UTF8.GetBytes(profileText);
         var error = new byte[512];
         var parsed = Fn<ParseProfile>("libera_runtime_profile_parse")(text, (uint)text.Length, out var profile, error, (uint)error.Length);
         if (parsed != 0)
             throw new InvalidDataException("The runtime profile is not valid: " + Encoding.UTF8.GetString(error).TrimEnd('\0'));
         _budgetProfile = profile;
-        Check(Fn<CreateWorld>("libera_effect_world_create")(16, 0, out var world));
-        _budgetWorld = world;
-        Check(Fn<SetProfileBudget>("libera_effect_world_set_profile_budget")(world, profile));
+        if (_world == 0) UseEffectWorld(); // #271: or the cost measurement's world, made before
+        Check(Fn<SetProfileBudget>("libera_effect_world_set_profile_budget")(_world, profile));
     }
 
     /// <summary>The instance's budget state and the totals of the last decision (null without a budget profile).</summary>
     public NativeBudgetSnapshot? ReadBudget()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_budgetWorld == 0) return null;
+        if (_budgetProfile == 0) return null;
         Check(Fn<HostBudget>("libera_spawnable_host_budget")(_handle, out var report));
-        Check(Fn<WorldUsage>("libera_effect_world_budget_usage")(_budgetWorld, out var usage));
-        Check(Fn<WorldGroups>("libera_effect_world_budget_groups")(_budgetWorld, out var count, out var tier));
+        Check(Fn<WorldUsage>("libera_effect_world_budget_usage")(_world, out var usage));
+        Check(Fn<WorldGroups>("libera_effect_world_budget_groups")(_world, out var count, out var tier));
         var groups = new List<NativeBudgetGroup>();
         for (var index = 0u; index < count; ++index)
         {
-            Check(Fn<GroupUsage>("libera_effect_world_budget_group_usage")(_budgetWorld, index, out var group));
+            Check(Fn<GroupUsage>("libera_effect_world_budget_group_usage")(_world, index, out var group));
             var name = group.Name is null ? "" : Encoding.UTF8.GetString(group.Name).TrimEnd('\0');
             groups.Add(new(name, [group.Used0, group.Used1, group.Used2], [group.Limit0, group.Limit1, group.Limit2],
                 group.Hidden, group.Stopped));
@@ -61,19 +61,21 @@ public sealed partial class EditorNativeHostSession
     // One frame through the world (the host is its only member); the frame's own result like the host's advance.
     private int AdvanceThroughWorld(double time, double delta)
     {
-        var frames = new[] { new WorldFrame { Host = _handle, Time = time, Delta = delta } };
-        var result = Fn<AdvanceWorld>("libera_effect_world_advance")(_budgetWorld, frames, 1);
+        var frames = _worldFrames;
+        frames[0] = new WorldFrame { Host = _handle, Time = time, Delta = delta };
+        var result = Fn<AdvanceWorld>("libera_effect_world_advance")(_world, frames, 1);
         return result != 0 ? result : frames[0].Result;
     }
 
     private void ReleaseBudget()
     {
-        if (_budgetWorld != 0)
+        if (_world != 0)
         {
-            var world = _budgetWorld;
-            _budgetWorld = 0;
+            var world = _world;
+            _world = 0;
             Check(Fn<ReleaseHandle>("libera_effect_world_release")(world));
         }
+        ReleaseWorkerThreads(); // #271: after the world that used them
         if (_budgetProfile != 0)
         {
             var profile = _budgetProfile;

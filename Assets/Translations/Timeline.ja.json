@@ -34,6 +34,7 @@
   "Timeline.PreviewFrameRate": "ゲームFPS",
   "Timeline.PreviewFrameRateHelp": "このゲームのフレームレート（1〜240）の1フレーム単位でプレビューを進めます。例: 30 で 30fps のゲームでの進み方を確認。空欄はエディタ自身の速さで再生。固定ステップのエフェクトはどのレートでも同じ結果になります。",
   "Timeline.PlayPause": "再生 / 一時停止",
+  "Timeline.HoldMeasuring": "CPU コストを計測しています: タイムラインは一時停止中です…",
   "Timeline.Stop": "停止して先頭に戻る",
   "Timeline.StepBack": "1 フレーム戻る",
   "Timeline.StepForward": "1 フレーム進む",

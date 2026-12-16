@@ -94,6 +94,9 @@
                 </Grid>
             </StackPanel>
         </Border>
+        <!-- #271: a measurement holds the timeline; say so, so a paused engine preview is not taken for a hang. -->
+        <TextBlock x:Name="HoldText" Classes="editor-warning" Text="{Binding HoldText}" IsVisible="{Binding IsHeld}"
+                   VerticalAlignment="Center" />
         <Border Classes="editor-toolbar-group"
                 IsVisible="{ReflectionBinding ShowFrameTools, ElementName=Transport}">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

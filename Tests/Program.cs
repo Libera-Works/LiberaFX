@@ -491,6 +491,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.StatisticsTests.Statistics();
+            LiberaFx.Tests.CpuCostTests.Run(); // #271
             return;
         }
         if (args is ["--visibility-skip"])

@@ -33,18 +33,21 @@ public sealed class StatisticsMcpTools
     }, JsonOptions);
 
     [McpServerTool(Name = "libera_statistics", ReadOnly = true, OpenWorld = false)]
-    [Description("Measure the active effect: compile it, play it from zero on the editor's native runtime for `seconds` (default 2, at most 60) at 60 frames a second, and return its costs. Effect: CPU time of advance (average and max ms a frame), CPU particles (last and peak), capacity and bytes (particle storage plus the systems' VMs; storage grows with the live particles in steps of 64 up to the capacity and is kept while playing). Per CPU Particle system: name, live scopes, particles, peak, capacity, bytes, dropped spawns, events and signals, and per stage (spawn, update) the path its last step ran on: path 'batch' (blocks of 32 particles, fast) or 'interpreter' with reason (gameIo, enumSelect, logical, branchGuard, statefulNode, customNodeState, particleRead, operation, signalFlow, boundCustomInput, columns, outOfMemory, spawnNeedsUpdate, events, valueError, timeContext, disabled), a readable reasonText, the node that caused it (nodeId, nodeName) and the particle evaluations on each path (batchedRuns, interpretedRuns) and, for a batched Update, the threads its last step ran on (lanes: large systems split their Update over several threads with the same result); the interpreter is far slower, so move or replace that node to speed the effect up. Counters: every drop, truncation and skip with the limit id and class that caused it (signalValueRejects: valued signal firings over the per-frame limit, game-signal-values-per-frame); nothing is thinned out silently. GPU time, GPU particles, vertices and the engine counters (fluid memory cap, visibility skip) are measured by the engines, not here (they read 0). Budget (#233, opt-in): the effect's budget group, priority and whenOver and its costs (1 effect, peak CPU particles); with `profilePath` (a .lfxprofile) the effect plays inside an effect world with that profile's budget at `tier` and the result says why it would disappear: runFrames / hiddenFrames / stoppedFrames, firstReducedSeconds, reason (worldEffects, worldCpuParticles, worldGpuParticles, groupEffects, groupCpuParticles, groupGpuParticles) and reasonText (\"group Ambient cpuParticles (812 of 500)\"), and the world's and its group's usage against their limits (limit null = unlimited). Without a profile, or with one without budget numbers, every limit is unlimited and nothing is reduced. Schedule: what a game's parallel effect world orders this effect by when it runs many effects over several threads: work (the runtime's work estimate: program nodes plus live CPU particles), weight (the cost weight the compiler wrote into the package: used for the first frames, before the effect is timed) and measuredMs (the smoothed measured advance time inside an effect world; 0 here, the editor plays one effect without one). The Preview panel's Statistics card shows the same numbers.")]
-    public static async Task<string> Measure(ActiveGraphProvider graphs,
+    [Description("Measure the active effect: compile it, play it from zero on the editor's native runtime for `seconds` (default 2, at most 60) at 60 frames a second, and return its costs. Effect: CPU time of advance (average and max ms a frame), CPU particles (last and peak), capacity and bytes (particle storage plus the systems' VMs; storage grows with the live particles in steps of 64 up to the capacity and is kept while playing). Per CPU Particle system: name, live scopes, particles, peak, capacity, bytes, dropped spawns, events and signals, and per stage (spawn, update) the path its last step ran on: path 'batch' (blocks of 32 particles, fast) or 'interpreter' with reason (gameIo, enumSelect, logical, branchGuard, statefulNode, customNodeState, particleRead, operation, signalFlow, boundCustomInput, columns, outOfMemory, spawnNeedsUpdate, events, valueError, timeContext, disabled), a readable reasonText, the node that caused it (nodeId, nodeName) and the particle evaluations on each path (batchedRuns, interpretedRuns) and, for a batched Update, the threads its last step ran on (lanes: large systems split their Update over several threads with the same result); the interpreter is far slower, so move or replace that node to speed the effect up. Counters: every drop, truncation and skip with the limit id and class that caused it (signalValueRejects: valued signal firings over the per-frame limit, game-signal-values-per-frame); nothing is thinned out silently. GPU time, GPU particles, vertices and the engine counters (fluid memory cap, visibility skip) are measured by the engines, not here (they read 0). Budget (#233, opt-in): the effect's budget group, priority and whenOver and its costs (1 effect, peak CPU particles); with `profilePath` (a .lfxprofile) the effect plays inside an effect world with that profile's budget at `tier` and the result says why it would disappear: runFrames / hiddenFrames / stoppedFrames, firstReducedSeconds, reason (worldEffects, worldCpuParticles, worldGpuParticles, groupEffects, groupCpuParticles, groupGpuParticles) and reasonText (\"group Ambient cpuParticles (812 of 500)\"), and the world's and its group's usage against their limits (limit null = unlimited). Without a profile, or with one without budget numbers, every limit is unlimited and nothing is reduced. Schedule: what a game's parallel effect world orders this effect by when it runs many effects over several threads: work (the runtime's work estimate: program nodes plus live CPU particles), weight (the cost weight the compiler wrote into the package: used for the first frames, before the effect is timed) and measuredMs (the smoothed measured advance time inside an effect world; 0 here, the editor plays one effect without one). CPU cost (#271, `cpuCost`, default true): what the effect's CPU side costs on this machine in the editor's native runtime, inside an effect world, after a 1 s warm-up that is not counted (an effect that ends within it is measured over its whole life: warmupSkipped), timing `seconds` of frames, measured twice: on 1 thread (the effect's own cost, as when a busy game gives it one thread) and on up to 8 threads (the editor's worker threads as lanes, as a game hands them over). Each run: threads, frames, meanMs / p95Ms / maxMs a frame, the mean ms a frame of particlesMs (CPU particle systems' steps, Field reads and writes inside them included), childrenMs (Spawnable children: spawn and retirement), fieldTopologyMs (World Field capture and settle, Point Sets and their topologies) and restMs (\"Spawn, Signals and the rest\": the parent graph, Spawn and Signal routing, scheduling; the mean minus the sections), meanParticles and peakParticles. Also compiledWeight (the #251 estimate, to compare with the measured ms), machine (the CPU's name), logicalCores and a caveat: rendering, the GPU and the engine's hand-off are not included, and console or other CPUs give other numbers, so compare before and after on the same quiet machine. The shared timeline (and the engine previews it drives) is paused while it runs and plays on afterwards; one measurement at a time. The Preview panel's Statistics card shows the same numbers.")]
+    public static async Task<string> Measure(ActiveGraphProvider graphs, EditorPlayback playback,
         [Description("How long to play the effect, in seconds (0 < seconds <= 60).")] double seconds = 2,
         [Description("Optional: a runtime profile (.lfxprofile) whose budget the measurement plays under (#233).")] string? profilePath = null,
-        [Description("Optional: the quality tier to play at, 0 Low .. 4 Cinematic (default High).")] int? tier = null)
+        [Description("Optional: the quality tier to play at, 0 Low .. 4 Cinematic (default High).")] int? tier = null,
+        [Description("Also measure the CPU cost on this machine on 1 thread and several (#271; default true; pauses the timeline while it runs).")] bool cpuCost = true)
     {
         var root = await ChatMcpExecution.InvokeAsync(() => graphs.Graph.Document.CreateSnapshot());
+        IDisposable? hold = null;
         try
         {
             var library = PreviewNativeLibrary.ResolveLibraryPath();
             var profile = string.IsNullOrWhiteSpace(profilePath) ? null : await File.ReadAllTextAsync(profilePath);
-            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds, 60, profile, tier));
+            if (cpuCost) hold = await ChatMcpExecution.InvokeAsync(() => playback.Hold("Timeline.HoldMeasuring"));
+            var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds, 60, profile, tier, cpuCost));
             return JsonSerializer.Serialize(Describe(report), JsonOptions);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or
@@ -52,6 +55,10 @@ public sealed class StatisticsMcpTools
             UnauthorizedAccessException)
         {
             throw new McpException(ex.Message);
+        }
+        finally
+        {
+            if (hold is not null) await ChatMcpExecution.InvokeAsync(() => { hold.Dispose(); return true; });
         }
     }
 
@@ -90,7 +97,26 @@ public sealed class StatisticsMcpTools
             limit = counter.LimitId, limitClass = counter.LimitClass
         }),
         budget = report.Budget?.Describe(),
+        cpuCost = report.CpuCost is { } cost ? new
+        {
+            single = DescribeRun(cost.Single),
+            parallel = cost.Parallel is { } parallel ? DescribeRun(parallel) : null,
+            warmupSeconds = cost.WarmupSeconds,
+            warmupSkipped = cost.WarmupSkipped,
+            compiledWeight = cost.CompiledWeight,
+            machine = cost.Machine,
+            logicalCores = cost.LogicalCores,
+            caveat = EffectCpuCostReport.Caveat
+        } : null,
         notMeasuredHere = new[] { "gpuTime", "gpuParticles", "vertices", "fluidDrops", "visibilitySkips" }
+    };
+
+    // #271: one run of the CPU cost measurement.
+    private static object DescribeRun(CpuCostRun run) => new
+    {
+        threads = run.Threads, frames = run.Frames, meanMs = run.MeanMs, p95Ms = run.P95Ms, maxMs = run.MaxMs,
+        particlesMs = run.ParticlesMs, childrenMs = run.ChildrenMs, fieldTopologyMs = run.FieldTopologyMs,
+        restMs = run.RestMs, meanParticles = run.MeanParticles, peakParticles = run.PeakParticles
     };
 
     // #151: the stage's path (batch or interpreter) and why.
