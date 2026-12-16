@@ -5,7 +5,7 @@ using LiberaFx.Services.Compilation;
 // #151 stage 0: the engine's Fountain template (Niagara, Unreal) rebuilt as a LIBERA FX graph, the fair speed
 // baseline every later #151 stage reports against (docs/design/cpu-particle-speed.md). It starts from the bundled
 // CpuFountain sample (same container, sprite renderer and fade curve) and changes what the template does
-// differently. Values come from the template's inventory (LiberaComparison.Niagara.Inventory, rapid iteration
+// differently. Values come from the template's inventory (Benchmark.LiberaComparison.Niagara.Inventory, rapid iteration
 // parameters); the template's centimetres become metres.
 internal static class EngineComparisonTemplateFixture
 {

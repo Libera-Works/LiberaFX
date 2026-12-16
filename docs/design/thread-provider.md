@@ -232,6 +232,10 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
   automatic threads (world advance 0.36–0.38). A parallel particle read before the completions was tried and measured
   2.40 → 2.59 ms (no gain), so it was not kept. An async advance gains nothing there either: the shared world completes
   in the last `_process`, and nothing of the game runs between it and drawing.
+  The shared world's `queue` checked for a duplicate by searching the pending list (up to ~500k comparisons a frame with
+  1,000 players); it now compares a pass stamp on the player. With 1,000 small effects queued by their own `_process`,
+  Godot's process time is 62–67 ms per frame either way (old check 134.5 in its first run, an outlier, and 62.2 in its second;
+  stamp 66.2–66.7): the search was not what costs there. The per-player `_process` and completion are (#257).
 - **Unity.** Not changed. Reads go through the C ABI's registry lock, so a parallel read needs a batched native read first.
   The shared world completes in `LateUpdate`, right before rendering, so an async advance has little game work to overlap.
 - **Against Niagara:** [Measured against Niagara](../site/engine-comparison.md). Many separate effects are bound by the

@@ -17,7 +17,7 @@ See docs/design/vm-typed-values.md, "Baseline".
 lifetime 1.4-1.75 s, about 15,800 live particles; engine-fountain-template.lfxp) through
 liberafx_particle_phase_benchmarks: 600 warm-up frames, then -TemplateFrames frames at 1/60 s, on each lane count of
 -Lanes (0 = automatic) and once on the interpreter. template.csv has one row per run; the Niagara side is measured in
-Unreal (LiberaComparison.Fountain.TemplateTiming).
+Unreal (Benchmark.LiberaComparison.Fountain.TemplateTiming).
 #>
 param(
     [Parameter(Mandatory)] [string] $OutDir,

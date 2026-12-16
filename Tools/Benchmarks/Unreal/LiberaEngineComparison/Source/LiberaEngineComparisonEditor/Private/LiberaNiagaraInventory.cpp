@@ -261,7 +261,7 @@ FString OutputDirectory()
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaNiagaraInventoryTest, "LiberaComparison.Niagara.Inventory",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaNiagaraInventoryTest, "Benchmark.LiberaComparison.Niagara.Inventory",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaNiagaraInventoryTest::RunTest(const FString&)

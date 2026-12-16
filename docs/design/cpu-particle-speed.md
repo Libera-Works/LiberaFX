@@ -15,10 +15,10 @@ baseline below.
   and Niagara are the engine's shipped binaries.
 - **Niagara:** the engine's `Fountain` emitter template as shipped, with only Spawn Rate changed from 90 to
   **10000/s** and its renderer disabled (`/Game/LiberaComparison/NS_LiberaFountain_Template`, built by
-  `LiberaComparison.Niagara.CreateAssets`). Simulation target CPU. Lifetime stays the template's random
+  `Benchmark.LiberaComparison.Niagara.CreateAssets`). Simulation target CPU. Lifetime stays the template's random
   **1.4–1.75 s**, so about **15,750** particles are alive in the steady state.
 - **LIBERA FX:** `engine-fountain-template.lfxp` (`Tests/EngineComparisonTemplateFixture.cs`), the bundled CpuFountain
-  sample rebuilt to the template's values (read from its inventory, `LiberaComparison.Niagara.Inventory`):
+  sample rebuilt to the template's values (read from its inventory, `Benchmark.LiberaComparison.Niagara.Inventory`):
 
   | Template module | Value | LIBERA FX graph |
   | --- | --- | --- |
@@ -36,7 +36,7 @@ baseline below.
   Not mirrored: the cone's "Distribution Along Cone Axis" bias, the mass, the material random, Niagara's
   interpolated spawn. The two graphs do comparable work per particle; they are not bit-equal effects.
 - **Steady state:** 600 warm-up frames (10 s) at 1/60 s, then 600 measured frames; 3 repeats.
-- **What is timed** (`LiberaComparison.Fountain.TemplateTiming`):
+- **What is timed** (`Benchmark.LiberaComparison.Fountain.TemplateTiming`):
   - Niagara: its own per-system counters (`FParticlePerfStats`: game thread tick, concurrent tick on task threads,
     finalize, end of frame) per frame, and the isolated world's tick wall time above an empty world as a cross-check.
   - LIBERA FX: `SpawnableHost::advance` wall time on the calling thread, no drawing.
@@ -56,7 +56,7 @@ baseline below.
 
 The world wall time above an empty world agrees with Niagara's counters (0.021–0.025 ms on the game thread). Niagara
 scales as a small fixed cost plus a linear part: 0.0063 ms at ~525 live particles, 0.010 ms at ~5,250
-(`LiberaComparison.Fountain.Timing`, same run).
+(`Benchmark.LiberaComparison.Fountain.Timing`, same run).
 
 - **Per particle:** Niagara about 1.2 ns, LIBERA FX batch about 90 ns, interpreter about 1.2 µs. The batch path is
   about **75–80× slower** than Niagara here; the interpreter about 1,000×.
@@ -75,11 +75,11 @@ scales as a small fixed cost plus a linear part: 0.0063 ms at ~525 live particle
   system that never advanced. `TickWorld` now advances `GFrameCounter` (Timing, TemplateTiming, Lifecycle).
 - Niagara refuses to activate without a renderer (`FApp::CanEverRender`), so these tests need a real RHI
   (`-RenderOffscreen`), not `-NullRHI`.
-- `LiberaComparison.Niagara.CreateAssets` read `-LiberaComparisonSpawnRates=a,b` only up to the comma.
+- `Benchmark.LiberaComparison.Niagara.CreateAssets` read `-LiberaComparisonSpawnRates=a,b` only up to the comma.
 - The inventory now also lists each script's rapid iteration parameters: the literal module inputs (Spawn Rate,
   Lifetime Min/Max, cone, speed range, drag) live there, not on graph pins.
 - Known mismatch, not fixed here: the 1k/10k Niagara systems use rates from the LIBERA sample's 3 s lifetime, so
-  Niagara holds ~525 / ~5,250 particles against LIBERA's 1,000 / 10,000 in `LiberaComparison.Fountain.Timing`. The
+  Niagara holds ~525 / ~5,250 particles against LIBERA's 1,000 / 10,000 in `Benchmark.LiberaComparison.Fountain.Timing`. The
   template comparison above uses the same rate on both sides.
 
 ### Rerun
@@ -90,8 +90,8 @@ dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --engine-
 # an isolated UE 5.9 project with LiberaRuntimeForUnreal (Install-LiberaRuntimeForUnreal.ps1 -Link) and
 # Tools/Benchmarks/Unreal/LiberaEngineComparison junctioned into Plugins; build MyProjectEditor, then, under the
 # unreal engine lock, one group per launch:
-UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="<1k>,<10k>"
-UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests LiberaComparison.Fountain.TemplateTiming; Quit" -unattended -RenderOffscreen -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
+UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="<1k>,<10k>"
+UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Fountain.TemplateTiming; Quit" -unattended -RenderOffscreen -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 ```
 
 Output: `<output>/unreal-fountain-template-timing.csv`.
@@ -112,7 +112,7 @@ inside Unreal, on the same fixture (`engine-fountain-template.lfxp`, ~15,835 liv
 - `liberafx_particle_phase_benchmarks <.lfxp> <warm-up> <frames> [--interpreter]` steps one host and prints the
   mean wall time of `advance`, the phase table (timer builds), the step table and the allocations per measured frame.
   Unlike `liberafx_particle_host_benchmarks` it accepts a changing particle count (continuous emission).
-- `LiberaComparison.Fountain.TemplateTiming` now also measures the whole `ULiberaEffectComponent` (unshared
+- `Benchmark.LiberaComparison.Fountain.TemplateTiming` now also measures the whole `ULiberaEffectComponent` (unshared
   simulation, game thread) as world time above an empty world, like Niagara: tick, step, draw data, render proxy.
   `-LiberaComparisonLiberaOnly` skips the Niagara rows (Niagara's perf stats need a render thread, so not with
   `-onethread`).
@@ -177,7 +177,7 @@ checks), the next target together with the sprite draw data.
 
 ### Draw cost: simulation and draw submission, both engines
 
-`LiberaComparison.Fountain.DrawTiming` measures each engine in a world with a scene capture rendering every frame
+`Benchmark.LiberaComparison.Fountain.DrawTiming` measures each engine in a world with a scene capture rendering every frame
 (render thread flushed), above the same world empty, once without and once with the view; simulation alone is
 TemplateTiming. Template fountain, ~15.8k live, ms per frame, after fix 1:
 
@@ -512,7 +512,7 @@ particles per lane. What stays serial in the template fountain: Spawn (~167 birt
 records, about 0.1 ms. Against the stage 0 table: 1.43 ms (batch, Unreal) → about 0.19 ms here in CMake Release;
 Niagara's 0.018 ms is still about 10× ahead on the simulation.
 
-In Unreal 5.9 (`LiberaComparison.Fountain.TemplateTiming`, the same fixture, measured while .NET suites loaded the
+In Unreal 5.9 (`Benchmark.LiberaComparison.Fountain.TemplateTiming`, the same fixture, measured while .NET suites loaded the
 machine): the host on the calling thread with the Core pool 0.38–0.63 ms per frame (stage 0: 1.43–1.47); the whole
 `ULiberaEffectComponent` (its lanes on UE tasks, `FLiberaTaskScheduler::GetLaneScheduler`) 0.56–0.67 ms of world time
 above an empty world. The 138 `Libera.*` automation tests pass with the UE task lanes.

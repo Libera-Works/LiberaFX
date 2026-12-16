@@ -1,19 +1,19 @@
 // Engine comparison (#144): Niagara CPU Fountain against its LIBERA FX mirror inside one Unreal process.
 //
-// LiberaComparison.Fountain.Timing   simulation-only timing at 1k and 10k steady-state particles
+// Benchmark.LiberaComparison.Fountain.Timing   simulation-only timing at 1k and 10k steady-state particles
 //   Niagara: the generated system assets (renderers disabled) tick in an isolated game world. Reported:
 //     Niagara's own per-system counters (fx.ParticlePerfStats: game thread tick, concurrent tick on task
 //     threads, finalize, end of frame), the world tick wall time above an empty world, and the process CPU
 //     time (all threads) above an empty world.
 //   LIBERA FX: liberafx::SpawnableHost::advance on the calling thread, automatic (batch) and interpreter,
 //     no drawing. One thread, so CPU time = wall time.
-// LiberaComparison.Fountain.TemplateTiming (#151 stage 0)  the engine's Fountain template at Spawn Rate 10000/s
+// Benchmark.LiberaComparison.Fountain.TemplateTiming (#151 stage 0)  the engine's Fountain template at Spawn Rate 10000/s
 //   against engine-fountain-template.lfxp; Niagara on the game thread and with its default async tick.
-// LiberaComparison.Fountain.Capture  the visual systems side by side at the same simulated time.
+// Benchmark.LiberaComparison.Fountain.Capture  the visual systems side by side at the same simulated time.
 //
 // Arguments: -LiberaComparisonFixtures=<dir with engine-fountain-*.lfxp> -LiberaComparisonOutput=<dir>
 //   [-LiberaComparisonWarmup=<frames>] [-LiberaComparisonFrames=<frames>] [-LiberaComparisonRepeats=<n>]
-// Assets come from LiberaComparison.Niagara.CreateAssets (editor module): /Game/LiberaComparison/NS_*.
+// Assets come from Benchmark.LiberaComparison.Niagara.CreateAssets (editor module): /Game/LiberaComparison/NS_*.
 
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/Engine.h"
@@ -299,7 +299,7 @@ FLiberaRun RunLiberaHost(const TArray<uint8>& bytes, bool batching, int32 warmup
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainTimingTest, "LiberaComparison.Fountain.Timing",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainTimingTest, "Benchmark.LiberaComparison.Fountain.Timing",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaFountainTimingTest::RunTest(const FString&)
@@ -362,7 +362,7 @@ bool FLiberaFountainTimingTest::RunTest(const FString&)
 // Niagara runs with fx.Niagara.SystemSimulation.AllowASync 0 (the game thread) and 1 (the default: task threads);
 // the Vector VM runs one emitter's chunks one after another either way. LIBERA FX has no worker split for one
 // system yet, so its rows are the calling thread.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainTemplateTimingTest, "LiberaComparison.Fountain.TemplateTiming",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainTemplateTimingTest, "Benchmark.LiberaComparison.Fountain.TemplateTiming",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaFountainTemplateTimingTest::RunTest(const FString&)
@@ -379,7 +379,7 @@ bool FLiberaFountainTemplateTimingTest::RunTest(const FString&)
     const auto repeats = IntArgument(TEXT("LiberaComparisonRepeats="), 3);
     auto* system = LoadObject<UNiagaraSystem>(nullptr,
         TEXT("/Game/LiberaComparison/NS_LiberaFountain_Template.NS_LiberaFountain_Template"));
-    if (!TestNotNull(TEXT("Niagara template system (run LiberaComparison.Niagara.CreateAssets)"), system)) return false;
+    if (!TestNotNull(TEXT("Niagara template system (run Benchmark.LiberaComparison.Niagara.CreateAssets)"), system)) return false;
     system->WaitForCompilationComplete();
     auto* async = IConsoleManager::Get().FindConsoleVariable(TEXT("fx.Niagara.SystemSimulation.AllowASync"));
     if (!TestNotNull(TEXT("fx.Niagara.SystemSimulation.AllowASync"), async)) return false;
@@ -432,7 +432,7 @@ bool FLiberaFountainTemplateTimingTest::RunTest(const FString&)
 // world empty, once without a view and once with a scene capture rendering it every frame (the render thread is
 // flushed each frame, so its work is inside the wall time). Draw-related cost = with view - without view; Niagara
 // builds its draw data (GetDynamicMeshElements, vertex upload) only for a view. Simulation alone: TemplateTiming.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainDrawTimingTest, "LiberaComparison.Fountain.DrawTiming",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainDrawTimingTest, "Benchmark.LiberaComparison.Fountain.DrawTiming",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaFountainDrawTimingTest::RunTest(const FString&)
@@ -449,7 +449,7 @@ bool FLiberaFountainDrawTimingTest::RunTest(const FString&)
     const auto repeats = IntArgument(TEXT("LiberaComparisonRepeats="), 3);
     auto* system = LoadObject<UNiagaraSystem>(nullptr,
         TEXT("/Game/LiberaComparison/NS_LiberaFountain_Template.NS_LiberaFountain_Template"));
-    if (!TestNotNull(TEXT("Niagara template system (run LiberaComparison.Niagara.CreateAssets)"), system)) return false;
+    if (!TestNotNull(TEXT("Niagara template system (run Benchmark.LiberaComparison.Niagara.CreateAssets)"), system)) return false;
     system->WaitForCompilationComplete();
     auto bytes = TArray<uint8>{};
     const auto fixture = FPaths::Combine(fixtures, TEXT("engine-fountain-template.lfxp"));
@@ -527,7 +527,7 @@ bool FLiberaFountainDrawTimingTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainCaptureTest, "LiberaComparison.Fountain.Capture",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainCaptureTest, "Benchmark.LiberaComparison.Fountain.Capture",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaFountainCaptureTest::RunTest(const FString&)

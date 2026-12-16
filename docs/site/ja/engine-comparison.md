@@ -75,7 +75,7 @@ LIBERA FX の 2 つの列は 2 回ずつ測りました。**前** は #256 の 2
 $env:LIBERAFX_DATA_ROOT = '<空のフォルダー>'
 dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --engine-comparison-fixtures <新しいフォルダー>
 # Niagara のシステムを作業用プロジェクトに作る（Rate = 生きている粒の数 / テンプレートの平均寿命 1.575 秒）
-UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="333.33,3333.33" -LiberaComparisonDrawRates="0.635,635"
+UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="333.33,3333.33" -LiberaComparisonDrawRates="0.635,635"
 # 実際に動いているゲームで測る。<dir>/unreal-scaling.csv に書く
 UnrealEditor <project> -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -ExecCmds="libera.Comparison.Scaling" -LiberaComparisonFixtures=<fixtures> -LiberaComparisonOutput=<dir>
 ```

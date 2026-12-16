@@ -213,15 +213,15 @@ One fountain, defined once. `Tests --engine-comparison-fixtures <dir>` (`Tests/E
 - `engine-fountain-sim-10/1k/10k.lfxp`: the same graph. Only the container's rate (live count / lifetime) and capacity change.
 - `engine-fountain-spec.json`: the sample's own values, read from its nodes by name: lifetime, diameter, tint, upward velocity, horizontal spread, gravity, the fade curve's keys and the rates.
 
-The engine-native fountains are built from that spec, so the LIBERA FX side of the benchmark is the sample itself, not a tuned graph. The plan is to make the sample mirror the Niagara Fountain template once the template is inventoried on Unreal 5.9 (`LiberaComparison.Niagara.Inventory`). The spec and every engine side then follow automatically.
+The engine-native fountains are built from that spec, so the LIBERA FX side of the benchmark is the sample itself, not a tuned graph. The plan is to make the sample mirror the Niagara Fountain template once the template is inventoried on Unreal 5.9 (`Benchmark.LiberaComparison.Niagara.Inventory`). The spec and every engine side then follow automatically.
 
 ### Unreal: Niagara (manual runs only)
 
 The Unreal side is the `LiberaEngineComparison` plugin (`Tools/Benchmarks/Unreal/LiberaEngineComparison`, not shipped). Junction it into an isolated project's `Plugins` folder and run its tests by name, one group at a time, on an idle machine:
 
-- `LiberaComparison.Niagara.Inventory` (`-LiberaComparisonOutput=<dir>`): writes the Fountain template's emitter inventory.
-- `LiberaComparison.Niagara.CreateAssets` (`-LiberaComparisonSpawnRates=<1k rate>,<10k rate>`, from `engine-fountain-spec.json`): saves `/Game/LiberaComparison/NS_LiberaFountain_*` into the project.
-- `LiberaComparison.Fountain.Timing`, `.Lifecycle`, `.Instances` and `.Capture` (`-LiberaComparisonFixtures=<Tests --engine-comparison-fixtures output>`, `-LiberaComparisonOutput=<dir>`): need the assets above; write CSVs and the side-by-side picture.
+- `Benchmark.LiberaComparison.Niagara.Inventory` (`-LiberaComparisonOutput=<dir>`): writes the Fountain template's emitter inventory.
+- `Benchmark.LiberaComparison.Niagara.CreateAssets` (`-LiberaComparisonSpawnRates=<1k rate>,<10k rate>`, from `engine-fountain-spec.json`): saves `/Game/LiberaComparison/NS_LiberaFountain_*` into the project.
+- `Benchmark.LiberaComparison.Fountain.Timing`, `.Lifecycle`, `.Instances` and `.Capture` (`-LiberaComparisonFixtures=<Tests --engine-comparison-fixtures output>`, `-LiberaComparisonOutput=<dir>`): need the assets above; write CSVs and the side-by-side picture.
 
 They are measurements, not correctness checks, so the automatic Unreal run leaves them out: `run-ue-tests.ps1` and `Tools/Select-Tests.ps1` filter with `StartsWith:Libera`, which matches `Libera.*` only. The engine behaviour they touch is covered by the `Libera.*` tests.
 

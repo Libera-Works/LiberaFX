@@ -94,7 +94,7 @@ repository: the Niagara systems are built in your scratch project from the engin
 $env:LIBERAFX_DATA_ROOT = '<empty folder>'
 dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --engine-comparison-fixtures <new dir>
 # Niagara systems into the scratch project (rates = live count / the template's mean lifetime, 1.575 s)
-UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="333.33,3333.33" -LiberaComparisonDrawRates="0.635,635"
+UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests Benchmark.LiberaComparison.Niagara.CreateAssets; Quit" -unattended -RenderOffscreen -LiberaComparisonSpawnRates="333.33,3333.33" -LiberaComparisonDrawRates="0.635,635"
 # the measurement, in a running game; writes <dir>/unreal-scaling.csv
 UnrealEditor <project> -game -windowed -ResX=1280 -ResY=720 -nosplash -unattended -ExecCmds="libera.Comparison.Scaling" -LiberaComparisonFixtures=<fixtures> -LiberaComparisonOutput=<dir>
 ```

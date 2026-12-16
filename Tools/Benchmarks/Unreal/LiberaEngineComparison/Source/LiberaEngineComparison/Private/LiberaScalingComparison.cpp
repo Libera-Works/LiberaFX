@@ -2,7 +2,7 @@
 // `stat unit` (the engine's own game thread, render thread and GPU times of each frame), in steady state.
 //
 //   Niagara           N systems (the engine's Fountain template, sprites, CPU simulation: NS_LiberaFountain_Draw1 /
-//                     Draw1k from LiberaComparison.Niagara.CreateAssets with -LiberaComparisonDrawRates)
+//                     Draw1k from Benchmark.LiberaComparison.Niagara.CreateAssets with -LiberaComparisonDrawRates)
 //   LIBERA effects    N effects (engine-fountain-sim-1 / -1k), shared simulation
 //   LIBERA points     1 effect drawing N fountains at N points a Libera Point Source publishes under
 //                     LiberaComparison/Fountains (engine-fountain-points-<N>x<1|1k>)
@@ -191,7 +191,7 @@ class FRunner
             auto* system = LoadObject<UNiagaraSystem>(nullptr, *path);
             if (!system)
             {
-                UE_LOG(LogTemp, Error, TEXT("Scaling: missing %s (run LiberaComparison.Niagara.CreateAssets with -LiberaComparisonDrawRates)"), *path);
+                UE_LOG(LogTemp, Error, TEXT("Scaling: missing %s (run Benchmark.LiberaComparison.Niagara.CreateAssets with -LiberaComparisonDrawRates)"), *path);
                 return;
             }
             for (const auto& point : points)

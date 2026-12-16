@@ -114,7 +114,7 @@ UNiagaraSystem* CreateSystem(UNiagaraEmitter& templateEmitter, const FString& na
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaNiagaraComparisonAssetsTest, "LiberaComparison.Niagara.CreateAssets",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaNiagaraComparisonAssetsTest, "Benchmark.LiberaComparison.Niagara.CreateAssets",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaNiagaraComparisonAssetsTest::RunTest(const FString&)

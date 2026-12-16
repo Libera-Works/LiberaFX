@@ -3,12 +3,12 @@
 // Unreal Insights trace (-trace=cpu,frame,task -statnamedevents) can attribute all-thread work to it; the
 // test also writes its own wall-clock samples (min / median / p95 / max).
 //
-// LiberaComparison.Fountain.Lifecycle   cold first spawn, warm spawn with and without pooling, first
+// Benchmark.LiberaComparison.Fountain.Lifecycle   cold first spawn, warm spawn with and without pooling, first
 //                                        simulated frame, deactivate + destroy / return to pool, burst of
 //                                        100 instances in one frame, memory per instance
-// LiberaComparison.Fountain.Instances   per-frame cost of 1 / 10 / 100 / 1000 instances x ~10 particles
+// Benchmark.LiberaComparison.Fountain.Instances   per-frame cost of 1 / 10 / 100 / 1000 instances x ~10 particles
 //
-// Arguments as LiberaComparison.Fountain.Timing (-LiberaComparisonFixtures, -LiberaComparisonOutput).
+// Arguments as Benchmark.LiberaComparison.Fountain.Timing (-LiberaComparisonFixtures, -LiberaComparisonOutput).
 
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -146,7 +146,7 @@ UNiagaraSystem* LoadSystem(FAutomationTestBase& test, const TCHAR* name)
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainLifecycleTest, "LiberaComparison.Fountain.Lifecycle",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainLifecycleTest, "Benchmark.LiberaComparison.Fountain.Lifecycle",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaFountainLifecycleTest::RunTest(const FString&)
@@ -166,7 +166,7 @@ bool FLiberaFountainLifecycleTest::RunTest(const FString&)
         const auto empty = EmptyTickMs(*world, 120);
         // Cold: the first instance this process ever creates of the (already loaded and compiled) system.
         {
-            TRACE_CPUPROFILER_EVENT_SCOPE_STR("LiberaComparison.Niagara.ColdSpawn");
+            TRACE_CPUPROFILER_EVENT_SCOPE_STR("Benchmark.LiberaComparison.Niagara.ColdSpawn");
             FSamples spawn, first;
             const auto start = NowMs();
             auto* component = Spawn(*world, *system, ENCPoolMethod::None, FVector::ZeroVector);
@@ -189,7 +189,7 @@ bool FLiberaFountainLifecycleTest::RunTest(const FString&)
                 for (auto* component : primed) Release(component, pooling);
                 TickWorld(*world);
             }
-            TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(*(TEXT("LiberaComparison.Niagara.WarmSpawn.") + label));
+            TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(*(TEXT("Benchmark.LiberaComparison.Niagara.WarmSpawn.") + label));
             FSamples spawn, first, release;
             for (auto index = 0; index < kIterations; ++index)
             {
@@ -210,7 +210,7 @@ bool FLiberaFountainLifecycleTest::RunTest(const FString&)
         for (const auto pooling : {ENCPoolMethod::None, ENCPoolMethod::ManualRelease})
         {
             const auto label = pooling == ENCPoolMethod::None ? FString(TEXT("no pool")) : FString(TEXT("pool"));
-            TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(*(TEXT("LiberaComparison.Niagara.Burst100.") + label));
+            TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(*(TEXT("Benchmark.LiberaComparison.Niagara.Burst100.") + label));
             FSamples calls, frame, next;
             for (auto burst = 0; burst < 10; ++burst)
             {
@@ -340,7 +340,7 @@ bool FLiberaFountainLifecycleTest::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainInstancesTest, "LiberaComparison.Fountain.Instances",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFountainInstancesTest, "Benchmark.LiberaComparison.Fountain.Instances",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaFountainInstancesTest::RunTest(const FString&)
@@ -369,7 +369,7 @@ bool FLiberaFountainInstancesTest::RunTest(const FString&)
                 for (const auto& emitter : controller->GetSystemInstance_Unsafe()->GetEmitters()) particles += emitter->GetNumParticles();
         FSamples frame;
         {
-            TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(*FString::Printf(TEXT("LiberaComparison.Niagara.Instances.%d"), count));
+            TRACE_CPUPROFILER_EVENT_SCOPE_TEXT(*FString::Printf(TEXT("Benchmark.LiberaComparison.Niagara.Instances.%d"), count));
             for (auto index = 0; index < frames; ++index) frame.Add(TickWorld(*world) - empty);
         }
         rows.Add(frame.Row(TEXT("niagara"), FString::Printf(TEXT("%d instances (%d particles): world frame above empty"), count, particles), TEXT("ms")));
