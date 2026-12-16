@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Compilation;
 
-// Constraint pillar (#108, #193; docs/design/constraint-pillar.md). The Constraint Solver node lowers to the runtime op
+// Constraint domain (#108, #193; docs/design/constraint-domain.md). The Constraint Solver node lowers to the runtime op
 // CpuParticleConstraintRuntime (0xC1) in the Update program; its parameters travel as four Vector4 constants. Its links
 // come from Topology: the ◆ names it picks (Stretch, and optionally Bend) are built by hidden Topology Points sets of the
 // scope's Point Set table (ConstraintTopologies), and the op names those sets by index. The solver's per-particle state

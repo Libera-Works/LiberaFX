@@ -1,4 +1,4 @@
-// #193 Constrain Points (docs/design/constraint-pillar.md §4): the Constraint pillar on a Point Set. The Constraint owns
+// #193 Constrain Points (docs/design/constraint-domain.md §4): the Constraint domain on a Point Set. The Constraint owns
 // a position and a velocity a point (keyed by the point's index in its source set), moves free points by Gravity, solves
 // the links its ◆ topologies give with ConstraintCore (the same solver the CPU particle Constraint Solver uses), and
 // publishes the constrained set in the source's place: Topology, Draw and the other readers see the constrained points.

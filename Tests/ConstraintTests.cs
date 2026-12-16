@@ -8,7 +8,7 @@ using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
-// Constraint pillar for CPU particles (#108, #193; docs/design/constraint-pillar.md): the Constraint Solver's compile
+// Constraint domain for CPU particles (#108, #193; docs/design/constraint-domain.md): the Constraint Solver's compile
 // rules (links from a ◆ topology of the particle) and channel layout, then compiled packages run in the native CPU
 // runtime (rope length, pin, break, Collide Plane, Tension, determinism, the two samples). Runtime/tests/ConstraintTests.cpp runs the fixtures written by
 // `--constraint-fixtures <dir>` in ctest.

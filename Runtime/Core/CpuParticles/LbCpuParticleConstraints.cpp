@@ -1,4 +1,4 @@
-// Constraint pillar (#108, #193; docs/design/constraint-pillar.md). ConstraintCore: XPBD distance links between points
+// Constraint domain (#108, #193; docs/design/constraint-domain.md). ConstraintCore: XPBD distance links between points
 // named by stable id, the links given by Topology (setLinks), pins through InvMass, a Collide Plane inside the
 // iterations, and links that break past a stretch ratio. Substeps re-predict positions from the free-motion velocity;
 // each substep runs Jacobi iterations on the owner side with an accumulated Lagrange multiplier per link end: every
@@ -361,7 +361,7 @@ auto ConstraintSolver::solve(ParticleStorage& storage, std::size_t capacity, dou
     requested = false;
     auto& position = storage.position;
     auto& custom = storage.custom;
-    // The topology's links as of the end of the previous advance (constraint-pillar.md §2).
+    // The topology's links as of the end of the previous advance (constraint-domain.md §2).
     core.clearLinks();
     const auto add = [&](std::uint32_t source, std::uint32_t sets, bool bend) noexcept {
         for (auto set = std::size_t{source}; library && set < std::size_t{source} + sets && set < library->sources.size(); ++set)

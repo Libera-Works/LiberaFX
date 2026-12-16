@@ -1,5 +1,5 @@
 {
-  // GPU constraint solver (#108, #193 stage C, docs/design/constraint-pillar.md): XPBD distance links between GPU
+  // GPU constraint solver (#108, #193 stage C, docs/design/constraint-domain.md): XPBD distance links between GPU
   // particles, solved owner-side with Jacobi iterations so each thread writes only its own particle. The links come
   // from Topology: the program's link topologies (◆ Stretch / Bend) are built as topology draws (identify bit: every
   // built point carries its source slot), and the kernels below turn their segments into each particle's link slots.

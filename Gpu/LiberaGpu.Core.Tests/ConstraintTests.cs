@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using LiberaGpu.Core;
 
-// Constraint System (#108, #193 stage C, docs/design/constraint-pillar.md) on GPU particles: settings validation,
+// Constraint System (#108, #193 stage C, docs/design/constraint-domain.md) on GPU particles: settings validation,
 // lowering (InvMass, hidden solver words), export metadata, and a managed twin of the GpuConstraint kernels
 // (Runtime/Shared/Shaders/GpuConstraint/GpuConstraint.lsl) that runs the sample programs step by step on
 // slot-addressed buffers laid out by the compiled metadata, in float32 like the GPU. The links come from a topology the

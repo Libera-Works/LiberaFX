@@ -371,7 +371,7 @@ struct PathIndex final {
     // count/length are 0 and the IDs are 0.
     auto query(std::size_t slot, std::uint64_t id) const noexcept -> PathResult;
 };
-// Constraint pillar (#108, #193; docs/design/constraint-pillar.md; LbCpuParticleConstraints.cpp). XPBD distance links
+// Constraint domain (#108, #193; docs/design/constraint-domain.md; LbCpuParticleConstraints.cpp). XPBD distance links
 // between points named by stable id, solved Jacobi-style on the owner side. The links come from Topology (setLinks:
 // the id pairs a topology rule joined, Stretch or Bend), never from the solver itself. Per-link state (the rest length
 // captured the first step both ends are alive, broken) is a table sorted by id pair; a link the topology no longer
@@ -457,7 +457,7 @@ struct ConstraintSolver final {
 };
 struct PointSetSource;
 struct PointSetLibrary;
-// #193 Constrain Points (constraint-pillar.md §4): a Point Set whose points the Constraint owns. It keeps a position and
+// #193 Constrain Points (constraint-domain.md §4): a Point Set whose points the Constraint owns. It keeps a position and
 // a velocity a point, moves them by Gravity, solves the links its ◆ topologies give (built over this set at the end of
 // the previous advance) and publishes the constrained set in the source's place. Pinned points (InvMass <= 0) follow
 // the source. LbCpuParticleConstrainedPoints.cpp.

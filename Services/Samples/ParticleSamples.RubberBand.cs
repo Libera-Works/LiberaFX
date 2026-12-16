@@ -3,7 +3,7 @@ using LiberaFx.Services.Compilation;
 
 namespace LiberaFx.Services.Samples;
 
-// #193 DirectRubberBand (docs/site/constraints.md): the Constraint pillar on a Point Set, no particles. A Disk's rim
+// #193 DirectRubberBand (docs/site/constraints.md): the Constraint domain on a Point Set, no particles. A Disk's rim
 // (Sort Points: one strip a ring) is joined into the closed ring ◆ Band by Point Order. Constrain Points on the Point Set
 // "Band" takes ◆ Band as its links, so the ring hangs like a rubber band from its two pinned ends (Point Attributes:
 // InvMass 0 at |x| > 0.95 and at the Disk's centre) and stretches under gravity. A Direct Ribbon draws ◆ Band, which

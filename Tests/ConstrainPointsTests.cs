@@ -7,7 +7,7 @@ using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
-// #193 Constrain Points (docs/design/constraint-pillar.md §4): the Constraint pillar on a Point Set, no particles. The
+// #193 Constrain Points (docs/design/constraint-domain.md §4): the Constraint domain on a Point Set, no particles. The
 // DirectRubberBand sample compiles (the card's links are hidden Topology Points sets over Band; InvMass is read from the
 // Point Attributes column), the card refuses what it cannot do, and on the native runtime the ring hangs from its pins:
 // the pinned ends stay put, the free rim sags under gravity and comes to rest, and the Direct Ribbon draws it.

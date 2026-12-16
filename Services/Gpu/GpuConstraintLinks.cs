@@ -5,7 +5,7 @@ using LiberaFx.Services.Compilation;
 namespace LiberaFx.Services.Gpu;
 
 /// <summary>
-/// #193 stage C (docs/design/constraint-pillar.md): a GPU Constraint Solver takes its links from Topology. The ◆ names its
+/// #193 stage C (docs/design/constraint-domain.md): a GPU Constraint Solver takes its links from Topology. The ◆ names its
 /// settings pick (Stretch, and optionally Bend) are built over the system's own particles as extra publish-only topology
 /// draws marked <see cref="GpuTopologyDraw.Links"/>: the engine builds each with the identify bit, then GpuConstraint's
 /// Reset / Gather / Link kernels turn the built segments into the particles' link slots for the next step (the CPU's

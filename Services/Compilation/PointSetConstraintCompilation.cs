@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Compilation;
 
-// #193 Constrain Points (docs/design/constraint-pillar.md §4): the Constraint pillar on a Point Set. The card sits between
+// #193 Constrain Points (docs/design/constraint-domain.md §4): the Constraint domain on a Point Set. The card sits between
 // the source and the Point Set Output; the Constraint then owns the set's positions and publishes the constrained set
 // under the output's name. Its links are ◆ topologies whose Source is this Point Set, built by hidden Topology Points
 // sets (CpuParticleCompilation.ConstraintPointSetName) at the end of each advance and read by the next one.

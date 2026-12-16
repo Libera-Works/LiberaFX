@@ -5,7 +5,7 @@ namespace LiberaGpu.Core;
 /// Update kernel, S substeps x N Jacobi iterations, each thread writing only its own particle. Its links come from
 /// Topology: <see cref="StretchTopology"/> (and optionally <see cref="BendTopology"/>) name ◆ topologies of this
 /// system's particles; the package builds them every step and the solver reads the pairs of the previous step
-/// (docs/design/constraint-pillar.md). Names and defaults are the shared CPU/GPU contract.
+/// (docs/design/constraint-domain.md). Names and defaults are the shared CPU/GPU contract.
 /// </summary>
 public sealed record GpuConstraintSettings
 {

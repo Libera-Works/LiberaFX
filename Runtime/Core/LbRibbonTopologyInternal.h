@@ -60,9 +60,9 @@ struct LiberaRibbonTopology final {
     // without it (shorter vector) has no flags.
     std::vector<std::uint32_t> flags;
     std::vector<LiberaRibbonPoint> scaled;  // generate scratch
-    // #193 (constraint-pillar.md §3): the point pairs the rule joined in the last update, by stable point id (a
+    // #193 (constraint-domain.md §3): the point pairs the rule joined in the last update, by stable point id (a
     // particle's spawn id, a Point Set point's id), smaller id first, before the Filter splits strips. The Constraint
-    // pillar reads them; rules without point pairs (Radial, Trail) leave it empty.
+    // domain reads them; rules without point pairs (Radial, Trail) leave it empty.
     std::vector<std::array<std::uint64_t, 2>> links;
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
