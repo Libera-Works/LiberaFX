@@ -122,7 +122,8 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
     if (op == 14) return lanes(type);
     if (op == 9 || op == 15 || op == 16) return 3; // 16 Random(seed, sample, stream), #213: sample and stream optional
     if (basicMath) return 2;
-    if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48) return 2;
+    if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48 || op == 75 || op == 76)
+        return 2;
     if (op >= 30 && op <= 32) return 3;
     if ((op >= 38 && op <= 40) || op == 66) return 4;
     if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58) return 1;
@@ -171,9 +172,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
-        // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182) and 69 (Emit Event, #175). #225: no
-        // Constant (0); constants are pool operands.
-        if (op == 0 || (op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && op != 69) || type > 6 || instruction.flags != 0)
+        // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175) and 70..76 (the
+        // Fast ops, #144; #252). #225: no Constant (0); constants are pool operands.
+        if (op == 0 || (op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 76)) || type > 6 ||
+            instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
         const auto operands = arity(op, type);
@@ -224,9 +226,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             valid = aux == 12 || aux == 13 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
                 : (aux >= 28 && aux <= 31) || (aux >= 7 && aux <= 10) ? type == 6 : aux < 7 && type == uniformTypes[aux];
         }
-        else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48)
+        else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
         {
-            valid = aux == 0 && ((op == 26 || op == 30 || op == 31 || op == 48) ? isFloat(type) : type != 3);
+            // 75 FAtan2 and 76 FPow (#252): float lanes, b broadcast from a Float, as Pow.
+            valid = aux == 0 && ((op == 26 || op == 30 || op == 31 || op == 48 || op >= 75) ? isFloat(type) : type != 3);
             auto exact = false;
             for (auto j = 0u; j < operands; ++j)
             {
@@ -270,8 +273,9 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         {
             valid = aux == 0 && type != 3 && argType(0) == type;
         }
-        else if ((op >= 20 && op <= 23) || (op >= 27 && op <= 29) || op == 36)
+        else if ((op >= 20 && op <= 23) || (op >= 27 && op <= 29) || op == 36 || (op >= 70 && op <= 74))
         {
+            // 70..74 FSin, FCos, FTan, FExp, FLog (#252): float lanes, as Sin and Exp.
             valid = aux == 0 && isFloat(type) && argType(0) == type;
         }
         else if (op == 32)
@@ -423,7 +427,8 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
         size == gpu::gpuPacketBytes(out.count, out.constants);
 }
 
-// The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182);
+// The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182),
+// 70..76 (the Fast ops, #144; #252);
 // operands that name written register words or pool constants (#225); attribute reads 0..11, and 12.. inside the
 // customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform
 // inputs (op 2) the kernel provides.
@@ -441,7 +446,8 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
         for (const auto operand : instruction.args)
             references &= operand == detail::kLbMissingRegister || (words.valid(operand) && validConstants(words, operand));
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66) || !references || type > 6 ||
+        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 76)) || !references ||
+            type > 6 ||
             (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
             (op == 1 && aux > 11 && aux + width > 12 + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;

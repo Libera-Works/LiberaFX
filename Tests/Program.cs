@@ -428,6 +428,12 @@ internal static class Program
             LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
             return;
         }
+        if (args is ["--gpu-fast-math"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GpuFastMathTests.Run();
+            return;
+        }
         if (args is ["--gpu-event-spawn"])
         {
             InitializeIsolatedUi();

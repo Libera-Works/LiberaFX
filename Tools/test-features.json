@@ -1202,6 +1202,7 @@
       "group": "particles",
       "summary": "GPU particle compiler (LiberaGpu.Core), GPU editor workspace, program delivery and the per-engine compute runtimes.",
       "paths": [
+        "Tests/GpuFastMathTests.cs",
         "Runtime/tests/cmake/gpu-particles.cmake",
         "Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt",
         "Runtime/Integrations/Unity/GPU-USAGE.txt",
@@ -1352,7 +1353,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
       "ui": ["--gpu-editor"],
       "tests": {
-        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export"],
+        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--gpu-fast-math"],
         "ctest": [
           "liberafx_gpu_contract_parity_tests",
           "liberafx_gpu_verification_interop_tests",
