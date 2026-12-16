@@ -161,9 +161,9 @@ internal static class ScalabilityTests
 
         var gpu = GpuRenderGraph.Compile(ScalableRenderer(GpuRenderGraph.SpriteRendererKind), new GpuEditorState());
         var packet = Convert.FromBase64String(gpu.Base64);
-        var reads = Enumerable.Range(1, packet.Length / 64 - 1).Count(index =>
-            BitConverter.ToUInt32(packet, index * 64) == (uint)LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
-            BitConverter.ToUInt32(packet, index * 64 + 24) == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier);
+        var reads = LiberaGpu.Core.GpuPacketReader.Instructions(packet).Count(instruction =>
+            instruction.Opcode == LiberaGpu.Core.GpuInstructionOpcode.ReadUniform &&
+            instruction.Aux == (uint)LiberaGpu.Core.GpuUniformSlot.QualityTier);
         if (reads != 1) throw new Exception("A GPU Render Graph Scalability must read render uniform 22 once.");
     }
 

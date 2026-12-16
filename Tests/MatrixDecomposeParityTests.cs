@@ -75,7 +75,7 @@ internal static class MatrixDecomposeParityTests
                     // which keeps the node's id.
                     var gpu = GpuRenderGraph.Compile(Renderer("GpuParticleModelRenderer", row0, row1, row2, output), new GpuEditorState());
                     var bytes = Convert.FromBase64String(gpu.Base64);
-                    var decomposes = Enumerable.Range(0, (bytes.Length - 64) / 64).Count(index => BitConverter.ToUInt32(bytes, 64 + index * 64) == 66u);
+                    var decomposes = LiberaGpu.Core.GpuPacketReader.Instructions(bytes).Count(instruction => (uint)instruction.Opcode == 66u);
                     Require(decomposes == (output == "position" ? 2 : 3), $"The GPU Render Graph runs Decompose Transform as opcode 66 ({decomposes}).");
                 }
             }

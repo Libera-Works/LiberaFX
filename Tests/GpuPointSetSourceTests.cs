@@ -158,7 +158,7 @@ internal static class GpuPointSetSourceTests
             Require(BitConverter.ToUInt32(Convert.FromBase64String(kernel.GetProperty("base64").GetString()!), 56) == 0, "Copy records no events.");
         Require(sparks.GetProperty("registerKernels").EnumerateArray().Any(kernel =>
             Convert.FromBase64String(kernel.GetProperty("base64").GetString()!) is var bytes &&
-            Enumerable.Range(1, bytes.Length / 64 - 1).Any(block => BitConverter.ToUInt32(bytes, block * 64) == 69)), "The Update packet runs Emit Event (op 69).");
+            LiberaGpu.Core.GpuPacketReader.Instructions(bytes).Any(instruction => (uint)instruction.Opcode == 69)), "The Update packet runs Emit Event (op 69).");
 
         // Core loads it (the packets and the publishes agree) and reserves the two regions.
         var bytesOut = SpawnableGroupPackageBinary.Serialize(package);

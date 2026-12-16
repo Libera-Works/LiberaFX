@@ -147,3 +147,25 @@ public sealed class GpuEncodedKernel
         for (var k = 0u; k < lanes; k++) free[(int)(offset + k)] = true;
     }
 }
+
+/// <summary>#225: reads the instructions of a serialized LGPK packet (for tests and tools that inspect packets).</summary>
+public static class GpuPacketReader
+{
+    public readonly record struct Instruction(GpuInstructionOpcode Opcode, GpuType Type, uint Destination, uint A, uint B, uint C, uint D,
+        uint Aux, uint Integer);
+
+    public static IReadOnlyList<Instruction> Instructions(byte[] packet)
+    {
+        uint Word(int offset) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(offset, 4));
+        var count = (int)Word(12);
+        var result = new Instruction[count];
+        for (var i = 0; i < count; i++)
+        {
+            var at = CompiledRegisterKernel.HeaderBytes + i * CompiledRegisterKernel.InstructionStride;
+            var head = Word(at);
+            result[i] = new((GpuInstructionOpcode)(head & 0xffff), (GpuType)(head >> 16 & 0xff), Word(at + 4), Word(at + 8),
+                Word(at + 12), Word(at + 16), Word(at + 20), Word(at + 24), Word(at + 28));
+        }
+        return result;
+    }
+}
