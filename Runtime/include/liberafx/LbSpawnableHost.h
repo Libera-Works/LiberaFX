@@ -9,6 +9,7 @@
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbSharedPointSets.h"
 #include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/platform/LbJobScheduler.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -77,6 +78,16 @@ struct SpawnableHostOptions final {
     std::size_t instructionBudget = 10000;
     // Disable for interpreter comparisons; unsupported stages always use the VM.
     bool cpuParticleBatching = true;
+    // #151: lanes (threads, the caller included) one CPU Particle system's batched Update may use when it has many
+    // particles. 0 = automatic (the hardware threads, at most 8); 1 = one thread. Results are bit-identical for any
+    // value. Hosts advanced by EffectWorld workers always use one lane.
+    std::uint32_t cpuParticleWorkers = 0;
+    // The engine's jobs for those lanes (Unreal tasks); empty = LIBERA FX's own process-wide pool. Jobs are joined
+    // before advance returns; a refused job only costs its lane.
+    JobScheduler cpuParticleScheduler{};
+    // Live particles a system needs per lane before it uses one more (below it, waking a lane costs more than it
+    // saves; measured in docs/design/cpu-particle-speed.md, part 3). Tests lower it.
+    std::uint32_t cpuParticlesPerLane = 4096;
     std::vector<CustomNodePolicy> customNodePolicies;
     // Reserve this many lifecycle events for every CPU system in each
     // simulation world. Disabled by default; zero capacity is allowed and

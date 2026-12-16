@@ -70,6 +70,9 @@ struct ParticleBatchPlan final {
     const std::uint8_t* curves = nullptr;  // the program's CURV keys
     // Statistics for tests: lifetime-colour chains folded into one step.
     std::uint32_t fusedLifetimeColors = 0;
+    // #151: every call is a particle callback or a Core built-in, so blocks may run on several threads at once (a
+    // host's own custom node may not be thread-safe).
+    bool threadSafe = true;
 
     auto column(std::uint32_t index) noexcept -> float* { return scratch.data() + std::size_t{index} * batchSize; }
     auto column(std::uint32_t index) const noexcept -> const float* { return scratch.data() + std::size_t{index} * batchSize; }

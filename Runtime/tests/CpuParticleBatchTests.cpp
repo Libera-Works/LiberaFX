@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 namespace liberafx::cpu_particle_batch_tests {
+inline std::uint32_t lanes = 1;
 void require(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
 void check(Result result)
 {
@@ -83,8 +84,13 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     auto automatic = std::unique_ptr<SpawnableHost>{}, reference = std::unique_ptr<SpawnableHost>{};
     auto options = SpawnableHostOptions{};
     options.cpuParticleBatching=automaticBatching;
+    // #151 part 3: the batched Update split over lanes (one lane from 8 live particles on) must give the
+    // interpreter's bits for any lane count.
+    options.cpuParticleWorkers=lanes;
+    options.cpuParticlesPerLane=lanes==1 ? 4096 : 8;
     check(SpawnableHost::create(package,options,automatic));
     options.cpuParticleBatching = false;
+    options.cpuParticleWorkers = 1;
     check(SpawnableHost::create(referencePath ? referencePackage : package,options,reference));
     auto time = 0.0;
     for (auto frame=0;frame<300;++frame) {
@@ -155,10 +161,13 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
                 "A host with batching off reported batch runs.");
     for (const auto& stats : automaticSystems) {
         const auto& update = stats.stages[1];
-        if (!anySelection && automaticBatching && expectBatch && update.fallback != CpuBatchFallback::Events)
+        if (!anySelection && automaticBatching && expectBatch && update.fallback != CpuBatchFallback::Events) {
             if (update.fallback != CpuBatchFallback::None)
                 throw std::runtime_error(std::string(path) + ": the batched Update stage reported " +
-                    cpuBatchFallbackName(update.fallback) + " (" + std::to_string(update.batchedRuns) + " batch runs)");
+                    cpuBatchFallbackName(update.fallback));
+            if (lanes > 1 && stats.particles >= 16 && update.lanes < 2)
+                throw std::runtime_error(std::string(path) + ": the batched Update did not use several lanes");
+        }
         if (!anySelection && !expectBatch)
             require(update.fallback != CpuBatchFallback::None && update.interpretedRuns > 0, "The interpreted Update stage reported the batch path.");
     }
@@ -170,7 +179,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     }
 }
 }
-int main(int argc, char** argv)
+int runAll(int argc, char** argv)
 {
     if (argc == 4 && std::string(argv[1]) == "--aot-only")
     {
@@ -231,4 +240,18 @@ int main(int argc, char** argv)
         std::cout << "Batch/interpreter full state, timing, stable IDs, events, pause/slow, emission/retirement and Stop agree.\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
+}
+
+int main(int argc, char** argv)
+{
+    // #151 part 3: the whole set on 1, 2 and 8 lanes, bit for bit against the interpreter.
+    for (const auto count : {1u, 2u, 8u}) {
+        liberafx::cpu_particle_batch_tests::lanes = count;
+        const auto status = runAll(argc, argv);
+        if (status != 0) {
+            std::cerr << "(" << count << " lanes)\n";
+            return status;
+        }
+    }
+    return 0;
 }

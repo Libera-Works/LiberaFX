@@ -1,4 +1,5 @@
 // SpawnableHost frame advance (boundaries, frames, strict driver) and host quality.
+#include "CpuParticles/LbCpuParticleParallel.h"
 #include "LbSpawnableHostInternal.h"
 #include "LbPhaseTimers.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
@@ -298,6 +299,9 @@ auto SpawnableHost::advance(double at, double delta) -> Result {
   if (!reservation.acquired) {
     return Result::Busy;
   }
+  // #151 part 3: this host's CPU Particle systems may split their Update over lanes (never under EffectWorld workers).
+  const auto lanes = cpu_particle_parallel::LaneScope{{cpu_particle_parallel::resolveLanes(impl_->options.cpuParticleWorkers),
+      impl_->options.cpuParticleScheduler, impl_->options.cpuParticlesPerLane}};
   return advanceImpl(at, delta, false);
 }
 

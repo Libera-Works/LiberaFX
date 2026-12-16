@@ -78,6 +78,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
       out.droppedSignals = system.droppedSignals;
       out.spawnFallback = static_cast<uint8_t>(system.stages[0].fallback);
       out.updateFallback = static_cast<uint8_t>(system.stages[1].fallback);
+      out.updateLanes = static_cast<uint8_t>(std::min<std::uint32_t>(system.stages[1].lanes, 255));
       std::copy(system.stages[0].node.begin(), system.stages[0].node.end(), out.spawnFallbackNode);
       std::copy(system.stages[1].node.begin(), system.stages[1].node.end(), out.updateFallbackNode);
       out.spawnBatchedRuns = system.stages[0].batchedRuns;

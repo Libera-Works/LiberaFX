@@ -722,7 +722,15 @@ struct System final {
     Result reserveSlots(std::size_t needed) noexcept;
     // Bytes this system holds: particle columns, per-slot and shared VMs, batch plans and active indices.
     std::uint64_t memoryBytes() const noexcept;
-    std::uint32_t current = UINT32_MAX;
+    // The particle whose stage runs now on this thread (#151: per thread, so lanes of one system each have their own);
+    // UINT32_MAX outside a particle evaluation. Particle callbacks read it.
+    auto currentSlot() const noexcept -> std::uint32_t { return currentParticle.system == this ? currentParticle.slot : UINT32_MAX; }
+    void setCurrent(std::uint32_t slot) noexcept { currentParticle = {this, slot}; }
+    struct CurrentParticle final {
+        const System* system = nullptr;
+        std::uint32_t slot = UINT32_MAX;
+    };
+    static inline thread_local CurrentParticle currentParticle{};
     std::vector<CustomNodeDescriptor> descriptors;
     std::vector<Callback> callbacks;
     std::vector<Inbound> incoming;
@@ -749,12 +757,36 @@ struct System final {
     {
         auto& path = stages[stageIndex].path;
         path.fallback = fallback;
+        path.lanes = 0;
         path.node = fallback == stages[stageIndex].planFallback ? stages[stageIndex].planNode : Id{};
     }
     // Runs the plan over one block (LbCpuParticleBatchKernels.cpp). commandsStarted (Update only) asks for
     // ordered retirement and tells a value failure (replayable) from a command failure.
+    // deaths (Update): retired particles are marked inactive and appended there (capacity reserved by the caller).
     Result evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
-        const HostQualitySnapshot& quality, bool* commandsStarted = nullptr) noexcept;
+        const HostQualitySnapshot& quality, bool* commandsStarted = nullptr, std::vector<std::uint32_t>* deaths = nullptr) noexcept;
+    // #151 part 3 (LbCpuParticleBatchUpdate.cpp): one lane's slot range of the batched Update.
+    struct UpdateLane final {
+        ParticleBatchPlan plan;              // lanes after the first: a copy of updateBatch (own scratch columns)
+        bool planReady = false;
+        std::uint32_t begin = 0, end = 0;    // slot range
+        std::vector<std::uint32_t> deaths;   // slots retired in this range (ascending within each block's phase)
+        std::uint64_t batched = 0;           // particles evaluated on the batch path
+        Result status = Result::Ok;          // the first failing block's status
+        bool commandsStarted = false;        // ... after its commands began (not replayable)
+        std::uint32_t failStart = 0, failEnd = 0; // slots scanned for the failing block
+        std::array<std::uint32_t, kLbBatchLanes> failBlock{};
+        std::size_t failSize = 0;
+    };
+    std::vector<UpdateLane> updateLanes;
+    void runUpdateLane(UpdateLane& lane, ParticleBatchPlan& plan, double time, const HostQualitySnapshot& quality) noexcept;
+    // Records a retired particle's death (lifecycle journal, Event Points, live count).
+    void recordDeath(std::uint32_t slot) noexcept
+    {
+        lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+        recordEventPoint(kLbEventDeath, slot);
+        --live;
+    }
     Result runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
         const HostQualitySnapshot& quality) noexcept;
     Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,

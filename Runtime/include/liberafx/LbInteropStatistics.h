@@ -72,7 +72,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSystemStatistics {
        since the scope started (summed over live scopes). */
     uint8_t spawnFallback;
     uint8_t updateFallback;
-    uint8_t reservedFallback[6];
+    uint8_t updateLanes;          /* threads the last batched Update step ran on (0 when not batched) */
+    uint8_t reservedFallback[5];
     uint8_t spawnFallbackNode[16];
     uint8_t updateFallbackNode[16];
     uint64_t spawnBatchedRuns;

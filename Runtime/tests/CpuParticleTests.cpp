@@ -935,7 +935,7 @@ void scopedNodeTests()
     auto system = System{};
     system.particleData.initialize(1);
     system.particleData.reset(0,23,0);
-    system.current = 0;
+    system.setCurrent(0);
     system.seed = 7;
     system.stepDelta = 0.5;
     auto context = Callback{&system, {}, 0x21, 0};
@@ -1375,7 +1375,7 @@ void pathPositionTests()
     auto system = System{};
     system.particleData = storage;
     system.pathIndex = std::make_unique<PathIndex>(path);
-    system.current = 5;
+    system.setCurrent(5);
     auto context = Callback{&system, {}, 0x6C, 0};
     alignas(16) auto inputs = std::array<float, 4>{};
     alignas(16) auto output = std::array<float, 4>{};
@@ -1403,7 +1403,7 @@ void pathPositionTests()
     inputs[0] = 1.0;
     output[0] = 9;
     LIBERAFX_CHECK(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
-    system.current = UINT32_MAX;
+    system.setCurrent(UINT32_MAX);
     inputs[0] = 0.0;
     LIBERAFX_CHECK(System::invoke(invocation) == Result::NotReady);
 }
@@ -1876,7 +1876,7 @@ void readByIdOperationTests()
     system.neighborIndex = std::make_unique<NeighborIndex>();
     system.neighborIndex->reserve(capacity);
     LIBERAFX_CHECK(system.neighborIndex->capture(system.particleData, capacity) == Result::Ok);
-    system.current = 0;
+    system.setCurrent(0);
     auto context = Callback{&system, {}, 0x67, 0};
     alignas(16) auto inputs = std::array<float, 16>{};
     alignas(16) auto output = std::array<float, 4>{};

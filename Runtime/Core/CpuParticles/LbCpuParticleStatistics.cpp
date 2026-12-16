@@ -45,6 +45,7 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
             }
             out.batchedRuns += path.batchedRuns;
             out.interpretedRuns += path.interpretedRuns;
+            out.lanes = std::max(out.lanes, path.lanes);
         }
     }
 }

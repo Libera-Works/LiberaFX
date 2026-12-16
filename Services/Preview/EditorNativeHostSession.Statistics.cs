@@ -7,7 +7,7 @@ namespace LiberaFx.Services.Preview;
 /// (<see cref="CpuBatchFallback.None"/>) or the interpreter and why, the node that caused it (empty when no single node
 /// does) and how many particle evaluations ran on each path.
 /// </summary>
-public sealed record NativeStagePath(CpuBatchFallback Fallback, Guid Node, ulong BatchedRuns, ulong InterpretedRuns);
+public sealed record NativeStagePath(CpuBatchFallback Fallback, Guid Node, ulong BatchedRuns, ulong InterpretedRuns, uint Lanes = 0);
 
 /// <summary>One CPU Particle system of the effect (liberafx/LbInteropStatistics.h LiberaSystemStatistics).</summary>
 public sealed record NativeSystemStatistics(Guid SystemId, uint Scopes, ulong Particles, ulong Capacity, ulong Bytes,
@@ -33,7 +33,7 @@ public sealed partial class EditorNativeHostSession
         Check(read(_handle, null, (uint)Marshal.SizeOf<SystemStatistics>(), 0, out var count));
         var systems = Enumerable.Range(0, (int)count).Select(_ => new SystemStatistics
         {
-            SystemId = new byte[16], ReservedFallback = new byte[6], SpawnFallbackNode = new byte[16], UpdateFallbackNode = new byte[16]
+            SystemId = new byte[16], ReservedFallback = new byte[5], SpawnFallbackNode = new byte[16], UpdateFallbackNode = new byte[16]
         }).ToArray();
         if (count > 0) Check(read(_handle, systems, (uint)Marshal.SizeOf<SystemStatistics>(), count, out count));
         var list = systems.Take((int)count).Select(system => new NativeSystemStatistics(
@@ -44,7 +44,7 @@ public sealed partial class EditorNativeHostSession
                     system.SpawnBatchedRuns, system.SpawnInterpretedRuns) : null,
             system.StructSize >= SystemStatisticsPathSize
                 ? new NativeStagePath((CpuBatchFallback)system.UpdateFallback, new Guid(system.UpdateFallbackNode, bigEndian: true),
-                    system.UpdateBatchedRuns, system.UpdateInterpretedRuns) : null)).ToArray();
+                    system.UpdateBatchedRuns, system.UpdateInterpretedRuns, system.UpdateLanes) : null)).ToArray();
         return new(effect.Systems, effect.Scopes, effect.CpuParticles, effect.CpuCapacity, effect.CpuBytes,
             effect.AdvanceCount, effect.AdvanceLastNs, effect.AdvanceMaxNs, effect.AdvanceTotalNs,
             effect.GpuCapacity, effect.GpuBytes, effect.GpuTimeNs, effect.GpuTimeValid != 0, effect.Vertices, effect.RenderBytes, effect.Instances,
@@ -68,8 +68,8 @@ public sealed partial class EditorNativeHostSession
         public uint StructSize, Scopes;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] SystemId;
         public ulong Particles, Capacity, Bytes, DroppedSpawns, DroppedEvents, DroppedSignals;
-        public byte SpawnFallback, UpdateFallback;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)] public byte[] ReservedFallback;
+        public byte SpawnFallback, UpdateFallback, UpdateLanes;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 5)] public byte[] ReservedFallback;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] SpawnFallbackNode;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] UpdateFallbackNode;
         public ulong SpawnBatchedRuns, SpawnInterpretedRuns, UpdateBatchedRuns, UpdateInterpretedRuns;

@@ -19,7 +19,7 @@ auto System::publish(const Io& io, const double* values, double time) noexcept -
     auto event = CpuParticleEvent{};
     std::copy(id.begin(), id.end(), event.systemId);
     std::copy(io.node.begin(), io.node.end(), event.nodeId);
-    event.particleId = particleData.id[current];
+    event.particleId = particleData.id[currentSlot()];
     event.kind = io.kind == 3 ? 2u : 1u;
     event.width = io.width;
     event.time = time;
@@ -56,7 +56,7 @@ auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) 
 }
 auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
-    current = slot;
+    setCurrent(slot);
     ++stages[stageIndex].path.interpretedRuns;
     auto& instance = stageIndex == 0 && sharedSpawn ? *sharedSpawn : stageIndex == 1 && sharedUpdate ? *sharedUpdate :
         slotVm(slot, stageIndex);
@@ -441,7 +441,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     }
     spawnPhase.stop();
     phase_timers::Scope finishPhase{phase_timers::Phase::Finish};
-    current = UINT32_MAX;
+    setCurrent(UINT32_MAX);
     // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
     if (constraints.used && constraints.requested)
     {

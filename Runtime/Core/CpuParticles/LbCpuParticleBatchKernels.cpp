@@ -255,7 +255,7 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
         for (auto output = 0u; output < descriptor->outputCount; ++output)
             for (auto word = 0u; word < outputSlots[output].words; ++word)
                 outputColumns[outputCount++] = plan.column(step.output + outputSlots[output].offset + word);
-        current = particles[0];
+        setCurrent(particles[0]);
         invocation.time = particleData.age[particles[0]];
         invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[particles[0]]);
         const auto status = descriptor->functionBatch(invocation, size, inputColumns, outputColumns);
@@ -278,7 +278,7 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
             for (auto word = 0u; word < inputSlots[input].words; ++word)
                 std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * kLbLanes + p, sizeof(float));
         }
-        current = slot;
+        setCurrent(slot);
         invocation.time = particleData.age[slot];
         invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[slot]);
         const auto status = descriptor->function(invocation);
@@ -441,14 +441,14 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
         invocation.constants = constants;
         invocation.constantCount = offset;
         invocation.context = descriptor->context;
-        current = slot;
+        setCurrent(slot);
         return descriptor->function(invocation);
     }
     }
 }
 
 auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
-    const HostQualitySnapshot& quality, bool* commandsStarted) noexcept -> Result
+    const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths) noexcept -> Result
 {
     if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
     auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};
@@ -467,15 +467,13 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
             const auto result = runBatchCommand(plan, command, slot, p);
             if (result != Result::Ok) return result;
         }
-        if (commandsStarted && particleData.age[slot] >= particleData.life[slot])
+        // Update retires the particle now; its death is recorded by the caller in slot order (#151).
+        if (deaths && particleData.age[slot] >= particleData.life[slot])
         {
-            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-            recordEventPoint(kLbEventDeath, slot);
             particleData.active[slot] = false;
-            --live;
+            deaths->push_back(slot);
         }
     }
-    stages[&plan == &updateBatch ? 1 : 0].path.batchedRuns += size;
     return Result::Ok;
 }
 } // namespace liberafx::cpu_particle_detail

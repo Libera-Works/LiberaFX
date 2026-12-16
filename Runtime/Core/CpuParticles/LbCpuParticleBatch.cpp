@@ -232,7 +232,11 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 else return fail(F::ParticleRead, index);
                 step.op = static_cast<std::uint16_t>(operation);
             }
-            else step.kind = descriptor->functionBatch != nullptr ? BatchStepKind::CallBatch : BatchStepKind::Call;
+            else
+            {
+                step.kind = descriptor->functionBatch != nullptr ? BatchStepKind::CallBatch : BatchStepKind::Call;
+                if (!isLatePureBuiltin(descriptor)) plan.threadSafe = false;
+            }
             for (auto input = 0u; input < descriptor->inputCount; ++input)
                 if (!addInput(operandWords[3 + input], descriptor->inputTypes[input])) return columns();
             step.aux = static_cast<std::uint32_t>(plan.callConstants.size());
@@ -379,62 +383,6 @@ void System::refreshBatchInputs() noexcept
     }
 }
 
-auto System::updateBatches(double time, const HostQualitySnapshot& quality) noexcept -> Result
-{
-    constexpr auto lanes = ParticleBatchPlan::batchSize;
-    std::array<std::uint32_t, lanes> particles{};
-    const auto slots = static_cast<std::uint32_t>(particleData.slots);
-    auto cursor = std::uint32_t{};
-    const auto retire = [&](std::uint32_t slot) noexcept {
-        lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-        recordEventPoint(kLbEventDeath, slot);
-        particleData.active[slot] = false;
-        --live;
-    };
-    while (cursor < slots)
-    {
-        auto size = std::size_t{};
-        while (cursor < slots && size < lanes)
-        {
-            const auto slot = cursor++;
-            if (!particleData.active[slot]) continue;
-            if (!customUpdateAge) particleData.age[slot] += stepDelta;
-            if (particleData.age[slot] >= particleData.life[slot]) retire(slot);
-            else particles[size++] = slot;
-        }
-        if (size == 0) continue;
-        auto commandsStarted = false;
-        const auto status = evaluateBatch(updateBatch, particles.data(), size, time, quality, &commandsStarted);
-        if (status == Result::Ok) continue;
-        // Commands already execute in particle order. Only pure-value failures need replay to determine the first
-        // observable failure: the block is untouched, so the interpreter replays it, then the rest of the step.
-        if (commandsStarted) return status;
-        updateBatch.enabled = false;
-        for (auto p = 0u; p < size; ++p)
-        {
-            const auto replayed = run(particles[p], 1, time, quality);
-            if (replayed != Result::Ok) return replayed;
-            if (particleData.age[particles[p]] >= particleData.life[particles[p]]) retire(particles[p]);
-        }
-        for (; cursor < slots; ++cursor)
-        {
-            const auto slot = cursor;
-            if (!particleData.active[slot]) continue;
-            if (!customUpdateAge) particleData.age[slot] += stepDelta;
-            if (particleData.age[slot] >= particleData.life[slot])
-            {
-                retire(slot);
-                continue;
-            }
-            const auto replayed = run(slot, 1, time, quality);
-            if (replayed != Result::Ok) return replayed;
-            if (particleData.age[slot] >= particleData.life[slot]) retire(slot);
-        }
-        return Result::Ok;
-    }
-    return Result::Ok;
-}
-
 auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     constexpr auto lanes = ParticleBatchPlan::batchSize;
@@ -471,6 +419,11 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             for (auto p = 0u; p < size; ++p)
                 if (particleData.life[particles[p]] > 0) updating[updateCount++] = particles[p];
             if (updateCount != 0) status = evaluateBatch(updateBatch, updating.data(), updateCount, time, quality);
+            if (status == Result::Ok)
+            {
+                stages[0].path.batchedRuns += size;
+                stages[1].path.batchedRuns += updateCount;
+            }
         }
         if (status != Result::Ok)
         {

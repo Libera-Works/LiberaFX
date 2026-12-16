@@ -435,11 +435,11 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.selectedBranch = 0;
         return Result::Ok;
     }
-    if (system.current == UINT32_MAX)
+    if (system.currentSlot() == UINT32_MAX)
     {
         return Result::NotReady;
     }
-    const auto particle = system.current;
+    const auto particle = system.currentSlot();
     auto& particleData = system.particleData;
     auto operation = context.operation;
     if (operation == 0x6B || operation == 0x6C)
@@ -908,7 +908,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 auto System::observe(void* context, const std::uint8_t nodeId[16]) noexcept -> Result
 {
     auto& system = *static_cast<System*>(context);
-    if (system.current == UINT32_MAX)
+    if (system.currentSlot() == UINT32_MAX)
     {
         return Result::NotReady;
     }

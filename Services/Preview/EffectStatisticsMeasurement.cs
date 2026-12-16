@@ -9,7 +9,7 @@ namespace LiberaFx.Services.Preview;
 /// (its name when the effect has it), and the particle evaluations on each path.
 /// </summary>
 public sealed record StatisticsStagePath(CpuBatchFallback Fallback, Guid? Node, string? NodeName, ulong BatchedRuns,
-    ulong InterpretedRuns)
+    ulong InterpretedRuns, uint Lanes = 0)
 {
     public bool Batched => Fallback == CpuBatchFallback.None;
 
@@ -124,7 +124,7 @@ public static class EffectStatisticsMeasurement
 
     private static StatisticsStagePath? Path(NativeStagePath? path, IReadOnlyDictionary<Guid, string> names) =>
         path is null ? null : new(path.Fallback, path.Node == Guid.Empty ? null : path.Node,
-            path.Node == Guid.Empty ? null : names.GetValueOrDefault(path.Node), path.BatchedRuns, path.InterpretedRuns);
+            path.Node == Guid.Empty ? null : names.GetValueOrDefault(path.Node), path.BatchedRuns, path.InterpretedRuns, path.Lanes);
 
     private static void Collect(GraphSnapshot graph, Dictionary<Guid, string> names)
     {

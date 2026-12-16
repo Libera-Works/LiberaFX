@@ -1353,7 +1353,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         system.deltaEmitterPosition={};
         system.remainder=system.lastTotal=0; system.lastTime=-1;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=0;
-        system.nextId=1; system.current=UINT32_MAX; system.failure=Result::Ok;
+        system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;
         system.droppedSpawns=system.droppedEvents=system.droppedSignals=0;
         // Spawn IDs restart at 1, so the Break lineage must restart too.
         if (system.pathIndex) system.pathIndex->resetLineage();

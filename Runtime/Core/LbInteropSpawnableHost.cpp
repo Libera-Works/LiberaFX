@@ -1,3 +1,4 @@
+#include <cstddef>
 #include "LbInteropInternal.h"
 #include "liberafx/LbInteropProfile.h"
 #include "liberafx/LbInteropCustomNodes.h"
@@ -72,7 +73,7 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
   options = {};
   if (configuration) {
     const auto &c = *configuration;
-    if (c.structSize < sizeof(LiberaSpawnableHostOptions) || c.topologyBackend > 1 ||
+    if (c.structSize < LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1 || c.topologyBackend > 1 ||
         c.memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max() ||
         c.cpuTopologyJournalCapacityPerSystem > std::numeric_limits<std::size_t>::max() ||
         c.cpuTopologyMaxStreamsPerEpoch > std::numeric_limits<std::size_t>::max() ||
@@ -93,9 +94,15 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
     options.topologyBackend = static_cast<liberafx::TopologyBackend>(c.topologyBackend);
     if (c.cpuTopologyMaxCoordinators)
       options.cpuTopologyMaxCoordinators = static_cast<std::size_t>(c.cpuTopologyMaxCoordinators);
+    if (c.structSize >= offsetof(LiberaSpawnableHostOptions, reservedWorkers))
+      options.cpuParticleWorkers = c.cpuParticleWorkers;
   }
   return LIBERA_OK;
 }
+
+static_assert(offsetof(LiberaSpawnableHostOptions, cpuParticleWorkers) == LIBERA_SPAWNABLE_HOST_OPTIONS_SIZE_V1,
+    "LiberaSpawnableHostOptions v1 layout is ABI");
+static_assert(sizeof(LiberaSpawnableHostOptions) == 72, "LiberaSpawnableHostOptions layout is ABI");
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *bytes,
     uint64_t byteCount, const LiberaSpawnableHostOptions *configuration, LiberaSpawnableHostHandle *outHost) {

@@ -84,6 +84,7 @@ struct CpuStagePath final {
     std::array<std::uint8_t, 16> node{};
     std::uint64_t batchedRuns = 0;     // particle evaluations on the batch path since the scope started
     std::uint64_t interpretedRuns = 0; // particle evaluations on the interpreter
+    std::uint32_t lanes = 0;           // threads the last step's batched Update ran on (#151 part 3; 0 = not batched)
 };
 
 // One CPU Particle system, summed over every live scope (effect root and Spawnable instances) that runs it.
