@@ -74,15 +74,16 @@ Built 2026-12-14.
   (draws the last step). Every step has the same delta at every frame rate (Godot: the step length; Unreal: step end
   minus the previous step end, the same values at every rate). Unreal: `LiberaSpawnableRenderFixedStep.cpp`
   (`FLiberaScopedGpuDispatch::Steps`); Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
-  `LiberaFxRenderScope.StepFixed` and `LiberaFxSpawnableComponent.FixedStep.cs`. Not changed: no GPU shader or
-  particle layout; Godot's execution-debugger playback still advances its GPU once per frame.
+  `LiberaFxRenderScope.StepFixed` and `LiberaFxSpawnableComponent.FixedStep.cs`. Godot's game player and execution
+  debugger share `PackageGpuRenderer::advanceFrame`. Not changed: no GPU shader or particle layout.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
   (and different without the fixed step), a 1 s hitch runs 4 steps. `--fixed-step-gpu`: the recorded per-step
   emission counter of `--fixed-step-fixtures` (30/s plus bursts of 5 and 3 inside a 30 fps frame) is the exact
   expected sequence at 30/60/144 fps. Engines (fixture `fixed-step`): Unreal `Libera.Runtime.FixedStep`, Godot
   `fixed_step_smoke`, Unity `LiberaFixedStepVerification` play 1 s at 30/60/144 fps and require bit-identical CPU
   particles and the whole GPU particle buffer. Native: `liberafx_spawnable_package_version_tests` covers the header
-  flag.
+  flag. `liberafx_fixed_step_tests` checks the four C functions on the same fixture (step times n / 60, the
+  recorded counter, refusals past the last step).
 - **Editor preview at another frame rate.** Timeline **Game FPS** (`EditorPlayback.PreviewFrameRate`, 0 = the
   editor's own ticks, else 1-240): the editor plays real time in whole frames of 1/rate, one preview state per
   frame (at most 8 per editor tick; the rest of a hitch is dropped). The engines already follow the state's
