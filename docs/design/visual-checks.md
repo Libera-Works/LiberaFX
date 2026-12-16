@@ -122,3 +122,33 @@ Later Unity additions:
 - The check also asserts the fixture's red decal tint. The mean decal colour is (0.78, 0.09, 0.09).
 - The side view also runs at URP Render Scale 0.5: soft 0.027 against hard 0.067, and 0.129 = 0.129. Under URP,
   `LiberaSceneView.hlsl` loads the depth at the fragment's pixel; the old uv from `_ScreenParams` is unscaled.
+
+## Three-engine image comparison (#279)
+
+The particle data is checked equal across engines by the engine-parity suite, but the final picture (tonemapping,
+colour space, anti-aliasing, filtering, blending order) is each engine's own. After every full engine run
+(`Select-Tests -Run -IncludeEngines`), `Tools/Compare-EngineCaptures.py` compares the images the three engines drew of
+this fixture, pair by pair. It only reports; it never fails a run.
+
+- Images: the visual check saves each view under one name in every engine (`visual-top`, `visual-side`,
+  `visual-side-builtin`, `visual-ribbon-hdr`, `visual-sort`), all 1152 × 648 with the same cameras. The pairs are listed
+  in `Tools/engine-capture-pairs.json`; Godot is compared on Forward+.
+- Output, under `<work>/captures/diff/<comparison>/<image>/`: each engine's image and a difference image per pair
+  (black where they agree, red to yellow to white where they differ, ×4). Numbers per pair: the share of pixels whose
+  largest channel differs by more than 16/255, the mean difference and the largest one (0–255). The table is printed
+  at the end of the run and written to `captures/diff.md` and `captures/diff.json`; the change since the last full run
+  is a column, and a share that grew by 2 points or more is marked `!`.
+- Settings made alike as far as each engine allows (recorded here; the differences that remain are listed per image in
+  the pairs file):
+
+| | Unreal 5.9 | Unity 6.3 URP | Godot 4.8 (Forward+) |
+| --- | --- | --- | --- |
+| Capture | SceneCapture2D into PF_FloatRGBA (linear), Scene Color HDR | camera into an ARGB32 render texture (sRGB) | the window's viewport (sRGB) |
+| Tonemap | none (before tonemapping) | none (camera post-processing off) | none (no Environment), except the ribbon view: linear, exposure 0.2 |
+| Anti-aliasing | off (TAA, AA show flags) | none | none (MSAA, FXAA, TAA off by default) |
+| Bloom, fog, eye adaptation | off (show flags) | off | off |
+| Written as | linear float → sRGB, clamped at 1 | as read | as read |
+
+- Known differences: the Unreal top view is read from Base Color (no lights), the others from the lit scene; the HDR
+  ribbon view is float in Unreal and Unity (clamped at 1 when written) and tonemapped with exposure 0.2 in Godot. Each
+  engine's ground lighting is its own (a sun in Unity and Godot, no lights in Unreal).

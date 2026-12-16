@@ -987,6 +987,9 @@ Import-Module (Join-Path $repository '.agents/skills/liberafx-local-test-suites/
 $captureRoot = ''
 if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite -and @($selected | Where-Object { $willRun[$_] -and $map.suites.$_.engine }).Count) {
     $captureRoot = Join-Path $values.work 'captures'
+    # The last full run's comparison numbers stay beside the folder, for the change since then.
+    $previousDiff = Join-Path $values.work 'captures-previous-diff.json'
+    if (Test-Path -LiteralPath (Join-Path $captureRoot 'diff.json')) { Copy-Item -LiteralPath (Join-Path $captureRoot 'diff.json') -Destination $previousDiff -Force }
     if (Test-Path -LiteralPath $captureRoot) { Remove-Item -LiteralPath $captureRoot -Recurse -Force }
     [IO.Directory]::CreateDirectory($captureRoot) | Out-Null
     $env:LIBERAFX_TEST_CAPTURES = $captureRoot
@@ -1055,6 +1058,12 @@ if ($captureRoot) {
     Write-Host "Captures (read-back images of the engine tests; FAIL_ = a failed test): $captureRoot" -ForegroundColor White
     if ($captureRows.Count) { $captureRows | Format-Table -AutoSize | Out-String -Width 220 | Write-Host }
     else { Write-Host '  (none saved)' }
+    # The three engines' images of one scene, pair by pair (Tools/engine-capture-pairs.json). Report only: a failure
+    # here never changes the run's result.
+    if (@($captureRows | Where-Object Images).Count -ge 2) {
+        try { & $values.python (Join-Path $PSScriptRoot 'Compare-EngineCaptures.py') $captureRoot --previous $previousDiff | Write-Host }
+        catch { Write-Host "Engine image comparison did not run: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
 }
 if ($manual.Count) {
     Write-Host 'Manual follow-up (not run by this script):' -ForegroundColor Yellow

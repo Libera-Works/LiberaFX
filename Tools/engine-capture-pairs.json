@@ -1,0 +1,28 @@
+{
+  "$comment": [
+    "#279: the images the three engines draw of one scene, compared after a full engine run by Tools/Compare-EngineCaptures.py.",
+    "tests: each engine's capture folder under <work>/captures/<engine>/ (run-ue-tests.ps1: the test path; run-unity-verifications.ps1: Class.Method; run-godot-smokes.ps1: <smoke>.<renderer>).",
+    "images: the capture names the tests use in every engine (LiberaTestCapture). notes: how the engines' settings differ for that image, printed with its rows.",
+    "threshold: a pixel differs when its largest channel difference is above this many 8-bit steps. The comparison only reports: it never fails a run.",
+    "Capture settings are listed in docs/design/visual-checks.md (Three-engine image comparison)."
+  ],
+  "threshold": 16,
+  "comparisons": [
+    {
+      "name": "visual-check",
+      "title": "Visual checks (#175): visual-check.lfxp, 1152 x 648, the same cameras in every engine",
+      "tests": {
+        "unreal": "Libera.Runtime.VisualDecalSoft",
+        "unity": "LiberaVisualDecalSoftVerification.Run",
+        "godot": "visual_decal_soft_smoke.forward_plus"
+      },
+      "images": {
+        "visual-top": "Unreal: Base Color (no lights); Unity and Godot: lit scene colour",
+        "visual-side": "",
+        "visual-side-builtin": "",
+        "visual-ribbon-hdr": "HDR: Unreal and Unity linear float written as sRGB (clamped at 1); Godot linear tonemap, exposure 0.2",
+        "visual-sort": ""
+      }
+    }
+  ]
+}

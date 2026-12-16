@@ -79,7 +79,7 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders (#279)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; native test registration stays per feature and a failed run cancels children waiting for engine locks; the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279)",
       "steps": [
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-DocumentationLinks.ps1"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
@@ -90,6 +90,7 @@
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-CrashDialogs.ps1"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UeAutomationLog.ps1"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-TestCaptures.ps1"] },
+        { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Test-UnityLibraryTemplate.ps1"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] }
       ]
@@ -449,7 +450,7 @@
     },
     {
       "name": "Engine test captures (#279: read-back images saved in full engine runs)",
-      "globs": [".agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1", "Tools/Test-TestCaptures.ps1"],
+      "globs": [".agents/skills/liberafx-local-test-suites/scripts/TestCaptures.psm1", "Tools/Test-TestCaptures.ps1", "Tools/Compare-EngineCaptures.py", "Tools/engine-capture-pairs.json", "Tools/Test-CompareEngineCaptures.py"],
       "suites": ["unreal", "godot", "unity", "docs-links"]
     },
     {
