@@ -109,13 +109,13 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
           frame.captures = captureScratch.data();
           frame.captureCount = captureScratch.size();
         }
-        auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
+        auto prepareStep = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                             options.instructionBudget,
                             at < ticks::add(instance->start, instance->life),
                             true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
         if (instance->cpuParticles) {
           frame.access = runCpuStep;
-          frame.context = &step;
+          frame.context = &prepareStep;
         }
         result = state.pool->prepareInstance(id, frame);
         setupPhase.stop();
