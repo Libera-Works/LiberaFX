@@ -238,6 +238,22 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
   stamp 66.2–66.7): the search was not what costs there. The per-player `_process` and completion are (#257).
 - **Unity.** Not changed. Reads go through the C ABI's registry lock, so a parallel read needs a batched native read first.
   The shared world completes in `LateUpdate`, right before rendering, so an async advance has little game work to overlap.
+- **One big effect (#266).** One effect drawing a fountain at each of 100 Point Source points (~100k live particles in one
+  CPU system) cost 20–25 ms per frame on the game thread: its simulation ran in lanes (the big phase), but the prepare
+  step ran `PackCpuSprite` as one item per component, so the whole draw was read and packed on one thread. Now
+  `PackCpuSprite` splits a draw into pieces of 8,192 particles on the game's threads; each piece reads 256 particles at a
+  time into its own small buffers and packs them at once (no frame-sized scratch arrays), and the pieces' boxes and
+  reaches are combined in particle order, so the bits do not depend on the thread count. `Libera.Runtime.BigEffect`
+  checks particles and render data on 1, 2 and 8 threads against one thread with the render data read on the game thread.
+  Unreal 5.9, steady state, under the measure lock (ms per frame, post-tick): one thread 11.5–12.4, 2 threads 5.3,
+  8 threads 3.1 (big phase 1.2, prepare 1.8). The simulation alone, native (`EffectWorld` with worker threads, ms per
+  frame): ~10k live 0.32 / 0.20 / 0.09, ~100k 3.16 / 2.41 / 0.82, ~500k (capacity 1,000,000) 16.6 / 12.4 / 4.2 on 1 / 2 / 8
+  threads. Godot and Unity read a component's particles on one thread as before (Unity reads through the C ABI's lock).
+- **The 1,000,000-capacity effect (#267).** It never started: the CPU system's memory check charged every slot a VM for
+  both stages (the VM and its work memory), over the 512 MiB system limit at 1,000,000, whatever the
+  memory budget. Stages the batch path runs keep one shared VM, so the check now charges a per-slot VM only for a stage
+  that does not batch. A system still over the limit is refused with InsufficientWork (`cpu-particle-capacity` in
+  limits-and-costs).
 - **Many effects vs one effect + points (#256 scaling run):** many separate effects are bound by the render thread and
   the GPU (each effect is its own draw with its own GPU sprite work, #265); one effect plus points stays at the cost of an
   empty scene up to 500 places.

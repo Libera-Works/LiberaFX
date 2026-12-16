@@ -322,7 +322,10 @@ Rendering and engine callbacks remain at their engine-thread boundaries.
 **Unreal: the hand-off and the async advance (#256).** After the shared advance, the render data that needs no engine
 object (each CPU sprite draw's particles, packed for the GPU sprite chain, its bounds and its Procedural Material
 values) is read for every effect at once on the same threads. The game thread then only hands it to the renderer.
-`libera.Threads.PrepareRender 0` reads it on the game thread, one effect after another. In a game world the advance
+One big draw (one effect with many particles, such as an effect that draws a fountain at every point of a Point
+Source) is read and packed in pieces of 8,192 particles on those threads too, so it does not stay on one thread (#266).
+The result is the same bits for any thread count. `libera.Threads.PrepareRender 0` reads it on the game thread, one
+effect after another. In a game world the advance
 itself runs on a task (`libera.Threads.AsyncAdvance`, default 1). It starts after `TG_PrePhysics` when every effect ticks
 there, and otherwise after the actors' tick. The game thread waits for it just before the frame goes to the renderer,
 so the results arrive in the same frame. Any call on a Libera component, Point Source or Field component during that
