@@ -48,6 +48,10 @@ inline constexpr std::int32_t kLbBeyondBands = -1;
 inline constexpr std::int32_t kLbNoPreviousBand = -2;
 // A view the tracker has not been asked about for this many frames is forgotten.
 inline constexpr std::uint64_t kLbForgetViewFrames = 60;
+// #249 (quality-lod.md §8.2): the LOD transition window in seconds (0 = instant switch).
+inline constexpr double kLbDefaultLodTransition = 0.5, kLbMaxLodTransition = 10;
+// A view state's elapsed time when no window is running (any window has ended).
+inline constexpr double kLbNoLodTransition = 1e30;
 
 // One draw's membership at one tier.
 struct TierMembership final {
@@ -62,6 +66,7 @@ struct Membership final {
 struct DrawLevels final {
     bool present = false; // false: everything draws everywhere
     double hysteresis = kLbDefaultLodHysteresis;
+    double transition = kLbDefaultLodTransition; // #249: the window in seconds
     // The project's default tier (0..4, "defaultTier"): the tier engines use while the game provides none (High = 2
     // when the project keeps the built-in default).
     std::uint32_t defaultTier = kLbDefaultQualityTier;
@@ -87,13 +92,41 @@ LIBERA_RUNTIME_CORE_API auto enabled(const DrawLevels& levels, std::int32_t entr
 // drawn at the tier is limited too (enabled is false at every band).
 LIBERA_RUNTIME_CORE_API auto limited(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier) noexcept -> bool;
 
+// #249 (quality-lod.md §8.2): one (instance, view)'s band and its LOD transition window. band and fromBand are equal
+// and elapsed is kLbNoLodTransition while no window runs. elapsed counts seconds since the band last changed.
+struct LodViewState final {
+    std::int32_t band = kLbNoPreviousBand;
+    std::int32_t fromBand = kLbNoPreviousBand;
+    double elapsed = kLbNoLodTransition;
+};
+
+// Steps a view's state by deltaSeconds: the band with hysteresis (bandFor); a band change starts a window of window
+// seconds from the band it left, and a change back to that band inside the window reverses it from where it is (the new
+// window starts at window − elapsed). The first step of a new state (band kLbNoPreviousBand) starts no window.
+LIBERA_RUNTIME_CORE_API auto stepView(LodViewState& state, const double* bands, std::size_t count, double distance,
+    double hysteresis, double deltaSeconds, double window) noexcept -> std::int32_t;
+
+// What one draw does in a view this frame (quality-lod.md §8.2.1): drawn (on in the current band, or going out inside
+// the window), fade (1 = fully shown; rises 0→1 coming in, falls 1→0 going out), progress 0..1 through the window (1
+// outside one) and direction (+1 coming in, −1 going out, 0 not switching).
+struct LodTransition final {
+    bool drawn = true;
+    double fade = 1, progress = 1, direction = 0;
+};
+LIBERA_RUNTIME_CORE_API auto transition(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier,
+    const LodViewState& state, double window) noexcept -> LodTransition;
+
 // The per-view hysteresis state of one owner (component / node). Keys are engine-chosen: an instance key (scope
 // instance) and a view key (camera / scene view). Not thread safe: one tracker per thread that asks.
 class LIBERA_RUNTIME_CORE_API ViewBandTracker final {
 public:
     // The band of (instance, view) this frame; the first ask for a pair takes the band without hysteresis.
+    // #249: seconds is the engine's clock (only differences are used) and window the scope's transition: a band change
+    // starts a window (stepView). Asking again at the same seconds re-decides the band without letting time pass.
     auto band(std::uint64_t instance, std::uint64_t view, const std::vector<double>& bands, double distance,
-        double hysteresis, std::uint64_t frame) -> std::int32_t;
+        double hysteresis, std::uint64_t frame, double seconds = 0, double window = 0) -> std::int32_t;
+    // #249: the state last decided for (instance, view) (a default state when unknown).
+    auto state(std::uint64_t instance, std::uint64_t view) const noexcept -> LodViewState;
     // The band last decided for (instance, view), or kLbNoPreviousBand.
     auto lastBand(std::uint64_t instance, std::uint64_t view) const noexcept -> std::int32_t;
     // Forgets pairs not asked about for kLbForgetViewFrames frames (call once per frame).
@@ -104,9 +137,10 @@ public:
 
 private:
     struct Entry final {
-        std::int32_t band = kLbNoPreviousBand;
+        LodViewState view;
         std::uint32_t tierBands = 0; // band count when decided: a changed table restarts without hysteresis
         std::uint64_t lastFrame = 0;
+        double seconds = 0;
     };
     struct KeyHash final {
         auto operator()(const std::pair<std::uint64_t, std::uint64_t>& key) const noexcept -> std::size_t

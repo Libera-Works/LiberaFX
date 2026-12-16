@@ -567,6 +567,7 @@ public static partial class GpuRenderGraph
                         RenderGraphInputSource.ViewRow => Uniform($"viewRow{binding.Index}"),
                         RenderGraphInputSource.DrawRow => Uniform($"drawRow{binding.Index}"),
                         RenderGraphInputSource.ViewProjection => Uniform("viewProjection"),
+                        RenderGraphInputSource.LodFade => Uniform("lodFade"), // #249
                         _ => throw new InvalidDataException("Unknown Render Graph input.")
                     });
                     continue;

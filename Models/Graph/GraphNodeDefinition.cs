@@ -409,6 +409,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000008")] = "RenderOrientAxes",
         [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000009")] = "RenderRibbonFacing",
         [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000020")] = "RenderCameraWrap",
+        [Guid.Parse("4e7d6a10-5c1f-4b7e-9a10-000000000021")] = "RenderLodFade",
         [Guid.Parse("b17b0000-0000-4000-8000-000000000110")] = "CameraAnchor",
         [Guid.Parse("b17b0000-0000-4000-8000-000000000111")] = "OwnerDiscontinuity",
         [Guid.Parse("4bd4dd75-24f0-42cd-8159-e09c364dd6b6")] = "GpuParticleSpriteRenderer",

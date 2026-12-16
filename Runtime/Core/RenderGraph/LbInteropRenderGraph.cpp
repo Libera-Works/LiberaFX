@@ -85,6 +85,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_quality(LiberaRenderGra
     return toLiberaResult(graph->evaluator->setQuality(snapshot));
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_lod_fade(LiberaRenderGraphHandle graph, const double values[4])
+{
+    if (!graph || !values) return LIBERA_INVALID_ARGUMENT;
+    return toLiberaResult(graph->evaluator->setLodFade(values));
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_reads_lod_fade(LiberaRenderGraphHandle graph, uint8_t* outReads)
+{
+    if (!graph || !outReads) return LIBERA_INVALID_ARGUMENT;
+    *outReads = graph->program->readsLodFade() ? 1 : 0;
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles,
     uint64_t count, const double* custom, uint64_t customStride, double* out)
 {

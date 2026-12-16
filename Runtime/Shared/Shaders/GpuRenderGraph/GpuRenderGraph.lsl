@@ -58,6 +58,8 @@ void RenderMain(uint3 id)
             else if (aux == 22u) result = asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(LIBERA_CONST(ViewProjection));
+            // #249: LOD Fade (fade, progress, direction, 0), stored as 1 - fade and 1 - progress.
+            else if (aux == 25u) result = asuint(float4(1.0 - LIBERA_CONST(LodFade).x, 1.0 - LIBERA_CONST(LodFade).y, LIBERA_CONST(LodFade).z, 0.0));
         }
         else if (op == 18u)
         {

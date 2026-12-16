@@ -43,6 +43,14 @@ auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> R
             return fail("hysteresis must be 0..0.5");
         result.hysteresis = hysteresis.number();
     }
+    if (value.has("transition"))
+    {
+        const auto& transition = value["transition"];
+        if (!transition.isNumber() || !std::isfinite(transition.number()) || transition.number() < 0 ||
+            transition.number() > kLbMaxLodTransition)
+            return fail("transition must be 0..10 seconds");
+        result.transition = transition.number();
+    }
     if (value.has("defaultTier"))
     {
         const auto& tier = value["defaultTier"];
@@ -139,22 +147,77 @@ auto limited(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier) n
     return !levels.entries[static_cast<std::size_t>(entry)].tiers[std::min(tier, kLbQualityTierCount - 1)].all;
 }
 
+auto stepView(LodViewState& state, const double* bands, std::size_t count, double distance, double hysteresis,
+    double deltaSeconds, double window) noexcept -> std::int32_t
+{
+    window = std::isfinite(window) ? std::clamp(window, 0.0, kLbMaxLodTransition) : 0.0;
+    if (state.band == kLbNoPreviousBand)
+    {
+        state.band = state.fromBand = bandFor(bands, count, distance, kLbNoPreviousBand, hysteresis);
+        state.elapsed = kLbNoLodTransition;
+        return state.band;
+    }
+    const auto band = bandFor(bands, count, distance, state.band, hysteresis);
+    if (band != state.band)
+    {
+        const auto running = state.elapsed < window;
+        // Back to the band the window came from: reverse from where it is; otherwise a new window from the old band.
+        state.elapsed = running && band == state.fromBand ? window - state.elapsed : 0.0;
+        state.fromBand = state.band;
+        state.band = band;
+        return band;
+    }
+    if (state.elapsed < kLbNoLodTransition && std::isfinite(deltaSeconds) && deltaSeconds > 0)
+        state.elapsed = state.elapsed + deltaSeconds >= window ? kLbNoLodTransition : state.elapsed + deltaSeconds;
+    if (state.elapsed >= window) state.elapsed = kLbNoLodTransition, state.fromBand = state.band;
+    return band;
+}
+
+auto transition(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier, const LodViewState& state,
+    double window) noexcept -> LodTransition
+{
+    auto result = LodTransition{};
+    const auto now = enabled(levels, entry, tier, state.band);
+    const auto before = enabled(levels, entry, tier, state.fromBand);
+    if (!(std::isfinite(window) && window > 0) || state.elapsed >= window || now == before ||
+        state.fromBand == kLbNoPreviousBand)
+    {
+        result.drawn = now;
+        result.fade = now ? 1.0 : 0.0;
+        return result;
+    }
+    result.progress = std::clamp(state.elapsed / window, 0.0, 1.0);
+    result.drawn = true;
+    result.direction = now ? 1.0 : -1.0;
+    result.fade = now ? result.progress : 1.0 - result.progress;
+    return result;
+}
+
 auto ViewBandTracker::band(std::uint64_t instance, std::uint64_t view, const std::vector<double>& bands,
-    double distance, double hysteresis, std::uint64_t frame) -> std::int32_t
+    double distance, double hysteresis, std::uint64_t frame, double seconds, double window) -> std::int32_t
 {
     auto& entry = entries_[{instance, view}];
     const auto table = detail::bandsHash(bands);
-    const auto previous = entry.band != kLbNoPreviousBand && entry.tierBands == table ? entry.band : kLbNoPreviousBand;
-    entry.band = bandFor(bands.data(), bands.size(), distance, previous, hysteresis);
+    if (entry.view.band == kLbNoPreviousBand || entry.tierBands != table) entry.view = LodViewState{};
+    // Asked again at the same clock (another draw, or a frame counter that does not move), no time passes.
+    const auto delta = std::isfinite(seconds - entry.seconds) ? std::max(0.0, seconds - entry.seconds) : 0.0;
+    stepView(entry.view, bands.data(), bands.size(), distance, hysteresis, delta, window);
     entry.tierBands = table;
     entry.lastFrame = frame;
-    return entry.band;
+    entry.seconds = seconds;
+    return entry.view.band;
 }
 
 auto ViewBandTracker::lastBand(std::uint64_t instance, std::uint64_t view) const noexcept -> std::int32_t
 {
     const auto found = entries_.find({instance, view});
-    return found == entries_.end() ? kLbNoPreviousBand : found->second.band;
+    return found == entries_.end() ? kLbNoPreviousBand : found->second.view.band;
+}
+
+auto ViewBandTracker::state(std::uint64_t instance, std::uint64_t view) const noexcept -> LodViewState
+{
+    const auto found = entries_.find({instance, view});
+    return found == entries_.end() ? LodViewState{} : found->second.view;
 }
 
 void ViewBandTracker::endFrame(std::uint64_t frame)

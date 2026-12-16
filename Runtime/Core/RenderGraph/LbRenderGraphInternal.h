@@ -27,6 +27,7 @@ struct RenderGraphProgram::Impl final {
     std::uint32_t customSlots = 0;
     std::uint32_t particleMask = 0;
     bool view = false;
+    bool lodFade = false; // #249
 };
 
 namespace render_graph_detail {

@@ -98,6 +98,50 @@ int main()
     tracker.forgetInstance(7);
     LIBERAFX_CHECK(tracker.size() == 0);
 
+    // #249 (quality-lod.md §8.2): the transition window. C draws in band 0 at High; entry b at every distance.
+    LIBERAFX_CHECK(levels.transition == kLbDefaultLodTransition);
+    {
+        auto view = LodViewState{};
+        LIBERAFX_CHECK(stepView(view, high.data(), high.size(), 5, 0.1, 0, 0.5) == 0 && view.fromBand == 0 &&
+            view.elapsed >= 0.5); // a new view starts no window
+        auto t = transition(levels, c, 2, view, 0.5);
+        LIBERAFX_CHECK(t.drawn && t.fade == 1 && t.direction == 0 && t.progress == 1);
+        LIBERAFX_CHECK(stepView(view, high.data(), high.size(), 30, 0.1, 1 / 60.0, 0.5) == 1 && view.fromBand == 0 &&
+            view.elapsed == 0);
+        view.elapsed = 0.125; // C going out, a quarter of the way
+        t = transition(levels, c, 2, view, 0.5);
+        LIBERAFX_CHECK(t.drawn && t.direction == -1 && t.progress == 0.25 && t.fade == 0.75);
+        t = transition(levels, b, 2, view, 0.5); // on in both bands: untouched
+        LIBERAFX_CHECK(t.drawn && t.direction == 0 && t.fade == 1);
+        t = transition(levels, c, 2, view, 0); // window 0: the instant switch
+        LIBERAFX_CHECK(!t.drawn && t.fade == 0);
+        // Back to band 0 inside the window: reverses from where it is (C now coming in at a quarter's fade).
+        LIBERAFX_CHECK(stepView(view, high.data(), high.size(), 5, 0.1, 0, 0.5) == 0 && view.fromBand == 1 &&
+            view.elapsed == 0.375);
+        t = transition(levels, c, 2, view, 0.5);
+        LIBERAFX_CHECK(t.drawn && t.direction == 1 && t.fade == 0.75);
+        // Time passes: the window ends, C fully shown.
+        stepView(view, high.data(), high.size(), 5, 0.1, 0.2, 0.5);
+        t = transition(levels, c, 2, view, 0.5);
+        LIBERAFX_CHECK(view.elapsed >= 0.5 && view.fromBand == 0 && t.drawn && t.fade == 1 && t.direction == 0);
+        // Going out and waiting past the window: not drawn any more.
+        stepView(view, high.data(), high.size(), 30, 0.1, 0, 0.5);
+        stepView(view, high.data(), high.size(), 30, 0.1, 0.6, 0.5);
+        LIBERAFX_CHECK(!transition(levels, c, 2, view, 0.5).drawn);
+        // Through the tracker: time comes from the engine clock; the same clock again lets no time pass.
+        auto timed = ViewBandTracker{};
+        LIBERAFX_CHECK(timed.band(1, 1, high, 5, 0.1, 1, 10.0, 0.5) == 0);
+        LIBERAFX_CHECK(timed.band(1, 1, high, 30, 0.1, 2, 10.1, 0.5) == 1 && timed.state(1, 1).elapsed == 0);
+        LIBERAFX_CHECK(timed.band(1, 1, high, 30, 0.1, 3, 10.3, 0.5) == 1 && timed.state(1, 1).elapsed > 0.19 &&
+            timed.state(1, 1).elapsed < 0.21);
+        LIBERAFX_CHECK(timed.band(1, 1, high, 30, 0.1, 3, 10.3, 0.5) == 1 && timed.state(1, 1).elapsed < 0.21);
+        auto parsedTransition = DrawLevels{};
+        LIBERAFX_CHECK(parseText(R"({"drawLevels":{"transition":0}})", parsedTransition, message) == Result::Ok &&
+            parsedTransition.transition == 0);
+        LIBERAFX_CHECK(parseText(R"({"drawLevels":{"transition":11}})", parsedTransition, message) ==
+            Result::InvalidBinary);
+    }
+
     // Many bands are fine; 65 are rejected; bad data is rejected.
     auto many = std::string{R"({"drawLevels":{"tiers":[[)"};
     for (auto index = 1; index <= 20; ++index) many += (index > 1 ? "," : "") + std::to_string(index * 5);
@@ -152,6 +196,20 @@ int main()
     auto band = std::int32_t{};
     LIBERAFX_CHECK(libera_lod_band_for(bands, 2, 21, 0, 0.1, &band) == LIBERA_OK && band == 0);
     LIBERAFX_CHECK(libera_lod_band_for(bands, 2, 30, LIBERA_LOD_NO_PREVIOUS_BAND, 0.1, &band) == LIBERA_OK && band == 1);
+    // #249 through the C ABI.
+    auto seconds = 0.0;
+    LIBERAFX_CHECK(libera_render_description_lod_transition(handle, &seconds) == LIBERA_OK && seconds == 0.5);
+    auto viewState = LiberaLodViewState{LIBERA_LOD_NO_PREVIOUS_BAND, LIBERA_LOD_NO_PREVIOUS_BAND, 0};
+    LIBERAFX_CHECK(libera_lod_view_step(bands, 2, 5, 0.1, 0, 0.5, &viewState, &band) == LIBERA_OK && band == 0);
+    LIBERAFX_CHECK(libera_lod_view_step(bands, 2, 30, 0.1, 0.1, 0.5, &viewState, nullptr) == LIBERA_OK &&
+        viewState.band == 1 && viewState.fromBand == 0 && viewState.elapsed == 0);
+    LIBERAFX_CHECK(libera_lod_view_step(bands, 2, 30, 0.1, 0.25, 0.5, &viewState, nullptr) == LIBERA_OK);
+    auto drawn = std::uint8_t{};
+    double fade[4]{};
+    LIBERAFX_CHECK(libera_render_description_level_transition(handle, entry, 2, &viewState, 0.5, &drawn, fade) ==
+        LIBERA_OK && drawn == 1 && fade[0] == 0.5 && fade[1] == 0.5 && fade[2] == -1 && fade[3] == 0);
+    LIBERAFX_CHECK(libera_render_description_level_transition(handle, entry, 9, &viewState, 0.5, &drawn, fade) ==
+        LIBERA_INVALID_ARGUMENT);
     libera_render_description_destroy(handle);
     for (const auto& broken : {config(R"({"order":0})", R"({"tiers":[[5,1],[],[],[],[]]})"),
              config(R"({"order":0,"levels":0})", ""), config(R"({"order":0,"levels":3})", levelsJson)})

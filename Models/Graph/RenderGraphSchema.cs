@@ -17,9 +17,10 @@ public static class RenderGraphSchema
     public const string ParticleCustomKind = "RenderParticleCustom";
     public const string ContextKind = "RenderContext";
     public const string OutputKind = "RenderOutput";
+    public const string LodFadeKind = "RenderLodFade"; // #249
 
     public static bool IsContextNode(GraphNodeKind kind) =>
-        kind.Value is ViewKind or ParticleKind or ParticleCustomKind or ContextKind or OutputKind ||
+        kind.Value is ViewKind or ParticleKind or ParticleCustomKind or ContextKind or OutputKind or LodFadeKind ||
         Services.Compilation.CustomTopologyCompilation.IsContextNode(kind) ||
         Services.Compilation.PointAttributeCompilation.IsContextNode(kind);
 

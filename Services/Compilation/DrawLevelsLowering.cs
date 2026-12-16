@@ -21,7 +21,7 @@ public static class DrawLevelsLowering
 
     /// <summary>One scope's resolved settings and entries.</summary>
     public sealed record ScopeTable(double Hysteresis, IReadOnlyList<IReadOnlyList<double>> Bands,
-        IReadOnlyList<IReadOnlyList<TierMembership>> Entries);
+        IReadOnlyList<IReadOnlyList<TierMembership>> Entries, double Transition = DrawLevels.DefaultTransition);
 
     /// <summary>The drawLevels of each scope: the root under null, each Spawnable Group under its node id.</summary>
     public sealed class Table
@@ -80,7 +80,7 @@ public static class DrawLevelsLowering
                     ? DrawOrderEdits.With(entry.Renderer.Parameters, DrawLevels.RendererParameterId, "int", JsonSerializer.SerializeToElement(value))
                     : DrawOrderEdits.With(entry.Renderer.Parameters, DrawLevels.RendererParameterId, "string", JsonSerializer.SerializeToElement(""));
             }
-            var resolved = entries.Count == 0 ? null : new ScopeTable(levels.Hysteresis, bands, entries);
+            var resolved = entries.Count == 0 ? null : new ScopeTable(levels.Hysteresis, bands, entries, levels.Transition);
             if (scope.GroupId is { } id) { if (resolved is not null) table.Spawnables[id] = resolved; }
             else table.Root = resolved;
         }
@@ -157,6 +157,8 @@ public static class DrawLevelsLowering
                 (JsonNode)new JsonArray(bands.Select(band => (JsonNode)JsonValue.Create(band)).ToArray())).ToArray()),
             ["entries"] = new JsonArray(scope.Entries.Select(entry => (JsonNode)DrawLevels.PackageEntry(entry)).ToArray())
         };
+        // #249: the transition window in seconds (the default 0.5: omitted).
+        if (scope.Transition != DrawLevels.DefaultTransition) root[Property]!["transition"] = scope.Transition;
         // #146: the project's default tier, for engines choosing bands while the game provides none (High: omitted).
         if (QualityLevels.CurrentDefaultTier != QualityLevels.DefaultTier)
             root[Property]!["defaultTier"] = QualityLevels.CurrentDefaultTier;

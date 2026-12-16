@@ -204,6 +204,27 @@ enum { LIBERA_LOD_NO_LEVELS = -1, LIBERA_LOD_BEYOND_BANDS = -1, LIBERA_LOD_NO_PR
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_band_for(const double* bands, uint32_t count,
     double distance, int32_t previous, double hysteresis, int32_t* outBand);
 
+/* #249 LOD transition window (docs/design/quality-lod.md §8.2). One (instance, view)'s band and window; a new view starts
+   with band = fromBand = LIBERA_LOD_NO_PREVIOUS_BAND (the first step takes the band without hysteresis or window). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLodViewState {
+    int32_t band;
+    int32_t fromBand;
+    double elapsed; /* seconds since the band changed; 1e30 while no window runs */
+} LiberaLodViewState;
+/* The scope's window in seconds (0 = instant; 0.5 without drawLevels). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_transition(
+    LiberaRenderDescriptionHandle description, double* outSeconds);
+/* Steps a view's state by deltaSeconds: the band with hysteresis, and a window from the band it left (a change back
+   inside the window reverses it). *outBand (may be NULL) = the new band. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_view_step(const double* bands, uint32_t count,
+    double distance, double hysteresis, double deltaSeconds, double window, LiberaLodViewState* state, int32_t* outBand);
+/* What a draw with this entry does in that view: *outDrawn (on in the band, or going out inside the window) and
+   outFade = fade (1 = fully shown), progress 0..1, direction (+1 in, -1 out, 0), 0 — the values for
+   libera_render_graph_set_lod_fade. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_transition(
+    LiberaRenderDescriptionHandle description, int32_t entry, uint32_t tier, const LiberaLodViewState* state,
+    double window, uint8_t* outDrawn, double outFade[4]);
+
 #ifdef __cplusplus
 }
 #endif

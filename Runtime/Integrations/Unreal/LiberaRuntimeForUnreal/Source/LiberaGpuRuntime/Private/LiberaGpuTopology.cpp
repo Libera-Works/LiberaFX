@@ -204,6 +204,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
             parameters->LiberaGpuTopologyRenderViewRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1],
                 render.View.M[row][2], render.View.M[row][3]);
         parameters->LiberaGpuTopologyRenderViewProjection = render.Projection;
+        parameters->LiberaGpuTopologyRenderLodFade = render.LodFade; // #249
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyRender%s", profileName, name), shader, parameters, groups);
     };
     pass(TShaderMapRef<FLiberaGpuTopologyRenderEvaluateCS>(shaderMap), TEXT("Evaluate"));

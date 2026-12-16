@@ -92,6 +92,10 @@ public sealed partial class GraphWorkspaceViewModel
     public bool SetLodHysteresis(double hysteresis) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetHysteresis(root, hysteresis), "Messages.History.QualityLodEdit");
 
+    /// <summary>#249: the LOD transition window in seconds.</summary>
+    public bool SetLodTransition(double seconds) =>
+        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetTransition(root, seconds), "Messages.History.QualityLodEdit");
+
     /// <summary>A tier uses a project preset, or (null) custom bands.</summary>
     public bool SetLodPreset(int tier, Guid? presetId) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetPreset(root, tier, presetId, QualityLevels.Presets), "Messages.History.QualityLodEdit");

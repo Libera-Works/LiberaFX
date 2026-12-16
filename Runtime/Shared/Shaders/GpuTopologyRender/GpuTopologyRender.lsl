@@ -87,6 +87,7 @@ uint4 LiberaRenderUniform(uint aux, float3 tangent)
     if (aux == 22u) return asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(LIBERA_CONST(ViewProjection));
     if (aux == 24u) return asuint(float4(tangent, 0.0));
+    if (aux == 25u) return asuint(float4(1.0 - LIBERA_CONST(LodFade).x, 1.0 - LIBERA_CONST(LodFade).y, LIBERA_CONST(LodFade).z, 0.0));
     return uint4(0u, 0u, 0u, 0u);
 }
 

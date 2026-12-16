@@ -57,5 +57,12 @@
   "QualityLod.WhenOff": "When off",
   "QualityLod.Hide": "Hide",
   "QualityLod.Stop": "Stop",
-  "QualityLod.WhenOffTip": "Hide: where this row is off, it is only not drawn; its simulation keeps running. Stop: where it is off at a quality tier, its simulation stops too (particles and instances end, spawns are dropped) and it starts empty when it is on again. LOD distances never stop a simulation."
+  "QualityLod.WhenOffTip": "Hide: where this row is off, it is only not drawn; its simulation keeps running. Stop: where it is off at a quality tier, its simulation stops too (particles and instances end, spawns are dropped) and it starts empty when it is on again. LOD distances never stop a simulation.",
+  "QualityLod.Node.Fade": "LOD Fade",
+  "QualityLod.Help.Fade": "Where this draw is in a LOD transition window, for the view it is drawn in. When a camera crosses a LOD border and this draw turns off or on there, the draw keeps drawing through the window (Transition in the LOD settings, seconds) instead of switching at once. Fade is 1 when fully shown: it rises from 0 to 1 when the draw comes in and falls from 1 to 0 when it goes out; multiply your opacity or size by it. Progress goes from 0 to 1 through the window and is 1 outside one. Direction is +1 coming in, -1 going out and 0 when not switching. A Render Graph without this node switches at once. Draws that stay on at the border are not touched. Only drawing changes: simulation is the same.",
+  "QualityLod.Port.Fade": "Fade",
+  "QualityLod.Port.Progress": "Progress",
+  "QualityLod.Port.Direction": "Direction",
+  "QualityLod.Transition": "Transition (s)",
+  "QualityLod.TransitionTip": "When a camera crosses a LOD border, draws that turn off or on there keep drawing for this many seconds, so a Render Graph with a LOD Fade node can fade them. 0 switches at once. 0 to 10. Draws without LOD Fade always switch at once."
 }

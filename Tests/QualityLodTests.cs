@@ -24,6 +24,7 @@ public static partial class QualityLodTests
             Parameters();
             Model();
             Package();
+            Fade();
             Presets();
             SpawnableScope();
             Stops();

@@ -29,7 +29,9 @@ public static class GpuRenderKernel
         // #109: the live quality tier (render slot 22, QualityTier constant = tier + 1, 0 reads High). Render Graphs only.
         GpuScalabilityLowering.TierUniform,
         // #124: the view's projection (render slot 23): mode, vertical FOV or orthographic height, aspect, near.
-        "viewProjection"
+        "viewProjection",
+        // #249: the draw's LOD Fade (render slot 25): fade, progress, direction, 0.
+        "lodFade"
     ];
 
     public const int MaximumTopologyInputs = 32;

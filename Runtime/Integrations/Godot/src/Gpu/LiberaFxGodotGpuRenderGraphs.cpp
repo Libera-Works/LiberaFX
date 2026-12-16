@@ -61,8 +61,8 @@ using namespace godot;
 namespace {
 
 // gpu-topology-render push constants (std430): PointCapacity, OutputStride, Time, QualityTier, ViewRows[4] at 16,
-// ViewProjection at 80. Godot requires the exact reflected size.
-constexpr auto renderPushBytes = 96u;
+// ViewProjection at 80, LodFade at 96 (#249). Godot requires the exact reflected size.
+constexpr auto renderPushBytes = 112u;
 // The Ribbon output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
 constexpr auto ribbonStride = 12u;
 

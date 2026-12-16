@@ -417,6 +417,46 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(Lib
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_transition(LiberaRenderDescriptionHandle description,
+    double* outSeconds)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!outSeconds) return LIBERA_INVALID_ARGUMENT;
+    *outSeconds = description->description.levels.transition;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_lod_view_step(const double* bands, uint32_t count, double distance,
+    double hysteresis, double deltaSeconds, double window, LiberaLodViewState* state, int32_t* outBand)
+{
+    if (!state || (!bands && count != 0) || count > liberafx::levels::kLbMaxLodBands) return LIBERA_INVALID_ARGUMENT;
+    auto view = liberafx::levels::LodViewState{state->band, state->fromBand, state->elapsed};
+    const auto band = liberafx::levels::stepView(view, bands, count, distance, hysteresis, deltaSeconds, window);
+    state->band = view.band;
+    state->fromBand = view.fromBand;
+    state->elapsed = view.elapsed;
+    if (outBand) *outBand = band;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_transition(LiberaRenderDescriptionHandle description,
+    int32_t entry, uint32_t tier, const LiberaLodViewState* state, double window, uint8_t* outDrawn, double outFade[4])
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!state || tier >= liberafx::levels::kLbQualityTierCount) return LIBERA_INVALID_ARGUMENT;
+    const auto result = liberafx::levels::transition(description->description.levels, entry, tier,
+        liberafx::levels::LodViewState{state->band, state->fromBand, state->elapsed}, window);
+    if (outDrawn) *outDrawn = result.drawn ? 1 : 0;
+    if (outFade)
+    {
+        outFade[0] = result.fade;
+        outFade[1] = result.progress;
+        outFade[2] = result.direction;
+        outFade[3] = 0;
+    }
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_lod_band_for(const double* bands, uint32_t count, double distance,
     int32_t previous, double hysteresis, int32_t* outBand)
 {
