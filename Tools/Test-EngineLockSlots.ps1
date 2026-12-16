@@ -11,6 +11,8 @@ processes that take a lock, write a marker file once they hold it, and sleep:
 - The measuring lock waits for a running engine job to end; while it is held, a new engine job waits; a child of the
   measuring process takes an engine slot at once; when the measuring lock is released, the waiting job runs.
 - A slot whose process is gone is removed and taken.
+- A measuring job still waiting after its drain time gives the lock back: the engine job queued behind it runs, and
+  the measuring job takes the lock again once the machine is quiet.
 Run by docs-links next to Test-EngineLockCancel.ps1.
 #>
 [CmdletBinding()]
@@ -105,6 +107,20 @@ try {
     $s = Start-Holder 'godotStale' 'godot'
     Wait-For { Test-Holds 'godotStale' } 'a Godot job to replace a stale slot' 30
     Stop-Holder $s
+
+    # 5. A measuring job that is still draining after its drain time (0.1 min here) gives the lock back, so a job
+    #    queued behind it runs, then tries again after its retry pause (0.1 min) and measures once all have ended.
+    $long = Start-Holder 'godotLong' 'godot'
+    Wait-For { Test-Holds 'godotLong' } 'a long Godot job to hold its slot'
+    $drain = Start-Holder 'measureDrain' 'measure' '-DrainMinutes 0.1 -RetryMinutes 0.1'
+    Start-Sleep -Seconds 2
+    $queued = Start-Holder 'unrealQueued' 'unreal'
+    Wait-For { Test-Holds 'unrealQueued' } 'the Unreal job queued behind a draining measuring job' 40
+    if (Test-Holds 'measureDrain') { $failures.Add('The measuring job measured while a Godot job was still running.') }
+    Stop-Holder $queued
+    Stop-Holder $long
+    Wait-For { Test-Holds 'measureDrain' } 'the measuring job to take the lock again once the machine is quiet' 60
+    Stop-Holder $drain
 }
 catch { $failures.Add($_.Exception.Message) }
 finally {
@@ -119,4 +135,4 @@ finally {
 }
 
 if ($failures.Count) { $failures | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
-Write-Host 'OK: Unity runs share two slots, -Exclusive waits for all of them, and the measuring lock keeps the machine quiet.'
+Write-Host 'OK: Unity runs share two slots, -Exclusive waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains.'

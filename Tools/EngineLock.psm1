@@ -8,7 +8,10 @@
 # Timings need a quiet machine: 'measure' is a separate lock. Enter-EngineLock -Engine measure takes it, then waits
 # until no other process holds an engine slot or a build-<hash> lock; while it is held, no other process can take an
 # engine slot or a build lock (the measuring process and its children can). Anything that reports ms per frame
-# (Benchmark.*, Measure-VmBaseline, Tools/Benchmarks) runs under it.
+# (Benchmark.*, Measure-VmBaseline, Tools/Benchmarks) runs under it. A measuring job that still waits for running jobs
+# after -DrainMinutes (default 5, $env:LIBERAFX_MEASURE_DRAIN_MINUTES) gives the lock back, so queued engine jobs can
+# run, and takes it again after -RetryMinutes (default 2, $env:LIBERAFX_MEASURE_RETRY_MINUTES, doubling up to 16): a
+# long suite cannot keep every engine waiting behind one measurement.
 #
 #   Import-Module (Join-Path $PSScriptRoot 'EngineLock.psm1')
 #   Enter-EngineLock -Engine unreal -Purpose 'UE 5.9 binary plugin packaging'
@@ -169,7 +172,11 @@ function Enter-EngineLock {
         [Parameter(Mandatory)] [Alias('Name')] [string] $Engine,
         [Parameter(Mandatory)] [string] $Purpose,
         [int] $TimeoutMinutes = 240,
-        [switch] $Exclusive
+        [switch] $Exclusive,
+        # measure only: how long to wait for running jobs before giving the lock back, and the first pause before
+        # taking it again (doubled after each give-back, up to 16 minutes).
+        [double] $DrainMinutes = $(if ($env:LIBERAFX_MEASURE_DRAIN_MINUTES) { [double]$env:LIBERAFX_MEASURE_DRAIN_MINUTES } else { 5 }),
+        [double] $RetryMinutes = $(if ($env:LIBERAFX_MEASURE_RETRY_MINUTES) { [double]$env:LIBERAFX_MEASURE_RETRY_MINUTES } else { 2 })
     )
     $name = Resolve-EngineLockName $Engine
     if ($script:Depth[$name] -gt 0) { $script:Depth[$name]++; return }
@@ -295,19 +302,39 @@ function Enter-EngineLock {
         Write-Host "Engine lock '$name' taken$($slotText): $Purpose"
         if ($name -eq 'measure') {
             # Quiet machine: wait for every engine and build job that started before this lock to end.
+            $drainStart = Get-Date
+            $gaveBack = $false
             while ($true) {
                 $others = @(Get-OtherEngineHolders)
                 if (-not $others.Count) { break }
+                $whom = ($others | ForEach-Object { "$($_.engine) (process $($_.pid), $($_.purpose))" }) -join '; '
                 if ((Get-Date) -gt $deadline) {
                     Exit-EngineLock -Engine measure
-                    throw "The measuring lock waited $TimeoutMinutes minutes for: $(($others | ForEach-Object { "$($_.engine) (process $($_.pid), $($_.purpose))" }) -join '; ')."
+                    throw "The measuring lock waited $TimeoutMinutes minutes for: $whom."
+                }
+                if (((Get-Date) - $drainStart).TotalMinutes -ge $DrainMinutes) {
+                    # Still draining: give the lock back so the jobs queued behind it run, and try again later.
+                    Exit-EngineLock -Engine measure
+                    Remove-Item -Path "Env:$ownerVariable" -ErrorAction SilentlyContinue
+                    $taken.Clear()
+                    $pause = [Math]::Min($RetryMinutes, 16)
+                    Write-Host "Measuring lock: still waiting for $whom after $DrainMinutes min; gave the lock back so queued jobs can run, trying again in $pause min."
+                    $resume = (Get-Date).AddMinutes($pause)
+                    while ((Get-Date) -lt $resume) {
+                        if ((Get-Date) -gt $deadline) { throw "The measuring lock waited $TimeoutMinutes minutes for: $whom." }
+                        Start-Sleep -Seconds 1
+                    }
+                    $RetryMinutes = [Math]::Min($RetryMinutes * 2, 16)
+                    $gaveBack = $true
+                    break
                 }
                 if (((Get-Date) - $lastReport).TotalSeconds -ge 60) {
-                    Write-Host "Measuring lock: waiting for $(($others | ForEach-Object { "$($_.engine) (process $($_.pid), $($_.purpose))" }) -join '; ') to end ..."
+                    Write-Host "Measuring lock: waiting for $whom to end ..."
                     $lastReport = Get-Date
                 }
                 Start-Sleep -Seconds 5
             }
+            if ($gaveBack) { continue }
             Write-Host 'Measuring lock: the machine is quiet.'
         }
         Write-EngineLockWait $name $Purpose ((Get-Date) - $begin).TotalSeconds

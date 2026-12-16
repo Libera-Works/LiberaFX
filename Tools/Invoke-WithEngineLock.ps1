@@ -2,7 +2,8 @@
 Runs any heavy engine command (Unreal Build.bat / UnrealEditor-Cmd, Unity -batchmode, Godot, CMake for
 an engine plugin) while holding a slot of that engine's machine-wide lock (Unity 2 slots, Unreal and Godot 1,
 #269). -Exclusive takes every slot. -Engine measure takes the quiet-machine lock for timings: it waits until no
-other engine or build job runs and keeps new ones out while the command runs.
+other engine or build job runs and keeps new ones out while the command runs. If running jobs have not ended after
+LIBERAFX_MEASURE_DRAIN_MINUTES (default 5), it gives the lock back so queued jobs run, and tries again later.
 
   pwsh -File Tools/Invoke-WithEngineLock.ps1 -Engine unreal -Purpose 'UE 5.9 build for #153' -Run '& "C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" MyProject28Editor Win64 Development G:\...\MyProject28.uproject'
   pwsh -File Tools/Invoke-WithEngineLock.ps1 -Engine measure -Purpose 'VM baseline' -Run '& ./Tools/Measure-VmBaseline.ps1'
