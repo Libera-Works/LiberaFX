@@ -23,6 +23,16 @@ Dictionary LiberaEffectPlayer::_test_span_times()
     return out;
 }
 
+Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
+{
+    const auto counts = gpu_runtime_detail::takeGpuDispatchCounts();
+    auto out = Dictionary{};
+    out["lists"] = static_cast<std::int64_t>(counts.lists);
+    out["dispatches"] = static_cast<std::int64_t>(counts.dispatches);
+    out["uploads"] = static_cast<std::int64_t>(counts.uploads);
+    return out;
+}
+
 Dictionary LiberaEffectPlayer::_test_shader_cache()
 {
     auto out = Dictionary{};

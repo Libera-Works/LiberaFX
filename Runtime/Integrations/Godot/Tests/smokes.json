@@ -759,6 +759,29 @@
       "timeoutSeconds": 120,
       "$comment": "#262 instance-lod.lfxp: two Spawnable instances, Here at the identity (red) and There at effect (3, 0, 30) (green), both drawn only closer than 20 m; a camera 5 m from Here sees red and no green, a camera 5 m from There sees green: each instance measures its LOD distance from its Instance Matrix, not from the owner."
     },
+    "gpu_children_smoke": {
+      "files": [
+        {
+          "from": "draw-order/gpu-children.lfxp",
+          "to": "gpu-children.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-sparse.lfxp",
+          "to": "gpu-children-sparse.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "realTime": true,
+      "args": [],
+      "timeoutSeconds": 600,
+      "$comment": "#274 gpu-children.lfxp: 1, 4, 16 and 64 instances of one Spawnable template with a GPU Particle; compute lists, simulation dispatches and uploads per frame and ms per frame (timings only under the measure lock)."
+    },
     "lod_renderers_smoke": {
       "files": [
         {

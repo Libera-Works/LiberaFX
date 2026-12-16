@@ -53,6 +53,7 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_VolumeFields", volume);
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
+                compute.SetBuffer(kernel, "_Instances", mappings); // #274: not read by one system
                 compute.SetBuffer(kernel, "_Trace", trace);
                 compute.SetBuffer(kernel, "_Events", events);
                 compute.SetBuffer(kernel, "_SpawnState", spawnState);

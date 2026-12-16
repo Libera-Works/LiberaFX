@@ -4,6 +4,7 @@
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPointSetPublish.h"
+#include "liberafx/gpu/LbGpuBatch.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
 {
@@ -338,6 +339,10 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FString ProfileName;
     uint32 MaximumRegisters = 0;
     uint32 CustomFloatStride = 0;
+    // #274 (docs/design/gpu-children.md): the instances of one template (the same asset) with no fallback run their
+    // simulation steps in one dispatch per step (LiberaGpuDispatchBatches). BatchKey 0: never batched.
+    uint64 BatchKey = 0;
+    liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled;
     // #108: the constraint solver (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
     FLiberaGpuConstraints Constraints;
     uint32 ConstraintSpawnTotal = 0;
@@ -459,8 +464,21 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     auto DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
         const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
         const FLiberaGpuParticleResources* copySource = nullptr) -> bool;
+    // The step's 27 FieldMappings rows and the textures of the four slots (one system and every slot of a batch).
+    void PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures);
 
 };
+
+// #274 (docs/design/gpu-children.md): one simulation step of one system, collected on the game thread between
+// ULiberaGpuEffectRuntime::BeginGpuBatch and EndGpuBatch.
+struct FLiberaGpuBatchEntry
+{
+    TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
+    FLiberaGpuFrame Frame;
+};
+// Render thread: the k-th steps of the systems of one template (BatchKey) with two or more members run in one dispatch
+// per kernel (their particles copied into one scratch pool and back); everything else dispatches as before, in order.
+void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLiberaGpuBatchEntry>&& entries);
 
 // The game thread publishes Selected and the render thread reads it. std::atomic_load/store on a shared_ptr are
 // deprecated in C++20 (the MSVC STL warns), and std::atomic<std::shared_ptr> is missing from libc++, so the free

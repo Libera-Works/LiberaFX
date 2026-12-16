@@ -41,6 +41,10 @@ public static partial class SpawnableGroupPackageBinary
         Converters = { new JsonStringEnumConverter() }
     };
 
+    /// <summary>A scope's GPU container snapshots as the package stores them (Core's libera_gpu_payload_read containers).</summary>
+    public static byte[] GpuContainerBytes(IReadOnlyList<GraphNodeSnapshot> containers) =>
+        JsonSerializer.SerializeToUtf8Bytes(containers, JsonOptions);
+
     public static byte[] Serialize(SpawnableGroupPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);

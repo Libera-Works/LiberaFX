@@ -720,6 +720,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not upload World Fields", Result::NotReady);
             }
+            countGpuDispatch(0, 0, 2);
         }
         // #140: Point Set snapshots of the previous frame, installed into the readers' uploaded World Field data.
         if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters))
@@ -754,6 +755,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         if (list < 0) {
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
         }
+        countGpuDispatch(1, 0, 0);
         device.compute_list_bind_compute_pipeline(list, impl_->pipeline);
         for (auto& emitter : impl_->emitters) {
             auto& resourceOwner = emitter.particleResources();

@@ -427,6 +427,7 @@ public static partial class DrawOrderTests
         WriteQualityLodViewFixtures(directory);
         WriteQualityStopGpuFixture(directory);
         WriteInstanceLodFixture(directory); // #262
+        WriteGpuChildrenFixture(directory); // #274
     }
 
     private static GraphSnapshot Pair(int globalOrder)

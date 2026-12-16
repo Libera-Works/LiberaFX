@@ -26,6 +26,15 @@ struct FLiberaGpuLodFades
 
 /// #249: the key LOD uses for a view (its view state key, else one from the player and stereo index).
 LIBERAGPURUNTIME_API uint64 LiberaGpuLodViewKey(const FSceneView& view);
+
+/// #274: what the GPU particle simulation recorded since the process started (render thread): render graphs built,
+/// simulation passes (interpreter, spawn preparation and buffer clears) and uploads from the CPU. Tests and timings
+/// read the difference over the frames they measure.
+struct FLiberaGpuDispatchCounts
+{
+    uint64 Graphs = 0, Passes = 0, Uploads = 0;
+};
+LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;
 class ULiberaGpuEffectAsset;
 struct FLiberaGpuState;
@@ -82,6 +91,14 @@ public:
     // emissionDelta (clamped to deltaTime) limits continuous births to the part
     // of the step before the owning scope's emission end.
     void Tick(float deltaTime, float emissionDelta);
+    /// #274 (docs/design/gpu-children.md): between BeginGpuBatch and EndGpuBatch (game thread, nesting counted), the
+    /// simulation steps of systems whose program allows it are collected instead of recorded one by one; EndGpuBatch
+    /// records them in one render command, where the instances of one template run in one dispatch per kernel.
+    static void BeginGpuBatch();
+    static void EndGpuBatch();
+    /// #274: batching on (default) or off (comparisons; the results are the same, bit for bit).
+    static void SetGpuBatching(bool enabled);
+    static bool IsGpuBatching();
 
     UPROPERTY(Transient)
     TObjectPtr<ULiberaGpuEffectAsset> Effect;

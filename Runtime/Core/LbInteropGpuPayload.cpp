@@ -2,6 +2,7 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LbInteropGpuPayload.h"
 #include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/gpu/LbGpuBatch.h"
 
 #include <algorithm>
 #include <cstring>
@@ -335,6 +336,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
         (item->eventSpawn ? LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN : 0u);
     std::memcpy(full.nodeId, item->nodeId.data(), 16);
     full.capacity = item->capacity;
+    full.batchFallback = static_cast<uint32_t>(liberafx::gpu_batch::programFallback(*item)); // #274
     full.customFloatStride = item->customFloatStride;
     full.spawnRate = item->spawnRate.value_or(0.0);
     std::memcpy(full.spawnRateSource, item->spawnRateSource.data(), 16);
@@ -926,3 +928,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
 }
 
 #endif
+
+const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback)
+{
+    return fallback < static_cast<uint32_t>(liberafx::gpu_batch::Fallback::Count)
+        ? liberafx::gpu_batch::fallbackName(static_cast<liberafx::gpu_batch::Fallback>(fallback)) : "unknown";
+}

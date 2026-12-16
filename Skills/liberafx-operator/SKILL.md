@@ -1337,6 +1337,13 @@ higher priority, `whenOver: never`, another group or a higher limit. A compile e
 (temporary: split the work; not available yet: use another node or engine;
 real constraint: lower the work or raise the capacity or profile limit).
 GPU, fluid and drawing costs are measured in the engines, not by this tool.
+GPU children (#274): `gpuBatch` lists each GPU Particle inside a Spawnable
+Group with `batch` (the engines run all its live instances in one dispatch per
+step, whatever their time speed) or `perInstance` with a `reason` (topology,
+constraints, events, pointSetPublish, particleFields, instanceFluid,
+worldFields). These are current limits of the batch that are being extended:
+mention them when the user asks why many hits cost GPU time, but never tell the
+user to avoid those nodes.
 CPU cost (#271, `cpuCost`, on by default): `libera_statistics` also times the
 effect's CPU side on this machine after a 1 s warm-up, on 1 thread (`single`)
 and on up to 8 threads (`parallel`): `meanMs` / `p95Ms` / `maxMs` a frame and

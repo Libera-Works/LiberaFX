@@ -4,14 +4,14 @@
   // shader serves every program on every engine; programs differ only in their packets.
   //
   // Binding budget (docs/design/gpu-particles.md "Binding budget"; recount before adding a resource):
-  //   read-only buffers (SRV, kind "buffer"): Instructions, VolumeFields, WorldFieldData, FieldMappings = 4
+  //   read-only buffers (SRV, kind "buffer"): Instructions, VolumeFields, WorldFieldData, FieldMappings, Instances = 5
   //   textures (SRV): FlowMap0-3 = 4 (limit gpu-texture-slots: at most 4 texture reads per GPU Particle program)
   //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace, Events, SpawnState = 6
-  //   Unreal SM5: 8 of 64 SRVs, 6 of 8 UAVs. Unity D3D11: 6 of 8 UAVs, 8 of 128 SRVs. Godot: 14 storage/sampler bindings.
+  //   Unreal SM5: 9 of 64 SRVs, 6 of 8 UAVs. Unity D3D11: 6 of 8 UAVs, 9 of 128 SRVs. Godot: 15 storage/sampler bindings.
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 5,
+  "version": 6,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
@@ -41,7 +41,11 @@
     // 16 = (Happened, Kind, Distance, 0), 17 = (Offset, 0), 18-21 = the Delta Matrix rows. Engines always
     // write them (zeros, identity delta, when unused). #182: rows 22-25 the Emitter Delta Matrix rows and 26 the
     // (Delta Position, 0), computed by the host each step from the Emitter Matrix (LbGpuEmitterDelta.h).
+    // #274 (docs/design/gpu-children.md): with SpawnCount 0xfffffffe the instances of one template run in one dispatch;
+    // FieldMappings then holds every slot's 27 rows and Instances 8 rows per slot (the slot's step values). One
+    // system binds a one-row stand-in.
     { "name": "FieldMappings", "kind": "buffer", "type": "float4" },
+    { "name": "Instances", "kind": "buffer", "type": "float4" },
     { "name": "FlowMapSampler", "kind": "sampler" },
     { "name": "FlowMap0", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap1", "kind": "texture2D", "sampler": "FlowMapSampler" },

@@ -553,39 +553,55 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     auto fixedSteps = int32{};
     const auto fixedStep = Owner.ReadFixedStep(fixedSteps) > 0;
     const auto renderBlend = fixedStep ? Owner.ReadRenderBlend() : -1.0f;
+    // #274: the steps of systems of one template are recorded together (one pass per kernel), before the models read
+    // them: round k holds the k-th step of every system and is recorded when the round ends, so a #250 copy taken before
+    // a system's last step sees its step before.
+    struct FBatchScope
+    {
+        bool bOpen = true;
+        FBatchScope() { ULiberaGpuEffectRuntime::BeginGpuBatch(); }
+        void End() { if (bOpen) ULiberaGpuEffectRuntime::EndGpuBatch(); bOpen = false; }
+        ~FBatchScope() { End(); }
+    };
+    auto rounds = int32{1};
     for (const auto& dispatch : PendingGpuDispatches)
     {
-        const auto runtime = GpuScopes.FindChecked(dispatch.Key);
-        if (dispatch.bClearBursts)
+        if (dispatch.bClearBursts) GpuScopes.FindChecked(dispatch.Key)->ClearPendingBursts();
+        rounds = FMath::Max(rounds, dispatch.Steps.Num());
+    }
+    for (auto round = 0; round < rounds; ++round)
+    {
+        FBatchScope batch;
+        for (const auto& dispatch : PendingGpuDispatches)
         {
-            runtime->ClearPendingBursts();
-        }
-        if (!dispatch.Steps.IsEmpty())
-        {
-            // #147: one simulation per fixed step, each with its own burst and spawn rate.
-            for (auto index = 0; index < dispatch.Steps.Num(); ++index)
+            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
+            if (!dispatch.Steps.IsEmpty())
             {
-                const auto& step = dispatch.Steps[index];
+                // #147: one simulation per fixed step, each with its own burst and spawn rate.
+                if (round >= dispatch.Steps.Num()) continue;
+                const auto& step = dispatch.Steps[round];
+                const auto last = round + 1 == dispatch.Steps.Num();
                 if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(step.Effect))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
                 if (step.Burst > 0) runtime->QueueBurst(step.Burst);
                 if (step.SpawnRate >= 0 && !runtime->SetDynamicSpawnRate(step.SpawnRate))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
-                if (renderBlend >= 0 && index + 1 == dispatch.Steps.Num()) runtime->CaptureRenderPrevious(); // #250
+                if (renderBlend >= 0 && last) runtime->CaptureRenderPrevious(); // #250
                 if (step.Delta > 0 || step.Burst > 0) runtime->Tick(step.Delta, step.EmissionDelta);
+                if (last) runtime->SetRenderBlend(renderBlend);
+                continue;
             }
-            runtime->SetRenderBlend(renderBlend);
-            continue;
+            if (round != 0) continue;
+            if (dispatch.Burst > 0)
+            {
+                runtime->QueueBurst(dispatch.Burst);
+            }
+            if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch))
+            {
+                runtime->Tick(dispatch.Delta, dispatch.EmissionDelta);
+            }
+            if (fixedStep) runtime->SetRenderBlend(renderBlend); // #250: a frame without a step mixes by the new alpha
         }
-        if (dispatch.Burst > 0)
-        {
-            runtime->QueueBurst(dispatch.Burst);
-        }
-        if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch))
-        {
-            runtime->Tick(dispatch.Delta, dispatch.EmissionDelta);
-        }
-        if (fixedStep) runtime->SetRenderBlend(renderBlend); // #250: a frame without a step mixes by the new alpha
     }
     bGpuFrameStaged = false;
     bGpuBoundaryOnlyStaged = false;

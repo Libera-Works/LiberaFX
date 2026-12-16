@@ -63,6 +63,9 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
         auto program = LiberaGpuProgramInfo{};
         program.structSize = sizeof(program);
         require(libera_gpu_payload_program(handle, p, &program) == LIBERA_OK && program.capacity > 0);
+        require(std::strcmp(libera_gpu_batch_fallback_name(program.batchFallback), "unknown") != 0); // #274
+        // Programs that draw topologies keep a pass per instance (docs/design/gpu-children.md §5).
+        require(program.topologyDrawCount == 0 || program.batchFallback == LIBERA_GPU_BATCH_FALLBACK_TOPOLOGY);
         require(text(handle, LIBERA_GPU_STRING_CONTENT_HASH, p, 0, 0).size() == 64);
         require(!text(handle, LIBERA_GPU_STRING_CANONICAL_JSON, p, 0, 0).empty());
         auto constraints = LiberaGpuConstraints{};
@@ -317,6 +320,12 @@ void program()
     info.structSize = sizeof(info);
     require(libera_gpu_payload_program(handle, 0, &info) == LIBERA_OK && info.capacity == 10 && info.nodeId[0] == 0x11);
     require((info.flags & LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE) && info.spawnRate == 5);
+    // #274: a plain program's instances run together; every reason has its stable name.
+    require(info.batchFallback == LIBERA_GPU_BATCH_FALLBACK_NONE);
+    require(std::strcmp(libera_gpu_batch_fallback_name(LIBERA_GPU_BATCH_FALLBACK_NONE), "batch") == 0);
+    require(std::strcmp(libera_gpu_batch_fallback_name(LIBERA_GPU_BATCH_FALLBACK_TOPOLOGY), "topology") == 0);
+    require(std::strcmp(libera_gpu_batch_fallback_name(LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS), "worldFields") == 0);
+    require(std::strcmp(libera_gpu_batch_fallback_name(99), "unknown") == 0);
     libera_gpu_payload_destroy(handle);
     // A delivery that is not a program, or names its node wrongly, leaves no handle.
     require(read("[]") == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "object"));

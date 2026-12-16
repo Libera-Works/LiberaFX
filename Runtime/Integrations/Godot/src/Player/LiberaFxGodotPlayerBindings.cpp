@@ -237,6 +237,7 @@ void LiberaEffectPlayer::_bind_methods()
         &LiberaEffectPlayer::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_span_times"), &LiberaEffectPlayer::_test_span_times);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_shader_cache"), &LiberaEffectPlayer::_test_shader_cache);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_dispatch_counts"), &LiberaEffectPlayer::_test_gpu_dispatch_counts);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_cpu_sprite_parity"), &LiberaEffectPlayer::_test_cpu_sprite_parity);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_scene_depth", "depth", "width", "height", "rows", "p00", "p11"),
         &LiberaEffectPlayer::_test_set_scene_depth);

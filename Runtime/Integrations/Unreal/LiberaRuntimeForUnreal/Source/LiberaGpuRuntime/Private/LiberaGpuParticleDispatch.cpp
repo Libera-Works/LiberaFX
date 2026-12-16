@@ -3,9 +3,28 @@
 #include "LiberaGpuConstraints.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "liberafx/gpu/LbGpuEventSpawn.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
+#include <atomic>
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuSimulate, TEXT("LiberaFX GPU Simulate"));
+
+namespace
+{
+std::atomic<uint64> GLiberaGpuGraphs{0}, GLiberaGpuPasses{0}, GLiberaGpuUploads{0}; // #274
+}
+
+void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads)
+{
+    GLiberaGpuGraphs += graphs;
+    GLiberaGpuPasses += passes;
+    GLiberaGpuUploads += uploads;
+}
+
+FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
+{
+    return {GLiberaGpuGraphs.load(), GLiberaGpuPasses.load(), GLiberaGpuUploads.load()};
+}
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
     const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
@@ -203,12 +222,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     if (!traceBuffer)
     {
         traceBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.NoExecutionTrace"));
-        AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u);
+        AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u); ++GLiberaGpuPasses;
     }
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
     const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
     auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName);
+    ++GLiberaGpuUploads;
     // Fluid 3D: the one volume producer's Published buffer (validated per asset), else a cleared stand-in.
     auto volumeFields = FRDGBufferRef{};
     for (const auto& texture : Textures)
@@ -218,7 +238,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     if (!volumeFields)
     {
         volumeFields = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 2), TEXT("LiberaGpu.NoVolumeFields"));
-        AddClearUAVPass(graph, graph.CreateUAV(volumeFields), 0u);
+        AddClearUAVPass(graph, graph.CreateUAV(volumeFields), 0u); ++GLiberaGpuPasses;
     }
     // #175 GPU Event Points: the copies the last frame recorded were read by this frame's snapshot (recorded before the
     // systems step), so the frame's first step starts from a cleared buffer; a cleared stand-in without events.
@@ -239,7 +259,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, 1), TEXT("LiberaGpu.NoEvents"));
     }
-    AddClearUAVPass(graph, graph.CreateUAV(events), 0u);
+    AddClearUAVPass(graph, graph.CreateUAV(events), 0u); ++GLiberaGpuPasses;
     // #212: SpawnState (its initial words on the first step) and whether this step takes the Event Points: the first
     // step after a new snapshot of the set. Private recorded copies keep the host's range.
     const auto eventSpawn = EventSpawnPerEvent != 0 && !copySource;
@@ -266,7 +286,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         spawnState = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, liberafx::gpu::event_spawn::kLbEventSpawnStateWords),
             TEXT("LiberaGpu.NoSpawnState"));
-        AddClearUAVPass(graph, graph.CreateUAV(spawnState), 0u);
+        AddClearUAVPass(graph, graph.CreateUAV(spawnState), 0u); ++GLiberaGpuPasses;
     }
     // #108: Begin after Spawn, Solve x passes and Finish after Update (one transient scratch per step); #193: the
     // persistent Links buffer the link passes fill after the topology builds.
@@ -288,12 +308,11 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuSimulate, "LiberaGpu.Simulate");
             auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
             auto fieldMappings = TArray<FVector4f>{};
-            fieldMappings.Init(FVector4f(0, 0, 0, 0), FLiberaGpuEffectValues::FieldMappingsRowCount);
-            // #128: the six Owner Discontinuity rows after the 4 x 4 texture-slot rows; the defaults when the effect provides none.
-            for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
-                fieldMappings[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
-            for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row) // #182
-                fieldMappings[FLiberaGpuEffectValues::FieldMappingsRow + FLiberaGpuEffectValues::RowCount + row] = frame.EmitterDelta[row];
+            fieldMappings.SetNumUninitialized(FLiberaGpuEffectValues::FieldMappingsRowCount);
+            FRHITexture* textures[kLbLiberaGpuFlowMapTextureCount] = {};
+            PrepareSimulationInputs(frame, fieldMappings.GetData(), textures);
+            for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
+                BindFlowMapTexture(*parameters, textureIndex, textures[textureIndex]);
             parameters->LiberaGpuParticles = graph.CreateUAV(particles);
             parameters->LiberaGpuCustomData = graph.CreateUAV(customData);
             parameters->LiberaGpuRegisters = graph.CreateUAV(registers);
@@ -306,50 +325,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = uint32(worldFieldWords);
             parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
-            for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
-            {
-                auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
-                // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.
-                if (textureIndex < Textures.Num() && Textures[textureIndex].bSceneDepth)
-                {
-                    texture = SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
-                    LiberaSceneDepthMapping(SceneDepth, DrawTransform, HostOrigin, &fieldMappings[textureIndex * 4]);
-                }
-                if (!texture)
-                {
-                    texture = GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
-                }
-                BindFlowMapTexture(*parameters, textureIndex, texture);
-                if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedVolume &&
-                    Textures[textureIndex].GeneratedOwner && Textures[textureIndex].GeneratedOwner->Volume)
-                    LiberaFluid3DFieldMapping(*Textures[textureIndex].GeneratedOwner->Volume, DrawTransform,
-                        &fieldMappings[textureIndex * 4]);
-                if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedFields)
-                {
-                    const auto& producer = Textures[textureIndex].GeneratedOwner;
-                    if (producer)
-                    {
-                        const auto inverse = producer->FluidLocalToWorld.Inverse() * DrawTransform;
-                        const auto worldToConsumer = DrawTransform.Inverse();
-                        const auto width = producer->FluidSettings.domainWidth * producer->FluidSizeScale;
-                        const auto height = producer->FluidSettings.domainHeight * producer->FluidSizeScale;
-                        auto& u = fieldMappings[textureIndex * 4];
-                        auto& v = fieldMappings[textureIndex * 4 + 1];
-                        u = FVector4f(inverse.M[0][0], inverse.M[0][1], inverse.M[0][2], inverse.M[0][3]) / width; u.W += .5f;
-                        v = FVector4f(inverse.M[1][0], inverse.M[1][1], inverse.M[1][2], inverse.M[1][3]) / height; v.W += .5f;
-                        for (auto axis = 0; axis < 2; ++axis)
-                        {
-                            const auto basis = FVector4f(producer->FluidLocalToWorld.M[0][axis], producer->FluidLocalToWorld.M[1][axis], producer->FluidLocalToWorld.M[2][axis], 0) * producer->FluidSizeScale;
-                            // W carries the grid resolution so Field2D Nearest sampling can snap to cell centres.
-                            fieldMappings[textureIndex * 4 + 2 + axis] = FVector4f(
-                                worldToConsumer.M[0][0] * basis.X + worldToConsumer.M[0][1] * basis.Y + worldToConsumer.M[0][2] * basis.Z,
-                                worldToConsumer.M[1][0] * basis.X + worldToConsumer.M[1][1] * basis.Y + worldToConsumer.M[1][2] * basis.Z,
-                                worldToConsumer.M[2][0] * basis.X + worldToConsumer.M[2][1] * basis.Y + worldToConsumer.M[2][2] * basis.Z,
-                                float(axis == 0 ? producer->FluidSettings.width : producer->FluidSettings.height));
-                        }
-                    }
-                }
-            }
             parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             parameters->LiberaGpuCapacity = Capacity;
             parameters->LiberaGpuSpawnStart = start;
@@ -364,8 +339,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 parameters->LiberaGpuEmitterRows[row] = FVector4f(frame.EmitterTransform.M[row][0], frame.EmitterTransform.M[row][1],
                     frame.EmitterTransform.M[row][2], frame.EmitterTransform.M[row][3]);
             // Counts, stage and the default-age flag are read from the packet header by the shader.
+            ++GLiberaGpuUploads;
             parameters->LiberaGpuFieldMappings = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.FieldMappings"),
                 sizeof(FVector4f), fieldMappings.Num(), fieldMappings.GetData(), fieldMappings.Num() * sizeof(FVector4f)));
+            parameters->LiberaGpuInstances = parameters->LiberaGpuFieldMappings; // #274: not read by one system
             if (eventSpawn && step.Kind == TEXT("Spawn"))
             {
                 // #212: PrepareSpawn with the host's count (bit 31: take the events), then the range from SpawnState.
@@ -374,8 +351,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 prepare->LiberaGpuSpawnCount = count | (takeEvents ? liberafx::gpu::event_spawn::kLbEventSpawnTakeEvents : 0u);
                 parameters->LiberaGpuSpawnCount = liberafx::gpu::event_spawn::kLbEventSpawnFromState;
                 TShaderMapRef<FLiberaGpuPrepareSpawnCS> prepareShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+                ++GLiberaGpuPasses;
                 FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.PrepareSpawn", *ProfileName), prepareShader, prepare, FIntVector(1, 1, 1));
             }
+            ++GLiberaGpuPasses;
             FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
                 shader, parameters, FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
         };
@@ -385,8 +364,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
         else if (step.Kind == TEXT("Spawn"))
         {
-            // One pass, as in Godot and Unity: the shader reads the range modulo the ring, so the Spawn Index and the
-            // ids run on across the wrap (before, the wrapped part was a second pass whose Spawn Index restarted at 0).
+            // #274: one pass; the shader reads the range modulo the ring, so the Spawn Index and ids run on across the
+            // wrap (the same range a batched dispatch reads from its Instances row).
             const auto count = FMath::Min(frame.SpawnCount, uint32(Capacity));
             if (count) dispatch(frame.SpawnStart % uint32(Capacity), count, frame.SpawnTotal);
         }
@@ -445,6 +424,63 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 commands.WriteGPUFence(completion);
             });
     }
+    ++GLiberaGpuGraphs;
     graph.Execute();
     return true; // Command recording only, NOT GPU completion.
+}
+
+// The step's FieldMappings rows (texture slots, #128 discontinuity, #182 emitter delta) and the textures of the four
+// slots: one system's dispatch and every slot of a batch (#274) read them the same way.
+void FLiberaGpuState::PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures)
+{
+    for (auto row = 0; row < FLiberaGpuEffectValues::FieldMappingsRowCount; ++row) rows[row] = FVector4f(0, 0, 0, 0);
+    // #128: the six Owner Discontinuity rows after the 4 x 4 texture-slot rows; the defaults when the effect provides none.
+    for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
+        rows[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
+    for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row) // #182
+        rows[FLiberaGpuEffectValues::FieldMappingsRow + FLiberaGpuEffectValues::RowCount + row] = frame.EmitterDelta[row];
+    for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
+    {
+        auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
+        // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.
+        if (textureIndex < Textures.Num() && Textures[textureIndex].bSceneDepth)
+        {
+            texture = SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
+            LiberaSceneDepthMapping(SceneDepth, DrawTransform, HostOrigin, &rows[textureIndex * 4]);
+        }
+        if (!texture)
+        {
+            texture = GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
+        }
+        textures[textureIndex] = texture;
+        if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedVolume &&
+            Textures[textureIndex].GeneratedOwner && Textures[textureIndex].GeneratedOwner->Volume)
+            LiberaFluid3DFieldMapping(*Textures[textureIndex].GeneratedOwner->Volume, DrawTransform,
+                &rows[textureIndex * 4]);
+        if (textureIndex < Textures.Num() && Textures[textureIndex].bGeneratedFields)
+        {
+            const auto& producer = Textures[textureIndex].GeneratedOwner;
+            if (producer)
+            {
+                const auto inverse = producer->FluidLocalToWorld.Inverse() * DrawTransform;
+                const auto worldToConsumer = DrawTransform.Inverse();
+                const auto width = producer->FluidSettings.domainWidth * producer->FluidSizeScale;
+                const auto height = producer->FluidSettings.domainHeight * producer->FluidSizeScale;
+                auto& u = rows[textureIndex * 4];
+                auto& v = rows[textureIndex * 4 + 1];
+                u = FVector4f(inverse.M[0][0], inverse.M[0][1], inverse.M[0][2], inverse.M[0][3]) / width; u.W += .5f;
+                v = FVector4f(inverse.M[1][0], inverse.M[1][1], inverse.M[1][2], inverse.M[1][3]) / height; v.W += .5f;
+                for (auto axis = 0; axis < 2; ++axis)
+                {
+                    const auto basis = FVector4f(producer->FluidLocalToWorld.M[0][axis], producer->FluidLocalToWorld.M[1][axis], producer->FluidLocalToWorld.M[2][axis], 0) * producer->FluidSizeScale;
+                    // W carries the grid resolution so Field2D Nearest sampling can snap to cell centres.
+                    rows[textureIndex * 4 + 2 + axis] = FVector4f(
+                        worldToConsumer.M[0][0] * basis.X + worldToConsumer.M[0][1] * basis.Y + worldToConsumer.M[0][2] * basis.Z,
+                        worldToConsumer.M[1][0] * basis.X + worldToConsumer.M[1][1] * basis.Y + worldToConsumer.M[1][2] * basis.Z,
+                        worldToConsumer.M[2][0] * basis.X + worldToConsumer.M[2][1] * basis.Y + worldToConsumer.M[2][2] * basis.Z,
+                        float(axis == 0 ? producer->FluidSettings.width : producer->FluidSettings.height));
+                }
+            }
+        }
+    }
 }

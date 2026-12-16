@@ -354,6 +354,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         newConstraints.Plane = FVector4f(c.plane[0], c.plane[1], c.plane[2], c.plane[3]);
     }
     Capacity = static_cast<int32>(program.capacity);
+    BatchFallback = liberafx::gpu_batch::programFallback(program); // #274
     AuthoredSpawnRate = program.spawnRate ? static_cast<float>(*program.spawnRate) : -1.0f;
     bDynamicSpawnRate = program.dynamicSpawnRate;
     CanonicalJson = Utf8Text(program.canonicalJson);

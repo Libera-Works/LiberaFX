@@ -78,7 +78,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
 
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Runtime/Shared/Shaders/GpuParticle (gpu-particle). Binding budget (GpuParticle.shader.json):
-        // 8 of SM5's 64 SRVs (4 read-only buffers, 4 flow-map textures) and 6 of its 8 UAVs.
+        // 9 of SM5's 64 SRVs (5 read-only buffers, 4 flow-map textures) and 6 of its 8 UAVs.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRegisters)
@@ -96,6 +96,8 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         // Four rows per texture slot (effect space to uv / normalized volume), then the six #128 Owner
         // Discontinuity rows at FLiberaGpuEffectValues::FieldMappingsRow (16).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuFieldMappings)
+        // #274: 8 rows per slot of a batched dispatch (LiberaGpuSpawnCount 0xfffffffe); one system binds FieldMappings.
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuInstances)
         LIBERA_GPU_FLOWMAP_PARAMETER(0)
         LIBERA_GPU_FLOWMAP_PARAMETER(1)
         LIBERA_GPU_FLOWMAP_PARAMETER(2)

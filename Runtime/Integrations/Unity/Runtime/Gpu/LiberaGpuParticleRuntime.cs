@@ -128,7 +128,7 @@ namespace LiberaFx.Unity
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
             VolumeFieldsId = Shader.PropertyToID("_VolumeFields"), WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
-            SpawnStateId = Shader.PropertyToID("_SpawnState"), TraceId = Shader.PropertyToID("_Trace"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"),
+            SpawnStateId = Shader.PropertyToID("_SpawnState"), TraceId = Shader.PropertyToID("_Trace"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"), InstancesId = Shader.PropertyToID("_Instances"),
             OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             RenderSizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
             DrawParticlesId = Shader.PropertyToID("_LiberaParticles"), TextureId = Shader.PropertyToID("_MainTex"),
@@ -282,6 +282,7 @@ namespace LiberaFx.Unity
             simulate.SetBuffer(simulateKernel, VolumeFieldsId, volumeStandIn);
             simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldStandIn);
             simulate.SetBuffer(simulateKernel, FieldMappingsId, mappingStandIn);
+            simulate.SetBuffer(simulateKernel, InstancesId, mappingStandIn); // #274: not read by one system
             simulate.SetInt(WorldFieldWordsId, 0);
             for (var slot = 0; slot < FlowMapIds.Length; ++slot)
             {

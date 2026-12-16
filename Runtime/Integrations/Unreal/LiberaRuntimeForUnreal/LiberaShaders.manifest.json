@@ -891,7 +891,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 5,
+      "moduleVersion": 6,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
       "bindings": [
@@ -938,6 +938,11 @@
         {
           "name": "FieldMappings",
           "engineName": "LiberaGpuFieldMappings",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "LiberaGpuInstances",
           "slot": -1
         },
         {

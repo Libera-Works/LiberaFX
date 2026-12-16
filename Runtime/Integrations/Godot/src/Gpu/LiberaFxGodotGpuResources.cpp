@@ -4,9 +4,27 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
 #include "liberafx/LbPointSet.h"
+#include <atomic>
 
 namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
+
+namespace
+{
+std::atomic<std::uint64_t> gpuLists{0}, gpuDispatches{0}, gpuUploads{0}; // #274
+}
+
+void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads) noexcept
+{
+    gpuLists += lists;
+    gpuDispatches += dispatches;
+    gpuUploads += uploads;
+}
+
+auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts
+{
+    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0)};
+}
 using namespace godot;
 using namespace gpu_detail;
 using liberafx::gpu::Fluid2DSettings;
@@ -291,12 +309,13 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(6, resourceOwner.events));
     bindings.append(storageUniform(7, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
     bindings.append(storageUniform(8, resourceOwner.fieldMappingStorage));
+    bindings.append(storageUniform(9, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
-    bindings.append(storageUniform(13, resourceOwner.spawnState)); // #212 SpawnState
+    bindings.append(storageUniform(14, resourceOwner.spawnState)); // #212 SpawnState
     return device.uniform_set_create(bindings, shader, 0);
 }
 
@@ -948,6 +967,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[0].uniforms, 0);
         beginPass();
         device.compute_list_dispatch(list, groups, 1, 1);
+        countGpuDispatch(0, 1, 0);
         device.compute_list_add_barrier(list);
     }
     if (solve)
@@ -959,6 +979,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[1].uniforms, 0);
     beginPass();
     device.compute_list_dispatch(list, groups, 1, 1);
+    countGpuDispatch(0, 1, 0);
     device.compute_list_add_barrier(list);
     if (solve)
     {

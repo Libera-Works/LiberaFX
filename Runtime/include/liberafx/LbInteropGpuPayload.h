@@ -131,6 +131,18 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPayloadInfo {
     int32_t sortGroupGlobalOrder[16];
 } LiberaGpuPayloadInfo;
 
+/* #274: liberafx/gpu/LbGpuBatch.h gpu_batch::Fallback. */
+#define LIBERA_GPU_BATCH_FALLBACK_NONE 0u
+#define LIBERA_GPU_BATCH_FALLBACK_SINGLE 1u
+#define LIBERA_GPU_BATCH_FALLBACK_DISABLED 2u
+#define LIBERA_GPU_BATCH_FALLBACK_TOPOLOGY 3u
+#define LIBERA_GPU_BATCH_FALLBACK_CONSTRAINTS 4u
+#define LIBERA_GPU_BATCH_FALLBACK_EVENTS 5u
+#define LIBERA_GPU_BATCH_FALLBACK_POINT_SET_PUBLISH 6u
+#define LIBERA_GPU_BATCH_FALLBACK_PARTICLE_FIELDS 7u
+#define LIBERA_GPU_BATCH_FALLBACK_INSTANCE_FLUID 8u
+#define LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS 9u
+
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint32_t structSize;
     uint32_t flags; /* LIBERA_GPU_PROGRAM_* */
@@ -140,7 +152,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint8_t spawnRateSource[16];
     uint32_t spawnRateComponent;
     uint32_t resourceCount, rendererCount, topologyDrawCount, particleFieldCount;
-    uint32_t fieldSourceTagCount, fieldSourceSlots, reserved0;
+    uint32_t fieldSourceTagCount, fieldSourceSlots;
+    /* #274 (docs/design/gpu-children.md): why this program's instances cannot run in one dispatch per step
+       (LIBERA_GPU_BATCH_FALLBACK_*; 0 = they can). Core's gpu_batch::programFallback; names: libera_gpu_batch_fallback_name. */
+    uint32_t batchFallback;
     double fieldSourceCell;
     uint8_t drawMatrixRows[4][16];
     uint8_t emitterMatrixRows[4][16];
@@ -347,6 +362,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_info(
     LiberaGpuPayloadHandle payload, LiberaGpuPayloadInfo* info);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(
     LiberaGpuPayloadHandle payload, uint32_t program, LiberaGpuProgramInfo* info);
+/* #274: the stable name of a LIBERA_GPU_BATCH_FALLBACK_* value ("batch", "topology", ...; "unknown" otherwise). */
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback);
 /* LIBERA_INVALID_ARGUMENT when the program has no constraints. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
     LiberaGpuPayloadHandle payload, uint32_t program, LiberaGpuConstraints* constraints);

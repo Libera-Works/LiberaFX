@@ -38,7 +38,8 @@ public sealed record StatisticsCounterRow(string Id, string Kind, string Title, 
 /// </summary>
 public sealed record EffectStatisticsReport(double Seconds, int Frames, double AdvanceAverageMs, double AdvanceMaxMs,
     ulong PeakCpuParticles, NativeEffectStatistics Last, IReadOnlyList<StatisticsSystemRow> Systems,
-    IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null, EffectCpuCostReport? CpuCost = null)
+    IReadOnlyList<StatisticsCounterRow> Counters, StatisticsBudget? Budget = null, EffectCpuCostReport? CpuCost = null,
+    IReadOnlyList<GpuBatchRow>? GpuBatch = null)
 {
     public bool HasDrops => Counters.Any(counter => counter.Value > 0);
 
@@ -65,6 +66,9 @@ public sealed record EffectStatisticsReport(double Seconds, int Frames, double A
             if (system.Spawn is { Batched: false, Fallback: not CpuBatchFallback.NotRun } spawn) lines.Add($"    Spawn: {spawn.Text()}");
             if (system.Update is { Batched: false, Fallback: not CpuBatchFallback.NotRun } update) lines.Add($"    Update: {update.Text()}");
         }
+        // #274: only GPU systems of templates whose instances run one by one get a line.
+        foreach (var row in (GpuBatch ?? []).Where(row => !row.Batched))
+            lines.Add($"GPU {row.Name} ({row.TemplateName}): one dispatch per instance ({row.Batch}: {row.Text})");
         lines.AddRange(Counters.Where(counter => counter.Value > 0).Select(counter =>
             $"{counter.Title}: {counter.Value}" + (counter.LimitId is { Length: > 0 } limit ? LimitRegistry.Cite(limit) : "")));
         if (Budget is { } budget) lines.AddRange(budget.Lines()); // #233
@@ -119,12 +123,13 @@ public static class EffectStatisticsMeasurement
             names.GetValueOrDefault(system.SystemId) ?? system.SystemId.ToString("D"), system.Scopes, system.Particles,
             peaks.GetValueOrDefault(system.SystemId), system.Capacity, system.Bytes, system.DroppedSpawns,
             system.DroppedEvents, system.DroppedSignals, Path(system.Spawn, names), Path(system.Update, names))).ToArray();
+        var gpuBatch = GpuBatchReport.Read(package, nativeLibrary, names); // #274
         var cost = cpuCost
             ? EffectCpuCostMeasurement.Measure(package, nativeLibrary, seconds, framesPerSecond, budgetProfile, qualityTier)
             : null;
         return new(time, played,
             last.AdvanceCount == 0 ? 0 : last.AdvanceTotalNs / (double)last.AdvanceCount / 1e6, last.AdvanceMaxNs / 1e6,
-            peak, last, systems, Counters(last.Counters), budget.Build(), cost);
+            peak, last, systems, Counters(last.Counters), budget.Build(), cost, gpuBatch);
     }
 
     /// <summary>The counters with their registry entries (engine counters read 0 in the editor).</summary>

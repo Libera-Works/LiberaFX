@@ -1404,6 +1404,33 @@
       }
     },
     {
+      "id": "gpu-children",
+      "title": "GPU Children of One Template",
+      "group": "particles",
+      "summary": "#274: the live instances of one Spawnable template that hold a GPU Particle simulate in one dispatch per step (GpuParticle Instances mode, per-instance values as data); Core decides per program why a system still runs per instance (gpu_batch::programFallback), reported by statistics and MCP gpuBatch.",
+      "paths": [
+        "Runtime/include/liberafx/gpu/LbGpuBatch.h",
+        "Runtime/Core/LbGpuBatch.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuBatch.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp",
+        "Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd",
+        "Services/Preview/GpuBatchReport.cs",
+        "Tests/DrawOrderTests.GpuChildren.cs",
+        "docs/design/gpu-children.md"
+      ],
+      "dependsOn": ["gpu-particles", "emit-patterns"],
+      "tests": {
+        "dotnet": ["--statistics"],
+        "ctest": ["liberafx_interop_gpu_payload_tests"],
+        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.GPU.Compute.SpawnIndexAcrossWrap"]
+      },
+      "smoke": {
+        "dotnet": ["--statistics"],
+        "unreal": ["Libera.Runtime.GpuChildren.Batched"]
+      }
+    },
+    {
       "id": "gpu-emitter-delta",
       "title": "GPU Emitter Delta Matrix",
       "group": "particles",

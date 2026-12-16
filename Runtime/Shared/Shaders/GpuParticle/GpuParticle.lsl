@@ -13,7 +13,7 @@ uint LiberaGpuDiscontinuityRow()
 }
 
 // #182: the five Emitter Delta rows after the discontinuity rows: +0..+3 the Emitter Delta Matrix rows,
-// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each step. FieldMappings holds 27 rows.
+// +4 (Delta Position, 0). The host computes them from the Emitter Matrix each sim. FieldMappings holds 27 rows.
 uint LiberaGpuEmitterDeltaRow()
 {
     return 22u;
@@ -103,10 +103,10 @@ float4 LiberaGpuSampleVolumeField(float4 mapping, float3 uvw, uint channel, bool
 }
 
 // Field2D (#82): integer = channel | outOfBounds << 4 | nearest << 8 | volume << 9; immediate = default value.
-uint4 LiberaGpuField(uint op, uint type, uint aux, uint4 immediate, uint integer, float3 effectPosition)
+uint4 LiberaGpuField(uint mapBase, uint op, uint type, uint aux, uint4 immediate, uint integer, float3 effectPosition)
 {
     float4 position = float4(effectPosition, 1.0);
-    uint row = aux * 4u;
+    uint row = mapBase + aux * 4u;
     float2 raw = float2(dot(LIBERA_LOAD(FieldMappings, row), position), dot(LIBERA_LOAD(FieldMappings, row + 1u), position));
     uint channel = integer & 15u;
     uint policy = (integer >> 4u) & 15u;
@@ -186,14 +186,14 @@ float3 LiberaGpuScenePoint(uint aux, float4 projection, float2 texel, float2 uv)
     return float3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
 }
 
-LiberaSceneHit LiberaGpuSceneDepth(uint aux, float3 effectPosition)
+LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition)
 {
     LiberaSceneHit hit;
     hit.surface = effectPosition;
     hit.normal = float3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-    uint row = aux * 4u;
+    uint row = mapBase + aux * 4u;
     float4 position = float4(effectPosition, 1.0);
     float3 view = float3(dot(LIBERA_LOAD(FieldMappings, row), position), dot(LIBERA_LOAD(FieldMappings, row + 1u), position),
         dot(LIBERA_LOAD(FieldMappings, row + 2u), position));
@@ -227,9 +227,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, float3 effectPosition)
 }
 
 // Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
-uint4 LiberaGpuSceneDepthRead(uint aux, uint selector, float thickness, float3 effectPosition)
+uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, float3 effectPosition)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
     if (selector == 1u) return asuint(float4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(float4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(float4(hit.normal, 0.0));
@@ -237,9 +237,9 @@ uint4 LiberaGpuSceneDepthRead(uint aux, uint selector, float thickness, float3 e
 }
 
 // Op 56: a = position, b = velocity, c = (radius, bounce, friction); integer.x = 0 position, 1 velocity, 2 hit.
-uint4 LiberaGpuSceneCollide(uint aux, uint selector, float thickness, float3 position, float3 velocity, float3 settings)
+uint4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickness, float3 position, float3 velocity, float3 settings)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(aux, position);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position);
     float radius = max(settings.x, 0.0);
     // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
     // Collide Scene Depth: a resting particle keeps its place along the surface.
@@ -286,49 +286,129 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
     LIBERA_STORE(Events, index, p);
 }
 
+// #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
+// instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
+// their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, 0),
+// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, 0, 0, 0). Slot s owns particles
+// [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [27 s, 27 s + 27); register words are strided by the
+// dispatch's thread count.
+struct LiberaGpuStep
+{
+    uint spawnStart;
+    uint spawnCount;
+    uint spawnTotal;
+    uint seed;
+    float deltaTime;
+    float time;
+    uint qualityTier;
+    uint mapBase;
+    uint local;
+    uint stride;
+    float4 emitterPosition;
+    float4 emitterRow0;
+    float4 emitterRow1;
+    float4 emitterRow2;
+    float4 emitterRow3;
+};
+
+bool LiberaGpuBatched()
+{
+    return LIBERA_CONST(SpawnCount) == 0xfffffffeu;
+}
+
+// The step of thread `i` (its slot's values when the instances run together).
+LiberaGpuStep LiberaGpuLoadStep(uint i)
+{
+    LiberaGpuStep sim;
+    uint capacity = LIBERA_CONST(Capacity);
+    if (LiberaGpuBatched())
+    {
+        uint slot = i / max(capacity, 1u);
+        uint row = slot * 8u;
+        uint4 counts = asuint(LIBERA_LOAD(Instances, row));
+        float4 times = LIBERA_LOAD(Instances, row + 1u);
+        sim.spawnStart = counts.x;
+        sim.spawnCount = counts.y;
+        sim.spawnTotal = counts.z;
+        sim.seed = counts.w;
+        sim.deltaTime = times.x;
+        sim.time = times.y;
+        sim.qualityTier = asuint(times.z);
+        sim.emitterPosition = LIBERA_LOAD(Instances, row + 2u);
+        sim.emitterRow0 = LIBERA_LOAD(Instances, row + 3u);
+        sim.emitterRow1 = LIBERA_LOAD(Instances, row + 4u);
+        sim.emitterRow2 = LIBERA_LOAD(Instances, row + 5u);
+        sim.emitterRow3 = LIBERA_LOAD(Instances, row + 6u);
+        sim.mapBase = asuint(LIBERA_LOAD(Instances, row + 7u).x);
+        sim.local = i - slot * capacity;
+        sim.stride = LIBERA_CONST(SpawnStart) * capacity;
+        return sim;
+    }
+    sim.spawnStart = LIBERA_CONST(SpawnStart);
+    sim.spawnCount = LIBERA_CONST(SpawnCount);
+    sim.spawnTotal = LIBERA_CONST(SpawnTotal);
+    sim.seed = LIBERA_CONST(EmitterSeed);
+    sim.deltaTime = LIBERA_CONST(DeltaTime);
+    sim.time = LIBERA_CONST(Time);
+    sim.qualityTier = LIBERA_CONST(QualityTier);
+    // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
+    // which spawned some particles at garbage positions once an Emitter Matrix was connected.
+    sim.emitterPosition = LIBERA_CONST(EmitterPosition);
+    sim.emitterRow0 = LIBERA_CONST(EmitterRows)[0];
+    sim.emitterRow1 = LIBERA_CONST(EmitterRows)[1];
+    sim.emitterRow2 = LIBERA_CONST(EmitterRows)[2];
+    sim.emitterRow3 = LIBERA_CONST(EmitterRows)[3];
+    sim.mapBase = 0u;
+    sim.local = i;
+    sim.stride = capacity;
+    return sim;
+}
+
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): SpawnCount 0xffffffff = the range PrepareSpawn decided.
 bool LiberaGpuRangeFromState()
 {
     return LIBERA_CONST(SpawnCount) == 0xffffffffu;
 }
-uint LiberaGpuRangeStart()
+uint LiberaGpuRangeStart(LiberaGpuStep sim)
 {
-    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 1u) : LIBERA_CONST(SpawnStart);
+    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 1u) : sim.spawnStart;
 }
-uint LiberaGpuRangeCount()
+uint LiberaGpuRangeCount(LiberaGpuStep sim)
 {
-    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 2u) : LIBERA_CONST(SpawnCount);
+    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 2u) : sim.spawnCount;
 }
 
 // #213 particle ids: particles born before this step. PrepareSpawn has already added this step's range to the
 // births (word 3), so the GPU-decided range takes it back off.
-uint LiberaGpuRangeBornBefore()
+uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
 {
-    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 3u) - LIBERA_LOAD(SpawnState, 2u) : LIBERA_CONST(SpawnTotal);
+    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 3u) - LIBERA_LOAD(SpawnState, 2u) : sim.spawnTotal;
 }
 
-void LiberaGpuRunParticle(uint i, bool tracing)
+// i: the particle's index in Particles (and CustomData); sim.local its index in its own ring.
+void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 {
     uint capacity = LIBERA_CONST(Capacity);
-    if (i >= capacity) return;
+    uint local = sim.local;
+    if (local >= capacity || i >= sim.stride) return;
     LiberaParticle p = LIBERA_LOAD(Particles, i);
-    float deltaTime = LIBERA_CONST(DeltaTime);
+    float deltaTime = sim.deltaTime;
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (LIBERA_LOAD(Instructions, 1u).y == 0u)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
-        if ((i + capacity - LiberaGpuRangeStart()) % capacity >= LiberaGpuRangeCount() || p.seedAlive.y != 0u) return;
+        if ((local + capacity - LiberaGpuRangeStart(sim)) % capacity >= LiberaGpuRangeCount(sim) || p.seedAlive.y != 0u) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
-        p.positionAge = float4(LIBERA_CONST(EmitterPosition).xyz, 0.0);
+        p.positionAge = float4(sim.emitterPosition.xyz, 0.0);
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
         p.color = float4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = float4(1.0, 1.0, 0.0, 0.0);
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
         // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range;
         // #212: with the GPU-decided range, SpawnState's births before this step).
-        uint birth = (i + capacity - LiberaGpuRangeStart()) % capacity;
-        uint systemSeed = LiberaInstanceSystemSeed(LIBERA_LOAD(Instructions, 3u).w, LIBERA_CONST(EmitterSeed));
-        p.seedAlive = uint4(LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore() + birth + 1u), 1u, 0u, 0u);
+        uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
+        uint systemSeed = LiberaInstanceSystemSeed(LIBERA_LOAD(Instructions, 3u).w, sim.seed);
+        p.seedAlive = uint4(LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
         for (uint c = 0u; c < customCount; ++c) LIBERA_STORE(CustomData, i * customCount + c, 0u);
     }
@@ -355,52 +435,50 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-        uint4 a = LiberaGpuLoadOperand(first.z, capacity, i);
-        uint4 b = LiberaGpuLoadOperand(first.w, capacity, i);
-        uint4 c = LiberaGpuLoadOperand(second.x, capacity, i);
+        uint4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+        uint4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
+        uint4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
-        uint4 d = LiberaGpuLoadOperand(second.y, capacity, i);
+        uint4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == 1u) result = LiberaGpuAttribute(p, aux, i, type);
         else if (op == 2u)
         {
             if (aux == 0u) result = asuint(float4(deltaTime, 0.0, 0.0, 0.0));
-            else if (aux == 1u) result = asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));
-            else if (aux == 2u) result = asuint(float4(LIBERA_CONST(EmitterPosition).xyz, 0.0));
-            else if (aux == 12u) result = asuint(float4(float(i), 0.0, 0.0, 0.0));
+            else if (aux == 1u) result = asuint(float4(sim.time, 0.0, 0.0, 0.0));
+            else if (aux == 2u) result = asuint(float4(sim.emitterPosition.xyz, 0.0));
+            else if (aux == 12u) result = asuint(float4(float(local), 0.0, 0.0, 0.0));
             // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
             else if (aux == 13u)
-                result = asuint(float4(LIBERA_LOAD(Instructions, 1u).y == 0u ? float((i + capacity - LiberaGpuRangeStart()) % capacity) : -1.0, 0.0, 0.0, 0.0));
+                result = asuint(float4(LIBERA_LOAD(Instructions, 1u).y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-            else if (aux == 22u) result = asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
-            // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
-            // which spawned some particles at garbage positions once an Emitter Matrix was connected.
-            else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? LIBERA_CONST(EmitterRows)[0] :
-                aux == 4u ? LIBERA_CONST(EmitterRows)[1] : aux == 5u ? LIBERA_CONST(EmitterRows)[2] : LIBERA_CONST(EmitterRows)[3]);
+            else if (aux == 22u) result = asuint(float4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
+                aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
-            else if (aux >= 7u && aux <= 11u) result = asuint(LIBERA_LOAD(FieldMappings, LiberaGpuEmitterDeltaRow() + aux - 7u));
+            else if (aux >= 7u && aux <= 11u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u));
             // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
             // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
             else if (aux >= 24u && aux <= 26u)
             {
-                float4 row = LIBERA_LOAD(FieldMappings, LiberaGpuDiscontinuityRow());
+                float4 row = LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow());
                 result = asuint(float4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
             }
-            else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, LiberaGpuDiscontinuityRow() + aux - 26u));
+            else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u));
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, i, type);
         else if (op == 41u) result = LiberaGpuFlowMap(type, aux, integer >> 16u, d, asfloat(a));
-        else if (op == 52u || op == 53u) result = LiberaGpuField(op, type, aux, d, integer, asfloat(a).xyz);
+        else if (op == 52u || op == 53u) result = LiberaGpuField(sim.mapBase, op, type, aux, d, integer, asfloat(a).xyz);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == 55u) result = LiberaGpuSceneDepthRead(aux, integer, asfloat(d).x, asfloat(a).xyz);
-        else if (op == 56u) result = LiberaGpuSceneCollide(aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
+        else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
+        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
         else if (op == 57u && integer >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(a).x, asfloat(d).x, LIBERA_CONST(Time),
-                (i + capacity - LiberaGpuRangeStart()) % capacity, LiberaGpuRangeCount()));
+            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(a).x, asfloat(d).x, sim.time,
+                (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, p.seedAlive.x, asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
@@ -409,7 +487,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         {
             if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p);
         }
-        if (op != 18u) LiberaGpuStoreResult(first.y, type, capacity, i, result);
+        if (op != 18u) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     p.positionAge.w = max(p.positionAge.w, 0.0);
     if (!LiberaGpuFiniteParticle(p) || !(p.velocityLifetime.w > 0.0) || p.positionAge.w >= p.velocityLifetime.w)
@@ -427,7 +505,7 @@ void SimulateMain(uint3 id)
     uint capacity = LIBERA_CONST(Capacity);
     bool tracing = LIBERA_CONST(TraceCount) != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
-    LiberaGpuRunParticle(id.x, tracing);
+    LiberaGpuRunParticle(id.x, LiberaGpuLoadStep(id.x), tracing);
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 

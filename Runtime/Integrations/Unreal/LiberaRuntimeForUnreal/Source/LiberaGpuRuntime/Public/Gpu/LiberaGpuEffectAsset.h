@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/gpu/LbGpuBatch.h"
 #include "LiberaGpuEffectAsset.generated.h"
 
 class UAssetImportData;
@@ -413,6 +414,8 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Libera GPU")
     int32 GetCapacity() const { return Capacity; }
+    /// #274: why this program's instances cannot run in one dispatch per step (None: they can). Imported programs only.
+    liberafx::gpu_batch::Fallback GetBatchFallback() const { return BatchFallback; }
     uint32 GetCustomFloatStride() const;
 
     UFUNCTION(BlueprintPure, Category = "Libera GPU")
@@ -439,6 +442,7 @@ public:
 private:
     UPROPERTY()
     int32 Capacity = 0;
+    liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled; // #274: set by ImportProgram
     UPROPERTY()
     float AuthoredSpawnRate = -1;
     UPROPERTY()

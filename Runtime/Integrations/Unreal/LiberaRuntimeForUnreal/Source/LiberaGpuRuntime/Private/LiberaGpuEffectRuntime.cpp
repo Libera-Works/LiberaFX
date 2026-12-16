@@ -6,6 +6,14 @@
 #include "SceneTexturesConfig.h"
 #include "liberafx/gpu/LbGpuEmitterDelta.h"
 
+namespace
+{
+// #274: the steps collected between BeginGpuBatch and EndGpuBatch (game thread only).
+int32 GLiberaGpuBatchDepth = 0;
+bool GLiberaGpuBatching = true;
+TArray<FLiberaGpuBatchEntry> GLiberaGpuBatchQueue;
+}
+
 UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output)
 {
     using liberafx::gpu_payload::GeneratedOutput;
@@ -782,6 +790,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         state->Capacity = Effect->GetCapacity();
         state->CustomFloatStride = Effect->GetCustomFloatStride();
+        state->BatchFallback = Effect->GetBatchFallback(); // #274
+        state->BatchKey = reinterpret_cast<uint64>(Effect.Get());
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
         state->Constraints = Effect->GetConstraints();
@@ -1123,10 +1133,44 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     SpawnTotal += count;
     auto state = State;
+    if (GLiberaGpuBatchDepth > 0 && GLiberaGpuBatching && state->BatchKey != 0 &&
+        state->BatchFallback == liberafx::gpu_batch::Fallback::None)
+    {
+        GLiberaGpuBatchQueue.Add({state, frame}); // #274: recorded by EndGpuBatch
+        return;
+    }
     ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state, frame](FRHICommandListImmediate& commandList)
     {
         state->Dispatch(commandList, frame);
     });
+}
+
+void ULiberaGpuEffectRuntime::BeginGpuBatch()
+{
+    check(IsInGameThread());
+    ++GLiberaGpuBatchDepth;
+}
+
+void ULiberaGpuEffectRuntime::EndGpuBatch()
+{
+    check(IsInGameThread() && GLiberaGpuBatchDepth > 0);
+    if (--GLiberaGpuBatchDepth > 0 || GLiberaGpuBatchQueue.IsEmpty()) return;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuBatchTick)([entries = MoveTemp(GLiberaGpuBatchQueue)](FRHICommandListImmediate& commandList) mutable
+    {
+        LiberaGpuDispatchBatches(commandList, MoveTemp(entries));
+    });
+    GLiberaGpuBatchQueue.Reset();
+}
+
+void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
+{
+    check(IsInGameThread());
+    GLiberaGpuBatching = enabled;
+}
+
+bool ULiberaGpuEffectRuntime::IsGpuBatching()
+{
+    return GLiberaGpuBatching;
 }
 
 void ULiberaGpuEffectRuntime::BeginDestroy()

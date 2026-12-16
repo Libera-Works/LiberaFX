@@ -808,7 +808,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 5,
+      "moduleVersion": 6,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "bindings": [
@@ -855,6 +855,11 @@
         {
           "name": "FieldMappings",
           "engineName": "_FieldMappings",
+          "slot": -1
+        },
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
           "slot": -1
         },
         {

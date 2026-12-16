@@ -124,6 +124,15 @@ internal static class StatisticsTests
         var json = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(dropped));
         Require(json.Contains("\"cpuSpawns\"") && json.Contains("cpu-particle-capacity"), "MCP report");
         Require(LiberaFx.Services.Mcp.StatisticsMcpTools.Limits().Contains("\"unity-d3d11-uav-8\""), "MCP limits");
+        // #274: a GPU Particle in a Spawnable template reports whether its instances run together, through Core.
+        var children = EffectStatisticsMeasurement.Measure(DrawOrderTests.GpuChildrenDocument(), library, 0.1);
+        Require(children.GpuBatch is [{ Batch: "batch", Name: "Child sparks", TemplateName: "Child" }],
+            "the GPU children template batches: " + string.Join("; ", children.GpuBatch?.Select(row => $"{row.TemplateName}/{row.Name}: {row.Batch}") ?? []));
+        Require(!children.Lines().Any(line => line.Contains("one dispatch per instance")), "a batched template shows no per-instance line");
+        var childrenJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(children));
+        Require(childrenJson.Contains("\"gpuBatch\":[{") && childrenJson.Contains("\"batch\":\"batch\""), "MCP gpuBatch: " + childrenJson);
+        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields" })
+            Require(GpuBatchReport.Describe(reason) != reason, "a text for the batch reason " + reason);
         Console.WriteLine($"Statistics: {report.Last.CpuParticles} particles, {report.AdvanceAverageMs:0.000} ms a frame; " +
                           $"capacity 8 dropped {spawns.Value} spawns.");
     }

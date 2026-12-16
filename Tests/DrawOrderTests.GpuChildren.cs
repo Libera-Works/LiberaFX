@@ -1,0 +1,72 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Views.Gpu;
+
+namespace LiberaFx.Tests;
+
+// #274 engine fixture (docs/design/gpu-children.md), written by --draw-order-fixtures with the quality/LOD ones.
+public static partial class DrawOrderTests
+{
+    /// <summary>
+    /// gpu-children.lfxp: one Spawnable Group "Child" holding the default GPU Particle (4,096 particles, 2 s life),
+    /// born at its Instance Matrix (Instance Matrix node into the Emitter Matrix). The game fires the valued signal
+    /// "Child" with a world position; every firing starts one more instance of the same template there, and the
+    /// instances never end (no Life Time). End automatically when idle is off. Engine tests fire it 1 / 4 / 16 / 64
+    /// times for the GPU children timings and for the batched-against-separate comparison.
+    /// </summary>
+    public const string GpuChildrenFixture = "gpu-children.lfxp";
+    /// <summary>gpu-children-sparse.lfxp: the same with 16,384 particles a child and 50 born a second (about 100 alive; 64 children stay within the 256 MiB a template the tests allow).</summary>
+    public const string GpuChildrenSparseFixture = "gpu-children-sparse.lfxp";
+    public const string GpuChildrenSignal = "Child";
+
+    private static void WriteGpuChildrenFixture(string directory)
+    {
+        WriteGpuChildrenFixture(directory, GpuChildrenFixture, null, null);
+        WriteGpuChildrenFixture(directory, GpuChildrenSparseFixture, 16384u, 50.0);
+    }
+
+    private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate)
+    {
+        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate));
+        Require(package.Templates.Count == 1 && package.Templates[0].InstanceMatrixInput is not null,
+            $"{file}: one template that carries its Instance Matrix rows.");
+        File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+    }
+
+    /// <summary>The effect of gpu-children.lfxp (null capacity and rate: the GPU Particle's defaults).</summary>
+    internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null)
+    {
+        GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
+            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: parameters.Length == 0 ? null : parameters);
+        }
+        NodeParameterSnapshot Value<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));
+        var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
+        var gpu = RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Child sparks", 80, 80,
+            definition.PortType, definition.PortCategory));
+        var state = GpuParticleEditorService.ReadState(gpu);
+        if (capacity is { } slots) state = state with { Program = state.Program with { Capacity = slots, SpawnRate = rate } };
+        gpu = gpu with
+        {
+            Parameters = [.. gpu.Parameters?.Where(p => p.Id != GpuParticleEditorService.ParameterId) ?? [],
+                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
+            ChildGraph = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id)
+        };
+        var read = Make(InstanceMatrixLowering.KindName);
+        var group = Node(GraphNodeKind.SpawnableGroup,
+            new GraphSnapshot([read, gpu], [new(read.Id, gpu.Id, "emitterMatrix", "value")])) with { Name = "Child" };
+        var signal = Make("InputSignal", Value("name", "string", GpuChildrenSignal),
+            Value("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000002", 7));
+        var place = Make("Transform");
+        return new GraphSnapshot([signal, place, group],
+        [
+            new(signal.Id, group.Id, "spawn", "then"),
+            new(signal.Id, place.Id, "position", "value"),
+            new(place.Id, group.Id, InstanceMatrixLowering.PortId, "value"),
+        ]) { AutoDestroyWhenIdle = false };
+    }
+}

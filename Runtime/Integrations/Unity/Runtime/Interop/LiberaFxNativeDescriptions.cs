@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
         public fixed byte spawnRateSource[16];
         public uint spawnRateComponent;
         public uint resourceCount, rendererCount, topologyDrawCount, particleFieldCount;
-        public uint fieldSourceTagCount, fieldSourceSlots, reserved0;
+        public uint fieldSourceTagCount, fieldSourceSlots, batchFallback; // #274 LIBERA_GPU_BATCH_FALLBACK_*
         public double fieldSourceCell;
         public fixed byte drawMatrixRows[64];
         public fixed byte emitterMatrixRows[64];

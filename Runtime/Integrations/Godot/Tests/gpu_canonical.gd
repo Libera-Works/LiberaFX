@@ -172,7 +172,8 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(80, zero.slice(0, 80)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
-		device.storage_buffer_create(mappings.size(), mappings)]
+		device.storage_buffer_create(mappings.size(), mappings),
+		device.storage_buffer_create(mappings.size(), mappings)] # #274 Instances (binding 9): not read by one system
 	var format := RDTextureFormat.new()
 	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
 	format.width = 1
