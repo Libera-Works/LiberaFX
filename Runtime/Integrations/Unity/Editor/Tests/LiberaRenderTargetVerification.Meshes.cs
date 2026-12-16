@@ -95,7 +95,10 @@ namespace LiberaFx.Unity.Editor
             int order, string blend, Vector3 centre, Color color)
         {
             var sort = SlotSort("Test", order, blend);
-            var material = new Material(shader) { color = color };
+            // The expected slot values are the raw colours. In a Linear project Unity linearizes material colour
+            // properties, so hand it the sRGB-encoded value (#282 moved the test projects to Linear).
+            var material = new Material(shader)
+                { color = QualitySettings.activeColorSpace == ColorSpace.Linear ? color.gamma : color };
             materials.Add(material);
             var submission = new LiberaFxRenderSubmission(new LiberaFxDrawPropertyState(4)) { owner = owner.transform, sort = sort };
             submission.Configure(quad, material, 0, owner.layer);
