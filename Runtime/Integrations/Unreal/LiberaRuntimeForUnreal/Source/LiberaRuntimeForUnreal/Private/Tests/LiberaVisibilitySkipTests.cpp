@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/Engine.h"
@@ -30,13 +31,11 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
     {
-        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("Visibility skip needs a real RHI: the renderer stamps draws only when it renders."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("Visibility skip needs a real RHI: the renderer stamps draws only when it renders."));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read draw-order.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("draw-order.lfxp")))))

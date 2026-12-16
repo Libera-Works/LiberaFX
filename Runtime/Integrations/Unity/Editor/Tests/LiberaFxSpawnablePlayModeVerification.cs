@@ -62,6 +62,8 @@ namespace LiberaFx.Unity.Editor
             var fixture = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCRIPT_ACTION_FIXTURE");
             if (string.IsNullOrEmpty(fixture))
             {
+                // #280: the script actions did not run; the runner counts the verification as SKIP.
+                Debug.Log("LIBERA-SKIP {argument:LIBERAFX_UNITY_SCRIPT_ACTION_FIXTURE} the script action part needs the ScriptAction fixture");
                 return;
             }
             var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();

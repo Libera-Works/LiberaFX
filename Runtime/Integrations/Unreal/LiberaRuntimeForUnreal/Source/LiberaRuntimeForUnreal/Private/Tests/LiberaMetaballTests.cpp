@@ -6,6 +6,7 @@
 // (the CPU batch releases its upload arrays after the primitive; the GPU surface after its render command).
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -29,8 +30,7 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
     auto directory = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMetaballFixtures="), directory) || directory.IsEmpty())
     {
-        AddInfo(TEXT("Metaball fixtures require -LiberaMetaballFixtures=<compiler fixture directory>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMetaballFixtures"));
     }
     TestEqual(TEXT("Core GPU vertex budget at the default resolution"), liberafx::metaball::GpuVertexBudget(48), 165888u);
     TestEqual(TEXT("Core GPU vertex budget is clamped to the maximum"), liberafx::metaball::GpuVertexBudget(200), 663552u);
@@ -101,7 +101,7 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
     };
     auto success = run(TEXT("cpu-metaball"), false);
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
-        AddInfo(TEXT("The GPU metaball fixture needs a real SM5 GPU; skipped."));
+        LiberaTestSkip::Skip(*this, TEXT("rhi:sm5"), TEXT("the GPU metaball half needs a real SM5 GPU"));
     else
         success &= run(TEXT("gpu-metaball"), true);
     world->DestroyWorld(false);

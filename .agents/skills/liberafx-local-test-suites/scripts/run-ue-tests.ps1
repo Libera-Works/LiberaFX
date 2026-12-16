@@ -24,6 +24,7 @@ Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
 Import-Module (Join-Path $PSScriptRoot 'UeAutomationLog.psm1')
 Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
+Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
 Disable-CrashDialogs   # a crashed engine exits at once instead of waiting on the Windows crash dialog
 # Benchmark.* tests report timings: they need a quiet machine (#269), so take the measuring lock first.
 if ($Filter -match 'Benchmark') { Enter-EngineLock -Engine measure -Purpose "Unreal benchmarks ($Filter)" }
@@ -74,9 +75,15 @@ if ($captureRoot -and (Test-Path -LiteralPath $captureRoot)) {
 }
 "Success: $($outcome.Passed) of $(if ($outcome.Requested -ge 0) { $outcome.Requested } else { '?' })"
 Select-String -Path $Log -Pattern "Result={Fail}" -SimpleMatch -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
-if ($outcome.Problems.Count -gt 0) {
+# #280: every skip by name; a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1) fails on one the allowlist lacks.
+$skipped = @($outcome.Skipped)
+"Skipped: $($skipped.Count)"
+foreach ($skip in $skipped) { "SKIP $($skip.Test) {$($skip.Condition)} $($skip.Reason)" }
+$problems = @($outcome.Problems) + @(Get-LiberaUnallowedSkips 'unreal' $skipped | ForEach-Object {
+    "$($_.Test) skipped ({$($_.Condition)}) and Tools/test-skip-allowlist.json does not allow it." })
+if ($problems.Count -gt 0) {
     if ($crashName) { "FAIL: the editor $crashName" }
-    $outcome.Problems | ForEach-Object { "FAIL: $_" }
+    $problems | ForEach-Object { "FAIL: $_" }
     "Log: $Log"
     exit 1
 }

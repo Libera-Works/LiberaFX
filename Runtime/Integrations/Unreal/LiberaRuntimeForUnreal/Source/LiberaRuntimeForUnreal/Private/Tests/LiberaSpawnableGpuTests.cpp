@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -42,8 +43,7 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableGpuFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("GpuFixture requires an explicit compiler-produced finite Spawnable GPU fixture."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpawnableGpuFixture"));
     }
     auto bytes = TArray<uint8>{};
     if (!TestTrue(TEXT("GPU LFXP fixture loads"), FFileHelper::LoadFileToArray(bytes, *fixture))) return false;
@@ -137,8 +137,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableRootGpuFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("RootGpuFixture requires the compiler-produced RootGpu.lfxp fixture."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpawnableRootGpuFixture"));
     }
     auto bytes = TArray<uint8>{};
     auto legacy = TArray<uint8>{};
@@ -238,8 +237,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFluidFixtures="), fixtureDirectory) ||
         fixtureDirectory.IsEmpty())
     {
-        AddInfo(TEXT("Fluid2D fixtures require -LiberaFluidFixtures=<compiler fixture directory>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFluidFixtures"));
     }
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {

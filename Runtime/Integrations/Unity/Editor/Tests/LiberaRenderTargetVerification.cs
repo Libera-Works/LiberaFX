@@ -100,7 +100,7 @@ namespace LiberaFx.Unity.Editor
                 if (urp == null)
                 {
                     Require(Environment.GetEnvironmentVariable("LIBERAFX_RENDER_TARGET_REQUIRE_URP") != "1", "URP is required: " + note);
-                    Debug.LogWarning("RENDERTARGET URP skipped: " + note);
+                    Debug.LogWarning("LIBERA-SKIP {package:urp} the URP half did not run: " + note); // #280: the runner counts it as SKIP
                     Finish(null);
                     return;
                 }

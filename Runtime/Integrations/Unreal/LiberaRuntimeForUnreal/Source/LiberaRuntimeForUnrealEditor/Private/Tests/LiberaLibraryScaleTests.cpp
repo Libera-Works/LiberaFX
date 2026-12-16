@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "LiberaTestSkip.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaBundleFactory.h"
 #include "LiberaLibraryAsset.h"
@@ -25,8 +26,7 @@ bool FLiberaLibraryScaleTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), directory))
     {
-        AddWarning(TEXT("Point Set fixtures not supplied; pass -LiberaPointSetFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPointSetFixtures"));
     }
     TArray<uint8> bundle, sphere;
     const auto effectFile = FPaths::Combine(directory, TEXT("gpu-point-set-library-soft.lfxp"));

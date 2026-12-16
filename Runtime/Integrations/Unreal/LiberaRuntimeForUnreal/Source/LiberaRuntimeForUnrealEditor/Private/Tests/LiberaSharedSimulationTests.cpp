@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -22,9 +23,7 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     FString path;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSharedFixture="), path))
     {
-        AddWarning(TEXT("Shared simulation fixture not supplied; pass -LiberaSharedFixture=<CPU .lfxp> to execute this "
-                        "acceptance test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSharedFixture"));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read compiled CPU fixture"), FFileHelper::LoadFileToArray(bytes, *path)))

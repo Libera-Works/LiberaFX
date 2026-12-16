@@ -92,7 +92,7 @@ namespace LiberaFx.Unity.Editor
             if (urp == null)
             {
                 Require(Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_REQUIRE_URP") != "1", "URP is required: " + note);
-                Debug.LogWarning("DRAWORDER URP skipped: " + note);
+                Debug.LogWarning("LIBERA-SKIP {package:urp} the URP half did not run: " + note); // #280: the runner counts it as SKIP
                 return;
             }
             GraphicsSettings.defaultRenderPipeline = urp;

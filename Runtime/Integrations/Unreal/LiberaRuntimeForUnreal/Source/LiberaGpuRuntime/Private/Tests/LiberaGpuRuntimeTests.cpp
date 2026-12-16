@@ -1,4 +1,5 @@
 #include "../LiberaGpuState.h"
+#include "LiberaTestSkip.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneCaptureComponent2D.h"
@@ -1953,8 +1954,7 @@ bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFluidFixtures="), fixtureDirectory) || fixtureDirectory.IsEmpty())
     {
         // Opt-in like Libera.Runtime.Spawnable.Fluid2DCompilerFixtures: needs compiler-produced fixtures.
-        AddInfo(TEXT("Fluid2D field consumers require -LiberaFluidFixtures=<compiler fixture directory>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFluidFixtures"));
     }
     if (GUsingNullRHI)
     {

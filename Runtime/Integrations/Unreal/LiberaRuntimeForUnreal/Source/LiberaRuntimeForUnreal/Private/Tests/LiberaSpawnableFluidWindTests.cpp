@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -26,8 +27,7 @@ bool FLiberaSpawnableFluidWindTest::RunTest(const FString&)
     auto directory = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFluidSamples="), directory) || directory.IsEmpty())
     {
-        AddInfo(TEXT("FluidWind requires -LiberaFluidSamples=<compiler sample directory>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFluidSamples"));
     }
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {

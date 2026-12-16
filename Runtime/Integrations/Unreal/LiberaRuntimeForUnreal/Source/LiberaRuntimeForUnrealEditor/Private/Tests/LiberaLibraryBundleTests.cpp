@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaBundleFactory.h"
+#include "LiberaTestSkip.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
 #include "LiberaSpawnableAsset.h"
@@ -29,8 +30,7 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), directory))
     {
-        AddWarning(TEXT("Point Set fixtures not supplied; pass -LiberaPointSetFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPointSetFixtures"));
     }
     auto load = [&](const TCHAR* file, TArray<uint8>& bytes) { return TestTrue(file, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file))); };
     TArray<uint8> bundle, small, curve, sphere, tangentEffect, frozen;

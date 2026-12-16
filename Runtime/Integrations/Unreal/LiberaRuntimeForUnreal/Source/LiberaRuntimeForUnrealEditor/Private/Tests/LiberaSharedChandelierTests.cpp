@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/LiberaPointSourceComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -49,8 +50,7 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSharedChandelierFixtures="), directory))
     {
-        AddWarning(TEXT("Shared chandelier fixtures not supplied; pass -LiberaSharedChandelierFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSharedChandelierFixtures"));
     }
     TArray<FString> lines;
     TArray<uint8> bytes;

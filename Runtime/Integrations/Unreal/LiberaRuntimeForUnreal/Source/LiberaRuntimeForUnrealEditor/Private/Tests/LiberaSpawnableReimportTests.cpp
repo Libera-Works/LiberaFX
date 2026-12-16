@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestSkip.h"
 #include "LiberaSpawnableFactory.h"
 #include "LiberaSourceProjectDetails.h"
 #include "AssetToolsModule.h"
@@ -84,8 +85,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("ReimportFixture requires an explicit isolated LFXP fixture path."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpawnableFixture"));
     }
     auto requiredKindsText = FString{};
     FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableRequiredKinds="), requiredKindsText);

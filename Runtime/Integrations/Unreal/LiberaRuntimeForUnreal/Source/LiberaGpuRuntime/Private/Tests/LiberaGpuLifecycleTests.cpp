@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Engine/Texture2D.h"
+#include "LiberaTestSkip.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/PlatformTime.h"
@@ -73,8 +74,7 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
     FString objectPath;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuAsset="), objectPath))
     {
-        AddInfo(TEXT("Native package fixture not selected; rerun fresh process with -LiberaGpuAsset=/Game/...Asset.Asset"));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaGpuAsset"));
     }
     auto asset = LoadObject<ULiberaGpuEffectAsset>(nullptr, *objectPath);
     if (!TestNotNull(TEXT("Saved native GPU asset loads from package"), asset)) return false;

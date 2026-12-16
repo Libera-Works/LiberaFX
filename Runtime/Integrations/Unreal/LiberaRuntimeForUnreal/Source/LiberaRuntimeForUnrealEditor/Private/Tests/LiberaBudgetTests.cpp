@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
+#include "LiberaTestSkip.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
@@ -27,8 +28,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
     {
-        AddWarning(TEXT("Draw order fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read quality-lod.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("quality-lod.lfxp")))))

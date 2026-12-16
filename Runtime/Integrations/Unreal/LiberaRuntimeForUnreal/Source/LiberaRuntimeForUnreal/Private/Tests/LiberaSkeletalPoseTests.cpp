@@ -1,5 +1,6 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "LiberaSkeletalPoseTargetComponent.h"
+#include "LiberaTestSkip.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Animation/AnimSequence.h"
@@ -35,8 +36,8 @@ bool FLiberaSkeletalPosePackageTest::RunTest(const FString&)
     const auto hasBone = FParse::Value(commandLine, TEXT("LiberaSkeletalBone="), bonePath);
     if (!hasFixture && !hasMesh && !hasAnimation && !hasBone)
     {
-        AddInfo(TEXT("Skipped: animated SOURCE acceptance requires project-specific skeletal fixtures."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("argument:LiberaSkeletalFixture+LiberaSkeletalMesh+LiberaSkeletalAnimation+LiberaSkeletalBone"),
+            TEXT("animated SOURCE acceptance needs a skeletal fixture, mesh, animation and bone path"));
     }
     if (!hasFixture || !hasMesh || !hasAnimation || !hasBone)
     {

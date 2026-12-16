@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaGpuEffectAsset.h"
+#include "LiberaTestSkip.h"
 #include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
@@ -162,8 +163,8 @@ bool FLiberaGpuWriteBuiltinPackageTest::RunTest(const FString& parameters)
 {
     if (!FParse::Param(FCommandLine::Get(), TEXT("LiberaGpuWriteBindingFixture")))
     {
-        AddInfo(TEXT("Package fixture write not selected; use -LiberaGpuWriteBindingFixture only in an isolated test project."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("opt-in:LiberaGpuWriteBindingFixture"),
+            TEXT("writes a package into the project: runs only with -LiberaGpuWriteBindingFixture in an isolated test project"));
     }
     auto packageName = FString(TEXT("/Game/LiberaGpuBindingValidation/FX_ExplicitWhite"));
     auto filename = FPackageName::LongPackageNameToFilename(packageName, FPackageName::GetAssetPackageExtension());

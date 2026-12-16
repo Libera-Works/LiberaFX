@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
+#include "LiberaTestSkip.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -26,8 +27,7 @@ bool FLiberaEffectNodeTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaEffectNodeFixtures="), directory))
     {
-        AddWarning(TEXT("Fixtures not supplied; pass -LiberaEffectNodeFixtures=<dir>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaEffectNodeFixtures"));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read effect-node.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("effect-node.lfxp")))))

@@ -1,4 +1,5 @@
 #include "../Preview/LiberaEditorPreviewSessionDetail.h"
+#include "LiberaTestSkip.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewDeferredTabTest, "Libera.Editor.Preview.DeferredTabRestoration",
@@ -168,8 +169,7 @@ bool FLiberaPreviewProfileRestartTest::RunTest(const FString&)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPreviewProfileTestDir="), fixture) ||
         !FParse::Value(FCommandLine::Get(), TEXT("LiberaPreviewProfileTestPhase="), phase))
     {
-        AddInfo(TEXT("ProfileRestart requires an isolated -UserDir and an explicit Write or Read phase."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("argument:LiberaPreviewProfileTestDir+LiberaPreviewProfileTestPhase"), TEXT("needs -LiberaPreviewProfileTestDir= and -LiberaPreviewProfileTestPhase="));
     }
     if (!TestTrue(TEXT("Both active config paths belong to the isolated fixture"),
             !FPaths::IsRelative(fixture) &&

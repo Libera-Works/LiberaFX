@@ -8,6 +8,7 @@
 // a run under the measure lock (Tools/EngineLock.psm1). Libera.Runtime.GpuChildren.Batched: the particles of 16 children
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -32,8 +33,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
     {
-        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to run the GPU children test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
     const auto run = [&](const FString& file, bool batched) -> bool
     {
@@ -148,8 +148,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
     {
-        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to run the GPU children batch test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read gpu-children.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-children.lfxp")))))

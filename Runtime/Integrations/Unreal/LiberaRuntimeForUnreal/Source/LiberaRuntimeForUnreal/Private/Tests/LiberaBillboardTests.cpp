@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaEffectComponent.h"
+#include "LiberaTestSkip.h"
 #include "LiberaSpawnableAsset.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,8 +28,7 @@ bool FLiberaBillboardWorldTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaBillboardFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("WorldBillboards requires an isolated compiler-produced moving-camera.lfxp."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaBillboardFixture"));
     }
     auto bytes = TArray<uint8>{};
     auto text = FString{};

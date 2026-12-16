@@ -35,6 +35,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
+Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
 $captureRoot = Get-TestCaptureRoot $CaptureName
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
 Import-Module (Join-Path $PSScriptRoot '../../../../Tools/CrashDialogs.psm1')
@@ -168,6 +169,12 @@ if (Test-Path -LiteralPath $timingFile) {
 }
 
 function Write-Summary($Results, [switch] $Record) {
+    # #280: a skip the allowlist does not name fails a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1).
+    $skips = @($Results | Where-Object Result -eq 'SKIP' | ForEach-Object { [pscustomobject]@{ Test = $_.Method; Condition = $_.Condition; Reason = $_.Detail; Row = $_ } })
+    foreach ($skip in @(Get-LiberaUnallowedSkips 'unity' $skips)) {
+        $skip.Row.Result = 'FAIL'
+        $skip.Row.Detail = "skipped ({$($skip.Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skip.Reason)"
+    }
     $Results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
     [IO.File]::WriteAllText((Join-Path $Output 'results.json'), (@($Results) | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
     if ($Record) {
@@ -279,7 +286,7 @@ if (-not $NoWarmup -and @($wanted | Where-Object { -not $manifest.verifications.
 }
 foreach ($method in $wanted) {
     $entry = $manifest.verifications.$method
-    if ($entry.skip) { $results.Add([pscustomobject]@{ Method = $method; Result = 'SKIP'; Seconds = 0; Detail = $entry.skip }); continue }
+    if ($entry.skip) { $results.Add([pscustomobject]@{ Method = $method; Result = 'SKIP'; Seconds = 0; Detail = $entry.skip; Condition = 'manifest' }); continue }
     $short = ($method -split '\.')[-2..-1] -join '.'
     $methodArtifacts = Join-Path $artifacts $short
     # Each run starts with an empty artifacts folder (some entries refuse folders a previous run left).
@@ -353,7 +360,11 @@ foreach ($method in $wanted) {
     Complete-TestCapture $captureFolder (-not $passed)
     $detail = if ($passed) { '' } elseif ($exit -eq 'timeout-shaders') { "timeout while compiling shaders after ${timeout}s (the warm-up missed a variant); $log" }
         elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
-    $results.Add([pscustomobject]@{ Method = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
+    # #280: a verification that ran without its body logs LIBERA-SKIP and counts as SKIP, not PASS.
+    $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $method) | Select-Object -First 1 } else { $null }
+    $result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }
+    if ($skip) { $detail = "{$($skip.Condition)} $($skip.Reason)" }
+    $results.Add([pscustomobject]@{ Method = $method; Result = $result; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })
     Write-Host ("{0,-4} {1} {2}s {3}" -f $results[-1].Result, $short, $results[-1].Seconds, $detail)
     if (-not $passed -and (Test-Path -LiteralPath $log)) {
         Select-String -LiteralPath $log -Pattern 'Exception|error CS|FAIL|failed' | Select-Object -Last 8 | ForEach-Object { Write-Host "     $($_.Line)" -ForegroundColor DarkGray }

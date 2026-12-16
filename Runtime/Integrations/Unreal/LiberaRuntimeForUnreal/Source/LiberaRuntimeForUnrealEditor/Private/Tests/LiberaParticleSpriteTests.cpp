@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -29,8 +30,7 @@ bool FLiberaCpuParticleSpriteTest::RunTest(const FString &parameters)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaParticleSpriteFixtures="), directory))
     {
-        AddInfo(TEXT("Skipped: supply -LiberaParticleSpriteFixtures=<authoring fixture directory>."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaParticleSpriteFixtures"));
     }
     auto init = UWorld::InitializationValues()
                     .AllowAudioPlayback(false)

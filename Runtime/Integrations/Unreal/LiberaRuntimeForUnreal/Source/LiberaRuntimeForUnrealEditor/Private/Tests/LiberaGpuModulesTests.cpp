@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -29,8 +30,7 @@ bool FLiberaGpuModulesTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuModulesFixtures="), directory))
     {
-        AddWarning(TEXT("GPU module fixtures not supplied; pass -LiberaGpuModulesFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaGpuModulesFixtures"));
     }
     if (GUsingNullRHI)
     {

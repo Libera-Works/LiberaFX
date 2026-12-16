@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -30,13 +31,11 @@ bool FLiberaGpuDecalTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), directory))
     {
-        AddWarning(TEXT("Point Set fixtures not supplied; pass -LiberaPointSetFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPointSetFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("GPU particles need a real RHI."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("GPU particles need a real RHI."));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-decal.lfxp")))))

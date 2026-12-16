@@ -4,6 +4,9 @@
 # "Test Completed" line, and none of them failed. Counting "Result={Success}" lines alone passed a run whose editor
 # crashed in the middle (#250: five tests had passed, the sixth asserted and the rest never ran).
 
+# #280: the loud skips (LIBERA-SKIP lines, TestSkips.psm1) are listed in Skipped; run-ue-tests.ps1 reports them.
+Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
+
 # Lines that mean the editor died (an assert, a fatal error or an unhandled exception), not a test failure.
 $script:CrashPatterns = @(
     'appError called:',
@@ -60,6 +63,7 @@ function Read-UeAutomationLog {
         Crash = $crash
         CrashTest = $crashTest
         Problems = $problems.ToArray()
+        Skipped = @(Get-LiberaSkips $Lines)
     }
 }
 

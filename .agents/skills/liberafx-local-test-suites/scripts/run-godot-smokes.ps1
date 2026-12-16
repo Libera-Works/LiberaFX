@@ -27,6 +27,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'TestCaptures.psm1')
+Import-Module (Join-Path $PSScriptRoot 'TestSkips.psm1')
 $captureRoot = Get-TestCaptureRoot $CaptureName
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godot/Tests/smokes.json') -Raw | ConvertFrom-Json
 $all = @($manifest.smokes.PSObject.Properties.Name)
@@ -170,7 +171,9 @@ foreach ($smoke in $wanted) {
         $passed = $exit -is [int] -and $exit -eq 0
         Complete-TestCapture $captureFolder (-not $passed)
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
-        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = 'driver'; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
+        $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $smoke) | Select-Object -First 1 } else { $null }
+        if ($skip) { $detail = "{$($skip.Condition)} $($skip.Reason)" }
+        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = 'driver'; Result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })
         Write-Host ("{0,-4} {1} (driver) {2}s {3}" -f $results[-1].Result, $smoke, $results[-1].Seconds, $detail)
         if (-not $passed -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray } }
         continue
@@ -203,12 +206,21 @@ foreach ($smoke in $wanted) {
         $passed = $exit -is [int] -and $exit -eq 0
         Complete-TestCapture $captureFolder (-not $passed)
         $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } elseif ($exit -eq 'script error') { "script error; $log.err" } else { "exit $exit; $log" }
-        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
+        # #280: a smoke that ran without its body logs LIBERA-SKIP and counts as SKIP, not PASS.
+        $skip = if ($passed -and (Test-Path -LiteralPath $log)) { @(Get-LiberaSkips @(Get-Content -LiteralPath $log) $smoke) | Select-Object -First 1 } else { $null }
+        if ($skip) { $detail = "{$($skip.Condition)} $($skip.Reason)" }
+        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $method; Result = if ($skip) { 'SKIP' } elseif ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail; Condition = if ($skip) { $skip.Condition } else { '' } })
         Write-Host ("{0,-4} {1} ({2}) {3}s {4}" -f $results[-1].Result, $smoke, $method, $results[-1].Seconds, $detail)
         if (-not $passed -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray } }
     }
 }
 
+# #280: a skip the allowlist does not name fails a Select-Tests engine run (LIBERAFX_REQUIRE_NO_SKIPS=1).
+$skips = @($results | Where-Object Result -eq 'SKIP' | ForEach-Object { [pscustomobject]@{ Test = $_.Smoke; Condition = $_.Condition; Reason = $_.Detail; Row = $_ } })
+foreach ($skip in @(Get-LiberaUnallowedSkips 'godot' $skips)) {
+    $skip.Row.Result = 'FAIL'
+    $skip.Row.Detail = "skipped ({$($skip.Condition)}) and Tools/test-skip-allowlist.json does not allow it: $($skip.Reason)"
+}
 $results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
 $failed = @($results | Where-Object Result -eq 'FAIL')
 Write-Host ("Godot smokes: {0} passed, {1} failed, {2} skipped" -f @($results | Where-Object Result -eq 'PASS').Count, $failed.Count, @($results | Where-Object Result -eq 'SKIP').Count)

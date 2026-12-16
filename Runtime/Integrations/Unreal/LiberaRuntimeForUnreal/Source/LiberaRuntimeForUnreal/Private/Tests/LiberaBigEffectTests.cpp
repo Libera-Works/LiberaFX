@@ -6,6 +6,7 @@
 // milliseconds per frame are logged; they count only from a run under the measure lock (Tools/EngineLock.psm1, #269). #267: the 1,000,000-capacity
 // effect (engine-fountain-points-500x1k) plays.
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
@@ -182,8 +183,7 @@ bool FLiberaBigEffectTest::RunTest(const FString&)
     FString folder;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaThreadFixture="), folder))
     {
-        AddWarning(TEXT("Pass -LiberaThreadFixture=<regen>/batch (comparison/engine-fountain-points-*.lfxp) to run the big effect test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaThreadFixture"));
     }
     auto* additive = MakeMaterial(BLEND_Additive);
     auto* alpha = MakeMaterial(BLEND_Translucent);

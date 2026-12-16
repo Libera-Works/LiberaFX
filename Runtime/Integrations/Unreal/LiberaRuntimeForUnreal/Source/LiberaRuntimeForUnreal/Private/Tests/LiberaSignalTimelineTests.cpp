@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
+#include "LiberaTestSkip.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
 #include "liberafx/LbSpawnableHost.h"
@@ -19,8 +20,7 @@ bool FLiberaSignalTimelineTest::RunTest(const FString&)
     auto directory = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSignalTimelineFixtures="), directory) || directory.IsEmpty())
     {
-        AddInfo(TEXT("SignalTimeline requires an explicit compiler-produced timeline fixture directory."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSignalTimelineFixtures"));
     }
     for (auto scoped : {false, true})
     {

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
+#include "LiberaTestSkip.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/PlatformTime.h"
@@ -25,8 +26,7 @@ bool FLiberaEmitIdleTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaThreadFixture="), directory))
     {
-        AddWarning(TEXT("Batch fixtures not supplied; pass -LiberaThreadFixture=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaThreadFixture"));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read ElementHits.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("ElementHits.lfxp")))))

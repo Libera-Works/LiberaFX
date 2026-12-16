@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -58,8 +59,7 @@ bool FLiberaMovingHomeTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMovingHomeFixtures="), directory))
     {
-        AddWarning(TEXT("Moving Home fixtures not supplied; pass -LiberaMovingHomeFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMovingHomeFixtures"));
     }
     if (GUsingNullRHI)
     {

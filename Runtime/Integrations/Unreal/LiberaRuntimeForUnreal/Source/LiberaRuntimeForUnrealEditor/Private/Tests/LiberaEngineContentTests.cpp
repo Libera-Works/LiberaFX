@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
@@ -56,8 +57,7 @@ bool FLiberaEngineContentSocketAttachTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaEngineContentFixtures="), directory))
     {
-        AddWarning(TEXT("Engine content fixtures not supplied; pass -LiberaEngineContentFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaEngineContentFixtures"));
     }
     TArray<FString> lines;
     TArray<uint8> bytes;
@@ -173,8 +173,7 @@ bool FLiberaEngineContentSplineFollowTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaEngineContentFixtures="), directory))
     {
-        AddWarning(TEXT("Engine content fixtures not supplied; pass -LiberaEngineContentFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaEngineContentFixtures"));
     }
     TArray<FString> lines;
     TArray<uint8> bytes;

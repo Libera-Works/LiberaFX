@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -123,13 +124,11 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaRenderTargetFixtures="), directory))
     {
-        AddWarning(TEXT("Render target fixtures not supplied; pass -LiberaRenderTargetFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaRenderTargetFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("Render targets need a real RHI."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("Render targets need a real RHI."));
     }
     if (!TestTrue(TEXT("The plugin ships the Distortion slot"),
             GetLiberaRenderTargetSlots().ContainsByPredicate([](const auto& slot) { return slot.Name == DistortionSlot; })))

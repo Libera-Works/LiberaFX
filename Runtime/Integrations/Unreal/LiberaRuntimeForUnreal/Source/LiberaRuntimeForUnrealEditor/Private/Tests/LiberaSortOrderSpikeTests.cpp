@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
@@ -157,8 +158,7 @@ bool FLiberaSortOrderSpikeTest::RunTest(const FString&)
     using namespace LiberaSortOrderSpike;
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("The sort order spike needs a real RHI (-d3d12)."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The sort order spike needs a real RHI (-d3d12)."));
     }
     TArray<UMaterial*> materials;
     for (const auto& colour : Colours) materials.Add(MakeTranslucent(colour));

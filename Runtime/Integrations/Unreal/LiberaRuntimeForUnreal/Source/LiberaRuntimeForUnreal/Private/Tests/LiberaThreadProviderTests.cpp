@@ -4,6 +4,7 @@
 // on 1, 2 and 8 threads: every particle of every effect is equal bit for bit. Then 100 Fountain effects are timed on one
 // thread and on the automatic number of threads.
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -183,8 +184,7 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
     FString folder;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaThreadFixture="), folder))
     {
-        AddWarning(TEXT("Pass -LiberaThreadFixture=<regen>/batch (CpuFountain-*.lfxp) to run the thread provider test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaThreadFixture"));
     }
     TArray<FEffect> effects;
     for (const auto* name : {TEXT("CpuFountain-100"), TEXT("CpuFountain-512"), TEXT("CpuFountain-1000"), TEXT("CpuFountain-10000")})

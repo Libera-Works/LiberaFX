@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneCaptureComponent2D.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
@@ -58,8 +59,7 @@ bool FLiberaInstanceMatrixTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
     {
-        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to check real packages."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
     }
     const auto previousTier = GetLiberaQualityTier();
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)

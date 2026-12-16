@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
+#include "LiberaTestSkip.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -33,13 +34,11 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuConstraintFixtures="), directory))
     {
-        AddWarning(TEXT("GPU constraint fixtures not supplied; pass -LiberaGpuConstraintFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaGpuConstraintFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("GPU particles need a real RHI."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("GPU particles need a real RHI."));
     }
     // Plays a fixture for `steps` frames and reads back the first `count` particles (80 bytes each).
     auto play = [&](const TCHAR *file, int32 steps, int32 count, TArray<uint8> &particles) -> bool

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneComponent.h"
+#include "LiberaTestSkip.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
@@ -39,8 +40,7 @@ bool FLiberaPostProcessTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPostProcessFixtures="), directory))
     {
-        AddWarning(TEXT("Post Process fixtures not supplied; pass -LiberaPostProcessFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPostProcessFixtures"));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read post-process.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("post-process.lfxp")))))

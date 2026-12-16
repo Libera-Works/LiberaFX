@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
+#include "LiberaTestSkip.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -189,13 +190,11 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVisualCheckFixtures="), directory))
     {
-        AddWarning(TEXT("Visual check fixtures not supplied; pass -LiberaVisualCheckFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVisualCheckFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("The visual check needs a real RHI."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The visual check needs a real RHI."));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read visual-check.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("visual-check.lfxp")))))

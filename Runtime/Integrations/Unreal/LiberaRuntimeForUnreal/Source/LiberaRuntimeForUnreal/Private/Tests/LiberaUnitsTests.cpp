@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/IConsoleManager.h"
+#include "LiberaTestSkip.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -39,8 +40,7 @@ bool FLiberaUnitsTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaUnitsFixtures="), directory))
     {
-        AddWarning(TEXT("Units fixtures not supplied; pass -LiberaUnitsFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaUnitsFixtures"));
     }
     TArray<FString> lines;
     TArray<uint8> bytes;
@@ -171,8 +171,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaUnitsFixtures="), directory))
     {
-        AddWarning(TEXT("Units fixtures not supplied; pass -LiberaUnitsFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaUnitsFixtures"));
     }
     TArray<FString> lines;
     TArray<uint8> bytes;

@@ -1011,6 +1011,9 @@ if ($Run -and $IncludeEngines -and -not $NoCaptures -and -not $OnlySuite -and @(
     $env:LIBERAFX_TEST_CAPTURES = $captureRoot
 }
 
+# #280: engine runs accept no skip that Tools/test-skip-allowlist.json does not name (TestSkips.psm1); the runners
+# report every skip, and fail on an unlisted one when this is set. Children (-OnlySuite) inherit it.
+if ($Run -and $IncludeEngines) { $env:LIBERAFX_REQUIRE_NO_SKIPS = '1' }
 $failed = $false
 $runStarted = Get-Date
 $runWatch = [Diagnostics.Stopwatch]::StartNew()

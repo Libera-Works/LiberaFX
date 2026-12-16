@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -29,13 +30,11 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSceneDepthFixtures="), directory))
     {
-        AddWarning(TEXT("Scene Depth fixtures not supplied; pass -LiberaSceneDepthFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSceneDepthFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("Scene Depth needs a real RHI."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("Scene Depth needs a real RHI."));
     }
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-scene-depth.lfxp")))))
@@ -174,8 +173,7 @@ bool FLiberaCpuSceneDepthTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSceneDepthFixtures="), directory))
     {
-        AddWarning(TEXT("Scene Depth fixtures not supplied; pass -LiberaSceneDepthFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSceneDepthFixtures"));
     }
     TArray<uint8> bytes;
     FString nodeText;

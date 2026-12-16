@@ -18,7 +18,7 @@ namespace LiberaFx.Unity.Editor
         {
             if (Environment.OSVersion.Platform != PlatformID.Win32NT)
             {
-                Debug.Log("LiberaFxPreviewDiscoveryVerification SKIP: local discovery is Windows-only.");
+                Debug.Log("LIBERA-SKIP {platform:windows} local discovery is Windows-only"); // #280: the runner counts it as SKIP
                 return;
             }
             var token = new string('a', 64);

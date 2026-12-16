@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -74,8 +75,7 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPointSetFixtures="), directory))
     {
-        AddWarning(TEXT("Point Set fixtures not supplied; pass -LiberaPointSetFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPointSetFixtures"));
     }
     FString systemText;
     if (!TestTrue(TEXT("Read system id"), FFileHelper::LoadFileToString(systemText, *FPaths::Combine(directory, TEXT("engine-mesh.system.txt")))))

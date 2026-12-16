@@ -42,4 +42,24 @@ Assert-That ((Read-UeAutomationLog -Lines @()).Problems.Count -gt 0) 'an empty l
 # A non-zero editor exit code alone fails too.
 Assert-That ((Read-UeAutomationLog -EditorExitCode 1 -Lines @((& $found 1), (Started 'Libera.A'), (Done 'Libera.A'))).Problems.Count -gt 0) `
     'a non-zero editor exit fails'
+# #280 loud skips: a skipped test is listed with its condition; under LIBERAFX_REQUIRE_NO_SKIPS only allowlisted skips pass.
+Import-Module (Join-Path $PSScriptRoot '../.agents/skills/liberafx-local-test-suites/scripts/TestSkips.psm1') -Force
+$skipLine = '[2026.12.16-20.14.15:200][ 99]LogAutomationController: Warning: LIBERA-SKIP [Libera.B] {argument:LiberaFooFixture} needs -LiberaFooFixture=<path>'
+$skipped = Read-UeAutomationLog -Lines @((& $found 2), (Started 'Libera.A'), (Done 'Libera.A'), (Started 'Libera.B'), $skipLine, (Done 'Libera.B'))
+Assert-That ($skipped.Problems.Count -eq 0 -and @($skipped.Skipped).Count -eq 1) 'a skip alone is reported, not a parse problem'
+Assert-That ($skipped.Skipped[0].Test -eq 'Libera.B' -and $skipped.Skipped[0].Condition -eq 'argument:LiberaFooFixture') "the skip names its test and condition ($($skipped.Skipped[0].Test))"
+$previous = $env:LIBERAFX_REQUIRE_NO_SKIPS
+try {
+    $env:LIBERAFX_REQUIRE_NO_SKIPS = $null
+    Assert-That (@(Get-LiberaUnallowedSkips 'unreal' $skipped.Skipped @()).Count -eq 0) 'a run started by hand only reports skips'
+    $env:LIBERAFX_REQUIRE_NO_SKIPS = '1'
+    Assert-That (@(Get-LiberaUnallowedSkips 'unreal' $skipped.Skipped @()).Count -eq 1) 'an engine run fails on an unlisted skip'
+    $listed = @([pscustomobject]@{ engine = 'unreal'; test = 'Libera.*'; condition = 'argument:LiberaFooFixture'; reason = 'test' })
+    Assert-That (@(Get-LiberaUnallowedSkips 'unreal' $skipped.Skipped $listed).Count -eq 0) 'an allowlisted skip (prefix, same condition) passes'
+    $otherCondition = @([pscustomobject]@{ engine = 'unreal'; test = 'Libera.B'; condition = 'gpu:sm5'; reason = 'test' })
+    Assert-That (@(Get-LiberaUnallowedSkips 'unreal' $skipped.Skipped $otherCondition).Count -eq 1) 'an entry for another condition does not allow it'
+    $unity = Get-LiberaSkips @('LIBERA-SKIP {platform:windows} discovery is Windows-only') 'LiberaFx.Unity.Editor.Foo.Run'
+    Assert-That ($unity.Test -eq 'LiberaFx.Unity.Editor.Foo.Run' -and $unity.Condition -eq 'platform:windows') 'a Unity/Godot skip line takes the test name from the runner'
+}
+finally { $env:LIBERAFX_REQUIRE_NO_SKIPS = $previous }
 'Test-UeAutomationLog: OK'

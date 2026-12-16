@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -148,8 +149,7 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMorphColorFixtures="), directory))
     {
-        AddWarning(TEXT("Morph colour fixtures not supplied; pass -LiberaMorphColorFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMorphColorFixtures"));
     }
     auto init = UWorld::InitializationValues()
                     .AllowAudioPlayback(false)

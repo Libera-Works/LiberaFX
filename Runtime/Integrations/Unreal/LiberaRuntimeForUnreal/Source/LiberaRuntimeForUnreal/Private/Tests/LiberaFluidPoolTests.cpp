@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaFluidPool.h"
 #include "LiberaGpuFluidPool.h"
@@ -30,8 +31,8 @@ bool FLiberaFluidPoolPrewarmTest::RunTest(const FString&)
     FParse::Value(FCommandLine::Get(), TEXT("LiberaFluid3DSamples="), directory3D);
     if (directory2D.IsEmpty() && directory3D.IsEmpty())
     {
-        AddInfo(TEXT("FluidPoolPrewarm requires -LiberaFluidSamples=<dir> and/or -LiberaFluid3DSamples=<dir>."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("argument:LiberaFluidSamples+LiberaFluid3DSamples"),
+            TEXT("needs -LiberaFluidSamples=<dir> and/or -LiberaFluid3DSamples=<dir>"));
     }
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestSkip.h"
 #include "LiberaEffectComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
@@ -31,8 +32,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("SpawnableComponentFixture requires an explicit isolated LFXP fixture path."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpawnableFixture"));
     }
 
     auto bytes = TArray<uint8>{};
@@ -190,8 +190,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaOpaqueBatchFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("OpaqueBatchCompatibility requires the isolated opaque-batch LFXP fixture."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaOpaqueBatchFixture"));
     }
 
     auto bytes = TArray<uint8>{};
@@ -350,8 +349,7 @@ bool FLiberaCpuSpriteRenderingTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaCpuParticleFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("CpuSpriteNativePrimitive requires a compiler-produced CPU particle package."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaCpuParticleFixture"));
     }
 
     auto bytes = TArray<uint8>{};
@@ -458,8 +456,7 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     auto fixture = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableGameIoFixture="), fixture) || fixture.IsEmpty())
     {
-        AddInfo(TEXT("GameIoRendering requires the compiler-produced GameIo.lfxp fixture."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaSpawnableGameIoFixture"));
     }
     auto bytes = TArray<uint8>{};
     auto identities = FString{};

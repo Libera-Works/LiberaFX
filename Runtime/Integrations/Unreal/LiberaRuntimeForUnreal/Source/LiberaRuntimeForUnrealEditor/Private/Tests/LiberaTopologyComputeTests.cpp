@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -26,13 +27,11 @@ bool FLiberaTopologyComputeTest::RunTest(const FString &)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaTopologyFixtures="), directory))
     {
-        AddWarning(TEXT("Topology fixtures not supplied; pass -LiberaTopologyFixtures=<dir> to execute this test."));
-        return true;
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaTopologyFixtures"));
     }
     if (GUsingNullRHI)
     {
-        AddWarning(TEXT("TopologyCompute needs a real RHI (-d3d12 or -d3d11)."));
-        return true;
+        return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("TopologyCompute needs a real RHI (-d3d12 or -d3d11)."));
     }
     auto init = UWorld::InitializationValues()
                     .AllowAudioPlayback(false)
