@@ -33,8 +33,9 @@
 #include "LiberaTestCapture.h"
 
 // #175 box 7 visual check in Unreal Engine, same expectations as Godot's visual_decal_soft_smoke and Unity's
-// LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray lit
-// ground (albedo 0.25) under one directional light straight down (#282: the scene of every engine's check), with the
+// LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture in an empty black
+// world (#282: the scene of every engine's check): a black receiver ground (albedo 0, no specular: the decal lands on
+// it and the soft sprites fade at its depth, and it shows nothing itself), one directional light straight down, with the
 // default effect axes (effect Y up = host Z, 100 units per metre):
 //  - Top-down (orthographic SceneCapture, Scene Color HDR): the Direct Decal (2 x 0.5 m box, the shipped default decal
 //    material M_LiberaDecal: Decal Color x shape) lies along a flat Box model of the same footprint (both turned 30
@@ -151,13 +152,14 @@ void Save(const TArray<FFloat16Color>& source, const TCHAR* name, float scale = 
         FImageView(copy.GetData(), Width, Height, ERawImageFormat::RGBA16F));
 }
 
-// A gray, rough, default-lit material: deferred decals write into its GBuffer. #282: Specular 0 by default, so the
-// ground shows its albedo under the light as a Lambert surface does in Unity and Godot.
-UMaterial* MakeGround(float specularValue = 0)
+// The receiver ground: a black (albedo 0), rough, default-lit material with Specular 0. Deferred decals write into its
+// GBuffer and it writes depth for the soft sprites, but it shows nothing itself (#282: an empty black world, so each
+// engine's own shading of a lit ground stays out of the comparison).
+UMaterial* MakeGround()
 {
     auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     auto* gray = NewObject<UMaterialExpressionConstant3Vector>(material);
-    gray->Constant = FLinearColor(.25f, .25f, .25f);
+    gray->Constant = FLinearColor(0, 0, 0);
     auto* rough = NewObject<UMaterialExpressionConstant>(material);
     rough->R = 1;
     material->GetExpressionCollection().AddExpression(gray);
@@ -165,7 +167,7 @@ UMaterial* MakeGround(float specularValue = 0)
     material->GetEditorOnlyData()->BaseColor.Connect(0, gray);
     material->GetEditorOnlyData()->Roughness.Connect(0, rough);
     auto* specular = NewObject<UMaterialExpressionConstant>(material);
-    specular->R = specularValue;
+    specular->R = 0;
     material->GetExpressionCollection().AddExpression(specular);
     material->GetEditorOnlyData()->Specular.Connect(0, specular);
     material->PostEditChange();
@@ -203,8 +205,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Accept visual-check.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
 
     auto* groundMaterial = MakeGround();
-    auto* specularGround = MakeGround(.5f); // #282 diagnosis: the engine's default Specular, for one comparison capture
-    for (auto* compiling : {groundMaterial, specularGround})
+    for (auto* compiling : {groundMaterial})
     {
         compiling->ForceRecompileForRendering();
         auto* resource = compiling->GetMaterialResource(GMaxRHIShaderPlatform);
@@ -254,10 +255,10 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     ground->GetStaticMeshComponent()->SetStaticMesh(plane);
     ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
-    ground->GetStaticMeshComponent()->SetMaterial(0, specularGround);
+    ground->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
 
     // #282 the light of every engine's check: one directional light straight down and nothing else (no sky light, no
-    // ambient). Pi lux on a Lambert surface shows its albedo, 0.25.
+    // ambient). Pi lux on a Lambert surface shows its albedo (the decal and the marker are lit by it).
     auto* sun = world->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
     sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     sun->GetLightComponent()->SetIntensity(UE_PI);
@@ -315,12 +316,8 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     view->OrthoWidth = 16 * unitsPerMetre;
     view->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
     look(world3(0, 10, 0), (world3(0, 0, 0) - world3(0, 10, 0)).Rotation(), 30);
-    // #282 diagnosis of the ground's level: the engine's own exposure and Specular 0.5 first, then manual exposure
-    // (EV100 0, no physical camera exposure), then the test ground (Specular 0). Scene Color HDR leaves emissive values
-    // as they are (the sort row reads its exact linear colours), so a difference here is the lighting's.
-    TArray<FFloat16Color> probe;
-    if (!TestTrue(TEXT("Capture top-down (engine exposure, Specular 0.5)"), shoot(probe))) return false;
-    const auto defaultExposureGround = probe[2 * Width + 2].GetFloats();
+    // Manual exposure (EV100 0, no physical camera exposure): Scene Color HDR then holds the lit and emissive values
+    // as they are, as Unity's and Godot's captures do.
     auto& post = view->PostProcessSettings;
     post.bOverride_AutoExposureMethod = true;
     post.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
@@ -329,14 +326,9 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     post.AutoExposureApplyPhysicalCameraExposure = false;
     view->PostProcessBlendWeight = 1;
-    if (!TestTrue(TEXT("Capture top-down (manual exposure, Specular 0.5)"), shoot(probe))) return false;
-    const auto manualExposureGround = probe[2 * Width + 2].GetFloats();
-    ground->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
     look(world3(0, 10, 0), (world3(0, 0, 0) - world3(0, 10, 0)).Rotation(), 2);
     TArray<FFloat16Color> top;
     if (!TestTrue(TEXT("Capture top-down"), shoot(top))) return false;
-    AddInfo(FString::Printf(TEXT("ground level: engine exposure + Specular 0.5 %.4f; manual exposure + Specular 0.5 %.4f; manual + Specular 0 %.4f (albedo 0.25)"),
-        defaultExposureGround.R, manualExposureGround.R, top[2 * Width + 2].GetFloats().R));
     Save(top, TEXT("visual-top"));
     const auto groundColour = top[2 * Width + 2].GetFloats();
     const auto decalAt = Project(*view, world3(-2.5, 0, 0)).X;

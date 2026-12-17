@@ -17,9 +17,9 @@
         "godot": "visual_decal_soft_smoke.forward_plus"
       },
       "images": {
-        "visual-top": "Lit scene colour in every engine: albedo 0.25 under one light straight down, no ambient (#282); Unreal ground x0.69 (engine shading, visual-checks.md)",
-        "visual-side": "Unreal ground x0.69 (engine shading, visual-checks.md); the sprites are the effect",
-        "visual-side-builtin": "Unreal ground x0.69 (engine shading, visual-checks.md); the sprites are the effect",
+        "visual-top": "Empty black world (#282): a black receiver ground under one light straight down, no ambient; the lit decal and marker carry each engine's shading (visual-checks.md)",
+        "visual-side": "Empty black world (#282); the sprites are the effect",
+        "visual-side-builtin": "Empty black world (#282); the sprites are the effect",
         "visual-ribbon-hdr": "HDR preview in every engine: linear / 4 written as sRGB (#282)",
         "visual-sort": ""
       }

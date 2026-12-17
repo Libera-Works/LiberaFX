@@ -1,7 +1,7 @@
 extends SceneTree
 
 # #175 box 7 visual check in Godot, same expectations as Unreal's Libera.Runtime.VisualDecalSoft and Unity's
-# LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray ground:
+# LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a black receiver ground:
 # - Top-down: a Direct Decal (2 x 0.5 m box, default material) and a flat Box model with the same footprint, both
 #   turned 30 degrees about Y. The decal's footprint lies along the model's (a flipped Z shows the opposite angle) and
 #   is long and narrow like it.
@@ -36,10 +36,13 @@ func run() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(30, 30)
 	ground.mesh = plane
-	# #282 the scene of every engine's check: albedo 0.25 linear (albedo_color is sRGB), one light of energy 1 straight
-	# down, no ambient light or reflections, no tonemapping: the ground shows 0.25.
+	# #282 the scene of every engine's check, an empty black world: the ground is only a receiver (decals land on it,
+	# soft sprites fade at its depth) and shows nothing itself (albedo 0, no specular); one light of energy 1 straight
+	# down, no ambient light or reflections, no tonemapping.
 	var gray := StandardMaterial3D.new()
-	gray.albedo_color = Color(0.25, 0.25, 0.25).linear_to_srgb()
+	gray.albedo_color = Color.BLACK
+	gray.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	gray.metallic_specular = 0.0
 	ground.material_override = gray
 	root.add_child(ground)
 	var light := DirectionalLight3D.new()

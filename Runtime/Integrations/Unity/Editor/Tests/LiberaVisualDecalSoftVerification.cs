@@ -11,7 +11,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// #175 box 7 visual check in Unity (URP), same expectations as Godot's visual_decal_soft_smoke and Unreal's
-    /// Libera.Runtime.VisualDecalSoft (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a gray ground:
+    /// Libera.Runtime.VisualDecalSoft (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture on a black receiver ground:
     /// top-down, the Direct Decal (2 x 0.5 m box, default material) lies along a flat Box model of the same footprint
     /// (both turned 30 degrees about Y), and is long and narrow like it; from the side, the soft twin sprite (Depth Fade)
     /// is fainter than the hard one where they cut the ground and matches it higher up, at URP render scale 1 and 0.5.

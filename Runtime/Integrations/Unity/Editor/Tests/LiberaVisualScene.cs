@@ -77,15 +77,21 @@ namespace LiberaFx.Unity.Editor
             QualitySettings.renderPipeline = pipeline;
         }
 
-        // A 30 x 30 m gray URP Lit ground at y = 0 (albedo 0.25 linear) lit only by a sun of intensity 1 straight down: no
-        // ambient light, no reflections. #282: the same scene as Unreal's and Godot's checks, so the ground shows 0.25.
+        // A 30 x 30 m black URP Lit receiver ground at y = 0 and a sun of intensity 1 straight down: no ambient light, no
+        // reflections. #282: the same empty black world as Unreal's and Godot's checks.
         internal static void GroundAndSun()
         {
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.transform.localScale = new Vector3(3, 1, 3);
+            // #282 an empty black world: the ground is only a receiver (decals land on it, soft sprites fade at its depth)
+            // and shows nothing itself: albedo 0, no specular highlights or environment reflections.
             var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            lit.SetColor("_BaseColor", new Color(.25f, .25f, .25f).gamma); // SetColor takes sRGB: 0.25 linear
+            lit.SetColor("_BaseColor", Color.black);
             lit.SetFloat("_Smoothness", 0);
+            lit.SetFloat("_SpecularHighlights", 0);
+            lit.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            lit.SetFloat("_EnvironmentReflections", 0);
+            lit.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             ground.GetComponent<MeshRenderer>().sharedMaterial = lit;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = Color.black;
