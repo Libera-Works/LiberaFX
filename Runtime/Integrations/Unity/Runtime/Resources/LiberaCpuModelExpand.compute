@@ -1,0 +1,91 @@
+#pragma kernel Vertices
+#pragma kernel Indices
+// #285 stage 2 (docs/design/render-graph-compute.md §1.1): the vertex-expansion route of a CPU Model Renderer on Unity
+// (hand-written glue, like LiberaGpuMetaballMesh.compute). The GPU chain's model-instances kernel wrote one instance per
+// particle in draw order (_Instances: three Unity-world affine rows and the Render Graph colour). Vertices writes every
+// instance's copy of the model's vertices into the expanded Mesh's raw vertex streams: positions (stream 0), normals and
+// tangents (stream 1), and the colour as the custom data, 4 values as they are, into the last free UV channel (stream 2;
+// the model's own vertex colour and UVs there are static and uploaded once). Indices writes each instance's triangles
+// of one submesh, wound the other way for an instance that mirrors (negative determinant), so the material's face
+// culling holds. The Mesh draws as one object at identity, so the vertices are in Unity world.
+
+StructuredBuffer<float4> _Instances;     // 4 per instance: rows 0-2 (affine, translation in w), colour
+StructuredBuffer<float4> _Source;        // 3 per model vertex: position (w 1), normal (w 0), tangent (w sign)
+StructuredBuffer<uint> _SourceIndices;   // the model's index list (every submesh)
+RWByteAddressBuffer _Positions;          // stream 0: float3
+RWByteAddressBuffer _Frames;             // stream 1: float3 normal [+ float4 tangent]
+RWByteAddressBuffer _Extras;             // stream 2: static attributes + the custom UV (float4)
+RWByteAddressBuffer _Indices;            // uint32 indices
+uint _InstanceCount;
+uint _VertexCount;
+uint _FrameMode;     // 0 no normals, 1 normals, 2 normals and tangents
+uint _ExtraStride;   // bytes per vertex in stream 2 (0: no stream 2)
+uint _CustomOffset;  // byte offset of the custom UV in stream 2 (0xFFFFFFFF: none)
+uint _RowThreads;    // threads per dispatch row (groups x 64), for 2D dispatches
+uint _SourceFirst;   // Indices: the submesh's first index in _SourceIndices
+uint _TriangleCount; // Indices: the submesh's triangles
+uint _OutFirst;      // Indices: the submesh's first index in the expanded index buffer
+
+float3x3 Linear(float4 r0, float4 r1, float4 r2)
+{
+    return float3x3(r0.xyz, r1.xyz, r2.xyz);
+}
+
+[numthreads(64,1,1)]
+void Vertices(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.y * _RowThreads + id.x;
+    if (i >= _InstanceCount * _VertexCount) return;
+    uint instance = i / _VertexCount;
+    uint vertex = i - instance * _VertexCount;
+    float4 r0 = _Instances[instance * 4u];
+    float4 r1 = _Instances[instance * 4u + 1u];
+    float4 r2 = _Instances[instance * 4u + 2u];
+    float4 p = _Source[vertex * 3u];
+    float3 world = float3(dot(r0, float4(p.xyz, 1.0)), dot(r1, float4(p.xyz, 1.0)), dot(r2, float4(p.xyz, 1.0)));
+    _Positions.Store3(i * 12u, asuint(world));
+    if (_FrameMode != 0u)
+    {
+        float3x3 m = Linear(r0, r1, r2);
+        float det = determinant(m);
+        float side = det < 0.0 ? -1.0 : 1.0;
+        // Normals by the cofactor matrix (det x inverse transpose), turned back outward when the instance mirrors.
+        float3 c0 = cross(m[1], m[2]);
+        float3 c1 = cross(m[2], m[0]);
+        float3 c2 = cross(m[0], m[1]);
+        float3 n = _Source[vertex * 3u + 1u].xyz;
+        float3 normal = side * (c0 * n.x + c1 * n.y + c2 * n.z);
+        float length2 = dot(normal, normal);
+        normal = length2 > 0.0 ? normal * rsqrt(length2) : float3(0.0, 0.0, 0.0);
+        uint stride = _FrameMode == 2u ? 28u : 12u;
+        _Frames.Store3(i * stride, asuint(normal));
+        if (_FrameMode == 2u)
+        {
+            float4 t = _Source[vertex * 3u + 2u];
+            float3 tangent = mul(m, t.xyz);
+            float tangent2 = dot(tangent, tangent);
+            tangent = tangent2 > 0.0 ? tangent * rsqrt(tangent2) : float3(0.0, 0.0, 0.0);
+            _Frames.Store4(i * stride + 12u, asuint(float4(tangent, t.w * side)));
+        }
+    }
+    if (_ExtraStride != 0u && _CustomOffset != 0xFFFFFFFFu)
+        _Extras.Store4(i * _ExtraStride + _CustomOffset, asuint(_Instances[instance * 4u + 3u]));
+}
+
+[numthreads(64,1,1)]
+void Indices(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.y * _RowThreads + id.x;
+    if (i >= _InstanceCount * _TriangleCount) return;
+    uint instance = i / _TriangleCount;
+    uint triangle = i - instance * _TriangleCount;
+    float3x3 m = Linear(_Instances[instance * 4u], _Instances[instance * 4u + 1u], _Instances[instance * 4u + 2u]);
+    bool flip = determinant(m) < 0.0;
+    uint base = instance * _VertexCount;
+    uint s = _SourceFirst + triangle * 3u;
+    uint a = _SourceIndices[s] + base;
+    uint b = _SourceIndices[s + 1u] + base;
+    uint c = _SourceIndices[s + 2u] + base;
+    uint o = (_OutFirst + i * 3u) * 4u;
+    _Indices.Store3(o, flip ? uint3(a, c, b) : uint3(a, b, c));
+}

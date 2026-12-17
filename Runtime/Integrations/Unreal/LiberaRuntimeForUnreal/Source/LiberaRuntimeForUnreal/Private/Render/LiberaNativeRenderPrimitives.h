@@ -23,6 +23,7 @@ class FLiberaGpuMetaballSurface;
 class FSceneInterface;
 
 struct FLiberaNativePrimitiveSortInfo;
+struct FPrimitiveSceneProxyDesc;
 
 // Draw order and bounds of a primitive (#130, #133): set Placement before Create (the proxy takes the sort keys);
 // every bounds update then gives the scene Placement.Resolve(owner, measured bounds). WorldBounds stays the measured
@@ -181,3 +182,17 @@ private:
     bool bAdded = false;
     bool bRemovalPending = false;
 };
+
+// Helpers the primitives share (LiberaNativeRenderPrimitives.cpp).
+namespace LiberaNativeRenderPrimitives
+{
+float LastDrawnTime(const FPrimitiveSceneInfoData& data);
+void ApplyPlacement(FPrimitiveSceneDesc& sceneDesc, const FLiberaDrawPlacement& placement, const UObject* owner,
+    const FBoxSphereBounds& measuredWorld, const FBoxSphereBounds& measuredLocal, const FMatrix& renderMatrix);
+void SetSortKeys(FPrimitiveSceneProxyDesc& proxyDesc, const FLiberaDrawPlacement& placement);
+bool SortInfo(const FPrimitiveSceneDesc& sceneDesc, const FBoxSphereBounds& measured, FLiberaPrimitiveSortInfo& info);
+void SetInitialSceneState(FPrimitiveSceneDesc& sceneDesc, FPrimitiveSceneInfoData& sceneData,
+    FCustomPrimitiveData& customPrimitiveData, UObject& ownerObject, FSceneInterface& scene,
+    const FTransform& worldTransform, const FBoxSphereBounds& localBounds,
+    FBoxSphereBounds& worldBounds, const FLiberaDrawPlacement& placement);
+}

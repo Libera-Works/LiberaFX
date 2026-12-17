@@ -368,14 +368,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
 
 namespace
 {
-// The basis: effect space to host (no translation), row-major, as convertCoordinates gives it.
-bool EffectToHostLanes(const liberafx::CoordinateBasis& basis, double lanes[16])
-{
-    static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    FMemory::Memcpy(lanes, identity, sizeof(identity));
-    return liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) ==
-        liberafx::Result::Ok;
-}
 // The CPU evaluator's draw context: simulation space to effect world through the Draw Matrix (drawWorld, host world),
 // back to the effect basis. The same arithmetic on the game thread and in the shared prepare (#256).
 void DrawContext(const FMatrix& drawWorld, const FMatrix& effectToWorld, double context[16])
@@ -462,7 +454,7 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
     if (work.bBounds)
     {
         double lanes[16];
-        if (!EffectToHostLanes(host.coordinateBasis(), lanes))
+        if (!LiberaCpuGpuFrames::EffectToHostLanes(host.coordinateBasis(), lanes))
         {
             error = TEXT("The CPU Sprite coordinate basis cannot convert effect space.");
             return false;
@@ -481,7 +473,7 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
             }
         // One quad per particle sized by its Size: the reach is known on the CPU until the GPU measures it (and in runs
         // that render no frame, where the GPU never draws).
-        work.bReach = system.GpuSprites->Parts() == 1;
+        work.bReach = system.GpuSprites->Parts() == 1 && !system.bModel; // #285: a model's reach is measured only
         work.SizeScale = system.DrawScale;
         work.LengthScale = FMath::Max(LargestAxis(lanes), LargestAxis(work.Rows));
     }
@@ -762,47 +754,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     }
     const LiberaHandoffTimings::FScope submitTiming(LiberaHandoffTimings::EStage::SpriteSubmit);
     auto frame = MakeShared<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>();
-    frame->Count = count;
-    frame->Particles = MoveTemp(packed->Particles);
-    frame->Custom = MoveTemp(packed->Custom);
-    // The CPU evaluator's view and draw context, and effect space to host (the basis) and the instance origin.
-    double lanes[16];
-    if (!EffectToHostLanes(Owner.EffectCoordinateBasis(), lanes))
-        return Fail(TEXT("The CPU Sprite coordinate basis cannot convert effect space."));
-    for (auto row = 0; row < 4; ++row)
-    {
-        for (auto column = 0; column < 4; ++column)
-        {
-            frame->View.M[row][column] = static_cast<float>(view[row * 4 + column]);
-            frame->Draw.M[row][column] = static_cast<float>(context[row * 4 + column]);
-            frame->EffectToHost.M[row][column] = static_cast<float>(lanes[row * 4 + column]);
-        }
-    }
-    frame->HostOrigin = Owner.EffectOriginHost();
     const auto reachEstimate = packed->Reach;
-    if (packed->bBounds)
-    {
-        frame->Positions = packed->Positions;
-        if (system.Mesh.IsValid())
-        {
-            const auto mesh = system.Mesh->GetBounds();
-            frame->MeshCentre = mesh.Origin;
-            frame->MeshExtent = mesh.BoxExtent;
-        }
-    }
-    frame->Projection = FVector4f(static_cast<float>(projection[0]), static_cast<float>(projection[1]),
-        static_cast<float>(projection[2]), static_cast<float>(projection[3]));
-    frame->SizeScale = system.DrawScale;
+    if (!MakeCpuGpuFrame(instance, system, count, *packed, context, view, projection, *frame))
+        return Fail(TEXT("The CPU Sprite coordinate basis cannot convert effect space."));
     frame->bParticleIndex = procedural;
-    auto quality = liberafx::HostQualitySnapshot{};
-    ReadLiberaQualitySnapshot(GFrameCounter, quality);
-    // The GPU constant is tier + 1, 0 when the game has not provided one (reads High, as on the CPU).
-    frame->QualityTier = quality.availability == liberafx::HostQualityAvailability::Unprovided ? 0u
-        : static_cast<uint32>(quality.tier) + 1u;
-    double lodFade[4];
-    LiberaLodViews::LodFade(instance.Lod, system.Placement.LodEntry, lodFade); // #249
-    frame->LodFade = FVector4f(1 - static_cast<float>(lodFade[0]), 1 - static_cast<float>(lodFade[1]),
-        static_cast<float>(lodFade[2]), 0);
     // #256 tests: the render data handed to the GPU sprite chain, the same whether the game's threads prepared it.
     LiberaHandoffTimings::MixDigest(frame->Particles.GetData(), frame->Particles.Num() * sizeof(uint32));
     LiberaHandoffTimings::MixDigest(frame->Custom.GetData(), frame->Custom.Num() * sizeof(float));

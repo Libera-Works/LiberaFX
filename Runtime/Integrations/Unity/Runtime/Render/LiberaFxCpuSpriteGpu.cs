@@ -61,13 +61,14 @@ namespace LiberaFx.Unity
             OrderId = Shader.PropertyToID("_Order"), SlotsId = Shader.PropertyToID("_Slots"),
             MoreSlotsId = Shader.PropertyToID("_MoreSlots"), SpriteInfoId = Shader.PropertyToID("_SpriteInfo"),
             SegmentsId = Shader.PropertyToID("_Segments"), SegmentOfId = Shader.PropertyToID("_SegmentOf"),
-            PositionSlotId = Shader.PropertyToID("_PositionSlot");
+            PositionSlotId = Shader.PropertyToID("_PositionSlot"), ParticleBaseId = Shader.PropertyToID("_ParticleBase");
         // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
         // rows, 8 (origin offset, Draw scale), 9 LOD Fade (stored as the LodFade constant), 10 (quality tier + 1 as float
         // bits). One binding, so per-view batch constants (#285) can replace the view rows later.
         internal const int SegmentVectors = 11;
-        // The built-in unit quad's box (LiberaFxCpuParticleRenderInstance.CreateQuad).
-        static readonly double[] QuadCentre = { 0, 0, 0 }, QuadExtent = { 0.5, 0.5, 0 };
+        // The drawn mesh's box the reach is measured with: the built-in unit quad (LiberaFxCpuParticleRenderInstance.CreateQuad),
+        // or #285 stage 2 a model's mesh box in its host space.
+        readonly double[] meshCentre = { 0, 0, 0 }, meshExtent = { 0.5, 0.5, 0 };
 
         // LIBERAFX_CPU_SPRITES_GPU=0 keeps every CPU sprite on the CPU path (measurements and comparisons); tests may
         // switch it.
@@ -75,6 +76,13 @@ namespace LiberaFx.Unity
 
         readonly LiberaFxCpuSpriteGpuProgram program;
         readonly ParticleSpriteAnimation animation;
+        // #285 stage 2: a CPU Model Renderer's chain: the model-instances kernel (LiberaGpuModelInstances.compute) writes
+        // one instance per particle (three Unity-world rows, colour) instead of the sprite instances.
+        readonly bool model;
+        readonly Vector4[] modelRows = new Vector4[6];
+        // #285 stage 2: host model space to effect model space (the inverse of the effect-to-Unity linear part), so a
+        // model keeps its host size; rows 3-5 of the model kernel's Rows.
+        internal Matrix4x4 MeshToEffect = Matrix4x4.identity;
         readonly int parts;
         readonly bool frameBlend, animated;
         readonly uint sortMode, sortMethod, sortResolution;
@@ -98,9 +106,17 @@ namespace LiberaFx.Unity
         internal int Parts => parts;
 
         internal LiberaFxCpuSpriteGpu(LiberaFxCpuSpriteGpuProgram program, ParticleSpriteAnimation animation, bool frameBlend,
-            uint sortMode, uint sortMethod, uint sortResolution, bool sortBox, double[] sortCenter, double[] sortExtent)
+            uint sortMode, uint sortMethod, uint sortResolution, bool sortBox, double[] sortCenter, double[] sortExtent,
+            bool model = false, Bounds? modelBox = null)
         {
             this.program = program ?? throw new ArgumentNullException(nameof(program));
+            this.model = model;
+            if (modelBox.HasValue)
+                for (var axis = 0; axis < 3; ++axis)
+                {
+                    meshCentre[axis] = modelBox.Value.center[axis];
+                    meshExtent[axis] = modelBox.Value.extents[axis];
+                }
             this.animation = animation;
             this.frameBlend = frameBlend;
             this.sortMode = sortMode > 0 && sortMode < 5 ? sortMode : 0;
@@ -118,7 +134,7 @@ namespace LiberaFx.Unity
             try
             {
                 render = Load("LiberaGpuRenderGraph", "Render");
-                sprite = Load("LiberaGpuSpriteInstances", "Instances");
+                sprite = model ? Load("LiberaGpuModelInstances", "Instances") : Load("LiberaGpuSpriteInstances", "Instances");
                 if (this.sortMode != 0) sort = Load("LiberaGpuParticleSort", "Keys");
                 renderKernel = render.FindKernel("Render");
                 spriteKernel = sprite.FindKernel("Instances");
@@ -140,7 +156,9 @@ namespace LiberaFx.Unity
 
         // #265: another chain with this one's program, timeline and sort (a batch's).
         internal LiberaFxCpuSpriteGpu Twin() => new LiberaFxCpuSpriteGpu(program, animation, frameBlend, sortMode, sortMethod,
-            sortResolution, sortBox, sortCenter, sortExtent);
+            sortResolution, sortBox, sortCenter, sortExtent, model, model ? new Bounds(
+                new Vector3((float)meshCentre[0], (float)meshCentre[1], (float)meshCentre[2]),
+                2 * new Vector3((float)meshExtent[0], (float)meshExtent[1], (float)meshExtent[2])) : (Bounds?)null);
 
         ulong chainKey;
 
@@ -365,6 +383,11 @@ namespace LiberaFx.Unity
                     Math.Max(program.slots[0], 0), sortMode, LiberaGpuParticleRuntime.TableSize(count), sortCamera,
                     Plan(view) ? digitCount : 0, plan, digits, counts);
             }
+            if (model)
+            {
+                WriteModelInstances(count, effectToWorld);
+                return;
+            }
             // The quad instances, part-major, in Unity world (the quad keeps the Render Graph axes: model rows identity).
             for (var row = 0; row < 3; ++row)
             {
@@ -385,6 +408,29 @@ namespace LiberaFx.Unity
             sprite.SetInts(SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
             sprite.SetVectorArray(RowsId, spriteRows);
             sprite.Dispatch(spriteKernel, (count * parts + 63) / 64, 1, 1);
+        }
+
+        // #285 stage 2: one model instance per particle in draw order: three Unity-world rows (EffectToWorld x M x
+        // MeshToEffect) and the Render Graph colour; dead or non-finite instances are all zero.
+        void WriteModelInstances(int count, Matrix4x4 effectToWorld)
+        {
+            for (var row = 0; row < 3; ++row)
+            {
+                modelRows[row] = effectToWorld.GetRow(row);
+                modelRows[3 + row] = MeshToEffect.GetRow(row);
+            }
+            sprite.SetBuffer(spriteKernel, ParticlesId, particles);
+            sprite.SetBuffer(spriteKernel, OutputsId, outputs);
+            sprite.SetBuffer(spriteKernel, InstancesId, Instances);
+            sprite.SetBuffer(spriteKernel, OrderId, order);
+            sprite.SetInt(CapacityId, count);
+            sprite.SetInt(OutputStrideId, program.stride);
+            sprite.SetInt(ParticleBaseId, 0);
+            int Slot(int index) => Math.Max(program.slots[index], 0);
+            sprite.SetInts(SlotsId, Slot(0), Slot(1), Slot(2), Slot(3)); // position, X, Y, Z axes
+            sprite.SetInts(MoreSlotsId, Slot(4), Slot(5), Sorted ? 1 : 0, 0); // scale, colour, sorted
+            sprite.SetVectorArray(RowsId, modelRows);
+            sprite.Dispatch(spriteKernel, (count + 63) / 64, 1, 1);
         }
 
         // #226 Core's plan for this frame over the Fixed box (effect space), uploaded to plan.
@@ -444,8 +490,8 @@ namespace LiberaFx.Unity
                 var data = request.GetData<float>();
                 double reach;
                 var positions = box;
-                fixed (double* centre = QuadCentre)
-                fixed (double* extent = QuadExtent)
+                fixed (double* centre = meshCentre)
+                fixed (double* extent = meshExtent)
                     if (NativeCpuSpriteGpu.libera_cpu_sprite_gpu_reach((float*)NativeArrayUnsafeUtility.GetUnsafeReadOnlyPtr(data),
                             (ulong)instances, centre, extent, ref positions, out reach) != 0)
                         return;

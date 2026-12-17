@@ -190,7 +190,7 @@ namespace LiberaFx.Unity
         // #226 Cells / Buckets on the GPU sprite chain (#151 fix 2b) cut over the Fixed box (effect space, as Core gives it).
         public bool sortBox;
         public double[] sortBoxCenter, sortBoxExtent;
-        // #151 fix 2b: a CPU Sprite Renderer's GPU program (null: the sprite draws on the CPU path).
+        // #151 fix 2b, #285 stage 2: a CPU Sprite or Model Renderer's GPU program (null: it draws on the CPU path).
         public LiberaFxCpuSpriteGpuProgram cpuSpriteGpu;
         public byte[] renderGraph;
         public Camera billboardCamera;

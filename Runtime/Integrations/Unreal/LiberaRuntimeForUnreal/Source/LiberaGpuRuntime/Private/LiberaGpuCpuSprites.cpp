@@ -2,6 +2,7 @@
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "Async/ParallelFor.h"
 #include "LiberaGpuState.h"
+#include "LiberaGpuModelExpansion.h"
 #include "GPUSceneWriter.h"
 #include "PrimitiveSceneDesc.h"
 #include "SceneInterface.h"
@@ -100,6 +101,8 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
     auto step = MakeShared<FLiberaGpuFlowStep, ESPMode::ThreadSafe>();
     step->Kind = TEXT("RenderSprite");
     step->Id = TEXT("cpu-sprite");
+    // #285 stage 2: a CPU Model Renderer's chain writes model instances (slots: position, X, Y, Z axes, scale, colour).
+    step->bModel = draw.kind == liberafx::draw::Kind::Model;
     step->bFrameBlend = draw.frameBlend;
     step->SortMode = static_cast<int32>(draw.sortMode);
     step->SortMethod = static_cast<int32>(draw.sortMethod);
@@ -115,8 +118,17 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
     step->RenderPositionSlot = graph.slots[0];
     step->RenderRightSlot = graph.slots[1];
     step->RenderUpSlot = graph.slots[2];
-    step->RenderSizeSlot = graph.slots[3];
-    step->RenderColorSlot = graph.slots[4];
+    if (step->bModel)
+    {
+        step->RenderZAxisSlot = graph.slots[3];
+        step->RenderScaleSlot = graph.slots[4];
+        step->RenderColorSlot = graph.slots[5];
+    }
+    else
+    {
+        step->RenderSizeSlot = graph.slots[3];
+        step->RenderColorSlot = graph.slots[4];
+    }
     if (draw.spriteAnimation)
     {
         step->bSpriteAnimation = true;
@@ -150,15 +162,18 @@ bool FLiberaGpuCpuSpriteFrame::HasParticles() const
 
 namespace LiberaGpuCpuSpriteChain
 {
-// The chain on one frame's particles: Render Graph, sort, sprite instances (CPU flag). Fills instances (capacity
-// instances, zero past the frame's) and returns the channels buffer (null without particles or a valid graph).
-FRDGBufferRef Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSpriteResources& resources,
-    const FLiberaGpuCpuSpriteFrame& frame, int32 parts, FRDGBufferRef instances, FRDGBufferRef* drawnSlots)
+// The chain on one frame's particles: Render Graph, sort, sprite instances (CPU flag) or (#285 stage 2) model instances.
+// Fills instances (capacity instances, zero past the frame's) and returns whether it built them (false without particles
+// or a valid graph); channels: a sprite's channels buffer (null for a model).
+bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSpriteResources& resources,
+    const FLiberaGpuCpuSpriteFrame& frame, int32 parts, FRDGBufferRef instances, FRDGBufferRef* drawnSlots,
+    FRDGBufferRef* channels)
 {
+    if (channels) *channels = nullptr;
     // Instances past this frame's particles stay all zero: the scene writer hides them.
     AddClearUAVFloatPass(graph, graph.CreateUAV(instances), 0.0f);
     const auto count = frame.Count;
-    if (count <= 0) return nullptr;
+    if (count <= 0) return false;
     const auto words = int32(liberafx::kLbCpuSpriteGpuParticleWords);
     FRDGBufferRef particleBuffer = nullptr, customBuffer = nullptr, segmentOfBuffer = nullptr;
     if (frame.Parts.IsEmpty())
@@ -248,15 +263,20 @@ FRDGBufferRef Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpu
         outputs = AddLiberaGpuRenderGraphBatchPass(graph, particles, customData, segments, segmentOf, count, render,
             GMaxRHIFeatureLevel, TEXT("LiberaCpuSprite"));
     }
-    if (!outputs) return nullptr;
+    if (!outputs) return false;
     FVector4f rows[6];
-    LiberaGpuInstanceRows(render, true, rows);
+    LiberaGpuInstanceRows(render, !step.bModel, rows);
     auto sorted = false;
     // #265: a batch sorts every member's particles together in the first member's view (the batch's space); a sort box
     // is one member's, so a batch of several sorts exactly (an all-zero plan).
     static const uint32 kLbExactPlan[528]{};
     const auto order = AddLiberaGpuParticleSort(graph, particles, outputs, count, step, render.View, sorted,
         frame.Segments.Num() > FLiberaGpuCpuSpriteFrame::kLbSegmentVectors ? kLbExactPlan : nullptr);
+    if (step.bModel)
+    {
+        AddLiberaGpuModelInstancesBuild(graph, step, particles, outputs, count, rows, instances, order, sorted);
+        return true;
+    }
     FRDGBufferRef timeline = nullptr;
     if (step.bSpriteAnimation && !step.SpriteValues.IsEmpty())
     {
@@ -265,8 +285,10 @@ FRDGBufferRef Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpu
                 16, step.SpriteValues.Num() / 4, step.SpriteValues.GetData(), step.SpriteValues.Num() * sizeof(float)));
         timeline = graph.RegisterExternalBuffer(resources.Timeline);
     }
-    return AddLiberaGpuSpriteInstancesBuild(graph, timeline, step, particles, outputs, count, parts, rows, instances, order,
-        sorted, true, drawnSlots);
+    const auto built = AddLiberaGpuSpriteInstancesBuild(graph, timeline, step, particles, outputs, count, parts, rows,
+        instances, order, sorted, true, drawnSlots);
+    if (channels) *channels = built;
+    return built != nullptr;
 }
 }
 
@@ -290,13 +312,40 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
         RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuSprites");
         auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * 4u),
             TEXT("LiberaGpu.CpuSpriteInstances"));
-        FRDGBufferRef slots = nullptr;
-        const auto extra = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots);
-        bounds->Update(graph, instances, extra ? uint32(frame->Count * parts) : 0u, *frame);
+        FRDGBufferRef slots = nullptr, extra = nullptr;
+        const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots, &extra);
+        bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame);
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, capacity, frame->HostOrigin,
             frame->bParticleIndex ? slots : nullptr);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
+    return true;
+}
+
+bool FLiberaGpuCpuSprites::WriteExpanded(const TSharedRef<FLiberaGpuModelExpansion, ESPMode::ThreadSafe>& expansion,
+    TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame)
+{
+    check(IsInGameThread());
+    const auto capacity = expansion->GetCapacity();
+    if (!Step || !Step->bModel || capacity < frame->Count || !frame->HasParticles()) return false;
+    auto step = Step.ToSharedRef();
+    auto resources = Resources.ToSharedRef();
+    auto bounds = Bounds.ToSharedRef();
+    ENQUEUE_RENDER_COMMAND(LiberaGpuCpuModelExpand)([step, resources, bounds, frame, expansion, capacity](
+        FRHICommandListImmediate& commandList)
+    {
+        FRDGBuilder graph(commandList);
+        {
+            RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuModelExpand");
+            auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(capacity) * 4u),
+                TEXT("LiberaGpu.CpuModelInstances"));
+            const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, 1, instances, nullptr, nullptr);
+            bounds->Update(graph, instances, built ? uint32(frame->Count) : 0u, *frame);
+            expansion->AddWritePasses(graph, instances, built ? frame->Count : 0);
+        }
+        graph.Execute();
+        expansion->InitAfterWrite(commandList);
+    });
     return true;
 }
 
@@ -323,8 +372,9 @@ FLiberaRenderTargetGpuSource FLiberaGpuCpuSprites::RenderTargetSource(
         RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuSpriteRenderTarget");
         const auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * 4u),
             TEXT("LiberaGpu.CpuSpriteTargetInstances"));
-        const auto channels = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, nullptr);
-        if (!channels) return false;
+        FRDGBufferRef channels = nullptr;
+        if (!LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, nullptr, &channels) || !channels)
+            return false;
         GLiberaCpuSpriteTargetDispatches.fetch_add(1, std::memory_order_relaxed);
         output.Instances = instances;
         output.Custom = channels;
@@ -353,16 +403,32 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
         FRHIGPUBufferReadback slotReadback(TEXT("LiberaGpu.CpuSpriteSlotsReadback"));
         FRDGBuilder graph(commandList);
         auto buffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * 4u), TEXT("LiberaGpu.CpuSpriteInstances"));
-        FRDGBufferRef drawn = nullptr;
-        const auto extra = LiberaGpuCpuSpriteChain::Add(graph, *Step, *Resources, frame, Parts(), buffer, &drawn);
-        if (!extra || !drawn) return;
+        FRDGBufferRef drawn = nullptr, extra = nullptr;
+        const auto built = LiberaGpuCpuSpriteChain::Add(graph, *Step, *Resources, frame, Parts(), buffer, &drawn, &extra);
+        // #285 stage 2: a model's chain writes instances only (no channels or drawn slots).
+        const auto model = Step->bModel;
+        if (!built || (!model && (!extra || !drawn))) return;
         const auto bytes = uint32(count) * 64u;
         AddEnqueueCopyPass(graph, &instanceReadback, buffer, bytes);
-        AddEnqueueCopyPass(graph, &channelReadback, extra, bytes);
-        AddEnqueueCopyPass(graph, &slotReadback, drawn, uint32(count) * 4u);
+        if (!model)
+        {
+            AddEnqueueCopyPass(graph, &channelReadback, extra, bytes);
+            AddEnqueueCopyPass(graph, &slotReadback, drawn, uint32(count) * 4u);
+        }
         graph.Execute();
-        if (!WaitForLiberaGpuReadback(commandList, instanceReadback) || !WaitForLiberaGpuReadback(commandList, channelReadback) ||
-            !WaitForLiberaGpuReadback(commandList, slotReadback)) return;
+        if (!WaitForLiberaGpuReadback(commandList, instanceReadback) ||
+            (!model && (!WaitForLiberaGpuReadback(commandList, channelReadback) || !WaitForLiberaGpuReadback(commandList, slotReadback))))
+            return;
+        if (model)
+        {
+            if (const auto* data = static_cast<const float*>(instanceReadback.Lock(bytes)))
+            {
+                instances.Append(data, count * 16);
+                instanceReadback.Unlock();
+            }
+            ok = instances.Num() == count * 16;
+            return;
+        }
         if (const auto* data = static_cast<const float*>(instanceReadback.Lock(bytes)))
         {
             instances.Append(data, count * 16);

@@ -440,6 +440,13 @@ FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef
     FRDGBufferSRVRef particles, FRDGBufferRef outputs, int32 count, int32 parts, const FVector4f rows[6], FRDGBufferRef instances,
     FRDGBufferSRVRef order, bool sorted, bool cpuSprite = false, FRDGBufferRef* drawnSlots = nullptr, uint32 particleBase = 0);
 
+/// A GPU or (#285 stage 2) CPU Model Renderer's instances (three host rows relative to the origin, colour) from one Render
+/// Graph evaluation: LiberaGpuModelInstances.usf over count slots in the step's draw order (order is the sorted table
+/// when sorted).
+void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FRDGBufferSRVRef particles,
+    FRDGBufferRef outputs, int32 count, const FVector4f rows[6], FRDGBufferRef instances, FRDGBufferSRVRef order, bool sorted,
+    uint32 particleBase = 0);
+
 /// Effect world to host world (rows 0-2), then the model's own space back to effect space (rows 3-5): a model keeps
 /// its host size (the CPU Model Renderer's conjugation); the sprite quad is authored in effect units (identity).
 void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVector4f rows[6]);

@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     // A Direct Draw model card may draw a Procedural Model instead of the model asset (with the card's Engine
     // Material, or else the procedural shader and its Procedural Material), and binds generated textures
     // (Fluid 2D outputs) to its Engine Material.
-    internal sealed class LiberaFxCpuModelRenderer : ILiberaFxDrawInspection, IDisposable
+    internal sealed partial class LiberaFxCpuModelRenderer : ILiberaFxDrawInspection, IDisposable
     {
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
         private readonly LiberaFxPreparedRenderNode model;
@@ -85,6 +85,7 @@ namespace LiberaFx.Unity
             zSlot = renderGraph.Require("zAxis", 3);
             scaleSlot = renderGraph.Require("scale", 3);
             colorSlot = renderGraph.Require("color", 4);
+            CreateGpuRoute(); // #285 stage 2
         }
 
         internal int ActiveParticles { get; private set; }
@@ -135,6 +136,12 @@ namespace LiberaFx.Unity
             var drawMatrix = definition.drawRows != null
                 ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
                 : Matrix4x4.identity;
+            if (gpu != null && LiberaFxCpuSpriteGpu.Enabled)
+            {
+                UpdateOnGpu(host, containerId, instanceId, total, effectToWorld, meshToEffect, drawMatrix);
+                return;
+            }
+            ReleaseGpuSubmissions();
             if (total > 0)
             {
                 var customStride = renderGraph.CustomSlotCount;
@@ -290,6 +297,7 @@ namespace LiberaFx.Unity
                 foreach (var submission in submissions) submission.Dispose();
             pool.Clear();
             liveSubmissions.Clear();
+            DisposeGpuRoute();
             renderGraph?.Dispose();
             if (ownedMaterial)
             {

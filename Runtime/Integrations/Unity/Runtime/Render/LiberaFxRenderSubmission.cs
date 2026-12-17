@@ -15,6 +15,10 @@ namespace LiberaFx.Unity
         public int instancedInstances { get; internal set; }
         public int geometryUploads { get; internal set; }
         public long uploadedVertices { get; internal set; }
+        // #285 stage 2: CPU Model Renderer draws built on the GPU chain, and those drawn by vertex expansion (the model's
+        // copies in one Mesh; the custom data in the last free UV channel). The rest stayed on the CPU path.
+        public int cpuModelGpuDraws { get; internal set; }
+        public int cpuModelExpandedDraws { get; internal set; }
     }
 
     internal sealed class LiberaFxRenderStatisticsCounter
@@ -66,6 +70,12 @@ namespace LiberaFx.Unity
         internal void InstancedInstance()
         {
             value.instancedInstances++;
+        }
+
+        internal void CpuModelGpuDraw(bool expanded)
+        {
+            value.cpuModelGpuDraws++;
+            if (expanded) value.cpuModelExpandedDraws++;
         }
 
         internal void GeometryUpload(int vertexCount)

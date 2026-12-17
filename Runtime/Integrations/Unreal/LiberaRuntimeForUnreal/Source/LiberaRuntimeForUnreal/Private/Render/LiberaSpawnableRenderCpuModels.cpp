@@ -1,6 +1,7 @@
-// CPU Model Renderer: the bound StaticMesh drawn at every live particle as one instanced primitive.
-// The Render Graph places each instance (position, xAxis, yAxis, zAxis, scale) in effect world space;
-// its color goes to per-instance custom data 0-3.
+// CPU Model Renderer: the bound StaticMesh drawn at every live particle. The Render Graph places each instance
+// (position, xAxis, yAxis, zAxis, scale) in effect world space; its color goes to per-instance custom data 0-3 on an
+// instanced primitive, or to UV6/UV7 on the vertex-expansion route (#285 stage 2, LiberaSpawnableRenderCpuModelsGpu.cpp:
+// the route follows the materials, which the plugin never changes).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
@@ -31,6 +32,16 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     if (!description.model || !ReadModel(*description.model, draw.Id, draw.ModelDraw)) return false;
     draw.bModel = true;
     draw.Mesh.Reset(draw.ModelDraw.Mesh.Get());
+    // #285 stage 2: a Render Graph the compiler lowered to a GPU program draws through the GPU chain.
+    if (description.gpuRenderGraph)
+    {
+        auto models = MakeShared<FLiberaGpuCpuSprites, ESPMode::ThreadSafe>();
+        if (models->Configure(description))
+        {
+            draw.GpuProgram = *description.gpuRenderGraph;
+            draw.GpuSprites = models;
+        }
+    }
     return true;
 }
 
@@ -38,6 +49,10 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuModel(const FCpuParticleDraw& s
     LiberaCpuParticleRendering::FBatch& batch)
 {
     if (system.ProceduralModel.IsEmpty() && !MakeModelMaterials(system.ModelDraw, batch.ModelMaterials)) return false;
+    // #285 stage 2: the instanced primitive only when every material already allows it; else vertex expansion.
+    batch.bModelInstanced = true;
+    for (const auto& material : batch.ModelMaterials)
+        batch.bModelInstanced &= LiberaCpuGpuFrames::UsedWithInstances(material.Get());
     auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
         return Fail(TEXT("Could not create the CPU model Render Graph evaluator."));
@@ -69,7 +84,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
                 if (texture.Slot == slot) instance->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
             material = instance;
         }
-        material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+        // The material is never changed (#285): no usage flag is set; the route follows the flags it has.
         materials.Emplace(material);
     }
     return true;
@@ -161,6 +176,13 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU model Render View."));
     if (SetLiberaRenderGraphQuality(evaluator, instance.Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
+    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
+    if (CpuModelOnGpu(system))
+        return UpdateCpuModelOnGpu(instance, system, batch, count, context, view.data(), projection.data(), visible);
+    // The paths never share a primitive: switching (the cvar) removes the GPU chain's.
+    batch.GpuSpritePrimitive.Reset();
+    batch.GpuSpriteCapacity = 0;
+    batch.ModelFrame.Reset();
     const auto& program = evaluator.program();
     const auto customStride = static_cast<int32>(program.customSlotCount());
     const auto stride = static_cast<int32>(program.stride());
@@ -210,7 +232,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.Transforms.Add(FTransform(matrix));
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     // The primitive frame only keeps instance matrices local for precision: the draw origin, no rotation.
     const auto rootTransform = FTransform(drawWorld.GetOrigin());
     if (!system.ProceduralModel.IsEmpty())
@@ -228,6 +249,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     {
         return false;
     }
+    if (!batch.bModelInstanced) return PresentCpuModelExpanded(instance, system, batch, visible);
+    batch.ExpandedPrimitive.Reset();
+    batch.ModelExpansion.Reset();
+    batch.ModelRoute = TEXT("instanced-cpu");
     if (!batch.Primitive.IsValid())
     {
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{};

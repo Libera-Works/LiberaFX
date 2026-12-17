@@ -41,6 +41,14 @@
       "timeoutSeconds": 600,
       "$comment": "#151 fix 2b: CPU sprites on the GPU sprite chain equal the CPU path (fountain, composition, Direct Draw sprite, CameraDustAhead), and TIMING lines for both paths."
     },
+    "LiberaFx.Unity.Editor.LiberaCpuModelGpuVerification.Run": {
+      "env": {
+        "LIBERAFX_CPU_MODEL_GPU_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#285 stage 2: CPU models on the GPU chain by vertex expansion equal the CPU path (positions, the custom data in UV channel 7) and Direct Draw cubes with mirrored placements draw outside-in."
+    },
     "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run": {
       "env": {
         "LIBERAFX_DRAW_BATCHING_FIXTURES": "{fixtures}"
