@@ -359,6 +359,8 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
       host.fixedStepsLast = 0;
       host.fixedStepValues.clear();
   host.fixedStepTimes.clear();
+      host.stepOwnerMatrix = host.ownerMatrix; // #283
+      host.updateOwnerCorrection();
     }
     return result;
   }
@@ -393,9 +395,14 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) 
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
       host.recordFixedStepValues(host.fixedStepsLast);
       ++host.fixedStepsLast;
+      host.stepOwnerMatrix = host.ownerMatrix; // #283: the owner this step read
     }
-    if (result != Result::Ok) return result;
+    if (result != Result::Ok) {
+      host.updateOwnerCorrection();
+      return result;
+    }
   }
+  host.updateOwnerCorrection();
   return Result::Ok;
 }
 

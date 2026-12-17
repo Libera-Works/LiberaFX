@@ -38,6 +38,7 @@ internal static class FixedStepFixtures
         File.WriteAllLines(Path.Combine(directory, "fixed-step.txt"),
             new[] { "cpu", "gpu" }.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}")
                 .Append($"counter {counter:D}"));
+        WriteOwnerFollow(directory);
         Console.WriteLine($"Fixed step fixtures written to {directory}.");
     }
 
@@ -71,6 +72,72 @@ internal static class FixedStepFixtures
             Require(sequences[60][n - 1] == expected, $"Step {n} counts {expected} spawn requests ({sequences[60][n - 1]}).");
         }
         Console.WriteLine("PASS fixed step GPU inputs (one counter per step, the same at 30, 60 and 144 fps)");
+        var owned = OwnerFollowGraph();
+        GraphValidator.ValidateDocument(owned);
+        OwnerFollowGroups(owned, SpawnableGroupPackage.Compile(owned));
+        Console.WriteLine("PASS owner-attached Draw Matrices are listed in ownerDrawRows (#283)");
+    }
+
+    // ---- #283 owner-attached draws (docs/design/time-determinism.md, "Attached effects") ----
+    // A 30 Hz effect: "cpu" draws at Owner Matrix x Transform (0, 2, 0) (the Draw Matrix follows the owner), "gpu" at
+    // Owner Matrix itself, "world" emits at the owner and draws in the world (its Draw Matrix does not follow). The
+    // render configuration lists the two following Draw Matrices ("ownerDrawRows"); owner-follow.txt names them
+    // ("draw <row0> <row1> <row2> <row3>", the cpu one first), the offset ("offset 0 2 0") and the cpu, world and gpu
+    // systems for liberafx_fixed_step_tests.
+    internal const int OwnerFollowRate = 30;
+
+    internal static GraphSnapshot OwnerFollowGraph()
+    {
+        var cpu = Cpu();
+        var world = Cpu() with { Name = "world" };
+        var gpu = Gpu();
+        var owner = Plain("OwnerMatrix", "owner");
+        var offset = Plain("Transform", "offset", new NodeParameterSnapshot("position", "vector3", JsonSerializer.SerializeToElement(new[] { 0d, 2d, 0d })));
+        return RibbonTestGraphs.Direct(new GraphSnapshot([cpu, world, gpu, owner, offset],
+        [
+            new(owner.Id, offset.Id, "parent", "value"),
+            new(offset.Id, cpu.Id, "drawMatrix", "value"),
+            new(owner.Id, gpu.Id, "drawMatrix", "value"),
+            new(owner.Id, world.Id, "emitterMatrix", "value")
+        ])) with { FixedStepRate = OwnerFollowRate };
+    }
+
+    private static GraphNodeSnapshot Plain(string type, string name, params NodeParameterSnapshot[] parameters)
+    {
+        var definition = Definition(type);
+        return new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters);
+    }
+
+    private static void WriteOwnerFollow(string directory)
+    {
+        var graph = OwnerFollowGraph();
+        GraphValidator.ValidateDocument(graph);
+        var package = SpawnableGroupPackage.Compile(graph);
+        var groups = OwnerFollowGroups(graph, package);
+        File.WriteAllBytes(Path.Combine(directory, "owner-follow.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        File.WriteAllLines(Path.Combine(directory, "owner-follow.txt"),
+            groups.Select(group => "draw " + string.Join(" ", group.Select(id => id.ToString("D")))).Append("offset 0 2 0")
+                .Concat(new[] { "cpu", "world", "gpu" }.Select(name => $"{name} {graph.Nodes.Single(node => node.Name == name).Id:D}")));
+    }
+
+    // The package's ownerDrawRows: exactly the cpu and the gpu Draw Matrices (cpu first), never the world one.
+    internal static IReadOnlyList<Guid[]> OwnerFollowGroups(GraphSnapshot graph, SpawnableGroupPackage package)
+    {
+        var render = System.Text.Json.Nodes.JsonNode.Parse(package.RootRenderConfiguration)!;
+        var groups = (render["ownerDrawRows"] as System.Text.Json.Nodes.JsonArray ?? [])
+            .Select(group => group!.AsArray().Select(row => Guid.Parse(row!.GetValue<string>())).ToArray()).ToList();
+        Guid[] Rows(string name) => Enumerable.Range(0, 4).Select(row => new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"LiberaFx.cpu-emitter.v1:{graph.Nodes.Single(node => node.Name == name).Id:D}:draw-row{row}")).AsSpan(0, 16), true)).ToArray();
+        var gpu = graph.Nodes.Single(node => node.Name == "gpu").Id;
+        var gpuRows = (render["gpuDrawTransforms"] as System.Text.Json.Nodes.JsonArray ?? [])
+            .Single(entry => Guid.Parse(entry!["nodeId"]!.GetValue<string>()) == gpu)!["rowNodeIds"]!.AsArray()
+            .Select(row => Guid.Parse(row!.GetValue<string>())).ToArray();
+        var cpuRows = Rows("cpu");
+        Require(groups.Count == 2 && groups.Any(group => group.SequenceEqual(cpuRows)) && groups.Any(group => group.SequenceEqual(gpuRows)),
+            $"ownerDrawRows lists the cpu and gpu Draw Matrices and nothing else ({groups.Count}).");
+        Require(!groups.Any(group => group.SequenceEqual(Rows("world"))), "The world system's Draw Matrix does not follow the owner.");
+        return [cpuRows, gpuRows];
     }
 
     internal static GraphSnapshot Graph() =>

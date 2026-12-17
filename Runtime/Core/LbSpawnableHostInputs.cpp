@@ -809,6 +809,8 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
     const auto fixed = impl_->fixOrigin();
     if (fixed != Result::Ok) return fixed;
   }
+  // #283: between fixed steps, owner-following draws move with the owner (updated again after the next advance).
+  impl_->updateOwnerCorrection();
   return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), 16) : Result::NotReady;
 }
 

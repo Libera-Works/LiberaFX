@@ -635,7 +635,12 @@ auto SpawnableHost::rootValue(const std::uint8_t nodeId[16], double out[4],
   if (impl_->rootForced) {
     return Result::NotReady;
   }
-  return impl_->readRoot(nodeId, out, width);
+  const auto result = impl_->readRoot(nodeId, out, width);
+  // #283: a Draw Matrix row that follows the owner is drawn at the owner's present pose.
+  if (result != Result::Ok || !impl_->ownerCorrectionActive) return result;
+  return impl_->correctOwnerDrawRow(nodeId, out, width, [&](const std::uint8_t *id, double *values, std::uint8_t &w) {
+    return impl_->readRoot(id, values, w);
+  });
 }
 
 auto SpawnableHost::childValue(const std::uint8_t containerId[16],
@@ -653,7 +658,11 @@ auto SpawnableHost::childValue(const std::uint8_t containerId[16],
   if (!state || !impl_->findInstance(*state, instanceId)) {
     return Result::InvalidHandle;
   }
-  return impl_->readChild(*state, instanceId, nodeId, out, width);
+  const auto result = impl_->readChild(*state, instanceId, nodeId, out, width);
+  if (result != Result::Ok || !impl_->ownerCorrectionActive) return result;
+  return impl_->correctOwnerDrawRow(nodeId, out, width, [&](const std::uint8_t *id, double *values, std::uint8_t &w) {
+    return impl_->readChild(*state, instanceId, id, values, w);
+  });
 }
 
 auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
@@ -828,6 +837,11 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
       return result;
     }
     impl->configureExecutionSafety();
+    // #283: the Draw Matrix rows that follow the owner, from every scope's render configuration.
+    result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration);
+    for (const auto &template_ : impl->packageData.templates)
+      if (result == Result::Ok) result = impl->loadOwnerDrawRows(template_.renderConfiguration);
+    if (result != Result::Ok) return result;
     // #146: the project's default tier, applied until the game provides one.
     if (const auto& render = impl->packageData.rootRenderConfiguration; !render.empty())
     {

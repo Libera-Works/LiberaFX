@@ -489,6 +489,40 @@ struct SpawnableHost::Impl final {
   // #112: the last Owner Matrix in effect space (identity until the host sets one); its translation is the
   // origin the Post Process falloffs measure from.
   std::array<double, 16> ownerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  // #283 (docs/design/time-determinism.md, "Attached effects"): the Draw Matrix rows that follow the owner (every
+  // scope's "ownerDrawRows"; node ids are unique across scopes), the owner the last fixed step used, and the
+  // correction C = present owner x last-step owner^-1 (origin-relative) that draw-side reads of those rows apply while
+  // render interpolation is on and the owner moved since the last step. Reads inside steps never see it.
+  std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
+  std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  bool ownerCorrectionActive = false;
+  auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration) -> Result;
+  void updateOwnerCorrection() noexcept;
+  // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
+  // gives the uncorrected rows of the same scope.
+  template <typename Read>
+  auto correctOwnerDrawRow(const std::uint8_t nodeId[16], double out[4], std::uint8_t width, Read &&read) const -> Result {
+    if (!ownerCorrectionActive || width != 4) return Result::Ok;
+    for (const auto &group : ownerDrawRows)
+      for (auto row = 0u; row < 4; ++row) {
+        if (std::memcmp(group[row].data(), nodeId, 16) != 0) continue;
+        auto rows = std::array<std::array<double, 4>, 4>{};
+        for (auto k = 0u; k < 4; ++k) {
+          if (k == row) { std::copy_n(out, 4, rows[k].data()); continue; }
+          auto kw = std::uint8_t{};
+          const auto status = read(group[k].data(), rows[k].data(), kw);
+          if (status != Result::Ok || kw != 4) return Result::Ok; // not a whole matrix here: leave the value as read
+        }
+        for (auto c = 0u; c < 4; ++c) {
+          auto sum = 0.0;
+          for (auto k = 0u; k < 4; ++k) sum += ownerCorrection[row * 4 + k] * rows[k][c];
+          out[c] = sum;
+        }
+        return Result::Ok;
+      }
+    return Result::Ok;
+  }
   // #144 stage 5: the instance origin O (effect coordinates, double). It is fixed by setOrigin, the first Owner Matrix
   // or the start, whichever comes first, and never rebased; child Spawnables share it. Every value inside the effect
   // is relative to O.

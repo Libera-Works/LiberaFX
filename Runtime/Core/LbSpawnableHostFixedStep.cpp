@@ -1,6 +1,7 @@
 // #147 (docs/design/time-determinism.md, "Fixed step"): per-step values for engines that dispatch the GPU programs of a
 // fixed-step effect once per step. #250: render interpolation between the last two steps.
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/detail/LbJson.h"
 
 namespace liberafx {
 
@@ -61,7 +62,13 @@ auto SpawnableHost::fixedStepValue(const SpawnableScope &scope, const std::uint8
     width = value.width;
     return Result::Ok;
   }
-  return root ? rootValue(nodeId, out, width) : childValue(scope.containerId, scope.instanceId, nodeId, out, width);
+  // Not recorded: the value as the last step left it (never the #283 owner correction, which is for drawing).
+  const auto status = impl_->topologyOutputStatus();
+  if (status != Result::Ok) return status;
+  if (root) return impl_->rootForced ? Result::NotReady : impl_->readRoot(nodeId, out, width);
+  auto state = impl_->findTemplate(scope.containerId);
+  if (!state || !impl_->findInstance(*state, scope.instanceId)) return Result::InvalidHandle;
+  return impl_->readChild(*state, scope.instanceId, nodeId, out, width);
 }
 
 // #250: the alpha the CPU render readers mix by; 1 (the last step as it is) unless this fixed-step effect interpolates.
@@ -98,11 +105,65 @@ auto SpawnableHost::setRenderInterpolation(bool on) noexcept -> Result {
   if (impl_->renderInterpolation == on) return Result::Ok;
   impl_->renderInterpolation = on;
   if (!on) impl_->dropRenderPrevious();
+  impl_->updateOwnerCorrection();
   return Result::Ok;
 }
 
 auto SpawnableHost::renderInterpolation() const noexcept -> bool { return impl_->renderInterpolation; }
 
 auto SpawnableHost::renderBlend() const noexcept -> double { return impl_->renderBlend(); }
+
+// #283: every scope's "ownerDrawRows" (render configuration): groups of four Draw Matrix row node ids.
+auto SpawnableHost::Impl::loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration) -> Result {
+  if (renderConfiguration.empty()) return Result::Ok;
+  auto root = json::Value{};
+  if (!json::parse(std::string_view(reinterpret_cast<const char *>(renderConfiguration.data()), renderConfiguration.size()), root) ||
+      !root.isObject())
+    return Result::Ok; // the render configuration's own readers report a bad document
+  if (!root.has("ownerDrawRows")) return Result::Ok;
+  const auto &groups = root["ownerDrawRows"];
+  if (!groups.isArray()) return Result::InvalidBinary;
+  for (auto index = std::size_t{}; index < groups.size(); ++index) {
+    const auto &rows = groups.at(index);
+    if (!rows.isArray() || rows.size() != 4) return Result::InvalidBinary;
+    auto group = std::array<std::array<std::uint8_t, 16>, 4>{};
+    for (auto row = 0u; row < 4; ++row) {
+      const auto text = rows.at(row).string();
+      auto digit = 0u;
+      for (const auto ch : text) {
+        if (ch == '-') continue;
+        auto nibble = 0u;
+        if (ch >= '0' && ch <= '9') nibble = static_cast<unsigned>(ch - '0');
+        else if (ch >= 'a' && ch <= 'f') nibble = static_cast<unsigned>(ch - 'a' + 10);
+        else if (ch >= 'A' && ch <= 'F') nibble = static_cast<unsigned>(ch - 'A' + 10);
+        else return Result::InvalidBinary;
+        if (digit >= 32) return Result::InvalidBinary;
+        group[row][digit / 2] |= static_cast<std::uint8_t>(nibble << (digit % 2 == 0 ? 4 : 0));
+        ++digit;
+      }
+      if (digit != 32) return Result::InvalidBinary;
+    }
+    ownerDrawRows.push_back(group);
+  }
+  return Result::Ok;
+}
+
+// #283: C = R_now x R_step^-1, R = the owner relative to the origin O (T(-O) x owner), so C applies to the
+// origin-relative Draw Matrix rows. Off (identity, no work) unless the effect has owner-following draws, interpolates
+// between fixed steps that have started, and the owner moved since the last step.
+void SpawnableHost::Impl::updateOwnerCorrection() noexcept {
+  ownerCorrectionActive = false;
+  if (ownerDrawRows.empty() || !renderInterpolation || packageData.fixedStepRate == 0 || !fixedStarted) return;
+  if (ownerMatrix == stepOwnerMatrix) return;
+  auto present = ownerMatrix, step = stepOwnerMatrix;
+  for (auto axis = 0u; axis < 3; ++axis) {
+    present[axis * 4 + 3] -= origin[axis];
+    step[axis * 4 + 3] -= origin[axis];
+  }
+  auto inverse = world_field::Matrix{};
+  if (!world_field::invert(step, inverse)) return; // a degenerate owner: draw as the last step left it
+  ownerCorrection = world_field::multiply(present, inverse);
+  ownerCorrectionActive = true;
+}
 
 } // namespace liberafx

@@ -17,6 +17,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <sstream>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -271,6 +272,157 @@ void capturesBeforeTheLastStep(const std::vector<std::uint8_t>& bytes, const std
     LIBERAFX_CHECK(libera_spawnable_host_release(at30) == LIBERA_OK);
     LIBERAFX_CHECK(libera_spawnable_host_release(at60) == LIBERA_OK);
 }
+
+// ---- #283 owner-attached draws (docs/design/time-determinism.md, "Attached effects") ----
+// Fixture owner-follow.lfxp (FixedStepFixtures.OwnerFollowGraph): 30 Hz steps; "cpu" draws at Owner x Translate(offset),
+// "gpu" at Owner; "world" emits at the owner and draws in the world. At 144 fps most frames run no step: an
+// interpolating host draws the two attached Draw Matrices at the owner's present pose (moving 20 m/s and turning
+// 90 deg/s), a host that does not interpolate draws them where the last step left them, and the simulation is the same.
+
+using Id = std::array<std::uint8_t, 16>;
+using Matrix = std::array<double, 16>;
+
+Id parseId(const std::string& text)
+{
+    auto id = Id{};
+    auto digits = std::string{};
+    for (const auto c : text)
+        if (c != '-') digits.push_back(c);
+    LIBERAFX_CHECK(digits.size() == 32);
+    for (auto index = 0u; index < 16; ++index) id[index] = static_cast<std::uint8_t>(std::stoul(digits.substr(index * 2, 2), nullptr, 16));
+    return id;
+}
+
+// The owner at time t (host coordinates, 4x4 row-major): at (100 + 20 t, 50, 3), turned 90 t degrees about Z, or
+// standing at t = 0.
+Matrix ownerAt(double t, bool moving)
+{
+    if (!moving) t = 0;
+    const auto angle = 3.14159265358979323846 / 2 * t;
+    const auto c = std::cos(angle), s = std::sin(angle);
+    return {c, -s, 0, 100 + 20 * t, s, c, 0, 50, 0, 0, 1, 3, 0, 0, 0, 1};
+}
+
+Matrix multiply(const Matrix& a, const Matrix& b)
+{
+    auto out = Matrix{};
+    for (auto r = 0u; r < 4; ++r)
+        for (auto c = 0u; c < 4; ++c) {
+            auto sum = 0.0;
+            for (auto k = 0u; k < 4; ++k) sum += a[r * 4 + k] * b[k * 4 + c];
+            out[r * 4 + c] = sum;
+        }
+    return out;
+}
+
+Matrix readMatrix(LiberaSpawnableHostHandle host, const std::array<Id, 4>& rows)
+{
+    auto out = Matrix{};
+    for (auto row = 0u; row < 4; ++row) {
+        auto value = LiberaValue{};
+        LIBERAFX_CHECK(libera_spawnable_host_root_value(host, rows[row].data(), &value) == LIBERA_OK);
+        out[row * 4 + 0] = value.x;
+        out[row * 4 + 1] = value.y;
+        out[row * 4 + 2] = value.z;
+        out[row * 4 + 3] = value.w;
+    }
+    return out;
+}
+
+double largestDifference(const Matrix& a, const Matrix& b)
+{
+    auto largest = 0.0;
+    for (auto lane = 0u; lane < 16; ++lane) largest = std::max(largest, std::abs(a[lane] - b[lane]));
+    return largest;
+}
+
+void ownerFollow(const std::filesystem::path& directory)
+{
+    auto file = std::ifstream(directory / "owner-follow.lfxp", std::ios::binary);
+    const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
+    auto groups = std::vector<std::array<Id, 4>>{};
+    auto offset = Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    auto systems = std::map<std::string, Id>{};
+    auto text = std::ifstream(directory / "owner-follow.txt");
+    for (auto line = std::string{}; std::getline(text, line);) {
+        auto words = std::istringstream(line);
+        auto role = std::string{};
+        words >> role;
+        if (role == "draw") {
+            auto group = std::array<Id, 4>{};
+            for (auto& row : group) {
+                auto word = std::string{};
+                words >> word;
+                row = parseId(word);
+            }
+            groups.push_back(group);
+        } else if (role == "offset") {
+            words >> offset[3] >> offset[7] >> offset[11];
+        } else if (!role.empty()) {
+            auto word = std::string{};
+            words >> word;
+            systems[role] = parseId(word);
+        }
+    }
+    LIBERAFX_CHECK(groups.size() == 2 && systems.count("cpu") == 1 && systems.count("world") == 1);
+    // What each group follows: cpu = Owner x offset, gpu = Owner.
+    const Matrix local[2] = {offset, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+
+    const auto make = [&](bool interpolate, bool moving) {
+        auto host = LiberaSpawnableHostHandle{};
+        LIBERAFX_CHECK(libera_spawnable_host_create(bytes.data(), bytes.size(), 32, 64 * 1024 * 1024, 4096, 10000, &host) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_spawnable_host_set_render_interpolation(host, interpolate ? 1 : 0) == LIBERA_OK);
+        const auto owner = ownerAt(0, moving);
+        LIBERAFX_CHECK(libera_spawnable_host_set_owner_matrix(host, owner.data()) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_spawnable_host_advance(host, 0, 0) == LIBERA_OK);
+        return host;
+    };
+    const auto following = make(true, true);  // interpolates: draws at the owner's present pose
+    const auto lagging = make(false, true);   // does not interpolate: draws where the last step left the owner
+    const auto standing = make(true, false);  // interpolates, owner never moves: nothing to correct
+    const auto origin = ownerAt(0, true);     // the first owner fixes the origin O at its translation
+    const auto relative = [&](Matrix m) {
+        m[3] -= origin[3];
+        m[7] -= origin[7];
+        m[11] -= origin[11];
+        return m;
+    };
+    auto corrected = 0, lagged = 0;
+    constexpr auto kLbFps = 144;
+    for (auto frame = 1; frame <= kLbFps; ++frame) {
+        const auto t = static_cast<double>(frame) / kLbFps;
+        for (const auto host : {following, lagging, standing}) {
+            const auto owner = ownerAt(t, host != standing);
+            LIBERAFX_CHECK(libera_spawnable_host_set_owner_matrix(host, owner.data()) == LIBERA_OK);
+            LIBERAFX_CHECK(libera_spawnable_host_advance(host, t, 1.0 / kLbFps) == LIBERA_OK);
+        }
+        auto info = LiberaFixedStepInfo{};
+        LIBERAFX_CHECK(libera_spawnable_host_fixed_step_info(following, &info) == LIBERA_OK);
+        const auto stepped = info.stepsLastAdvance != 0;
+        for (auto group = 0u; group < groups.size(); ++group) {
+            const auto drawn = readMatrix(following, groups[group]);
+            const auto last = readMatrix(lagging, groups[group]);
+            const auto present = multiply(relative(ownerAt(t, true)), local[group]);
+            // The interpolating host draws at the owner's present pose (the Draw Matrix rows are float values).
+            LIBERAFX_CHECK(largestDifference(drawn, present) < 1e-3);
+            // A frame that ran a step read the owner it draws at: the rows are the step's, bit for bit.
+            if (stepped) LIBERAFX_CHECK(drawn == last);
+            if (!stepped && largestDifference(last, present) > 0.05) ++lagged; // without it the draw lags the owner
+            if (!stepped) ++corrected;
+            const auto still = readMatrix(standing, groups[group]);
+            LIBERAFX_CHECK(largestDifference(still, multiply(relative(ownerAt(0, true)), local[group])) < 1e-3);
+        }
+    }
+    LIBERAFX_CHECK(corrected > 0 && lagged > 0);
+    // The simulation never saw the correction: with interpolation off both hosts read the same particles.
+    LIBERAFX_CHECK(libera_spawnable_host_set_render_interpolation(following, 0) == LIBERA_OK);
+    for (const auto& name : {std::string("cpu"), std::string("world")}) {
+        const auto a = readParticles(following, systems[name]);
+        LIBERAFX_CHECK(!a.empty() && same(a, readParticles(lagging, systems[name])));
+    }
+    for (const auto host : {following, lagging, standing}) LIBERAFX_CHECK(libera_spawnable_host_release(host) == LIBERA_OK);
+    std::cout << "PASS: owner-attached Draw Matrices are drawn at the owner's present pose between fixed steps (#283)\n";
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -294,5 +446,7 @@ int main(int argc, char** argv)
     interpolatesBetweenSteps(bytes, cpu);
     capturesBeforeTheLastStep(bytes, cpu);
     std::cout << "PASS: render interpolation draws the CPU particles between their last two steps (#250)\n";
+    if (std::filesystem::exists(directory / "owner-follow.lfxp")) ownerFollow(directory);
+    else std::cout << "SKIP: owner-follow fixture is missing\n";
     return 0;
 }

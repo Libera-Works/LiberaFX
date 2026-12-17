@@ -886,7 +886,11 @@ and refreshes the graph context before the next shared message.
   looks the same at any frame rate; a frame needing more than maxSteps drops the
   rest of its time. Drawing is interpolated between the last two steps (#250:
   smooth at any display rate, one step of delay; the game can turn it off per
-  effect to draw the last step). The timeline's **Game FPS** previews the effect
+  effect to draw the last step). #283: an effect attached to a moving owner (Draw
+  Matrix = Owner Matrix, or Owner Matrix in a Matrix Multiply / Transform Parent)
+  is drawn at the owner's present pose every frame; particles emitted at the owner
+  in world space are placed once per step, so for a fast owner draw them in the
+  owner's space or raise the rate. The timeline's **Game FPS** previews the effect
   at a game frame rate (e.g. 30). Suggest it for effects that must match across
   frame rates (gameplay-visible, cutscenes). See time-and-determinism.md#fixed-step.
 - **Fixed Seed** (#213, effect root only, off by default): `libera_fixed_seed`

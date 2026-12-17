@@ -171,6 +171,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var budget = graph.LodLevels?.Budget; // #233, baked into the root render configuration below
         graph = DrawLevelsLowering.Lower(graph, out var drawLevels);
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).
+        // #283: the draws whose Draw Matrix follows the owner, found before Owner Matrix nodes are routed.
+        var ownerDrawTargets = OwnerDrawRows.Targets(graph);
         // Owner Matrix nodes anywhere in the effect become one root port routed into each scope.
         graph = DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph));
         // #97: Engine Textures fill the texture parameters they are wired into; Point Set meshes take this engine's asset.
@@ -293,6 +295,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
             render = DrawLevelsLowering.AddTo(render, drawLevels.For(ownerContainerId));
             render = RenderViews.AddTo(render, renderViews.GetValueOrDefault(ownerContainerId ?? Guid.Empty)); // #127: "renderView", Game unless the scope names another.
+            render = OwnerDrawRows.AddTo(render, ownerDrawTargets); // #283: "ownerDrawRows"
             if (ownerContainerId is null) render = DrawLevelsLowering.AddDefaultTier(render, QualityLevels.CurrentDefaultTier);
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);

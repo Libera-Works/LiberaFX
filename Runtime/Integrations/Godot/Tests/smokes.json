@@ -537,6 +537,28 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "owner_follow_smoke": {
+      "files": [
+        {
+          "from": "fixed-step/owner-follow.lfxp",
+          "to": "owner-follow.lfxp"
+        },
+        {
+          "from": "fixed-step/owner-follow.txt",
+          "to": "owner-follow.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "moving_home_smoke": {
       "files": [
         {

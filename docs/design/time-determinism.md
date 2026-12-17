@@ -82,13 +82,33 @@ Built 2026-12-14.
   - *Engine switch.* Unreal `ULiberaSpawnableComponent::SetRenderInterpolation` / `ReadRenderBlend` (C++), Unity
     `LiberaFxSpawnableComponent.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
     `LiberaEffectPlayer.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
-  - *Attached effects.* A local-space effect whose owner moves is drawn at the owner pose of its last step, so with
-    interpolation it trails the owner by up to a step on frames that run no step. Applying the current owner matrix
-    at draw time would remove that; not built (open decision).
+  - *Attached effects (#283).* A draw whose Draw Matrix is the owner's matrix times a matrix that does not depend on
+    the owner (Owner Matrix itself, or through Reroute, Matrix Multiply's Parent and Transform's Parent, the other
+    inputs not reading the owner; found by data flow in `OwnerDrawRows.Targets`, before Owner Matrix nodes are routed
+    into scopes) follows the owner: the compiler lists its four Draw Matrix row ids in the scope's render configuration
+    (`"ownerDrawRows"`, CPU, Direct and Ribbon draws and `gpuDrawTransforms`). Core keeps the owner the last step read
+    (`stepOwnerMatrix`) and, while interpolation is on, the clock has started and the present owner differs, the
+    correction C = R(now) x R(last step)^-1 (R = the owner relative to the origin O). Value reads of those rows outside
+    a step (`rootValue` / `childValue`, which every engine renderer uses) return C x the row's matrix, so the draw sits
+    on the owner's present pose while its particles still interpolate in the owner's space. Reads inside steps, the
+    per-step values (`fixedStepValue`) and the simulation never see it: bit-identical with or without it. Cost: off,
+    or no following draw, nothing; static owner or a frame that ran a step, one 16-double compare; a moving owner on a
+    frame without a step, one 4x4 inverse per host and a 4x4 x row per row read. Measured 2026-12-17 (owner-follow fixture, advance plus
+    reading its 8 rows, 144 fps, quiet machine): 0.0014-0.0021 ms per frame off, 0.0015-0.0022 static, 0.0020-0.0029
+    moving, against 0.0015-0.0019 / 0.0015-0.0020 / 0.0019-0.0021 before #283: within the run-to-run noise. No new API: the engines' existing reads draw
+    it. Not covered: a Draw Matrix built from part of the owner
+    (only its position, say) or from an Effect node's own Matrix input, Ribbon renderer copies made by Merge, GPU
+    ribbons' own Draw Matrices, and world-space emission (particles emitted at the owner are placed once per step, so
+    a fast owner leaves gaps at any interpolation setting: use local space or a higher step rate).
   - *Tests.* `liberafx_fixed_step_tests` (CPU readers mix at 144 fps, turning it off gives the never-interpolated
     particles, capture is before the last step, `render_blend` equals alpha); the engine fixed-step checks run their
     30/60/144 fps comparison with interpolation off and add a 144 fps run with it on that must simulate the same
     particles bit for bit and draw each GPU slot as the mix of its previous and last step.
+    #283: `liberafx_fixed_step_tests` plays `owner-follow.lfxp` (30 Hz, owner moving 20 m/s and turning 90 deg/s at
+    144 fps): the attached rows equal the present owner x offset every frame (exactly C x the last step's rows), a
+    static owner gets no correction, and the particles are the same with it on or off; the engine checks
+    (`Libera.Runtime.OwnerFollow`, `owner_follow_smoke`, `LiberaOwnerFollowVerification`) read the rows the renderers
+    read while moving the engine's owner object.
 - **Events, Signals, spawns.** They happen inside steps, at step times, exactly as in a step-per-frame effect with
   that delta. Signals sent by the engine between steps are handled at the next step (as between frames today).
 - **Parent / child.** The root's setting covers the whole host (root, Spawnable Groups, nested instances). A child

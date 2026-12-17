@@ -70,12 +70,19 @@ Unity、Godot はどれもこう動くので、最初のパーティクルはど
   位置、年齢、色、サイズ、回転です。最後のステップで生まれた（または再利用された）粒子はそのまま
   描きます。CPU パーティクルのリボンは混ぜた位置をたどります。GPU のリボンと、Field や Point Set の
   リボンは最後のステップを描きます。変わるのは描画だけで、シミュレーションはどちらでも同じです。
+* **動く持ち主に付いたエフェクト** は、補間中も持ち主から離れません。Draw Matrix が Owner Matrix、
+  または Owner Matrix に持ち主を読まない行列を掛けたもの（Owner Matrix を **Parent** につないだ
+  Matrix Multiply や Transform）のレンダラーは、毎フレーム持ち主の今の姿勢で描かれ、その中で粒子は
+  ステップの間を混ぜたまま動きます。持ち主の一部（位置だけなど）から作った Draw Matrix は最後の
+  ステップの姿勢のままです。持ち主の位置からワールド空間に **放出** した粒子はステップごとに 1 回
+  置かれるので、速い持ち主ではステップの間に隙間ができます（補間の有無によりません）。持ち主の空間で
+  描くか、刻みを上げてください。
 * ゲームはエフェクトごとに補間を切って、最後のステップを描けます。Unreal は
   `ULiberaSpawnableComponent::SetRenderInterpolation(false)`（C++）、Unity は
   `LiberaFxSpawnableComponent.RenderInterpolation = false`、Godot は
   `LiberaEffectPlayer.set_render_interpolation(false)`、独自エンジンは
-  `libera_spawnable_host_set_render_interpolation(host, 0)` です。動く持ち主にローカル空間で付いて
-  いくエフェクトは、ステップを進めたフレームでは遅れずに付いていきます。補間を切るときは、刻みが
+  `libera_spawnable_host_set_render_interpolation(host, 0)` です。持ち主に付いたエフェクトは、
+  そのときステップを進めたフレームでだけ持ち主に付いていきます。補間を切るときは、刻みが
   表示のフレームレートより低いと動きがステップ状になるので、表示するフレームレート以上の刻みを
   選んでください。
 * すべて固定の刻みで進みます：CPU パーティクル、CPU のトポロジーとコンストレイン、ワールドの Field、

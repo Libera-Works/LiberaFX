@@ -77,13 +77,21 @@ with the MCP tool `libera_fixed_step`.
   particles follow the mixed positions; GPU ribbons and ribbons on a Field or a
   Point Set still draw the last step. Only drawing
   changes: the simulation is the same either way.
+* An effect **attached to a moving owner** stays on it while interpolating:
+  a renderer whose Draw Matrix is the Owner Matrix, or the Owner Matrix times a
+  matrix that does not read the owner (Matrix Multiply or Transform with the
+  Owner Matrix in **Parent**), is drawn at the owner's present pose every
+  frame, with its particles still mixed between steps inside it. A Draw Matrix
+  built from part of the owner (its position only, say) keeps the pose of the
+  last step. Particles **emitted** at the owner in world space are placed once
+  per step, so a fast owner leaves gaps between steps with interpolation on or
+  off: draw them in the owner's space or raise the step rate.
 * A game can turn interpolation off per effect, to draw the last step:
   Unreal `ULiberaSpawnableComponent::SetRenderInterpolation(false)` (C++),
   Unity `LiberaFxSpawnableComponent.RenderInterpolation = false`, Godot
   `LiberaEffectPlayer.set_render_interpolation(false)`, custom engines
-  `libera_spawnable_host_set_render_interpolation(host, 0)`. An effect that
-  follows a moving owner in local space then follows it with no delay on the
-  frames that run a step. Without interpolation, choose a step rate at or above
+  `libera_spawnable_host_set_render_interpolation(host, 0)`. An attached effect
+  then follows its owner only on the frames that run a step. Without interpolation, choose a step rate at or above
   the frame rate you show, or motion moves in steps.
 * Everything runs in fixed steps: CPU particles, CPU topologies and
   constraints, the World Field, the effect graph, Signals, the timeline, Delays,
