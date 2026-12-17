@@ -792,17 +792,19 @@ GPU particle compiler (LiberaGpu.Core), GPU editor workspace, program delivery a
 
 #### GPU Children of One Template (`gpu-children`)
 
-#274: the live instances of one Spawnable template that hold a GPU Particle simulate in one dispatch per step (GpuParticle Instances mode, per-instance values as data); Core decides per program why a system still runs per instance (gpu_batch::programFallback), reported by statistics and MCP gpuBatch.
+#274/#278: every batchable GPU system lives in a slot of the shared GPU pool of its program content (any effect or package) and each pool steps once per kernel per frame in the shared world's scope (GpuParticle Instances mode, ParticleBase in every reader); emptied pools are held 2 s; Core decides per program why a system still runs alone (gpu_batch::programFallback), reported by statistics and MCP gpuBatch.
 
 - Depends on: `gpu-particles`, `emit-patterns`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/gpu/LbGpuBatch.h`, `Runtime/Core/LbGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuBatch.*`, `Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd`, `Services/Preview/GpuBatchReport.cs`, `Tests/DrawOrderTests.GpuChildren.cs`, `docs/design/gpu-children.md`
+- Files: `Runtime/include/liberafx/gpu/LbGpuBatch.h`, `Runtime/Core/LbGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuPoolScopeTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuBatch.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuWorldBatch.*`, `Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd`, `Runtime/Integrations/Godot/Tests/gpu_pool_scope_smoke.gd`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuPool.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPool.*`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPool.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Pool.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPoolVerification.cs`, `Services/Preview/GpuBatchReport.cs`, `Tests/DrawOrderTests.GpuChildren.cs`, `docs/design/gpu-children.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--statistics` (smoke) |
 | Native | ctest | `liberafx_interop_gpu_payload_tests` |
-| Engine | Unreal | `Libera.Runtime.GpuChildren.Batched` (smoke), `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.GPU.Compute.SpawnIndexAcrossWrap` |
+| Engine | Unreal | `Libera.Runtime.GpuChildren.Batched` (smoke), `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.GPU.Compute.SpawnIndexAcrossWrap`, `Libera.Runtime.GpuPoolScope.Equal` (smoke), `Libera.Runtime.GpuPoolScope.ReleaseOnDestroy`, `Libera.Runtime.GpuPoolScope.HoldEmptyPool` |
+| Engine | Godot | `gpu_children_smoke`, `gpu_pool_scope_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run` |
 
 #### GPU Emitter Delta Matrix (`gpu-emitter-delta`)
 
