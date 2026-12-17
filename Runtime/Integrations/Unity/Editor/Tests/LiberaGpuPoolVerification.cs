@@ -139,14 +139,17 @@ namespace LiberaFx.Unity.Editor
             var mainBindings = bindings;
             try
             {
-                // LIBERAFX_POOL_SCOPE_FILE=<fixture name>: time only that fixture's cases.
+                // LIBERAFX_POOL_SCOPE_FILE=<fixture name>: time only that fixture's cases; LIBERAFX_POOL_SCOPE_EFFECTS=<n>: only
+                // cases of at most n effects; LIBERAFX_POOL_SCOPE_ORDER=pooled-first: each case's pooled run before the unbatched one.
                 var only = Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_FILE");
                 foreach (var (file, count) in cases)
                 {
                     if (!string.IsNullOrEmpty(only) && file != only) continue;
+                    if (int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_EFFECTS"), out var most) && count > most) continue;
                     Load(Path.Combine(directory, file));
                     foreach (var children in new[] { 1, 4, 16 })
-                        foreach (var pooled in new[] { false, true })
+                        foreach (var pooled in Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_ORDER") == "pooled-first" ?
+                                     new[] { true, false } : new[] { false, true })
                             report += $"{file}, {count} effects x {children} children, {(pooled ? "pooled" : "unbatched")}: " +
                                       TimeCase(count, children, pooled) + "\n";
                     Object.DestroyImmediate(asset);
@@ -184,15 +187,18 @@ namespace LiberaFx.Unity.Editor
                 var time = 0d;
                 var sample = new LiberaGpuParticle[1];
                 LiberaGpuParticleRuntime probe = null;
+                var advancing = new System.Diagnostics.Stopwatch();
                 void Frame()
                 {
                     time += 1.0 / 60;
+                    advancing.Start();
                     LiberaGpuPool.BeginScope();
                     try
                     {
                         foreach (var effect in effects) effect.AdvancePreview(time);
                     }
                     finally { LiberaGpuPool.EndScope(); }
+                    advancing.Stop();
                     probe ??= effects[0].GetComponentInChildren<LiberaGpuParticleRuntime>(true);
                     if (probe != null) probe.ReadbackForDiagnostics(new LiberaGpuParticle[probe.Capacity]);
                 }
@@ -203,11 +209,13 @@ namespace LiberaFx.Unity.Editor
                 }
                 for (var frame = 0; frame < 30; ++frame) Frame();
                 var before = LiberaGpuPool.SimulationDispatches;
+                var poolBefore = LiberaGpuPool.PoolDispatches;
+                advancing.Reset();
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 for (var frame = 0; frame < 120; ++frame) Frame();
                 watch.Stop();
-                return $"per frame {(LiberaGpuPool.SimulationDispatches - before) / 120.0:F1} simulation dispatches; " +
-                       $"{watch.Elapsed.TotalMilliseconds / 120:F3} ms per frame";
+                return $"per frame {(LiberaGpuPool.SimulationDispatches - before) / 120.0:F1} simulation dispatches ({(LiberaGpuPool.PoolDispatches - poolBefore) / 120.0:F1} in pools); " +
+                       $"{advancing.Elapsed.TotalMilliseconds / 120:F3} ms advancing; {watch.Elapsed.TotalMilliseconds / 120:F3} ms per frame";
             }
             finally
             {

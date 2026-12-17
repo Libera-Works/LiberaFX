@@ -58,6 +58,7 @@ namespace LiberaFx.Unity
             internal readonly bool[] used;
             internal ComputeBuffer particles, custom;
             internal int live;
+            internal int retiring; // of the live slots, those whose system retired (freed after the GPU is done)
             internal double emptySince = -1;
             // Batch scratch, made at the first batch.
             internal ComputeBuffer registers, instances, mappings;
@@ -76,7 +77,7 @@ namespace LiberaFx.Unity
         {
             internal readonly Chunk chunk;
             internal readonly int index;
-            internal bool queued;
+            internal bool queued, retiring;
             internal Slot(Chunk chunk, int index)
             {
                 this.chunk = chunk;
@@ -108,6 +109,7 @@ namespace LiberaFx.Unity
         internal static bool InScope => depth > 0;
         /// <summary>Simulation dispatches so far (pooled and single), a running count.</summary>
         internal static long SimulationDispatches { get; set; }
+        internal static long PoolDispatches { get; set; } // of those, the pool rounds' (#278 timings)
         /// <summary>Chunks created so far, a running count.</summary>
         internal static long Allocations { get; private set; }
 
@@ -219,6 +221,7 @@ namespace LiberaFx.Unity
             if (slot.queued) Flush(chunk);
             if (!chunk.used[slot.index]) return;
             chunk.used[slot.index] = false;
+            if (slot.retiring) --chunk.retiring;
             if (--chunk.live == 0)
             {
                 chunk.emptySince = Now;
@@ -253,13 +256,21 @@ namespace LiberaFx.Unity
             waiting = stillWaiting;
         }
 
-        // The only live system of its pool steps alone at its slot (as a group of one in a player does, #274): a round of
-        // one cost its uploads for nothing (1 effect x 1 child was 0.05 ms slower).
+        // The only stepping system of its pool steps alone at its slot (as a group of one in a player does, #274): a round
+        // of one cost its uploads for nothing (1 effect x 1 child was 0.03-0.05 ms slower). Retired systems whose slots
+        // wait out the GPU step no more, so they do not count.
         internal static bool Alone(Slot slot)
         {
             var live = 0;
-            foreach (var chunk in slot.chunk.pool.chunks) live += chunk.live;
+            foreach (var chunk in slot.chunk.pool.chunks) live += chunk.live - chunk.retiring;
             return live <= 1;
+        }
+
+        internal static void Retiring(Slot slot)
+        {
+            if (slot.retiring || !slot.chunk.used[slot.index]) return;
+            slot.retiring = true;
+            ++slot.chunk.retiring;
         }
 
         internal static void BeginScope() => depth++;
@@ -343,6 +354,7 @@ namespace LiberaFx.Unity
                 shader.SetBuffer(kernel, "_Instructions", pool.instructions[stage]);
                 shader.Dispatch(kernel, (threads + 63) / 64, 1, 1);
                 SimulationDispatches++;
+                PoolDispatches++;
             }
         }
 
