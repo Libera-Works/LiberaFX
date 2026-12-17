@@ -47,7 +47,7 @@ StandardMaterial3D draws it; a compute shader on the main RenderingDevice rewrit
 `mesh_surface_get_vertex_buffer_rd_rid`.
 - **Without** `ARRAY_FLAG_USE_STORAGE_BUFFER`, Godot refuses the uniform set ("Vertex buffer supplied was not created
   with storage flag").
-- **With** the flag: result pending (the probe is queued behind other measurements on the Godot lock).
+- **With** the flag: the compute write moves the triangle into view and the StandardMaterial3D draws it (200 red pixels of 4096, Forward+ and Mobile). The material is left untouched.
 
 **Godot 4.7.** Since 4.8 is the first version with this route, the no-flag rule means raising the Godot minimum to 4.8
 (cross-engine skill: "raise the minimum only when a needed API requires it"). The alternatives on 4.7:
