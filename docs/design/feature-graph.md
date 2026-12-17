@@ -976,13 +976,14 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 
 - Depends on: `runtime-host`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/LbGameTags.h`, `Runtime/include/liberafx/LbInteropGameTags.h`, `Runtime/Core/LbSpawnableHostGameTags.cpp`, `Runtime/Core/LbInteropGameTags.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostGameTags.cpp`, `Runtime/tests/GameTagTests.cpp`, `Runtime/tests/InteropGameTagTests.cpp`, `docs/design/instance-tags-and-time.md`, `Models/Graph/GameTags.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.GameTags.cs`, `Services/Mcp/GameTagsMcpTools.cs`, `Tests/GameTagEditorTests.cs`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerGameTags.cpp`, `Runtime/Integrations/Godot/Tests/game_tags_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxGameTags.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGameTagVerification.cs`
+- Files: `Runtime/include/liberafx/LbGameTags.h`, `Runtime/include/liberafx/LbInteropGameTags.h`, `Runtime/Core/LbSpawnableHostGameTags.cpp`, `Runtime/Core/LbInteropGameTags.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostGameTags.cpp`, `Runtime/tests/GameTagTests.cpp`, `Runtime/tests/InteropGameTagTests.cpp`, `docs/design/instance-tags-and-time.md`, `Models/Graph/GameTags.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.GameTags.cs`, `Services/Mcp/GameTagsMcpTools.cs`, `Tests/GameTagEditorTests.cs`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerGameTags.cpp`, `Runtime/Integrations/Godot/Tests/game_tags_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxGameTags.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGameTagVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGameTagsLibrary.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentGameTags.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGameTagTests.cpp`, `docs/site/game-tags.md`, `docs/site/ja/game-tags.md`
 - Translations: `GameTags.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--game-tags` (smoke) |
 | Native | ctest | `liberafx_game_tag_tests`, `liberafx_interop_game_tag_tests` |
+| Engine | Unreal | `Libera.Runtime.GameTags` |
 | Engine | Godot | `game_tags_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameTagVerification.Run` |
 

@@ -896,6 +896,12 @@ and refreshes the graph context before the next shared message.
   owner's space or raise the rate. The timeline's **Game FPS** previews the effect
   at a game frame rate (e.g. 30). Suggest it for effects that must match across
   frame rates (gameplay-visible, cutscenes). See time-and-determinism.md#fixed-step.
+- **Game Tags** (#289, effect root only): `libera_game_tags` reads them; `tags`
+  (comma or new-line separated free text, up to 64, each 1-255 bytes) sets them as
+  one undo step; an empty string clears them. Game tags are the team's game rules
+  (the game hides, freezes, stops or finds effects by them at run time); they are
+  never effect tags and never take part in Fields. Do not invent a tag list: ask the
+  user for the team's names. See game-tags.md.
 - **Fixed Seed** (#213, effect root only, off by default): `libera_fixed_seed`
   reads it; `seed` (0-4294967295) turns it on with that value, `enabled=false`
   turns it off (undoable). Off: each instance mixes its own instance seed into

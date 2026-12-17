@@ -5,8 +5,8 @@
 // listens to it gets it once, any other is stopped at once), find. LIBERA FX makes no game judgment.
 #include "LiberaFxGodotPlayer.h"
 #include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/object.hpp>
+#include <chrono>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -69,8 +69,8 @@ Result LiberaEffectPlayer::applyGameTags(SpawnableHost& host) const
 double LiberaEffectPlayer::timeSourceDelta(double processDelta)
 {
     // The node's process_mode already decided that this player runs now (a paused tree skips pausable nodes).
-    auto* time = godot::Time::get_singleton();
-    const auto ticks = time ? time->get_ticks_usec() : 0;
+    const auto ticks = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
     const auto frame = godot::Engine::get_singleton()->get_process_frames();
     const auto previousTicks = lastProcessTicks_;
     const auto consecutive = lastProcessFrame_ != 0 && frame == lastProcessFrame_ + 1;

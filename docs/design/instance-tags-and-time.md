@@ -38,7 +38,7 @@ the resulting delta.
 | Engine | Setting on the component / node | Delta passed to Core |
 |---|---|---|
 | Unity | **Use Unscaled Time** (like `ParticleSystem.main.useUnscaledTime`). `Update` never stops | off: `Time.deltaTime` (0 while `timeScale` = 0); on: `Time.unscaledDeltaTime` |
-| Godot | the node's own **`process_mode`** (Inherit / Pausable / When Paused / Always / Disabled) plus **Ignore Time Scale** | 0 when the node cannot process (`!can_process()`); else the process delta, or a real-time delta measured from `Time.get_ticks_usec()` when ignoring `Engine.time_scale` |
+| Godot | the node's own **`process_mode`** (Inherit / Pausable / When Paused / Always / Disabled) plus **Ignore Time Scale** | 0 when the node cannot process (`!can_process()`); else the process delta, or a real-time delta measured with a monotonic clock (`std::chrono::steady_clock`; the extension's godot-cpp build profile leaves out the `Time` class) when ignoring `Engine.time_scale` |
 | Unreal | **Tick Even When Paused** (`bTickEvenWhenPaused`, the engine's flag) plus **Use Real Time** | off: world delta (Global Time Dilation) × owner `CustomTimeDilation`, 0 while paused unless ticking when paused; on: `World->DeltaRealTimeSeconds` |
 
 - The shared effect world's own tick runs even while paused (Unreal tick functions `bTickEvenWhenPaused`; Godot shared

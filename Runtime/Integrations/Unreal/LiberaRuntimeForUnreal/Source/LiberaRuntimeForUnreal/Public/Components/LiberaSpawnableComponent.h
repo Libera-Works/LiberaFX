@@ -336,6 +336,20 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "0", ClampMax = "4294967295"))
     int64 Seed = 0;
 
+    /** #289: this effect's game tags (the team's rules, e.g. Battle.Enemy), added to the asset's Game Tags when it
+        starts playing. ULiberaGameTagsLibrary acts on effects by these tags. Applies from the next Play. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Game Tags")
+    TArray<FString> GameTags;
+
+    /** #289 time source: advance by the world's real (undilated, unpaused) delta instead of the game delta (Global
+        Time Dilation x the owner's Custom Time Dilation). Whether the effect ticks while the game is paused is the
+        engine's own Tick Even When Paused flag (Component Tick). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Time")
+    bool bUseRealTime = false;
+
+    /** #289: the playing native instance (null when not playing), for game-tag operations. */
+    liberafx::SpawnableHost* GetGameTagHost() const;
+
     UPROPERTY()
     TObjectPtr<UCameraComponent> EffectCameraOverride;
 
@@ -794,6 +808,11 @@ private:
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     void DrainEvents();
     void ReleaseHost();
+    // #289 (LiberaSpawnableComponentGameTags.cpp): creation game tags, the time source, and the release after a
+    // game-tag Stop that killed the instance.
+    liberafx::Result ApplyGameTags(liberafx::SpawnableHost& host) const;
+    float TimeSourceDelta(float deltaTime) const;
+    friend class ULiberaGameTagsLibrary;
     // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).
     bool SupplyPointSetMeshes();
     bool SupplySkeletalPointSet(const FString& identity, const std::string& name);

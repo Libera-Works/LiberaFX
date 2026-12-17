@@ -377,6 +377,15 @@ Send values and Signals between the game and an effect.
 </div>
 <div class="doc-card" markdown="1">
 
+[Game tags and time](game-tags.md)
+{: .doc-card-title}
+
+Hide, freeze, stop or find effects by the game's own tags; keep effects running while paused.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Emit without new effects](emit-without-new-effects.md)
 {: .doc-card-title}
 

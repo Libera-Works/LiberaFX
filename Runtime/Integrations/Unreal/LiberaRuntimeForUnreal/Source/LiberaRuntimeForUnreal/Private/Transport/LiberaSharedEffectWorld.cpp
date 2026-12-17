@@ -246,6 +246,7 @@ class FWorlds
         state.Kick->TickGroup = TG_StartPhysics;
         state.Kick->bCanEverTick = true;
         state.Kick->bStartWithTickEnabled = true;
+        state.Kick->bTickEvenWhenPaused = true; // #289: effects that tick while paused still advance together
         state.Kick->RegisterTickFunction(world->PersistentLevel);
     }
     // Gathers the queued frames into Frames (game thread): the effects still current, the scene depth, the budget.

@@ -377,6 +377,15 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
+[ゲームタグと時間](game-tags.md)
+{: .doc-card-title}
+
+ゲーム独自のタグでエフェクトを隠す・止める・終了する・探す。ポーズ中も動かす。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [エフェクトを増やさずに出す](emit-without-new-effects.md)
 {: .doc-card-title}
 
