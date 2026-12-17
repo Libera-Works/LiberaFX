@@ -88,7 +88,8 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
     node->set_multimesh(variant.multiMesh);
     node->set_material_override(source.get_material_override());
     node->set_cast_shadows_setting(source.get_cast_shadows_setting());
-    if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), true);
+    // Culled by its MultiMesh box (the emitter's, kept in step by updateFadeVariants), never ignore-culling: that also
+    // skips the cameras' layer test, and the copy would show to every camera.
     if (auto* parent = source.get_parent()) parent->add_child(node);
     variant.visualId = node->get_instance_id();
     return variant;
@@ -143,6 +144,11 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         (emitter.metaball ? resources.material.is_valid() : resources.multiMesh.is_valid());
     if (eligible) lod_views::splitsByFade(key);
     const auto groups = eligible ? lod_views::fadeVariants(key) : 1;
+    // The emitter's own node shows to group 0's cameras only while split: a node without a Fixed box ignores culling,
+    // which also skips the cameras' layer test, so it is culled by its MultiMesh box (the scene-wide one
+    // placeSortedDraws keeps) instead, as GPU ribbons are.
+    if (groups > 1)
+        if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), false);
     emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
     for (auto group = 0; group < groups && node && emitter.readsLodFade; ++group)
     {
@@ -175,7 +181,13 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
     for (auto& variant : resources.fadeVariants)
         if (variant.metaball && variant.visualId == 0 && variant.metaballSurface.output.is_valid() && node->get_parent())
             if (auto* parent = godot::Object::cast_to<godot::Node3D>(node->get_parent()))
+            {
                 variant.visualId = attachMetaball(*parent, variant.material, variant.metaballSurface);
+                // Culled by its scene-wide box instead: ignore-culling also skips the cameras' layer test.
+                if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(godot::ObjectDB::get_instance(variant.visualId)))
+                    if (auto* server = godot::RenderingServer::get_singleton())
+                        server->instance_set_ignore_culling(copy->get_instance(), false);
+            }
     // Each group's node sits where the emitter's does and shows to its group's cameras only.
     for (auto index = std::size_t{}; index < resources.fadeVariants.size(); ++index)
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
@@ -184,6 +196,10 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
             copy->set_global_transform(node->get_global_transform());
             copy->set_visible(node->is_visible());
             copy->set_layer_mask(lod_views::variantMask(key, static_cast<int>(index) + 1));
+            auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(copy);
+            if (instance && instance->get_multimesh().is_valid() && resources.multiMesh.is_valid() &&
+                instance->get_multimesh()->get_custom_aabb() != resources.multiMesh->get_custom_aabb())
+                instance->get_multimesh()->set_custom_aabb(resources.multiMesh->get_custom_aabb());
         }
 }
 

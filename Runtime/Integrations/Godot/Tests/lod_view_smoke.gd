@@ -12,7 +12,8 @@ extends SceneTree
 #     transition: both cameras near see red; one moves to 30 m and fades it out (yellow) while the other still sees red;
 #     #258 quality-lod-fade-ribbon.lfxp: the same with a CPU ribbon (a second instance of the strip for the other camera);
 #     quality-lod-fade-gpu-ribbon.lfxp with GPU ribbons (RenderingDevice renderers: a second published image and node);
-#     quality-lod-fade-gpu-decal.lfxp with GPU decals projected on a lit wall (a second decal set read back);
+#     quality-lod-fade-gpu-decal.lfxp with GPU decals projected on a lit wall (a second decal set read back); every frame
+#     no pixel of the other group's colour (a copy that ignored culling showed to every camera);
 #   - #254/#258 quality-lod-skip-cpu-trail.lfxp / quality-lod-skip-gpu-trail.lfxp (RenderingDevice renderers), red
 #     Trail ribbons near-only with no transition: with both cameras at 30 m the ribbon is listed "off (quality/LOD)" and
 #     its built count stands still (no strip / GPU mesh part); the first frame the near camera draws it again shows the
@@ -220,10 +221,16 @@ func fade_per_view(near_view: SubViewport, far_view: SubViewport, far_camera: Ca
 	for step in ["near", "fading"]:
 		if step == "fading":
 			place(far_camera, 30.0)
+		# Every frame: a group's copy shown to the other group's camera (a copy that ignores culling also skips the
+		# cameras' layer test) shows up as a few pixels of the other colour.
 		for i in range(4):
 			player.advance(1.0 / 60.0)
 			await process_frame
-		await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var near_frame := count(near_view.get_texture().get_image())
+			var far_frame := count(far_view.get_texture().get_image())
+			if near_frame.yellow != 0 or (step == "fading" and i > 0 and far_frame.red != 0):
+				fail("%s %s frame %d: a camera sees the other group's copy: near %s, other %s" % [file, step, i, str(near_frame), str(far_frame)])
 		var near_image := near_view.get_texture().get_image()
 		load("res://liberafx_test_capture.gd").save(near_image, "near_image")
 		var far_image := far_view.get_texture().get_image()
