@@ -618,7 +618,59 @@ groups one world after another) for one launcher, ms per frame. New phases: `ins
 - The world advance itself grows faster than the sparks: 101 ns per spark at 64 hits (8.1 ms for 79,872 sparks in
   about 2,240 worlds, one thread), against 37.5 for one big fountain.
 
-Step 3, one VM run for the same template's instances, builds on #270's column kernels.
+### Step 3: the instance's Effect Graph and the pump (#276)
+
+**Measured first** (phase-timer build, one launcher, 64 hits a frame, 2,296 instance evaluations a frame, one thread,
+ms per frame; 2026-12-18, the measure lock). New phases inside `instance_evaluate`: `evaluate_vm` (the node loop,
+`Instance::evaluate`), `evaluate_logical` (the logical pass after it), `evaluate_signals`
+(`dispatchGeneratedSignals`), and `evaluate_nodes` (a count: nodes the loop ran).
+
+| Part | ms per frame | per instance |
+| --- | --- | --- |
+| `instance_evaluate` | 1.61 | 0.70 us |
+| of which the node loop (`evaluate_vm`) | 1.10 | 0.48 us, 20.8 nodes, about 23 ns a node |
+| of which generated signals (`evaluate_signals`) | 0.15 → 0.07 | the fix below |
+| of which the logical pass | 0.05 | |
+| the rest (pool lock, slot, lifetime sample, deferred-signal check) | about 0.3 | |
+| `instance_pump` (the `pumpNeeded` check, 2,296 a frame; the pumps that do work are the hits' ends) | 0.14 | 60 ns |
+
+The 20.8 nodes of an ElementHits child: 18 Operations (12 MoveF4, 2 MoveF1, 1 MoveF3, 1 AddF1, 2 ComposeMatrixM34), one
+Core custom parameter and one Logical node; no branch guards. Most are moves of constant inputs into the CPU system's
+pins, which the converter IR of #270 removes; the cost per node is the interpreter's decode (node record, instruction
+header, operands copied, switch), not the arithmetic.
+
+**Fix found by the measurement** (done): `refreshDirtyPure`, which runs after every evaluation, zero-filled
+10,000 flags (`kLbMaxNodes`) before looking whether any node was dirty; nearly none is. It now looks first.
+`refreshTimeContext` (the pause path) writes only the program's nodes. Bits unchanged (identity digests equal).
+
+**The pump has nothing worth threads.** What runs per instance is the check whether a pump is needed (one pool lock
+per template); the pumps that do work (a hit's end, a spawn) are about 64 a frame and their order is the order of
+events the game reads. Instead of threads: the check reads an atomic count of pending work per pool, no lock.
+
+**One VM run per template, in two parts:**
+
+1. **Decode once per program.** The node loop reads, per node and per evaluation, the node record, the instruction
+   header and its operands from the package bytes. A program gets a decoded node table at load (kind, guard, opcode,
+   operands, the instruction's place for custom and logical calls); `Instance::evaluate` walks that table. Every Effect
+   Graph (root and child, every engine) gets it, so no node sequence is favoured. Same operations in the same order,
+   so the same bits.
+2. **Columns across a template's instances.** A run of the template's instances is evaluated node by node: for each
+   node, each instance of the run (its own values and constants are its column). Allowed only when every node of the
+   program is instance-local: Operation, EnumValue, Time, Curve without overrides, phase and branch-time reads, and
+   Core built-in parameters declared pure; a program with a Logical, EnumSelect, guard, project custom node, debugger
+   or profiler attached evaluates one instance after another as today (reason in statistics, as for the groups). The
+   checks before the node loop (lifetime sample, deferred signals) and everything after it (logical pass, generated
+   signals, expiry) still run per instance, in instance order. The run is cut where today's loop would pump: an
+   instance whose evaluation left pending work ends the run, the pump runs, the next run starts after it, so the
+   order of every shared effect is today's.
+   - Bit identity: each instance runs the same operations on its own values; only the interleaving between
+     instances changes, and instance-local nodes cannot see it. `liberafx_instance_group_tests` digests (plain,
+     30 Hz fixed step, time scale changing every frame, instances ending mid-frame, force-terminate) must not change,
+     with a columns-off switch for the comparison.
+   - Part 1 goes first; part 2 only if what remains of the node loop after part 1 is still worth it (measured).
+
+Not here: removing the constant moves (converter IR, #270); the per-instance setup (`instance_setup`, 1.15 ms at 64
+hits, of which the owner reads 0.29) is the next largest host part and is measured separately.
 
 ## Part 2, first step: more particle reads on the batch path
 
