@@ -58,10 +58,13 @@ auto endGpuWorldBatch() -> Result
         auto& device = *state.context.device;
         state.rounds.clear();
         auto batched = std::vector<bool>{};
+        const auto onePlayer = state.rests.size() == 1 && state.context.rounds != nullptr;
+        auto& rounds = onePlayer ? *state.context.rounds : state.rounds;
+        rounds.clear();
         if (!prepareGpuBatchCandidates(device, state.context.shader, state.context.fieldSampler, state.context.emptyField,
-                state.context.standIns, state.candidates, 1, state.rounds, batched))
+                state.context.standIns, state.candidates, 1, rounds, batched))
             return Result::NotReady;
-        if (!state.rounds.empty())
+        if (!onePlayer && !state.rounds.empty())
         {
             const auto list = device.compute_list_begin();
             if (list < 0) return Result::NotReady;

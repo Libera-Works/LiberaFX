@@ -727,7 +727,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 impl_->pipeline, impl_->standIns, [impl](std::function<Result()> task) {
                     auto ignored = String{};
                     return impl->runOnRenderThread(std::move(task), ignored);
-                }};
+                }, &impl_->batchRounds};
             addGpuWorldBatch(context, impl_->emitters, elapsed, delta, spawnPerSecond, impl_->batchedEmitters,
                 [this, elapsed, present]() -> Result {
                     auto ignored = String{};

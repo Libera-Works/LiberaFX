@@ -17,6 +17,9 @@ struct GpuWorldBatchContext
     std::array<godot::RID, 3> standIns{};
     // Runs a task on Godot's render thread (the first player's queue).
     std::function<Result(std::function<Result()>)> run;
+    // The player's own rounds: a scope with one player records its pools in that player's compute list (a second list
+    // for one player cost about 0.05-0.1 ms a frame).
+    std::vector<GpuBatchRound>* rounds = nullptr;
 };
 
 void beginGpuWorldBatch() noexcept;
