@@ -202,6 +202,17 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      A Procedural Model stays on the CPU path (the kernel does not take its pivot). Statistics: `cpu_model_gpu_draws`.
      Verified by `cpu_sprite_gpu_parity_smoke` (Direct Draw model, `_test_cpu_model_parity`) and
      `direct_model_mirror_smoke` (both sides, Draw Matrix and Render Graph mirroring).
+   - **Unity / Unreal: open question before building** (2026-12-18). Today a CPU model's Render Graph colour reaches
+     the material as per-instance custom data: Unity `_LiberaCustomData` (a property per submission), Unreal
+     `PerInstanceCustomData` 0-3 (ISM). Vertex expansion draws all instances as one mesh with one property set, so
+     a per-instance value can only travel in a vertex attribute (vertex colour, or a texture coordinate channel the
+     model does not use), which a material reads only if it was written for it: the documented contract
+     (engine-integration.md, "custom data") changes on the expansion route. Unity BRG (DOTS instancing) and Unreal
+     ISM keep a per-instance value, but only for shaders that declare it. Needs a decision (which channel; whether
+     the expansion route may drop the colour for materials that read `_LiberaCustomData`) before item 3 starts.
+     Status for a fresh agent: branch `feat/285-per-view` at the Godot commit; items 1-2 done and verified; the
+     Unity entry points are `LiberaFxCpuModelRenderer` (CPU path) and `LiberaGpuTopologySurface` (the Mesh raw
+     vertex buffer + `RenderMeshIndirect` pattern to copy).
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
    - indexed, 2 vertices per point instead of 6 per quad;
