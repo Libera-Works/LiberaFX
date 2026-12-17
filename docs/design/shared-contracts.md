@@ -343,7 +343,7 @@ The CPU side stays on the custom node ABI.
   <Pack>.dll                optional: handlers for operators that data cannot express
 ```
 
-**Ids (proposed, waiting for the user).**
+**Ids (decided by the user, 2026-12-18).**
 
 - A pack id is `<owner>.nodes.<area>`, for example `libera.nodes.gpu` or `studio.nodes.gpu`.
 - The `libera.` prefix is reserved for packs that LIBERA FX ships. A project uses its own owner prefix.
@@ -491,7 +491,7 @@ pass.
 1. ~~Naming~~: decided A, at the end of batch 10 (§6.3).
 2. ~~`GpuOperationRegistry` port data~~: replaced by node packs (§8). The user wants extension without converter
    changes.
-3. Pack ids `<owner>.nodes.<area>` with the reserved `libera.` prefix (§8.2): proposed, waiting for the user.
+3. ~~Pack ids~~: decided, `<owner>.nodes.<area>` with the reserved `libera.` prefix (§8.2).
 4. Project `lsl` operators need a project interpreter variant cooked by each engine (§8.3). Is that acceptable, or
    should project packs start with `graph` operators only? Recommendation: accept the variant, built in P3.
 5. CPU side of project operators: allow "GPU only" operators and C++ twins through the custom node ABI (§8.3)?
