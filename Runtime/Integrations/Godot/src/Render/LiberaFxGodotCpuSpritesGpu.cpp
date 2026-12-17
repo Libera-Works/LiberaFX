@@ -264,8 +264,7 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     member.frame = std::move(frame);
     member.visible = true;
     member.drew = alone;
-    cpu_sprite_batches::keys(member);
-    cpu_sprite_batches::submit(renderable.batchMember);
+    cpu_sprite_batches::submit(renderable.batchMember); // the key is worked out by the flush, only when it has company
     if (alone) return Result::Ok;
     // Its own MultiMesh draws nothing while the batch draws it; the #135 box is the one the batch drew it with.
     const auto parts = renderable.gpuSprites->parts();

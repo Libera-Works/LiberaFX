@@ -128,6 +128,7 @@ struct Batch final {
 
 struct World final {
     std::vector<std::weak_ptr<Member>> members;
+    std::vector<std::shared_ptr<Member>> live; // flush scratch
     std::map<std::uint64_t, std::unique_ptr<Batch>> batches;
     bool dirty = false;
 };
@@ -259,7 +260,8 @@ void flush(const void* worldKey)
     auto* server = godot::RenderingServer::get_singleton();
     if (!server) return;
     // The live members by key, in submission order.
-    std::map<std::uint64_t, std::vector<std::shared_ptr<Member>>> groups;
+    auto& live = world.live; // kept: no allocation per flush
+    live.clear();
     for (auto index = world.members.size(); index-- > 0;)
     {
         auto member = world.members[index].lock();
@@ -270,9 +272,28 @@ void flush(const void* worldKey)
             continue;
         }
         member->drawn = false;
-        if (!member->visible || !member->shown || !member->frame || member->frame->count == 0 || !member->sprites || member->key == 0) continue;
-        groups[member->key].push_back(std::move(member));
+        if (!member->visible || !member->shown || !member->frame || member->frame->count == 0 || !member->sprites) continue;
+        live.push_back(std::move(member));
     }
+    // One drawing member has nothing to batch with: it draws itself, and no key is worked out (the common single
+    // effect pays only its enrolment).
+    if (live.size() < 2)
+    {
+        for (auto& member : live) member->alone = true;
+        if (live.empty() || live[0]->drew) // else it skipped its own draw this frame: a batch of one draws it, once
+        {
+            world.batches.clear();
+            live.clear();
+            return;
+        }
+    }
+    std::map<std::uint64_t, std::vector<std::shared_ptr<Member>>> groups;
+    for (auto& member : live)
+    {
+        keys(*member);
+        groups[member->key].push_back(member);
+    }
+    live.clear();
     // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther away start
     // another batch of the same key.
     {

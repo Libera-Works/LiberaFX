@@ -464,6 +464,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         {
             renderable.batchMember->frame.reset();
             renderable.batchMember->extras = godot::PackedByteArray{};
+            if (renderable.gpuSprites) renderable.gpuSprites->releaseFrameValues();
         }
         const auto rows = procedural::particleMaterialRows(count);
         renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::kLbParticleMaterialColumns * sizeof(LiberaParticleMaterialValues)));

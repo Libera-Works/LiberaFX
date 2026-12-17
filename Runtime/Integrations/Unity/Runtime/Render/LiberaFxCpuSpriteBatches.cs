@@ -37,6 +37,8 @@ namespace LiberaFx.Unity
             internal float[] randoms;
             internal NativeCpuParticleMaterialValues[] materialValues;
             internal bool procedural;
+            // The material's per-frame state the key reads (Flush works the key out, only while two or more draw).
+            internal LiberaFxProceduralResource fragment;
             internal Matrix4x4 view, drawMatrix, effectToWorld;
             internal readonly double[] projection = new double[4];
             internal float drawScale;
@@ -203,6 +205,9 @@ namespace LiberaFx.Unity
             dirty = true;
         }
 
+        static bool Draws(Member member) => member.shown && member.count != 0 && member.owner &&
+            member.owner.gameObject.activeInHierarchy && !LiberaFxSharedSimulation.HiddenByBudget(member.owner); // #233
+
         static void Flush()
         {
             dirty = false;
@@ -212,11 +217,31 @@ namespace LiberaFx.Unity
                 spareLists.Push(list);
             }
             groups.Clear();
+            // One drawing member has nothing to batch with: it draws itself and no key is worked out (a single effect
+            // pays only its enrolment). One that skipped its own draw this frame still gets a batch of one, once.
+            var drawing = 0;
+            Member only = null;
             foreach (var member in members)
             {
                 member.drawn = false;
-                if (!member.shown || member.count == 0 || !member.owner || !member.owner.gameObject.activeInHierarchy ||
-                    LiberaFxSharedSimulation.HiddenByBudget(member.owner)) continue; // #233
+                if (!Draws(member)) continue;
+                ++drawing;
+                only = member;
+            }
+            if (drawing < 2)
+            {
+                if (only != null) only.alone = true;
+                if (only == null || only.drew)
+                {
+                    foreach (var batch in batches.Values) batch.Dispose();
+                    batches.Clear();
+                    return;
+                }
+            }
+            foreach (var member in members)
+            {
+                if (!Draws(member)) continue;
+                Key(member, member.fragment != null ? member.fragment.FragmentKey() : (ulong)(uint)member.material.ComputeCRC());
                 // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther
                 // away start another batch of the same key.
                 Vector3 origin = member.effectToWorld.GetColumn(3);

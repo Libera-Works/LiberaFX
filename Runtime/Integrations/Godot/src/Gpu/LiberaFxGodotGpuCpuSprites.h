@@ -104,6 +104,9 @@ public:
     // written from the member frames' values on the render thread). Main thread; waits only when it grows.
     auto reserveValues(std::uint32_t count, godot::String& error) -> Result;
     auto valuesTexture() const -> godot::Ref<godot::Texture2DRD>;
+    // #265: the recycled frames the render thread is done with let go of their values arrays, so their renderer writes
+    // its array again without copying it first (copy on write). Main thread.
+    void releaseFrameValues();
     // How far the drawn sprites reach past the CPU position box (CpuSpriteGpuReachTracker::margin, instance space):
     // measured from the downloads, else estimate (cpuSpriteGpuSizeReach; negative when there is none); false without
     // either.

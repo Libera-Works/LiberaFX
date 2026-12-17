@@ -12,7 +12,9 @@
 #include <godot_cpp/variant/callable_custom.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 
+#include <algorithm>
 #include <atomic>
+#include <cstring>
 #include <deque>
 #include <functional>
 #include <mutex>
@@ -39,6 +41,46 @@ namespace cpu_sprite_gpu_detail {
 
 constexpr auto kLbParticleBytes = static_cast<std::uint32_t>(kLbCpuSpriteGpuParticleWords * 4);
 constexpr auto kLbInstanceBytes = 64u;
+
+// #265 render thread: a batch's member arrays into one buffer at consecutive offsets. Each buffer update costs a call
+// and a copy command, so small members gather into one update; large ones go straight from their own arrays.
+class Uploads final {
+public:
+    void begin(RenderingDevice& device, const RID& buffer)
+    {
+        device_ = &device;
+        buffer_ = buffer;
+        bytes_ = 0;
+    }
+    void add(std::uint32_t offset, std::uint32_t bytes, const PackedByteArray& source)
+    {
+        if (bytes == 0) return;
+        if (bytes_ != 0 && offset != start_ + bytes_) end();
+        if (bytes >= kLbDirect)
+        {
+            end();
+            device_->buffer_update(buffer_, offset, bytes, source);
+            return;
+        }
+        if (bytes_ == 0) start_ = offset;
+        if (static_cast<std::uint64_t>(scratch_.size()) < std::uint64_t{bytes_} + bytes)
+            scratch_.resize(static_cast<std::int64_t>(std::max<std::uint64_t>(std::uint64_t{bytes_} + bytes, scratch_.size() * 2)));
+        std::memcpy(scratch_.ptrw() + bytes_, source.ptr(), bytes);
+        bytes_ += bytes;
+    }
+    void end()
+    {
+        if (bytes_ != 0) device_->buffer_update(buffer_, start_, bytes_, scratch_);
+        bytes_ = 0;
+    }
+
+private:
+    static constexpr std::uint32_t kLbDirect = 32u * 1024u;
+    RenderingDevice* device_ = nullptr;
+    RID buffer_;
+    PackedByteArray scratch_;
+    std::uint32_t start_ = 0, bytes_ = 0;
+};
 
 // The compute pipelines every CPU sprite shares; created and freed on the render thread.
 struct Pipelines final {
@@ -68,7 +110,7 @@ struct Pipelines final {
 layout(local_size_x = 64) in;
 layout(set = 0, binding = 0, std430) restrict readonly buffer Values { vec4 data[]; } values;
 layout(set = 0, binding = 1, rgba32f) uniform restrict writeonly image2D target;
-layout(push_constant, std430) uniform Constants { uint texels; uint rowGroups; } constants;
+layout(push_constant, std430) uniform Constants { uint texels; uint rowGroups; uint pad0; uint pad1; } constants;
 void main() {
     uint texel = gl_GlobalInvocationID.y * constants.rowGroups * 64u + gl_GlobalInvocationID.x;
     if (texel >= constants.texels) return;
@@ -235,6 +277,7 @@ struct CpuSpriteGpu::State final {
     RID segments, segmentOf, batchUniforms;
     std::uint32_t segmentCapacity = 0;
     PackedByteArray segmentOfBytes; // render thread scratch
+    Uploads particleUploads, customUploads, valueUploads; // render thread
     // #265 Procedural Material batches: the members' values (valuesCapacity values) and the texture they are copied to.
     RID valuesBuffer, valuesImage, valuesUniforms;
     std::uint32_t valuesCapacity = 0;
@@ -315,11 +358,12 @@ struct CpuSpriteGpu::State final {
         const auto parts = frame.valueParts, total = frame.count;
         if (!valuesUniforms.is_valid() || std::uint64_t{total} * parts > valuesCapacity) return;
         auto first = 0u;
+        valueUploads.begin(*device, valuesBuffer);
         const auto upload = [&](const CpuSpriteGpuFrame& member) {
             const auto count = member.count;
             if (count != 0 && static_cast<std::uint64_t>(member.values.size()) >= std::uint64_t{count} * parts * value)
             {
-                if (parts == 1) device->buffer_update(valuesBuffer, first * value, count * value, member.values);
+                if (parts == 1) valueUploads.add(first * value, count * value, member.values);
                 else
                     for (auto part = 0u; part < parts; ++part) // a slice per part (the uncommon multi-part card)
                         device->buffer_update(valuesBuffer, (part * total + first) * value, count * value,
@@ -329,6 +373,7 @@ struct CpuSpriteGpu::State final {
         };
         if (frame.members.empty()) upload(frame); // a batch of one draws its member's frame
         for (const auto& member : frame.members) upload(*member);
+        valueUploads.end();
         const auto texels = total * parts * (value / 16u);
         const auto groups = (texels + 63u) / 64u;
         const auto rowGroups = std::min(groups, 65535u);
@@ -591,18 +636,19 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
         auto* of = reinterpret_cast<std::uint32_t*>(segmentOfBytes.ptrw());
         auto first = 0u;
         const auto customBytes = config.program->customStride * 4u;
+        particleUploads.begin(*device, particles);
+        customUploads.begin(*device, custom);
         for (auto index = 0u; index < members; ++index)
         {
             const auto& member = *frame.members[index];
-            if (first + member.count > count) return;
-            if (member.count != 0)
-            {
-                device->buffer_update(particles, first * kLbParticleBytes, member.count * kLbParticleBytes, member.particles);
-                if (customBytes != 0) device->buffer_update(custom, first * customBytes, member.count * customBytes, member.custom);
-            }
+            if (first + member.count > count) break;
+            particleUploads.add(first * kLbParticleBytes, member.count * kLbParticleBytes, member.particles);
+            if (customBytes != 0) customUploads.add(first * customBytes, member.count * customBytes, member.custom);
             std::fill(of + first, of + first + member.count, index);
             first += member.count;
         }
+        particleUploads.end();
+        customUploads.end();
         if (first != count) return;
         if (frame.valueParts != 0) recordValues(frame);
         device->buffer_update(segmentOf, 0, count * 4, segmentOfBytes);
@@ -870,6 +916,12 @@ auto CpuSpriteGpu::reserveValues(std::uint32_t count, String& error) -> Result
 auto CpuSpriteGpu::valuesTexture() const -> Ref<Texture2DRD>
 {
     return state_->valuesTexture;
+}
+
+void CpuSpriteGpu::releaseFrameValues()
+{
+    for (auto& frame : frames_)
+        if (frame && frame.use_count() == 1 && !frame->values.is_empty()) frame->values = PackedByteArray{};
 }
 
 auto CpuSpriteGpu::slotTexture() const -> Ref<Texture2DRD>

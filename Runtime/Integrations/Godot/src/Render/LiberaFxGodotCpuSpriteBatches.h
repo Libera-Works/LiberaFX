@@ -83,7 +83,7 @@ struct Collect final {
     const void* world;
 };
 // The member's batch key and batch slot (the key without the material's per-frame parameters), from its sprites,
-// material, frame and sort.
+// material, frame and sort. The flush works them out, only while the world has two or more drawing members.
 void keys(Member& member);
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);

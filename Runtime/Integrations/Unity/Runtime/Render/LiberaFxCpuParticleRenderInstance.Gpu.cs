@@ -100,8 +100,7 @@ namespace LiberaFx.Unity
                 member.positions = positions;
                 member.estimate = estimate;
                 if (procedural && LiberaFxCpuSpriteBatches.Diagnostics) member.materialDescription = spriteMaterial.procedural.FragmentDescription();
-                LiberaFxCpuSpriteBatches.Key(member, procedural ? spriteMaterial.procedural.FragmentKey()
-                    : (ulong)(uint)spriteMaterial.material.ComputeCRC());
+                member.fragment = procedural ? spriteMaterial.procedural : null; // the flush works the key out
                 // A member alone in its key at the last build (or new) draws itself and only enrols.
                 member.drew = member.alone;
                 LiberaFxCpuSpriteBatches.Submit(member);
