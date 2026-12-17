@@ -146,6 +146,8 @@ struct Renderer final {
     // #226 how: Exact, or Cells / Buckets over the Fixed bounds box (resolution: cells per axis or buckets).
     ParticleSortMethod sortMethod = ParticleSortMethod::Exact;
     std::uint32_t sortResolution = 0;
+    // #285 why the renderer depends on the camera (draw::ViewDependence bits); 0 = evaluated once and shared.
+    std::uint32_t viewDependent = 0;
     std::optional<draw::SpriteAnimation> spriteAnimation; // checked with ParticleSpriteAnimation (GPU precision too)
     RenderProgram renderGraph;
     draw::Metaball metaball;          // Metaball

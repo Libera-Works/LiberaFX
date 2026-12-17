@@ -34,6 +34,10 @@ public static class ParticleSortTests
         Require(!Binding(gpuModel).TryGetProperty("sortMode", out _), "A GPU renderer without a Sort Mode writes none.");
         Require(Binding(WithSort(gpuModel, "ViewDepth")).GetProperty("sortMode").GetString() == "viewDepth",
             "A GPU Model Renderer's Sort Mode reaches its renderer binding.");
+        uint GpuBits(GraphSnapshot graph) => Binding(graph).TryGetProperty("viewDependent", out var bits) ? bits.GetUInt32() : 0u;
+        Require(GpuBits(WithSort(gpuModel, "ViewDepth")) == (GpuBits(gpuModel) | (uint)ViewDependence.Sort) &&
+            (GpuBits(gpuModel) & (uint)ViewDependence.Sort) == 0,
+            "A GPU renderer's View Depth sort makes its binding view-dependent (#285).");
 
         var cpu = RenderTargetTests.CpuSample(out _, null, material: false);
         string Config(GraphSnapshot graph) => System.Text.Encoding.UTF8.GetString(

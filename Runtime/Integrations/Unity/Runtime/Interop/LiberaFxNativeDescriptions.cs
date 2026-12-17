@@ -88,6 +88,7 @@ namespace LiberaFx.Unity
         public double decalMaxAngle; // #175 Decal: degrees, 180 = every surface
         public double softDistance, cameraFadeStart, cameraFadeLength; // #219 built-in sprite fades, metres
         public uint sortMethod, sortResolution; // #226 0 exact, 1 cells, 2 buckets; cells per axis or buckets
+        public uint viewDependent, reserved1; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0 = evaluate once, share between cameras
     }
 
     [StructLayout(LayoutKind.Sequential)]

@@ -55,6 +55,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     public string? SortMethod { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public uint? SortResolution { get; init; }
+    /// <summary>#285 why the renderer depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint ViewDependent { get; init; }
 }
 /// <summary>
 /// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
@@ -845,6 +848,8 @@ public static class GpuProgramDeliveryService
             var drawMaterials = pin?.Engine;
             var hasMaterials = drawMaterials?.Materials.Length > 0;
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
+            // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
+            var viewBits = (uint)ViewDependenceRules.Of(RenderGraphCompilation.Lower(renderer).Inputs, ParticleSort.Resolve(renderer));
             var target = RenderTargets.Resolve(renderer);
             var bounds = RendererBounds.Resolve(renderer, gpu: true);
             if (f.Resource is not null)
@@ -863,6 +868,7 @@ public static class GpuProgramDeliveryService
                         Model = ParticleModelPayload.Procedural(renderer.Id),
                         ProceduralModel = proceduralModel,
                         Target = target,
+                        ViewDependent = viewBits, // #285
                         Bounds = bounds,
                         SortMode = ParticleSort.Resolve(renderer),
                         SortMethod = ParticleSort.Method(renderer),
@@ -878,6 +884,7 @@ public static class GpuProgramDeliveryService
                 {
                     Model = WithMaterialPin(ParticleModelPayload.Create(engineModel, resources, scope, renderer.Id, pin.Incoming), drawMaterials),
                     Target = target,
+                    ViewDependent = viewBits, // #285
                     Bounds = bounds,
                     SortMode = ParticleSort.Resolve(renderer),
                     SortMethod = ParticleSort.Method(renderer),
@@ -909,6 +916,7 @@ public static class GpuProgramDeliveryService
                 {
                     Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution),
                     Target = target,
+                    ViewDependent = viewBits, // #285
                     Bounds = bounds
                 };
             }
@@ -934,6 +942,7 @@ public static class GpuProgramDeliveryService
                 {
                     Decal = new GpuDecalSettings(maxAngle),
                     Target = target,
+                    ViewDependent = viewBits, // #285
                     Bounds = bounds
                 };
             }
@@ -952,6 +961,7 @@ public static class GpuProgramDeliveryService
                 FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True,
                 SoftParticles = SpriteSoftParticles.Resolve(renderer.Parameters, material, renderer.Name),
                 Target = target,
+                ViewDependent = viewBits, // #285
                 Bounds = bounds,
                 SortMode = ParticleSort.Resolve(renderer),
                 SortMethod = ParticleSort.Method(renderer),
