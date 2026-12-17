@@ -16,7 +16,7 @@ Native tests are registered per feature in Runtime/tests/cmake/<feature>.cmake. 
 - changing Runtime/CMakeLists.txt itself stops selecting every suite;
 - Tests/Program.cs has a layout Select-Tests cannot read, an args check naming no --switch literal,
   or a .NET test a feature lists that no switch block registers (#260: a change to one block selects only its switches);
-- the other engine versions' suites (unreal-5.8, godot-4.7, unity-7) run without -AllEngineVersions, or do not
+- the other engine versions' suites (unreal-5.8, unity-7) run without -AllEngineVersions, or do not
   follow their everyday suite with it (#246).
 #>
 [CmdletBinding()]
@@ -174,7 +174,7 @@ foreach ($suite in 'native-ctest', 'dotnet-smoke', 'unreal', 'godot', 'unity', '
     if ($suite -notin $global.Suites) { $failures.Add("Runtime/CMakeLists.txt no longer selects $suite.") }
 }
 # #246: everyday runs use one version per engine; -AllEngineVersions adds the others, each following its everyday suite.
-$otherVersions = 'unreal-5.8', 'godot-4.7', 'unity-7'
+$otherVersions = 'unreal-5.8', 'unity-7'
 foreach ($suite in $otherVersions) {
     if ($suite -in $global.Suites) { $failures.Add("$suite is selected without -AllEngineVersions.") }
 }
@@ -183,8 +183,8 @@ foreach ($suite in $otherVersions) {
     if ($suite -notin $allVersions.Suites) { $failures.Add("Runtime/CMakeLists.txt with -AllEngineVersions does not select $suite.") }
 }
 $godotOnly = Get-Selection 'Runtime/Integrations/Godot/Tests/smokes.json' @('-AllEngineVersions')
-if ('godot-4.7' -notin $godotOnly.Suites -or @($godotOnly.Suites | Where-Object { $_ -in 'unreal-5.8', 'unity-7' }).Count) {
-    $failures.Add("A Godot-only change with -AllEngineVersions selects [$($godotOnly.Suites -join ', ')]; expected godot-4.7 and no other engine version.")
+if (@($godotOnly.Suites | Where-Object { $_ -in 'unreal-5.8', 'unity-7' }).Count) {
+    $failures.Add("A Godot-only change with -AllEngineVersions selects [$($godotOnly.Suites -join ', ')]; expected no other engine version (Godot has one, 4.8).")
 }
 
 if ($failures.Count) {

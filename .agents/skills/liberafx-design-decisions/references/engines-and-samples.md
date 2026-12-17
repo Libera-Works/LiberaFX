@@ -1,6 +1,6 @@
 # Engines, samples and documentation site
 
-Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.7 minimum) are in `liberafx-cross-engine-feature` §0. This file holds the rest.
+Engine targets and versions (Unreal latest two, Unity 6.3 LTS + 7.0, Godot 4.8 minimum) are in `liberafx-cross-engine-feature` §0. This file holds the rest.
 
 ## Engine behaviour
 

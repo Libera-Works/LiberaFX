@@ -273,7 +273,7 @@ Unity シーン・割り当てアセット・Player ビルドは生成しませ�
 
 Godot を終了し、`LiberaForGodot` の `liberafx` を `<Project>\addons\liberafx` へコピーします。
 `.gdextension` と `bin` をセットで維持してください。
-同梱版は **Godot 4.7** 向け（Windows x64 / Linux x64 / macOS ARM64 対応）で、
+同梱版は **Godot 4.8** 向け（Windows x64 / Linux x64 / macOS ARM64 対応）で、
 それ以外の環境では対応するビルドが必要です。Godot を開き直し、
 **プロジェクト → プロジェクト設定 → プラグイン** で **LIBERA FX** を有効にして、
 `LiberaEffectPlayer` と `LiberaFxEffect` が使えることを確認します。

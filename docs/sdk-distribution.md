@@ -30,7 +30,7 @@ and file format versions are independent and are not rewritten by the workflow.
 | LiberaSDK | Portable C++ Core sources, public headers, CMake files and compatibility manifest. CI builds Core with Clang and runs the Runtime tests on Linux. |
 | LiberaForUnreal | Copy-ready source plugin plus the source SDK. CI verifies packaging and update protections without running UnrealBuildTool or Unreal Editor. |
 | LiberaForUnity | Copy-ready embedded package with the Windows x64 native bridge, plus the source SDK. CI builds the native DLL; it does not run Unity. |
-| LiberaForGodot | Copy-ready Windows x64 Godot 4.7 GDExtension, plus the source SDK. CI builds against pinned `godot-cpp` sources; it does not run the GDExtension in Godot. |
+| LiberaForGodot | Copy-ready Windows x64 Godot 4.8 GDExtension, plus the source SDK. CI builds against pinned `godot-cpp` sources; it does not run the GDExtension in Godot. |
 
 Generated shaders are checked on every run: the HLSL outputs compile with the
 Windows Kit DXC (the job fails when DXC is missing, through
@@ -465,7 +465,7 @@ not part of CPU stepping.
 ## Godot entry point
 
 Build `Runtime\Integrations\Godot` from the staged source with a separate
-`godot-cpp` checkout supplying the 4.7 API: pass `-DGODOT_CPP_DIR=<checkout>`,
+`godot-cpp` checkout supplying the 4.8 API: pass `-DGODOT_CPP_DIR=<checkout>`,
 set the `GODOT_CPP_DIR` environment variable, or put it in `.ci\godot-cpp`. Copy `liberafx.gdextension` and
 the matching DLL into the Godot project and add a `LiberaEffectPlayer` node.
 Convert `.lfxproj` to `.lfxp` using the Converter from the full authoring

@@ -29,7 +29,7 @@ SDK、ランタイム、編集用プロジェクト、配布用バイナリー�
 | `LiberaForUnreal-<version>-UE5.8-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Unreal Engine 5.8 用のビルド済みプラグイン（Win64） |
 | `LiberaForUnreal-<version>-UE5.9-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Unreal Engine 5.9 用のビルド済みプラグイン（Win64） |
 | `LiberaForUnreal-<version>.zip` | `Plugins/LiberaRuntimeForUnreal` | ポータブル Core を含むソースプラグイン。プロジェクトと一緒にビルドします |
-| `LiberaForGodot-<version>.zip` | `addons/liberafx` | Windows x64・Linux x64・macOS arm64 用 Godot 4.7 GDExtension と LIBERA FX エディタープラグイン |
+| `LiberaForGodot-<version>.zip` | `addons/liberafx` | Windows x64・Linux x64・macOS arm64 用 Godot 4.8 GDExtension と LIBERA FX エディタープラグイン |
 
 更新前に既存のインストールをバックアップしてください。Unity では変更していない
 アセットの `.meta` を残し、パッケージやネイティブプラグインの重複登録を解消します。
@@ -44,7 +44,7 @@ Unreal では上書きで混ぜず、インストール用フォルダーごと�
 | --- | --- | --- |
 | Unreal Engine | UE 5.8 と UE 5.9（バージョンごとの Win64 ビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.9 と UE 5.8、D3D12 |
 | Unity | Unity 6.3 LTS と Unity 7.0（パッケージの最小バージョンは 6000.0） | Windows の Unity 6.3 と Unity 7.0 |
-| Godot | Godot 4.7 | Windows の Godot 4.8 と Godot 4.7.2、Forward+ と Mobile |
+| Godot | Godot 4.8 | Windows の Godot 4.8、Forward+ と Mobile |
 
 macOS と Linux での描画、
 配布用のゲーム、その他の描画バックエンド、コンソール SDK は未検証です。
@@ -58,9 +58,9 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
 ### サポートと検証
 
 - **サポート:** Unreal Engine 5.8 と 5.9(最新 2 バージョン)、Unity 6.3 LTS と
-  7.0、Godot 4.7 以降。
+  7.0、Godot 4.8 以降。
 - **メンテナーが実 GPU で確認:** 開発中は UE 5.9(D3D12)、Unity 6.3、Godot 4.8
-  (Forward+ と Mobile)。リリース前には同じテストを UE 5.8、Unity 7.0、Godot 4.7.2 でも回し、
+  (Forward+ と Mobile)。リリース前には同じテストを UE 5.8 と Unity 7.0 でも回し、
   サポートしているすべてのバージョンを確認します。いずれも Windows x64。
 - **CI で確認:** ビルドと CPU・ランタイムのテスト。CI には GPU がないため、描画は
   確認しません。

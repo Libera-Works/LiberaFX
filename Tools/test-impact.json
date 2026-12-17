@@ -196,28 +196,12 @@
       "requires": ["fixtures-regen"],
       "steps": [
         {
-          "$comment": "Configure and build under the godot lock: the godot-4.7 suite (#246) builds the same folder.",
+          "$comment": "Configure and build under the godot lock (other Godot runs share the machine).",
           "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests)", "-Run", "& cmake -S 'Runtime/Integrations/Godot' -B '{godotBuildDir}' -DLIBERAFX_GODOT_TEST_HOOKS=ON; if ($LASTEXITCODE -eq 0) { & cmake --build '{godotBuildDir}' --config Release }"]
         },
         { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-canonical') { Remove-Item -LiteralPath '{work}/godot-canonical' -Recurse -Force }"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
-      ]
-    },
-    "godot-4.7": {
-      "parallel": true,
-      "tier": "L3",
-      "engine": "Godot47",
-      "title": "The godot suite on Godot 4.7.2: the same GDExtension build (API 4.7) in its own project (pre-release: -AllEngineVersions -Godot47Exe; #246)",
-      "requires": ["fixtures-regen"],
-      "steps": [
-        {
-          "$comment": "The godot suite's build folder: a no-op when that suite built it first, a build when this suite runs alone.",
-          "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests, godot-4.7)", "-Run", "& cmake -S 'Runtime/Integrations/Godot' -B '{godotBuildDir}' -DLIBERAFX_GODOT_TEST_HOOKS=ON; if ($LASTEXITCODE -eq 0) { & cmake --build '{godotBuildDir}' --config Release }"]
-        },
-        { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-4.7-canonical') { Remove-Item -LiteralPath '{work}/godot-4.7-canonical' -Recurse -Force }"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-4.7-canonical", "-GodotExecutable", "{godotFourSevenExe}"] },
-        { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotFourSevenExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot-4.7", "-CaptureName", "godot-4.7", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
       ]
     },
     "unity": {

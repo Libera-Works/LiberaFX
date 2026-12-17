@@ -1,4 +1,4 @@
-LIBERA FX for Godot 4.7
+LIBERA FX for Godot 4.8
 ======================
 
 Prepared/shared simulation: call player.prewarm_package(bytes, capacity, workers)
@@ -83,7 +83,7 @@ submission retains its existing path. CMake links godot::cpp; no separate
 graphics SDK library is required.
 
 Build from an x64 Visual Studio developer shell with CMake, Ninja, Python,
-and a separate godot-cpp checkout that provides the 4.7 API:
+and a separate godot-cpp checkout that provides the 4.8 API:
 
   cmake -S Runtime\Integrations\Godot -B C:\LiberaBuild\Godot -G Ninja -DCMAKE_BUILD_TYPE=Release -DGODOT_CPP_DIR=C:\src\godot-cpp
   cmake --build C:\LiberaBuild\Godot
@@ -499,7 +499,7 @@ Headless .lfxp smoke test:
 2. Copy the .gdextension and DLL into the scratch project as above.
 3. Use the Converter to convert Tests\clock.lfxproj to clock.lfxp in the
    scratch project.
-4. Run the Godot 4.7 console executable with:
+4. Run the Godot 4.8 console executable with:
    --headless --path C:\LiberaBuild\Smoke --script res://smoke.gd --quit-after 120
    Expect "PASS: Godot GDExtension executed converter-produced LIBERA FX package".
 
@@ -516,7 +516,7 @@ CPU Spawnable / Game I/O regression:
 3. Put a package that this player must reject at `res://unsupported_gpu.lfxp`
    (for example `RootGpu.legacy.lfxp`, written by the GPU package tests with
    an old GPU payload). Copy the extension DLL layout above.
-4. Run Godot 4.7 with:
+4. Run Godot 4.8 with:
    --headless --path C:\LiberaBuild\Smoke --script res://package_smoke.gd --quit-after 120
    Expect "PASS: Godot played CPU .lfxp and routed named Game I/O".
 5. The script checks the fixture's separate `cameraPosition` (3 lanes, in
@@ -536,7 +536,7 @@ Root/child Direct Draw model regression:
 2. Copy these to the scratch Godot project as `adapter.lfxp` and
    `adapter.ids.json`, along with the extension DLL layout. The smoke script
    uses `rootSignalNodeId` from the generated IDs to spawn the child draw.
-3. Run Godot 4.7 with:
+3. Run Godot 4.8 with:
    --headless --path C:\LiberaBuild\Smoke --script res://model_draw_smoke.gd --quit-after 120
    The test explicitly binds a Godot BoxMesh to
    `/Engine/BasicShapes/Cube.Cube`, checks missing-binding rejection, and
@@ -775,7 +775,7 @@ Noise is evaluated per cell on the GPU; density and temperature masks do not
 require normal playback readback. Vorticity is a separate neighborhood force.
 
 Current engine acceptance targets are Windows UE 5.9 (D3D12; UE 5.8 is packaged
-at release), Unity 6.3 LTS and 7.0, and Godot 4.8 Forward+/Mobile (minimum 4.7).
+at release), Unity 6.3 LTS and 7.0, and Godot 4.8 Forward+/Mobile (minimum 4.8 since #285).
 Earlier D3D11/UE 5.7 and Godot 4.7.2 runs are past results.
 
 Particle materials: CPU Draw accepts one Material input. Procedural Material supports standard CPU/GPU particle values, CPU named values and FlipbookUV. Legacy CPU Flipbook is removed without conversion. See source SDK docs/particle-material.md for limits and verified hosts.

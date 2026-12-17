@@ -3999,6 +3999,7 @@
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderViews.*",
         "Runtime/Integrations/Godot/Tests/render_view_smoke.gd",
         "Services/Compilation/ViewDependence.cs",
+        "Services/Compilation/CpuParticleCompilation.ViewDependence.cs",
         "Tests/DrawOrderTests.PerView.cs",
         "Runtime/Integrations/Godot/Tests/per_view_smoke.gd",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxLodViews.Cameras.cs",

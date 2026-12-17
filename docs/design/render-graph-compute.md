@@ -3,7 +3,7 @@
 Question: should every Render Graph (CPU and GPU particles, Direct Draws; sprites, models, ribbons, metaballs, decals)
 be evaluated in a compute shader once per view, writing the vertex / instance buffers the engine draws with any
 material? Then one `.lsl` path serves CPU and GPU, and per-view correctness comes from dispatching once per view.
-Status: design only. No code beyond what #285 milestone 1 already holds.
+Status: decided (§1.1); building in the §6 order.
 
 ## Short answer
 
@@ -55,14 +55,17 @@ StandardMaterial3D draws it; a compute shader on the main RenderingDevice rewrit
   triangle gets the same fixed UVs and a flat normal, so textured ribbons and smooth metaballs look wrong.
 - A CPU readback into `mesh_surface_update_vertex_region` is late (2–3 frames) and costs a bus round trip.
 
-### 1.1 Decisions needed
+### 1.1 Decisions (user, 2026-12-17)
 
-1. **Models on Unreal.** Expand instances into vertex buffers (no flag; memory = instances × vertices × 32 B per view,
-   for example 10k × 500 vertices = 160 MB per view), or keep ISM with its usage flag, which the editor sets on its own
-   but a designer has to save.
-2. **Models on Unity.** Expand into vertex buffers (no material or project change; 10k × 500 vertices ≈ 300 MB), or URP
-   BatchRendererGroup, which needs the project's BRG variant setting changed.
-3. **Godot minimum.** Raise it to 4.8 for these paths.
+The plugin never changes user materials or engine project settings; it only reads them (at install or run time) and
+sets LIBERA FX's own runtime settings.
+
+1. **Models on Unreal.** ISM only when the material already has the instanced-static-mesh usage flag; otherwise compute
+   expands the instances into `FLocalVertexFactory` buffers.
+2. **Models on Unity.** BatchRendererGroup only when the project already keeps the BRG variants; otherwise compute
+   expands into the Mesh raw vertex buffer. Built-in render pipeline: always expansion.
+3. **Godot minimum: 4.8** (done: `compatibility_minimum`, godot-cpp API 4.8, docs and skills; the 4.7.2 suite is gone).
+4. Statistics and the editor show which route each draw took.
 
 ## 2. Values the CPU still needs
 
@@ -181,5 +184,4 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the
 no-compute path and the reference.
 
-**Open decisions:** §1.1. That covers models on Unreal and Unity (vertex expansion or instancing), and the Godot
-minimum version (4.8).
+**Decisions:** §1.1 (all made on 2026-12-17).

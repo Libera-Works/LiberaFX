@@ -25,7 +25,7 @@
   "godot": {
     "implemented": true,
     "extension": "liberafx_godot",
-    "apiVersion": "4.7",
+    "apiVersion": "4.8",
     "ltsPolicy": "track active Godot 4.x LTS when targeted",
     "platforms": ["Windows x86-64", "Linux x86-64", "macOS arm64"],
     "spawnablePackages": true,

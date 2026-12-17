@@ -286,7 +286,7 @@ Unity scenes, binding assets or Player builds.
 
 Close Godot. Extract `LiberaForGodot` and copy `liberafx` to
 `<Project>\addons\liberafx`. Keep the `.gdextension` and its `bin` folder together.
-The supplied extension targets **Godot 4.7** with Windows x64, Linux x64 and
+The supplied extension targets **Godot 4.8** with Windows x64, Linux x64 and
 macOS ARM64 binaries; other platforms need a matching build. Reopen Godot,
 enable **LIBERA FX** under **Project → Project Settings → Plugins**, and
 confirm that `LiberaEffectPlayer` and `LiberaFxEffect` are available. The

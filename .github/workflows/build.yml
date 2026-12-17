@@ -412,7 +412,7 @@ jobs:
           ref: 24b9df7a88d40bcaf1f157703d4220185cb71fbf
           path: .ci/godot-cpp
           persist-credentials: false
-      - name: Build Godot 4.7 native GDExtension
+      - name: Build Godot 4.8 native GDExtension
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -491,7 +491,7 @@ jobs:
           ref: 24b9df7a88d40bcaf1f157703d4220185cb71fbf
           path: .ci/godot-cpp
           persist-credentials: false
-      - name: Build Godot 4.7 Windows x64 GDExtension
+      - name: Build Godot 4.8 Windows x64 GDExtension
         if: matrix.engine == 'Godot'
         shell: pwsh
         run: |

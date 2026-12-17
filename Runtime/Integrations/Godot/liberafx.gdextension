@@ -1,6 +1,6 @@
 [configuration]
 entry_symbol = "liberafx_godot_init"
-compatibility_minimum = "4.7"
+compatibility_minimum = "4.8"
 reloadable = false
 
 [libraries]
