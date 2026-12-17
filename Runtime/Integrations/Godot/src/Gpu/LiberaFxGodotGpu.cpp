@@ -785,6 +785,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             for (auto& emitter : impl_->emitters)
                 if (!emitter.qualityStopped && !captureRenderPrevious(device, emitter))
                     return fail(error, "Could not copy the GPU particles before the last step", Result::NotReady);
+        // #278: in the world scope a player whose systems all step in the pools records nothing here; an empty compute
+        // list still cost a frame 0.05-0.1 ms (gpu-children, 1 effect x 4 children), so none is opened.
+        auto ownSteps = !acrossPlayers;
+        for (auto index = std::size_t{}; index < impl_->emitters.size() && !ownSteps; ++index)
+            ownSteps = !impl_->emitters[index].qualityStopped && !impl_->batchedEmitters[index];
+        if (!ownSteps) return Result::Ok; // the rest runs after the world's pools (endGpuWorldBatch)
         const auto list = device.compute_list_begin();
         if (list < 0) {
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
