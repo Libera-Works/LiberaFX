@@ -304,12 +304,16 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
             {
                 // #270: a baked table, the same float lookup as the interpreter.
                 const auto lut = readCurveLut(plan.curveLuts, step.table);
+                // The finite check is collected and returned after the loop, so the loop stays branch-free; the
+                // result code is the same and nothing reads this step's output once it fails.
+                auto finite = true;
                 for (auto p = std::size_t{}; p < size; ++p)
                 {
                     const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
-                    if (!std::isfinite(sampleTime)) return Result::NonFinite;
+                    finite &= std::isfinite(sampleTime);
                     out[p] = curveLutLookup(lut, static_cast<float>(sampleTime));
                 }
+                if (!finite) return Result::NonFinite;
                 break;
             }
             const auto* keys = plan.curves + std::size_t{step.aux} * kLbCurveKeySize;
