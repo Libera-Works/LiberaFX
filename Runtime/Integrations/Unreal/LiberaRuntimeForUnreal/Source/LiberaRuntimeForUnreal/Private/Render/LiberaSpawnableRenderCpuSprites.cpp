@@ -228,9 +228,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         return Fail(TEXT("Invalid CPU Sprite Render View."));
     if (SetLiberaRenderGraphQuality(evaluator, instance.Lod, system.Placement.LodEntry) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
-    // #151 fix 2b: sprites under a Render Texture target stay on the CPU path.
-    if (system.GpuSprites && system.GpuProgram && system.TargetSlot.IsNone() &&
-        CVarLiberaCpuSpritesGpu.GetValueOnGameThread() != 0)
+    // #151 fix 2b, #285 stage 1: on the GPU sprite chain wherever there is compute, under a Render Texture target too.
+    // A sorted Procedural Material sprite under a target stays on the CPU path: the slot pass reads its particle values
+    // by instance (particle order), which sorted GPU instances are not in.
+    const auto targetKeepsCpu = !system.TargetSlot.IsNone() && !system.bCustomMaterial && !system.ProceduralMaterial.IsEmpty() &&
+        system.GpuSprites && system.GpuSprites->Sorted();
+    if (system.GpuSprites && system.GpuProgram && !targetKeepsCpu && CVarLiberaCpuSpritesGpu.GetValueOnGameThread() != 0)
         return UpdateCpuSpriteOnGpu(instance, system, batch, count, context, view.data(), projection.data(), visible);
     // The paths never share a primitive: switching (the cvar) removes the other path's.
     batch.GpuSpritePrimitive.Reset();
@@ -705,7 +708,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     // #262: the instance's own placement (its anchor and LOD scope), as a separate primitive would get.
     const auto placement = InstancePlacement(system.Placement, instance);
     const auto batching = LiberaCpuSpriteBatches::Collecting() && !stacked && LiberaLodViews::CurrentVariant() == 0 &&
-        !placement.LodToken.IsValid() && !placement.FadeToken.IsValid() && placement.Slot.IsNone();
+        !placement.LodToken.IsValid() && !placement.FadeToken.IsValid() && placement.Slot.IsNone() && system.TargetSlot.IsNone();
+    // #285 stage 1: a sprite with its own quads under a Render Texture target goes to the slot pass, which runs the
+    // chain itself (Engine Material sprites keep their primitive, drawn into the slot by #132).
+    const auto slotQuads = !system.TargetSlot.IsNone() && !system.bCustomMaterial;
     if (batching && procedural)
     {
         if (!batch.BatchMember) batch.BatchMember = MakeShared<FLiberaCpuSpriteBatchMember>();
@@ -806,6 +812,27 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     LiberaHandoffTimings::MixDigest(&reachEstimate, sizeof(reachEstimate));
     if (packed != &own) LiberaHandoffTimings::GPreparedTaken.fetch_add(1, std::memory_order_relaxed);
     auto& sprites = *system.GpuSprites;
+    if (slotQuads)
+    {
+        batch.BatchMember.Reset();
+        batch.GpuSpritePrimitive.Reset();
+        batch.GpuSpriteCapacity = 0;
+        batch.Primitive.Reset();
+        if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend, system.Placement.Order);
+        if (!batch.RenderTarget) return true;
+        auto source = visible && LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry) // #146/#185
+            ? sprites.RenderTargetSource(frame) : FLiberaRenderTargetGpuSource{};
+        if (!source)
+        {
+            batch.RenderTarget->Clear();
+            return true;
+        }
+        auto target = FLiberaRenderTargetSprites{};
+        target.Gpu = MoveTemp(source);
+        SubmitCpuSpriteTargetMaterial(instance, system, batch, target.Material);
+        batch.RenderTarget->Submit(MoveTemp(target));
+        return true;
+    }
     // #265 (docs/design/draw-batching.md): in the shared effect world's completion the draw joins its world's batch
     // (one primitive and one chain per batch key), keeping its bounds, anchor, visibility and particle values as member
     // data. A draw views hide per effect (a LOD / LOD Fade token) or a render target slot stays on its own primitive.

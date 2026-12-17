@@ -223,7 +223,9 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         // camera, or that sorts by View Depth / Distance, gets one set of render data per camera instead, each built
         // on the GPU with that camera's view.
         constexpr auto kPerCamera = draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection | draw::kLbViewDependentSort;
-        const auto perCamera = (draw.viewDependent & kPerCamera) != 0 && cpuSpriteOnGpu(draw, renderable);
+        // A slot is not per camera, and a slot layer view copies the main camera (#132): one set of render data there.
+        const auto perCamera = (draw.viewDependent & kPerCamera) != 0 && !renderable.renderTarget && !renderable.layer &&
+            cpuSpriteOnGpu(draw, renderable);
         if (!renderable.renderTarget && !renderable.layer && !perCamera) lod_views::splitsByFade(key);
         const auto groups = perCamera ? lod_views::splitsByCamera(key, draw.sort.viewLayer)
             : renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
@@ -548,6 +550,18 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
         result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
         if (result != Result::Ok) return result;
+        // #285 stage 1: under a Render Texture target the slot pass draws the GPU-written instances (a slot is not per
+        // camera; a limited draw goes into it while any camera's band draws it).
+        if (renderable.renderTarget && renderable.gpuSprites)
+        {
+            const auto quality = host.hostQuality();
+            if (draw_order::drawnAnywhere(draw.sort, lodKey(renderable), host.coordinateBasis().unitsPerMetre,
+                    renderable.placed.origin,
+                    lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier))))
+                submitCpuRenderTargetGpu(draw, renderable, node, sourceCount, count, extraCount, extraCount ? extraLayout.width : 0u);
+            else
+                renderable.renderTarget->clear();
+        }
         return Result::Ok;
     }
     // #109: Scalability in the Render Graph follows the player's quality_tier (High when not set).

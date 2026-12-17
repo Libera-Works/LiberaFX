@@ -146,9 +146,9 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     }
     out.renderEvaluator = std::move(evaluator);
     const auto batch = makeCpuBatch(parent, quad, out);
-    if (draw.target.layer) return layered(batch);
-    // #151 fix 2b: a sprite in the scene with a GPU program draws through the GPU sprite chain (slots stay on the CPU).
-    if (batch == Result::Ok && !draw.target.renderTexture && draw.gpuProgram && out.spriteMaterial.is_valid())
+    // #151 fix 2b, #285 stage 1: a sprite with a GPU program draws through the GPU sprite chain wherever there is
+    // compute, with any material and under a Render Texture target too (cpuSpriteOnGpu decides per frame).
+    if (batch == Result::Ok && draw.gpuProgram && out.drawMaterial.is_valid())
     {
         auto config = gpu_detail::CpuSpriteGpuConfig{};
         config.program = draw.gpuProgram;
@@ -164,6 +164,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         config.sortExtent = draw.bounds.extent;
         out.gpuSprites = std::make_shared<gpu_detail::CpuSpriteGpu>(std::move(config));
     }
+    if (draw.target.layer) return layered(batch);
     if (batch != Result::Ok || !draw.target.renderTexture) return batch;
     // Under a Render Texture target (#131): the quads go to the slot, never into the scene (no camera sees layer 0).
     godot::RenderingServer::get_singleton()->instance_set_layer_mask(out.instance.get(), 0);

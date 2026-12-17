@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "Gpu/LiberaGpuEffectAsset.h"
+#include "Render/LiberaRenderTargetPass.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbDrawDescription.h"
 
@@ -60,6 +61,9 @@ struct FLiberaGpuCpuSpriteFrame
 LIBERAGPURUNTIME_API bool LiberaGpuCpuSpriteSegment(const FLiberaGpuCpuSpriteFrame& member, const FVector& batchOrigin,
     TArray<FVector4f>& segments);
 
+// #285 tests: how many times a slot pass ran a CPU sprite's chain for a Render Texture target (render thread count).
+LIBERAGPURUNTIME_API uint64 LiberaGpuCpuSpriteTargetDispatches();
+
 class LIBERAGPURUNTIME_API FLiberaGpuCpuSprites
 {
 public:
@@ -76,6 +80,11 @@ public:
     // (at least InstanceCount(frame.Count)); the rest are hidden.
     bool Write(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, int32 capacity,
         TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame);
+    // #285 stage 1: the chain for a Render Texture target: the slot pass runs it on frame in each view that draws the
+    // slot and draws the instances it writes (rows relative to frame.HostOrigin, channels 4-19). Empty without a step.
+    FLiberaRenderTargetGpuSource RenderTargetSource(TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame) const;
+    // Whether the chain sorts its particles (the renderer's Sort Mode): sorted instances do not draw in particle order.
+    bool Sorted() const { return Step.IsValid() && Step->SortMode != 0; }
     // The parity test (#151): runs the chain on frame now and reads back InstanceCount(frame.Count) instances, 16
     // floats each (three host rows relative to HostOrigin, colour), their channels 4-19 (16 floats each) and the
     // particle index each draws (channel 20).

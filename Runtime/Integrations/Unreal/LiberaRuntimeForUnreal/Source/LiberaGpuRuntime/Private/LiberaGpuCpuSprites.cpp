@@ -10,6 +10,8 @@
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/gpu/LbGpuPayload.h"
 
+#include <atomic>
+
 // The sprite timeline, uploaded once per writer.
 struct FLiberaGpuCpuSpriteResources
 {
@@ -296,6 +298,42 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;
+}
+
+static std::atomic<uint64> GLiberaCpuSpriteTargetDispatches{0};
+
+uint64 LiberaGpuCpuSpriteTargetDispatches()
+{
+    return GLiberaCpuSpriteTargetDispatches.load(std::memory_order_relaxed);
+}
+
+FLiberaRenderTargetGpuSource FLiberaGpuCpuSprites::RenderTargetSource(
+    TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame) const
+{
+    check(IsInGameThread());
+    if (!Step || !frame->HasParticles()) return {};
+    auto step = Step.ToSharedRef();
+    auto resources = Resources.ToSharedRef();
+    const auto parts = Parts();
+    return [step, resources, frame, parts](FRDGBuilder& graph, const FSceneView&, FLiberaRenderTargetGpuInstances& output) -> bool
+    {
+        // The CPU evaluator's one view (frame.View), as the CPU path's quads: a slot is not per camera.
+        const auto count = frame->Count * parts;
+        if (count <= 0) return false;
+        RDG_EVENT_SCOPE(graph, "LiberaGpu.CpuSpriteRenderTarget");
+        const auto instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * 4u),
+            TEXT("LiberaGpu.CpuSpriteTargetInstances"));
+        const auto channels = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, nullptr);
+        if (!channels) return false;
+        GLiberaCpuSpriteTargetDispatches.fetch_add(1, std::memory_order_relaxed);
+        output.Instances = instances;
+        output.Custom = channels;
+        output.Count = uint32(count);
+        output.CustomStride = 4;
+        output.Capacity = uint32(frame->Count); // part-major: instance i draws particle i % Count
+        output.Origin = frame->HostOrigin;
+        return true;
+    };
 }
 
 bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, TArray<float>& instances, TArray<float>& channels,

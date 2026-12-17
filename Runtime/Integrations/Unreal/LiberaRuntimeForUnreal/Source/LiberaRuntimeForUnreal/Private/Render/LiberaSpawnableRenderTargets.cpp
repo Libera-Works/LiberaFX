@@ -99,21 +99,25 @@ void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTarget(FInstance& instan
             sprites.Custom.Emplace(channels[texel * 4], channels[texel * 4 + 1], channels[texel * 4 + 2], channels[texel * 4 + 3]);
         sprites.Custom.Emplace(channels[16], 0.0f, 0.0f, 0.0f);
     }
-    auto binding = FLiberaProceduralMaterialBinding{};
-    if (!system.ProceduralMaterial.IsEmpty() && instance.Procedural &&
-        instance.Procedural->GetMaterialBinding(system.ProceduralMaterial, binding))
-    {
-        BindMaterial(binding, sprites.Material);
-        if (!batch.ParticleValues.IsEmpty() && batch.ParticleValuesTexture.IsValid())
-            sprites.Material.Values = Reference(batch.ParticleValuesTexture.Get());
-        if (batch.ExtraCount && batch.ExtraTexture.IsValid())
-        {
-            sprites.Material.Extra = Reference(batch.ExtraTexture.Get());
-            sprites.Material.ExtraCount = batch.ExtraCount;
-            sprites.Material.ExtraWidth = uint32(batch.ExtraTexture->GetSizeX());
-        }
-    }
+    SubmitCpuSpriteTargetMaterial(instance, system, batch, sprites.Material);
     batch.RenderTarget->Submit(MoveTemp(sprites));
+}
+
+void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTargetMaterial(FInstance& instance, const FCpuParticleDraw& system,
+    const LiberaCpuParticleRendering::FBatch& batch, FLiberaRenderTargetMaterial& material)
+{
+    auto binding = FLiberaProceduralMaterialBinding{};
+    if (system.ProceduralMaterial.IsEmpty() || !instance.Procedural ||
+        !instance.Procedural->GetMaterialBinding(system.ProceduralMaterial, binding))
+        return;
+    BindMaterial(binding, material);
+    if (batch.ParticleValuesTexture.IsValid()) material.Values = Reference(batch.ParticleValuesTexture.Get());
+    if (batch.ExtraCount && batch.ExtraTexture.IsValid())
+    {
+        material.Extra = Reference(batch.ExtraTexture.Get());
+        material.ExtraCount = batch.ExtraCount;
+        material.ExtraWidth = uint32(batch.ExtraTexture->GetSizeX());
+    }
 }
 
 void FLiberaSpawnableRenderState::FImpl::SubmitGpuSpriteTarget(FInstance& instance, int32 index, bool visible)

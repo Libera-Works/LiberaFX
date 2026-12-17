@@ -22,7 +22,10 @@ namespace LiberaFx.Unity
 
         private void CreateGpuSprites()
         {
-            if (definition.cpuSpriteGpu == null || slotDraw != null) return;
+            if (definition.cpuSpriteGpu == null) return;
+            // #285 stage 1: under a Render Texture target too. A sorted Procedural Material sprite there stays on the CPU
+            // path: the slot draw reads particle values per instance (part-major), which sorted GPU instances are not in.
+            if (slotDraw != null && spriteMaterial.procedural != null && definition.sortMode != 0) return;
             try
             {
                 gpuSprites = new LiberaFxCpuSpriteGpu(definition.cpuSpriteGpu, definition.spriteAnimation, definition.frameBlend,
@@ -111,7 +114,27 @@ namespace LiberaFx.Unity
             submission.layer = parent.gameObject.layer;
             submission.effectToWorld = effectToWorld;
             submission.SetProceduralInstances(instanceCount, bounds);
-            submission.enabled = true;
+            submission.enabled = slotDraw == null;
+            if (slotDraw != null)
+            {
+                // #285 stage 1: the GPU-written instance buffers (world rows, channels), drawn into the slot as the CPU
+                // path's; instances are part-major (particle = instance % total), unsorted (see CreateGpuSprites).
+                slotDraw.SetBuffers(gpuSprites.Instances, gpuSprites.Channels);
+                slotDraw.properties.SetBuffer(MaterialValuesId, materialBuffer);
+                slotDraw.instanceCount = instanceCount;
+                slotDraw.particlesPerPart = total;
+                slotDraw.particleValues = procedural;
+                if (procedural)
+                {
+                    slotDraw.material.SetInt("_ParticleExtraCount", extraCount);
+                    if (extraCount > 0)
+                    {
+                        slotDraw.material.SetTexture("_ParticleExtraValues", extraTexture);
+                        slotDraw.material.SetInt("_ParticleExtraWidth", extraTexture.width);
+                    }
+                }
+                slotDraw.active = true;
+            }
             statistics?.GeometryUpload(total);
         }
 

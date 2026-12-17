@@ -15,9 +15,12 @@ namespace liberafx::godot_adapter {
 
 auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool
 {
-    if (!renderable.gpuSprites || !draw.gpuProgram || draw.model || draw.metaball || draw.decal || renderable.renderTarget ||
-        renderable.layer || renderable.spriteMaterial.is_null() || !gpu_detail::cpuSpritesOnGpu())
+    if (!renderable.gpuSprites || !draw.gpuProgram || draw.model || draw.metaball || draw.decal ||
+        renderable.drawMaterial.is_null() || !gpu_detail::cpuSpritesOnGpu())
         return false;
+    // #285: the slot pass reads a Procedural Material's values by particle index; sorted GPU instances read them by
+    // the slot they draw (libera_slots), which the slot pass does not have, so that one case stays on the CPU path.
+    if (renderable.renderTarget && !draw.proceduralMaterial.empty() && renderable.gpuSprites->sorted()) return false;
     // Compatibility and headless runs have no RenderingDevice: the CPU path draws.
     auto* server = godot::RenderingServer::get_singleton();
     return server && server->get_rendering_device() != nullptr;
@@ -116,27 +119,32 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     static const auto spriteData = godot::StringName("libera_sprite_data");
     static const auto slotsName = godot::StringName("libera_slots");
     static const auto sortedName = godot::StringName("libera_sorted");
-    const auto materialRid = renderable.spriteMaterial->get_rid();
-    if (gpu.bound.material != materialRid) gpu.bound.valid = false; // another material: give it everything
-    gpu.bound.material = materialRid;
-    const auto channel = gpu.channelTexture();
-    const auto channelRid = channel.is_valid() ? channel->get_rid() : godot::RID{};
-    if (!gpu.bound.valid || gpu.bound.channel != channelRid)
-        renderable.spriteMaterial->set_shader_parameter(spriteData, channel);
-    if (!draw.proceduralMaterial.empty())
+    // #285: a material that is not a ShaderMaterial (an Engine Material such as StandardMaterial3D) reads only the
+    // MultiMesh instance data; the channel and slot textures are for LIBERA FX's own sprite shaders.
+    if (renderable.spriteMaterial.is_valid())
     {
-        // Sorted, an instance reads its particle's values by the slot it draws (the values are not permuted).
-        const auto slots = gpu.slotTexture();
-        const auto slotsRid = slots.is_valid() ? slots->get_rid() : godot::RID{};
-        if (!gpu.bound.valid || gpu.bound.slots != slotsRid)
-            renderable.spriteMaterial->set_shader_parameter(slotsName, slots);
-        if (!gpu.bound.valid || gpu.bound.sorted != gpu.sorted())
-            renderable.spriteMaterial->set_shader_parameter(sortedName, gpu.sorted());
-        gpu.bound.slots = slotsRid;
-        gpu.bound.sorted = gpu.sorted();
+        const auto materialRid = renderable.spriteMaterial->get_rid();
+        if (gpu.bound.material != materialRid) gpu.bound.valid = false; // another material: give it everything
+        gpu.bound.material = materialRid;
+        const auto channel = gpu.channelTexture();
+        const auto channelRid = channel.is_valid() ? channel->get_rid() : godot::RID{};
+        if (!gpu.bound.valid || gpu.bound.channel != channelRid)
+            renderable.spriteMaterial->set_shader_parameter(spriteData, channel);
+        if (!draw.proceduralMaterial.empty())
+        {
+            // Sorted, an instance reads its particle's values by the slot it draws (the values are not permuted).
+            const auto slots = gpu.slotTexture();
+            const auto slotsRid = slots.is_valid() ? slots->get_rid() : godot::RID{};
+            if (!gpu.bound.valid || gpu.bound.slots != slotsRid)
+                renderable.spriteMaterial->set_shader_parameter(slotsName, slots);
+            if (!gpu.bound.valid || gpu.bound.sorted != gpu.sorted())
+                renderable.spriteMaterial->set_shader_parameter(sortedName, gpu.sorted());
+            gpu.bound.slots = slotsRid;
+            gpu.bound.sorted = gpu.sorted();
+        }
+        gpu.bound.channel = channelRid;
+        gpu.bound.valid = true;
     }
-    gpu.bound.channel = channelRid;
-    gpu.bound.valid = true;
     const auto instances = count * parts;
     renderable.activeCount = instances;
     renderable.mirrorCount = 0;

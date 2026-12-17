@@ -259,6 +259,16 @@ namespace LiberaFx.Unity.Editor
                 return;
             }
             Check(written > 20, "The sprites write the Distortion slot: " + line);
+            // #285 stage 1: with compute, the CPU sprite under the target is built on the GPU sprite chain.
+            if (name == "cpu-distortion" && SystemInfo.supportsComputeShaders && LiberaFxCpuSpriteGpu.Enabled)
+            {
+                var onGpu = false;
+                foreach (var spawnable in effect.GetComponentsInChildren<LiberaFxSpawnableComponent>())
+                    foreach (var renderer in spawnable.RootRenderScopeForDiagnostics?.CpuRenderersForDiagnostics ??
+                                 (IReadOnlyList<LiberaFxCpuParticleRenderInstance>)Array.Empty<LiberaFxCpuParticleRenderInstance>())
+                        onGpu |= renderer.DrawnOnGpu;
+                Check(onGpu, "The CPU sprite under a Render Texture target draws through the GPU sprite chain: " + line);
+            }
             Check(drawnIntoScene == 0, "Sprites under a Render Texture target never draw into the scene: " + line);
             Check(bent > 20, "The distortion composite bends the stripes behind the ring: " + line);
             Check(name != "gpu-distortion" || gpu.Length == 1, "The GPU particle runs: " + line);

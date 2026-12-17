@@ -244,6 +244,9 @@ private:
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
         std::vector<float> gpuSpriteRandoms; // #257: updateCpuSpriteOnGpu's per-frame randoms, kept
+        // #285: the MultiMesh's RenderingDevice buffer the slot pass reads, fetched again when the MultiMesh grows.
+        godot::RID gpuTargetBuffer;
+        std::uint32_t gpuTargetCapacity = 0;
         // #249 (quality-lod.md §8.2.8): while cameras see different LOD Fades, the render data of groups 1.. (group 0
         // is this one), each shown to its group's cameras only; fadeKey: a group's copy keeps its draw's LOD key.
         std::vector<std::unique_ptr<CpuParticleRenderInstance>> fadeVariants;
@@ -397,6 +400,10 @@ private:
     // #131: a CPU or Direct Draw sprite under a Render Texture target submits this frame's quads (the batch's
     // buffer, channels and material) to its slot (LiberaFxGodotCpuRenderTargets.cpp).
     static void submitCpuRenderTarget(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable, godot::Node3D& node,
+        std::size_t sourceCount, std::size_t count, std::size_t extraCount, std::uint32_t extraWidth);
+    // #285 stage 1: a CPU sprite on the GPU sprite chain under a Render Texture target: the slot pass reads the
+    // instances the chain wrote (its MultiMesh buffer, host rows relative to the anchor) and its channel buffer.
+    void submitCpuRenderTargetGpu(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable, godot::Node3D& node,
         std::size_t sourceCount, std::size_t count, std::size_t extraCount, std::uint32_t extraWidth);
     // The custom AABB of each MultiMesh of the batch (bounds.md): measured, or the package box, at `instance`.
     auto updateCpuBounds(CpuParticleRenderInstance& renderable, const godot::Transform3D& instance) const -> bool;

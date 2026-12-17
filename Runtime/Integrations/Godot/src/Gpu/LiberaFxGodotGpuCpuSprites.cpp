@@ -594,6 +594,11 @@ auto CpuSpriteGpu::slotTexture() const -> Ref<Texture2DRD>
     return state_->slotTexture;
 }
 
+auto CpuSpriteGpu::instanceChannels() const -> RID
+{
+    return state_->spriteCustom;
+}
+
 auto CpuSpriteGpu::takeFrame() -> std::shared_ptr<CpuSpriteGpuFrame>
 {
     for (auto& frame : frames_)

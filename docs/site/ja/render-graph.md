@@ -315,8 +315,10 @@ CPU の Render Graph との違い:
 カーブはキーから正確に評価され、コンポジションのパーツはパーツごとに描かれます。変わるのは精度だけです。
 CPU は倍精度、GPU は単精度で評価するので、位置や色が単精度の最後の桁で違うことがあります。
 
+Render Texture のターゲットの下にあるスプライトや、Engine Material のスプライトも同じ経路を通ります。
 グラフが **Render Particle Tangent** を使うとき（コンパイルが理由を出します）と、
-Render Texture のターゲットの下にあるときは、CPU の経路のままです。Unreal、Godot、Unity で使えます。
+Procedural Material と Sort Mode を持つスプライトが Render Texture のターゲットの下にあるときは、
+CPU の経路のままです。Unreal、Godot、Unity で使えます。
 Godot の Compatibility レンダラーには RenderingDevice がなく、Unity でコンピュートシェーダーを使えないデバイスでは処理を流せないので、そこでは CPU の経路のままです。
 Bounds が Fixed でないとき、カリング用の箱は描くフレームのパーティクル位置の箱を、スプライトがそこからはみ出す分だけ広げたものです
 （はみ出す量は 1〜2 フレーム後に GPU で測り、余裕を持たせます）。グラフの Position がパーティクルの位置でないとき

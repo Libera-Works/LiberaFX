@@ -792,6 +792,9 @@ struct FLiberaSpawnableRenderState::FImpl
     TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1, int32 order = 0) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         const FVector& origin, bool visible);
+    // A CPU sprite's Procedural Material binding for its slot draw (its program, particle values and extra texture).
+    void SubmitCpuSpriteTargetMaterial(FInstance& instance, const FCpuParticleDraw& system,
+        const LiberaCpuParticleRendering::FBatch& batch, FLiberaRenderTargetMaterial& material);
     void SubmitGpuSpriteTarget(FInstance& instance, int32 index, bool visible);
 
     // #135 visibility skip (docs/design/sort-order.md §4): one tracker per component, one key per renderer card.

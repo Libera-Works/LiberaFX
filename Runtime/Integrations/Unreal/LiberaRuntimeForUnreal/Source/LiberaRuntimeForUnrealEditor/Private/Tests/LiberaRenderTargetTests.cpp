@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Gpu/LiberaGpuCpuSprites.h"
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -404,7 +405,14 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         return true;
     };
     run(TEXT("framebuffer-default.lfxp"), false);
-    run(TEXT("cpu-distortion.lfxp"), true);
+    {
+        // #285 stage 1: the CPU sprite under the target is built on the GPU sprite chain by the slot pass.
+        const auto before = LiberaGpuCpuSpriteTargetDispatches();
+        run(TEXT("cpu-distortion.lfxp"), true);
+        FlushRenderingCommands();
+        TestTrue(TEXT("The CPU sprite under a Render Texture target draws through the GPU sprite chain"),
+            LiberaGpuCpuSpriteTargetDispatches() > before);
+    }
     run(TEXT("direct-distortion.lfxp"), true);
     run(TEXT("gpu-distortion.lfxp"), true);
     // #132: renderers that draw meshes (their primitives stay out of the scene passes).

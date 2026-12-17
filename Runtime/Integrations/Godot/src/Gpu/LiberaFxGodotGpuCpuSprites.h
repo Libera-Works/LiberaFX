@@ -75,6 +75,9 @@ public:
     // The channel texture (libera_sprite_data) and the drawn-slot texture (libera_slots) the material reads.
     auto channelTexture() const -> godot::Ref<godot::Texture2DRD>;
     auto slotTexture() const -> godot::Ref<godot::Texture2DRD>;
+    // #285: the per-instance channel buffer the sprite kernel writes (channels 4-19, as a GPU Sprite Renderer's
+    // spriteCustom), for the Render Texture slot pass. Valid after reserve; replaced when the buffers grow.
+    auto instanceChannels() const -> godot::RID;
     // How far the drawn sprites reach past the CPU position box (CpuSpriteGpuReachTracker::margin, instance space):
     // measured from the downloads, else estimate (cpuSpriteGpuSizeReach; negative when there is none); false without
     // either.
