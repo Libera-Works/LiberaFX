@@ -43,7 +43,7 @@ namespace LiberaFx.Unity.Editor
                 if (Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_TIMINGS") == "1") Timings(directory);
                 // The hold runs over editor updates: retired systems give their slots back a couple of updates later.
                 LiberaGpuPool.Enabled = true;
-                started = EditorApplication.timeSinceStartup;
+                started = -1; // starts once the pools of the equality and timing cases are gone (their own 2 s hold)
                 updates = 0;
                 allocationsSettled = -1;
                 idleStarted = -1;
@@ -139,8 +139,11 @@ namespace LiberaFx.Unity.Editor
             var mainBindings = bindings;
             try
             {
+                // LIBERAFX_POOL_SCOPE_FILE=<fixture name>: time only that fixture's cases.
+                var only = Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_FILE");
                 foreach (var (file, count) in cases)
                 {
+                    if (!string.IsNullOrEmpty(only) && file != only) continue;
                     Load(Path.Combine(directory, file));
                     foreach (var children in new[] { 1, 4, 16 })
                         foreach (var pooled in new[] { false, true })
@@ -218,6 +221,12 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var now = EditorApplication.timeSinceStartup;
+                if (started < 0)
+                {
+                    LiberaGpuPool.Trim();
+                    if (LiberaGpuPool.Read().pools != 0) return;
+                    started = now;
+                }
                 if (idleStarted < 0)
                 {
                     Destroy(current);

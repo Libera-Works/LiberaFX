@@ -49,6 +49,8 @@ func run() -> void:
 		for item in [["gpu-children.lfxp", 1], ["gpu-children.lfxp", 16], ["gpu-children-small.lfxp", 1],
 				["gpu-children-small.lfxp", 16], ["gpu-children-small.lfxp", 100], ["gpu-children-small.lfxp", 500],
 				["gpu-children-sparse.lfxp", 1]]:
+			if OS.get_environment("LIBERAFX_POOL_SCOPE_FILE") not in ["", item[0]]:
+				continue
 			for mode in 2:
 				await timings(item[0], item[1], mode)
 	set_mode(1)
@@ -176,15 +178,18 @@ func timings(file: String, effects: int, mode: int) -> void:
 			await process_frame
 		probe.call("_test_gpu_dispatch_counts")
 		var start := Time.get_ticks_usec()
+		var submit := 0
 		for index in FRAMES:
+			var before := Time.get_ticks_usec()
 			frame(players, mode)
+			submit += Time.get_ticks_usec() - before
 			await process_frame
 		var ms := (Time.get_ticks_usec() - start) / 1000.0 / FRAMES
 		var counts: Dictionary = probe.call("_test_gpu_dispatch_counts")
 		var memory: Dictionary = probe.call("_test_gpu_batch_memory")
-		print("gpu_pool_scope_smoke: %s, %d effects x %d children, %s: per frame %.1f compute lists, %.1f simulation dispatches, %.1f uploads; shared GPU pools %d (%d chunks), slots %d allocated / %d used, %.3f MiB (%.3f MiB used); %.3f ms per frame" %
+		print("gpu_pool_scope_smoke: %s, %d effects x %d children, %s: per frame %.1f compute lists, %.1f simulation dispatches, %.1f uploads; shared GPU pools %d (%d chunks), slots %d allocated / %d used, %.3f MiB (%.3f MiB used); %.3f ms advancing; %.3f ms per frame" %
 			[file, effects, count, MODES[mode], float(counts.lists) / FRAMES, float(counts.dispatches) / FRAMES, float(counts.uploads) / FRAMES,
-			int(memory.pools), int(memory.chunks), int(memory.slots), int(memory.used), int(memory.bytes) / 1048576.0, int(memory.used_bytes) / 1048576.0, ms])
+			int(memory.pools), int(memory.chunks), int(memory.slots), int(memory.used), int(memory.bytes) / 1048576.0, int(memory.used_bytes) / 1048576.0, submit / 1000.0 / FRAMES, ms])
 		check(int(counts.dispatches) >= FRAMES, "%d x %d children simulate on the GPU" % [effects, count])
 	await free_players(players, mode)
 

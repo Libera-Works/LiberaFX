@@ -288,10 +288,16 @@ namespace LiberaFx.Unity
             if (chunk.queued.Count == 0) return;
             var pool = chunk.pool;
             EnsureBatch(pool, chunk);
-            Array.Clear(chunk.instanceRows, 0, chunk.instanceRows.Length);
+            // The dispatch covers the queued slots' range only (a chunk's free and idle slots take no threads); rows and
+            // field mapping rows are counted from its first slot, the particles from _ParticleBase.
+            var first = int.MaxValue;
+            var last = 0;
+            foreach (var step in chunk.queued) { first = Math.Min(first, step.slot.index); last = Math.Max(last, step.slot.index); }
+            var count = last - first + 1;
+            Array.Clear(chunk.instanceRows, 0, count * InstanceRows * 4);
             foreach (var step in chunk.queued)
             {
-                var row = step.slot.index * InstanceRows * 4;
+                var row = (step.slot.index - first) * InstanceRows * 4;
                 var words = chunk.instanceRows;
                 words[row] = step.spawnStart;
                 words[row + 1] = step.spawnCount;
@@ -303,14 +309,14 @@ namespace LiberaFx.Unity
                 words[row + 7] = Bits(1f); // in this round
                 Put(words, row + 8, step.emitterPosition);
                 for (var r = 0; r < 4; ++r) Put(words, row + 12 + r * 4, step.emitter.GetRow(r));
-                words[row + 28] = (uint)(step.slot.index * LiberaGpuParticleRuntime.FieldMappingRowCount);
-                Array.Copy(step.mappings, 0, chunk.mappingRows, step.slot.index * LiberaGpuParticleRuntime.FieldMappingRowCount,
+                words[row + 28] = (uint)((step.slot.index - first) * LiberaGpuParticleRuntime.FieldMappingRowCount);
+                Array.Copy(step.mappings, 0, chunk.mappingRows, (step.slot.index - first) * LiberaGpuParticleRuntime.FieldMappingRowCount,
                     LiberaGpuParticleRuntime.FieldMappingRowCount);
                 step.slot.queued = false;
             }
             chunk.queued.Clear();
-            chunk.instances.SetData(chunk.instanceRows);
-            chunk.mappings.SetData(chunk.mappingRows);
+            chunk.instances.SetData(chunk.instanceRows, 0, 0, count * InstanceRows * 4);
+            chunk.mappings.SetData(chunk.mappingRows, 0, 0, count * LiberaGpuParticleRuntime.FieldMappingRowCount);
             var shader = pool.simulate;
             var kernel = pool.kernel;
             shader.SetBuffer(kernel, "_Particles", chunk.particles);
@@ -319,10 +325,10 @@ namespace LiberaFx.Unity
             shader.SetBuffer(kernel, "_Instances", chunk.instances);
             shader.SetBuffer(kernel, "_FieldMappings", chunk.mappings);
             shader.SetInt("_Capacity", pool.capacity);
-            shader.SetInt("_SpawnStart", chunk.slots);
+            shader.SetInt("_SpawnStart", count);
             shader.SetInt("_SpawnCount", unchecked((int)BatchedSpawnCount));
-            shader.SetInt("_ParticleBase", 0);
-            var threads = chunk.slots * pool.capacity;
+            shader.SetInt("_ParticleBase", first * pool.capacity);
+            var threads = count * pool.capacity;
             for (var stage = 0; stage < 2; ++stage)
             {
                 shader.SetBuffer(kernel, "_Instructions", pool.instructions[stage]);
