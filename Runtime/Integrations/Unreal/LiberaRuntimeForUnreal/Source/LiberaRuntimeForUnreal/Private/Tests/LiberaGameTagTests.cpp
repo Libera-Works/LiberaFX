@@ -3,6 +3,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/WorldSettings.h"
 #include "LiberaGameTagsLibrary.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
@@ -148,6 +150,93 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     frames(6);
     TestTrue(TEXT("The owner's Custom Time Dilation scales the game delta"), FMath::IsNearlyEqual(timeOf(plain) - halfMark, 0.05, 1e-4));
     for (auto* effect : all) effect->Stop();
+    return true;
+}
+// #289 a really paused game world (a pauser set on the World Settings; the world's own Tick runs the tick functions
+// and skips the pausable ones): an effect with Use Real Time keeps advancing; an ordinary effect stands still and is
+// still drawn (its render objects stay), and advances again once the game resumes.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGamePauseTest, "Libera.Runtime.GamePause",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGamePauseTest::RunTest(const FString&)
+{
+    auto folder = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaThreadFixture="), folder))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaThreadFixture"));
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read CpuFountain-100.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(folder, TEXT("CpuFountain-100.lfxp")))))
+        return false;
+    auto* asset = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept package"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    // No game mode here: initialize the actors and begin play the way a game world does, so the world's own Tick (and
+    // its pause rule) drives the components' tick functions.
+    world->InitializeActorsForPlay(FURL());
+    world->GetWorldSettings()->NotifyBeginPlay();
+    TestTrue(TEXT("The isolated world has begun play"), world->HasBegunPlay());
+    auto spawn = [&](bool realTime) -> ULiberaSpawnableComponent*
+    {
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->bUseRealTime = realTime;
+        effect->Package = asset;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        return TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok) ? effect : nullptr;
+    };
+    auto* ordinary = spawn(false);
+    auto* realTime = spawn(true);
+    if (!ordinary || !realTime) return false;
+    auto timeOf = [](ULiberaSpawnableComponent* effect)
+    {
+        auto* host = effect->GetGameTagHost();
+        return host ? host->timeSnapshot().effectTime : -1.0;
+    };
+    auto frames = [&](int32 count)
+    {
+        for (auto index = 0; index < count; ++index)
+        {
+            // A tick function runs once per engine frame: step the frame counter the way the engine loop does.
+            ++GFrameCounter;
+            world->Tick(LEVELTICK_All, 1.0f / 60);
+            world->SendAllEndOfFrameUpdates();
+        }
+    };
+    frames(10);
+    TestTrue(*FString::Printf(TEXT("Both effects advance before the pause (%f, %f)"), timeOf(ordinary), timeOf(realTime)),
+        timeOf(ordinary) > 0.1 && timeOf(realTime) > 0);
+
+    auto* pauser = world->SpawnActor<APlayerState>();
+    world->GetWorldSettings()->SetPauserPlayerState(pauser);
+    if (!TestTrue(TEXT("The world is paused"), world->IsPaused())) return false;
+    frames(2);
+    const auto ordinaryMark = timeOf(ordinary);
+    const auto realMark = timeOf(realTime);
+    frames(10);
+    TestEqual(TEXT("Paused: the ordinary effect stands still"), timeOf(ordinary), ordinaryMark);
+    TestTrue(TEXT("Paused: it is still drawn"), ordinary->GetRenderObjectCount() > 0 && !ordinary->GetGameTagHost()->displayHidden());
+    TestTrue(*FString::Printf(TEXT("Paused: Use Real Time keeps advancing (%f -> %f)"), realMark, timeOf(realTime)), timeOf(realTime) > realMark);
+
+    world->GetWorldSettings()->SetPauserPlayerState(nullptr);
+    frames(5);
+    TestTrue(*FString::Printf(TEXT("Unpaused: the ordinary effect advances again (%f -> %f)"), ordinaryMark, timeOf(ordinary)),
+        timeOf(ordinary) > ordinaryMark);
+    ordinary->Stop();
+    realTime->Stop();
     return true;
 }
 #endif

@@ -90,7 +90,7 @@ LIBERA FX advances each effect by the time its engine gives it. Which time that 
 |---|---|---|
 | Unity | **Use Unscaled Time** | Off: `Time.deltaTime` (stands still while `Time.timeScale` is 0). On: `Time.unscaledDeltaTime` (keeps playing while the game is paused). |
 | Godot | the node's **Process Mode**, plus **Ignore Time Scale** | Process Mode decides whether the effect runs while the tree is paused (Pausable / When Paused / Always). Ignore Time Scale advances by real time instead of the delta `Engine.time_scale` scales. |
-| Unreal Engine | **Tick Even When Paused** (Component Tick), plus **Use Real Time** | Off: the game delta (Global Time Dilation × the owner's Custom Time Dilation). Use Real Time: the world's real delta. Tick Even When Paused keeps the effect running while the game is paused. |
+| Unreal Engine | **Tick Even When Paused** (Component Tick), plus **Use Real Time** | Off: the game delta (Global Time Dilation × the owner's Custom Time Dilation). Use Real Time: the world's real delta, and the effect keeps running while the game is paused. With it off, Tick Even When Paused keeps the effect running on the game delta. |
 
 A paused effect keeps drawing its last picture. The shared effect world always runs, so a paused effect and a running one can share it.
 

@@ -313,7 +313,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     if (result == liberafx::Result::Ok) result = host->setTimeScale(PlayRate);
     // #213: the instance seed, before the first advance (Seed is clamped in the editor; Blueprints use SetSeed).
     if (result == liberafx::Result::Ok) result = host->setSeed(static_cast<uint32>(FMath::Clamp<int64>(Seed, 0, 0xffffffffll)));
-    if (result == liberafx::Result::Ok) result = ApplyGameTags(*host); // #289
+    if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289
     if (result == liberafx::Result::Ok && bHasEffectOriginOverride)
     {
         // Before any owner is published, so it fixes O; NotReady: the effect reads no Owner Matrix (O stays zero).

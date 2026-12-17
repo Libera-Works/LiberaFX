@@ -983,7 +983,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | --- | --- | --- |
 | Logic | .NET | `--game-tags` (smoke) |
 | Native | ctest | `liberafx_game_tag_tests`, `liberafx_interop_game_tag_tests` |
-| Engine | Unreal | `Libera.Runtime.GameTags` |
+| Engine | Unreal | `Libera.Runtime.GameTags`, `Libera.Runtime.GamePause` |
 | Engine | Godot | `game_tags_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameTagVerification.Run` |
 

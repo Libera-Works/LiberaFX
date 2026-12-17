@@ -144,9 +144,19 @@ namespace LiberaFx.Unity.Editor
                     return;
                 case 6:
                     if (Wait(10)) return;
-                    Time.timeScale = 1;
+                    // The game's pause (timeScale 0; Update still runs): the ordinary effect stands still and is
+                    // still drawn (playing, hidden by nobody); Use Unscaled Time keeps playing.
                     Require(Math.Abs(plain.ElapsedTime - plainMark) < 1e-9, "timeScale 0 still advances an ordinary effect.");
+                    Require(plain.GameTagHost != null && !LiberaFxGameTags.HiddenByGame(plain.transform) &&
+                            !LiberaFxSharedSimulation.HiddenByBudget(plain.transform), "A paused effect is still drawn.");
                     Require(field.ElapsedTime > fieldMark, "Use Unscaled Time does not advance with timeScale 0.");
+                    Time.timeScale = 1;
+                    plainMark = plain.ElapsedTime;
+                    Next();
+                    return;
+                case 7:
+                    if (Wait(5)) return;
+                    Require(plain.ElapsedTime > plainMark, "After the pause the ordinary effect advances again.");
                     break;
                 }
                 EditorApplication.update -= Check;

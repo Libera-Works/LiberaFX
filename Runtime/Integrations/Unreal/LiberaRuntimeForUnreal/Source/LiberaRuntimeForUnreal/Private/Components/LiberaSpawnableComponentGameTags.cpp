@@ -62,8 +62,9 @@ liberafx::SpawnableHost* ULiberaSpawnableComponent::GetGameTagHost() const
     return bIsPlaying ? NativeHost.Get() : nullptr;
 }
 
-liberafx::Result ULiberaSpawnableComponent::ApplyGameTags(liberafx::SpawnableHost& host) const
+liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::SpawnableHost& host)
 {
+    if (bUseRealTime) SetTickableWhenPaused(true); // a real-time effect runs through the game's pause
     const auto tags = LiberaGameTagsDetail::FUtf8Strings(GameTags);
     return host.setGameTags(tags.Pointers.data(), tags.Pointers.size());
 }

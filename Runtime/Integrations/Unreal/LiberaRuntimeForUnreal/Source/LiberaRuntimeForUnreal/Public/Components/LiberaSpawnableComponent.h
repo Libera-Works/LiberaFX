@@ -341,9 +341,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Game Tags")
     TArray<FString> GameTags;
 
-    /** #289 time source: advance by the world's real (undilated, unpaused) delta instead of the game delta (Global
-        Time Dilation x the owner's Custom Time Dilation). Whether the effect ticks while the game is paused is the
-        engine's own Tick Even When Paused flag (Component Tick). */
+    /** #289 time source: advance by the world's real (undilated) delta instead of the game delta (Global Time
+        Dilation x the owner's Custom Time Dilation), and keep advancing while the game is paused (the component then
+        ticks even when paused). Off, the effect stands still while paused (still drawn) unless the engine's own Tick
+        Even When Paused flag (Component Tick) is on. Applies from the next Play. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Time")
     bool bUseRealTime = false;
 
@@ -810,7 +811,8 @@ private:
     void ReleaseHost();
     // #289 (LiberaSpawnableComponentGameTags.cpp): creation game tags, the time source, and the release after a
     // game-tag Stop that killed the instance.
-    liberafx::Result ApplyGameTags(liberafx::SpawnableHost& host) const;
+    // Also applies the time source: Use Real Time keeps the component ticking while the game is paused.
+    liberafx::Result ApplyInstanceOptions(liberafx::SpawnableHost& host);
     float TimeSourceDelta(float deltaTime) const;
     friend class ULiberaGameTagsLibrary;
     // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).

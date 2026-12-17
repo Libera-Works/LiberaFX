@@ -90,7 +90,7 @@ LIBERA FX は、エンジンから渡された時間だけ各エフェクトを�
 |---|---|---|
 | Unity | **Use Unscaled Time** | オフ：`Time.deltaTime`（`Time.timeScale` が 0 の間は止まります）。オン：`Time.unscaledDeltaTime`（ゲームのポーズ中も動きます）。 |
 | Godot | ノードの **Process Mode** と **Ignore Time Scale** | Process Mode で、ツリーのポーズ中に動くかを決めます（Pausable / When Paused / Always）。Ignore Time Scale をオンにすると、`Engine.time_scale` がかかった値ではなく実時間で進みます。 |
-| Unreal Engine | **Tick Even When Paused**（Component Tick）と **Use Real Time** | オフ：ゲームのデルタ（Global Time Dilation × オーナーの Custom Time Dilation）。Use Real Time：ワールドの実時間のデルタ。Tick Even When Paused をオンにするとゲームのポーズ中も動きます。 |
+| Unreal Engine | **Tick Even When Paused**（Component Tick）と **Use Real Time** | オフ：ゲームのデルタ（Global Time Dilation × オーナーの Custom Time Dilation）。Use Real Time：ワールドの実時間のデルタで、ゲームのポーズ中も動き続けます。オフのときは、Tick Even When Paused をオンにすればゲームのデルタでポーズ中も動きます。 |
 
 ポーズ中のエフェクトは最後の絵を描き続けます。共有エフェクトワールドは常に動くので、止まっているエフェクトと動いているエフェクトが同じワールドにいてもかまいません。
 

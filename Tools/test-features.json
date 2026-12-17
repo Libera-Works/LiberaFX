@@ -2140,7 +2140,7 @@
         "dotnet": ["--game-tags"],
         "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"],
         "godot": ["game_tags_smoke"],
-        "unreal": ["Libera.Runtime.GameTags"],
+        "unreal": ["Libera.Runtime.GameTags", "Libera.Runtime.GamePause"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGameTagVerification.Run"]
       },
       "smoke": {
