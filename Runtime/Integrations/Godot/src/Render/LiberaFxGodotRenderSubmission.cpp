@@ -108,6 +108,9 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), transform);
         updateInstance(renderable.mirrorInstance, scope, kMirror,
             enabled && renderable.boundsValid && renderable.mirrorCount > 0, exiting);
+        // #285: a placed batch's mirrored instance is its placement times kMirror, as updateCpuParticleDraw sets it.
+        if (!exiting && renderable.hasPlaced && renderable.mirrorInstance.isValid())
+            godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), transform * kMirror);
         if (!exiting && renderable.hasPlaced && renderable.mirrorInstance.isValid())
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), transform * kMirror);
     }

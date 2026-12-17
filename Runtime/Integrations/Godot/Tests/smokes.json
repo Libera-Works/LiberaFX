@@ -1449,7 +1449,7 @@
       "$comment": "#181: the GPU Ribbon's Engine Material (red, with libera_metaball.gdshaderinc) draws the strips as a surface; a Procedural Material's strips are visible."
     },
     "cpu_sprite_gpu_parity_smoke": {
-      "$comment": "#151 fix 2b: CPU sprites on the GPU sprite chain equal the CPU path (test hook _test_cpu_sprite_parity).",
+      "$comment": "#151 fix 2b: CPU sprites on the GPU sprite chain equal the CPU path (test hook _test_cpu_sprite_parity); #285 stage 2: CPU models too (_test_cpu_model_parity).",
       "files": [
         {
           "from": "comparison/engine-fountain-sim-1k.lfxp",
@@ -1470,6 +1470,10 @@
         {
           "from": "direct-sprite.lfxp",
           "to": "direct-sprite.lfxp"
+        },
+        {
+          "from": "direct-model.lfxp",
+          "to": "direct-model.lfxp"
         }
       ],
       "repoFiles": [],

@@ -300,6 +300,7 @@ public:
     // set), and the batches this player's shared world drew at its last flush (batches, members).
     void _test_set_draw_batching(bool enabled);
     Dictionary _test_draw_batching();
+    Dictionary _test_cpu_model_parity(); // #285 stage 2
 
     // Scene Depth (W7c): inject a linear depth image seen by a view (12 doubles: three
     // world → view rows, x right, y up, z forward) with projection P00 / P11.

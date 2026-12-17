@@ -1,7 +1,8 @@
 // #151 fix 2b (docs/design/cpu-particle-speed.md): a CPU Sprite Renderer drawn through the GPU sprite chain. The
 // particles read for the CPU path are packed by Core and uploaded with the CPU evaluator's view, projection and draw
 // context; the GPU Render Graph, sort and sprite-instances kernel write the renderer's MultiMesh buffer and its
-// channel texture (Gpu/LiberaFxGodotGpuCpuSprites.h). Render Texture slots and layers stay on the CPU path.
+// channel texture (Gpu/LiberaFxGodotGpuCpuSprites.h). #285 stage 2: a CPU Model Renderer's draw takes the same chain
+// with the model-instances kernel (the MultiMesh route: any material reads the instance transform and INSTANCE_CUSTOM).
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpuCpuSprites.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
@@ -11,14 +12,19 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
+#include <array>
+#include <tuple>
 #include <cmath>
 
 namespace liberafx::godot_adapter {
 
 auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool
 {
-    if (!renderable.gpuSprites || !draw.gpuProgram || draw.model || draw.metaball || draw.decal ||
-        renderable.drawMaterial.is_null() || !gpu_detail::cpuSpritesOnGpu())
+    // #285 stage 2: a model with its mesh (a Procedural Model's mesh is placed around its pivot, which the
+    // model-instances kernel does not take: it stays on the CPU path).
+    const auto drawable = draw.model ? draw.proceduralModel.empty() && renderable.modelMesh.is_valid()
+                                     : renderable.drawMaterial.is_valid();
+    if (!renderable.gpuSprites || !draw.gpuProgram || draw.metaball || draw.decal || !drawable || !gpu_detail::cpuSpritesOnGpu())
         return false;
     // #285: the slot pass reads a Procedural Material's values by particle index; sorted GPU instances read them by
     // the slot they draw (libera_slots), which the slot pass does not have, so that one case stays on the CPU path.
@@ -30,7 +36,8 @@ auto PackageRenderRenderer::cpuSpriteOnGpu(const CpuParticleDraw& draw, const Cp
 
 auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw,
     CpuParticleRenderInstance& renderable, std::size_t sourceCount, const double view[16],
-    const std::array<double, 4>& projection, const double context[16], const godot::Transform3D& effectToInstance) -> Result
+    const std::array<double, 4>& projection, const double context[16], const godot::Transform3D& effectToInstance,
+    godot::Node3D& node, const std::array<float, 12>* modelRows) -> Result
 {
     auto& gpu = *renderable.gpuSprites;
     const auto& program = *draw.gpuProgram;
@@ -40,7 +47,8 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     if (gpu.reserve(count, error) != Result::Ok)
     {
         // The device refused the buffers: this renderer draws on the CPU path from the next frame on.
-        godot::UtilityFunctions::push_warning("LiberaFX: CPU sprite stays on the CPU path: ", error);
+        godot::UtilityFunctions::push_warning(draw.model ? "LiberaFX: CPU model stays on the CPU path: "
+            : "LiberaFX: CPU sprite stays on the CPU path: ", error);
         renderable.gpuSprites.reset();
         return Result::Ok;
     }
@@ -89,6 +97,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
             frame->instanceRows[row * 4 + column] = static_cast<float>(effectToInstance.basis.rows[row][column]);
         frame->instanceRows[row * 4 + 3] = static_cast<float>(effectToInstance.origin[row]);
     }
+    if (modelRows) frame->modelRows = *modelRows;
     // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
     // Render Graph's Position is drawn (context), then effect world to the instance's space.
     const auto fixed = renderable.bounds.present && renderable.bounds.fixed;
@@ -131,7 +140,18 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     }
     else renderable.batchMember.reset(); // drawn alone again
     const auto positions = frame->positions;
-    gpu.submit(renderable.multiMesh.get(), frame);
+    // #285 stage 2: a model's mirrored members go to the mirrored MultiMesh (written on the GPU, no CPU array).
+    if (draw.model)
+    {
+        if (const auto reserved = reserveMirror(renderable, node, false); reserved != Result::Ok) return reserved;
+        auto* server = godot::RenderingServer::get_singleton();
+        server->instance_set_transform(renderable.mirrorInstance.get(), renderable.placed * kMirror);
+        const auto quality = host.hostQuality(); // #146/#185 the mirrored batch follows the same LOD
+        draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
+            &renderable.placed.origin,
+            lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+    }
+    gpu.submit(renderable.multiMesh.get(), frame, draw.model ? renderable.mirrorMultiMesh.get() : godot::RID{});
     // #257: the parameters only when they change (each set looks the name up); the textures are replaced when the
     // buffers grow.
     static const auto spriteData = godot::StringName("libera_sprite_data");
@@ -165,7 +185,17 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     }
     const auto instances = count * parts;
     renderable.activeCount = instances;
-    renderable.mirrorCount = 0;
+    // A model's mirrored instance shows while the mirror pass moves members to it (read back a frame or two late).
+    // A mirroring placement (Draw Matrix) mirrors every member at once: shown without waiting for the read. The
+    // placement mirrors when effect-to-instance times the host mesh axes does (the coordinate basis may mirror both).
+    auto placementMirrors = false;
+    if (draw.model && modelRows)
+    {
+        const auto& m = *modelRows;
+        const auto axes = godot::Basis(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]);
+        placementMirrors = effectToInstance.basis.determinant() * axes.determinant() < 0;
+    }
+    renderable.mirrorCount = draw.model && (gpu.mirrored() || placementMirrors) ? instances : 0;
     // Bounds (bounds.md): the package's Fixed box; else this frame's CPU position box grown by how far the drawn
     // sprites reach past it (measured from a download a frame or two late); else (a Position that is not the particle
     // position, or before the first download) the scene-wide box.
@@ -197,8 +227,17 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     renderable.boundsBasis = renderable.placed.basis;
     renderable.boundsValid = true;
     server->multimesh_set_visible_instances(renderable.multiMesh.get(), static_cast<std::int32_t>(instances));
+    if (draw.model)
+    {
+        // The mirrored instance is placed * kMirror: its box is the plain one mirrored in X.
+        const auto mirroredBox = kMirror.xform(box);
+        server->multimesh_set_custom_aabb(renderable.mirrorMultiMesh.get(), mirroredBox);
+        server->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(renderable.mirrorCount));
+        ++cpuModelGpuDraws_;
+    }
+    else
+        ++cpuSpriteGpuDraws_;
     ++cpuBufferUploads_;
-    ++cpuSpriteGpuDraws_;
     cpuActiveRecords_ += instances;
     cpuRecordsTransferred_ += renderable.capacity;
     cpuBytesTransferred_ += std::uint64_t{renderable.capacity} * renderable.instanceStride * sizeof(float);
@@ -208,6 +247,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
 auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
 {
     if (!cpu_sprite_batches::collecting() || renderable.fadeKey != 0 || scopeStacked_) return false;
+    if (draw.model) return false; // #285 stage 2: a model's GPU route writes its own MultiMesh (no sprite batch)
     if (draw.sort.levels.table && draw.sort.levels.entry >= 0) return false; // views hide it per effect (#146/#185)
     // Members move by their origin's offset through the Position output: a graph without one draws alone.
     if (!draw.gpuProgram || !draw.gpuProgram->program || draw.gpuProgram->program->slots[0] < 0) return false;
@@ -285,11 +325,11 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out) -> Result
+auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out, bool model) -> Result
 {
     auto index = std::size_t{};
     while (index < rootCpuRenderables_.size() && !(rootCpuRenderables_[index].gpuSprites &&
-            cpuSpriteOnGpu(rootCpuParticles_[index], rootCpuRenderables_[index])))
+            rootCpuParticles_[index].model == model && cpuSpriteOnGpu(rootCpuParticles_[index], rootCpuRenderables_[index])))
         ++index;
     out["eligible"] = index < rootCpuRenderables_.size();
     if (index == rootCpuRenderables_.size() || !root_) return Result::NotReady;
@@ -299,8 +339,13 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
     gpu_detail::setCpuSpritesOnGpu(false);
     auto result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
     const auto cpuPlaced = renderable.placed;
-    const auto total = renderable.activeCount;
-    auto cpu = std::vector<float>(renderable.buffer.ptr(), renderable.buffer.ptr() + std::size_t{total} * 16);
+    // A model's mirrored members are in the mirrored MultiMesh's array, after the plain ones here.
+    const auto plain = renderable.activeCount;
+    const auto mirrored = model ? renderable.mirrorCount : 0u;
+    const auto total = plain + mirrored;
+    auto cpu = std::vector<float>(renderable.buffer.ptr(), renderable.buffer.ptr() + std::size_t{plain} * 16);
+    if (mirrored)
+        cpu.insert(cpu.end(), renderable.mirrorBuffer.ptr(), renderable.mirrorBuffer.ptr() + std::size_t{mirrored} * 16);
     auto cpuChannels = renderable.channels;
     gpu_detail::setCpuSpritesOnGpu(true);
     if (result == Result::Ok) result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
@@ -316,8 +361,64 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
         out["read"] = false;
         return Result::NotReady;
     }
+    if (model)
+    {
+        // Both paths' members as placements relative to the anchor (the instance's basis and kMirror applied), ordered
+        // by position: which MultiMesh holds a member can differ (the CPU splits by its draw-space determinant, the GPU
+        // by the placed one), the placement cannot. The GPU writes every member at its slot in both MultiMeshes.
+        auto gpuMirror = std::vector<float>{}, unused = std::vector<float>{};
+        if (!renderable.mirrorMultiMesh.isValid() ||
+            !renderable.gpuSprites->readInstances(renderable.mirrorMultiMesh.get(), total, gpuMirror, unused))
+        {
+            out["read"] = false;
+            return Result::NotReady;
+        }
+        const auto shown = [](const float* m) { return std::any_of(m, m + 12, [](float value) { return value != 0.0f; }); };
+        using Member = std::array<float, 16>;
+        // basis * (mirror ? kMirror : I) * m, colour kept.
+        const auto place = [](const float* m, const godot::Basis& basis, bool mirror) {
+            auto rows = godot::Basis(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]);
+            auto origin = godot::Vector3(m[3], m[7], m[11]);
+            if (mirror)
+            {
+                rows = kMirror.basis * rows;
+                origin = kMirror.basis.xform(origin);
+            }
+            rows = basis * rows;
+            origin = basis.xform(origin);
+            auto out = Member{};
+            for (auto row = 0; row < 3; ++row)
+            {
+                for (auto column = 0; column < 3; ++column) out[row * 4 + column] = static_cast<float>(rows.rows[row][column]);
+                out[row * 4 + 3] = static_cast<float>(origin[row]);
+            }
+            for (auto lane = 12; lane < 16; ++lane) out[lane] = m[lane];
+            return out;
+        };
+        auto cpuMembers = std::vector<Member>{}, gpuMembers = std::vector<Member>{};
+        for (auto member = 0u; member < total; ++member)
+            cpuMembers.push_back(place(cpu.data() + std::size_t{member} * 16, cpuPlaced.basis, member >= plain));
+        for (auto member = 0u; member < total; ++member)
+        {
+            if (shown(gpu.data() + std::size_t{member} * 16)) gpuMembers.push_back(place(gpu.data() + std::size_t{member} * 16, {}, false));
+            if (shown(gpuMirror.data() + std::size_t{member} * 16))
+                gpuMembers.push_back(place(gpuMirror.data() + std::size_t{member} * 16, {}, true));
+        }
+        out["cpu_mirrored"] = static_cast<std::int64_t>(mirrored);
+        if (gpuMembers.size() != cpuMembers.size()) return Result::NotReady;
+        const auto byOrigin = [](const Member& a, const Member& b) {
+            return std::tie(a[3], a[7], a[11]) < std::tie(b[3], b[7], b[11]);
+        };
+        std::sort(cpuMembers.begin(), cpuMembers.end(), byOrigin);
+        std::sort(gpuMembers.begin(), gpuMembers.end(), byOrigin);
+        cpu.clear();
+        gpu.clear();
+        for (const auto& member : cpuMembers) cpu.insert(cpu.end(), member.begin(), member.end());
+        for (const auto& member : gpuMembers) gpu.insert(gpu.end(), member.begin(), member.end());
+    }
     // The CPU quads in the GPU instance's space (both sit at the anchor; the CPU instance adds the draw basis).
-    const auto& basis = cpuPlaced.basis;
+    // (A model's members are already placements relative to the anchor, above.)
+    const auto basis = model ? godot::Basis{} : cpuPlaced.basis;
     auto worst = 0.0;
     auto failures = 0;
     auto first = godot::String{};
@@ -335,13 +436,16 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
         const auto column = [&](const float* m, int axis) { return godot::Vector3(m[axis], m[4 + axis], m[8 + axis]); };
         const godot::Vector3 cpuAxes[] = {basis.xform(column(c, 0)), basis.xform(column(c, 1)), basis.xform(column(c, 2)),
             basis.xform(column(c, 3))};
-        for (auto axis : {0, 1, 3})
-            for (auto lane = 0; lane < 3; ++lane)
-                compare(instance, axis == 3 ? "origin" : axis == 0 ? "x axis" : "y axis", cpuAxes[axis][lane], column(g, axis)[lane]);
+        // #285 stage 2: a model's three axes and origin are its Transform3D as they are.
+        for (auto axis = 0; axis < 4; ++axis)
+            for (auto lane = 0; lane < 3 && (model || axis != 2); ++lane)
+                compare(instance, axis == 3 ? "origin" : axis == 0 ? "x axis" : axis == 1 ? "y axis" : "z axis",
+                    cpuAxes[axis][lane], column(g, axis)[lane]);
+        for (auto lane = 12; lane < 16; ++lane) compare(instance, "color", c[lane], g[lane]);
+        if (model) continue;
         // The normal by direction: its length follows the basis on one path and is unit on the other.
         const auto normalCpu = cpuAxes[2].normalized(), normalGpu = column(g, 2).normalized();
         if (cpuAxes[2].length() > 0 || column(g, 2).length() > 0) compare(instance, "normal", 1.0, normalCpu.dot(normalGpu));
-        for (auto lane = 12; lane < 16; ++lane) compare(instance, "color", c[lane], g[lane]);
         for (auto lane = 0; lane < 16; ++lane)
             compare(instance, "channel", cpuChannels[std::size_t{instance} * 16 + lane], gpuChannels[std::size_t{instance} * 16 + lane]);
     }

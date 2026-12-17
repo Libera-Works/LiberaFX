@@ -44,6 +44,36 @@ namespace cpu_sprite_gpu_detail {
 constexpr auto kLbParticleBytes = static_cast<std::uint32_t>(kLbCpuSpriteGpuParticleWords * 4);
 constexpr auto kLbInstanceBytes = 64u;
 
+// #285 stage 2: after the model-instances kernel, a member whose placement is mirrored (negative determinant) moves to
+// the mirrored MultiMesh as kMirror * placement (row 0 negated), and its plain slot is hidden (zero rows); the plain
+// members' mirrored slots are hidden. Seen gets 1 when any member moved (read back to show the mirrored instance).
+constexpr const char* kLbCpuModelMirrorSource = R"LFX(
+#version 450
+layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
+layout(set=0,binding=0,std430) buffer PlainBlock { vec4 _Plain[]; };
+layout(set=0,binding=1,std430) writeonly buffer MirrorBlock { vec4 _Mirror[]; };
+layout(set=0,binding=2,std430) buffer SeenBlock { uint _Seen[]; };
+layout(push_constant,std430) uniform Push { uint Count; uint Pad0; uint Pad1; uint Pad2; } pc;
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.Count) return;
+    vec4 r0 = _Plain[i * 4u], r1 = _Plain[i * 4u + 1u], r2 = _Plain[i * 4u + 2u], color = _Plain[i * 4u + 3u];
+    float det = r0.x * (r1.y * r2.z - r1.z * r2.y) - r0.y * (r1.x * r2.z - r1.z * r2.x) + r0.z * (r1.x * r2.y - r1.y * r2.x);
+    vec4 zero = vec4(0.0);
+    if (det < 0.0)
+    {
+        _Mirror[i * 4u] = -r0; _Mirror[i * 4u + 1u] = r1; _Mirror[i * 4u + 2u] = r2; _Mirror[i * 4u + 3u] = color;
+        _Plain[i * 4u] = zero; _Plain[i * 4u + 1u] = zero; _Plain[i * 4u + 2u] = zero;
+        atomicOr(_Seen[0], 1u);
+    }
+    else
+    {
+        _Mirror[i * 4u] = zero; _Mirror[i * 4u + 1u] = zero; _Mirror[i * 4u + 2u] = zero; _Mirror[i * 4u + 3u] = zero;
+    }
+}
+)LFX";
+
 // The compute pipelines every CPU sprite shares; created and freed on the render thread.
 struct Pipelines final {
     RenderingDevice* device = nullptr;
@@ -52,6 +82,7 @@ struct Pipelines final {
     RID batchShader, batchPipeline;
     // #265: copies a batch's particle values (float4 words) into its values texture (6 texels a value, 256 a row).
     RID valuesShader, valuesPipeline;
+    RID modelShader, modelPipeline, mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
     GpuParticleSortPipelines sort;
 
     ~Pipelines()
@@ -59,7 +90,8 @@ struct Pipelines final {
         if (!device) return;
         sort.release(*device);
         for (auto* rid : {&renderPipeline, &renderShader, &spritePipeline, &spriteShader, &channelPipeline, &channelShader,
-                 &batchPipeline, &batchShader, &valuesPipeline, &valuesShader})
+                 &batchPipeline, &batchShader, &valuesPipeline, &valuesShader,
+                 &modelPipeline, &modelShader, &mirrorPipeline, &mirrorShader})
             if (rid->is_valid()) device->free_rid(*rid);
     }
 
@@ -101,22 +133,33 @@ void main() {
         return batchPipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the CPU sprite batch Render Graph", Result::NotReady);
     }
 
+    auto compute(const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
+    {
+        auto sourceObject = Ref<RDShaderSource>{};
+        sourceObject.instantiate();
+        sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
+        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            return fail(error, String("Godot could not compile the CPU sprite ") + name, Result::NotReady);
+        shader = device->shader_create_from_spirv(spirv, String("LiberaFX CPU sprite ") + name);
+        pipeline = shader.is_valid() ? device->compute_pipeline_create(shader) : RID{};
+        return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create the CPU sprite ") + name, Result::NotReady);
+    }
+
     auto create(String& error) -> Result
     {
-        const auto compute = [&](const char* source, const char* name, RID& shader, RID& pipeline) -> Result {
-            auto sourceObject = Ref<RDShaderSource>{};
-            sourceObject.instantiate();
-            sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, source);
-            const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
-            if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
-                return fail(error, String("Godot could not compile the CPU sprite ") + name, Result::NotReady);
-            shader = device->shader_create_from_spirv(spirv, String("LiberaFX CPU sprite ") + name);
-            pipeline = shader.is_valid() ? device->compute_pipeline_create(shader) : RID{};
-            return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create the CPU sprite ") + name, Result::NotReady);
-        };
-        auto result = compute(kLbRenderGraphSource, "Render Graph", renderShader, renderPipeline);
-        if (result == Result::Ok) result = compute(kLbSpriteInstancesSource, "instance shader", spriteShader, spritePipeline);
-        if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline);
+        auto result = compute(kLbRenderGraphSource, "Render Graph", renderShader, renderPipeline, error);
+        if (result == Result::Ok) result = compute(kLbSpriteInstancesSource, "instance shader", spriteShader, spritePipeline, error);
+        if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline, error);
+        return result;
+    }
+
+    // #285 stage 2: the model-instances kernel and the mirror pass, the first time a model takes the chain.
+    auto createModel(String& error) -> Result
+    {
+        if (modelPipeline.is_valid() && mirrorPipeline.is_valid()) return Result::Ok;
+        auto result = compute(kLbModelInstancesSource, "model instance shader", modelShader, modelPipeline, error);
+        if (result == Result::Ok) result = compute(kLbCpuModelMirrorSource, "model mirror shader", mirrorShader, mirrorPipeline, error);
         return result;
     }
 };
@@ -234,6 +277,9 @@ struct CpuSpriteGpu::State final {
     std::uint32_t capacity = 0; // particles the buffers hold
     RID particles, custom, packet, registers, outputs, renderParameters, renderUniforms;
     RID timeline, spriteCustom, channels, spriteParameters, spriteUniforms, channelUniforms, boundBuffer;
+    // #285 stage 2, models: the model-instances parameters and bindings, the mirror pass's bindings and its seen word.
+    RID modelParameters, modelUniforms, mirrorUniforms, mirrorSeen, boundMirror;
+    std::atomic<bool> mirrorPending{false}, mirrorRead{false}, mirrored{false};
     GpuParticleSortResources sort;
     // #265 batch frames: the members' segments and each particle's member, grown by powers of two (members: segments).
     RID segments, segmentOf, batchUniforms;
@@ -258,9 +304,11 @@ struct CpuSpriteGpu::State final {
     void releaseSized()
     {
         if (!device) return;
-        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms}) freeRid(*device, *set, true);
+        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms, &modelUniforms, &mirrorUniforms})
+            freeRid(*device, *set, true);
         freeRid(*device, segmentOf);
         boundBuffer = RID{};
+        boundMirror = RID{};
         for (auto& set : sort.uniforms) freeRid(*device, set, true);
         for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.order, &sort.drawnSlots,
                  &sort.slotImage, &sort.plan, &sort.digits, &sort.counts})
@@ -273,7 +321,8 @@ struct CpuSpriteGpu::State final {
         releaseSized();
         if (device)
         {
-            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments}) freeRid(*device, *rid);
+            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments, &modelParameters, &mirrorSeen})
+                freeRid(*device, *rid);
             releaseValues();
         }
         segmentCapacity = 0;
@@ -377,6 +426,8 @@ struct CpuSpriteGpu::State final {
                 sharedPipelines() = pipelines;
             }
         }
+        if (config.model)
+            if (const auto created = pipelines->createModel(error); created != Result::Ok) return created;
         if (sorted() && !pipelines->sort.ready())
             if (const auto created = pipelines->sort.create(*device, error); created != Result::Ok) return created;
         const auto& program = *config.program->program;
@@ -393,7 +444,13 @@ struct CpuSpriteGpu::State final {
             records.fill(0);
             if (!config.timeline.empty()) std::memcpy(records.ptrw(), config.timeline.data(), config.timeline.size() * 4);
             timeline = device->storage_buffer_create(static_cast<std::uint32_t>(records.size()), records);
-            if (!packet.is_valid() || !renderParameters.is_valid() || !spriteParameters.is_valid() || !timeline.is_valid())
+            if (config.model)
+            {
+                modelParameters = device->uniform_buffer_create(kLbModelParameterBytes);
+                mirrorSeen = storage(*device, 16);
+            }
+            if (!packet.is_valid() || !renderParameters.is_valid() || !spriteParameters.is_valid() || !timeline.is_valid() ||
+                (config.model && (!modelParameters.is_valid() || !mirrorSeen.is_valid())))
                 return fail(error, "Could not allocate the CPU sprite GPU program", Result::InsufficientWork);
         }
         releaseSized();
@@ -500,8 +557,43 @@ struct CpuSpriteGpu::State final {
         return batchUniforms.is_valid();
     }
 
+    // #285 stage 2, render thread: the model-instances and mirror bindings, for the MultiMeshes' current buffers.
+    auto bindModel(const RID& buffer, const RID& mirror) -> bool
+    {
+        if (buffer == boundBuffer && mirror == boundMirror && modelUniforms.is_valid() && mirrorUniforms.is_valid() &&
+            device->uniform_set_is_valid(modelUniforms) && device->uniform_set_is_valid(mirrorUniforms))
+            return true;
+        freeRid(*device, modelUniforms, true);
+        freeRid(*device, mirrorUniforms, true);
+        // gpu-model-instances: 0 Particles, 1 Outputs, 2 Instances, 3 Order, 4 Parameters.
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, particles));
+        bindings.append(storageUniform(1, outputs));
+        bindings.append(storageUniform(2, buffer));
+        bindings.append(storageUniform(3, sort.order));
+        auto parameters = Ref<RDUniform>{};
+        parameters.instantiate();
+        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
+        parameters->set_binding(4);
+        parameters->add_id(modelParameters);
+        bindings.append(parameters);
+        modelUniforms = device->uniform_set_create(bindings, pipelines->modelShader, 0);
+        auto mirrorBindings = TypedArray<RDUniform>{};
+        mirrorBindings.append(storageUniform(0, buffer));
+        mirrorBindings.append(storageUniform(1, mirror));
+        mirrorBindings.append(storageUniform(2, mirrorSeen));
+        mirrorUniforms = device->uniform_set_create(mirrorBindings, pipelines->mirrorShader, 0);
+        const auto bound = modelUniforms.is_valid() && mirrorUniforms.is_valid();
+        boundBuffer = bound ? buffer : RID{};
+        boundMirror = bound ? mirror : RID{};
+        return bound;
+    }
+
     // Render thread: the frame's Render Graph, sort, instances and channels.
-    void record(const RID& multiMesh, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self);
+    void record(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
+        const std::shared_ptr<State>& self);
+    void recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
+        const std::shared_ptr<State>& self);
     void measure(const RID& buffer, std::uint32_t instances, const liberafx::CpuSpriteGpuBox& positions,
         const std::shared_ptr<State>& self);
 };
@@ -538,11 +630,10 @@ public:
         if (count >= 1 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY)
         {
             const auto bytes = PackedByteArray(*arguments[0]);
-            // As the CPU path measures: the quad spans +-0.5 along its X and Y columns.
-            constexpr double centre[3]{0, 0, 0};
-            constexpr double extent[3]{0.5, 0.5, 0};
+            // As the CPU path measures: a sprite's quad spans +-0.5 along its X and Y columns, a model its mesh box.
             reach = liberafx::cpuSpriteGpuReach(reinterpret_cast<const float*>(bytes.ptr()),
-                static_cast<std::size_t>(bytes.size()) / kLbInstanceBytes, centre, extent, positions);
+                static_cast<std::size_t>(bytes.size()) / kLbInstanceBytes, state->config.meshCentre.data(),
+                state->config.meshExtent.data(), positions);
         }
         std::lock_guard<std::mutex> guard(state->lock);
         state->pending[slot_] = false;
@@ -579,7 +670,8 @@ void CpuSpriteGpu::State::measure(const RID& buffer, std::uint32_t instances, co
     }
 }
 
-void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self)
+void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
+    const std::shared_ptr<State>& self)
 {
     auto* server = RenderingServer::get_singleton();
     if (!device || !server || capacity < frame.count || frame.count == 0) return;
@@ -587,7 +679,8 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     const auto count = frame.count;
     const auto instances = count * parts();
     const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
-    if (!buffer.is_valid() || !bindInstances(buffer)) return;
+    const auto mirror = config.model && mirrorMultiMesh.is_valid() ? server->multimesh_get_buffer_rd_rid(mirrorMultiMesh) : RID{};
+    if (!buffer.is_valid() || (config.model ? !mirror.is_valid() || !bindModel(buffer, mirror) : !bindInstances(buffer))) return;
     const auto batch = !frame.members.empty();
     if (batch)
     {
@@ -699,6 +792,11 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
         sortedFrame = recordSortPasses(*device, pipelines->sort, sort.uniforms, count, program.stride,
             static_cast<std::uint32_t>(std::max(program.slots[0], 0)), config.sortMode, sortTableSize(count), camera, digits);
     }
+    if (config.model)
+    {
+        recordModel(buffer, mirror, frame, sortedFrame, self);
+        return;
+    }
     // gpu-sprite-instances Parameters: Capacity, OutputStride, Slots (position, right, up), MoreSlots (size, color, the
     // CPU flag), SpriteInfo (parts, frame blending, has a timeline, sorted), Rows 0-2 (effect world to the instance's
     // space) and 3-5 (identity).
@@ -735,6 +833,92 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
     device->compute_list_end();
     if (frame.positions.valid) measure(buffer, instances, frame.positions, self);
+}
+
+namespace cpu_sprite_gpu_detail {
+
+// #285 stage 2: whether the mirror pass moved a member (the seen word), read back without waiting.
+class MirrorCallable final : public CallableCustom {
+public:
+    explicit MirrorCallable(const std::shared_ptr<CpuSpriteGpu::State>& state) : state_(state) {}
+    uint32_t hash() const override { return static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this)); }
+    String get_as_text() const override { return "LiberaFX CPU model mirror readback"; }
+    CompareEqualFunc get_compare_equal_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a == b; }; }
+    CompareLessFunc get_compare_less_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a < b; }; }
+    bool is_valid() const override { return true; }
+    ObjectID get_object() const override { return ObjectID{}; }
+    int get_argument_count(bool& valid) const override
+    {
+        valid = true;
+        return 1;
+    }
+    void call(const Variant** arguments, int count, Variant&, GDExtensionCallError& error) const override
+    {
+        error.error = GDEXTENSION_CALL_OK;
+        const auto state = state_.lock();
+        if (!state) return;
+        if (count >= 1 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY)
+        {
+            const auto bytes = PackedByteArray(*arguments[0]);
+            auto seen = std::uint32_t{};
+            if (bytes.size() >= 4) std::memcpy(&seen, bytes.ptr(), 4);
+            state->mirrored = seen != 0;
+            state->mirrorRead = true;
+        }
+        state->mirrorPending = false;
+    }
+
+private:
+    std::weak_ptr<CpuSpriteGpu::State> state_;
+};
+
+} // namespace cpu_sprite_gpu_detail
+
+// #285 stage 2: gpu-model-instances writes each particle's Transform3D (effect world to the instance's space through
+// the model: Rows 0-2 times M times Rows 3-5) and colour into the MultiMesh buffer, in draw order when sorted; the
+// mirror pass then moves the mirrored members.
+void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
+    const std::shared_ptr<State>& self)
+{
+    const auto& program = *config.program->program;
+    const auto count = frame.count;
+    auto parameters = PackedByteArray{};
+    parameters.resize(kLbModelParameterBytes);
+    parameters.fill(0);
+    auto* data = parameters.ptrw();
+    const auto slot = [&](std::size_t index) { return static_cast<std::uint32_t>(std::max(program.slots[index], 0)); };
+    putWord(data, count);
+    putWord(data + 4, program.stride);
+    for (auto index = 0u; index < 4; ++index) putWord(data + 16 + index * 4, slot(index)); // position, X, Y, Z axes
+    putWord(data + 32, slot(4)); // scale
+    putWord(data + 36, slot(5)); // colour
+    putWord(data + 40, sortedFrame ? 1u : 0u);
+    for (auto index = 0u; index < 12; ++index) putFloat(data + 48 + index * 4, frame.instanceRows[index]);
+    for (auto index = 0u; index < 12; ++index) putFloat(data + 96 + index * 4, frame.modelRows[index]);
+    device->buffer_update(modelParameters, 0, kLbModelParameterBytes, parameters);
+    auto zero = PackedByteArray{};
+    zero.resize(16);
+    zero.fill(0);
+    device->buffer_update(mirrorSeen, 0, 16, zero);
+    auto push = PackedByteArray{};
+    push.resize(16);
+    push.fill(0);
+    putWord(push.ptrw(), count);
+    const auto list = device->compute_list_begin();
+    if (list < 0) return;
+    device->compute_list_bind_compute_pipeline(list, pipelines->modelPipeline);
+    device->compute_list_bind_uniform_set(list, modelUniforms, 0);
+    device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
+    device->compute_list_add_barrier(list);
+    device->compute_list_bind_compute_pipeline(list, pipelines->mirrorPipeline);
+    device->compute_list_bind_uniform_set(list, mirrorUniforms, 0);
+    device->compute_list_set_push_constant(list, push, 16);
+    device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
+    device->compute_list_end();
+    if (!mirrorPending.exchange(true) &&
+        device->buffer_get_data_async(mirrorSeen, Callable(memnew(cpu_sprite_gpu_detail::MirrorCallable(self))), 0, 16) != OK)
+        mirrorPending = false;
+    if (frame.positions.valid) measure(buffer, count, frame.positions, self);
 }
 
 namespace {
@@ -786,11 +970,16 @@ auto CpuSpriteGpu::reserve(std::uint32_t count, String& error) -> Result
     return Result::Ok;
 }
 
-void CpuSpriteGpu::submit(const RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame)
+void CpuSpriteGpu::submit(const RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame, const RID& mirrorMultiMesh)
 {
     if (!frame || frame->count == 0) return;
     auto state = state_;
-    enqueue([state, multiMesh, frame]() { state->record(multiMesh, *frame, state); });
+    enqueue([state, multiMesh, mirrorMultiMesh, frame]() { state->record(multiMesh, mirrorMultiMesh, *frame, state); });
+}
+
+auto CpuSpriteGpu::mirrored() const -> bool
+{
+    return !state_->mirrorRead || state_->mirrored;
 }
 
 auto CpuSpriteGpu::parts() const -> std::uint32_t

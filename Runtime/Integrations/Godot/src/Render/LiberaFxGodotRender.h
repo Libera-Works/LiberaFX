@@ -384,13 +384,15 @@ private:
     auto updateCpuParticles(SpawnableHost& host, const SpawnableScope& scope,
         const std::vector<CpuParticleDraw>& draws,
         std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result;
-    static auto reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
-    // #151 fix 2b (LiberaFxGodotCpuSpritesGpu.cpp): whether this frame's sprite draws through the GPU sprite chain, and
-    // that draw from the particles read for it (view, projection and context as the CPU evaluator gets them).
+    // cpuArray: the CPU path's member array too (the GPU model route writes the mirrored MultiMesh on the GPU).
+    static auto reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node, bool cpuArray = true) -> Result;
+    // #151 fix 2b (LiberaFxGodotCpuSpritesGpu.cpp): whether this frame's sprite (#285 stage 2: or model) draws through
+    // the GPU chain, and that draw from the particles read for it (view, projection and context as the CPU evaluator
+    // gets them). modelRows: a model's host mesh axes in effect space (CpuSpriteGpuFrame::modelRows).
     static auto cpuSpriteOnGpu(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool;
     auto updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
         std::size_t sourceCount, const double view[16], const std::array<double, 4>& projection, const double context[16],
-        const godot::Transform3D& effectToInstance) -> Result;
+        const godot::Transform3D& effectToInstance, godot::Node3D& node, const std::array<float, 12>* modelRows = nullptr) -> Result;
     // #265 (LiberaFxGodotCpuSpriteBatches.h): whether this GPU-chain sprite joins its shared world's batch this frame: a
     // shared world is collecting, and nothing views hide per effect (LOD entry, LOD Fade, a group copy) and it is not
     // in a draw stack (scopeStacked_ or other cards of its Sort Group).
@@ -411,7 +413,8 @@ private:
 public:
     // #151 fix 2b: draws the first root CPU sprite that can use the GPU sprite chain once on the CPU path and once on
     // the GPU path (same particles) and compares the instances and channels (LiberaFxGodotCpuSpritesGpu.cpp).
-    auto testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out) -> Result;
+    // model: a CPU model draw on the GPU route (#285 stage 2) instead of a sprite.
+    auto testCpuSpriteParity(SpawnableHost& host, godot::Dictionary& out, bool model = false) -> Result;
 private:
 #endif
     // A Procedural Material sprite's particle values (and custom extras) into its material's textures.
@@ -501,6 +504,7 @@ private:
     std::uint64_t cpuRecordsTransferred_ = 0;
     std::uint64_t cpuBytesTransferred_ = 0;
     std::uint64_t cpuSpriteGpuDraws_ = 0; // #151 fix 2b: sprite draws built on the GPU
+    std::uint64_t cpuModelGpuDraws_ = 0;  // #285 stage 2: model draws built on the GPU (the MultiMesh route)
 };
 
 }

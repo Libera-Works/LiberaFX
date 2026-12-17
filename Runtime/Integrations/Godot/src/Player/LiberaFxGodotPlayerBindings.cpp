@@ -254,6 +254,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_cpu_sprite_parity"), &LiberaEffectPlayer::_test_cpu_sprite_parity);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_draw_batching", "enabled"), &LiberaEffectPlayer::_test_set_draw_batching);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_draw_batching"), &LiberaEffectPlayer::_test_draw_batching);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_cpu_model_parity"), &LiberaEffectPlayer::_test_cpu_model_parity);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_scene_depth", "depth", "width", "height", "rows", "p00", "p11"),
         &LiberaEffectPlayer::_test_set_scene_depth);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_scene_depth_info"), &LiberaEffectPlayer::_test_scene_depth_info);

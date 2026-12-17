@@ -75,7 +75,14 @@ void fragment() {
 			return
 		var stats: Dictionary = player.get_render_stats()
 		print("OBS ", fixture, " stats: cpu batches ", stats.get("cpu_multimesh_batches"), ", mirrored batches ",
-			stats.get("cpu_mirrored_model_batches"), ", mirrored members ", stats.get("cpu_mirrored_model_members"))
+			stats.get("cpu_mirrored_model_batches"), ", mirrored members ", stats.get("cpu_mirrored_model_members"),
+			", GPU-built models ", stats.get("cpu_model_gpu_draws", 0))
+		# #285 stage 2: with a RenderingDevice the models take the GPU route, whose mirror pass splits the members on
+		# the GPU (the member count is not known on the CPU; the pictures below check both sides).
+		var gpu_route: bool = int(stats.get("cpu_model_gpu_draws", 0)) > 0
+		if not check(gpu_route == (RenderingServer.get_rendering_device() != null),
+				"%s: CPU models take the GPU route exactly when there is a RenderingDevice" % fixture):
+			return
 		# Every Direct Draw is one MultiMesh (its mirrored members a second one).
 		if not check(stats.get("cpu_multimesh_batches", 0) >= 1, "%s draws its Direct Draws as MultiMeshes" % fixture):
 			return
@@ -90,7 +97,7 @@ void fragment() {
 				return
 		if fixture == "opaque-mirrored-local":
 			local_stats = stats
-		elif fixture == "model-mirrored-render":
+		elif fixture == "model-mirrored-render" and not gpu_route:
 			# The same two models; mirroring the Cube's Render Graph scale moves it to the other MultiMesh.
 			if not check(stats.get("cpu_multimesh_batches") == local_stats.get("cpu_multimesh_batches") and
 					absi(stats.get("cpu_mirrored_model_members") - local_stats.get("cpu_mirrored_model_members")) == 1,

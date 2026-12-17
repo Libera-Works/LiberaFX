@@ -195,6 +195,13 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      Model Renderer's graph as it does a sprite's; the model draw carries `gpuRenderGraph` / `gpuRenderFallback`, and
      Core checks the packet against the model's output slots (position, X/Y/Z axes, scale, colour). No engine reads it
      yet, and a camera-dependent CPU model is still a compile error until the engines draw it on the GPU.
+   - **Godot: done** (2026-12-18). The CPU sprite chain takes a model with the model-instances kernel (MultiMesh
+     route, any material): Render Graph, sort, then each Transform3D and colour into the MultiMesh buffer. A Godot-only
+     mirror pass moves members with a negative determinant to the mirrored MultiMesh (row 0 negated) and flags that it did;
+     the mirrored instance shows until the first read-back says none, and at once when the placement itself mirrors.
+     A Procedural Model stays on the CPU path (the kernel does not take its pivot). Statistics: `cpu_model_gpu_draws`.
+     Verified by `cpu_sprite_gpu_parity_smoke` (Direct Draw model, `_test_cpu_model_parity`) and
+     `direct_model_mirror_smoke` (both sides, Draw Matrix and Render Graph mirroring).
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
    - indexed, 2 vertices per point instead of 6 per quad;

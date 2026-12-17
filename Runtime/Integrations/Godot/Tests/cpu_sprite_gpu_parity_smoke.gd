@@ -5,6 +5,8 @@ extends SceneTree
 # path and compares every quad instance (axes, position, normal direction, color) and channels 4-19 within float
 # tolerance. Fixtures: the comparison fountain (Procedural Material), a CPU sprite composition (atlas flipbook, parts),
 # a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age from CustomData, attribute 12).
+# #285 stage 2: a CPU Model Renderer (the Direct Draw model, a bound cube) takes the same chain with the model-instances
+# kernel (the MultiMesh route); its Transform3D and colour equal the CPU path's, and the statistics name the route.
 # Needs a RenderingDevice (a real window, Mobile or Forward+).
 const ATLAS := "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas"
 var failures := 0
@@ -38,12 +40,13 @@ func run() -> void:
 	# Frames to fill each effect (1/60 s each): the composition's particles live well under a second.
 	for entry in [["engine-fountain-sim-1k", 91], ["cpu-composition", 18], ["direct-sprite", 91], ["CameraDustAhead", 91]]:
 		await exercise(entry[0], entry[1])
+	await exercise("direct-model", 31, true)
 	if failures == 0:
-		print("PASS: CPU sprites on the GPU sprite chain match the CPU path")
+		print("PASS: CPU sprites and models on the GPU chain match the CPU path")
 	quit(0 if failures == 0 else 1)
 
 
-func exercise(name: String, frames: int) -> void:
+func exercise(name: String, frames: int, model := false) -> void:
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
 	if not check(not bytes.is_empty(), "%s: fixture is missing" % name):
 		return
@@ -53,6 +56,8 @@ func exercise(name: String, frames: int) -> void:
 	var atlas := Image.load_from_file(ProjectSettings.globalize_path("res://atlas.png"))
 	if atlas != null and not atlas.is_empty():
 		player.set_texture_binding(ATLAS, ImageTexture.create_from_image(atlas))
+	if model:
+		player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
 	if not check(player.play_package(bytes) == 0, "%s: plays" % name):
 		player.queue_free()
 		return
@@ -64,10 +69,14 @@ func exercise(name: String, frames: int) -> void:
 			player.queue_free()
 			return
 		await process_frame
-	var parity: Dictionary = player._test_cpu_sprite_parity()
+	var parity: Dictionary = player._test_cpu_model_parity() if model else player._test_cpu_sprite_parity()
 	print("OBS %s: %s" % [name, parity])
+	if model:
+		var stats: Dictionary = player.get_render_stats()
+		print("OBS %s: route MultiMesh, GPU-built CPU models %d" % [name, stats.get("cpu_model_gpu_draws", 0)])
+		check(int(stats.get("cpu_model_gpu_draws", 0)) > 0, "%s: the statistics show the GPU route" % name)
 	if check(int(parity.get("result", -1)) == 0 and bool(parity.get("eligible", false)),
-			"%s: a CPU sprite draws through the GPU sprite chain (%s)" % [name, parity]):
+			"%s: a CPU %s draws through the GPU chain (%s)" % [name, "model" if model else "sprite", parity]):
 		check(int(parity.get("instances", 0)) > 0, "%s: instances to compare" % name)
 		check(int(parity.get("failures", -1)) == 0,
 				"%s: GPU instances match the CPU path (%s)" % [name, parity.get("first_failure", "")])

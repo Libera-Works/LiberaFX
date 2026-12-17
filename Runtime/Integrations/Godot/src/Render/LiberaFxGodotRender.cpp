@@ -422,6 +422,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     stats["cpu_sprite_gpu_draws"] = static_cast<std::int64_t>(cpuSpriteGpuDraws_ + batches.draws); // #151 fix 2b
     // #265: the batches this renderer holds (one of their members' renderers counts each).
     stats["cpu_sprite_batches"] = static_cast<std::int64_t>(batches.draws);
+    stats["cpu_model_gpu_draws"] = static_cast<std::int64_t>(cpuModelGpuDraws_);   // #285 stage 2: MultiMesh route
     // #135: render data builds and skips of CPU particle draws (sprite, model, metaball, Direct Draw).
     stats["draw_builds"] = static_cast<std::int64_t>(visibility_.totals().built);
     stats["draw_skips"] = static_cast<std::int64_t>(visibility_.totals().skipped);

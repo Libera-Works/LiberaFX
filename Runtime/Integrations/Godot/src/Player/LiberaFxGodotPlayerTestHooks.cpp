@@ -303,6 +303,19 @@ Dictionary LiberaEffectPlayer::_test_cpu_sprite_parity()
     return out;
 }
 
+// #285 stage 2: a CPU model draw on the GPU route against the CPU path (testCpuSpriteParity with model).
+Dictionary LiberaEffectPlayer::_test_cpu_model_parity()
+{
+    auto out = Dictionary{};
+    if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playback_->packageHost)
+    {
+        out["result"] = code(Result::NotReady);
+        return out;
+    }
+    out["result"] = code(playback_->renderer->testCpuSpriteParity(*playback_->packageHost, out, true));
+    return out;
+}
+
 Dictionary LiberaEffectPlayer::_test_read_fluid_fields()
 {
     auto fields = Dictionary{};

@@ -210,6 +210,9 @@ auto PackageRenderRenderer::readCpuModel(const draw::Draw& described, const Mesh
     }
     if (described.proceduralMaterial) return Result::UnsupportedBinary; // A Procedural Material colours Procedural Models only.
     if (!described.model) return Result::InvalidBinary;
+    // #285 stage 2: the Render Graph as a GPU program for the MultiMesh route, when Core compiled one.
+    if (described.gpuRenderGraph && described.gpuRenderGraph->program)
+        draw.gpuProgram = std::make_shared<const liberafx::draw::CpuSpriteGpuProgram>(*described.gpuRenderGraph);
     // The model draw goes by the renderer's node id, the target of its generated textures.
     return readModel(*described.model, described.nodeId, meshBindings, textureBindings, materialBindings, generated,
         draw.modelDraw);

@@ -259,7 +259,29 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     out.modelMesh = mesh;
     out.modelRadius = static_cast<double>(mesh->get_aabb().get_size().length() * 0.5f +
         mesh->get_aabb().get_center().length());
-    return makeCpuBatch(parent, mesh, out);
+    const auto batch = makeCpuBatch(parent, mesh, out);
+    // #285 stage 2: with a GPU program the model draws through the GPU chain wherever there is compute (the MultiMesh
+    // route: Godot draws GPU-written instances with any material); cpuSpriteOnGpu decides per frame.
+    if (batch == Result::Ok && draw.gpuProgram)
+    {
+        auto config = gpu_detail::CpuSpriteGpuConfig{};
+        config.program = draw.gpuProgram;
+        config.model = true;
+        const auto box = mesh->get_aabb();
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            config.meshCentre[axis] = static_cast<double>(box.get_center()[axis]);
+            config.meshExtent[axis] = static_cast<double>(box.get_size()[axis]) * 0.5;
+        }
+        config.sortMode = static_cast<std::uint32_t>(draw.sortMode);
+        config.sortMethod = static_cast<std::uint32_t>(draw.sortMethod);
+        config.sortResolution = draw.sortResolution;
+        config.sortBox = draw.bounds.present && draw.bounds.fixed && !draw.bounds.camera;
+        config.sortCenter = draw.bounds.center;
+        config.sortExtent = draw.bounds.extent;
+        out.gpuSprites = std::make_shared<gpu_detail::CpuSpriteGpu>(std::move(config));
+    }
+    return batch;
 }
 
 auto PackageRenderRenderer::updateCpuModelInputs(SpawnableHost& host, const SpawnableScope& scope,

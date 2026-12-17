@@ -324,7 +324,12 @@ Bounds が Fixed でないとき、カリング用の箱は描くフレームの
 （はみ出す量は 1〜2 フレーム後に GPU で測り、余裕を持たせます）。グラフの Position がパーティクルの位置でないとき
 （たとえばグラフで足したオフセット）は、カリング用の箱がありません。Fixed のバウンズを付けない限り、カリングもスキップもされません。
 環境変数 `LIBERAFX_CPU_SPRITES_GPU=0` を設定すると、比較のためにすべての CPU スプライトを CPU の経路で描きます。
-CPU パーティクルの Model・Decal・Metaball・Ribbon レンダラーは CPU で評価します。
+
+Godot では **CPU Model Renderer** も同じ経路を通ります。Render Graph を GPU で実行し、各モデルの配置と色を
+描画に使う MultiMesh へ直接書き込みます。マテリアルは何でもよく、何も足す必要はありません。
+配置が鏡像になるモデル（負のスケール）は、CPU の経路と同じく鏡像用の 2 つ目の MultiMesh で描きます。
+Procedural Model は CPU の経路のままです。この経路で描いたモデルの数は描画統計の `cpu_model_gpu_draws` で分かります。
+Unreal と Unity、および Decal・Metaball・Ribbon レンダラーでは、CPU パーティクルは引き続き CPU で評価します。
 
 <a id="camera-matrix-in-simulation-graphs"></a>
 ## シミュレーショングラフでのカメラ行列

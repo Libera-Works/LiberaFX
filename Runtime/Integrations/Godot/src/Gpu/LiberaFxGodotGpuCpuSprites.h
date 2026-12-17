@@ -4,6 +4,10 @@
 // write the renderer's own MultiMesh buffer and channels 4-19 into an RGBA32F texture, as the GPU Sprite Renderer
 // does. The instances equal the CPU path's within float precision. Resources live on the render thread; the main
 // thread only packs frames and reads the newest bounds.
+// #285 stage 2: a CPU Model Renderer takes the same chain with the model-instances kernel in place of the sprite
+// kernels (config.model): Render Graph, sort, then each particle's Transform3D and colour into the MultiMesh buffer,
+// as the GPU Model Renderer writes them. Godot reverses culling per instance, not per MultiMesh member, so a pass then
+// moves members with a mirrored placement (negative determinant) to the mirrored MultiMesh, as the CPU path does.
 #pragma once
 
 #include "liberafx/LbCpuSpriteGpu.h"
@@ -38,6 +42,10 @@ struct CpuSpriteGpuConfig final {
     // #226 Cells / Buckets sort over the renderer's Fixed box (effect space).
     bool sortBox = false;
     std::array<double, 3> sortCenter{}, sortExtent{};
+    // #285 stage 2: a model draw (model-instances kernel, no sprite channels), and its mesh box (centre and half size
+    // in mesh space) for the bounds measured from the written instances; a sprite's quad is (0, 0, 0) +- (0.5, 0.5, 0).
+    bool model = false;
+    std::array<double, 3> meshCentre{}, meshExtent{0.5, 0.5, 0.0};
 };
 
 // One frame: the packed particles and CustomData words, and the values of the CPU evaluator.
@@ -53,6 +61,9 @@ struct CpuSpriteGpuFrame final {
     std::uint32_t qualityTier = 0; // tier + 1, 0 when the game has not provided one
     // Effect world to the MultiMesh instance's space, affine rows.
     std::array<float, 12> instanceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    // #285 stage 2, models: the host mesh axes in effect space (gpu-model-instances Rows 3-5, one row per effect axis:
+    // row k holds the k-th effect component of host axes X, Y and Z), so the mesh's own axes follow the effect axes.
+    std::array<float, 12> modelRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in the instance's
     // space; when valid, the written instances are downloaded to measure how far the sprites reach past it.
     liberafx::CpuSpriteGpuBox positions;
@@ -86,8 +97,12 @@ public:
     // Main thread: room for count particles (grown by powers of two on the render thread, which this waits for).
     auto reserve(std::uint32_t count, godot::String& error) -> Result;
     // Main thread: queues the frame's chain on the render thread into multiMesh (allocated for count x parts
-    // instances); never waits.
-    void submit(const godot::RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame);
+    // instances); never waits. A model draw also gets its mirrored MultiMesh (allocated for as many instances).
+    void submit(const godot::RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame,
+        const godot::RID& mirrorMultiMesh = godot::RID{});
+    // #285 stage 2, models: whether the last frame read back moved a member to the mirrored MultiMesh (a frame or two
+    // late; the renderer shows the mirrored instance while it does). True until the first read arrives.
+    auto mirrored() const -> bool;
     auto parts() const -> std::uint32_t;
     auto sorted() const -> bool;
     // #265: what makes this chain's draws differ (program packet and layout, parts, timeline, frame blending, sort):

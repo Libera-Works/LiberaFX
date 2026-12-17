@@ -98,7 +98,7 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
 
 // The mirrored MultiMesh of a model batch, created with the model's mesh and material the first
 // time a particle's placement is mirrored, and grown with the batch.
-auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result
+auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable, godot::Node3D& node, bool cpuArray) -> Result
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server) return Result::InvalidArgument;
@@ -119,12 +119,16 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
     }
     if (renderable.mirrorCapacity < renderable.capacity)
     {
-        const auto size = static_cast<std::int64_t>(renderable.capacity * renderable.instanceStride);
-        renderable.mirrorBuffer.resize(size);
-        if (renderable.mirrorBuffer.size() != size) return Result::InsufficientWork;
         server->multimesh_allocate_data(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(renderable.capacity),
             godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
         renderable.mirrorCapacity = renderable.capacity;
+    }
+    // #285: the CPU member array only on the CPU path (released on the GPU route, as the plain one is).
+    const auto size = static_cast<std::int64_t>(cpuArray ? renderable.mirrorCapacity * renderable.instanceStride : 0);
+    if (cpuArray ? renderable.mirrorBuffer.size() < size : renderable.mirrorBuffer.size() > 0)
+    {
+        renderable.mirrorBuffer.resize(size);
+        if (renderable.mirrorBuffer.size() != size) return Result::InsufficientWork;
     }
     return Result::Ok;
 }
@@ -335,7 +339,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     }
     if (renderable.mirrorInstance.isValid())
-        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
+        godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), instanceTransform * kMirror);
     renderable.drawWorld = drawTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = instanceTransform;
@@ -575,7 +579,23 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
         if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid() && !batchDrawsCpuSprite(draw, renderable))
             uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
-        result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
+        // #285 stage 2: a model's host mesh axes in effect space (the inverse basis, units included), as the CPU path
+        // below takes them: row k holds the k-th effect component of host axes X, Y and Z.
+        auto modelRows = std::array<float, 12>{};
+        if (draw.model)
+        {
+            for (auto axis = 0u; axis < 3; ++axis)
+            {
+                double unit[3]{}, effect[3]{};
+                unit[axis] = 1;
+                if (convertCoordinates(host.coordinateBasis(), SpatialValueKind::Vector, false, unit, 3, effect) != Result::Ok)
+                    return Result::InvalidArgument;
+                for (auto component = 0u; component < 3; ++component)
+                    modelRows[component * 4 + axis] = static_cast<float>(effect[component]);
+            }
+        }
+        result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance,
+            node, draw.model ? &modelRows : nullptr);
         if (result != Result::Ok) return result;
         // #285 stage 1: under a Render Texture target the slot pass draws the GPU-written instances (a slot is not per
         // camera; a limited draw goes into it while any camera's band draws it).

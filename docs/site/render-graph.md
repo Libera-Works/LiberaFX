@@ -353,8 +353,15 @@ particles' positions in the frame being drawn, grown by how far the sprites reac
 (measured on the GPU a frame or two later, with room to spare). When the graph's Position is
 not the particle position (for example an offset added in the graph), the sprite has no culling
 box: it is never culled or skipped unless you give it Fixed bounds. Setting the environment variable `LIBERAFX_CPU_SPRITES_GPU=0` keeps every CPU sprite
-on the CPU path, for comparisons. Model, Decal, Metaball and Ribbon renderers of CPU particles
-are evaluated on the CPU.
+on the CPU path, for comparisons.
+
+In Godot a **CPU Model Renderer** takes the same path: its Render Graph runs on the GPU and
+writes each model's placement and colour straight into the MultiMesh that draws it, with any
+material and nothing added to it. A model whose placement is mirrored (a negative scale) is
+drawn from a second, mirrored MultiMesh, as on the CPU path. A Procedural Model stays on the
+CPU path. The render statistics count the models drawn this way (`cpu_model_gpu_draws`).
+In Unreal and Unity, and for Decal, Metaball and Ribbon renderers, CPU particles are still
+evaluated on the CPU.
 
 ## Camera Matrix in simulation graphs
 
