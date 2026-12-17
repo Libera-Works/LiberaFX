@@ -21,6 +21,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/UObjectGlobals.h"
+#include "UObject/UObjectIterator.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 
@@ -88,6 +90,10 @@ struct FLbPoolScopeScene
             GEngine->DestroyWorldContext(World);
         }
         World = nullptr;
+        // The next case starts clean: a destroyed world's effects linger until collected, and their render-thread work
+        // made every later case slower (A measured after unbatched looked slower than it is).
+        CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+        FlushRenderingCommands();
         Effects.Reset();
         Actors.Reset();
         ULiberaGpuEffectRuntime::SetGpuBatching(true);
@@ -144,20 +150,41 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
         return true;
     }
     struct FCase { const TCHAR* File; int32 Effects; };
-    const FCase cases[] = {{TEXT("gpu-children.lfxp"), 1}, {TEXT("gpu-children.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 1},
+    auto cases = TArray<FCase>{{TEXT("gpu-children.lfxp"), 1}, {TEXT("gpu-children.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 1},
         {TEXT("gpu-children-small.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 100}, {TEXT("gpu-children-small.lfxp"), 500}};
+    // A narrower run: -LiberaPoolScopeEffects=1,100,500 (small fixture), -LiberaPoolScopeChildren=1,
+    // -LiberaPoolScopeModes=1,0,1,0 (0 unbatched, 1 A, 2 B; repeats in this order).
+    auto modes = TArray<ELbPoolMode>{ELbPoolMode::Unbatched, ELbPoolMode::WithinEffect, ELbPoolMode::AcrossEffects};
+    auto childCounts = TArray<int32>{1, 4, 16};
+    auto option = FString{};
+    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaPoolScopeEffects="), option, false))
+    {
+        auto parts = TArray<FString>{};
+        option.ParseIntoArray(parts, TEXT(","));
+        cases.Reset();
+        for (const auto& part : parts) cases.Add({TEXT("gpu-children-small.lfxp"), FCString::Atoi(*part)});
+    }
+    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaPoolScopeChildren="), option))
+        childCounts = {FCString::Atoi(*option)};
+    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaPoolScopeModes="), option, false))
+    {
+        auto parts = TArray<FString>{};
+        option.ParseIntoArray(parts, TEXT(","));
+        modes.Reset();
+        for (const auto& part : parts) modes.Add(static_cast<ELbPoolMode>(FMath::Clamp(FCString::Atoi(*part), 0, 2)));
+    }
     for (const auto& item : cases)
     {
         TArray<uint8> bytes;
         if (!TestTrue(*(FString(TEXT("Read ")) + item.File), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, item.File))))
             return false;
-        for (const auto mode : {ELbPoolMode::Unbatched, ELbPoolMode::WithinEffect, ELbPoolMode::AcrossEffects})
+        for (const auto mode : modes)
         {
             auto scene = FLbPoolScopeScene{};
             ON_SCOPE_EXIT { scene.Destroy(); };
             if (!scene.Create(*this, bytes, item.Effects, mode)) return false;
             auto children = 0;
-            for (const auto count : {1, 4, 16})
+            for (const auto count : childCounts)
             {
                 if (!scene.Fire(*this, children, count)) return false;
                 children = count;
@@ -196,6 +223,70 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
             }
         }
     }
+    return !HasAnyErrors();
+}
+
+// #274: destroying a world with playing GPU effects releases their GPU particle resources at once, without garbage
+// collection (a level unload must not leave the effects' buffers and render work behind until GC runs).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuPoolScopeReleaseTest, "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuPoolScopeReleaseTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
+    {
+        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to run the GPU release test."));
+        return true;
+    }
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read gpu-children-small.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-children-small.lfxp")))))
+        return false;
+    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+    FlushRenderingCommands();
+    const auto before = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    auto scene = FLbPoolScopeScene{};
+    if (!scene.Create(*this, bytes, 8, ELbPoolMode::WithinEffect) || !scene.Fire(*this, 0, 4))
+    {
+        scene.Destroy();
+        return false;
+    }
+    for (auto frame = 0; frame < 10; ++frame)
+    {
+        scene.Frame();
+        FlushRenderingCommands();
+    }
+    const auto playing = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    TestTrue(TEXT("The effects hold GPU particle resources while they play"), playing >= before + 32);
+    // Half the effects stop (the game's Stop, as EndPlay does); then the world goes away as a level unload does. No
+    // garbage collection in between.
+    for (auto index = 0; index < 4; ++index) scene.Effects[index]->Stop();
+    FlushRenderingCommands();
+    const auto stopped = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    {
+        auto withState = 0, runtimes = 0;
+        for (TObjectIterator<ULiberaGpuEffectRuntime> it; it; ++it)
+        {
+            if (it->GetWorld() != scene.World) continue;
+            ++runtimes;
+            withState += it->HasRuntimeState() ? 1 : 0;
+        }
+        AddInfo(FString::Printf(TEXT("after 4 stops: %d GPU runtimes in the world, %d hold a state"), runtimes, withState));
+    }
+    scene.Effects.Reset();
+    scene.World->DestroyWorld(false);
+    GEngine->DestroyWorldContext(scene.World);
+    scene.World = nullptr;
+    FlushRenderingCommands();
+    const auto after = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+    FlushRenderingCommands();
+    const auto collected = LiberaGpuReadDispatchCounts().LiveParticleResources;
+    AddInfo(FString::Printf(TEXT("GPU particle resource sets: %llu before, %llu playing, %llu after 4 of 8 effects stop, %llu after ")
+        TEXT("the world is destroyed (no GC), %llu after GC"), before, playing, stopped, after, collected));
+    TestEqual(TEXT("Stopped effects release their GPU particle resources without garbage collection"), stopped, before + (playing - before) / 2);
+    TestEqual(TEXT("A destroyed world's GPU particle resources are released without garbage collection"), after, before);
+    scene.Destroy();
     return !HasAnyErrors();
 }
 
