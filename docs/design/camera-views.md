@@ -301,7 +301,19 @@ the same for every node: no node patterns get special treatment.
 - One-camera pixels unchanged against batch/8 (captures diff).
 - Minimal adapter (C ABI): two cameras, per-camera evaluation of a view-dependent draw.
 
-### Open questions
+### Decisions (coordinator, 2026-12-17)
+
+1. The flag is explicit data: `viewDependent` with reason bits per draw in the package (contract first).
+2. A view-dependent draw whose graph cannot be lowered to the GPU is a compile error naming the node, and the editor
+   marks that node unusable in that renderer context (node-availability rule: red frame). No per-camera CPU fallback.
+3. CPU ribbons: the camera-facing side vector is computed in each engine's ribbon vertex shader, from one shared
+   helper (.lsl, mirrored by Core for tests) so the facing math is the same everywhere. Drawing every ribbon through
+   the GPU topology chain stays with #155.
+4. Godot: prototype the per-viewport `CompositorEffect` first; report if it cannot work.
+5. Order: compiler flag, C ABI, Godot and Unity first; the Unreal move of CPU sprites into the per-`FSceneView` pass
+   after #265's Unreal part lands.
+
+### Open questions (answered above)
 
 1. Name and storage of the flag: `viewDependent` with reason bits per draw in the package (recommended), or computed by
    Core at load from the programs.
