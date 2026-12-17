@@ -74,6 +74,21 @@ typedef struct LiberaCurveKey {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const LiberaCurveKey* keys, uint32_t keyCount,
     const double* times, double* values, uint32_t count);
 
+/* A stateless built-in node of Core (the arithmetic, scalar, noise and other nodes in Core's own table), called once
+   as the VM calls it. typeId: the node type's 16 bytes in the order the UUID text writes them. inputs: each input's
+   words in order (kLbVmTypeWords of its type, Int32 as bits); outputs likewise. The time context is zero and the
+   quality tier Low. LIBERA_NODE_NOT_FOUND for an unknown type or a node with state or branches;
+   LIBERA_INVALID_ARGUMENT when a word count does not match the node; otherwise the node's own result (for example
+   LIBERA_NON_FINITE). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_builtin_node_evaluate(const uint8_t typeId[16],
+    const float* inputs, uint32_t inputWords, float* outputs, uint32_t outputWords);
+
+/* The shared random rule (docs/design/shared-random.md, liberafx/math/LbRandomMath.h). */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_word(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
+LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream);
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_instance_system_seed(uint32_t systemSeed, uint32_t instanceSeed);
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_particle_seed(uint32_t systemSeed, uint64_t id);
+
 #ifdef LIBERA_INTEROP_ASSERT
 LIBERA_INTEROP_ASSERT(sizeof(LiberaMathDeterminismReport) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaMathDeterminismReport) == 8);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaVmOperationInfo) == 8);

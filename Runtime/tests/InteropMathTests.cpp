@@ -3,6 +3,7 @@
 // bakes tables from.
 #include "liberafx/LbInteropMath.h"
 #include "liberafx/LbVmReference.h"
+#include "liberafx/math/LbRandomMath.h"
 
 #include <cmath>
 #include <cstdio>
@@ -113,6 +114,25 @@ int main()
     require(libera_curve_sample(unsorted, 2, times, values, 1) == LIBERA_INVALID_ARGUMENT, "keys must increase");
     double empty = 7;
     require(libera_curve_sample(nullptr, 0, times, &empty, 1) == LIBERA_OK && empty == 0, "no keys gives zero");
+    // Built-in nodes: Saturate (…37) and Lerp (…15) as the VM calls them; an unknown type is refused.
+    const uint8_t saturate[16] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0, 0x37};
+    const uint8_t lerp[16] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0, 0x15};
+    const float over = 1.5f;
+    float clamped = -1.0f;
+    require(libera_builtin_node_evaluate(saturate, &over, 1, &clamped, 1) == LIBERA_OK && clamped == 1.0f, "Saturate");
+    const float lerpInputs[] = {2.0f, 6.0f, 0.25f};
+    float mixed = 0.0f;
+    require(libera_builtin_node_evaluate(lerp, lerpInputs, 3, &mixed, 1) == LIBERA_OK && mixed == 3.0f, "Lerp");
+    require(libera_builtin_node_evaluate(saturate, lerpInputs, 3, &mixed, 1) == LIBERA_INVALID_ARGUMENT, "input words checked");
+    const uint8_t unknown[16] = {1};
+    require(libera_builtin_node_evaluate(unknown, &over, 1, &clamped, 1) == LIBERA_NODE_NOT_FOUND, "unknown node refused");
+
+    // The shared random rule.
+    require(libera_random_word(7, 11, 13) == liberafx::math::randomWord(7, 11, 13) &&
+                libera_random_unit(7, 11, 13) == liberafx::math::randomUnit(7, 11, 13) &&
+                libera_random_instance_system_seed(1, 5) == liberafx::math::instanceSystemSeed(1, 5) &&
+                libera_random_particle_seed(9, 0x100000003ull) == liberafx::math::particleSeed(9, 0x100000003ull),
+        "random rule");
     if (failures != 0) return 1;
     std::printf("Interop math checks passed.\n");
     return 0;

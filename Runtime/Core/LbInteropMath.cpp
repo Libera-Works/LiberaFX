@@ -2,6 +2,12 @@
 #include "liberafx/LbInteropMath.h"
 #include "liberafx/math/LbMathDeterminism.h"
 #include "liberafx/LbVmReference.h"
+#include "liberafx/LbHostSignalContext.h"
+#include "liberafx/LbVfxRuntime.h"
+#include "liberafx/math/LbRandomMath.h"
+
+#include <array>
+#include <cstring>
 
 #include <algorithm>
 #include <cmath>
@@ -154,4 +160,82 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const Li
     for (auto index = 0u; index < count; ++index)
         values[index] = liberafx::interop_curve_detail::sample(keys, keyCount, times[index]);
     return LIBERA_OK;
+}
+
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_builtin_node_evaluate(const uint8_t typeId[16],
+    const float* inputs, uint32_t inputWords, float* outputs, uint32_t outputWords)
+{
+    using namespace liberafx;
+    if (!typeId || !outputs || (!inputs && inputWords != 0)) return LIBERA_INVALID_ARGUMENT;
+    auto count = std::size_t{};
+    const auto* nodes = builtinNodes(count);
+    const CustomNodeDescriptor* descriptor = nullptr;
+    for (auto index = std::size_t{}; index < count; ++index)
+        if (std::memcmp(nodes[index].typeId, typeId, 16) == 0) descriptor = &nodes[index];
+    if (!descriptor || !descriptor->function || descriptor->stateBytes != 0 || descriptor->branchCount != 0 ||
+        descriptor->execution != CustomExecution::Parameter)
+        return LIBERA_NODE_NOT_FOUND;
+    // Each port starts on a four-word boundary, as the VM lays them out.
+    alignas(16) std::array<float, 4u * 16u * kLbCustomMaxInputs> in{};
+    alignas(16) std::array<float, 4u * 16u * kLbCustomMaxOutputs> out{};
+    std::array<CustomValueSlot, kLbCustomMaxInputs> inputSlots{};
+    std::array<CustomValueSlot, kLbCustomMaxOutputs> outputSlots{};
+    auto given = 0u, offset = 0u;
+    for (auto index = 0u; index < descriptor->inputCount; ++index)
+    {
+        const auto words = static_cast<uint16_t>(vm::kLbVmTypeWords[descriptor->inputTypes[index] < vm::kLbVmTypeCount ? descriptor->inputTypes[index] : 0]);
+        inputSlots[index] = {descriptor->inputTypes[index], descriptor->inputIsColor[index], words, offset};
+        if (given + words > inputWords) return LIBERA_INVALID_ARGUMENT;
+        for (auto word = 0u; word < words; ++word) in[offset + word] = inputs[given + word];
+        given += words;
+        offset += (words + 3u) / 4u * 4u;
+    }
+    if (given != inputWords) return LIBERA_INVALID_ARGUMENT;
+    auto produced = 0u;
+    offset = 0u;
+    for (auto index = 0u; index < descriptor->outputCount; ++index)
+    {
+        const auto words = static_cast<uint16_t>(vm::kLbVmTypeWords[descriptor->outputTypes[index] < vm::kLbVmTypeCount ? descriptor->outputTypes[index] : 0]);
+        outputSlots[index] = {descriptor->outputTypes[index], descriptor->outputIsColor[index], words, offset};
+        produced += words;
+        offset += (words + 3u) / 4u * 4u;
+    }
+    if (produced != outputWords) return LIBERA_INVALID_ARGUMENT;
+    const HostQualitySnapshot quality{};
+    CustomNodeInvocation call{};
+    call.inputs = in.data();
+    call.inputCount = descriptor->inputCount;
+    call.inputSlots = inputSlots.data();
+    call.outputs = out.data();
+    call.outputCount = descriptor->outputCount;
+    call.outputSlots = outputSlots.data();
+    call.constants = in.data();
+    call.constantCount = offset == 0u ? 0u : in.size();
+    call.context = descriptor->context;
+    call.quality = &quality;
+    const auto result = descriptor->function(call);
+    auto cursor = 0u;
+    for (auto index = 0u; index < descriptor->outputCount; ++index)
+        for (auto word = 0u; word < outputSlots[index].words; ++word) outputs[cursor++] = out[outputSlots[index].offset + word];
+    return liberafx::interop_detail::toLiberaResult(result);
+}
+
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_word(uint32_t seed, uint32_t sampleIndex, uint32_t stream)
+{
+    return liberafx::math::randomWord(seed, sampleIndex, stream);
+}
+
+LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream)
+{
+    return liberafx::math::randomUnit(seed, sampleIndex, stream);
+}
+
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_instance_system_seed(uint32_t systemSeed, uint32_t instanceSeed)
+{
+    return liberafx::math::instanceSystemSeed(systemSeed, instanceSeed);
+}
+
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_particle_seed(uint32_t systemSeed, uint64_t id)
+{
+    return liberafx::math::particleSeed(systemSeed, id);
 }
