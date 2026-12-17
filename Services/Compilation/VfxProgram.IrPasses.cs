@@ -7,7 +7,8 @@ namespace LiberaFx.Services.Compilation;
 public sealed record VfxIrReport(bool Optimized, int Nodes, int InstructionsBefore, int InstructionsAfter,
     int CodeWordsBefore, int CodeWordsAfter, int ValueWordsBefore, int ValueWordsAfter, int ConstantWordsBefore,
     int ConstantWordsAfter, int AttributeReadsBefore, int AttributeReadsAfter, int BytesBefore, int BytesAfter,
-    int MergedReads = 0, int SharedValues = 0, int RemovedUnused = 0, int UnusedMayFail = 0);
+    int MergedReads = 0, int SharedValues = 0, int RemovedUnused = 0, int UnusedMayFail = 0,
+    int ConstantMoves = 0, int ConstantMovesGone = 0, int DryInstructionsGone = 0);
 
 public sealed partial class VfxProgram
 {
@@ -40,9 +41,20 @@ public sealed partial class VfxProgram
         var readsAfter = readIds.Count(id => ir.Plans[ir.IndexById[id]].Kind == 2);
         var (instructionsBefore, codeBefore, valuesBefore, constantsBefore) = IrCounts(before);
         var (instructionsAfter, codeAfter, valuesAfter, constantsAfter) = IrCounts(after);
+        // A constant move: a Move* table operation whose source is a constant (a Float, Vector or Color node).
+        static bool ConstantMove(Plan plan) => plan.Kind == 0 && plan.HasCode && plan.Op.ToString().StartsWith("Move", StringComparison.Ordinal) &&
+            plan.Sources.Count == 1 && plan.Sources[0].Constant >= 0;
+        var plain = BuildIr();
+        var moves = plain.Plans.Count(ConstantMove);
+        // What the passes would do here if this program were optimized (programs that are not: measurement only).
+        var dry = BuildIr();
+        RunIrPasses(dry, options);
+        var movesGone = Enumerable.Range(0, plain.Plans.Length).Count(index => ConstantMove(plain.Plans[index]) && !dry.Plans[index].HasCode);
+        var dryGone = plain.Plans.Count(plan => plan.HasCode) - dry.Plans.Count(plan => plan.HasCode);
         t_irReports?.Invoke(new(options.Optimize, _typedInstructions.Length, instructionsBefore, instructionsAfter,
             codeBefore, codeAfter, valuesBefore, valuesAfter, constantsBefore, constantsAfter, reads,
-            readsAfter, before.Length, after.Length, ir.MergedReads, ir.SharedValues, ir.RemovedUnused, ir.UnusedMayFail));
+            readsAfter, before.Length, after.Length, ir.MergedReads, ir.SharedValues, ir.RemovedUnused, ir.UnusedMayFail,
+            moves, movesGone, dryGone));
     }
 
     // Instructions (SMAP records with code), CODE words, value words and constant words of an LFXB stream.
@@ -70,6 +82,11 @@ public sealed partial class VfxProgram
         var passes = int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_IR_PASSES"), out var limit) ? limit : int.MaxValue;
         var pinned = IrPinnedNodes(ir, options);
         if (passes >= 1) MergeRepeatedReads(ir, pinned);
+        if (passes >= 2)
+        {
+            ShareCommonValues(ir, pinned);
+            RemoveUnusedResults(ir, pinned);
+        }
     }
 
     // Nodes whose own value must stay where it is: named by the caller (bound inputs, Game I/O) or by the metadata

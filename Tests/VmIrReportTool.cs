@@ -11,7 +11,7 @@ internal static class VmIrReportTool
     {
         public int Programs, Optimized, Nodes, InstructionsBefore, InstructionsAfter, CodeBefore, CodeAfter, ValuesBefore,
             ValuesAfter, ConstantsBefore, ConstantsAfter, ReadsBefore, ReadsAfter,
-            Merged, Shared, Removed, MayFail;
+            Merged, Shared, Removed, MayFail, Moves, MovesGone, DryGone, PlainMoves, PlainMovesGone, PlainDryGone, PlainInstructions;
         public long BytesBefore, BytesAfter;
 
         public void Add(VfxIrReport report)
@@ -27,12 +27,18 @@ internal static class VmIrReportTool
             BytesBefore += report.BytesBefore; BytesAfter += report.BytesAfter;
             Merged += report.MergedReads; Shared += report.SharedValues; Removed += report.RemovedUnused;
             MayFail += report.UnusedMayFail;
+            Moves += report.ConstantMoves; MovesGone += report.ConstantMovesGone; DryGone += report.DryInstructionsGone;
+            if (!report.Optimized)
+            {
+                PlainMoves += report.ConstantMoves; PlainMovesGone += report.ConstantMovesGone;
+                PlainDryGone += report.DryInstructionsGone; PlainInstructions += report.InstructionsBefore;
+            }
         }
 
         public string Row(string name) =>
             $"{name},{Programs},{Optimized},{Nodes},{InstructionsBefore},{InstructionsAfter},{CodeBefore},{CodeAfter}," +
             $"{ValuesBefore},{ValuesAfter},{ConstantsBefore},{ConstantsAfter},{ReadsBefore},{ReadsAfter},{BytesBefore},{BytesAfter}," +
-            $"{Merged},{Shared},{Removed},{MayFail}";
+            $"{Merged},{Shared},{Removed},{MayFail},{Moves},{MovesGone},{DryGone},{PlainInstructions},{PlainMoves},{PlainMovesGone},{PlainDryGone}";
     }
 
     public static void Run(string directory)
@@ -42,7 +48,8 @@ internal static class VmIrReportTool
         Console.WriteLine("group,programs,optimized,nodes,instructions_before,instructions_after,code_words_before," +
             "code_words_after,value_words_before,value_words_after,constant_words_before,constant_words_after," +
             "attribute_reads_before,attribute_reads_after,bytes_before,bytes_after,merged_reads,shared_values," +
-            "removed_unused,unused_may_fail");
+            "removed_unused,unused_may_fail,constant_moves,constant_moves_gone_if_optimized,instructions_gone_if_optimized," +
+            "unoptimized_instructions,unoptimized_constant_moves,unoptimized_moves_gone_if_optimized,unoptimized_gone_if_optimized");
         var all = new Totals();
         void Group(string name, Action compile)
         {
