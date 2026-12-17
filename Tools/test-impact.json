@@ -418,7 +418,7 @@
       "name": "Documentation site",
       "globs": [
         "docs/site/**", "Tools/Stage-Documentation.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py",
-        "Tools/Stage-ReleaseNotes.py",
+        "Tools/Stage-ReleaseNotes.py", "Tools/Stage-DocumentationVersion.py",
         "Tools/Test-RenderedDocumentation.py", ".github/workflows/pages.yml"
       ],
       "suites": ["docs-links", "docs-pages"]
