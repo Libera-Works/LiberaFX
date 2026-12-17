@@ -439,8 +439,9 @@ void System::buildBatch(std::uint32_t stageIndex)
             while (lanes * 2 <= kLbBatchMaxWidth && lanes * 2 <= capacity &&
                    std::size_t{plan.columns} * lanes * 2 * sizeof(float) <= kLbBatchChunkBytes)
                 lanes *= 2;
-#if defined(LIBERAFX_PHASE_TIMERS)
-            // #270 measure (timer builds only): LIBERAFX_BATCH_MAX_WIDTH caps the chunk, for the width sweep.
+#if defined(LIBERAFX_PHASE_TIMERS) || defined(LIBERAFX_BATCH_WIDTH_KNOB)
+            // #270 measure (timer builds, or a plain build defining LIBERAFX_BATCH_WIDTH_KNOB): LIBERAFX_BATCH_MAX_WIDTH
+            // caps the chunk, for the width sweep. Read once per plan, never in the step.
             if (const auto* cap = std::getenv("LIBERAFX_BATCH_MAX_WIDTH"))
                 while (lanes > kLbBatchLanes && lanes > static_cast<std::uint32_t>(std::strtoul(cap, nullptr, 10))) lanes /= 2;
 #endif
