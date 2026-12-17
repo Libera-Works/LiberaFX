@@ -35,13 +35,12 @@
 - **Draws attached to the owner are drawn at the owner's present pose** between steps (#283): Core corrects the owner-derived Draw Matrix rows at draw-time reads; the simulation is untouched.
 - Camera cuts and owner switches (teleport, bone change) are a **generic owner-discontinuity signal** from Game I/O, handled by ordinary graph nodes (kill, offset by delta, prefill), not a per-effect policy enum (#128, 2026-12-11).
 
-## Layers and clocks (#289, user 2026-12-17)
+## Instance game tags and time source (#289, user 2026-12-17)
 
-- **A layer belongs to an instance, never to content.** Neither the package nor a Spawnable Group holds a layer; the runtime picks it when it creates an instance (default `Game`; child instances inherit). Name stays "Layer" (engine words inside engines, LIBERA FX words in LIBERA FX). Custom layers and named clocks are defined on the runtime side (plugin's own settings or the API). Design: `docs/design/layers.md`.
-- **Instance creation takes one extensible options struct** (layer, tags, `size` first) shared with the engine runtime API (#290).
-- **Paused `Game` effects keep drawing** the frozen picture; the engine's own run-while-paused settings (Unreal tick-when-paused, Godot `process_mode`) are honoured for the `Game` clock; Unreal `CustomTimeDilation` applies.
-- **Cutscene control by tag**: hide the display of, or remove (stop and release at once), the instances alive at that moment; instances with a keep-tag stay.
-- **World Fields are not split per clock** (separate with Field tags). **Budgets are not per layer** (one world budget; menus often draw into a render target shown in the UI).
+- **No layers, no named clocks, no clock table in Core.** Core advances an instance by the delta it is given. The time source is an engine-runtime setting per component, in each engine's words: Unity scaled vs unscaled time (`useUnscaledTime` style); Godot the node's `process_mode` + ignore `Engine.time_scale`; Unreal `bTickEvenWhenPaused` + game delta (Global / Custom Time Dilation) vs real delta. Authoring and package do not change for time. Design: `docs/design/instance-tags-and-time.md`.
+- **Effect tags and game tags are never mixed.** Effect tags (Field layer tags, `WorldFieldTable.EffectTags`) are the effect designer's world (World Field etc.). Game tags are the team's game rules: set effect-wide on the asset (own card) and passed as a required container at instance creation; instance set = union; unknown tags are ignored. *Why (user):* effect space is the effect designer's, the game world is the team's rules.
+- **LIBERA FX makes no game judgment.** It offers operations by game-tag query (hide, hide and freeze, end = stop signal, kill = release at once, find handles); the game picks per tag.
+- **Render View is unchanged** (default `Game`). Instance creation takes one extensible options struct (`size` first) that #290 builds on.
 
 ## Threads (#251)
 
