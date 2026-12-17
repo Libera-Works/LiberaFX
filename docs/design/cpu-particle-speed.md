@@ -645,7 +645,9 @@ header, operands copied, switch), not the arithmetic.
 
 **The pump has nothing worth threads.** What runs per instance is the check whether a pump is needed (one pool lock
 per template); the pumps that do work (a hit's end, a spawn) are about 64 a frame and their order is the order of
-events the game reads. Instead of threads: the check reads an atomic count of pending work per pool, no lock.
+events the game reads. Instead of threads: the check takes no lock while nothing was queued since the last check
+(`GeneratorPool::hasPendingWork`: an atomic flag set where commands, events and signal events are queued; the
+exact answer under the lock otherwise, which clears it).
 
 **One VM run per template, in two parts:**
 
@@ -668,6 +670,29 @@ events the game reads. Instead of threads: the check reads an atomic count of pe
      30 Hz fixed step, time scale changing every frame, instances ending mid-frame, force-terminate) must not change,
      with a columns-off switch for the comparison.
    - Part 1 goes first; part 2 only if what remains of the node loop after part 1 is still worth it (measured).
+
+**Result of part 1** (done: `Program::decoded_`, 4 words per node plus its operands, built at load and shared by copies of
+the program; when it cannot be allocated the loop reads the bytes as before). Phase-timer builds, one launcher, the
+measure lock, two rounds each, ms per frame of the node loop (`evaluate_vm`):
+
+| Hits a frame | before | decoded once |
+| --- | --- | --- |
+| 4 | 0.058 / 0.058 | 0.049 / 0.029 |
+| 8 | 0.117 / 0.079 | 0.074 / 0.074 |
+| 16 | 0.182 / 0.232 | 0.153 / 0.202 |
+| 64 | 1.983 / 1.539 | 1.175 / 1.249 |
+
+The lock-free pending-work check: `instance_pump` 0.197 / 0.164 → 0.082 / 0.087 ms at 64 hits. The machine was noisy
+that day (frame totals of the same build moved by 3–5 ms at 64 hits between runs), so the phase rows are the evidence,
+not the totals; the identity digests did not change.
+
+**Part 2 measured, not built.** Per node the loop costs about 10–13 ns up to 16 hits and about 25 ns at 64 hits: what
+grows with the instance count is memory (2,240 instances, each with its own slot, work and defaults buffers), not
+decoding. Columns change the order of evaluation, not where each instance's values live, so they would save only the
+remaining per-node dispatch (an estimated 3–5 ns of the 10–13): about 0.2 ms a frame at 64 hits on one thread and
+0.03 ms at 16, for a second evaluation path, the run cutting and the instance-local classification. The cheaper
+lever for the 64-hit case is locality: the pool's slots, work and defaults in one block per pool (a slot also holds
+128 deferred signals, 2 KB), so the instance loop walks memory in order.
 
 Not here: removing the constant moves (converter IR, #270); the per-instance setup (`instance_setup`, 1.15 ms at 64
 hits, of which the owner reads 0.29) is the next largest host part and is measured separately.
