@@ -35,6 +35,39 @@ int main(int argc, char** argv)
     using namespace liberafx;
     try
     {
+        // #270 measure: the cost of moving one column word at a chunk width (TSC cycles per word): a copy kernel
+        // (one load, one store) and an add (two loads, one add, one store) over 64 columns, as the VM's column steps
+        // read and write them. It is the floor of a step's column traffic at that width.
+        if (argc >= 3 && std::string(argv[1]) == "--column-floor")
+        {
+            const auto width = static_cast<std::size_t>(std::stoul(argv[2]));
+            constexpr std::size_t kColumns = 64;
+            auto scratch = std::vector<float>(kColumns * width, 1.0f);
+            auto run = [&](bool add) {
+                auto best = 1e30;
+                for (auto repeat = 0; repeat < 200; ++repeat)
+                {
+                    const auto start = phase_timers::cycleCounter();
+                    for (auto pass = 0; pass < 16; ++pass)
+                        for (auto column = std::size_t{}; column + 2 < kColumns; ++column)
+                        {
+                            auto* out = scratch.data() + (column + 2) * width;
+                            const auto* a = scratch.data() + column * width;
+                            const auto* b = scratch.data() + (column + 1) * width;
+                            if (add)
+                                for (auto p = std::size_t{}; p < width; ++p) out[p] = a[p] + b[p];
+                            else
+                                for (auto p = std::size_t{}; p < width; ++p) out[p] = a[p];
+                        }
+                    const auto cycles = static_cast<double>(phase_timers::cycleCounter() - start);
+                    best = std::min(best, cycles / (16.0 * (kColumns - 2) * width));
+                }
+                return best;
+            };
+            const auto copy = run(false), add = run(true);
+            std::cout << "width,copy_cycles_per_word,add_cycles_per_result\n" << width << ',' << copy << ',' << add << '\n';
+            return scratch[width] > 1e30f ? 1 : 0;
+        }
         if (argc < 4)
             throw std::runtime_error("Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter] "
                                      "[--lanes N] [--per-lane N]");
@@ -96,16 +129,18 @@ int main(int argc, char** argv)
                 std::cout << phase_timers::phaseName(phase) << ',' << all.nanoseconds[phase] / 1e6 / frames << ','
                           << static_cast<double>(all.calls[phase]) / frames << '\n';
         // Batch value steps (timer builds only), most expensive first: kind (BatchStepKind), op, cycles per frame.
-        struct Row { std::size_t kind, op; double cycles, blocks; };
+        struct Row { std::size_t kind, op; double cycles, blocks, particles, words; };
         auto rows = std::vector<Row>{};
         const auto& steps = phase_timers::stepTotals();
         for (auto kind = std::size_t{}; kind < phase_timers::kLbStepKinds; ++kind)
             for (auto op = std::size_t{}; op < phase_timers::kLbStepOps; ++op)
                 if (steps.blocks[kind][op] != 0)
-                    rows.push_back({kind, op, static_cast<double>(steps.cycles[kind][op]) / frames, static_cast<double>(steps.blocks[kind][op]) / frames});
+                    rows.push_back({kind, op, static_cast<double>(steps.cycles[kind][op]) / frames, static_cast<double>(steps.blocks[kind][op]) / frames,
+                                    static_cast<double>(steps.particles[kind][op]) / frames, static_cast<double>(steps.words[kind][op]) / frames});
         std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.cycles > b.cycles; });
-        if (!rows.empty()) std::cout << "step_kind,op,kcycles_per_frame,blocks_per_frame\n";
-        for (const auto& row : rows) std::cout << row.kind << ',' << row.op << ',' << row.cycles / 1000 << ',' << row.blocks << '\n';
+        if (!rows.empty()) std::cout << "step_kind,op,kcycles_per_frame,blocks_per_frame,particles_per_frame,column_words_per_frame\n";
+        for (const auto& row : rows)
+            std::cout << row.kind << ',' << row.op << ',' << row.cycles / 1000 << ',' << row.blocks << ',' << row.particles << ',' << row.words << '\n';
         // #270: the value steps by how often their result can change (docs/design/vm-speed.md B).
         if (!rows.empty()) std::cout << "step_changes,kcycles_per_frame,blocks_per_frame\n";
         constexpr const char* kChanges[4] = {"constant", "instance", "frame", "particle"};

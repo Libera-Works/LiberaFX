@@ -66,6 +66,10 @@ struct StepTotals
 {
     std::uint64_t cycles[kLbStepKinds][kLbStepOps]{};
     std::uint64_t blocks[kLbStepKinds][kLbStepOps]{};
+    // #270 measure: particles evaluated (the sum of block sizes) and column words read and written (inputs and result,
+    // times particles), to split a step's cost into per-block dispatch, column traffic and arithmetic.
+    std::uint64_t particles[kLbStepKinds][kLbStepOps]{};
+    std::uint64_t words[kLbStepKinds][kLbStepOps]{};
     // #270: by the step's change class (cpu_particle_detail::ValueChange: constant, instance, frame, particle).
     std::uint64_t classCycles[4]{};
     std::uint64_t classBlocks[4]{};

@@ -6,6 +6,7 @@
 #include "LbCpuParticleBatchDecode.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <deque>
 
 namespace liberafx::cpu_particle_batch_detail {
@@ -438,6 +439,11 @@ void System::buildBatch(std::uint32_t stageIndex)
             while (lanes * 2 <= kLbBatchMaxWidth && lanes * 2 <= capacity &&
                    std::size_t{plan.columns} * lanes * 2 * sizeof(float) <= kLbBatchChunkBytes)
                 lanes *= 2;
+#if defined(LIBERAFX_PHASE_TIMERS)
+            // #270 measure (timer builds only): LIBERAFX_BATCH_MAX_WIDTH caps the chunk, for the width sweep.
+            if (const auto* cap = std::getenv("LIBERAFX_BATCH_MAX_WIDTH"))
+                while (lanes > kLbBatchLanes && lanes > static_cast<std::uint32_t>(std::strtoul(cap, nullptr, 10))) lanes /= 2;
+#endif
             plan.maxWidth = lanes;
         }
     }

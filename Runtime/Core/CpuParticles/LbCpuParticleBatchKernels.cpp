@@ -419,6 +419,13 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
             const auto cycles = phase_timers::cycleCounter() - stepStart;
             steps.cycles[kind][op] += cycles;
             ++steps.blocks[kind][op];
+            steps.particles[kind][op] += size;
+            auto words = std::uint64_t{};
+            for (auto input = 0u; input < step.inputCount; ++input)
+                words += vmTypeWords(plan.inputTypes[step.firstInput + input]);
+            if (step.kind == BatchStepKind::Table && step.op < vm::kLbVmOpCount) words += vm::kLbVmOperations[step.op].resultWords;
+            else words += 1; // Time, Attribute, Curve: one result word at least
+            steps.words[kind][op] += words * size;
             const auto changes = static_cast<std::size_t>(step.changes) % 4;
             steps.classCycles[changes] += cycles;
             ++steps.classBlocks[changes];
