@@ -415,7 +415,6 @@ void flush(const void* worldKey)
         if (batch.materialSource != first.material || batch.material.is_null())
         {
             // A new material with the first member's shader and parameter values (every member's agree: the key).
-            if (std::getenv("LIBERAFX_BATCH_SHARE_MATERIAL")) batch.material = first.material; else {
             batch.material.instantiate();
             batch.material->set_shader(first.material->get_shader());
             batch.material->set_render_priority(first.material->get_render_priority());
@@ -427,7 +426,6 @@ void flush(const void* worldKey)
                     const auto name = godot::StringName(godot::Dictionary(uniforms[index]).get("name", godot::String{}));
                     if (!perDraw(name)) batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
                 }
-            }
             }
             batch.materialSource = first.material;
             batch.bound = {};
@@ -640,36 +638,6 @@ auto describe(const void* worldKey) -> godot::Array
         entry["capacity"] = batch->capacity;
         entry["visible"] = server->multimesh_get_visible_instances(batch->multiMesh.get());
         entry["aabb"] = server->multimesh_get_custom_aabb(batch->multiMesh.get());
-        const auto buffer = server->multimesh_get_buffer(batch->multiMesh.get());
-        auto head = godot::PackedFloat32Array{};
-        for (auto index = 0; index < 16 && index < buffer.size(); ++index) head.push_back(buffer[index]);
-        entry["first_instance"] = head;
-        auto parameters = godot::Dictionary{};
-        if (batch->material.is_valid() && batch->material->get_shader().is_valid())
-        {
-            const auto uniforms = batch->material->get_shader()->get_shader_uniform_list();
-            for (auto index = 0; index < uniforms.size(); ++index)
-            {
-                const auto name = godot::StringName(godot::Dictionary(uniforms[index]).get("name", godot::String{}));
-                const auto mine = batch->material->get_shader_parameter(name);
-                const auto source = batch->materialSource.is_valid() ? batch->materialSource->get_shader_parameter(name) : godot::Variant{};
-                parameters[name] = godot::String(mine) + " | member: " + godot::String(source);
-            }
-        }
-        entry["parameters"] = parameters;
-        if (batch->values.is_valid())
-        {
-            const auto image = batch->values->get_image();
-            entry["values_size"] = image.is_valid() ? godot::Vector2i(image->get_width(), image->get_height()) : godot::Vector2i();
-            auto head = godot::PackedFloat32Array{};
-            if (image.is_valid())
-            {
-                const auto data = image->get_data();
-                const auto* floats = reinterpret_cast<const float*>(data.ptr());
-                for (auto index = 0; index < 24 && index * 4 < data.size(); ++index) head.push_back(floats[index]);
-            }
-            entry["values_head"] = head;
-        }
         out.push_back(entry);
     }
     return out;

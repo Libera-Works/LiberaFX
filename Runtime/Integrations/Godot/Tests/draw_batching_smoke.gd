@@ -3,9 +3,12 @@ extends SceneTree
 # #265 draw batching (docs/design/draw-batching.md): CPU sprites drawn through the GPU sprite chain by the players of
 # one shared effect world share one instance per batch key. Several fountains (Procedural Material) and compositions
 # (default material, atlas flipbook, parts) advance together (advance_together: the shared world, fixed 1/60 s
-# steps); one fountain is turned, so its basis keeps it out of the others' batch. Checks:
+# steps). Both fixtures simulate in world space, so a turned owner changes nothing the batch keys on: the turned
+# fountain joins the others and must still draw exactly as it does alone. The compositions draw at the world origin;
+# no fountain covers that spot, so the order between the two batches (each sorts by its centroid) cannot change the
+# picture. Checks:
 # - with batching on the world draws batches holding every fountain and composition, and the renderers' statistics
-#   count each batch once (cpu_sprite_batches, cpu_sprite_gpu_draws);
+#   count each batch once (cpu_sprite_batches), and no member draws alone (cpu_sprite_gpu_draws does not grow);
 # - the picture with batching on equals the picture of the same particles with batching off (each effect alone:
 #   segment parity, far-to-near order);
 # - Compatibility (no RenderingDevice): nothing batches and the sprites still draw.
@@ -37,6 +40,14 @@ func load_fixture(player: Variant, name: String) -> bool:
 	if atlas_texture != null:
 		player.set_texture_binding(ATLAS, atlas_texture)
 	return check(player.play_package(bytes) == 0, "%s: plays" % name)
+
+
+# The GPU sprite draws the players' renderers made alone, plus the batches they hold now (cpu_sprite_gpu_draws).
+func gpu_draws(players: Array) -> int:
+	var total := 0
+	for player in players:
+		total += int(player.get_render_stats().get("cpu_sprite_gpu_draws", 0))
+	return total
 
 
 func picture() -> Image:
@@ -85,10 +96,10 @@ func run() -> void:
 		["engine-fountain-sim-1k", Vector3(-4, 0, 0), 0.0],
 		["engine-fountain-sim-1k", Vector3(0, 0, -3), 0.0],
 		["engine-fountain-sim-1k", Vector3(4, 0, 0), 0.0],
-		["engine-fountain-sim-1k", Vector3(0, 0, 4), 0.0],
+		["engine-fountain-sim-1k", Vector3(2.5, 0, 5), 0.0],
 		["engine-fountain-sim-1k", Vector3(-6, 0, -6), 0.7],
-		["cpu-composition", Vector3(-2, 2, 2), 0.0],
-		["cpu-composition", Vector3(2, 2, 2), 0.0],
+		["cpu-composition", Vector3(-2, 2, 1), 0.0],
+		["cpu-composition", Vector3(2, 2, 3), 0.0],
 	]
 	var players: Array = []
 	for entry in layout:
@@ -102,14 +113,17 @@ func run() -> void:
 		root.add_child(holder)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		holder.add_child(player)
-		player.set_process(false)
 		if not load_fixture(player, entry[0]):
 			quit(1)
 			return
+		player.set_process(false) # after play_package, which turns processing on: only advance_together steps
 		players.append(player)
 	var others: Array = players.slice(1)
 	players[0]._test_set_draw_batching(true)
+	var alone_before := 0
 	for step in range(80):
+		if step == 70:
+			alone_before = gpu_draws(players)
 		if players[0].advance_together(others, 1.0 / 60.0) != 0:
 			check(false, "advances together")
 			break
@@ -129,11 +143,11 @@ func run() -> void:
 		check(int(batching.get("batches", -1)) == 0, "Compatibility: nothing batches (%s)" % batching)
 		check(lit(on) > 20, "Compatibility: the sprites draw (%d lit samples)" % lit(on))
 	else:
-		# Two fountain batches (the turned one alone: its basis differs) and one of the compositions; every effect drawn.
-		check(int(batching.get("batches", 0)) == 3, "three batches (%s)" % batching)
+		# One batch of the fountains (the turned one too) and one of the compositions; every effect drawn by a batch.
+		check(int(batching.get("batches", 0)) == 2, "two batches (%s)" % batching)
 		check(int(batching.get("members", 0)) == players.size(), "every draw in a batch (%s)" % batching)
 		check(batches == int(batching.get("batches", 0)), "each batch counted once (%d)" % batches)
-		check(draws == batches, "batched members draw nothing alone (%d GPU draws)" % draws)
+		check(draws == alone_before, "batched members draw nothing alone (%d GPU draws, %d ten steps before)" % [draws, alone_before])
 		# The same particles drawn alone: a zero step re-renders without simulating.
 		players[0]._test_set_draw_batching(false)
 		players[0].advance_together(others, 0.0)
@@ -152,7 +166,7 @@ func run() -> void:
 		players[0].advance_together(others, 0.0)
 		await process_frame
 		var again := await picture()
-		check(int(players[0]._test_draw_batching().get("batches", 0)) == 3, "batches return")
+		check(int(players[0]._test_draw_batching().get("batches", 0)) == 2, "batches return")
 		var back := compare(on, again)
 		check(int(back.differing) * 1000 <= int(back.samples), "batched again equals the first picture (%s)" % back)
 	for player in players:
