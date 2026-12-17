@@ -196,15 +196,15 @@ auto collecting() -> bool
     return registry().collecting != nullptr && enabled() && gpu_detail::cpuSpritesOnGpu();
 }
 
-Collect::Collect(const void* collected) : world(collected)
+Collect::Collect(const void* collected, bool batch) : world(collected), batching(batch)
 {
-    registry().collecting = collected;
+    if (batching) registry().collecting = collected;
 }
 
 Collect::~Collect()
 {
     registry().collecting = nullptr;
-    flush(world);
+    if (batching || dirty(world)) flush(world);
 }
 
 void keys(Member& member, bool parameters)

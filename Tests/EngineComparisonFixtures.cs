@@ -12,6 +12,9 @@ using LiberaFx.Services.Samples;
 //   engine-fountain-points-<N>x<1|1k>  #256: ONE effect drawing N fountains at the N points of the shared name
 //                                    LiberaComparison/Fountains (External Points, From = Shared name), each emitting
 //                                    for ~1 or ~1,000 live particles: the point-passing column of the scaling comparison
+//   engine-fountain-particle-color-1k.lfxp  #265: sim-1k whose Procedural Material's colour is a per-particle
+//                                    value (Spawn's random direction in Custom 0-2, linked to a material
+//                                    Parameter): a batch that loses its members' material values draws differently
 //   engine-fountain-template.lfxp    #151 stage 0: the engine's Fountain template rebuilt at 10000/s
 //                                    (EngineComparisonTemplateFixture)
 //   engine-fountain-spec.json        the sample's values (lifetime, size, colour, velocity, gravity, curves, rates)
@@ -61,6 +64,9 @@ internal static class EngineComparisonFixtures
             ] }).ToArray() };
             File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-sim-{label}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(variant)));
+            if (label == "1k")
+                File.WriteAllBytes(Path.Combine(directory, "engine-fountain-particle-color-1k.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithParticleColor(variant))));
         }
         var saved = SharedPointNames.Current;
         SharedPointNames.Current = [new SharedPointName(PointsId, PointsName, [])];
@@ -123,6 +129,61 @@ internal static class EngineComparisonFixtures
             ChildGraph = new([external, output], [new(external.Id, output.Id, "model", "points")]),
         };
         return rewired with { Nodes = [.. rewired.Nodes, layer] };
+    }
+
+    // #265: a per-particle value the material reads from the per-particle material values (the buffer a batch
+    // gathers from its members), in both engines: Spawn writes the random direction it already draws to Custom 0-2,
+    // the sprite renderer links them to the material's Parameter "Tint", and the material's colour is (Tint.xyz,
+    // texture alpha). Particle Color is not enough: Unity draws it from the instance colour, not that buffer.
+    static readonly Guid TintId = new("26500000-0000-0000-0000-000000000002");
+
+    static GraphSnapshot WithParticleColor(GraphSnapshot graph)
+    {
+        var recipe = new ProceduralRecipe
+        {
+            Operations =
+            [
+                new() { Id = new("26500000-0000-0000-0000-000000000001"), Kind = 30 }, // Texture Sample
+                ProceduralResourceSchema.CreatePixel(38, 0) with { Id = TintId, ParameterName = "Tint", ParameterWidth = 3 },
+            ],
+            OutputRegister = 1,
+            OutputChannels =
+            [
+                new() { Register = 2, Channel = 0 }, new() { Register = 2, Channel = 1 },
+                new() { Register = 2, Channel = 2 }, new() { Register = 1, Channel = 3 },
+            ],
+        };
+        GraphSnapshot Rewrite(GraphSnapshot current) => current with { Nodes = current.Nodes.Select(node =>
+        {
+            var child = node.ChildGraph is { } nested ? Rewrite(nested) : null;
+            if (CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn" && child is not null) child = WriteCustom(child);
+            node = node with { ChildGraph = child };
+            if (node.Kind.Value == "ProceduralMaterial")
+                return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != "proceduralState"),
+                    new("proceduralState", "string", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(recipe)))] };
+            if (node.Kind.Value == "CpuParticleSpriteDraw")
+                return node with { Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != ParticleMaterialBindings.ParameterId),
+                    new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(TintId, "Custom", 0, "XYZ")]))] };
+            return node;
+        }).ToArray() };
+        return Rewrite(graph);
+    }
+
+    // Spawn: the random direction's x, y, z → Custom 0, 1, 2.
+    static GraphSnapshot WriteCustom(GraphSnapshot spawn)
+    {
+        var output = spawn.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var direction = spawn.Nodes.Single(node => node.Name == "Deterministic random direction");
+        var lanes = Node("BreakVector3", "Direction lanes");
+        var wider = output with { Parameters = [.. (output.Parameters ?? []).Where(item => item.Id != "customCount"),
+            new("customCount", "int", JsonSerializer.SerializeToElement(3))] };
+        return spawn with
+        {
+            Nodes = [.. spawn.Nodes.Select(node => node.Id == output.Id ? wider : node), lanes],
+            Connections = [.. spawn.Connections, new(direction.Id, lanes.Id, "a", "value"),
+                new(lanes.Id, output.Id, "custom0", "x"), new(lanes.Id, output.Id, "custom1", "y"),
+                new(lanes.Id, output.Id, "custom2", "z")],
+        };
     }
 
     static GraphNodeSnapshot Node(string kind, string name, params (string Id, string Type, object Value)[] values)

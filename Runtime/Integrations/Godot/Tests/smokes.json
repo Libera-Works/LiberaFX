@@ -1465,8 +1465,8 @@
       "$comment": "#265: CPU sprites of one shared world on the GPU sprite chain draw in batches; batched pictures equal each effect drawn alone; statistics count each batch once; Compatibility batches nothing and still draws.",
       "files": [
         {
-          "from": "comparison/engine-fountain-sim-1k.lfxp",
-          "to": "engine-fountain-sim-1k.lfxp"
+          "from": "comparison/engine-fountain-particle-color-1k.lfxp",
+          "to": "engine-fountain-particle-color-1k.lfxp"
         },
         {
           "from": "particle-sprite/cpu-composition.lfxp",

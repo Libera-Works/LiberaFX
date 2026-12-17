@@ -92,8 +92,9 @@ void LiberaSharedEffectWorld::_process(double)
         reportDanglingReads(); // #203 stage C
     }
     // #265: the CPU sprites the completions draw join batches, built once after them (when collect ends).
+    // One effect has nothing to batch with: it draws as with batching off, and pays nothing for it.
     auto collect = std::optional<cpu_sprite_batches::Collect>{};
-    collect.emplace(this);
+    collect.emplace(this, ready_.size() > 1);
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         const auto index = frameIndices_[entry];
@@ -145,7 +146,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     }
     auto first = 0;
     auto collect = std::optional<cpu_sprite_batches::Collect>{}; // #265, as _process
-    collect.emplace(this);
+    collect.emplace(this, entries.size() > 1);
     for (const auto& entry : entries) {
         // Event handlers may stop/free/restart another player after the join.
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));

@@ -12,7 +12,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #265 draw batching (docs/design/draw-batching.md), as Godot's draw_batching_smoke: CPU sprites drawn through the
     /// GPU sprite chain by the effects of the shared simulation share one submission per batch key. Several fountains
-    /// (Procedural Material) and compositions (default material, atlas flipbook, parts) play in play mode (fixed 60 fps
+    /// (Procedural Material whose colour is each particle's colour, so the picture depends on the per-particle values
+    /// the batch uploads) and compositions (default material, atlas flipbook, parts) play in play mode (fixed 60 fps
     /// game time). Checks: the shared simulation draws batches holding every fountain and composition; the picture with
     /// batching on equals the picture of the same particles with batching off (time stopped: each effect alone), and the
     /// batches return when it is switched on again. Fixtures: LIBERAFX_DRAW_BATCHING_FIXTURES = the regen-fixtures.sh root.
@@ -79,11 +80,11 @@ namespace LiberaFx.Unity.Editor
                 // covers them (the order between the two batches cannot change the picture). As draw_batching_smoke.gd.
                 var layout = new (string file, Vector3 position, float turn)[]
                 {
-                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(-4, 0, 0), 0),
-                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(0, 0, -3), 0),
-                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(4, 0, 0), 0),
-                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(2.5f, 0, 5), 0),
-                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(-6, 0, -6), 40),
+                    ("comparison/engine-fountain-particle-color-1k.lfxp", new Vector3(-4, 0, 0), 0),
+                    ("comparison/engine-fountain-particle-color-1k.lfxp", new Vector3(0, 0, -3), 0),
+                    ("comparison/engine-fountain-particle-color-1k.lfxp", new Vector3(4, 0, 0), 0),
+                    ("comparison/engine-fountain-particle-color-1k.lfxp", new Vector3(2.5f, 0, 5), 0),
+                    ("comparison/engine-fountain-particle-color-1k.lfxp", new Vector3(-6, 0, -6), 40),
                     ("particle-sprite/cpu-composition.lfxp", new Vector3(-2, 2, 1), 0),
                     ("particle-sprite/cpu-composition.lfxp", new Vector3(2, 2, 3), 0),
                 };
@@ -162,7 +163,8 @@ namespace LiberaFx.Unity.Editor
             ("comparison/engine-fountain-sim-1k.lfxp", 100), ("comparison/engine-fountain-sim-1k.lfxp", 500),
         };
         static int timingCase, timingRun, timingFrame;
-        static readonly double[] timingSums = new double[2];
+        static readonly double[] timingSums = new double[2], timingRound = new double[2];
+        static string timingSpread = "";
         // Managed bytes allocated on the main thread per measured frame, off and on (batching adds none).
         static readonly long[] timingAllocated = new long[2];
         static long timingAllocatedStart;
@@ -227,14 +229,17 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.Play() == NativeResult.Ok, file + ": play: " + effect.LastError);
                 objects.Add(owner);
             }
-            timingRun = 0;
+            timingRun = -2;
             timingFrame = 0;
             timingSums[0] = timingSums[1] = 0;
+            timingSpread = "";
             timingAllocated[0] = timingAllocated[1] = 0;
         }
 
         // Runs: round r measures off then on (r even) or on then off; each run is a warm-up and the measured frames.
-        static bool TimingBatching(int run) => (run % 2 == 1) == (run / 2 % 2 == 0);
+        // Two unmeasured runs come first (off, then on): the effects reach their steady particle count (a fresh
+        // effect has fewer particles, which made the first measured run fast) and the batch path its first build.
+        static bool TimingBatching(int run) => run < 0 ? run == -1 : (run % 2 == 1) == (run / 2 % 2 == 0);
 
         static void TimingStep()
         {
@@ -249,7 +254,18 @@ namespace LiberaFx.Unity.Editor
                     timingAllocatedStart = GC.GetAllocatedBytesForCurrentThread();
                 }
                 if (++timingFrame < TimingWarmup + TimingFrames) return;
-                timingSums[batching ? 1 : 0] += timingClock.Elapsed.TotalMilliseconds / (TimingFrames - 1);
+                if (timingRun < 0)
+                {
+                    timingFrame = 0;
+                    ++timingRun;
+                    return;
+                }
+                var frameMs = timingClock.Elapsed.TotalMilliseconds / (TimingFrames - 1);
+                timingSums[batching ? 1 : 0] += frameMs;
+                // Each round's change with batching (on vs off, %): whether the rounds straddle zero shows noise.
+                timingRound[batching ? 1 : 0] = frameMs;
+                if (timingRun % 2 == 1)
+                    timingSpread += (100 * (timingRound[1] - timingRound[0]) / Math.Max(timingRound[0], 1e-6)).ToString("+0.0;-0.0") + "% ";
                 timingAllocated[batching ? 1 : 0] += GC.GetAllocatedBytesForCurrentThread() - timingAllocatedStart;
                 var (file, count) = timingCases[timingCase];
                 if (batching)
@@ -267,7 +283,7 @@ namespace LiberaFx.Unity.Editor
                 if (++timingRun < 2 * TimingRounds) return;
                 var line = "draw_batching_timing (Unity): " + Path.GetFileNameWithoutExtension(file) + " x " + count +
                     ": frame ms off " + (timingSums[0] / TimingRounds).ToString("F3") + " on " + (timingSums[1] / TimingRounds).ToString("F3") +
-                    "; managed bytes per frame off " + timingAllocated[0] / (TimingRounds * (TimingFrames - 1)) + " on " +
+                    " (rounds " + timingSpread.TrimEnd() + "); managed bytes per frame off " + timingAllocated[0] / (TimingRounds * (TimingFrames - 1)) + " on " +
                     timingAllocated[1] / (TimingRounds * (TimingFrames - 1));
                 Check(timingAllocated[1] <= timingAllocated[0], line + ": batching allocates nothing per frame");
                 File.AppendAllText(TimingPath, line + "\n");

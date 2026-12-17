@@ -1,7 +1,8 @@
 extends SceneTree
 
 # #265 draw batching (docs/design/draw-batching.md): CPU sprites drawn through the GPU sprite chain by the players of
-# one shared effect world share one instance per batch key. Several fountains (Procedural Material) and compositions
+# one shared effect world share one instance per batch key. Several fountains (Procedural Material whose colour is
+# each particle's colour, so the picture depends on the per-particle values the batch uploads) and compositions
 # (default material, atlas flipbook, parts) advance together (advance_together: the shared world, fixed 1/60 s
 # steps). Both fixtures simulate in world space, so a turned owner changes nothing the batch keys on: the turned
 # fountain joins the others and must still draw exactly as it does alone. The compositions draw at the world origin;
@@ -93,11 +94,11 @@ func run() -> void:
 	camera.make_current()
 	# Fountains along x and in depth (z), one turned; compositions beside them.
 	var layout := [
-		["engine-fountain-sim-1k", Vector3(-4, 0, 0), 0.0],
-		["engine-fountain-sim-1k", Vector3(0, 0, -3), 0.0],
-		["engine-fountain-sim-1k", Vector3(4, 0, 0), 0.0],
-		["engine-fountain-sim-1k", Vector3(2.5, 0, 5), 0.0],
-		["engine-fountain-sim-1k", Vector3(-6, 0, -6), 0.7],
+		["engine-fountain-particle-color-1k", Vector3(-4, 0, 0), 0.0],
+		["engine-fountain-particle-color-1k", Vector3(0, 0, -3), 0.0],
+		["engine-fountain-particle-color-1k", Vector3(4, 0, 0), 0.0],
+		["engine-fountain-particle-color-1k", Vector3(2.5, 0, 5), 0.0],
+		["engine-fountain-particle-color-1k", Vector3(-6, 0, -6), 0.7],
 		["cpu-composition", Vector3(-2, 2, 1), 0.0],
 		["cpu-composition", Vector3(2, 2, 3), 0.0],
 	]

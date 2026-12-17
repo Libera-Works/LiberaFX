@@ -75,12 +75,15 @@ struct Member final {
 auto collecting() -> bool;
 void setEnabled(bool enabled);
 auto enabled() -> bool;
+// batching false (one effect in the world: nothing to batch with): nothing joins, and only a batch whose members left
+// is rebuilt (dropped) at the end.
 struct Collect final {
-    explicit Collect(const void* world);
+    Collect(const void* world, bool batching);
     ~Collect();
     Collect(const Collect&) = delete;
     auto operator=(const Collect&) -> Collect& = delete;
     const void* world;
+    bool batching;
 };
 // The member's batch key and batch slot (the key without the material's per-frame parameters), from its sprites,
 // material, frame and sort. The flush works them out, only while the world has two or more drawing members;

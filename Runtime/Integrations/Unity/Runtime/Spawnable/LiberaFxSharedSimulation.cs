@@ -196,7 +196,7 @@ namespace LiberaFx.Unity
                 // Preflight errors execute nothing; fall back per instance on the
                 // owner thread. A failed instance never suppresses other effects.
                 // #265: the CPU sprites the completions draw join batches, built once after them (End).
-                LiberaFxCpuSpriteBatches.Begin();
+                LiberaFxCpuSpriteBatches.Begin(valid > 1);
                 try
                 {
                 for (var i = 0; i < valid; ++i)

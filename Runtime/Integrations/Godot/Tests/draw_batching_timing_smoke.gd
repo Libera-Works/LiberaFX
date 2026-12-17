@@ -95,18 +95,27 @@ func run() -> void:
 				return
 			var sums := {false: [0.0, 0.0], true: [0.0, 0.0]}
 			var batched := {}
+			# Two unmeasured runs first (off, then on): the players reach their steady particle count (fresh players
+			# have fewer particles, which made the first measured run fast) and the batch path its first build.
+			await measure(players, false)
+			await measure(players, true)
+			# Each round's frame ms change with batching (on vs off, %): whether the rounds straddle zero shows noise.
+			var rounds := {false: 0.0, true: 0.0}
+			var spread := PackedStringArray()
 			for round in ROUNDS:
 				# Alternating, the order swapped each round, so drift on the machine falls on both.
 				for batching in ([false, true] if round % 2 == 0 else [true, false]):
 					var result: Dictionary = await measure(players, batching)
 					sums[batching][0] += result.frame
 					sums[batching][1] += result.advance
+					rounds[batching] = result.frame
 					if batching:
 						batched = result
+				spread.append("%+.1f%%" % (100.0 * (rounds[true] - rounds[false]) / max(rounds[false], 0.000001)))
 			var off: Array = sums[false]
 			var on: Array = sums[true]
-			print("draw_batching_timing: %s x %d: frame ms off %.3f on %.3f; advance_together ms off %.3f on %.3f; %d batches holding %d" %
-				[file.get_basename(), count, off[0] / ROUNDS, on[0] / ROUNDS, off[1] / ROUNDS, on[1] / ROUNDS,
+			print("draw_batching_timing: %s x %d: frame ms off %.3f on %.3f (rounds %s); advance_together ms off %.3f on %.3f; %d batches holding %d" %
+				[file.get_basename(), count, off[0] / ROUNDS, on[0] / ROUNDS, " ".join(spread), off[1] / ROUNDS, on[1] / ROUNDS,
 				int(batched.get("batches", 0)), int(batched.get("members", 0))])
 			# About a thousand live particles each: every player draws, all in one batch. One live particle: a player
 			# between particles draws nothing that frame, so only "one batch at most". A single player draws alone.

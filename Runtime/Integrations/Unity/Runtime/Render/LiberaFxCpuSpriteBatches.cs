@@ -119,14 +119,18 @@ namespace LiberaFx.Unity
             Collecting = false;
         }
 
-        internal static void Begin()
+        // batching false (one effect in the simulation: nothing to batch with): nothing joins, so it draws as with
+        // batching off and pays nothing for it; End only rebuilds (drops) a batch whose members left.
+        internal static void Begin(bool batching)
         {
-            Collecting = Enabled;
+            Collecting = Enabled && batching;
         }
 
         internal static void End()
         {
+            var collected = Collecting;
             Collecting = false;
+            if (!collected && !dirty) return;
             Flush();
         }
 
