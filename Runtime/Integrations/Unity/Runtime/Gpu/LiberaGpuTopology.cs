@@ -133,6 +133,7 @@ namespace LiberaFx.Unity
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
         /// <summary>#249: the Ribbon renderer's Render Graph reads LOD Fade; LodFade: the value its next build reads.</summary>
         internal bool ReadsLodFade => renderPass?.ReadsLodFade ?? false;
+        internal bool ReadsView => renderPass?.ReadsView ?? false; // #285 built per camera
         internal Vector4 LodFade = new Vector4(1, 1, 0, 0);
         internal Material Material => surface?.Material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;
@@ -265,7 +266,7 @@ namespace LiberaFx.Unity
             // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
             var skipped = DrawSkipped && !PublishOnly;
             if (skipped && draw.links == 0) return;
-            if (!skipped) RunFadeVariants(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #258
+            if (!skipped) RunFadeVariants(pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity); // #258, #285
             renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity, LodFade);
             if (skipped) return;
             Dispatch(argsKernel, particles, 1);

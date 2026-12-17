@@ -256,6 +256,9 @@ namespace LiberaFx.Unity
             // #128: the camera that draws the scope's Render View (Game: the billboard camera, else Camera.main).
             var cam = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView,
                 definition.billboardCamera ? definition.billboardCamera : Camera.main);
+            // #285: a card split per camera builds this copy for its camera.
+            var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
+            if (own) cam = own;
             drawnOnGpu = false;
             if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)
             {

@@ -56,7 +56,7 @@ namespace LiberaFx.Unity
     /// with Core's hysteresis rule (libera_lod_band_for), kept per (owner, scope, camera); a camera not asked about for
     /// 60 frames is forgotten. The tier is the game's (LiberaFxQuality.Tier), else the profile's default, else High.
     /// </summary>
-    internal static class LiberaFxLodViews
+    internal static partial class LiberaFxLodViews
     {
         struct State
         {
@@ -125,6 +125,8 @@ namespace LiberaFx.Unity
             var result = new Vector4(1, 1, 0, 0);
             var levels = sort?.lod;
             if (levels == null || sort.lodEntry < 0 || !owner) return result;
+            // #285: render data built for one camera reads that camera's value.
+            if (buildGroup >= 0 && BuildCamera(sort, owner) is { } own && own) return FadeFor(own, sort, owner);
             // §8.2.8: render data built for one group of cameras reads that group's value.
             if (buildGroup >= 0 && Groups(sort, owner) is { } grouped && buildGroup < grouped.values.Count)
                 return grouped.values[buildGroup];
@@ -162,6 +164,7 @@ namespace LiberaFx.Unity
 
         /// <summary>#249: the group of camera for the renderer this frame (0 for a camera not grouped).</summary>
         internal static int GroupOf(Camera camera, LiberaFxDrawSort sort, Transform owner) =>
+            CameraGroupOf(camera, sort, owner) is int own ? own : // #285 split per camera
             camera && Groups(sort, owner) is { } grouped && grouped.cameras.TryGetValue(camera.GetHashCode(), out var group) ? group : 0;
 
         /// <summary>#249: while it lives, LodFade gives that group's value (-1: the strongest camera's).</summary>
@@ -355,6 +358,7 @@ namespace LiberaFx.Unity
             foreach (var pair in groupings)
                 if (frame - pair.Value.frame > ForgetFrames) staleGroupings.Add(pair.Key);
             foreach (var key in staleGroupings) groupings.Remove(key);
+            ForgetCameraGroupings(frame);
         }
         static readonly List<(int, LiberaFxLodLevels, int)> staleGroupings = new List<(int, LiberaFxLodLevels, int)>();
 
@@ -364,6 +368,8 @@ namespace LiberaFx.Unity
             states.Clear();
             fading.Clear();
             groupings.Clear();
+            cameraGroupings.Clear();
+            rendering.Clear();
         }
     }
 }

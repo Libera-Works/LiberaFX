@@ -420,6 +420,7 @@ namespace LiberaFx.Unity
                 return;
             }
             EnsureCallbacks();
+            LiberaFxLodViews.NoteRendering(camera); // #285 the cameras per-camera cards build for
             GeometryUtility.CalculateFrustumPlanes(camera, frustum);
             foreach (var submission in submissions)
             {

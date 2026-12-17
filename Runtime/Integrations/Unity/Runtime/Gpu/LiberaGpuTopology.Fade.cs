@@ -11,13 +11,19 @@ namespace LiberaFx.Unity
     {
         readonly List<GraphicsBuffer> fadePoints = new List<GraphicsBuffer>();
         readonly List<Vector4> fadeValues = new List<Vector4>();
+        readonly List<Camera> fadeCameras = new List<Camera>();
         Transform fadeOwner;
 
-        /// <summary>The LOD Fade of each further group of cameras this step (group 0's is LodFade); owner: the scope owner.</summary>
-        internal void SetFadeGroups(IReadOnlyList<Vector4> further, Transform owner)
+        /// <summary>
+        /// The LOD Fade of each further group of cameras this step (group 0's is LodFade); owner: the scope owner. #285
+        /// cameras: a ribbon split per camera, each further group's camera (its copy's Render Graph runs with that view).
+        /// </summary>
+        internal void SetFadeGroups(IReadOnlyList<Vector4> further, Transform owner, IReadOnlyList<Camera> cameras = null)
         {
             fadeValues.Clear();
             if (further != null) fadeValues.AddRange(further);
+            fadeCameras.Clear();
+            if (cameras != null) fadeCameras.AddRange(cameras);
             fadeOwner = owner;
         }
 
@@ -35,7 +41,8 @@ namespace LiberaFx.Unity
                     fadePoints.Add(new GraphicsBuffer(GraphicsBuffer.Target.Structured | GraphicsBuffer.Target.CopyDestination,
                         points.count, points.stride));
                 Graphics.CopyBuffer(points, fadePoints[index]);
-                renderPass.Run(fadePoints[index], counters, pointCapacity, time, qualityTier, camera, effectToWorld, fadeValues[index]);
+                var view = index < fadeCameras.Count && fadeCameras[index] ? fadeCameras[index] : camera;
+                renderPass.Run(fadePoints[index], counters, pointCapacity, time, qualityTier, view, effectToWorld, fadeValues[index]);
             }
         }
 

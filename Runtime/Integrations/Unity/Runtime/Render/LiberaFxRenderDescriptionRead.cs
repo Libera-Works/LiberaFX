@@ -184,6 +184,7 @@ namespace LiberaFx.Unity
                 sortMode = info.sortMode,
                 sortMethod = info.sortMethod,
                 sortResolution = info.sortResolution,
+                viewDependent = info.viewDependent,
                 sortBox = info.boundsMode == NativeDescriptions.BoundsFixed,
                 sortBoxCenter = new double[] { info.boundsCenter[0], info.boundsCenter[1], info.boundsCenter[2] },
                 sortBoxExtent = new double[] { info.boundsExtent[0], info.boundsExtent[1], info.boundsExtent[2] },

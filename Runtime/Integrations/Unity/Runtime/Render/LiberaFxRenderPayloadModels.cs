@@ -184,6 +184,7 @@ namespace LiberaFx.Unity
         public float drawScale;
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint sortMode;
+        public uint viewDependent; // #285 why the draw depends on the camera (LIBERA_VIEW_DEPENDENT_* bits)
         // #226 the method (0 exact, 1 cells, 2 buckets) and its resolution.
         public uint sortMethod, sortResolution;
         // #226 Cells / Buckets on the GPU sprite chain (#151 fix 2b) cut over the Fixed box (effect space, as Core gives it).
