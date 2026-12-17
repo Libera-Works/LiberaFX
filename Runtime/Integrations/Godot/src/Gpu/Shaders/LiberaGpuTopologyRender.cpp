@@ -687,32 +687,84 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     }
     return clamp(value / weight, 0.0, 1.0);
 }
+// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+{
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    float v = dot(g, f - vec3(offset));
+    n.x += w * v;
+    n.yzw += w * g + v * weightDerivatives;
+}
+// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+// expressions and order, so n0, n1 and n2 equal three separate calls.
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n1 = n0;
+    n2 = n0;
+    if (!LiberaGpuNoiseDomain(p)) return;
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
+    uvec3 hs = uvec3(LiberaGpuHash(seeds.x), LiberaGpuHash(seeds.y), LiberaGpuHash(seeds.z));
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        float w = weights.x * weights.y * weights.z;
+        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+)LFX"
+R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+    }
+}
 vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
-    // The three potentials from one call site (#195): fewer inlined copies, a faster first shader compile.
-    vec3 dx = vec3(0.0, 0.0, 0.0);
-    vec3 dy = vec3(0.0, 0.0, 0.0);
-    vec3 dz = vec3(0.0, 0.0, 0.0);
-    for (uint axis = 0u; axis < 3u; ++axis)
-    {
-        uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
-        vec3 derivative = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ salt), octaves, gain).yzw;
-        if (axis == 0u) dx = derivative;
-        else if (axis == 1u) dy = derivative;
-        else dz = derivative;
-    }
+    // The three potentials (LiberaGpuFbmDerivative3D with three seeds) octave by octave in one lattice walk (#270),
+    // from one call site (#195).
+    uvec3 seeds = uvec3(LiberaGpuHash(seed ^ 0xa511e9b3u), LiberaGpuHash(seed ^ 0x63d83595u), LiberaGpuHash(seed ^ 0xb8d4c729u));
+    vec4 sumX = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 sumY = sumX;
+    vec4 sumZ = sumX;
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        vec4 n0 = vec4(0.0, 0.0, 0.0, 0.0);
+        vec4 n1 = n0;
+        vec4 n2 = n0;
+        LiberaGpuGradientNoiseDerivative3DTriple(p * frequency,
+            uvec3(LiberaGpuHash(seeds.x ^ uint(octave)), LiberaGpuHash(seeds.y ^ uint(octave)), LiberaGpuHash(seeds.z ^ uint(octave))), n0, n1, n2);
+        sumX.x += amplitude * n0.x;
+        sumX.yzw += amplitude * frequency * n0.yzw;
+        sumY.x += amplitude * n1.x;
+        sumY.yzw += amplitude * frequency * n1.yzw;
+        sumZ.x += amplitude * n2.x;
+        sumZ.yzw += amplitude * frequency * n2.yzw;
         weight += amplitude;
         frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
+    vec3 dx = sumX.yzw / weight;
+    vec3 dy = sumY.yzw / weight;
+    vec3 dz = sumZ.yzw / weight;
     // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
     // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
     // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
@@ -730,8 +782,7 @@ float LiberaGpuWrapDegrees(float radians)
     float degrees = radians * 57.29577951308232;
     return degrees >= 180.0 ? degrees - 360.0 : degrees;
 }
-)LFX"
-R"LFX(vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
+vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 {
     return vec4(((a.w * b.x + a.x * b.w) + a.y * b.z) - a.z * b.y,
         ((a.w * b.y - a.x * b.z) + a.y * b.w) + a.z * b.x,
@@ -907,7 +958,8 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
@@ -973,8 +1025,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
-)LFX"
-R"LFX(        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
+        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
         return LiberaGpuFiniteOrZero(r);
@@ -1160,7 +1211,8 @@ bool LiberaTopologyStripClosed(vec4 strip)
 // strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
 uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
 {
-    if (a > first) return a - 1u;
+)LFX"
+R"LFX(    if (a > first) return a - 1u;
     return closed && last > first + 1u ? last - 1u : a;
 }
 
@@ -1238,8 +1290,7 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     {
         float ox = x;
         x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
-)LFX"
-R"LFX(        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
     }
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
 }
@@ -1432,7 +1483,8 @@ void FrameMain(uvec3 id)
                 side = LiberaTopologyStripSafeNormal(previousSide - tangent * dot(previousSide, tangent), vec3(0.0, 0.0, 0.0));
             if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, vec3(0.0, 0.0, 0.0), 0u);
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
-            // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
+)LFX"
+R"LFX(            // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             vec3 reference = cross(side, tangent);
             bits = LiberaTopologyStripPackNormal(length(reference) > 0.000000000001 ? reference : normal);
             previousSide = side;
@@ -2147,32 +2199,84 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     }
     return clamp(value / weight, 0.0, 1.0);
 }
+// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+{
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    float v = dot(g, f - vec3(offset));
+    n.x += w * v;
+    n.yzw += w * g + v * weightDerivatives;
+}
+// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+// expressions and order, so n0, n1 and n2 equal three separate calls.
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n1 = n0;
+    n2 = n0;
+    if (!LiberaGpuNoiseDomain(p)) return;
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
+    uvec3 hs = uvec3(LiberaGpuHash(seeds.x), LiberaGpuHash(seeds.y), LiberaGpuHash(seeds.z));
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        float w = weights.x * weights.y * weights.z;
+        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+)LFX"
+R"LFX(        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+    }
+}
 vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
-    // The three potentials from one call site (#195): fewer inlined copies, a faster first shader compile.
-    vec3 dx = vec3(0.0, 0.0, 0.0);
-    vec3 dy = vec3(0.0, 0.0, 0.0);
-    vec3 dz = vec3(0.0, 0.0, 0.0);
-    for (uint axis = 0u; axis < 3u; ++axis)
-    {
-        uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
-        vec3 derivative = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ salt), octaves, gain).yzw;
-        if (axis == 0u) dx = derivative;
-        else if (axis == 1u) dy = derivative;
-        else dz = derivative;
-    }
+    // The three potentials (LiberaGpuFbmDerivative3D with three seeds) octave by octave in one lattice walk (#270),
+    // from one call site (#195).
+    uvec3 seeds = uvec3(LiberaGpuHash(seed ^ 0xa511e9b3u), LiberaGpuHash(seed ^ 0x63d83595u), LiberaGpuHash(seed ^ 0xb8d4c729u));
+    vec4 sumX = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 sumY = sumX;
+    vec4 sumZ = sumX;
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        vec4 n0 = vec4(0.0, 0.0, 0.0, 0.0);
+        vec4 n1 = n0;
+        vec4 n2 = n0;
+        LiberaGpuGradientNoiseDerivative3DTriple(p * frequency,
+            uvec3(LiberaGpuHash(seeds.x ^ uint(octave)), LiberaGpuHash(seeds.y ^ uint(octave)), LiberaGpuHash(seeds.z ^ uint(octave))), n0, n1, n2);
+        sumX.x += amplitude * n0.x;
+        sumX.yzw += amplitude * frequency * n0.yzw;
+        sumY.x += amplitude * n1.x;
+        sumY.yzw += amplitude * frequency * n1.yzw;
+        sumZ.x += amplitude * n2.x;
+        sumZ.yzw += amplitude * frequency * n2.yzw;
         weight += amplitude;
         frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
+    vec3 dx = sumX.yzw / weight;
+    vec3 dy = sumY.yzw / weight;
+    vec3 dz = sumZ.yzw / weight;
     // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
     // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
     // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
@@ -2190,8 +2294,7 @@ float LiberaGpuWrapDegrees(float radians)
     float degrees = radians * 57.29577951308232;
     return degrees >= 180.0 ? degrees - 360.0 : degrees;
 }
-)LFX"
-R"LFX(vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
+vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 {
     return vec4(((a.w * b.x + a.x * b.w) + a.y * b.z) - a.z * b.y,
         ((a.w * b.y - a.x * b.z) + a.y * b.w) + a.z * b.x,
@@ -2367,7 +2470,8 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
-    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
@@ -2433,8 +2537,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
-)LFX"
-R"LFX(        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
+        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
         return LiberaGpuFiniteOrZero(r);
@@ -2620,7 +2723,8 @@ bool LiberaTopologyStripClosed(vec4 strip)
 // strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
 uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
 {
-    if (a > first) return a - 1u;
+)LFX"
+R"LFX(    if (a > first) return a - 1u;
     return closed && last > first + 1u ? last - 1u : a;
 }
 
@@ -2698,8 +2802,7 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     {
         float ox = x;
         x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
-)LFX"
-R"LFX(        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
     }
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
 }
@@ -2892,7 +2995,8 @@ void FrameMain(uvec3 id)
                 side = LiberaTopologyStripSafeNormal(previousSide - tangent * dot(previousSide, tangent), vec3(0.0, 0.0, 0.0));
             if (length(side) <= 0.000000000001) side = LiberaTopologyStripSide(tangent, vec3(0.0, 0.0, 0.0), 0u);
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
-            // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
+)LFX"
+R"LFX(            // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             vec3 reference = cross(side, tangent);
             bits = LiberaTopologyStripPackNormal(length(reference) > 0.000000000001 ? reference : normal);
             previousSide = side;

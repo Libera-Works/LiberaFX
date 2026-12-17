@@ -188,10 +188,10 @@ void LiberaWorldFieldNoiseDerivativeTriple(float3 p, uint3 seeds, inout float4 n
         float3 dw = float3(o.x != 0 ? dt.x : -dt.x, o.y != 0 ? dt.y : -dt.y, o.z != 0 ? dt.z : -dt.z);
         float weight = w.x * w.y * w.z;
         float3 weightDerivatives = float3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z);
-        uint shared = uint(c.x + o.x) ^ (o.y != 0 ? hy1 : hy0) ^ (o.z != 0 ? hz1 : hz0);
-        LiberaWorldFieldCurlCorner(LiberaWorldFieldHash(shared ^ hs.x), f, o, weight, weightDerivatives, n0);
-        LiberaWorldFieldCurlCorner(LiberaWorldFieldHash(shared ^ hs.y), f, o, weight, weightDerivatives, n1);
-        LiberaWorldFieldCurlCorner(LiberaWorldFieldHash(shared ^ hs.z), f, o, weight, weightDerivatives, n2);
+        uint cornerHash = uint(c.x + o.x) ^ (o.y != 0 ? hy1 : hy0) ^ (o.z != 0 ? hz1 : hz0);
+        LiberaWorldFieldCurlCorner(LiberaWorldFieldHash(cornerHash ^ hs.x), f, o, weight, weightDerivatives, n0);
+        LiberaWorldFieldCurlCorner(LiberaWorldFieldHash(cornerHash ^ hs.y), f, o, weight, weightDerivatives, n1);
+        LiberaWorldFieldCurlCorner(LiberaWorldFieldHash(cornerHash ^ hs.z), f, o, weight, weightDerivatives, n2);
     }
 }
 float3 LiberaWorldFieldCurl(float3 p, uint seed, int octaves, float gain)
@@ -580,7 +580,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p LIBERA_CONT
             }
         }
         if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
-        // Lingering wind (shared grid): trilinear lookup of the block at word 20, added to Force.
+        // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u LIBERA_CONTEXT_ARGS);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p LIBERA_CONTEXT_ARGS);
     }

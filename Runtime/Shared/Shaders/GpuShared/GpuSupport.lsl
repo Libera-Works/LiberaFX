@@ -267,10 +267,10 @@ void LiberaGpuGradientNoiseDerivative3DTriple(float3 p, uint3 seeds, inout float
         float3 derivatives = float3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         float w = weights.x * weights.y * weights.z;
         float3 weightDerivatives = float3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
-        uint shared = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
-        LiberaGpuCurlCorner(LiberaGpuHash(shared ^ hs.x), f, offset, w, weightDerivatives, n0);
-        LiberaGpuCurlCorner(LiberaGpuHash(shared ^ hs.y), f, offset, w, weightDerivatives, n1);
-        LiberaGpuCurlCorner(LiberaGpuHash(shared ^ hs.z), f, offset, w, weightDerivatives, n2);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
     }
 }
 float3 LiberaGpuCurlNoise(float3 p, uint seed, int octaves, float gain)
