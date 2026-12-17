@@ -263,6 +263,30 @@ Two changes followed, both measured interleaved in one locked session (3 rounds,
 Both are within noise. The Calls' cost is in the operations themselves, not in calling them: World Field (Vector3)
 takes about 270 cycles per particle in `FieldVortexPuff` and 6,500 in `FieldWebLines`, Curl Noise about 1,780.
 
+#### Operation bodies (2026-12-17)
+
+Faster bodies for the costliest operations, each bit-identical to the code it replaces (same candidates, same float
+operations in the same order). Interleaved in one locked session per change (3 rounds, median ms per frame, 1 lane):
+
+- **Ribbon-shaped World Fields** (`PolylineIndex::query`): a segment whose bounding sphere is provably farther than
+  `min(best, radius)` is skipped before its exact distance. The nearest segment, the distance and the budget count are
+  unchanged (FieldTests compares the bits with the previous full scan, ties on shared vertices included). World Field
+  (Vector3) in `FieldWebLines`: 6,500 → 2,840 cycles per particle; `FieldWebLines` 0.529 → 0.383 ms (−28 %).
+- **Curl noise** (`LbFieldNoise.h curl`): its three FBMs walk the lattice once per octave; cell, fade weights and the
+  shared hashes are computed once, and each FBM keeps its own float sums in the old order (NoiseNodeTests compares the
+  bits with the three separate FBMs). About 1,780 → 1,000 cycles per particle; `ReferenceFire` −30 %,
+  `ReferenceSmoke` −29 %, `ReferenceAura` −23 %, `CpuDriftHome` −26 %. The GPU (`LiberaGpuCurlNoise`) is unchanged.
+
+Measured but not changed:
+
+- **Point Set reads** (130–200 cycles per particle): the cost is spread over the input checks, three random numbers,
+  the weighted pick and the location encoding; no single part dominates.
+- **Matrix operations**: the math itself (micro-benchmark, cycles per call: Decompose 524, of which the three
+  deterministic `atan2` take 186 and the rebuild check's three `sinCos` about 90; Inverse 188; Compose 115; Multiply
+  32). The deterministic functions are long serial polynomials; evaluating them differently would change their bits.
+  In the VM each of these operations also pays about 75 cycles per particle to gather its 12–28 input words from the
+  columns and write its result back (Multiply: 107 in the VM against 32 for the math).
+
 ## Existing code these rules affect
 
 `VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,

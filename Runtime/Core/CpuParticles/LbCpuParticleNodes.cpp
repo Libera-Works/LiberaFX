@@ -412,615 +412,615 @@ auto PathIndex::query(std::size_t slot, std::uint64_t id) const noexcept -> Path
 // operation by particleOperation(); the batch runs every Call through them the same way.
 struct System::ParticleOps final
 {
-    static auto op0(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op1(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op2(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op3(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op5(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op6(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op7(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op8(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op9(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op10(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op11(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op12(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op13(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op14(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op15(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op16(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op17(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op18(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op19(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op20(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op21(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto op22(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto pathPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto collideSceneDepth(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto worldField(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto neighbors(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto lifetimeColor(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto deltaEmitterMatrixRow(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto deltaEmitterPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto pointSetSample(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto curveLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto pointSetRead(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto readCustom4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto stageEntry(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto readAttribute(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto spawnIndex(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto readCustom(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto readByIdFound(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto readById(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto writeLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto configureConstraints(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto emitEvent(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto setCustom(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto setAttribute(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto emitterShape(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
 };
 
-auto System::ParticleOps::op0(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::pathPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        // Particle Path Position (Break segments). 0x6C Bool: kind 0 found.
-        // 0x6B Float, segment-local: 1 index, 2 count, 3 normalized,
-        // 4 distance, 5 length, 6 previous (older) ID, 7 next (newer) ID,
-        // 8 segment ID (its oldest particle).
-        call.outputs[0] = 0.0;
-        const auto selectorValue = call.inputs[0];
-        if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
-            selectorValue > 8)
-        {
-            return Result::InvalidArgument;
-        }
-        const auto selector = static_cast<int>(selectorValue);
-        if ((operation == 0x6C) != (selector == 0))
-        {
-            return Result::InvalidArgument;
-        }
-        const auto path = system.pathIndex->query(particle, particleData.id[particle]);
-        const double values[9] = {path.found ? 1.0 : 0.0, path.index, path.count, path.normalized,
-            path.distance, path.length, path.previousId, path.nextId, path.segmentId};
-        call.outputs[0] = values[selector];
-        return Result::Ok;
+    // Particle Path Position (Break segments). 0x6C Bool: kind 0 found.
+    // 0x6B Float, segment-local: 1 index, 2 count, 3 normalized,
+    // 4 distance, 5 length, 6 previous (older) ID, 7 next (newer) ID,
+    // 8 segment ID (its oldest particle).
+    call.outputs[0] = 0.0;
+    const auto selectorValue = call.inputs[0];
+    if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
+        selectorValue > 8)
+    {
+        return Result::InvalidArgument;
+    }
+    const auto selector = static_cast<int>(selectorValue);
+    if ((operation == 0x6C) != (selector == 0))
+    {
+        return Result::InvalidArgument;
+    }
+    const auto path = system.pathIndex->query(particle, particleData.id[particle]);
+    const double values[9] = {path.found ? 1.0 : 0.0, path.index, path.count, path.normalized,
+        path.distance, path.length, path.previousId, path.nextId, path.segmentId};
+    call.outputs[0] = values[selector];
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op1(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::collideSceneDepth(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
-        const auto in = [&call](unsigned input, unsigned lane) { return static_cast<double>(call.inputs[input * 4 + lane]); };
-        const double position[3] = {in(0, 0), in(0, 1), in(0, 2)}, velocity[3] = {in(1, 0), in(1, 1), in(1, 2)};
-        const auto response = scene_depth::collide(system.sceneDepth, system.sceneWorld, system.sceneInverse, position,
-            velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0));
-        for (auto lane = 0u; lane < 3; ++lane)
-        {
-            call.outputs[call.outputSlots[0].offset + lane] = static_cast<float>(response.position[lane]);
-            call.outputs[call.outputSlots[1].offset + lane] = static_cast<float>(response.velocity[lane]);
-        }
-        call.outputs[call.outputSlots[2].offset] = static_cast<float>(response.hit);
-        return Result::Ok;
+    // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
+    const auto in = [&call](unsigned input, unsigned lane) { return static_cast<double>(call.inputs[input * 4 + lane]); };
+    const double position[3] = {in(0, 0), in(0, 1), in(0, 2)}, velocity[3] = {in(1, 0), in(1, 1), in(1, 2)};
+    const auto response = scene_depth::collide(system.sceneDepth, system.sceneWorld, system.sceneInverse, position,
+        velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0));
+    for (auto lane = 0u; lane < 3; ++lane)
+    {
+        call.outputs[call.outputSlots[0].offset + lane] = static_cast<float>(response.position[lane]);
+        call.outputs[call.outputSlots[1].offset + lane] = static_cast<float>(response.velocity[lane]);
+    }
+    call.outputs[call.outputSlots[2].offset] = static_cast<float>(response.hit);
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op2(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::worldField(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        // World Field (#82 W2): selector, Field index (inputs four lanes apart).
-        // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
-        // 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
-        // 14-16 tangent xyz (Ribbon shape), all in effect space; with memory
-        // (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
-        // External shapes (W7a): 20-22 velocity of the nearest shape.
-        // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
-        // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
-        // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too.
-        const auto width = operation == 0x75 ? 4 : operation == 0x72 ? 3 : 1;
-        for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
-        const auto selector = call.inputs[0];
-        const auto field = call.inputs[4];
-        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 27 ||
-            !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
-            field >= static_cast<double>(system.worldFields->size()) ||
-            (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
-            (width == 4 && selector != 23 && selector != 27) || (width == 1 && selector > 19))
-        {
-            return Result::InvalidArgument;
-        }
-        const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
-            particleData.position[2][particle]};
-        const auto index = static_cast<std::size_t>(field);
-        // Unbound (a host advanced outside an EffectWorld): nothing collected.
-        const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
-            : liberafx::world_field::Sample{};
-        if (sample.overBudget) return Result::InstructionBudgetExceeded;
-        const double values[31] = {sample.influence, sample.inside,
-            system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
-            sample.direction[0], sample.direction[1], sample.direction[2],
-            system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
-            system.worldView ? sample.nearest[2] : position[2],
-            sample.force[0], sample.force[1], sample.force[2], sample.along,
-            sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
-            sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
-            sample.color[0], sample.color[1], sample.color[2], sample.color[3],
-            sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3]};
-        for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
-        return Result::Ok;
+    // World Field (#82 W2): selector, Field index (inputs four lanes apart).
+    // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
+    // 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
+    // 14-16 tangent xyz (Ribbon shape), all in effect space; with memory
+    // (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
+    // External shapes (W7a): 20-22 velocity of the nearest shape.
+    // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
+    // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
+    // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too.
+    const auto width = operation == 0x75 ? 4 : operation == 0x72 ? 3 : 1;
+    for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
+    const auto selector = call.inputs[0];
+    const auto field = call.inputs[4];
+    if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 27 ||
+        !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
+        field >= static_cast<double>(system.worldFields->size()) ||
+        (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
+        (width == 4 && selector != 23 && selector != 27) || (width == 1 && selector > 19))
+    {
+        return Result::InvalidArgument;
+    }
+    const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
+        particleData.position[2][particle]};
+    const auto index = static_cast<std::size_t>(field);
+    // Unbound (a host advanced outside an EffectWorld): nothing collected.
+    const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
+        : liberafx::world_field::Sample{};
+    if (sample.overBudget) return Result::InstructionBudgetExceeded;
+    const double values[31] = {sample.influence, sample.inside,
+        system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
+        sample.direction[0], sample.direction[1], sample.direction[2],
+        system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
+        system.worldView ? sample.nearest[2] : position[2],
+        sample.force[0], sample.force[1], sample.force[2], sample.along,
+        sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
+        sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
+        sample.color[0], sample.color[1], sample.color[2], sample.color[3],
+        sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3]};
+    for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op3(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::neighbors(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        const auto selectorValue = call.inputs[8];
-        if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
-            selectorValue > 5)
-        {
-            return Result::InvalidArgument;
-        }
-        const auto selector = static_cast<int>(selectorValue);
-        // 0x67 Float: 0 count, 2 nearestId, 3 nearestDistance. 0x69 Bool:
-        // 1 found, 4 complete (0/1). 0x68 Vector3: 5 center.
-        const auto validScalar = operation == 0x67 && (selector == 0 || selector == 2 || selector == 3);
-        const auto validBool = operation == 0x69 && (selector == 1 || selector == 4);
-        const auto validVector = operation == 0x68 && selector == 5;
-        if (!validScalar && !validBool && !validVector)
-        {
-            return Result::InvalidArgument;
-        }
-        const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
-            particleData.position[2][particle]};
-        auto neighbors = NeighborResult{};
-        const auto status = system.neighborIndex->query(position, call.inputs[0], call.inputs[4],
-            particleData.id[particle], neighbors);
-        if (status != Result::Ok)
-        {
-            return status;
-        }
-        if (selector == 5)
-        {
-            std::transform(neighbors.center.begin(), neighbors.center.end(), call.outputs, [](double v) { return static_cast<float>(v); });
-            return Result::Ok;
-        }
-        const double scalars[5] = {neighbors.count, neighbors.found ? 1.0 : 0.0, neighbors.nearestId,
-            neighbors.nearestDistance, neighbors.complete ? 1.0 : 0.0};
-        call.outputs[0] = scalars[selector];
+    const auto selectorValue = call.inputs[8];
+    if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
+        selectorValue > 5)
+    {
+        return Result::InvalidArgument;
+    }
+    const auto selector = static_cast<int>(selectorValue);
+    // 0x67 Float: 0 count, 2 nearestId, 3 nearestDistance. 0x69 Bool:
+    // 1 found, 4 complete (0/1). 0x68 Vector3: 5 center.
+    const auto validScalar = operation == 0x67 && (selector == 0 || selector == 2 || selector == 3);
+    const auto validBool = operation == 0x69 && (selector == 1 || selector == 4);
+    const auto validVector = operation == 0x68 && selector == 5;
+    if (!validScalar && !validBool && !validVector)
+    {
+        return Result::InvalidArgument;
+    }
+    const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
+        particleData.position[2][particle]};
+    auto neighbors = NeighborResult{};
+    const auto status = system.neighborIndex->query(position, call.inputs[0], call.inputs[4],
+        particleData.id[particle], neighbors);
+    if (status != Result::Ok)
+    {
+        return status;
+    }
+    if (selector == 5)
+    {
+        std::transform(neighbors.center.begin(), neighbors.center.end(), call.outputs, [](double v) { return static_cast<float>(v); });
         return Result::Ok;
+    }
+    const double scalars[5] = {neighbors.count, neighbors.found ? 1.0 : 0.0, neighbors.nearestId,
+        neighbors.nearestDistance, neighbors.complete ? 1.0 : 0.0};
+    call.outputs[0] = scalars[selector];
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::lifetimeColor(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        // The same float steps as the graph it replaces (Age / Lifetime, Clamp 0..1, 1 - x), so both agree bit for bit.
-        const auto age=static_cast<float>(particleData.age[particle]), life=static_cast<float>(particleData.life[particle]);
-        if (life==0) return Result::DivideByZero;
-        const auto ratio=age/life;
-        if (!std::isfinite(ratio)) return Result::NonFinite;
-        call.outputs[0]=call.inputs[0]; call.outputs[1]=call.inputs[4]; call.outputs[2]=call.inputs[8];
-        call.outputs[3]=1.0f-std::max(0.0f,std::min(ratio,1.0f));
-        return Result::Ok;
+    // The same float steps as the graph it replaces (Age / Lifetime, Clamp 0..1, 1 - x), so both agree bit for bit.
+    const auto age=static_cast<float>(particleData.age[particle]), life=static_cast<float>(particleData.life[particle]);
+    if (life==0) return Result::DivideByZero;
+    const auto ratio=age/life;
+    if (!std::isfinite(ratio)) return Result::NonFinite;
+    call.outputs[0]=call.inputs[0]; call.outputs[1]=call.inputs[4]; call.outputs[2]=call.inputs[8];
+    call.outputs[3]=1.0f-std::max(0.0f,std::min(ratio,1.0f));
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op5(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::deltaEmitterMatrixRow(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        const auto row = static_cast<std::size_t>(operation - 0x5c);
-        for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.deltaEmitterMatrix[row * 4 + lane]);
-        return Result::Ok;
+    const auto row = static_cast<std::size_t>(operation - 0x5c);
+    for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.deltaEmitterMatrix[row * 4 + lane]);
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op6(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::deltaEmitterPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        std::transform(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
-        return Result::Ok;
+    std::transform(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
+    return Result::Ok;
 }
 
-    // Point Sets (docs/design/point-sets-attributes.md). Inputs are four-lane slots.
-auto System::ParticleOps::op7(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+// Point Sets (docs/design/point-sets-attributes.md). Inputs are four-lane slots.
+auto System::ParticleOps::pointSetSample(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        const auto setIndex = call.inputs[0], domainIndex = call.inputs[4];
-        if (!std::isfinite(setIndex) || !std::isfinite(domainIndex) || setIndex < 0 ||
-            !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kLbDomainCount)
-            return Result::InvalidArgument;
-        const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
-        if (!source.set) return Result::NotReady;
-        const auto domain = static_cast<point_set::Domain>(static_cast<std::uint32_t>(domainIndex));
-        if (operation == 0x96) {
-            call.outputs[0] = source.set->pickCount(domain); // #101: a weighted set counts its selected part
-            return Result::Ok;
-        }
-        // The same stream gives a particle the same location in every stage.
-        const auto stream = call.inputs[12];
-        if (!std::isfinite(stream) || stream < 0 || stream > 1000) return Result::InvalidArgument;
-        // #213: the particle's Seed with the reserved Point Set sample, as the GPU's LiberaPointSetSample.
-        const auto channel = static_cast<std::uint32_t>(stream) * 3u;
-        const auto seed = particleSeed(system.seed, particleData.id[particle]);
-        auto location = point_set::Location{};
-        const auto status = source.set->sample(static_cast<std::uint32_t>(setIndex), domain, call.inputs[8],
-            math::randomUnit(seed, math::kLbRandomPointSetSample, channel),
-            math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 1),
-            math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 2), location);
-        if (status != Result::Ok) return status;
-        point_set::encode(location, call.outputs);
+    const auto setIndex = call.inputs[0], domainIndex = call.inputs[4];
+    if (!std::isfinite(setIndex) || !std::isfinite(domainIndex) || setIndex < 0 ||
+        !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kLbDomainCount)
+        return Result::InvalidArgument;
+    const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
+    if (!source.set) return Result::NotReady;
+    const auto domain = static_cast<point_set::Domain>(static_cast<std::uint32_t>(domainIndex));
+    if (operation == 0x96) {
+        call.outputs[0] = source.set->pickCount(domain); // #101: a weighted set counts its selected part
         return Result::Ok;
+    }
+    // The same stream gives a particle the same location in every stage.
+    const auto stream = call.inputs[12];
+    if (!std::isfinite(stream) || stream < 0 || stream > 1000) return Result::InvalidArgument;
+    // #213: the particle's Seed with the reserved Point Set sample, as the GPU's LiberaPointSetSample.
+    const auto channel = static_cast<std::uint32_t>(stream) * 3u;
+    const auto seed = particleSeed(system.seed, particleData.id[particle]);
+    auto location = point_set::Location{};
+    const auto status = source.set->sample(static_cast<std::uint32_t>(setIndex), domain, call.inputs[8],
+        math::randomUnit(seed, math::kLbRandomPointSetSample, channel),
+        math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 1),
+        math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 2), location);
+    if (status != Result::Ok) return status;
+    point_set::encode(location, call.outputs);
+    return Result::Ok;
 }
 
-    // Curve Location (#105): a curve set, a value, a mode (0 u as given, 1 Sweep: effect time / duration,
-    // 2 Uniform: spread over the particles spawned in this step) and the Sweep duration.
-auto System::ParticleOps::op8(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+// Curve Location (#105): a curve set, a value, a mode (0 u as given, 1 Sweep: effect time / duration,
+// 2 Uniform: spread over the particles spawned in this step) and the Sweep duration.
+auto System::ParticleOps::curveLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        const auto setIndex = call.inputs[0], mode = call.inputs[8];
-        if (!std::isfinite(setIndex) || setIndex < 0 || !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) ||
-            !(mode == 0 || mode == 1 || mode == 2))
-            return Result::InvalidArgument;
-        const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
-        if (!source.set) return Result::NotReady;
-        if (!source.set->curve()) {
-            // An Engine Spline the host has not sent yet is empty: an empty Location (reads give zeros).
-            if (source.set->count(point_set::Domain::Primitive) != 0) return Result::InvalidValueType;
-            auto empty = point_set::Location{};
-            empty.set = static_cast<std::uint32_t>(setIndex);
-            empty.domain = point_set::Domain::Primitive;
-            point_set::encode(empty, call.outputs);
-            return Result::Ok;
-        }
-        auto u = call.inputs[4];
-        if (mode == 1) {
-            const auto duration = call.inputs[12];
-            if (!std::isfinite(duration) || duration <= 0) return Result::InvalidArgument;
-            u = (call.hasTimeContext ? call.effectTime : call.time) / duration;
-        } else if (mode == 2) {
-            const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
-            const auto count = static_cast<double>(system.spawnCount);
-            const auto spans = source.set->curveClosed() ? count : count - 1;
-            u = spans > 0 && index >= 0 && index < count ? index / spans : 0;
-        }
-        auto location = point_set::Location{};
-        const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location);
-        if (status != Result::Ok) return status;
-        point_set::encode(location, call.outputs);
+    const auto setIndex = call.inputs[0], mode = call.inputs[8];
+    if (!std::isfinite(setIndex) || setIndex < 0 || !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) ||
+        !(mode == 0 || mode == 1 || mode == 2))
+        return Result::InvalidArgument;
+    const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
+    if (!source.set) return Result::NotReady;
+    if (!source.set->curve()) {
+        // An Engine Spline the host has not sent yet is empty: an empty Location (reads give zeros).
+        if (source.set->count(point_set::Domain::Primitive) != 0) return Result::InvalidValueType;
+        auto empty = point_set::Location{};
+        empty.set = static_cast<std::uint32_t>(setIndex);
+        empty.domain = point_set::Domain::Primitive;
+        point_set::encode(empty, call.outputs);
         return Result::Ok;
+    }
+    auto u = call.inputs[4];
+    if (mode == 1) {
+        const auto duration = call.inputs[12];
+        if (!std::isfinite(duration) || duration <= 0) return Result::InvalidArgument;
+        u = (call.hasTimeContext ? call.effectTime : call.time) / duration;
+    } else if (mode == 2) {
+        const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
+        const auto count = static_cast<double>(system.spawnCount);
+        const auto spans = source.set->curveClosed() ? count : count - 1;
+        u = spans > 0 && index >= 0 && index < count ? index / spans : 0;
+    }
+    auto location = point_set::Location{};
+    const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location);
+    if (status != Result::Ok) return status;
+    point_set::encode(location, call.outputs);
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op9(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::pointSetRead(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        auto location = point_set::Location{};
-        auto status = point_set::decode(call.inputs, location);
-        if (status != Result::Ok) return status;
-        const auto attribute = call.inputs[4];
-        if (!system.pointSets || location.set >= system.pointSets->sources.size() || !std::isfinite(attribute) || attribute < 0) return Result::InvalidArgument;
-        const auto& source = *system.pointSets->sources[location.set];
-        if (!source.set) return Result::NotReady;
-        const auto column = static_cast<std::uint32_t>(attribute);
-        const auto expected = operation == 0x95 ? 4u : operation == 0x9a ? 1u : static_cast<std::uint32_t>(operation - 0x90);
-        if (point_set::isUserColumn(column) || column == point_set::kLbBoneIndicesAttribute || column == point_set::kLbBoneWeightsAttribute) {
-            // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
-            double lanes[4] = {};
-            if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
-            for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
-            return Result::Ok;
-        }
-        if (source.set->width(column) != expected) return Result::InvalidValueType;
+    auto location = point_set::Location{};
+    auto status = point_set::decode(call.inputs, location);
+    if (status != Result::Ok) return status;
+    const auto attribute = call.inputs[4];
+    if (!system.pointSets || location.set >= system.pointSets->sources.size() || !std::isfinite(attribute) || attribute < 0) return Result::InvalidArgument;
+    const auto& source = *system.pointSets->sources[location.set];
+    if (!source.set) return Result::NotReady;
+    const auto column = static_cast<std::uint32_t>(attribute);
+    const auto expected = operation == 0x95 ? 4u : operation == 0x9a ? 1u : static_cast<std::uint32_t>(operation - 0x90);
+    if (point_set::isUserColumn(column) || column == point_set::kLbBoneIndicesAttribute || column == point_set::kLbBoneWeightsAttribute) {
+        // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
         double lanes[4] = {};
         if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
         for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
         return Result::Ok;
+    }
+    if (source.set->width(column) != expected) return Result::InvalidValueType;
+    double lanes[4] = {};
+    if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
+    for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op10(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::readCustom4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
-        const auto first = static_cast<long long>(std::llround(call.inputs[0]));
-        if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
-        for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = particleData.custom[static_cast<std::size_t>(first) + lane][particle];
+    if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
+    const auto first = static_cast<long long>(std::llround(call.inputs[0]));
+    if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
+    for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = particleData.custom[static_cast<std::size_t>(first) + lane][particle];
+    return Result::Ok;
+}
+
+auto System::ParticleOps::stageEntry(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    call.selectedBranch = 0;
+    return Result::Ok;
+}
+
+auto System::ParticleOps::readAttribute(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    switch (operation)
+    {
+    case 0x10: for (auto lane=0u; lane<3; ++lane) { call.outputs[lane]=particleData.position[lane][particle]; }; break;
+    case 0x11: for (auto lane=0u; lane<3; ++lane) { call.outputs[lane]=particleData.velocity[lane][particle]; }; break;
+    case 0x12: for (auto lane=0u; lane<4; ++lane) { call.outputs[lane]=particleData.color[lane][particle]; }; break;
+    case 0x13: for (auto lane=0u; lane<2; ++lane) { call.outputs[lane]=particleData.size[lane][particle]; }; break;
+    case 0x14: call.outputs[0] = particleData.life[particle]; break;
+    case 0x15: call.outputs[0] = particleData.age[particle]; break;
+    case 0x16: call.outputs[0] = static_cast<double>(particleData.id[particle]); break;
+    case 0x17: call.outputs[0] = particleSeed(system.seed, particleData.id[particle]); break;
+    case 0x18: call.outputs[0] = system.stepDelta; break;
+    default: return Result::InvalidArgument;
+    }
+    return Result::Ok;
+}
+
+// #152 Spawn Index: the particle's place among the particles spawned in this step (0, 1, ...); -1 for an older one.
+auto System::ParticleOps::spawnIndex(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
+    call.outputs[0] = index >= 0 && index < static_cast<double>(system.spawnCount) ? index : -1.0;
+    return Result::Ok;
+}
+
+auto System::ParticleOps::readCustom(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
+    const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
+    if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
+    call.outputs[0] = particleData.custom[static_cast<std::size_t>(slotIndex)][particle];
+    return Result::Ok;
+}
+
+auto System::ParticleOps::readByIdFound(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    // Typed Bool form of Read Particle By ID "found" (attr 0 only). Same
+    // lookup and fallbacks as op 0x1A attr 0: an invalid, non-positive or
+    // absent ID reads false, never an error. Other attributes are rejected
+    // because they are not Bool.
+    call.outputs[0] = 0.0;
+    // Inputs are 4-lane records: id = inputs[0], attr = inputs[4].
+    if (!std::isfinite(call.inputs[4]) || call.inputs[4] != 0.0)
+    {
+        return Result::InvalidArgument;
+    }
+    if (!std::isfinite(call.inputs[0]))
+    {
         return Result::Ok;
-}
-
-auto System::ParticleOps::op11(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        call.selectedBranch = 0;
+    }
+    const auto rawId = std::llround(call.inputs[0]);
+    if (rawId <= 0)
+    {
         return Result::Ok;
+    }
+    const auto entry = system.readSnapshot->idToSlot.find(static_cast<std::uint64_t>(rawId));
+    if (entry != system.readSnapshot->idToSlot.end())
+    {
+        call.outputs[0] = 1.0;
+    }
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op12(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::readById(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        switch (operation)
+    const auto width = operation == 0x1A ? 1u : operation == 0x1B ? 2u : operation == 0x1C ? 3u : 4u;
+    for (auto lane = 0u; lane < width; ++lane) { call.outputs[lane] = 0.0; }
+    // Inputs are 4-lane records: id = inputs[0], attr = inputs[4], slot = inputs[8].
+    if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4]) || !std::isfinite(call.inputs[8]))
+    {
+        return Result::Ok;
+    }
+    const auto rawId = std::llround(call.inputs[0]);
+    const auto attrKind = static_cast<int>(std::llround(call.inputs[4]));
+    const auto customSlot = static_cast<long long>(std::llround(call.inputs[8]));
+    if (rawId <= 0)
+    {
+        return Result::Ok;
+    }
+    const auto found = system.readSnapshot->idToSlot.find(static_cast<std::uint64_t>(rawId));
+    if (found == system.readSnapshot->idToSlot.end())
+    {
+        return Result::Ok;
+    }
+    const auto targetSlot = found->second;
+    switch (attrKind)
+    {
+    case 0: call.outputs[0] = 1.0; break;
+    case 1: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot->position[lane][targetSlot]; } break;
+    case 2: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot->velocity[lane][targetSlot]; } break;
+    case 3: for (auto lane = 0u; lane < 4; ++lane) { call.outputs[lane] = system.readSnapshot->color[lane][targetSlot]; } break;
+    case 4: for (auto lane = 0u; lane < 2; ++lane) { call.outputs[lane] = system.readSnapshot->size[lane][targetSlot]; } break;
+    case 5: call.outputs[0] = system.readSnapshot->life[targetSlot]; break;
+    case 6: call.outputs[0] = system.readSnapshot->age[targetSlot]; break;
+    case 7:
+        if (customSlot >= 0 && static_cast<std::size_t>(customSlot) < system.readSnapshot->custom.size())
         {
-        case 0x10: for (auto lane=0u; lane<3; ++lane) { call.outputs[lane]=particleData.position[lane][particle]; }; break;
-        case 0x11: for (auto lane=0u; lane<3; ++lane) { call.outputs[lane]=particleData.velocity[lane][particle]; }; break;
-        case 0x12: for (auto lane=0u; lane<4; ++lane) { call.outputs[lane]=particleData.color[lane][particle]; }; break;
-        case 0x13: for (auto lane=0u; lane<2; ++lane) { call.outputs[lane]=particleData.size[lane][particle]; }; break;
-        case 0x14: call.outputs[0] = particleData.life[particle]; break;
-        case 0x15: call.outputs[0] = particleData.age[particle]; break;
-        case 0x16: call.outputs[0] = static_cast<double>(particleData.id[particle]); break;
-        case 0x17: call.outputs[0] = particleSeed(system.seed, particleData.id[particle]); break;
-        case 0x18: call.outputs[0] = system.stepDelta; break;
-        default: return Result::InvalidArgument;
+            call.outputs[0] = system.readSnapshot->custom[static_cast<std::size_t>(customSlot)][targetSlot];
         }
-        return Result::Ok;
+        break;
+    default: break;
+    }
+    return Result::Ok;
 }
 
-    // #152 Spawn Index: the particle's place among the particles spawned in this step (0, 1, ...); -1 for an older one.
-auto System::ParticleOps::op13(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::writeLocation(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
-        call.outputs[0] = index >= 0 && index < static_cast<double>(system.spawnCount) ? index : -1.0;
-        return Result::Ok;
+    if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
+    const auto first = static_cast<long long>(std::llround(call.inputs[0]));
+    if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
+    auto location = point_set::Location{};
+    if (const auto status = point_set::decode(call.inputs + 4, location); status != Result::Ok) return status;
+    for (auto lane = 0u; lane < 4; ++lane) particleData.custom[static_cast<std::size_t>(first) + lane][particle] = call.inputs[4 + lane];
+    call.selectedBranch = 0;
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op14(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::configureConstraints(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
-        const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
-        if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
-        call.outputs[0] = particleData.custom[static_cast<std::size_t>(slotIndex)][particle];
-        return Result::Ok;
+    double records[16];
+    std::copy_n(call.inputs, 16, records);
+    if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
+    call.selectedBranch = 0;
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op15(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+// #152 Emit Event: the particle as it is now becomes an event point (Event Points with Emitted events read it).
+auto System::ParticleOps::emitEvent(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        // Typed Bool form of Read Particle By ID "found" (attr 0 only). Same
-        // lookup and fallbacks as op 0x1A attr 0: an invalid, non-positive or
-        // absent ID reads false, never an error. Other attributes are rejected
-        // because they are not Bool.
-        call.outputs[0] = 0.0;
-        // Inputs are 4-lane records: id = inputs[0], attr = inputs[4].
-        if (!std::isfinite(call.inputs[4]) || call.inputs[4] != 0.0)
+    system.recordEventPoint(kLbEventEmitted, particle);
+    call.selectedBranch = 0;
+    return Result::Ok;
+}
+
+auto System::ParticleOps::setCustom(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4])) return Result::InvalidArgument;
+    const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
+    if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
+    particleData.custom[static_cast<std::size_t>(slotIndex)][particle] = call.inputs[4];
+    call.selectedBranch = 0;
+    return Result::Ok;
+}
+
+auto System::ParticleOps::setAttribute(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
+    if (operation == 0x20)
+    {
+        for (auto lane=0u; lane<3; ++lane) { particleData.position[lane][particle]=call.inputs[lane]; };
+    }
+    else if (operation == 0x21)
+    {
+        for (auto lane=0u; lane<3; ++lane) { particleData.velocity[lane][particle]=call.inputs[lane]; };
+    }
+    else if (operation == 0x22)
+    {
+        for (auto lane=0u; lane<4; ++lane) { particleData.color[lane][particle]=call.inputs[lane]; };
+    }
+    else if (operation == 0x23)
+    {
+        if (call.inputs[0] < 0 || call.inputs[1] < 0)
         {
             return Result::InvalidArgument;
         }
-        if (!std::isfinite(call.inputs[0]))
+        for (auto lane=0u; lane<2; ++lane) { particleData.size[lane][particle]=call.inputs[lane]; };
+    }
+    else if (operation == 0x24)
+    {
+        if (call.inputs[0] < 0)
         {
-            return Result::Ok;
+            return Result::InvalidArgument;
         }
-        const auto rawId = std::llround(call.inputs[0]);
-        if (rawId <= 0)
+        particleData.life[particle] = call.inputs[0];
+    }
+    else if (operation == 0x26)
+    {
+        if (!std::isfinite(call.inputs[0]) || call.inputs[0] < 0)
         {
-            return Result::Ok;
+            return Result::InvalidArgument;
         }
-        const auto entry = system.readSnapshot->idToSlot.find(static_cast<std::uint64_t>(rawId));
-        if (entry != system.readSnapshot->idToSlot.end())
-        {
-            call.outputs[0] = 1.0;
-        }
-        return Result::Ok;
+        particleData.age[particle] = call.inputs[0];
+    }
+    else
+    {
+        const auto moved = moveParticle(particleData, particle, call.inputs, static_cast<float>(system.stepDelta));
+        if (moved != Result::Ok) return moved;
+    }
+    call.selectedBranch = 0;
+    return Result::Ok;
 }
 
-auto System::ParticleOps::op16(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+auto System::ParticleOps::emitterShape(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
 {
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-        const auto width = operation == 0x1A ? 1u : operation == 0x1B ? 2u : operation == 0x1C ? 3u : 4u;
-        for (auto lane = 0u; lane < width; ++lane) { call.outputs[lane] = 0.0; }
-        // Inputs are 4-lane records: id = inputs[0], attr = inputs[4], slot = inputs[8].
-        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4]) || !std::isfinite(call.inputs[8]))
+    // #213: the particle's Seed with the reserved shape sample, as the GPU's emitter shape lowering.
+    const auto seed = particleSeed(system.seed, particleData.id[particle]);
+    const auto index = math::kLbRandomShapeSample;
+    if (operation == 0x42)
+    {
+        for (auto lane = 0u; lane < 3; ++lane)
         {
-            return Result::Ok;
-        }
-        const auto rawId = std::llround(call.inputs[0]);
-        const auto attrKind = static_cast<int>(std::llround(call.inputs[4]));
-        const auto customSlot = static_cast<long long>(std::llround(call.inputs[8]));
-        if (rawId <= 0)
-        {
-            return Result::Ok;
-        }
-        const auto found = system.readSnapshot->idToSlot.find(static_cast<std::uint64_t>(rawId));
-        if (found == system.readSnapshot->idToSlot.end())
-        {
-            return Result::Ok;
-        }
-        const auto targetSlot = found->second;
-        switch (attrKind)
-        {
-        case 0: call.outputs[0] = 1.0; break;
-        case 1: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot->position[lane][targetSlot]; } break;
-        case 2: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot->velocity[lane][targetSlot]; } break;
-        case 3: for (auto lane = 0u; lane < 4; ++lane) { call.outputs[lane] = system.readSnapshot->color[lane][targetSlot]; } break;
-        case 4: for (auto lane = 0u; lane < 2; ++lane) { call.outputs[lane] = system.readSnapshot->size[lane][targetSlot]; } break;
-        case 5: call.outputs[0] = system.readSnapshot->life[targetSlot]; break;
-        case 6: call.outputs[0] = system.readSnapshot->age[targetSlot]; break;
-        case 7:
-            if (customSlot >= 0 && static_cast<std::size_t>(customSlot) < system.readSnapshot->custom.size())
-            {
-                call.outputs[0] = system.readSnapshot->custom[static_cast<std::size_t>(customSlot)][targetSlot];
-            }
-            break;
-        default: break;
-        }
-        return Result::Ok;
-}
-
-auto System::ParticleOps::op17(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
-        const auto first = static_cast<long long>(std::llround(call.inputs[0]));
-        if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
-        auto location = point_set::Location{};
-        if (const auto status = point_set::decode(call.inputs + 4, location); status != Result::Ok) return status;
-        for (auto lane = 0u; lane < 4; ++lane) particleData.custom[static_cast<std::size_t>(first) + lane][particle] = call.inputs[4 + lane];
-        call.selectedBranch = 0;
-        return Result::Ok;
-}
-
-auto System::ParticleOps::op18(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        double records[16];
-        std::copy_n(call.inputs, 16, records);
-        if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
-        call.selectedBranch = 0;
-        return Result::Ok;
-}
-
-    // #152 Emit Event: the particle as it is now becomes an event point (Event Points with Emitted events read it).
-auto System::ParticleOps::op19(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        system.recordEventPoint(kLbEventEmitted, particle);
-        call.selectedBranch = 0;
-        return Result::Ok;
-}
-
-auto System::ParticleOps::op20(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4])) return Result::InvalidArgument;
-        const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
-        if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
-        particleData.custom[static_cast<std::size_t>(slotIndex)][particle] = call.inputs[4];
-        call.selectedBranch = 0;
-        return Result::Ok;
-}
-
-auto System::ParticleOps::op21(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        if (operation == 0x20)
-        {
-            for (auto lane=0u; lane<3; ++lane) { particleData.position[lane][particle]=call.inputs[lane]; };
-        }
-        else if (operation == 0x21)
-        {
-            for (auto lane=0u; lane<3; ++lane) { particleData.velocity[lane][particle]=call.inputs[lane]; };
-        }
-        else if (operation == 0x22)
-        {
-            for (auto lane=0u; lane<4; ++lane) { particleData.color[lane][particle]=call.inputs[lane]; };
-        }
-        else if (operation == 0x23)
-        {
-            if (call.inputs[0] < 0 || call.inputs[1] < 0)
+            if (call.inputs[4 + lane] < 0)
             {
                 return Result::InvalidArgument;
             }
-            for (auto lane=0u; lane<2; ++lane) { particleData.size[lane][particle]=call.inputs[lane]; };
+            call.outputs[lane] = call.inputs[lane] +
+                (math::randomUnit(seed, index, lane) * 2 - 1) * call.inputs[4 + lane];
         }
-        else if (operation == 0x24)
+    }
+    else
+    {
+        auto radius = call.inputs[4];
+        if (radius < 0)
         {
-            if (call.inputs[0] < 0)
-            {
-                return Result::InvalidArgument;
-            }
-            particleData.life[particle] = call.inputs[0];
+            return Result::InvalidArgument;
         }
-        else if (operation == 0x26)
+        if (operation == 0x43)
         {
-            if (!std::isfinite(call.inputs[0]) || call.inputs[0] < 0)
-            {
-                return Result::InvalidArgument;
-            }
-            particleData.age[particle] = call.inputs[0];
-        }
-        else
-        {
-            const auto moved = moveParticle(particleData, particle, call.inputs, static_cast<float>(system.stepDelta));
-            if (moved != Result::Ok) return moved;
-        }
-        call.selectedBranch = 0;
-        return Result::Ok;
-}
-
-auto System::ParticleOps::op22(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-        // #213: the particle's Seed with the reserved shape sample, as the GPU's emitter shape lowering.
-        const auto seed = particleSeed(system.seed, particleData.id[particle]);
-        const auto index = math::kLbRandomShapeSample;
-        if (operation == 0x42)
-        {
+            auto point = math::randomSpherePoint(seed, index);
             for (auto lane = 0u; lane < 3; ++lane)
             {
-                if (call.inputs[4 + lane] < 0)
-                {
-                    return Result::InvalidArgument;
-                }
-                call.outputs[lane] = call.inputs[lane] +
-                    (math::randomUnit(seed, index, lane) * 2 - 1) * call.inputs[4 + lane];
+                call.outputs[lane] = call.inputs[lane] + point[lane] * radius;
             }
         }
         else
         {
-            auto radius = call.inputs[4];
-            if (radius < 0)
-            {
-                return Result::InvalidArgument;
-            }
-            if (operation == 0x43)
-            {
-                auto point = math::randomSpherePoint(seed, index);
-                for (auto lane = 0u; lane < 3; ++lane)
-                {
-                    call.outputs[lane] = call.inputs[lane] + point[lane] * radius;
-                }
-            }
-            else
-            {
-                auto angle = math::randomUnit(seed, index, 0) * 6.2831853071795864769;
-                call.outputs[0] = call.inputs[0] + liberafx::math::deterministic::cos(angle) * radius;
-                call.outputs[1] = call.inputs[1] + liberafx::math::deterministic::sin(angle) * radius;
-                call.outputs[2] = call.inputs[2];
-            }
+            auto angle = math::randomUnit(seed, index, 0) * 6.2831853071795864769;
+            call.outputs[0] = call.inputs[0] + liberafx::math::deterministic::cos(angle) * radius;
+            call.outputs[1] = call.inputs[1] + liberafx::math::deterministic::sin(angle) * radius;
+            call.outputs[2] = call.inputs[2];
         }
-        return Result::Ok;
+    }
+    return Result::Ok;
 }
 
 auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOperation
 {
-    if (operation == 0x6B || operation == 0x6C) return &ParticleOps::op0;
-    if (operation == 0x76) return &ParticleOps::op1;
-    if (operation == 0x70 || operation == 0x72 || operation == 0x75) return &ParticleOps::op2;
-    if (operation >= 0x67 && operation <= 0x69) return &ParticleOps::op3;
-    if (operation == 0x49) return &ParticleOps::op4;
-    if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::op5;
-    if (operation == 0x60) return &ParticleOps::op6;
-    if (operation == 0x90 || operation == 0x96) return &ParticleOps::op7;
-    if (operation == 0x99) return &ParticleOps::op8;
-    if ((operation >= 0x92 && operation <= 0x95) || operation == 0x9a) return &ParticleOps::op9;
-    if (operation == 0x97) return &ParticleOps::op10;
-    if (operation == 5) return &ParticleOps::op11;
-    if (operation >= 0x10 && operation <= 0x18) return &ParticleOps::op12;
-    if (operation == 0x29) return &ParticleOps::op13;
-    if (operation == 0x19) return &ParticleOps::op14;
-    if (operation == 0x6A) return &ParticleOps::op15;
-    if (operation >= 0x1A && operation <= 0x1D) return &ParticleOps::op16;
-    if (operation == 0x98) return &ParticleOps::op17;
-    if (operation == 0xC1) return &ParticleOps::op18;
-    if (operation == 0x28) return &ParticleOps::op19;
-    if (operation == 0x27) return &ParticleOps::op20;
-    if (operation >= 0x20 && operation <= 0x26) return &ParticleOps::op21;
-    if (operation >= 0x42 && operation <= 0x44) return &ParticleOps::op22;
+    if (operation == 0x6B || operation == 0x6C) return &ParticleOps::pathPosition;
+    if (operation == 0x76) return &ParticleOps::collideSceneDepth;
+    if (operation == 0x70 || operation == 0x72 || operation == 0x75) return &ParticleOps::worldField;
+    if (operation >= 0x67 && operation <= 0x69) return &ParticleOps::neighbors;
+    if (operation == 0x49) return &ParticleOps::lifetimeColor;
+    if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::deltaEmitterMatrixRow;
+    if (operation == 0x60) return &ParticleOps::deltaEmitterPosition;
+    if (operation == 0x90 || operation == 0x96) return &ParticleOps::pointSetSample;
+    if (operation == 0x99) return &ParticleOps::curveLocation;
+    if ((operation >= 0x92 && operation <= 0x95) || operation == 0x9a) return &ParticleOps::pointSetRead;
+    if (operation == 0x97) return &ParticleOps::readCustom4;
+    if (operation == 5) return &ParticleOps::stageEntry;
+    if (operation >= 0x10 && operation <= 0x18) return &ParticleOps::readAttribute;
+    if (operation == 0x29) return &ParticleOps::spawnIndex;
+    if (operation == 0x19) return &ParticleOps::readCustom;
+    if (operation == 0x6A) return &ParticleOps::readByIdFound;
+    if (operation >= 0x1A && operation <= 0x1D) return &ParticleOps::readById;
+    if (operation == 0x98) return &ParticleOps::writeLocation;
+    if (operation == 0xC1) return &ParticleOps::configureConstraints;
+    if (operation == 0x28) return &ParticleOps::emitEvent;
+    if (operation == 0x27) return &ParticleOps::setCustom;
+    if (operation >= 0x20 && operation <= 0x26) return &ParticleOps::setAttribute;
+    if (operation >= 0x42 && operation <= 0x44) return &ParticleOps::emitterShape;
     return nullptr;
 }
 
