@@ -661,8 +661,9 @@ struct FLiberaSpawnableRenderState::FImpl
         return LoadObject<T>(nullptr, *identity);
     }
 
-    TStrongObjectPtr<UTexture2D> RadialGlow;
-    UTexture2D* MakeWhiteTexture(bool radial = false);
+    TStrongObjectPtr<UTexture2D> WhiteTexel;
+    // One white texel (shared): the texture of a built-in sprite or decal, which draws its quad or box in the colour.
+    UTexture2D* MakeWhiteTexture();
 
     // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
     // readers below only resolve engine assets, check material parameters and pick engine materials.

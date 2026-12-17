@@ -187,6 +187,13 @@ checked in all three engines.
   they trail the particles: 2 to 3 frames in Unreal Engine and Godot, and
   up to about 13 frames in Unity batch runs. A frame whose readback is not
   ready keeps the previous decals.
+* **Sprites and decals without a material (all engines):** the built-in sprite
+  is an untextured quad and the built-in decal fills its whole box, both in the
+  particle colour. No engine adds a shape of its own; a round look comes only
+  from what the effect wires, such as a Procedural Texture.
+* **Colour in Unity (Gamma projects):** colours match the other engines only in
+  a project set to the Linear colour space. The runtime works in linear colour;
+  in a Gamma project Unity converts and blends in gamma, so colours differ.
 
 ## Soft particles {#soft-particles}
 

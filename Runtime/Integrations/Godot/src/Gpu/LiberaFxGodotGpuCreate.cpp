@@ -30,7 +30,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             }
             if (config.decal)
             {
-                // #175 a decal: the built-in soft disc, or the textures of a bound Engine Material (BaseMaterial3D).
+                // #175 a decal: one white texel (the whole box in the colour, #282), or the textures of a bound Engine Material (BaseMaterial3D).
                 if (config.spriteSource.material == "builtin:default-decal")
                 {
                     config.spriteMaterial = sprites::MaterialChoice{};

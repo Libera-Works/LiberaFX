@@ -178,6 +178,11 @@ Windows の例は次のとおりです。
 `Play()` を呼びます。開始に失敗した場合は `LastError` を確認し、出力は
 `GameIoEventReceived` で受け取ります。
 
+プロジェクトのカラースペースはリニアにしてください（**Project Settings → Player → Other Settings → Color Space**）。
+LIBERA FX はリニアの色で計算し、ほかのエンジンと色がそろうのはリニアのプロジェクトだけです。
+ガンマのプロジェクトでは Unity がガンマで変換と合成をするので、色が変わります
+（[エンジンごとの違い](engine-differences.md#notes)）。
+
 ### Unreal Engine
 
 ソースプラグインの場合は、コピーした後にプロジェクトの Editor ターゲットをビルドします。

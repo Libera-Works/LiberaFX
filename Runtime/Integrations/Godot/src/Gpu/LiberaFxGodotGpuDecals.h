@@ -51,7 +51,7 @@ struct GpuDecalState {
     std::vector<std::shared_ptr<GpuDecalState>> groups;
 };
 
-// attachEmitter (main thread): the decal textures from the Engine Material (or the built-in soft disc) and Max angle.
+// attachEmitter (main thread): the decal textures from the Engine Material (or one white texel: the whole box in the colour, #282) and Max angle.
 void attachGpuDecals(Emitter& emitter);
 // Render thread, after the Render Graph pass: queue one download of the output rows unless the ring is full.
 auto recordGpuDecalReadback(godot::RenderingDevice& device, Emitter& emitter) -> bool;

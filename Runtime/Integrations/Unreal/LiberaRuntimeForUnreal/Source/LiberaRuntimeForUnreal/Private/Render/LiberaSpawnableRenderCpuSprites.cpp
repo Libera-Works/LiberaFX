@@ -140,7 +140,9 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial
 {
     auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
     if (!material) return nullptr;
-    if (system.bDefaultSprite) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture(true));
+    // #282: the built-in sprite is an untextured quad in the particle colour, as in every engine; a round look comes only
+    // from what the effect wires (a Procedural Texture, a material).
+    if (system.bDefaultSprite) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture());
     if (system.bDefaultSprite && system.Soft.enabled())
     {
         // #219 (soft-particles.md): metres on the shipped M_LiberaSprite_* masters; a host binding of the built-in

@@ -59,19 +59,12 @@ private:
     std::uint32_t slot_;
 };
 
-// The built-in decal texture, as the CPU Decal Renderer's: a white disc whose alpha falls off smoothly to its rim.
-auto softDisc() -> Ref<Texture2D>
+// A decal with no Engine Material draws its whole box in the decal colour, as the CPU Decal Renderer (#282).
+auto whiteTexel() -> Ref<Texture2D>
 {
-    constexpr auto size = 64;
-    auto image = Image::create_empty(size, size, false, Image::FORMAT_RGBA8);
+    auto image = Image::create_empty(1, 1, false, Image::FORMAT_RGBA8);
     if (image.is_null()) return {};
-    for (auto y = 0; y < size; ++y)
-        for (auto x = 0; x < size; ++x)
-        {
-            const auto u = (x + 0.5) / size * 2 - 1, v = (y + 0.5) / size * 2 - 1;
-            const auto r = std::min(1.0, std::sqrt(u * u + v * v));
-            image->set_pixel(x, y, Color(1, 1, 1, static_cast<float>(1 - r * r * (3 - 2 * r))));
-        }
+    image->set_pixel(0, 0, Color(1, 1, 1, 1));
     return ImageTexture::create_from_image(image);
 }
 
@@ -89,7 +82,7 @@ void attachGpuDecals(Emitter& emitter)
         state.emission = material->get_texture(BaseMaterial3D::TEXTURE_EMISSION);
         state.tint = material->get_albedo();
     }
-    if (state.albedo.is_null()) state.albedo = gpu_decals_detail::softDisc();
+    if (state.albedo.is_null()) state.albedo = gpu_decals_detail::whiteTexel();
     // Max angle as Godot's normal fade (the CPU rule): beyond 90 degrees Godot projects on every surface.
     state.normalFade = emitter.decalMaxAngle < 90
         ? static_cast<float>(std::clamp(std::cos(emitter.decalMaxAngle * 3.14159265358979323846 / 180), 0.0, 0.999)) : 0.0f;

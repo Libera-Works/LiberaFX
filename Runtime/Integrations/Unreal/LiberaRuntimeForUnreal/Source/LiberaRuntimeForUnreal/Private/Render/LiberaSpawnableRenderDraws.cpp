@@ -3,19 +3,18 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
 
-UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
+UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture()
 {
-    if (radial && RadialGlow.IsValid()) return RadialGlow.Get();
-    // #265: every effect shares one radial glow (each keeps it alive), so their default sprite materials have the same
+    if (WhiteTexel.IsValid()) return WhiteTexel.Get();
+    // #265: every effect shares one white texel (each keeps it alive), so their default sprite materials have the same
     // parameter values and their draws batch.
     static TWeakObjectPtr<UTexture2D> shared;
-    if (radial && shared.IsValid())
+    if (shared.IsValid())
     {
-        RadialGlow.Reset(shared.Get());
-        return RadialGlow.Get();
+        WhiteTexel.Reset(shared.Get());
+        return WhiteTexel.Get();
     }
-    const auto size = radial ? 64 : 1;
-    auto* texture = UTexture2D::CreateTransient(size, size, PF_B8G8R8A8);
+    auto* texture = UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8);
     if (!texture || !texture->GetPlatformData() || texture->GetPlatformData()->Mips.IsEmpty())
         return nullptr;
     auto& mip = texture->GetPlatformData()->Mips[0];
@@ -25,18 +24,11 @@ UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
         mip.BulkData.Unlock();
         return nullptr;
     }
-    for (auto y = 0; y < size; ++y) for (auto x = 0; x < size; ++x) {
-        const auto u = (x + .5) / size * 2 - 1, v = (y + .5) / size * 2 - 1;
-        const auto alpha = radial ? FMath::Clamp(1 - FMath::Sqrt(u * u + v * v), 0.0, 1.0) : 1.0;
-        pixel[y * size + x] = FColor(255, 255, 255, static_cast<uint8>(FMath::RoundToInt(alpha * 255)));
-    }
+    *pixel = FColor::White;
     mip.BulkData.Unlock();
     texture->UpdateResource();
-    if (radial)
-    {
-        RadialGlow.Reset(texture);
-        shared = texture;
-    }
+    WhiteTexel.Reset(texture);
+    shared = texture;
     return texture;
 }
 

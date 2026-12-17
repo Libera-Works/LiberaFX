@@ -4,7 +4,7 @@
 // projects along its local -Y over a box from -size/2 to size/2, which is the Libera box as it is: its basis is the
 // axes times the size and its size is (1, 1, 1). Color is the decal's modulate (alpha fades it); Max angle becomes
 // the decal's normal fade. Its textures come from the Engine Material (a BaseMaterial3D's albedo, normal and
-// emission textures and its albedo color); without one it projects a built-in soft disc.
+// emission textures and its albedo color); without one it projects its whole box in the decal colour (#282).
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
@@ -25,20 +25,13 @@ namespace liberafx::godot_adapter {
 
 namespace cpu_decals_detail {
 
-// The built-in decal texture: a white disc whose alpha falls off smoothly to its rim.
-auto softDisc() -> godot::Ref<godot::Texture2D>
+// A decal with no Engine Material draws its whole box in the decal colour (#282: the engine adds no shape of its own;
+// a round look comes only from what the effect wires). Godot draws a decal only through a texture: one white texel.
+auto whiteTexel() -> godot::Ref<godot::Texture2D>
 {
-    constexpr auto size = 64;
-    auto image = godot::Image::create_empty(size, size, false, godot::Image::FORMAT_RGBA8);
+    auto image = godot::Image::create_empty(1, 1, false, godot::Image::FORMAT_RGBA8);
     if (image.is_null()) return {};
-    for (auto y = 0; y < size; ++y)
-        for (auto x = 0; x < size; ++x)
-        {
-            const auto u = (x + 0.5) / size * 2 - 1, v = (y + 0.5) / size * 2 - 1;
-            const auto r = std::min(1.0, std::sqrt(u * u + v * v));
-            const auto alpha = 1 - r * r * (3 - 2 * r); // 1 - smoothstep(0, 1, r)
-            image->set_pixel(x, y, godot::Color(1, 1, 1, static_cast<float>(alpha)));
-        }
+    image->set_pixel(0, 0, godot::Color(1, 1, 1, 1));
     return godot::ImageTexture::create_from_image(image);
 }
 
@@ -82,7 +75,7 @@ auto PackageRenderRenderer::makeCpuDecalRenderable(const CpuParticleDraw& draw, 
         out.decalEmission = material->get_texture(godot::BaseMaterial3D::TEXTURE_EMISSION);
         out.decalTint = material->get_albedo();
     }
-    if (out.decalAlbedo.is_null()) out.decalAlbedo = cpu_decals_detail::softDisc();
+    if (out.decalAlbedo.is_null()) out.decalAlbedo = cpu_decals_detail::whiteTexel();
     return out.decalAlbedo.is_null() ? Result::InsufficientWork : Result::Ok;
 }
 

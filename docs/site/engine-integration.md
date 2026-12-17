@@ -188,6 +188,12 @@ which need a GPU binding per node. Enable **Play On Enable** and enter Play
 Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
 `GameIoEventReceived` to observe authored outputs.
 
+Set the project's colour space to Linear (**Project Settings → Player → Other
+Settings → Color Space**). LIBERA FX works in linear colour, and its colours
+match the other engines only in a Linear project; in a Gamma project Unity
+converts and blends in gamma, so colours differ (see
+[Engine differences](engine-differences.md#notes)).
+
 ### Unreal Engine
 
 With the source plugin, build the project's Editor target after copying it. Import the compiled

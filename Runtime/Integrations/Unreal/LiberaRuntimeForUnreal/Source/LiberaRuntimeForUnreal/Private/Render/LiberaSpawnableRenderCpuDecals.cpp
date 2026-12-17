@@ -28,22 +28,16 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw
     return true;
 }
 
-namespace
-{
-// #282 the shape of a decal without an Engine Material: false = the whole box (a white square, as Unity's decal), true =
-// the soft round dot of the built-in sprites. The one switch for that choice.
-constexpr bool kLbDefaultDecalSoft = false;
-}
-
 UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(const FCpuParticleDraw& system)
 {
-    // The Engine Material (a Deferred Decal material), or the shipped default decal material (Decal Color x shape).
+    // The Engine Material (a Deferred Decal material), or the shipped default decal material (Decal Color x shape). With
+    // no Engine Material the shape is white: the whole box in the decal colour (#282: the engine adds no shape).
     auto error = FString{};
     auto* base = system.Material.IsValid() ? system.Material.Get() : LiberaSpriteMaterials::DefaultDecal(error);
     if (!base) base = UMaterial::GetDefaultMaterial(MD_DeferredDecal);
     auto* material = base ? UMaterialInstanceDynamic::Create(base, &Owner) : nullptr;
     if (!material) return nullptr;
-    if (!system.Material.IsValid()) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture(kLbDefaultDecalSoft));
+    if (!system.Material.IsValid()) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture());
     for (const auto& input : system.SpriteMaterial.Inputs)
     {
         if (!input.bMaterial) continue;
