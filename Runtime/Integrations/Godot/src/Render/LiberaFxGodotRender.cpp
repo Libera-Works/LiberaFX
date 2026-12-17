@@ -197,6 +197,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         {
             return Result::InvalidBinary;
         }
+        scopeStacked_ = !rootDraws_.empty() || gpu_ != nullptr; // #265: a draw stack keeps its own instances
         result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
         if (result != Result::Ok)
         {
@@ -233,6 +234,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         drawAnchor_ = scopeAnchor(host, child.containerId.data(), child.instanceId, sortAnchor_); // #262
         owner_ = rootOwner; // #262: a Fixed box sits at the instance's anchor (the owner's rotation and scale)
         owner_.transform.origin = drawAnchor_;
+        scopeStacked_ = !definition->draws.empty() || gpu_ != nullptr; // #265
         result = updateCpuParticles(host, scope, definition->cpuParticles,
             child.cpuRenderables, *child.node);
         if (result != Result::Ok)
@@ -388,9 +390,14 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
         countCpuInstances(child.cpuRenderables);
     }
     renderInstances += cpuBatchCount;
-    const auto allocatedInstances = allocatedDrawInstances + allocatedRibbonInstances +
+    auto allocatedInstances = allocatedDrawInstances + allocatedRibbonInstances +
         allocatedCpuInstances;
     auto scopeNodes = static_cast<std::uint64_t>(root_ ? 1 : 0) + children_.size();
+    // #265 statistics stay truthful: the batches this renderer holds count here (instances and multimeshes too).
+    const auto batches = cpu_sprite_batches::ownedStats(reinterpret_cast<std::uintptr_t>(this));
+    renderInstances += batches.draws;
+    allocatedInstances += batches.draws;
+    allocatedMultiMeshes += batches.draws;
     auto stats = godot::Dictionary{};
     stats["render_server_instances"] = static_cast<std::int64_t>(renderInstances);
     stats["cpu_metaballs"] = metaballStats();
@@ -408,11 +415,13 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     // Scope-local bounds of all drawn ribbons (for tests).
     stats["ribbon_bounds"] = ribbonBounds;
     stats["effect_scope_nodes"] = static_cast<std::int64_t>(scopeNodes);
-    stats["cpu_multimesh_buffer_uploads"] = static_cast<std::int64_t>(cpuBufferUploads_);
+    stats["cpu_multimesh_buffer_uploads"] = static_cast<std::int64_t>(cpuBufferUploads_ + batches.draws);
     stats["cpu_particle_active_records"] = static_cast<std::int64_t>(cpuActiveRecords_);
-    stats["cpu_particle_records_transferred"] = static_cast<std::int64_t>(cpuRecordsTransferred_);
-    stats["cpu_particle_bytes_transferred"] = static_cast<std::int64_t>(cpuBytesTransferred_);
-    stats["cpu_sprite_gpu_draws"] = static_cast<std::int64_t>(cpuSpriteGpuDraws_); // #151 fix 2b
+    stats["cpu_particle_records_transferred"] = static_cast<std::int64_t>(cpuRecordsTransferred_ + batches.instances);
+    stats["cpu_particle_bytes_transferred"] = static_cast<std::int64_t>(cpuBytesTransferred_ + batches.bytes);
+    stats["cpu_sprite_gpu_draws"] = static_cast<std::int64_t>(cpuSpriteGpuDraws_ + batches.draws); // #151 fix 2b
+    // #265: the batches this renderer holds (one of their members' renderers counts each).
+    stats["cpu_sprite_batches"] = static_cast<std::int64_t>(batches.draws);
     // #135: render data builds and skips of CPU particle draws (sprite, model, metaball, Direct Draw).
     stats["draw_builds"] = static_cast<std::int64_t>(visibility_.totals().built);
     stats["draw_skips"] = static_cast<std::int64_t>(visibility_.totals().skipped);

@@ -3,6 +3,7 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuSort.h"
+#include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbParticleSort.h"
 
@@ -42,14 +43,31 @@ constexpr auto kLbInstanceBytes = 64u;
 struct Pipelines final {
     RenderingDevice* device = nullptr;
     RID renderShader, renderPipeline, spriteShader, spritePipeline, channelShader, channelPipeline;
+    // #265: the batch Render Graph (GpuRenderGraphBatch), compiled the first time a batch draws.
+    RID batchShader, batchPipeline;
     GpuParticleSortPipelines sort;
 
     ~Pipelines()
     {
         if (!device) return;
         sort.release(*device);
-        for (auto* rid : {&renderPipeline, &renderShader, &spritePipeline, &spriteShader, &channelPipeline, &channelShader})
+        for (auto* rid : {&renderPipeline, &renderShader, &spritePipeline, &spriteShader, &channelPipeline, &channelShader,
+                 &batchPipeline, &batchShader})
             if (rid->is_valid()) device->free_rid(*rid);
+    }
+
+    auto createBatch(String& error) -> Result
+    {
+        if (batchPipeline.is_valid()) return Result::Ok;
+        auto sourceObject = Ref<RDShaderSource>{};
+        sourceObject.instantiate();
+        sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuRenderGraphBatch);
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
+        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            return fail(error, "Godot could not compile the CPU sprite batch Render Graph", Result::NotReady);
+        batchShader = device->shader_create_from_spirv(spirv, "LiberaFX CPU sprite batch Render Graph");
+        batchPipeline = batchShader.is_valid() ? device->compute_pipeline_create(batchShader) : RID{};
+        return batchPipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the CPU sprite batch Render Graph", Result::NotReady);
     }
 
     auto create(String& error) -> Result
@@ -186,6 +204,10 @@ struct CpuSpriteGpu::State final {
     RID particles, custom, packet, registers, outputs, renderParameters, renderUniforms;
     RID timeline, spriteCustom, channels, spriteParameters, spriteUniforms, channelUniforms, boundBuffer;
     GpuParticleSortResources sort;
+    // #265 batch frames: the members' segments and each particle's member, grown by powers of two (members: segments).
+    RID segments, segmentOf, batchUniforms;
+    std::uint32_t segmentCapacity = 0;
+    PackedByteArray segmentOfBytes; // render thread scratch
     // Main thread: the textures the material reads.
     Ref<Texture2DRD> channelTexture, slotTexture;
     // Auto bounds (cpu-particle-speed.md, "Bounds"): the downloads in flight, each with the CPU position box of the
@@ -201,7 +223,8 @@ struct CpuSpriteGpu::State final {
     void releaseSized()
     {
         if (!device) return;
-        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms}) freeRid(*device, *set, true);
+        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms}) freeRid(*device, *set, true);
+        freeRid(*device, segmentOf);
         boundBuffer = RID{};
         for (auto& set : sort.uniforms) freeRid(*device, set, true);
         for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.order, &sort.drawnSlots,
@@ -214,7 +237,8 @@ struct CpuSpriteGpu::State final {
     {
         releaseSized();
         if (device)
-            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters}) freeRid(*device, *rid);
+            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments}) freeRid(*device, *rid);
+        segmentCapacity = 0;
         pipelines.reset();
     }
 
@@ -269,6 +293,7 @@ struct CpuSpriteGpu::State final {
         if (rows > std::uint64_t(device->limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
             return fail(error, "CPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
         particles = storage(*device, std::uint64_t{size} * kLbParticleBytes);
+        segmentOf = storage(*device, std::uint64_t{size} * 4);
         custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
         registers = storage(*device, std::uint64_t{size} * std::max(1u, program.registers) * 4); // #225: register words
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
@@ -282,7 +307,7 @@ struct CpuSpriteGpu::State final {
         sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
         if (!particles.is_valid() || !custom.is_valid() || !registers.is_valid() || !outputs.is_valid() ||
             !spriteCustom.is_valid() || !channels.is_valid() || !sort.order.is_valid() || !sort.drawnSlots.is_valid() ||
-            !sort.slotImage.is_valid() || !createMethodBuffers(*device, sort, size))
+            !sort.slotImage.is_valid() || !segmentOf.is_valid() || !createMethodBuffers(*device, sort, size))
             return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
         // gpu-render-graph@4: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Parameters.
         auto bindings = TypedArray<RDUniform>{};
@@ -332,6 +357,36 @@ struct CpuSpriteGpu::State final {
         spriteUniforms = device->uniform_set_create(bindings, pipelines->spriteShader, 0);
         boundBuffer = spriteUniforms.is_valid() ? buffer : RID{};
         return spriteUniforms.is_valid();
+    }
+
+    // #265 render thread: room for members segments and the batch Render Graph's bindings.
+    auto bindBatch(std::uint32_t members) -> bool
+    {
+        String error;
+        if (pipelines->createBatch(error) != Result::Ok) return false;
+        if (members > segmentCapacity || !segments.is_valid())
+        {
+            freeRid(*device, batchUniforms, true);
+            freeRid(*device, segments);
+            auto size = 16u;
+            while (size < members) size <<= 1;
+            segments = storage(*device, std::uint64_t{size} * kLbSegmentVectors * 16);
+            if (!segments.is_valid()) return false;
+            segmentCapacity = size;
+        }
+        if (batchUniforms.is_valid() && device->uniform_set_is_valid(batchUniforms)) return true;
+        // gpu-render-graph-batch@1: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Segments,
+        // 6 SegmentOf; the constants are push constants.
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, particles));
+        bindings.append(storageUniform(1, custom));
+        bindings.append(storageUniform(2, packet));
+        bindings.append(storageUniform(3, registers));
+        bindings.append(storageUniform(4, outputs));
+        bindings.append(storageUniform(5, segments));
+        bindings.append(storageUniform(6, segmentOf));
+        batchUniforms = device->uniform_set_create(bindings, pipelines->batchShader, 0);
+        return batchUniforms.is_valid();
     }
 
     // Render thread: the frame's Render Graph, sort, instances and channels.
@@ -422,31 +477,79 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     const auto instances = count * parts();
     const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
     if (!buffer.is_valid() || !bindInstances(buffer)) return;
-    device->buffer_update(particles, 0, static_cast<std::uint32_t>(frame.particles.size()), frame.particles);
-    if (!frame.custom.is_empty()) device->buffer_update(custom, 0, static_cast<std::uint32_t>(frame.custom.size()), frame.custom);
-    // The Render Graph (gpu-render-graph Parameters): the CPU evaluator's view, draw context, size scale and tier; its
-    // Time reads 0 as on the CPU.
-    auto parameters = PackedByteArray{};
-    parameters.resize(kLbRenderParameterBytes);
-    parameters.fill(0);
-    auto* data = parameters.ptrw();
-    putWord(data, count);
-    putWord(data + 4, program.stride);
-    putFloat(data + 12, frame.sizeScale);
-    for (auto index = 0u; index < frame.renderRows.size(); ++index) putFloat(data + 16 + index * 4, frame.renderRows[index]);
-    putWord(data + 144, frame.qualityTier);
-    for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, frame.projection[lane]);
-    // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
-    putFloat(data + kLbRenderLodFadeOffset, 1.0f - frame.lodFade[0]);
-    putFloat(data + kLbRenderLodFadeOffset + 4, 1.0f - frame.lodFade[1]);
-    putFloat(data + kLbRenderLodFadeOffset + 8, frame.lodFade[2]);
-    device->buffer_update(renderParameters, 0, kLbRenderParameterBytes, parameters);
-    auto list = device->compute_list_begin();
-    if (list < 0) return;
-    device->compute_list_bind_compute_pipeline(list, pipelines->renderPipeline);
-    device->compute_list_bind_uniform_set(list, renderUniforms, 0);
-    device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
-    device->compute_list_end();
+    const auto batch = !frame.members.empty();
+    if (batch)
+    {
+        // #265: each member's packed particles and custom words copied once, at its offset; each particle's member.
+        const auto members = static_cast<std::uint32_t>(frame.members.size());
+        if (!bindBatch(members) || frame.segments.size() != std::size_t{members} * kLbSegmentVectors * 4) return;
+        segmentOfBytes.resize(static_cast<std::int64_t>(count) * 4);
+        auto* of = reinterpret_cast<std::uint32_t*>(segmentOfBytes.ptrw());
+        auto first = 0u;
+        const auto customBytes = config.program->customStride * 4u;
+        for (auto index = 0u; index < members; ++index)
+        {
+            const auto& member = *frame.members[index];
+            if (first + member.count > count) return;
+            if (member.count != 0)
+            {
+                device->buffer_update(particles, first * kLbParticleBytes, member.count * kLbParticleBytes, member.particles);
+                if (customBytes != 0) device->buffer_update(custom, first * customBytes, member.count * customBytes, member.custom);
+            }
+            std::fill(of + first, of + first + member.count, index);
+            first += member.count;
+        }
+        if (first != count) return;
+        device->buffer_update(segmentOf, 0, count * 4, segmentOfBytes);
+        auto segmentBytes = PackedByteArray{};
+        segmentBytes.resize(static_cast<std::int64_t>(frame.segments.size() * 4));
+        std::memcpy(segmentBytes.ptrw(), frame.segments.data(), frame.segments.size() * 4);
+        device->buffer_update(segments, 0, static_cast<std::uint32_t>(segmentBytes.size()), segmentBytes);
+        // Push constants (std430): Capacity, OutputStride, Time, pad, ViewProjection, PositionSlot, padded to 48 bytes.
+        auto push = PackedByteArray{};
+        push.resize(48);
+        push.fill(0);
+        auto* bytes = push.ptrw();
+        putWord(bytes, count);
+        putWord(bytes + 4, program.stride);
+        for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 16 + lane * 4, frame.projection[lane]);
+        putWord(bytes + 32, static_cast<std::uint32_t>(std::max(program.slots[0], 0)));
+        auto list = device->compute_list_begin();
+        if (list < 0) return;
+        device->compute_list_bind_compute_pipeline(list, pipelines->batchPipeline);
+        device->compute_list_bind_uniform_set(list, batchUniforms, 0);
+        device->compute_list_set_push_constant(list, push, 36); // the declared block's size (std430, no tail padding)
+        device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
+        device->compute_list_end();
+    }
+    else
+    {
+        device->buffer_update(particles, 0, static_cast<std::uint32_t>(frame.particles.size()), frame.particles);
+        if (!frame.custom.is_empty()) device->buffer_update(custom, 0, static_cast<std::uint32_t>(frame.custom.size()), frame.custom);
+        // The Render Graph (gpu-render-graph Parameters): the CPU evaluator's view, draw context, size scale and tier; its
+        // Time reads 0 as on the CPU.
+        auto parameters = PackedByteArray{};
+        parameters.resize(kLbRenderParameterBytes);
+        parameters.fill(0);
+        auto* data = parameters.ptrw();
+        putWord(data, count);
+        putWord(data + 4, program.stride);
+        putFloat(data + 12, frame.sizeScale);
+        for (auto index = 0u; index < frame.renderRows.size(); ++index) putFloat(data + 16 + index * 4, frame.renderRows[index]);
+        putWord(data + 144, frame.qualityTier);
+        for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, frame.projection[lane]);
+        // #249: LodFade stored as 1 - fade, 1 - progress, direction, 0 (zero = fully shown).
+        putFloat(data + kLbRenderLodFadeOffset, 1.0f - frame.lodFade[0]);
+        putFloat(data + kLbRenderLodFadeOffset + 4, 1.0f - frame.lodFade[1]);
+        putFloat(data + kLbRenderLodFadeOffset + 8, frame.lodFade[2]);
+        device->buffer_update(renderParameters, 0, kLbRenderParameterBytes, parameters);
+        auto list = device->compute_list_begin();
+        if (list < 0) return;
+        device->compute_list_bind_compute_pipeline(list, pipelines->renderPipeline);
+        device->compute_list_bind_uniform_set(list, renderUniforms, 0);
+        device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
+        device->compute_list_end();
+    }
     // #168 the renderer's Sort Mode over this frame's particles (#226 Cells / Buckets over its Fixed box).
     auto sortedFrame = false;
     if (sort.size != 0 && count > 1 &&
@@ -488,7 +591,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     auto sprite = PackedByteArray{};
     sprite.resize(kLbSpriteParameterBytes);
     sprite.fill(0);
-    data = sprite.ptrw();
+    auto* data = sprite.ptrw();
     putWord(data, count);
     putWord(data + 4, program.stride);
     for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, static_cast<std::uint32_t>(std::max(program.slots[slot], 0)));
@@ -506,7 +609,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     push.resize(16);
     push.fill(0);
     putWord(push.ptrw(), instances);
-    list = device->compute_list_begin();
+    auto list = device->compute_list_begin();
     if (list < 0) return;
     device->compute_list_bind_compute_pipeline(list, pipelines->spritePipeline);
     device->compute_list_bind_uniform_set(list, spriteUniforms, 0);
@@ -577,6 +680,61 @@ void CpuSpriteGpu::submit(const RID& multiMesh, std::shared_ptr<const CpuSpriteG
 auto CpuSpriteGpu::parts() const -> std::uint32_t
 {
     return state_->parts();
+}
+
+auto CpuSpriteGpu::config() const -> const CpuSpriteGpuConfig&
+{
+    return state_->config;
+}
+
+auto CpuSpriteGpu::chainHash() const -> std::uint64_t
+{
+    const auto& config = state_->config;
+    auto hash = std::uint64_t{1469598103934665603ull};
+    const auto mix = [&hash](const void* data, std::size_t bytes) {
+        const auto* p = static_cast<const std::uint8_t*>(data);
+        for (auto index = std::size_t{}; index < bytes; ++index) hash = (hash ^ p[index]) * 1099511628211ull;
+    };
+    if (config.program && config.program->program)
+    {
+        const auto& program = *config.program->program;
+        mix(program.packet.data(), program.packet.size());
+        mix(&program.stride, sizeof program.stride);
+        mix(&program.registers, sizeof program.registers);
+        mix(program.slots.data(), sizeof(program.slots[0]) * program.slots.size());
+        mix(&config.program->customStride, sizeof config.program->customStride);
+    }
+    mix(&config.parts, sizeof config.parts);
+    if (!config.timeline.empty()) mix(config.timeline.data(), config.timeline.size() * sizeof(float));
+    const std::uint32_t flags[]{config.frameBlend ? 1u : 0u, config.sortMode, config.sortMethod, config.sortResolution,
+        config.sortBox ? 1u : 0u};
+    mix(flags, sizeof flags);
+    if (config.sortBox)
+    {
+        mix(config.sortCenter.data(), sizeof config.sortCenter);
+        mix(config.sortExtent.data(), sizeof config.sortExtent);
+    }
+    return hash == 0 ? 1 : hash;
+}
+
+void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& offset, std::vector<float>& segments)
+{
+    segments.insert(segments.end(), frame.renderRows.begin(), frame.renderRows.end()); // view rows, then draw rows
+    segments.push_back(static_cast<float>(offset[0]));
+    segments.push_back(static_cast<float>(offset[1]));
+    segments.push_back(static_cast<float>(offset[2]));
+    segments.push_back(frame.sizeScale);
+    // #249: as the gpu-render-graph LodFade constant stores it (1 - fade, 1 - progress, direction, 0).
+    segments.push_back(1.0f - frame.lodFade[0]);
+    segments.push_back(1.0f - frame.lodFade[1]);
+    segments.push_back(frame.lodFade[2]);
+    segments.push_back(0.0f);
+    auto tier = 0.0f;
+    std::memcpy(&tier, &frame.qualityTier, sizeof tier);
+    segments.push_back(tier);
+    segments.push_back(0.0f);
+    segments.push_back(0.0f);
+    segments.push_back(0.0f);
 }
 
 auto CpuSpriteGpu::sorted() const -> bool

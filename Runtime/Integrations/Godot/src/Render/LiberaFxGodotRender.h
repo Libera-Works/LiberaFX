@@ -11,6 +11,7 @@
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotSprites.h"
+#include "LiberaFxGodotCpuSpriteBatches.h"
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbParticleSprite.h"
@@ -244,6 +245,8 @@ private:
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
+        // #265: this draw's member of its shared world's batch while it batches (released with the renderable).
+        std::shared_ptr<cpu_sprite_batches::Member> batchMember;
         std::vector<float> gpuSpriteRandoms; // #257: updateCpuSpriteOnGpu's per-frame randoms, kept
         // #285: the MultiMesh's RenderingDevice buffer the slot pass reads, fetched again when the MultiMesh grows.
         godot::RID gpuTargetBuffer;
@@ -388,6 +391,18 @@ private:
     auto updateCpuSpriteOnGpu(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
         std::size_t sourceCount, const double view[16], const std::array<double, 4>& projection, const double context[16],
         const godot::Transform3D& effectToInstance) -> Result;
+    // #265 (LiberaFxGodotCpuSpriteBatches.h): whether this GPU-chain sprite joins its shared world's batch this frame: a
+    // shared world is collecting, and nothing views hide per effect (LOD entry, LOD Fade, a group copy) and it is not
+    // in a draw stack (scopeStacked_ or other cards of its Sort Group).
+    auto batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool;
+    auto submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
+        std::size_t sourceCount, const godot::Transform3D& effectToInstance, double reachEstimate,
+        std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame) -> Result;
+    // #265: set by the callers of updateCpuParticles: the scope also draws ribbons or GPU draws (a draw stack).
+    bool scopeStacked_ = false;
+    // #265: the CPU draws of the scope being updated (Sort Group stacks) and the camera it is evaluated for (host).
+    const std::vector<CpuParticleDraw>* scopeDraws_ = nullptr;
+    godot::Vector3 spriteCamera_;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 public:
     // #151 fix 2b: draws the first root CPU sprite that can use the GPU sprite chain once on the CPU path and once on

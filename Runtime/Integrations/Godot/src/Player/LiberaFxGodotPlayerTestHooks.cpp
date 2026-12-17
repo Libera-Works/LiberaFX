@@ -6,6 +6,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
+#include "../Render/LiberaFxGodotCpuSpriteBatches.h"
 
 namespace liberafx::godot_adapter {
 
@@ -37,6 +38,24 @@ Dictionary LiberaEffectPlayer::_test_gpu_dispatch_counts()
 void LiberaEffectPlayer::_test_set_gpu_batching(bool enabled)
 {
     gpu_runtime_detail::setGpuBatching(enabled);
+}
+
+void LiberaEffectPlayer::_test_set_draw_batching(bool enabled)
+{
+    cpu_sprite_batches::setEnabled(enabled);
+}
+
+Dictionary LiberaEffectPlayer::_test_draw_batching()
+{
+    auto batches = std::int64_t{};
+    auto members = std::int64_t{};
+    if (auto* world = is_inside_tree() ? shared_world() : nullptr) cpu_sprite_batches::stats(world, batches, members);
+    auto out = Dictionary{};
+    out["batches"] = batches;
+    out["members"] = members;
+    out["enabled"] = cpu_sprite_batches::enabled();
+    out["members_detail"] = is_inside_tree() && shared_world() ? cpu_sprite_batches::describe(shared_world()) : godot::Array{};
+    return out;
 }
 
 Dictionary LiberaEffectPlayer::_test_shader_cache()

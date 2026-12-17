@@ -59,7 +59,13 @@ namespace LiberaFx.Unity
             InstancesId = Shader.PropertyToID("_Instances"), CustomId = Shader.PropertyToID("_Custom"),
             DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"), TimelineId = Shader.PropertyToID("_Timeline"),
             OrderId = Shader.PropertyToID("_Order"), SlotsId = Shader.PropertyToID("_Slots"),
-            MoreSlotsId = Shader.PropertyToID("_MoreSlots"), SpriteInfoId = Shader.PropertyToID("_SpriteInfo");
+            MoreSlotsId = Shader.PropertyToID("_MoreSlots"), SpriteInfoId = Shader.PropertyToID("_SpriteInfo"),
+            SegmentsId = Shader.PropertyToID("_Segments"), SegmentOfId = Shader.PropertyToID("_SegmentOf"),
+            PositionSlotId = Shader.PropertyToID("_PositionSlot");
+        // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
+        // rows, 8 (origin offset, Draw scale), 9 LOD Fade (stored as the LodFade constant), 10 (quality tier + 1 as float
+        // bits). One binding, so per-view batch constants (#285) can replace the view rows later.
+        internal const int SegmentVectors = 11;
         // The built-in unit quad's box (LiberaFxCpuParticleRenderInstance.CreateQuad).
         static readonly double[] QuadCentre = { 0, 0, 0 }, QuadExtent = { 0.5, 0.5, 0 };
 
@@ -68,6 +74,7 @@ namespace LiberaFx.Unity
         internal static bool Enabled = Environment.GetEnvironmentVariable("LIBERAFX_CPU_SPRITES_GPU") != "0";
 
         readonly LiberaFxCpuSpriteGpuProgram program;
+        readonly ParticleSpriteAnimation animation;
         readonly int parts;
         readonly bool frameBlend, animated;
         readonly uint sortMode, sortMethod, sortResolution;
@@ -94,6 +101,7 @@ namespace LiberaFx.Unity
             uint sortMode, uint sortMethod, uint sortResolution, bool sortBox, double[] sortCenter, double[] sortExtent)
         {
             this.program = program ?? throw new ArgumentNullException(nameof(program));
+            this.animation = animation;
             this.frameBlend = frameBlend;
             this.sortMode = sortMode > 0 && sortMode < 5 ? sortMode : 0;
             this.sortMethod = sortMethod;
@@ -129,6 +137,43 @@ namespace LiberaFx.Unity
                 throw;
             }
         }
+
+        // #265: another chain with this one's program, timeline and sort (a batch's).
+        internal LiberaFxCpuSpriteGpu Twin() => new LiberaFxCpuSpriteGpu(program, animation, frameBlend, sortMode, sortMethod,
+            sortResolution, sortBox, sortCenter, sortExtent);
+
+        ulong chainKey;
+
+        // #265: equal for chains that run the same Render Graph program, sprite timeline, parts and sort.
+        internal ulong ChainKey
+        {
+            get
+            {
+                if (chainKey != 0) return chainKey;
+                var hash = 1469598103934665603UL;
+                void Mix(ulong value) { hash = (hash ^ value) * 1099511628211UL; }
+                foreach (var word in program.packet) Mix(word);
+                Mix((ulong)program.stride);
+                Mix((ulong)program.registers);
+                Mix((ulong)program.customStride);
+                foreach (var slot in program.slots) Mix((ulong)(uint)slot);
+                foreach (var input in program.inputs) { Mix(input.source); Mix(input.index); Mix(input.offset); Mix(input.width); }
+                Mix((ulong)parts);
+                if (animation?.values != null) foreach (var value in animation.values) Mix((ulong)BitConverter.DoubleToInt64Bits(value));
+                Mix(frameBlend ? 1UL : 0UL);
+                Mix(sortMode); Mix(sortMethod); Mix(sortResolution); Mix(sortBox ? 1UL : 0UL);
+                if (sortBox)
+                    for (var axis = 0; axis < 3; ++axis)
+                    {
+                        Mix((ulong)BitConverter.DoubleToInt64Bits(sortCenter[axis]));
+                        Mix((ulong)BitConverter.DoubleToInt64Bits(sortExtent[axis]));
+                    }
+                chainKey = hash == 0 ? 1 : hash;
+                return chainKey;
+            }
+        }
+
+        internal int PositionSlot => program.slots[0];
 
         static ComputeShader Load(string name, string kernel)
         {
@@ -217,6 +262,94 @@ namespace LiberaFx.Unity
             // #249: stored as 1 - fade, 1 - progress, direction (set every dispatch: the shader object is shared).
             render.SetVector(LodFadeId, new Vector4(1 - LodFade.x, 1 - LodFade.y, LodFade.z, 0));
             render.Dispatch(renderKernel, (count + 63) / 64, 1, 1);
+            WriteInstances(count, view, effectToWorld);
+        }
+
+        ComputeShader batchRender;
+        int batchKernel;
+        ComputeBuffer segments, segmentOf;
+        Vector4[] segmentData = Array.Empty<Vector4>();
+        uint[] segmentOfData = Array.Empty<uint>();
+
+        // #265 draw batching: every member's particles through the batch Render Graph (LiberaGpuRenderGraphBatch.compute:
+        // each particle reads its member's segment) into one set of instance buffers, then the sort (from the first
+        // member's camera) and the sprite instances. The members share effectToWorld (the batch key).
+        internal void DrawBatch(System.Collections.Generic.IReadOnlyList<LiberaFxCpuSpriteBatches.Member> members, int total,
+            Matrix4x4 effectToWorld)
+        {
+            Reserve(total);
+            if (batchRender == null)
+            {
+                batchRender = Load("LiberaGpuRenderGraphBatch", "Render");
+                batchKernel = batchRender.FindKernel("Render");
+            }
+            var memberCount = members.Count;
+            if (segments == null || segments.count < memberCount * SegmentVectors)
+            {
+                segments?.Release();
+                var size = Mathf.NextPowerOfTwo(Math.Max(16, memberCount));
+                segments = new ComputeBuffer(size * SegmentVectors, 16);
+                segmentData = new Vector4[size * SegmentVectors];
+            }
+            if (segmentOf == null || segmentOf.count < capacity)
+            {
+                segmentOf?.Release();
+                segmentOf = new ComputeBuffer(capacity, 4);
+                segmentOfData = new uint[capacity];
+            }
+            var first = 0;
+            for (var index = 0; index < memberCount; ++index)
+            {
+                var member = members[index];
+                var count = member.count;
+                fixed (NativeCpuSpriteGpuInput* inputs = program.inputs)
+                fixed (NativeRenderParticle* values = member.particles)
+                fixed (double* customs = member.custom)
+                fixed (uint* words = particleWords)
+                fixed (float* customOut = customWords)
+                fixed (float* random = member.randoms)
+                    NativeCpuSpriteGpu.Require(NativeCpuSpriteGpu.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
+                        (uint)program.customStride, values, (ulong)count, member.customSlots > 0 ? customs : null,
+                        (uint)member.customSlots, words + (long)first * NativeCpuSpriteGpu.ParticleWords,
+                        program.customStride > 0 ? customOut + (long)first * program.customStride : null,
+                        member.randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
+                var s = index * SegmentVectors;
+                for (var row = 0; row < 4; ++row)
+                {
+                    segmentData[s + row] = member.view.GetRow(row);
+                    segmentData[s + 4 + row] = member.drawMatrix.GetRow(row);
+                }
+                segmentData[s + 8] = new Vector4(0, 0, 0, member.drawScale);
+                segmentData[s + 9] = new Vector4(1 - member.lodFade.x, 1 - member.lodFade.y, member.lodFade.z, 0);
+                segmentData[s + 10] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), 0, 0, 0);
+                for (var particle = 0; particle < count; ++particle) segmentOfData[first + particle] = (uint)index;
+                first += count;
+            }
+            particles.SetData(particleWords, 0, 0, total * NativeCpuSpriteGpu.ParticleWords);
+            if (program.customStride > 0) custom.SetData(customWords, 0, 0, total * program.customStride);
+            segments.SetData(segmentData, 0, 0, memberCount * SegmentVectors);
+            segmentOf.SetData(segmentOfData, 0, 0, total);
+            var head = members[0];
+            batchRender.SetBuffer(batchKernel, ParticlesId, particles);
+            batchRender.SetBuffer(batchKernel, CustomDataId, custom);
+            batchRender.SetBuffer(batchKernel, InstructionsId, instructions);
+            batchRender.SetBuffer(batchKernel, RegistersId, registers);
+            batchRender.SetBuffer(batchKernel, OutputsId, outputs);
+            batchRender.SetBuffer(batchKernel, SegmentsId, segments);
+            batchRender.SetBuffer(batchKernel, SegmentOfId, segmentOf);
+            batchRender.SetInt(CapacityId, total);
+            batchRender.SetInt(OutputStrideId, program.stride);
+            batchRender.SetFloat(TimeId, 0f);
+            batchRender.SetVector(ViewProjectionId, new Vector4((float)head.projection[0], (float)head.projection[1],
+                (float)head.projection[2], (float)head.projection[3]));
+            batchRender.SetInt(PositionSlotId, Math.Max(program.slots[0], 0));
+            batchRender.Dispatch(batchKernel, (total + 63) / 64, 1, 1);
+            WriteInstances(total, head.view, effectToWorld);
+        }
+
+        // The sort (#168) and the sprite instances over count Render Graph outputs.
+        void WriteInstances(int count, Matrix4x4 view, Matrix4x4 effectToWorld)
+        {
             // #168 the Sort Mode over this frame's particles (#226 Cells / Buckets over the Fixed box).
             Sorted = sortSize > 0 && count > 1;
             if (Sorted)
@@ -341,9 +474,10 @@ namespace LiberaFx.Unity
 
         void ReleaseFrameBuffers()
         {
-            foreach (var buffer in new[] { particles, custom, registers, outputs, Instances, Channels, DrawnSlots, order, plan, digits, counts })
+            foreach (var buffer in new[] { particles, custom, registers, outputs, Instances, Channels, DrawnSlots, order, plan, digits, counts,
+                segmentOf })
                 buffer?.Release();
-            particles = custom = registers = outputs = order = plan = digits = counts = null;
+            particles = custom = registers = outputs = order = plan = digits = counts = segmentOf = null;
             Instances = Channels = DrawnSlots = null;
             capacity = 0;
         }
@@ -355,14 +489,15 @@ namespace LiberaFx.Unity
             ReleaseFrameBuffers();
             instructions?.Release();
             timeline?.Release();
-            instructions = timeline = null;
-            foreach (var shader in new[] { render, sprite, sort })
+            segments?.Release();
+            instructions = timeline = segments = null;
+            foreach (var shader in new[] { render, sprite, sort, batchRender })
                 if (shader != null)
                 {
                     if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
                     else UnityEngine.Object.DestroyImmediate(shader);
                 }
-            render = sprite = sort = null;
+            render = sprite = sort = batchRender = null;
         }
     }
 }

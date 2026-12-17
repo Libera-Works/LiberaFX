@@ -1461,6 +1461,34 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "draw_batching_smoke": {
+      "$comment": "#265: CPU sprites of one shared world on the GPU sprite chain draw in batches; batched pictures equal each effect drawn alone; statistics count each batch once; Compatibility batches nothing and still draws.",
+      "files": [
+        {
+          "from": "comparison/engine-fountain-sim-1k.lfxp",
+          "to": "engine-fountain-sim-1k.lfxp"
+        },
+        {
+          "from": "particle-sprite/cpu-composition.lfxp",
+          "to": "cpu-composition.lfxp"
+        },
+        {
+          "from": "particle-sprite/atlas.png",
+          "to": "atlas.png"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_particle_sort_smoke": {
       "files": [
         {

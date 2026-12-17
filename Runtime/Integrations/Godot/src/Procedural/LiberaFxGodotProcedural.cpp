@@ -8,6 +8,8 @@
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <godot_cpp/core/object.hpp>
+#include <godot_cpp/classes/object.hpp>
 #include <map>
 #include "liberafx/host/LbProceduralCache.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
@@ -204,8 +206,17 @@ auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& bas
 {
     impl_->owner = &owner;
     impl_->basis = basis;
-    auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8); image->fill(Color(1, 1, 1, 1));
-    impl_->white = ImageTexture::create_from_image(image);
+    // One white texture for every player while any holds it (#265: materials that agree batch; a texture is compared
+    // by identity). Held by the players only, so it goes with the last of them.
+    static auto whiteId = std::uint64_t{};
+    auto white = Ref<ImageTexture>(Object::cast_to<ImageTexture>(ObjectDB::get_instance(whiteId)));
+    if (white.is_null())
+    {
+        auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8); image->fill(Color(1, 1, 1, 1));
+        white = ImageTexture::create_from_image(image);
+        whiteId = white->get_instance_id();
+    }
+    impl_->white = white;
     return impl_->create(impl_->rootDefinition, {}, 0, 0);
 }
 auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event) -> Result

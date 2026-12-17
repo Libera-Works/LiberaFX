@@ -80,6 +80,16 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
             showCpuDecals(renderable, scope, enabled, exiting); // #171
             continue;
         }
+        // #265: a batched draw of a hidden or exiting scope leaves its batch until it is shown again.
+        if (renderable.batchMember)
+        {
+            const auto shown = enabled && !exiting && scope.is_inside_tree() && scope.is_visible_in_tree();
+            if (renderable.batchMember->shown != shown)
+            {
+                renderable.batchMember->shown = shown;
+                cpu_sprite_batches::touch(*renderable.batchMember);
+            }
+        }
         // A hidden or exiting scope draws nothing into its render target slots (#131).
         if (renderable.renderTarget && (!enabled || exiting)) renderable.renderTarget->clear();
         // Outside the tree (spawned before entering it, or exiting) the scope has no global transform. After an

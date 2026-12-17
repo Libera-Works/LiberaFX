@@ -124,6 +124,7 @@ class LiberaSharedEffectWorld final : public Node {
 protected:
     static void _bind_methods() {}
 public:
+    ~LiberaSharedEffectWorld() override;
     // The tree's shared world (created on first use).
     static LiberaSharedEffectWorld* of(Node& node);
     bool set_external_shape(uint64_t id, const godot::PackedStringArray& tags, const ExternalFieldShape& shape);
@@ -288,6 +289,10 @@ public:
     // #151 fix 2b: the first root CPU sprite drawn on the CPU path and on the GPU sprite chain from the same particles:
     // result, eligible, instances, worst (relative difference), failures and first_failure.
     Dictionary _test_cpu_sprite_parity();
+    // #265 draw batching: on or off for every shared world (the project setting libera_fx/render/batch_draws until
+    // set), and the batches this player's shared world drew at its last flush (batches, members).
+    void _test_set_draw_batching(bool enabled);
+    Dictionary _test_draw_batching();
 
     // Scene Depth (W7c): inject a linear depth image seen by a view (12 doubles: three
     // world → view rows, x right, y up, z forward) with projection P00 / P11.

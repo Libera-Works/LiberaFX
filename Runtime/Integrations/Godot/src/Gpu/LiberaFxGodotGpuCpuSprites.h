@@ -56,7 +56,20 @@ struct CpuSpriteGpuFrame final {
     // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in the instance's
     // space; when valid, the written instances are downloaded to measure how far the sprites reach past it.
     liberafx::CpuSpriteGpuBox positions;
+    // #265 draw batching (docs/design/draw-batching.md): a batch frame names its members' frames instead of packing
+    // their particles (particles and custom stay empty; the render thread copies each member's arrays once into the
+    // batch buffers) and holds kLbSegmentVectors float4 per member (kLbSegment* below); count is the members' total. The
+    // view, projection and instance rows above are the batch's (its first member's view for the sort camera).
+    std::vector<std::shared_ptr<const CpuSpriteGpuFrame>> members;
+    std::vector<float> segments;
 };
+
+// #265: a member's segment in a batch frame (GpuRenderGraphBatch Segments): 0-3 view rows, 4-7 draw rows, 8 (origin
+// offset in effect space, Draw scale), 9 LOD Fade (stored as the gpu-render-graph LodFade constant), 10 (quality tier
+// + 1 as float bits, 0, 0, 0). Kept as one binding so per-view batch constants (#285) can replace the view rows later.
+constexpr std::uint32_t kLbSegmentVectors = 11;
+// Appends frame's segment to segments, with offset (the member's origin minus the batch origin, effect space).
+void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& offset, std::vector<float>& segments);
 
 class CpuSpriteGpu final {
 public:
@@ -72,6 +85,10 @@ public:
     void submit(const godot::RID& multiMesh, std::shared_ptr<const CpuSpriteGpuFrame> frame);
     auto parts() const -> std::uint32_t;
     auto sorted() const -> bool;
+    // #265: what makes this chain's draws differ (program packet and layout, parts, timeline, frame blending, sort):
+    // equal for two draws of one card of one package, so their draws can share a batch chain.
+    auto chainHash() const -> std::uint64_t;
+    auto config() const -> const CpuSpriteGpuConfig&;
     // The channel texture (libera_sprite_data) and the drawn-slot texture (libera_slots) the material reads.
     auto channelTexture() const -> godot::Ref<godot::Texture2DRD>;
     auto slotTexture() const -> godot::Ref<godot::Texture2DRD>;
@@ -98,7 +115,7 @@ public:
 
 private:
     std::shared_ptr<State> state_;
-    std::array<std::shared_ptr<CpuSpriteGpuFrame>, 3> frames_; // takeFrame's recycled frames
+    std::array<std::shared_ptr<CpuSpriteGpuFrame>, 4> frames_; // takeFrame's recycled frames (#265: a batch holds one more)
 };
 
 } // namespace liberafx::godot_adapter::gpu_detail

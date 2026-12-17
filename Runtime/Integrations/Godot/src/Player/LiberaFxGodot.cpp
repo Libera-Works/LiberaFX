@@ -9,6 +9,7 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotFluid3D.h"
+#include "LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotSprites.h"
@@ -40,11 +41,20 @@ bool LiberaSharedEffectWorld::queue(LiberaEffectPlayer& player, uint64_t generat
     pending_.push_back({id, generation, time, delta, player.shared_revision()});
     return true;
 }
+LiberaSharedEffectWorld::~LiberaSharedEffectWorld()
+{
+    cpu_sprite_batches::release(this); // #265: its batches' instances and chains
+}
+
 void LiberaSharedEffectWorld::_process(double)
 {
     // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
     (void)prepared.update();
-    if (pending_.empty()) { return; }
+    if (pending_.empty()) {
+        // #265: a batched draw that left (stopped, hidden) still changes its batch.
+        if (cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);
+        return;
+    }
     pending_.swap(ready_);
     queuePass_ = ++nextQueuePass_;
     auto count = std::size_t{};
@@ -81,6 +91,9 @@ void LiberaSharedEffectWorld::_process(double)
         applyPhysicsEvents();
         reportDanglingReads(); // #203 stage C
     }
+    // #265: the CPU sprites the completions draw join batches, built once after them (when collect ends).
+    auto collect = std::optional<cpu_sprite_batches::Collect>{};
+    collect.emplace(this);
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         const auto index = frameIndices_[entry];
@@ -94,6 +107,7 @@ void LiberaSharedEffectWorld::_process(double)
             player->complete_shared(next.generation, next.time, result);
         }
     }
+    collect.reset();
     ready_.clear();
 }
 
@@ -130,6 +144,8 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         reportDanglingReads(); // #203 stage C
     }
     auto first = 0;
+    auto collect = std::optional<cpu_sprite_batches::Collect>{}; // #265, as _process
+    collect.emplace(this);
     for (const auto& entry : entries) {
         // Event handlers may stop/free/restart another player after the join.
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));
@@ -141,6 +157,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         const auto completed = player->complete_shared(entry.generation, entry.time, result);
         if (first == 0) first = completed;
     }
+    collect.reset();
     for (const auto id : alone) {
         auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(id));
         const auto result = player ? player->advance(delta) : 0;

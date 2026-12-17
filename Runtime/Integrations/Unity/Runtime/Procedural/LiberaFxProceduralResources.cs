@@ -216,6 +216,28 @@ namespace LiberaFx.Unity
             ResolutionId = Shader.PropertyToID("_Resolution"), LocalTimeId = Shader.PropertyToID("_LocalTime");
         private static readonly int[] TextureIds = { Shader.PropertyToID("_Texture0"), Shader.PropertyToID("_Texture1"),
             Shader.PropertyToID("_Texture2"), Shader.PropertyToID("_Texture3") };
+        /// <summary>#265 draw batching: what BindFragment puts on a material (the pixel program with this frame's values, its
+        /// output, emission, time and textures by identity). Sprites whose keys agree draw alike.</summary>
+        internal unsafe ulong FragmentKey()
+        {
+            var hash = 1469598103934665603UL;
+            void Mix(ulong value) { hash = (hash ^ value) * 1099511628211UL; }
+            if (operations != null)
+                fixed (LiberaPixelOperation* data = operations)
+                {
+                    var words = (ulong*)data;
+                    var count = operations.Length * sizeof(LiberaPixelOperation) / 8;
+                    for (var i = 0; i < count; ++i) Mix(words[i]);
+                }
+            Mix(outputRegister);
+            Mix((ulong)BitConverter.DoubleToInt64Bits(definition.emission));
+            Mix((ulong)BitConverter.DoubleToInt64Bits(double.IsNaN(previousTime) ? 0 : (float)previousTime));
+            Mix((ulong)BitConverter.SingleToInt32Bits(metresPerUnit));
+            for (var slot = 0; slot < 4; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetInstanceID() : 0));
+            Mix((ulong)(texture ? texture.GetInstanceID() : 0));
+            return hash;
+        }
+
         internal void BindFragment(Material material)
         {
             if (model || definition.kind != "ProceduralMaterial")

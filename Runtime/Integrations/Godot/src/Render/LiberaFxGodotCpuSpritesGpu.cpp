@@ -4,6 +4,8 @@
 // channel texture (Gpu/LiberaFxGodotGpuCpuSprites.h). Render Texture slots and layers stay on the CPU path.
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpuCpuSprites.h"
+#include "LiberaFxGodotCpuSpriteBatches.h"
+#include "LiberaFxGodotWorld.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -112,6 +114,14 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
                 std::max(axes(effectToInstance.basis), axes(toInstance.basis)));
         }
     }
+    // #265: in the shared world's completion the draw joins its world's batch instead of drawing alone.
+    if (batchesCpuSprite(draw, renderable))
+        return submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate, frame);
+    if (renderable.batchMember) // left its batch: drawn alone again
+    {
+        renderable.batchMember.reset();
+        gpu.bound.valid = false;
+    }
     const auto positions = frame->positions;
     gpu.submit(renderable.multiMesh.get(), frame);
     // #257: the parameters only when they change (each set looks the name up); the textures are replaced when the
@@ -184,6 +194,80 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const CpuP
     cpuActiveRecords_ += instances;
     cpuRecordsTransferred_ += renderable.capacity;
     cpuBytesTransferred_ += std::uint64_t{renderable.capacity} * renderable.instanceStride * sizeof(float);
+    return Result::Ok;
+}
+
+auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
+{
+    if (!cpu_sprite_batches::collecting() || renderable.fadeKey != 0 || scopeStacked_) return false;
+    if (draw.sort.levels.table && draw.sort.levels.entry >= 0) return false; // views hide it per effect (#146/#185)
+    // Members move by their origin's offset through the Position output: a graph without one draws alone.
+    if (!draw.gpuProgram || !draw.gpuProgram->program || draw.gpuProgram->program->slots[0] < 0) return false;
+    if (renderable.renderEvaluator && renderable.renderEvaluator->program().readsLodFade()) return false; // #249
+    // A card in a draw stack (#130: another CPU card of its scope in its Sort Group) keeps its own instance: a batch per
+    // card would interleave the stacks of overlapping effects.
+    if (scopeDraws_)
+        for (const auto& other : *scopeDraws_)
+            if (&other != &draw && other.sort.group == draw.sort.group && other.sort.framebuffer == draw.sort.framebuffer) return false;
+    return true;
+}
+
+auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw,
+    CpuParticleRenderInstance& renderable, std::size_t sourceCount, const godot::Transform3D& effectToInstance,
+    double reachEstimate, std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame) -> Result
+{
+    auto* server = godot::RenderingServer::get_singleton();
+    if (!renderable.batchMember) renderable.batchMember = std::make_shared<cpu_sprite_batches::Member>();
+    auto& member = *renderable.batchMember;
+    member.owner = reinterpret_cast<std::uintptr_t>(this);
+    if (root_)
+        if (const auto world = worldOf(*root_); world.is_valid()) member.scenario = world->get_scenario();
+    member.sprites = renderable.gpuSprites;
+    member.material = renderable.spriteMaterial;
+    member.anchor = renderable.placed.origin;
+    member.basis = effectToInstance.basis;
+    for (auto axis = 0; axis < 3; ++axis) member.translation[axis] = effectToInstance.origin[axis];
+    member.reachEstimate = reachEstimate;
+    member.fixedBox = false;
+    if (renderable.bounds.present && renderable.bounds.fixed)
+    {
+        auto box = godot::AABB{};
+        if (!bounds::resolve(renderable.bounds, owner_, renderable.placed, godot::AABB{}, box)) return Result::NonFinite;
+        member.fixedBox = true;
+        member.box = box;
+    }
+    member.camera = spriteCamera_;
+    member.sort = draw.sort;
+    member.unitsPerMetre = coordinates_.unitsPerMetre > 0.0 && std::isfinite(coordinates_.unitsPerMetre) ? coordinates_.unitsPerMetre : 1.0;
+    const auto quality = host.hostQuality();
+    member.tier = lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier));
+    member.procedural = !draw.proceduralMaterial.empty();
+    member.extraCount = static_cast<std::uint32_t>(draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0);
+    if (member.procedural)
+    {
+        member.values = renderable.particleMaterialBytes; // copy on write: the renderable writes a new array next frame
+        member.extras = member.extraCount ? renderable.particleExtraBytes : godot::PackedByteArray{};
+    }
+    member.frame = std::move(frame);
+    member.visible = true;
+    member.key = cpu_sprite_batches::key(member);
+    member.slot = cpu_sprite_batches::key(member, false);
+    cpu_sprite_batches::submit(renderable.batchMember);
+    // Its own MultiMesh draws nothing while the batch draws it; the #135 box is the one the batch drew it with.
+    const auto parts = renderable.gpuSprites->parts();
+    const auto instances = static_cast<std::uint32_t>(sourceCount) * parts;
+    server->multimesh_set_visible_instances(renderable.multiMesh.get(), 0);
+    renderable.activeCount = instances;
+    renderable.mirrorCount = 0;
+    if (member.drawnBoxKnown) renderable.cullBox = member.drawnBox;
+    else
+    {
+        const auto extent = static_cast<godot::real_t>(1.0e5 * member.unitsPerMetre);
+        renderable.cullBox = godot::AABB(godot::Vector3(-extent, -extent, -extent), godot::Vector3(2 * extent, 2 * extent, 2 * extent));
+    }
+    renderable.boundsBasis = renderable.placed.basis;
+    renderable.boundsValid = true;
+    cpuActiveRecords_ += instances; // the batch's draw and uploads count once, under the renderer that holds it
     return Result::Ok;
 }
 

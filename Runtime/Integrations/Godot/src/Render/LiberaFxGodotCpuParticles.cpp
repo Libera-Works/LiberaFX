@@ -137,6 +137,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
     if (draws.size() != renderables.size()) {
         return Result::InvalidBinary;
     }
+    scopeDraws_ = &draws; // #265: Sort Group stacks
     for (auto index = std::size_t{}; index < draws.size(); ++index) {
         const auto& draw = draws[index];
         auto& renderable = renderables[index];
@@ -343,7 +344,15 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     // #135: the instance follows its draw transform; its render data is built only when seen (or refreshed).
     // #236: off while no camera's band draws it (its layer mask, set above, already hides it).
     // #249 a group's copy builds when its draw does (one visibility entry per draw).
-    renderable.skipped = renderable.fadeKey == 0 && !buildCpuDraw(scope, draw, renderable, cpuDrawOff(host, draw, renderable));
+    const auto off = renderable.fadeKey == 0 && cpuDrawOff(host, draw, renderable);
+    renderable.skipped = renderable.fadeKey == 0 && !buildCpuDraw(scope, draw, renderable, off);
+    // #265: a batched draw no camera's band draws (#236) or the budget hides (#233) leaves its batch until it builds again;
+    // one only off screen (#135) stays in it with its last frame, as its own instance would.
+    if (renderable.batchMember && renderable.batchMember->visible == off)
+    {
+        renderable.batchMember->visible = !off;
+        cpu_sprite_batches::touch(*renderable.batchMember);
+    }
     if (renderable.skipped) return Result::Ok;
     if (draw.model && draw.proceduralModel.empty())
     {
@@ -530,6 +539,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         // effect's camera is taken relative to the anchor, not from world coordinates a million units out.
         const auto local = evalDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
             (placement.instance.affine_inverse() * camera->get_global_transform()));
+        spriteCamera_ = camera->get_global_transform().origin; // #265: the batch's far-to-near order
         // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
         hostProjection(camera, projection);
         projection = scaledProjection(projection, local.basis.get_column(1).length());
@@ -554,7 +564,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         // then the draw basis (the CPU path's instance basis).
         const auto toDraw = godot::Transform3D(godot::Basis(), placement.shift) * evalInverse;
         const auto effectToInstance = godot::Transform3D(placement.instance.basis, godot::Vector3()) * toDraw;
-        if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid())
+        // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
+        if (!draw.proceduralMaterial.empty() && renderable.spriteMaterial.is_valid() && !batchesCpuSprite(draw, renderable))
             uploadCpuSpriteMaterialValues(draw, renderable, sourceCount, count, extraCount, extraLayout.width, extraLayout.height);
         result = updateCpuSpriteOnGpu(host, draw, renderable, sourceCount, view.data(), projection, context, effectToInstance);
         if (result != Result::Ok) return result;

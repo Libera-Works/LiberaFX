@@ -1,0 +1,164 @@
+extends SceneTree
+
+# #265 draw batching (docs/design/draw-batching.md): CPU sprites drawn through the GPU sprite chain by the players of
+# one shared effect world share one instance per batch key. Several fountains (Procedural Material) and compositions
+# (default material, atlas flipbook, parts) advance together (advance_together: the shared world, fixed 1/60 s
+# steps); one fountain is turned, so its basis keeps it out of the others' batch. Checks:
+# - with batching on the world draws batches holding every fountain and composition, and the renderers' statistics
+#   count each batch once (cpu_sprite_batches, cpu_sprite_gpu_draws);
+# - the picture with batching on equals the picture of the same particles with batching off (each effect alone:
+#   segment parity, far-to-near order);
+# - Compatibility (no RenderingDevice): nothing batches and the sprites still draw.
+const ATLAS := "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas"
+var failures := 0
+var atlas_texture: ImageTexture
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(condition: bool, message: String) -> bool:
+	if not condition:
+		push_error("FAIL: " + message)
+		failures += 1
+	return condition
+
+
+func load_fixture(player: Variant, name: String) -> bool:
+	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
+	if not check(not bytes.is_empty(), "%s: fixture is missing" % name):
+		return false
+	# One texture for every player: the compositions' materials then agree (a texture is compared by identity).
+	if atlas_texture == null:
+		var atlas := Image.load_from_file(ProjectSettings.globalize_path("res://atlas.png"))
+		if atlas != null and not atlas.is_empty():
+			atlas_texture = ImageTexture.create_from_image(atlas)
+	if atlas_texture != null:
+		player.set_texture_binding(ATLAS, atlas_texture)
+	return check(player.play_package(bytes) == 0, "%s: plays" % name)
+
+
+func picture() -> Image:
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+
+# Pixels that differ by more than 3/255 in any channel, and the largest difference.
+func compare(a: Image, b: Image) -> Dictionary:
+	var differing := 0
+	var worst := 0.0
+	for y in range(0, a.get_height(), 2):
+		for x in range(0, a.get_width(), 2):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			var d: float = max(max(abs(p.r - q.r), abs(p.g - q.g)), abs(p.b - q.b))
+			worst = max(worst, d)
+			if d > 3.0 / 255.0:
+				differing += 1
+	return {"differing": differing, "worst": worst, "samples": (a.get_width() / 2) * (a.get_height() / 2)}
+
+
+func lit(image: Image) -> int:
+	var count := 0
+	for y in range(0, image.get_height(), 4):
+		for x in range(0, image.get_width(), 4):
+			if image.get_pixel(x, y).get_luminance() > 0.05:
+				count += 1
+	return count
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("FAIL: extension library not loaded")
+			quit(1)
+			return
+	var compatibility := RenderingServer.get_rendering_device() == null
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 4, 16), Vector3(0, 1, 0))
+	camera.make_current()
+	# Fountains along x and in depth (z), one turned; compositions beside them.
+	var layout := [
+		["engine-fountain-sim-1k", Vector3(-4, 0, 0), 0.0],
+		["engine-fountain-sim-1k", Vector3(0, 0, -3), 0.0],
+		["engine-fountain-sim-1k", Vector3(4, 0, 0), 0.0],
+		["engine-fountain-sim-1k", Vector3(0, 0, 4), 0.0],
+		["engine-fountain-sim-1k", Vector3(-6, 0, -6), 0.7],
+		["cpu-composition", Vector3(-2, 2, 2), 0.0],
+		["cpu-composition", Vector3(2, 2, 2), 0.0],
+	]
+	var players: Array = []
+	for entry in layout:
+		# Compatibility has no Procedural Material: the compositions alone.
+		if compatibility and entry[0] != "cpu-composition":
+			continue
+		# The player follows its parent's transform (the effect's owner).
+		var holder := Node3D.new()
+		holder.position = entry[1]
+		holder.rotation = Vector3(0, entry[2], 0)
+		root.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+		holder.add_child(player)
+		player.set_process(false)
+		if not load_fixture(player, entry[0]):
+			quit(1)
+			return
+		players.append(player)
+	var others: Array = players.slice(1)
+	players[0]._test_set_draw_batching(true)
+	for step in range(80):
+		if players[0].advance_together(others, 1.0 / 60.0) != 0:
+			check(false, "advances together")
+			break
+		await process_frame
+	var batching: Dictionary = players[0]._test_draw_batching()
+	print("OBS batching on: %s" % batching)
+	var on := await picture()
+	on.save_png(ProjectSettings.globalize_path("res://batching_on.png"))
+	var batches := 0
+	var draws := 0
+	for player in players:
+		var stats: Dictionary = player.get_render_stats()
+		batches += int(stats.get("cpu_sprite_batches", 0))
+		draws += int(stats.get("cpu_sprite_gpu_draws", 0))
+	print("OBS statistics: batches=%d gpu draws=%d" % [batches, draws])
+	if compatibility:
+		check(int(batching.get("batches", -1)) == 0, "Compatibility: nothing batches (%s)" % batching)
+		check(lit(on) > 20, "Compatibility: the sprites draw (%d lit samples)" % lit(on))
+	else:
+		# Two fountain batches (the turned one alone: its basis differs) and one of the compositions; every effect drawn.
+		check(int(batching.get("batches", 0)) == 3, "three batches (%s)" % batching)
+		check(int(batching.get("members", 0)) == players.size(), "every draw in a batch (%s)" % batching)
+		check(batches == int(batching.get("batches", 0)), "each batch counted once (%d)" % batches)
+		check(draws == batches, "batched members draw nothing alone (%d GPU draws)" % draws)
+		# The same particles drawn alone: a zero step re-renders without simulating.
+		players[0]._test_set_draw_batching(false)
+		players[0].advance_together(others, 0.0)
+		await process_frame
+		var off := await picture()
+		off.save_png(ProjectSettings.globalize_path("res://batching_off.png"))
+		var after: Dictionary = players[0]._test_draw_batching()
+		check(int(after.get("batches", -1)) == 0, "batching off leaves no batch (%s)" % after)
+		var difference := compare(on, off)
+		print("OBS on vs off: %s (lit %d)" % [difference, lit(off)])
+		check(lit(off) > 20, "the effects draw (%d lit samples)" % lit(off))
+		check(int(difference.differing) * 1000 <= int(difference.samples),
+				"batched picture equals the picture drawn alone (%s)" % difference)
+		# Back on: the batches return.
+		players[0]._test_set_draw_batching(true)
+		players[0].advance_together(others, 0.0)
+		await process_frame
+		var again := await picture()
+		check(int(players[0]._test_draw_batching().get("batches", 0)) == 3, "batches return")
+		var back := compare(on, again)
+		check(int(back.differing) * 1000 <= int(back.samples), "batched again equals the first picture (%s)" % back)
+	for player in players:
+		player.stop()
+		player.queue_free()
+	await process_frame
+	if failures == 0:
+		print("PASS: draw batching (%s)" % ("Compatibility, nothing batches" if compatibility else "pictures match"))
+	quit(0 if failures == 0 else 1)
