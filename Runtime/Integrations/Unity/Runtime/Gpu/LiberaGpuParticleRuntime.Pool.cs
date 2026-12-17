@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
         {
             var slot = state.poolSlot;
             if (slot == null || !LiberaGpuPool.InScope || program.resources.Length != 0 || worldFieldWordCount != 0 ||
-                constraintPasses != null || spawnState != null || events != null)
+                constraintPasses != null || spawnState != null || events != null || LiberaGpuPool.Alone(slot))
                 return false;
             UploadFieldMappings(); // refreshes the rows (the system's own copy is not read by the batch)
             LiberaGpuPool.Queue(new LiberaGpuPool.Step

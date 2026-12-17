@@ -253,6 +253,15 @@ namespace LiberaFx.Unity
             waiting = stillWaiting;
         }
 
+        // The only live system of its pool steps alone at its slot (as a group of one in a player does, #274): a round of
+        // one cost its uploads for nothing (1 effect x 1 child was 0.05 ms slower).
+        internal static bool Alone(Slot slot)
+        {
+            var live = 0;
+            foreach (var chunk in slot.chunk.pool.chunks) live += chunk.live;
+            return live <= 1;
+        }
+
         internal static void BeginScope() => depth++;
 
         internal static void EndScope()

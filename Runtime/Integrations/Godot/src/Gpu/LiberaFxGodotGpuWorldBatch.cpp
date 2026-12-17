@@ -22,6 +22,17 @@ World& world()
     return instance;
 }
 
+// The only live system of its pool steps alone at its slot (as a group of one in a player does, #274): a round of one
+// cost its uploads and a pass over the scope for nothing (1 effect x 1 child was 0.05 ms slower).
+auto aloneInPool(const Emitter& emitter) -> bool
+{
+    const auto* chunk = emitter.particleResources().poolPlace.chunk;
+    if (!chunk || !chunk->pool) return false;
+    auto live = std::uint64_t{};
+    for (const auto& each : chunk->pool->chunks) live += each->live;
+    return live <= 1;
+}
+
 } // namespace
 
 void beginGpuWorldBatch() noexcept
@@ -42,7 +53,7 @@ void addGpuWorldBatch(const GpuWorldBatchContext& context, std::vector<Emitter>&
     batched.assign(emitters.size(), false);
     for (auto index = std::size_t{}; index < emitters.size(); ++index)
     {
-        if (!canJoinGpuBatch(emitters[index])) continue;
+        if (!canJoinGpuBatch(emitters[index]) || aloneInPool(emitters[index])) continue;
         batched[index] = true;
         state.candidates.push_back({&emitters[index], elapsed, delta, spawnPerSecond});
     }
