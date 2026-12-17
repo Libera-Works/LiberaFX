@@ -377,6 +377,7 @@ auto GeneratorPool::enqueueSpawnTagged(double time, const GeneratorCapture *capt
             captures[i];
     }
     ++impl_->commandCount;
+    impl_->maybePending.store(true, std::memory_order_relaxed);
     return Result::Ok;
 }
 

@@ -90,10 +90,23 @@ auto GeneratorPool::prepareInstance(GeneratorInstanceId id, const InstanceFrame 
     return result;
 }
 
+// #276: without the lock while nothing was queued since the last check (maybePending), as the host asks this of every
+// template after every instance; otherwise the exact answer under the lock, which also clears the flag when nothing
+// is left.
 auto GeneratorPool::hasPendingWork() const noexcept -> bool
 {
+    if (!impl_->executing.load(std::memory_order_acquire) && !impl_->maybePending.load(std::memory_order_acquire) &&
+        impl_->forcePending.load(std::memory_order_relaxed) == 0)
+    {
+        return false;
+    }
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-    return impl_->executing || impl_->commandCount != 0 || impl_->eventCount != 0 || impl_->signalEventCount != 0 ||
-           impl_->forcePending.load(std::memory_order_relaxed) != 0;
+    impl_->maybePending.store(false, std::memory_order_relaxed);
+    const auto queued = impl_->commandCount != 0 || impl_->eventCount != 0 || impl_->signalEventCount != 0;
+    if (queued)
+    {
+        impl_->maybePending.store(true, std::memory_order_relaxed);
+    }
+    return impl_->executing || queued || impl_->forcePending.load(std::memory_order_relaxed) != 0;
 }
 } // namespace liberafx

@@ -313,6 +313,30 @@ inline auto readInstruction(const std::uint8_t *code) noexcept -> InstructionHea
           static_cast<std::uint8_t>(word >> 24)};
 }
 
+// #276: a node of Program::decoded_ (built by decodeNodes at load): the node map's code and guard, the kind, the
+// instruction's op and operand count, and where its operands start in the same buffer.
+constexpr auto kLbDecodedNodeWords = std::size_t{4};
+struct DecodedNode final {
+  std::uint32_t code = kLbNoInput;
+  std::uint32_t guard = kLbNoInput;
+  NodeKind kind = NodeKind::Operation;
+  std::uint8_t operandCount = 0;
+  std::uint16_t op = 0;
+  const std::uint32_t *operands = nullptr;
+};
+
+inline auto decodedNode(const std::uint32_t *table, std::uint32_t index) noexcept -> DecodedNode {
+  const auto record = table + std::size_t{index} * kLbDecodedNodeWords;
+  auto node = DecodedNode{};
+  node.code = record[0];
+  node.guard = record[1];
+  node.kind = static_cast<NodeKind>(record[2] & 0xffu);
+  node.operandCount = static_cast<std::uint8_t>((record[2] >> 8) & 0xffu);
+  node.op = static_cast<std::uint16_t>(record[2] >> 16);
+  node.operands = table + record[3];
+  return node;
+}
+
 constexpr auto opId(vm::LbVmOp op) noexcept -> std::uint16_t {
   return static_cast<std::uint16_t>(op);
 }

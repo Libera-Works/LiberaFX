@@ -309,10 +309,23 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
     const auto code = bytes + program_->codeOffset_;
     const auto constants = constantBase();
     const auto vals = values();
-    std::uint32_t operands[3 + kLbCustomMaxInputs];
+    std::uint32_t operandCopy[3 + kLbCustomMaxInputs];
+    // #276: the nodes decoded at load when there is a table; the same fields from the bytes otherwise.
+    const auto decoded = program_->decoded_.get();
     for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index)
     {
-        const auto node = readNode(bytes, program_->nodeMapOffset_, index);
+        auto node = DecodedNode{};
+        if (decoded != nullptr)
+        {
+            node = decodedNode(decoded, index);
+        }
+        else
+        {
+            const auto record = readNode(bytes, program_->nodeMapOffset_, index);
+            node.code = record.code;
+            node.guard = record.guard;
+            node.kind = record.kind;
+        }
         if (pureRefresh && (!dirty[index] || node.kind == NodeKind::Logical || node.kind == NodeKind::Alias ||
                             node.kind == NodeKind::CustomSignal))
             continue;
@@ -336,10 +349,17 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
 #if defined(LIBERAFX_PHASE_TIMERS)
         ++phase_timers::totals().calls[static_cast<std::size_t>(phase_timers::Phase::EvaluateNodes)];
 #endif
-        const auto instruction = code + node.code;
-        const auto header = readInstruction(instruction);
-        // Little-endian hosts only (every supported target); operands are 4-byte words.
-        std::memcpy(operands, instruction + 4, std::size_t{header.operandCount} * 4);
+        if (decoded == nullptr)
+        {
+            const auto instruction = code + node.code;
+            const auto header = readInstruction(instruction);
+            node.op = header.op;
+            node.operandCount = header.operandCount;
+            // Little-endian hosts only (every supported target); operands are 4-byte words.
+            std::memcpy(operandCopy, instruction + 4, std::size_t{header.operandCount} * 4);
+            node.operands = operandCopy;
+        }
+        const auto operands = node.operands;
         if (node.kind != NodeKind::CustomParameter && node.kind != NodeKind::Logical &&
             node.kind != NodeKind::EnumSelect && debugging_.beforeNode != nullptr)
         {
@@ -352,7 +372,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         {
         case NodeKind::Operation:
         case NodeKind::EnumValue:
-            status = execute(header.op, operands, vals, constants);
+            status = execute(node.op, operands, vals, constants);
             break;
         case NodeKind::Time:
             vals[operands[0]] = static_cast<float>(time_);

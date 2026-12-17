@@ -167,7 +167,11 @@ struct GeneratorPool::Impl final
     GeneratorInstanceId nextId = 1;
     GeneratorLifecycle lifecycle{};
     bool lifecycleConfigured = false;
-    bool executing = false;
+    // #276: atomic so hasPendingWork can read it without the lock.
+    std::atomic<bool> executing{false};
+    // #276: set (with the work) wherever a command, event or signal event is queued; hasPendingWork clears it when it
+    // finds nothing queued, so the host's check before each pump takes no lock while nothing waits.
+    std::atomic<bool> maybePending{false};
     bool rejectEnqueues = false;
     bool preparedStorage = false;
     mutable std::mutex mutex;
@@ -219,6 +223,7 @@ struct GeneratorPool::Impl final
         event.startTime = slot.start;
         event.seed = slot.seed;
         ++eventCount;
+        maybePending.store(true, std::memory_order_relaxed);
     }
     static auto observeSignal(void *context,
                               const std::uint8_t nodeId[16]) noexcept -> Result
@@ -255,6 +260,7 @@ struct GeneratorPool::Impl final
             }
             event.seed = slot->seed;
             ++impl->signalEventCount;
+            impl->maybePending.store(true, std::memory_order_relaxed);
             break;
         }
         return Result::Ok;

@@ -5,6 +5,50 @@
 namespace liberafx::vfx_program_detail
 {
 using namespace vfx_runtime_detail;
+// #276: Program::decoded_. The node map and code were validated before this runs; Alias and Custom Signal nodes are
+// never executed by the node loop and keep no operands. Null when the buffer cannot be allocated.
+inline auto decodeNodes(const std::uint8_t* data, std::size_t nodeMapOffset, std::size_t codeOffset,
+                        std::uint32_t count) noexcept -> std::shared_ptr<const std::uint32_t[]>
+{
+    auto words = std::size_t{count} * kLbDecodedNodeWords;
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto node = readNode(data, nodeMapOffset, index);
+        if (node.kind != NodeKind::Alias && node.kind != NodeKind::CustomSignal && node.code != kLbNoInput)
+            words += readInstruction(data + codeOffset + node.code).operandCount;
+    }
+    std::shared_ptr<std::uint32_t[]> table;
+    try
+    {
+        table = std::shared_ptr<std::uint32_t[]>(new std::uint32_t[words]);
+    }
+    catch (...)
+    {
+        return {};
+    }
+    auto cursor = std::size_t{count} * kLbDecodedNodeWords;
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto node = readNode(data, nodeMapOffset, index);
+        auto header = InstructionHeader{};
+        if (node.kind != NodeKind::Alias && node.kind != NodeKind::CustomSignal && node.code != kLbNoInput)
+            header = readInstruction(data + codeOffset + node.code);
+        auto record = table.get() + std::size_t{index} * kLbDecodedNodeWords;
+        record[0] = node.code;
+        record[1] = node.guard;
+        record[2] = static_cast<std::uint32_t>(node.kind) | (std::uint32_t{header.operandCount} << 8) |
+                    (std::uint32_t{header.op} << 16);
+        record[3] = static_cast<std::uint32_t>(cursor);
+        // Little-endian hosts only (every supported target); operands are 4-byte words.
+        if (header.operandCount != 0)
+            std::memcpy(table.get() + cursor, data + codeOffset + node.code + 4,
+                        std::size_t{header.operandCount} * 4);
+        cursor += header.operandCount;
+    }
+    return table;
+}
+
+using namespace vfx_runtime_detail;
 
 struct Block final
 {
@@ -627,6 +671,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     out.signalStackCapacity_ = out.logicalQueueCapacity_;
     out.logicalQueueOffset_ = stackOffset;
     out.generation_ = nextProgramGeneration.fetch_add(1, std::memory_order_relaxed);
+    out.decoded_ = vfx_program_detail::decodeNodes(data, out.nodeMapOffset_, out.codeOffset_, count);
     target = out;
     return Result::Ok;
 }

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include "liberafx/platform/LbJobScheduler.h"
 #include "liberafx/platform/LbProfiler.h"
 #include "liberafx/LbExecutionDebugHooks.h"
@@ -319,6 +320,10 @@ private:
     std::size_t logicalQueueCapacity_ = 0;
     std::uint16_t logicalInstructionCount_ = 0;
     std::uint32_t logicalSignalRouteCount_ = 0;
+    // #276: every node decoded once at load (vfx_runtime_detail::decodedNode): 4 words per node, then the operand
+    // words, so the node loop does not re-read the node map and instruction header per node and evaluation. Shared by
+    // copies of the Program; null when it could not be allocated (the loop then reads the bytes, same results).
+    std::shared_ptr<const std::uint32_t[]> decoded_;
 };
 
 class LIBERA_RUNTIME_CORE_API Instance final {
