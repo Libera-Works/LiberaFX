@@ -279,6 +279,15 @@ the same for every node: no node patterns get special treatment.
 - **#265 (cross-effect draw batching).** A batched draw is evaluated per camera as one draw (the batch's row table per
   camera); members culled for a camera are left out of that camera's pass. Both issues touch the Unreal per-view pass;
   the order of landing is open question 5.
+- **#265 constraints (from its implementer).**
+  1. The batch key holds View / ViewToken, LodFade, tier and projection. Per-view outputs either stay in the key (one
+     batch per view) or move into per-member segment data; `GpuRenderGraphBatch` already evaluates each member with
+     its own view rows (segments 0-3).
+  2. Members carry one frame each. A draw that yields one frame per view becomes members keyed (draw, view), or
+     batches are built per view, as LOD-fade variants are today (LodToken / FadeToken / Slot draws are not batched).
+  3. The batch sort uses the first member's camera and the centroid of member anchors; keep that per view.
+  4. Per-member culling (#135) uses the frustums noted in `SetupView` (`LiberaCpuSpriteBatches::NoteView`); the
+     per-view pass reuses that hook and adds no other.
 - **#254 (visibility skip).** Unchanged: a scope is built while some camera draws it; the per-camera part runs only for
   cameras whose filter and LOD band draw it.
 - **#284 (exposure).** Exposure is one more per-view input; it needs no extra path once this is in.
