@@ -2,9 +2,9 @@ extends SceneTree
 
 # #289 (docs/design/instance-tags-and-time.md): game tags and the time source of LiberaEffectPlayer.
 # Three players in the shared world: "Battle.Enemy" and "Field" (quality-lod.lfxp, which draws) and "Battle" (a package
-# with a Game I/O input Signal "trigger"). LiberaGameTags.hide(["Battle"]) hides the enemy (its render roots invisible)
+# with a Game I/O input Signal: RootGameIo.lfxp, which plays headless). LiberaGameTags.hide(["Battle"]) hides the enemy (its render roots invisible)
 # while its effect time goes on; hide_and_freeze also stands its time still; show brings both back. find returns the
-# matching players. stop(["Battle"], "trigger") sends the Signal to the listening player and stops the other at once.
+# matching players. stop(["Battle"], <its Signal>) sends the Signal to the listening player and stops the other at once.
 # Time source: with Engine.time_scale = 0 only an ignore_time_scale player advances; with the tree paused only a
 # PROCESS_MODE_ALWAYS player advances (the shared world itself always runs).
 var failures := 0
@@ -54,7 +54,7 @@ func run() -> void:
 			push_error("FAIL: extension library not loaded")
 			quit(1)
 			return
-	for file in ["res://quality-lod.lfxp", "res://gameio.lfxp"]:
+	for file in ["res://quality-lod.lfxp", "res://RootGameIo.lfxp"]:
 		if FileAccess.get_file_as_bytes(file).is_empty():
 			push_error("FAIL: compiler fixture %s is missing" % file)
 			quit(1)
@@ -69,7 +69,13 @@ func run() -> void:
 
 	var enemy := spawn("res://quality-lod.lfxp", PackedStringArray(["Battle.Enemy"]))
 	var field := spawn("res://quality-lod.lfxp", PackedStringArray(["Field"]))
-	var listener := spawn("res://gameio.lfxp", PackedStringArray(["Battle"]))
+	var listener := spawn("res://RootGameIo.lfxp", PackedStringArray(["Battle"]))
+	var trigger := ""
+	for io in listener.get_game_io_ports():
+		if io["kind_name"] == "input_signal" and trigger.is_empty():
+			trigger = io["name"]
+	if trigger.is_empty():
+		fail("RootGameIo.lfxp exposes no input Signal")
 	await frames(5)
 	if hidden(enemy) or hidden(field):
 		fail("players draw before any game-tag operation")
@@ -116,14 +122,14 @@ func run() -> void:
 		fail("a child tag query matches its parent tag")
 
 	# Stop with a Signal name.
-	var stopped: Dictionary = LiberaGameTags.stop(PackedStringArray(["Battle"]), "trigger")
+	var stopped: Dictionary = LiberaGameTags.stop(PackedStringArray(["Battle"]), trigger)
 	if int(stopped["matched"]) != 2 or int(stopped["signalled"]) != 1 or int(stopped["killed"]) != 1:
-		fail("stop(Battle, trigger): %s" % [stopped])
+		fail("stop(Battle, %s): %s" % [trigger, stopped])
 	if enemy.is_playing():
-		fail("the player without a trigger Signal is still playing after stop")
+		fail("the player without that Signal is still playing after stop")
 	if not listener.is_playing():
 		fail("the listening player was killed instead of signalled")
-	stopped = LiberaGameTags.stop(PackedStringArray(["Battle"]), "trigger")
+	stopped = LiberaGameTags.stop(PackedStringArray(["Battle"]), trigger)
 	if int(stopped["signalled"]) != 0 or int(stopped["killed"]) != 0:
 		fail("a repeated stop does something: %s" % [stopped])
 	stopped = LiberaGameTags.stop(PackedStringArray(["Battle"]))

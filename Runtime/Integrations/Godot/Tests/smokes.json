@@ -713,8 +713,8 @@
           "to": "quality-lod.lfxp"
         },
         {
-          "from": "batch/CpuPool-gameio.lfxp",
-          "to": "gameio.lfxp"
+          "from": "gameio/RootGameIo.lfxp",
+          "to": "RootGameIo.lfxp"
         }
       ],
       "repoFiles": [],
