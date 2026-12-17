@@ -286,6 +286,13 @@ Measured but not changed:
   32). The deterministic functions are long serial polynomials; evaluating them differently would change their bits.
   In the VM each of these operations also pays about 75 cycles per particle to gather its 12–28 input words from the
   columns and write its result back (Multiply: 107 in the VM against 32 for the math).
+- **Faster deterministic `atan2` (not done, 2026-12-17).** Estrin evaluation of today's 15-term series would take
+  `atan2` from 31 to 24 cycles (throughput) and 107 to 60 (latency); a 9-term minimax with Estrin to about 18 and 57.
+  Both change the double result for 5–50 % of inputs by a few ulp (the float outputs matched in 100,000 samples). The
+  gain is only on Decompose (about −8 to −16 %), so the deterministic bits stay as they are.
+- **`fmod` in the degree reduction (not done).** An exact remainder without the library call (bit-identical to
+  `std::fmod`, checked bitwise on two million inputs) was 10 % slower than MSVC's `fmod` in `sinCosDegrees`, so it was
+  not kept.
 
 ## Existing code these rules affect
 
