@@ -12,21 +12,57 @@ platform with compute. **Metaballs** and **decals** keep their own path; neither
 reads it. A minimal CPU path stays only where there is no compute (Godot Compatibility, WebGL / GLES2-class targets),
 with bit-parity tests.
 
-Two engine gaps decide the details:
-
-- Godot cannot write a mesh's vertex buffer from RenderingDevice.
-- Unity cannot draw GPU-written instances with an unmodified built-in-pipeline shader.
+The constraint is the user's rule in §1: every material works with nothing added. Under it:
+- Godot needs 4.8 for meshes (ribbons, metaballs);
+- models on Unreal and Unity need a choice between memory (vertex expansion) and instancing (a flag or project setting).
 
 ## 1. Drawing GPU-written buffers with any material
 
-| Renderer | Unreal | Unity | Godot |
+### Rule (user decision, 2026-12-17)
+
+Compute builds the **final vertex / instance buffers** ahead of the draw: Render Graph evaluation plus vertex expansion,
+once per view. The engines then draw them as ordinary meshes with **any material**.
+
+Nothing goes on the user's side:
+- no shader include;
+- no material usage flag, setting or edit a designer must make;
+- no engine modification.
+
+Installing the plugin is all it takes, because designers will build the samples. The CPU evaluates Render Graphs only
+where there is no compute (Godot Compatibility and similar). Engine or material changes are acceptable only for people
+who fork LIBERA FX.
+
+### Per engine × renderer
+
+| Renderer | Unreal | Unity (built-in and URP) | Godot |
 |---|---|---|---|
-| **Sprites** (quads) | **Today:** ISM primitive whose GPU Scene instances compute writes (`UpdatePrimitiveInstancesFromCompute`). Any material works (ISM usage). | **Today:** `RenderMeshIndirect`; the shader must include `LiberaGpuModel.hlsl` (procedural instancing). **For any material:** write 4 vertices per sprite into a Mesh `GraphicsBuffer` (raw target). Works with built-in and URP. | **Today:** MultiMesh; compute writes `multimesh_get_buffer_rd_rid`. Any material works. |
-| **Models** | Same ISM / GPU Scene path. Any material works. | **URP:** BatchRendererGroup with DOTS instancing (URP Lit / Shader Graph support it). Compute writes the instance `GraphicsBuffer`, and any SRP-Batcher shader works. **Built-in:** our include is still needed (no GPU-driven instancing for unmodified shaders). | MultiMesh. Any material works. |
-| **Ribbons** (strips) | **Today, GPU ribbons with an Engine Material:** `FLocalVertexFactory` over buffers that compute writes. Any material works (`LiberaGpuSurfaceState.h`). **Alternative:** our own vertex factory that pulls from the centerline and faces the camera in its vertex shader. That costs no memory per view, but materials need a usage flag (the engine's ribbon usage flag can be set automatically, as the engine's own ribbons do). | **Today, GPU ribbons with an Engine Material:** compute → Mesh raw vertex buffer → `RenderMeshIndirect`. Any material works. | **No API** writes a mesh surface's vertex buffer from RD. **Today (#181):** the material must include `libera_metaball.gdshaderinc`, which pulls the vertices from an image. **Options:** keep that include contract; or inject the include into a StandardMaterial3D's generated shader code (to prototype); or a MultiMesh of segment quads (affine, so joins crack). |
-| **Metaballs** | GPU marching cubes → `FLocalVertexFactory` (exists). | Compute → Mesh vertex buffer (exists). | Include contract (exists). |
-| **Decals** | Engine decal components placed from a readback 2–3 frames late (exists, CPU and GPU). | Same. | Same. |
-| **Per view** | GPU Scene / vertex-factory buffers are per scene, not per view. Each view needs its own primitive copy, relevant in that view only (`GetViewRelevance`), with N buffers; or the vertex-pulling VF. RDG transient aliasing does not help: the vertex factory needs its buffer bound when `GetDynamicMeshElements` runs. | Cameras render one after another. Dispatch in `beginCameraRendering` (URP) or `Camera.onPreCull` (built-in) right before that camera draws, so **one buffer** serves every camera. | One copy per camera on that camera's LOD view layer (the #249 / #285 copies), so N buffers. |
+| **Sprites** (quads) | Compute writes 4 vertices per sprite into `FLocalVertexFactory` buffers; the primitive draws them as one dynamic mesh. Today's ISM / GPU Scene route needs `MATUSAGE_InstancedStaticMeshes`; the editor sets it on its own, but a designer has to save the material, so it breaks the rule. | Compute writes 4 vertices per sprite into a Mesh raw `GraphicsBuffer`, drawn by `RenderMeshIndirect` with the material as is (the GPU metaball / ribbon surface route; works on built-in and URP). | MultiMesh: compute writes `multimesh_get_buffer_rd_rid`. Any material (StandardMaterial3D included) reads the instance transform, `COLOR` and `INSTANCE_CUSTOM` with no change. Godot 4.7 and 4.8. |
+| **Models** | **(a)** Expand instances into `FLocalVertexFactory` buffers: memory = instances × model vertices × 32 B per view. **(b)** ISM: memory per instance, but needs the usage flag (above). Decision needed (§1.1). | **(a)** Expand instances into a Mesh `GraphicsBuffer` (instances × vertices × 52–64 B). URP **BatchRendererGroup** needs no material change, since URP Lit / Unlit / Shader Graph carry DOTS instancing. But by default the project strips those variants ("BatchRendererGroup Variants" in Graphics settings) unless Entities Graphics is installed, and changing that is a project setting. Decision needed (§1.1). | MultiMesh, any material (4.7 and 4.8). |
+| **Ribbons, metaballs** (meshes) | Compute writes `FLocalVertexFactory` position / tangent / UV / colour buffers (`LiberaGpuSurfaceState.h`). Every material compiles the local vertex factory, as a static mesh does: no flag. Still to confirm in a cooked build with an untouched user material (stage 0 test). | Compute writes the Mesh raw vertex buffer; `RenderMeshIndirect` draws it with the material. Works on built-in and URP. | **Godot 4.8:** `mesh_surface_get_vertex_buffer_rd_rid` / `_attribute_buffer_rd_rid` / `_index_buffer_rd_rid` on a surface created with `Mesh.ARRAY_FLAG_USE_STORAGE_BUFFER`, so compute writes the mesh directly and any material draws it (probe below). **Godot 4.7.2:** neither the RID getters nor the storage flag exist (`--dump-extension-api`, 4.7.2 vs 4.8), so there is no route without material work. |
+| **Decals** | Engine decal components placed from a readback 2–3 frames late (all engines, as today). Not per view. | Same. | Same. |
+| **Per view** | Pooled persistent buffers, one set per view that draws the effect, released when the view goes. RDG transient aliasing does not apply: the vertex factory's buffers are bound when `GetDynamicMeshElements` builds the mesh batches, before the graph runs, and a plugin cannot insert a pass between two views' base passes. | Cameras render in sequence. Dispatch in `beginCameraRendering` (URP) / `Camera.onPreCull` (built-in) just before that camera draws: **one buffer for every camera**. | One copy per camera on its LOD view layer bit (the #249 / #285 copies), N buffers. |
+
+**Godot probe** (`mesh_rid_probe.gd`, Godot 4.8, Forward+ and Mobile). A triangle is placed off screen and a
+StandardMaterial3D draws it; a compute shader on the main RenderingDevice rewrites its vertex buffer through
+`mesh_surface_get_vertex_buffer_rd_rid`.
+- **Without** `ARRAY_FLAG_USE_STORAGE_BUFFER`, Godot refuses the uniform set ("Vertex buffer supplied was not created
+  with storage flag").
+- **With** the flag: result pending (the probe is queued behind other measurements on the Godot lock).
+
+**Godot 4.7.** Since 4.8 is the first version with this route, the no-flag rule means raising the Godot minimum to 4.8
+(cross-engine skill: "raise the minimum only when a needed API requires it"). The alternatives on 4.7:
+- A triangle-per-instance MultiMesh places every triangle exactly (an affine map of the unit triangle), but each
+  triangle gets the same fixed UVs and a flat normal, so textured ribbons and smooth metaballs look wrong.
+- A CPU readback into `mesh_surface_update_vertex_region` is late (2–3 frames) and costs a bus round trip.
+
+### 1.1 Decisions needed
+
+1. **Models on Unreal.** Expand instances into vertex buffers (no flag; memory = instances × vertices × 32 B per view,
+   for example 10k × 500 vertices = 160 MB per view), or keep ISM with its usage flag, which the editor sets on its own
+   but a designer has to save.
+2. **Models on Unity.** Expand into vertex buffers (no material or project change; 10k × 500 vertices ≈ 300 MB), or URP
+   BatchRendererGroup, which needs the project's BRG variant setting changed.
+3. **Godot minimum.** Raise it to 4.8 for these paths.
 
 ## 2. Values the CPU still needs
 
@@ -126,17 +162,16 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 1. **CPU sprites.** Already on the GPU chain everywhere (#151). Make it the only path where compute exists. Delete the
    engines' CPU sprite instance builds there.
 2. **CPU models.** Generalize `CompileCpuSprite` to every CPU renderer (`CompileCpuRenderer`: particle words uploaded,
-   CPU-only inputs as custom attributes) and draw through the GPU model chain. Unity built-in keeps the include; URP
-   moves to BatchRendererGroup for any material.
+   CPU-only inputs as custom attributes) and draw through the GPU model chain, by the route decided in §1.1.
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel
    (`GpuTopologySurface`, generalized):
    - indexed, 2 vertices per point instead of 6 per quad;
    - no 65 536-quad cap;
    - dispatched per view.
 
-   Then delete `LbTopologyPaths` strip building and the CPU ribbon meshes on compute platforms. Godot keeps the include
-   contract for Engine Materials until injection is proved. Unreal starts on buffers per view, with a vertex-pulling
-   vertex factory as the follow-up if memory per view matters.
+   Then delete `LbTopologyPaths` strip building and the CPU ribbon meshes on compute platforms. Godot writes the mesh
+   buffers directly (4.8 storage-flag surfaces), Unity writes the Mesh raw vertex buffer, and Unreal writes
+   `FLocalVertexFactory` buffers per view. The #181 include contract (Godot) and the instancing include (Unity) go.
 4. **Metaballs.** CPU metaballs move to the GPU metaball chain. The CPU mesher stays for no-compute only.
 5. **Decals.** Run the Render Graph on the GPU and read back, for CPU decals too (GPU decals already do this).
 6. **Batching.** Per-view dispatches go across effects in one list / one dispatch (#265, #278).
@@ -146,7 +181,5 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 upload, the CPU metaball mesh upload, and per-engine copies of facing math. The CPU VM and builders stay as the
 no-compute path and the reference.
 
-**Open decisions:**
-- **Godot Engine Material ribbons:** the include contract, or shader-code injection.
-- **Unreal ribbons:** buffers per view, or the vertex-pulling vertex factory.
-- **Unity built-in models:** accept the include, or require URP for any material.
+**Open decisions:** §1.1. That covers models on Unreal and Unity (vertex expansion or instancing), and the Godot
+minimum version (4.8).

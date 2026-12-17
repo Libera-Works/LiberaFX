@@ -35,6 +35,7 @@
 
 - **Split screen and VR must be correct per view; the cost is accepted** (2026-12-16, #249). Share work while views agree, split only where they differ. A per-view shortcut that is wrong in split screen needs the user's OK.
 - **Everything that depends on the view is evaluated per view** in every engine and on CPU and GPU (#285, 2026-12-17): view rows (billboards, facing), projection, LOD fade, sort, ribbon facing. Each draw declares which of these it uses, so a draw that uses none is evaluated once.
+- **Compute builds the final vertex / instance buffers; engines draw them with any material** (2026-12-17, #285). Render Graph evaluation and vertex expansion run in compute once per view, ahead of the draw. The engine draws the result as an ordinary mesh with the user's material. Nothing on the user's side: no shader include, no material usage flag or setting, no engine modification; installing the plugin is enough. The CPU evaluates Render Graphs only where there is no compute (Godot Compatibility and similar), with bit-parity tests against the compute path. *Why:* designers build samples without a programmer; engine or material changes are only for people who fork LIBERA FX. Design: `docs/design/render-graph-compute.md`.
 - **No per-view decision inside shared simulation** (2026-12-16, #232 dropped): spawn amounts are decided before views are known, so per-tier amounts use separate particle cards per tier, picked per view.
 
 ## Sort order and render targets
