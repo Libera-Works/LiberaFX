@@ -4001,6 +4001,8 @@
         "Services/Compilation/ViewDependence.cs",
         "Tests/DrawOrderTests.PerView.cs",
         "Runtime/Integrations/Godot/Tests/per_view_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxLodViews.Cameras.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaPerViewVerification.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderViews.cs",
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeRenderViews.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaRenderViewVerification.cs",
@@ -4016,7 +4018,7 @@
         "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
         "dotnet": ["--draw-order", "--particle-sort"],
         "godot": ["render_view_smoke", "per_view_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run"],
         "unreal": ["Libera.Runtime.RenderViews"]
       },
       "smoke": {

@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #285 per-camera evaluation (docs/design/camera-views.md "Per-view evaluation"). Fixtures: CommentImageSmokeTests
+    /// --draw-order-fixtures DIR (DrawOrderTests.PerView.cs); LIBERAFX_DRAW_ORDER_FIXTURES=DIR. per-view.lfxp (a CPU sprite
+    /// on the GPU sprite chain), per-view-gpu.lfxp (GPU sprites) and per-view-gpu-ribbon.lfxp (GPU ribbons) colour their
+    /// cards by the camera: red when the Render View's position X is at least 0, green below. Two Game cameras on either
+    /// side look at the owner in one scene (as in split screen): each sees only its own colour, not one pixel of the
+    /// other's, in every frame. One camera alone sees one colour. LIBERAFX_PER_VIEW_ARTIFACTS keeps the captures. Exits the
+    /// Editor (0 = pass).
+    /// </summary>
+    public static class LiberaPerViewVerification
+    {
+        const int Width = 160, Height = 120, MinimumPixels = 20;
+        static readonly List<string> failures = new List<string>();
+
+        public static void Run()
+        {
+            Exception failure = null;
+            try { Verify(); }
+            catch (Exception error) { failure = error; }
+            if (failure == null && failures.Count > 0)
+                failure = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
+            if (failure != null) Debug.LogError("Per-view FAILED: " + failure);
+            else Debug.Log("PASS: Unity evaluates camera-dependent cards per camera");
+            EditorApplication.Exit(failure == null ? 0 : 1);
+        }
+
+        static void Verify()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
+            Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_DRAW_ORDER_FIXTURES.");
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            LiberaFxLodViews.Reset();
+            var left = MakeCamera("Left Camera", -3);
+            var right = MakeCamera("Right Camera", 3);
+            foreach (var file in new[] { "per-view.lfxp", "per-view-gpu.lfxp", "per-view-gpu-ribbon.lfxp" })
+                Check(directory, file, left, right);
+        }
+
+        static void Check(string directory, string file, Camera left, Camera right)
+        {
+            var path = Path.Combine(directory, file);
+            Require(File.Exists(path), "Missing fixture " + path);
+            var bytes = File.ReadAllBytes(path);
+            var component = Play(file, bytes, GpuBindings(bytes));
+            var time = 3 / 60d;
+            (int red, int green) a = default, b = default;
+            for (var frame = 0; frame < 6; ++frame)
+            {
+                Require(component.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + component.LastError);
+                var leftImage = Capture(left);
+                var rightImage = Capture(right);
+                a = RedGreen(leftImage);
+                b = RedGreen(rightImage);
+                var artifacts = Environment.GetEnvironmentVariable("LIBERAFX_PER_VIEW_ARTIFACTS");
+                if (frame == 5 && !string.IsNullOrEmpty(artifacts))
+                {
+                    Directory.CreateDirectory(artifacts);
+                    File.WriteAllBytes(Path.Combine(artifacts, Path.GetFileNameWithoutExtension(file) + ".left.png"), leftImage.EncodeToPNG());
+                    File.WriteAllBytes(Path.Combine(artifacts, Path.GetFileNameWithoutExtension(file) + ".right.png"), rightImage.EncodeToPNG());
+                }
+                Object.DestroyImmediate(leftImage);
+                Object.DestroyImmediate(rightImage);
+                // The first frames: the cameras are not known yet (they are noted while they render).
+                if (frame < 2) continue;
+                var leftIsRed = a.red > a.green;
+                var ownLeft = leftIsRed ? a.red : a.green;
+                var otherLeft = leftIsRed ? a.green : a.red;
+                var ownRight = leftIsRed ? b.green : b.red;
+                var otherRight = leftIsRed ? b.red : b.green;
+                Check(ownLeft > MinimumPixels && otherLeft == 0 && ownRight > MinimumPixels && otherRight == 0,
+                    $"{file} frame {frame}: each camera sees only its own colour (one red, one green): left {a}, right {b}.");
+            }
+            Debug.Log($"OBS: per view {file}: left {a}, right {b}");
+            // One camera alone: one colour.
+            right.enabled = false;
+            for (var frame = 0; frame < 3; ++frame)
+            {
+                Require(component.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + component.LastError);
+                var leftImage = Capture(left);
+                a = RedGreen(leftImage);
+                Object.DestroyImmediate(leftImage);
+            }
+            Debug.Log($"OBS: per view {file} one camera: left {a}");
+            Check(a.red + a.green > MinimumPixels && (a.red == 0 || a.green == 0), $"{file}: alone, the left camera sees one colour: {a}.");
+            right.enabled = true;
+            component.Stop();
+            Object.DestroyImmediate(component.gameObject);
+        }
+
+        // A camera at (x, 0, -6) looking at the owner.
+        static Camera MakeCamera(string name, float x)
+        {
+            var camera = new GameObject(name).AddComponent<Camera>();
+            camera.fieldOfView = 30;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 100;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.aspect = (float)Width / Height;
+            camera.transform.position = new Vector3(x, 0, -6);
+            camera.transform.LookAt(Vector3.zero);
+            return camera;
+        }
+
+        // The GPU Particles' bindings (their ids are fresh per compile: read them from the package manifest), or null.
+        static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
+        {
+            var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(package),
+                @"\{""nodeId"":""([0-9a-f-]{36})"",""delivery""");
+            if (programs.Count == 0) return null;
+            var list = new List<LiberaFxUnityGpuProgramBinding>();
+            foreach (System.Text.RegularExpressions.Match program in programs)
+                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 });
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, list.ToArray());
+            return bindings;
+        }
+
+        static LiberaFxSpawnableComponent Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(package);
+            var gameObject = new GameObject(name);
+            gameObject.SetActive(false);
+            var component = gameObject.AddComponent<LiberaFxSpawnableComponent>();
+            Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed: " + component.LastError);
+            gameObject.SetActive(true);
+            Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);
+            for (var frame = 1; frame <= 3; ++frame)
+                Require(component.AdvancePreview(frame / 60d) == NativeResult.Ok, name + ": advance failed: " + component.LastError);
+            return component;
+        }
+
+        static (int red, int green) RedGreen(Texture2D image)
+        {
+            int red = 0, green = 0;
+            foreach (var pixel in image.GetPixels())
+            {
+                if (pixel.r > 0.5f && pixel.g < 0.25f && pixel.b < 0.25f) red++;
+                else if (pixel.g > 0.5f && pixel.r < 0.25f && pixel.b < 0.25f) green++;
+            }
+            return (red, green);
+        }
+
+        static Texture2D Capture(Camera camera)
+        {
+            var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
+            var image = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            try
+            {
+                if (GraphicsSettings.currentRenderPipeline != null)
+                {
+                    var request = new RenderPipeline.StandardRequest { destination = target };
+                    Require(RenderPipeline.SupportsRenderRequest(camera, request), "The pipeline does not take a standard render request.");
+                    RenderPipeline.SubmitRenderRequest(camera, request);
+                }
+                else
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    camera.targetTexture = null;
+                }
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                image.Apply();
+                LiberaTestCapture.Save(image, "image");
+                return image;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                target.Release();
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        static void Check(bool condition, string message)
+        {
+            if (!condition) failures.Add(message);
+        }
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+    }
+}

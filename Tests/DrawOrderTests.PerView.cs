@@ -21,6 +21,9 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-gpu.lfxp: the same camera colour on the default GPU Particle's sprites.</summary>
     public const string PerViewGpuFixture = "per-view-gpu.lfxp";
 
+    /// <summary>#285 per-view-gpu-ribbon.lfxp: the same camera colour on the GpuGlowTrails sample's GPU ribbons.</summary>
+    public const string PerViewGpuRibbonFixture = "per-view-gpu-ribbon.lfxp";
+
     // A renderer whose colour is (step(view X, 0), 1 − that, 0, 1) and size 1 m.
     private static GraphNodeSnapshot CameraColorRenderer(GraphNodeSnapshot renderer)
     {
@@ -83,5 +86,28 @@ public static partial class DrawOrderTests
             }
         };
         WritePerViewFixture(directory, PerViewGpuFixture, new GraphSnapshot([gpu], []), "gpu");
+
+        var replaced = 0;
+        var ribbons = CameraColorRibbons(LiberaFx.Services.Samples.ParticleSamples.Create("GpuGlowTrails"), ref replaced);
+        Require(replaced > 0, $"{PerViewGpuRibbonFixture} has a Ribbon renderer.");
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(ribbons with { AutoDestroyWhenIdle = false }));
+        File.WriteAllBytes(Path.Combine(directory, PerViewGpuRibbonFixture), SpawnableGroupPackageBinary.Serialize(package));
+    }
+
+    private static GraphSnapshot CameraColorRibbons(GraphSnapshot graph, ref int replaced)
+    {
+        var nodes = new List<GraphNodeSnapshot>();
+        foreach (var node in graph.Nodes)
+        {
+            var current = node;
+            if (RibbonRendererSchema.Is(node.Kind))
+            {
+                current = CameraColorRenderer(node.ChildGraph is null ? node with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(node) } : node);
+                replaced++;
+            }
+            else if (node.ChildGraph is { } child) current = node with { ChildGraph = CameraColorRibbons(child, ref replaced) };
+            nodes.Add(current);
+        }
+        return graph with { Nodes = nodes };
     }
 }

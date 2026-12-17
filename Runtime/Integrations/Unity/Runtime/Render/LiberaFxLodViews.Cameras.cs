@@ -6,12 +6,12 @@ namespace LiberaFx.Unity
     // #285 per-camera evaluation (docs/design/camera-views.md "Per-view evaluation"). A view-dependent card (its Render
     // Graph reads the camera, or it sorts by View Depth / Distance) built on the CPU side for one camera would show that
     // camera's result to every camera. Such a card instead builds one copy of its render data per camera that draws it
-    // (the cameras that rendered in the last two frames, through the card's Render View and LOD), each with that camera's
+    // (the enabled cameras and those rendered in the last two frames, through the card's layer, Render View and LOD), each with that camera's
     // view, and each copy's submissions show only to its camera (LiberaFxRenderSubmission.fadeGroup, GroupOf). One
     // camera: no copy.
     internal static partial class LiberaFxLodViews
     {
-        static readonly Dictionary<int, (Camera camera, int frame)> rendering = new Dictionary<int, (Camera, int)>();
+        static readonly Dictionary<int, (Camera camera, int frame)> noted = new Dictionary<int, (Camera, int)>();
         static readonly List<int> staleCameras = new List<int>();
 
         sealed class CameraGrouping
@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
         internal static void NoteRendering(Camera camera)
         {
             if (camera && camera.cameraType != CameraType.Preview && camera.cameraType != CameraType.Reflection)
-                rendering[camera.GetInstanceID()] = (camera, Time.frameCount);
+                noted[camera.GetInstanceID()] = (camera, Time.frameCount);
         }
 
         /// <summary>
@@ -42,18 +42,23 @@ namespace LiberaFx.Unity
             grouping.frame = frame;
             grouping.cameras.Clear();
             staleCameras.Clear();
-            foreach (var pair in rendering)
+            var layer = 1 << owner.gameObject.layer;
+            void Consider(Camera camera)
             {
-                var camera = pair.Value.camera;
-                if (!camera || frame - pair.Value.frame > 2)
-                {
-                    staleCameras.Add(pair.Key);
-                    continue;
-                }
-                if (!LiberaFxRenderViewFilter.Draws(camera, sort.renderView) || !Draws(camera, sort, owner)) continue;
+                if (!camera || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection ||
+                    (camera.cullingMask & layer) == 0 || grouping.cameras.Contains(camera))
+                    return;
+                if (!LiberaFxRenderViewFilter.Draws(camera, sort.renderView) || !Draws(camera, sort, owner)) return;
                 grouping.cameras.Add(camera);
             }
-            foreach (var id in staleCameras) rendering.Remove(id);
+            // The enabled cameras (and Scene views), and cameras rendered by hand in the last two frames.
+            foreach (var camera in RenderingCameras()) Consider(camera);
+            foreach (var pair in noted)
+            {
+                if (!pair.Value.camera || frame - pair.Value.frame > 2) staleCameras.Add(pair.Key);
+                else Consider(pair.Value.camera);
+            }
+            foreach (var id in staleCameras) noted.Remove(id);
             grouping.cameras.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
             return Mathf.Max(1, grouping.cameras.Count);
         }

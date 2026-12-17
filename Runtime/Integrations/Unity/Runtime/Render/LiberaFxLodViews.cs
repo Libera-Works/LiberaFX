@@ -369,7 +369,7 @@ namespace LiberaFx.Unity
             fading.Clear();
             groupings.Clear();
             cameraGroupings.Clear();
-            rendering.Clear();
+            noted.Clear();
         }
     }
 }
