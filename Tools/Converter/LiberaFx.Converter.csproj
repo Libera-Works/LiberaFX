@@ -93,6 +93,7 @@
     <Compile Include="..\..\Models\Graph\PointAttributeColumns.cs" Link="Models\PointAttributeColumns.cs" />
     <Compile Include="..\..\Models\Graph\PointAttributeReadSchema.cs" Link="Models\PointAttributeReadSchema.cs" />
     <Compile Include="..\..\Services\Compilation\RenderGraphCompilation.cs" Link="Services\RenderGraphCompilation.cs" />
+    <Compile Include="..\..\Services\Compilation\ViewDependence.cs" Link="Services\ViewDependence.cs" />
     <Compile Include="..\..\Services\Compilation\CustomTopologyCompilation.cs" Link="Services\CustomTopologyCompilation.cs" />
     <Compile Include="..\..\Services\Compilation\PointAttributeCompilation.cs" Link="Services\PointAttributeCompilation.cs" />
     <Compile Include="..\..\Models\Graph\QuaternionRandomNodeCatalog.cs" Link="Models\QuaternionRandomNodeCatalog.cs" />
