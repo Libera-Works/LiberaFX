@@ -203,14 +203,27 @@ namespace LiberaFx.Unity
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
             ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextEvents, nextOperations;
             LiberaGpuConstraintPasses nextConstraints = null;
+            LiberaGpuPool.Slot slot = null;
             try
             {
                 nextSimulate = Instantiate(simulateSource);
                 nextRender = Instantiate(renderSource);
-                var particles = Buffer(capacity, 80);
-                particles.SetData(new LiberaGpuParticle[capacity]);
-                var custom = Buffer(checked(capacity * metadata.customFloatStride), sizeof(uint));
-                custom.SetData(new uint[custom.count]);
+                // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
+                var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
+                slot = LiberaGpuPool.Allocate(next, registerCount);
+                ComputeBuffer particles, custom;
+                if (slot != null)
+                {
+                    particles = slot.chunk.particles;
+                    custom = slot.chunk.custom;
+                }
+                else
+                {
+                    particles = Buffer(capacity, 80);
+                    particles.SetData(new LiberaGpuParticle[capacity]);
+                    custom = Buffer(checked(capacity * metadata.customFloatStride), sizeof(uint));
+                    custom.SetData(new uint[custom.count]);
+                }
                 nextQuad = CreateQuad();
                 var args = Buffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
                 args.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)capacity, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
@@ -245,12 +258,14 @@ namespace LiberaFx.Unity
                 nextOperations.SetData(new uint[16]);
                 nextConstraints = CreateConstraintPasses(metadata);
                 created.Remove(particles); created.Remove(custom); created.Remove(args);
-                nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad);
+                nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad, poolSlot: slot);
                 nextQuad = null;
-                created.Add(particles); created.Add(custom); created.Add(args);
+                if (slot == null) { created.Add(particles); created.Add(custom); }
+                created.Add(args);
             }
             catch
             {
+                if (slot != null) LiberaGpuPool.Free(slot);
                 foreach (var buffer in created) buffer.Release();
                 nextConstraints?.Dispose();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
@@ -315,7 +330,8 @@ namespace LiberaFx.Unity
         {
             var block = new MaterialPropertyBlock();
             block.SetBuffer(DrawParticlesId, DrawParticles(state)); // #250
-            block.SetBuffer("LiberaGpuCustomBuffer", state.custom);
+            block.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
+            block.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
             block.SetInt("LiberaGpuCustomStride", program.customFloatStride);
             block.SetBuffer(RenderOutputsId, renderOutputs);
             block.SetInt(RenderStrideId, Math.Max(1, gpuProgram.renderStride));
@@ -551,6 +567,10 @@ namespace LiberaFx.Unity
             simulate.SetInt(QualityTierId, qualityTier);
             for (var row = 0; row < 4; row++) matrixRows[row] = (emitterOverride ?? emitterTransform).GetRow(row);
             simulate.SetVectorArray(EmitterRowsId, matrixRows);
+            boundTime = time; // #278: a pooled step's rows
+            boundPosition = emitterPosition;
+            boundSeed = seedOverride ?? emitterSeed;
+            boundEmitter = emitterOverride ?? emitterTransform;
         }
 
         // Adapter-private recording boundary, intentionally not a playback mode.
@@ -625,6 +645,9 @@ namespace LiberaFx.Unity
             if (!traced) state.BeginMutation();
             else state.BeginRecordedMutation();
             state.MarkSubmitted();
+            if (!traced && QueuePooledStep(state, deltaTime, spawnStart, spawnCount, bornBefore, countDiagnostics)) return;
+            FlushPooledStep(state);
+            simulate.SetInt(ParticleBaseId, state.ParticleBase); // #278: the pool slot's first particle
             simulate.SetBuffer(simulateKernel, ParticlesId, state.particles);
             simulate.SetBuffer(simulateKernel, CustomDataId, state.custom);
             simulate.SetBuffer(simulateKernel, EventsId, EventsBinding);
@@ -660,6 +683,7 @@ namespace LiberaFx.Unity
                 }
                 simulate.SetBuffer(simulateKernel, InstructionsId, instructions[stage]);
                 simulate.Dispatch(simulateKernel, (program.capacity + 63) / 64, 1, 1);
+                LiberaGpuPool.SimulationDispatches++;
                 if (countDiagnostics) DispatchCount++;
                 if (stage == 1) constraints?.Solve(state.particles, state.custom, spawnTotal, deltaTime);
             }
@@ -733,8 +757,10 @@ namespace LiberaFx.Unity
                 renderRows[row] = view.GetRow(row);
                 renderRows[4 + row] = rows.GetRow(row);
             }
+            FlushPooledStep(state);
             render.SetBuffer(renderKernel, ParticlesId, DrawParticles(state)); // #250: the particles drawn
-            render.SetBuffer(renderKernel, CustomDataId, state.custom); // #127: Render Particle Orientation (gpu-render-graph@3).
+            render.SetInt(ParticleBaseId, DrawBase(state)); // #278
+            render.SetBuffer(renderKernel, CustomDataId, DrawCustom(state)); // #127: Render Particle Orientation (gpu-render-graph@3).
             render.SetFloat(TimeId, time);
             render.SetFloat(RenderSizeScaleId, sizeScale);
             render.SetVectorArray(RowsId, renderRows);
@@ -844,7 +870,7 @@ namespace LiberaFx.Unity
             {
                 var state = resources;
                 state.BeginMutation();
-                state.particles.SetData(new LiberaGpuParticle[program.capacity]);
+                ClearParticles(state);
                 billboardSubmission?.Clear();
                 constraintSpawnTotal = 0;
                 ResetEventSpawn();
@@ -866,7 +892,7 @@ namespace LiberaFx.Unity
             if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured.");
             var state = resources;
             state.BeginMutation();
-            state.particles.SetData(new LiberaGpuParticle[program.capacity]);
+            ClearParticles(state);
             billboardSubmission?.Clear();
             constraintSpawnTotal = 0;
             ResetEventSpawn(); // #212
@@ -892,7 +918,8 @@ namespace LiberaFx.Unity
             using var consumer = resources.AcquireLegacyConsumer();
             var state = consumer.Owner;
             state.MarkSubmitted();
-            state.particles.GetData(destination, 0, 0, program.capacity);
+            FlushPooledStep(state);
+            state.particles.GetData(destination, 0, state.ParticleBase, program.capacity);
         }
         // Explicit diagnostics only: the Render Graph output rows for camera (capacity * stride floats).
         public float[] ReadRenderOutputsForDiagnostics(Camera camera)

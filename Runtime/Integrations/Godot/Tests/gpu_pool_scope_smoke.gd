@@ -7,7 +7,9 @@ extends SceneTree
 # - pooled: every batchable system lives in the pool of its program content, and one world scope a frame (what the shared
 #   effect world opens, here _test_begin/_end_gpu_world_batch) steps each pool chunk once per kernel across the players.
 # Per frame: compute lists, simulation dispatches, uploads, the shared pools' bytes and slots, and the wall-clock ms (only
-# from a run under the measure lock). Correctness: 16 players x 4 children hold the same particle bytes both ways.
+# from a run under the measure lock). Correctness: 16 players x 4 children hold the same particle bytes both ways. Hold: a
+# player made and freed every frame for 2 s creates no pool chunk after the first frame, and the emptied chunk goes after
+# the 2 s hold.
 const FRAMES := 60
 const WARMUP := 130
 const MODES := ["unbatched", "pooled"]
@@ -42,6 +44,7 @@ func run() -> void:
 	profile.store_string("[limits]\nmaxActivePerTemplate = 64\nmemoryPerTemplateKiB = 262144\n")
 	profile.close()
 	await equality()
+	await hold()
 	if OS.get_environment("LIBERAFX_POOL_SCOPE_TIMINGS") != "0":
 		for item in [["gpu-children.lfxp", 1], ["gpu-children.lfxp", 16], ["gpu-children-small.lfxp", 1],
 				["gpu-children-small.lfxp", 16], ["gpu-children-small.lfxp", 100], ["gpu-children-small.lfxp", 500]]:
@@ -183,3 +186,33 @@ func timings(file: String, effects: int, mode: int) -> void:
 			int(memory.pools), int(memory.chunks), int(memory.slots), int(memory.used), int(memory.bytes) / 1048576.0, int(memory.used_bytes) / 1048576.0, ms])
 		check(int(counts.dispatches) >= FRAMES, "%d x %d children simulate on the GPU" % [effects, count])
 	await free_players(players, mode)
+
+
+# A game that spawns and destroys the same effect every frame keeps its pool chunk; once nothing plays it goes after the hold.
+func hold() -> void:
+	set_mode(1)
+	var bytes := FileAccess.get_file_as_bytes("res://gpu-children-small.lfxp")
+	var first := -1
+	var frames := 0
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 2200 or frames < 120:
+		var players := make_players("gpu-children-small.lfxp", 1)
+		if players.is_empty():
+			return
+		check(players[0].fire_game_signal_at("Child", Vector3.ZERO) == 0, "Child fires")
+		frame(players, 1)
+		await free_players(players, 1)
+		if frames == 0:
+			first = int(probe.call("_test_gpu_batch_memory").allocations)
+		frames += 1
+	var memory: Dictionary = probe.call("_test_gpu_batch_memory")
+	print("gpu_pool_scope_smoke: %d spawn/destroy frames: %d chunk allocations after the first frame, %d at the end; %d pools held" %
+		[frames, first, int(memory.allocations), int(memory.pools)])
+	check(first > 0, "the first frame creates a pool chunk")
+	check(int(memory.allocations) == first, "no chunk is created again while the effect comes and goes")
+	var idle := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - idle < 3500:
+		probe.call("_test_trim_gpu_pools")
+		await process_frame
+	memory = probe.call("_test_gpu_batch_memory")
+	check(int(memory.pools) == 0 and int(memory.bytes) == 0, "the empty pool is freed after the hold (%s)" % str(memory))

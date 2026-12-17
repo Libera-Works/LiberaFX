@@ -128,15 +128,16 @@ internal static class StatisticsTests
         var children = EffectStatisticsMeasurement.Measure(DrawOrderTests.GpuChildrenDocument(), library, 0.1);
         Require(children.GpuBatch is [{ Batch: "batch", Name: "Child sparks", TemplateName: "Child" }],
             "the GPU children template batches: " + string.Join("; ", children.GpuBatch?.Select(row => $"{row.TemplateName}/{row.Name}: {row.Batch}") ?? []));
-        Require(children.Lines().Where(line => line.Contains("one dispatch per instance")).ToList() is [var unityLine] &&
-            unityLine.Contains("on unity") && unityLine.Contains("engineStage1Unsupported"),
-            "a batched template shows only the engine that does not batch yet (Unity)");
+        Require(!children.Lines().Any(line => line.Contains("one dispatch per instance")) &&
+            children.Lines().Count(line => line.StartsWith("Shared GPU pools: ", StringComparison.Ordinal) && line.Contains("Child sparks")) == 1,
+            "a batched template has a shared GPU pools line and no per-instance line (#278: every engine batches): " +
+            string.Join(" | ", children.Lines()));
         var childrenJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(children));
         Require(childrenJson.Contains("\"gpuBatch\":[{") && childrenJson.Contains("\"batch\":\"batch\""), "MCP gpuBatch: " + childrenJson);
-        Require(childrenJson.Contains("\"reason\":\"engineStage1Unsupported\"") &&
-            children.GpuBatch is [{ Engines: var engines }] && engines["godot"] == "batch" && engines["unity"] == GpuBatchReport.EngineStage1Unsupported,
-            "MCP gpuBatch names the engine that does not batch yet (Unity): " + childrenJson);
-        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields", GpuBatchReport.EngineStage1Unsupported })
+        Require(childrenJson.Contains("\"storage\":\"sharedGpuPool\"") && childrenJson.Contains("\"slotBytes\":") &&
+            children.GpuBatch is [{ Engines: var engines, SlotBytes: > 0 }] && engines.Values.All(engine => engine == "batch"),
+            "MCP gpuBatch: every engine batches, in the shared GPU pool: " + childrenJson);
+        foreach (var reason in new[] { "topology", "constraints", "events", "pointSetPublish", "particleFields", "instanceFluid", "worldFields" })
             Require(GpuBatchReport.Describe(reason) != reason, "a text for the batch reason " + reason);
         Console.WriteLine($"Statistics: {report.Last.CpuParticles} particles, {report.AdvanceAverageMs:0.000} ms a frame; " +
                           $"capacity 8 dropped {spawns.Value} spawns.");

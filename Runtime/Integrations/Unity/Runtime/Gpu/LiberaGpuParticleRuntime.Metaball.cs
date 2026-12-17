@@ -43,7 +43,7 @@ namespace LiberaFx.Unity
         {
             if (metaballSurface == null) return;
             state.MarkSubmitted();
-            metaballSurface.Build(DrawParticles(state), renderOutputs, effectToWorld); // #250
+            metaballSurface.Build(DrawParticles(state), renderOutputs, effectToWorld, DrawBase(state)); // #250, #278
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
                 if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
                     throw new InvalidOperationException("No Render Graph is configured.");
                 consumer.Owner.MarkSubmitted();
-                metaballSurface.Build(consumer.Owner.particles, renderOutputs, effectToWorld);
+                metaballSurface.Build(consumer.Owner.particles, renderOutputs, effectToWorld, consumer.Owner.ParticleBase);
             }
             return metaballSurface.ReadDrawArgsForDiagnostics();
         }

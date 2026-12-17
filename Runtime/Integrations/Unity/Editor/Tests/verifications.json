@@ -772,6 +772,13 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+      },
+      "timeoutSeconds": 600,
+      "$comment": "#278 shared GPU pools: 16 effects x 4 GPU children hold the same particle bytes unbatched and pooled, pooled with fewer simulation dispatches; one effect made and destroyed every editor update for 2 s creates no chunk once settled, and the emptied pool goes after the 2 s hold."
+    },
     "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run": {
       "env": {
         "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"

@@ -1,6 +1,7 @@
 // The shared effect world and the GDExtension entry point.
 #include <optional>
 #include "LiberaFxGodotGpuWorldBatch.h"
+#include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotLibrary.h"
 #include <godot_cpp/classes/project_settings.hpp>
@@ -51,6 +52,7 @@ void LiberaSharedEffectWorld::_process(double)
 {
     // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
     (void)prepared.update();
+    gpu_runtime_detail::requestGpuPoolTrim(); // #278: emptied pool chunks go after their hold
     if (pending_.empty()) {
         // #265: a batched draw that left (stopped, hidden) still changes its batch.
         if (cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);

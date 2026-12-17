@@ -20,6 +20,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Containers/Ticker.h"
 #include "UObject/UObjectGlobals.h"
 #include "UObject/UObjectIterator.h"
 #include "RenderingThread.h"
@@ -353,6 +354,64 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                 if (!TestTrue(*FString::Printf(TEXT("%s, system %d: the same particle bytes as unbatched"), PoolModeName(modes[mode]), index),
                         results[mode][index] == results[0][index]))
                     break;
+    return !HasAnyErrors();
+}
+
+// #278: a game that spawns and destroys the same effect every frame keeps its pool: after the first frame no pool buffer
+// is created again for 2 s, and once nothing plays the empty pool is freed after the 2 s hold.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuPoolScopeHoldTest, "Libera.Runtime.GpuPoolScope.HoldEmptyPool",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuPoolScopeHoldTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
+    {
+        AddWarning(TEXT("Fixtures not supplied; pass -LiberaDrawOrderFixtures=<dir> to run the GPU pool hold test."));
+        return true;
+    }
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read gpu-children-small.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-children-small.lfxp")))))
+        return false;
+    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+    FlushRenderingCommands();
+    auto scene = FLbPoolScopeScene{};
+    ON_SCOPE_EXIT { scene.Destroy(); };
+    if (!scene.Create(*this, bytes, 1, ELbPoolMode::Pooled)) return false;
+    WaitForShaders();
+    auto* effect = scene.Effects[0];
+    // Every frame: a child starts, steps once and the effect stops (its systems go), the next frame starts again.
+    auto allocationsAfterFirst = uint64(0);
+    auto frames = 0;
+    const auto start = FPlatformTime::Seconds();
+    while (FPlatformTime::Seconds() - start < 2.2 || frames < 120)
+    {
+        if (!TestEqual(TEXT("Play"), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+        effect->FireGameSignalAtLocation(TEXT("Child"), effect->GetOwner()->GetActorLocation());
+        scene.Frame();
+        FlushRenderingCommands();
+        effect->Stop();
+        FlushRenderingCommands();
+        if (frames++ == 0) allocationsAfterFirst = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();
+    }
+    const auto allocations = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();
+    uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
+    ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+    AddInfo(FString::Printf(TEXT("%d spawn/destroy frames: %llu pool allocations after the first frame, %llu at the end; %llu pools held"),
+        frames, allocationsAfterFirst, allocations, pools));
+    TestTrue(TEXT("The first frame creates a pool"), allocationsAfterFirst > 0 && pools > 0);
+    TestEqual(TEXT("No pool is created again while the effect comes and goes"), allocations, allocationsAfterFirst);
+    // Nothing plays: the empty pool goes after the hold (the core ticker asks for the trim).
+    const auto idle = FPlatformTime::Seconds();
+    while (FPlatformTime::Seconds() - idle < 3.5)
+    {
+        FTSTicker::GetCoreTicker().Tick(0.1f);
+        FlushRenderingCommands();
+        FPlatformProcess::Sleep(0.1f);
+    }
+    ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+    TestEqual(TEXT("The empty pool is freed after the hold"), pools, uint64(0));
+    TestEqual(TEXT("Its memory is freed"), poolBytes, uint64(0));
     return !HasAnyErrors();
 }
 #endif

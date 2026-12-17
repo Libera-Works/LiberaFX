@@ -4,8 +4,9 @@
 // (no silent sharing on a collision). Its kernels and draws read the slot at ParticleBase = slot x capacity.
 // A pool is a list of chunks. A chunk is one particle buffer and one custom-data buffer that never move or grow, so the
 // uniform sets bound to them stay valid; a full pool adds a chunk as large as all the ones before it (doubling). One
-// free list: the lowest free slot of the first chunk that has one. A chunk is freed when its last slot is, a pool with
-// its last chunk. Render thread only.
+// free list: the lowest free slot of the first chunk that has one. A chunk whose last slot goes stays for
+// kLbGpuPoolHoldSeconds (a game that spawns and destroys the same effect every few frames keeps it), then
+// trimGpuPools frees it, and a pool with its last chunk: the pool shrinks by its emptied chunks. Render thread only.
 #pragma once
 #include "LiberaFxGodotGpuBatch.h"
 
@@ -21,6 +22,7 @@ struct GpuPoolChunk
     godot::RID particles, custom;
     std::uint32_t slots = 0, live = 0;
     std::vector<bool> used;
+    double emptySince = -1; // steady-clock seconds since the chunk emptied (< 0: in use); freed after the hold
     // The batch passes' bindings, registers and rows over this chunk (LiberaFxGodotGpuBatch.cpp); one per flow-map
     // set stepped in one frame.
     std::deque<gpu_runtime_detail::GpuBatchPool> scratch;
@@ -45,7 +47,7 @@ auto canPoolEmitter(const Emitter& emitter, bool captureExecution, bool copySour
 // particleBase. False when the device cannot allocate a chunk.
 auto allocateGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter, std::uint32_t registerCount,
     EmitterResources& resources) -> bool;
-// Gives the slot back: particles and customStorage are forgotten, not freed; an emptied chunk (and pool) is freed.
+// Gives the slot back: particles and customStorage are forgotten, not freed; an emptied chunk waits out the hold.
 void releaseGpuPoolSlot(godot::RenderingDevice& device, EmitterResources& resources);
 // Zeroes the slot's particles (a quality-stopped system).
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
@@ -54,10 +56,17 @@ auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) ->
 auto readOwnParticles(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
 auto readOwnCustom(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
 
+inline constexpr double kLbGpuPoolHoldSeconds = 2.0;
+// Render thread: frees the chunks empty for the hold (and pools left without one).
+void trimGpuPools(godot::RenderingDevice& device);
+// Main thread: when a chunk waits out its hold, asks the render thread to trim (at most twice a second).
+void requestGpuPoolTrim();
+
 // The shared pools now (any thread): pools, chunks, allocated and used slots, their bytes (particles and custom data).
 struct GpuPoolTotals
 {
     std::uint64_t pools = 0, chunks = 0, slots = 0, usedSlots = 0, bytes = 0, usedBytes = 0;
+    std::uint64_t allocations = 0; // chunks created so far, a running count
 };
 auto gpuPoolTotals() noexcept -> GpuPoolTotals;
 

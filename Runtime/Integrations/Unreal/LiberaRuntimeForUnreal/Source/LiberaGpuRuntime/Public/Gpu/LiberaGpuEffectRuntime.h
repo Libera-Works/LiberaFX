@@ -104,6 +104,8 @@ public:
     /// #278: the shared GPU particle pools (LiberaGpuPool.h): pools, allocated and used slots, and their bytes
     /// (particles and custom data). Any thread.
     static void ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes);
+    /// #278: pool buffers created so far (new pools, growth and shrink), a running count. Any thread.
+    static uint64 ReadGpuPoolAllocations();
 
     UPROPERTY(Transient)
     TObjectPtr<ULiberaGpuEffectAsset> Effect;

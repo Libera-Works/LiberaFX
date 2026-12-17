@@ -93,12 +93,8 @@ list is meant to shrink.
 | `instanceFluid` | a texture slot reads a fluid generated in the instance |
 | `worldFields` | the packets read World Fields or Point Sets (per-scope data not in the table yet) |
 
-Engine difference (not a Core reason): **Unity batches GPU children from stage 2.** Stage 1 copies each member's
-particles into the pool and back; Unity copies only whole buffers (Graphics/CommandBuffer.CopyBuffer take no
-offsets) and binds no buffer at an offset, so the copies would be compute dispatches, 4 per member per frame, more
-than the 2 they replace. Unity therefore steps each instance on its own until the pool is the particle storage
-(stage 2, #265 contract: slices, alive counts, a row table, a ParticleBase constant for the per-system passes).
-Statistics and MCP name it per engine (`engines.unity.reason = engineStage1Unsupported`), never silently.
+Every engine batches since stage 2 (§8): the pool is the particle storage, so Unity, which copies only whole
+buffers, joins without copies. Statistics and MCP report Core's reason per engine (`engines`), the same on all three.
 
 Godot (stage 1, same shape as Unreal): `PackageGpuRenderer::advance` groups the joining systems of one template in
 the player (`LiberaFxGodotGpuBatch.cpp`), copies them into a pool with `buffer_copy` before the compute list, records
@@ -147,55 +143,64 @@ frame in a steady state, the same build with `_test_set_gpu_batching` off and on
 
 1 child runs the same code in both columns (a group of one never forms a pool), so its difference is run-to-run
 noise. 4 children are even (+0.01 ms): the copies cost about what the 3 saved dispatches did. From 16 up, batching
-wins. Unity: per instance until stage 2 (§5).
+wins. Unity: batches from stage 2 (§8).
 
-## 8. Stage 2: the pool is the storage (#278) — design, to be decided
+## 8. Stage 2: the pool is the storage (#278) — built
+
+Scope (user, 2026-12-17): **B, one pool across effects and packages, keyed by program content**, on all three
+engines; a `ParticleBase` constant everywhere, no copies; one free list; memory as each effect's own slots plus a
+"shared GPU pools" line in statistics and MCP. Rule: no case may be slower than stage 1.
 
 ### 8.1 Shape
 
-- Every batchable GPU system (Core `batchFallback` none) of a pool keeps no particle buffer of its own: its particles,
-  custom data and alive count live in slot `s` of the pool (§3). The system holds `(pool, slot)`.
-- **One addressing rule for every pass, all engines:** each kernel that reads or writes particles gets a
-  `ParticleBase` constant (the slot's first particle; custom data at `ParticleBase × customStride`). Unbatched systems
-  and fallback systems pass 0. It goes into the shader SDK modules that bind `Particles` (15 today: GpuParticle,
-  RenderGraph, Sort, ModelInstances, SpriteInstances, Topology, TopologyCustom, Metaball, ParticleBlend, FieldGather,
-  FieldReduce, PointSetParticles, PointSetInstall, Constraint, RecordedReceipt) and the engine materials that read
-  the particle buffer. A constant instead of Unreal's SRV offset keeps one shader path for the three engines (no
-  engine-only addressing).
-- Simulation: unchanged from stage 1 minus the copies (the Instances rows already carry the slot).
-- Draw, sort, readback, verification, quality stop, reset, live-asset transfer: per system as today, with its base
-  (#265 then draws several slots in one call through the row table).
-- Unity joins: no partial copies are needed any more.
+- Every batchable GPU system (Core `batchFallback` none) keeps no particle buffer of its own: its particles and custom
+  data live in slot `s` of the pool of its program (§3). The pool key is the program's content hash; on a hash match
+  the packets are compared byte for byte (and capacity, custom stride and register count must match), so a collision
+  never shares silently. Any effect or package that runs the same program shares the pool.
+- **One addressing rule for every pass, all engines:** each kernel and material that reads particles gets a
+  `ParticleBase` constant (the slot's first particle; custom data at `ParticleBase × customStride`); systems of their
+  own pass 0. Shader SDK: GpuParticle 7, RenderGraph 6, Sort 2, Model/Sprite instances 3, Metaball 2, ParticleBlend 2
+  (12-byte push constant). Engine materials: Unity `_LiberaParticleBase` (LiberaSpritePass.hlsl,
+  LiberaRenderTargetSprite.shader, LiberaGpuParticleCustom.hlsl); Godot's publish shader `particleBase`.
+- Readbacks, verification and live-asset copies read the slot's range (Unreal `LiberaGpuOwnParticles`, Godot
+  `readOwnParticles`, Unity `GetData(…, base, capacity)` and the copy shader's `SourceFirst`).
+- #250 fixed-step blend: the drawn particles are the system's own copy at base 0; a pooled system's custom data is
+  copied beside them, so its draws read both at base 0.
+- Simulation: the Instances rows (§4) carry each slot; a row whose `w` (in this round) is 0 leaves its slot alone, so a
+  dispatch covers a whole range of slots and only the systems that step this round change.
 
-### 8.2 The open choice: pool scope (user, 2026-12-17)
+### 8.2 Scope: one world scope a frame
 
-| | A: within one effect (today's scope) | B: across effects of one package |
-|---|---|---|
-| Pool key | (effect, template, system) | (world, package content, template, system) |
-| Dispatches per step | one per template per effect | one per template in the world |
-| Slot lifetime | instance in that effect | instance in any effect of the package |
-| Free slots | the effect's own; freed with the effect | shared free list (all slots of a pool have one size: no fragmentation); grow by doubling with one copy; shrink by moving tail slots into holes after a quiet period |
-| Memory budget | as now: per effect and template | slots charged to the effect that owns them; empty pool slots counted on a world line ("shared GPU pools") |
-| Statistics | per effect | per pool: slots used / allocated, effects sharing it, bytes; per effect: its slots |
-| Threading | inside one effect's render work | the pool is world-owned: effects must hand their steps to one place per frame (Unreal: one scope per world tick; Godot: a world-level registry; Unity: one scope per frame) |
-| Risk | none new | one effect's step can no longer run alone; quality tier / time scale per effect stay data; a pool shared by effects on different views must still draw per view |
+The shared effect world opens one batch scope around its completions (Unreal `LiberaSharedEffectWorld`, Godot
+`LiberaFxGodot::_process` / `advance_now`, Unity `LiberaFxSharedSimulation` and the preview world). Inside it every
+pooled system queues its step; the scope's end steps each pool (Unreal: slot ranges of a pool; Godot and Unity: each
+chunk) once per kernel. Out of a scope, or for a system that cannot join this frame (Unity: simulation textures or World
+Field data), a step dispatches alone at its slot's base. A second step of the same system in one scope (fixed step)
+runs the queued one first; #250 capture and blend keep their order.
 
-### 8.3 Measurement plan (before building stage 2)
+### 8.3 Pool storage per engine
 
-Question: how much does B save over A when many effects of one package play? On the GPU one dispatch costs more than
-one CPU world step did in #264, so the answer may differ.
+| | Unreal | Godot | Unity |
+|---|---|---|---|
+| Growth | one buffer, doubled with one copy of the used slots | chunks that never move: a full pool adds a chunk as large as all before it | as Godot (ComputeBuffers take no offsets; uniform bindings stay valid) |
+| Bound | 1 GiB a pool | 256 MiB and 65,535 × 64 threads a chunk | as Godot |
+| Free list | lowest free slot | lowest free slot of the first chunk with one | as Godot |
+| Empty | held 2 s, then freed | an emptied chunk held 2 s, then freed (and the pool with its last chunk) | as Godot |
+| Shrink | used to a quarter or less for 2 s: halved (only free slots above the highest used one go, nothing moves) | by whole emptied chunks | as Godot |
+| Registry | one per process (render thread) | one per process (render thread) | one per process (main thread) |
 
-- **Prototype B on stage 1** (Unreal and Godot; cheap): the pool key drops the effect, and one batch scope covers every
-  effect of the world in the frame. The copies are the same in A and B (one per slot), so the difference is the
-  dispatch / render-graph / list overhead that B removes. Unity: no stage 1, so it gives the unbatched baseline (its
-  per-dispatch cost) and is measured again with stage 2.
-- **Fixture:** gpu-children with a small capacity (256 particles a child) so 500 effects × 16 children fit the budget;
-  the existing 4,096 fixture for effects 1 and 16.
-- **Matrix** (measure lock, ms per frame steady state, plus dispatches, uploads, render graphs / lists per frame):
-  effects 1 / 16 / 100 / 500 × children 1 / 4 / 16 × {unbatched, A, B} × {Unreal, Godot}; Unity unbatched.
-- **Equality:** B's particles equal A's and unbatched for 16 effects × 4 children (bit for bit, as now).
-- **Then** build stage 2 for the chosen scope (and Unity), and measure the same matrix again; no case may be slower
-  than stage 1.
+The 2 s hold keeps a pool alive for a game that spawns and destroys the same effect every few frames (hits,
+footsteps): no allocation after the first frames. Unity's retired systems give their slot back a couple of frames
+later (their draws are still queued), so Unity settles on a few slots more.
+
+Statistics: `Shared GPU pools: <system> (<template>) <bytes> a running system` per batched system (the bytes one slot
+takes); MCP `gpuBatch[].storage` (`sharedGpuPool` or `own`) and `slotBytes`. The engines' tests read the live totals
+(pools, chunks, slots allocated / used, bytes, chunk allocations).
+
+### 8.4 Measurements
+
+The matrix: effects 1 / 16 / 100 / 500 × children 1 / 4 / 16 on gpu-children-small (256 particles a child), the 4,096
+fixture and sparse, stage 1 (batch/8) against stage 2, 3 alternating repetitions under the measure lock.
 
 ## 7. Tests
 
@@ -203,3 +208,7 @@ one CPU world step did in #264, so the answer may differ.
   instances started on different frames and, with fixed steps, different step counts (three engines).
 - The fallback reasons per template in statistics.
 - Timings: `Libera.Runtime.GpuChildren.Timings` (Unreal), `gpu_children_smoke` (Godot), Unity verification.
+- #278 pools: `Libera.Runtime.GpuPoolScope.Equal` / `ReleaseOnDestroy` / `HoldEmptyPool` (Unreal), `gpu_pool_scope_smoke`
+  (Godot), `LiberaGpuPoolVerification` (Unity): 16 effects × 4 children hold the same bytes pooled and unbatched with
+  fewer dispatches and shared pools; one effect made and destroyed every frame for 2 s allocates nothing once settled,
+  and the emptied pool is freed after the hold.

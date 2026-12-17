@@ -4,6 +4,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <unordered_map>
 
 namespace liberafx::godot_adapter::gpu_runtime_detail {
@@ -20,7 +24,20 @@ std::unordered_map<std::uint64_t, std::vector<std::unique_ptr<GpuPool>>>& regist
     return pools;
 }
 
-std::atomic<std::uint64_t> totalPools{0}, totalChunks{0}, totalSlots{0}, totalUsed{0}, totalBytes{0}, totalUsedBytes{0};
+std::atomic<std::uint64_t> totalPools{0}, totalChunks{0}, totalSlots{0}, totalUsed{0}, totalBytes{0}, totalUsedBytes{0},
+    totalAllocations{0};
+std::atomic<bool> waiting{false}; // a chunk waits out its hold
+
+auto seconds() -> double
+{
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void trimOnRenderThread()
+{
+    auto* server = RenderingServer::get_singleton();
+    if (auto* device = server ? server->get_rendering_device() : nullptr) trimGpuPools(*device);
+}
 
 auto customWords(const GpuPool& pool) -> std::uint64_t
 {
@@ -114,6 +131,7 @@ auto addChunk(RenderingDevice& device, GpuPool& pool) -> GpuPoolChunk*
         return nullptr;
     }
     pool.chunks.push_back(std::move(chunk));
+    ++totalAllocations;
     return pool.chunks.back().get();
 }
 } // namespace
@@ -175,6 +193,7 @@ auto allocateGpuPoolSlot(RenderingDevice& device, const Emitter& emitter, std::u
     }
     chunk->used[slot] = true;
     ++chunk->live;
+    chunk->emptySince = -1;
     resources.particles = chunk->particles;
     resources.customStorage = chunk->custom;
     resources.poolPlace = {chunk, slot};
@@ -192,24 +211,51 @@ void releaseGpuPoolSlot(RenderingDevice& device, EmitterResources& resources)
     resources.customStorage = RID{};
     resources.poolPlace = {};
     resources.particleBase = 0;
-    --chunk->live;
-    if (chunk->live == 0)
+    if (--chunk->live == 0)
     {
-        auto* pool = chunk->pool;
-        for (auto& scratch : chunk->scratch) releaseGpuBatchScratch(device, scratch);
-        freeRid(device, chunk->particles);
-        freeRid(device, chunk->custom);
-        pool->chunks.erase(std::find_if(pool->chunks.begin(), pool->chunks.end(),
-            [&](const auto& entry) { return entry.get() == chunk; }));
-        if (pool->chunks.empty())
-        {
-            auto& list = registry()[pool->key];
-            const auto key = pool->key;
-            list.erase(std::find_if(list.begin(), list.end(), [&](const auto& entry) { return entry.get() == pool; }));
-            if (list.empty()) registry().erase(key);
-        }
+        chunk->emptySince = seconds(); // kept for the hold (trimGpuPools)
+        waiting = true;
     }
     recount();
+    (void)device;
+}
+
+void trimGpuPools(RenderingDevice& device)
+{
+    if (!waiting.load()) return;
+    const auto now = seconds();
+    auto stillWaiting = false;
+    for (auto entry = registry().begin(); entry != registry().end();)
+    {
+        auto& list = entry->second;
+        for (auto pool = list.begin(); pool != list.end();)
+        {
+            auto& chunks = (*pool)->chunks;
+            for (auto chunk = chunks.begin(); chunk != chunks.end();)
+            {
+                auto& current = **chunk;
+                if (current.live != 0 || current.emptySince < 0) { ++chunk; continue; }
+                if (now - current.emptySince < kLbGpuPoolHoldSeconds) { stillWaiting = true; ++chunk; continue; }
+                for (auto& scratch : current.scratch) releaseGpuBatchScratch(device, scratch);
+                freeRid(device, current.particles);
+                freeRid(device, current.custom);
+                chunk = chunks.erase(chunk);
+            }
+            pool = chunks.empty() ? list.erase(pool) : std::next(pool);
+        }
+        entry = list.empty() ? registry().erase(entry) : std::next(entry);
+    }
+    waiting = stillWaiting;
+    recount();
+}
+
+void requestGpuPoolTrim()
+{
+    static auto last = 0.0;
+    const auto now = seconds();
+    if (!waiting.load() || now - last < 0.5) return;
+    last = now;
+    if (auto* server = RenderingServer::get_singleton()) server->call_on_render_thread(callable_mp_static(&trimOnRenderThread));
 }
 
 auto clearGpuPoolSlot(RenderingDevice& device, const Emitter& emitter) -> bool
@@ -239,7 +285,8 @@ auto readOwnCustom(RenderingDevice& device, const EmitterResources& resources) -
 
 auto gpuPoolTotals() noexcept -> GpuPoolTotals
 {
-    return {totalPools.load(), totalChunks.load(), totalSlots.load(), totalUsed.load(), totalBytes.load(), totalUsedBytes.load()};
+    return {totalPools.load(), totalChunks.load(), totalSlots.load(), totalUsed.load(), totalBytes.load(), totalUsedBytes.load(),
+        totalAllocations.load()};
 }
 
 } // namespace liberafx::godot_adapter::gpu_runtime_detail

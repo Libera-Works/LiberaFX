@@ -12,23 +12,40 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaGpuParticleRuntime
     {
         ComputeBuffer blendPrevious, blendDrawn;
+        // #278: a pooled system's custom data copied beside its drawn particles (the draws then read both at base 0).
+        ComputeBuffer blendCustom;
+        int copyWordsKernel;
         bool blendPreviousValid;
         ComputeShader blendShader, copyShader;
         int blendKernel, copyKernel;
         static readonly int BlendPreviousId = Shader.PropertyToID("_Previous"), BlendDrawnId = Shader.PropertyToID("_Drawn"),
             BlendAlphaId = Shader.PropertyToID("_Alpha"), BlendCapacityId = Shader.PropertyToID("_Capacity"),
             CopySourceId = Shader.PropertyToID("SourceParticles"), CopyTargetId = Shader.PropertyToID("TargetParticles"),
-            CopyElementsId = Shader.PropertyToID("Elements"), CopyFirstId = Shader.PropertyToID("FirstElement");
+            CopyElementsId = Shader.PropertyToID("Elements"), CopyFirstId = Shader.PropertyToID("FirstElement"),
+            CopySourceFirstId = Shader.PropertyToID("SourceFirst"), CopySourceWordsId = Shader.PropertyToID("SourceWords"),
+            CopyTargetWordsId = Shader.PropertyToID("TargetWords"), ParticleBaseId = Shader.PropertyToID("_ParticleBase"),
+            DrawParticleBaseId = Shader.PropertyToID("_LiberaParticleBase");
 
         // What the draws read: the drawn particles of a fixed-step effect, else the particles.
         ComputeBuffer DrawParticles(LiberaGpuParticleResources state) => blendDrawn ?? state.particles;
+        // #278: where the drawn particles start (a pool slot's base, 0 for the drawn copy) and the custom data they read.
+        int DrawBase(LiberaGpuParticleResources state) => blendDrawn != null ? 0 : state.ParticleBase;
+        ComputeBuffer DrawCustom(LiberaGpuParticleResources state) => blendDrawn != null && blendCustom != null ? blendCustom : state.custom;
+
+        // #278: a pooled system's queued step runs before anything reads or writes its particles.
+        void FlushPooledStep(LiberaGpuParticleResources state)
+        {
+            var slot = state?.poolSlot;
+            if (slot != null && slot.queued) LiberaGpuPool.Flush(slot.chunk);
+        }
 
         // Before the advance's last step: the particles become the previous step.
         public void CaptureRenderPrevious()
         {
             if (!running || resources == null) return;
             EnsureBlend();
-            Copy(resources.particles, blendPrevious);
+            FlushPooledStep(resources);
+            Copy(resources.particles, blendPrevious, resources.ParticleBase);
             blendPreviousValid = true;
         }
 
@@ -37,12 +54,15 @@ namespace LiberaFx.Unity
         {
             if (!running || resources == null) return;
             EnsureBlend();
-            if (!(blend >= 0 && blend < 1) || !blendPreviousValid) Copy(resources.particles, blendDrawn);
-            else Dispatch(resources.particles, blendPrevious, blendDrawn, (float)blend);
+            FlushPooledStep(resources);
+            if (!(blend >= 0 && blend < 1) || !blendPreviousValid) Copy(resources.particles, blendDrawn, resources.ParticleBase);
+            else Dispatch(resources.particles, blendPrevious, blendDrawn, (float)blend, resources.ParticleBase);
+            CopyCustom(resources);
         }
 
-        void Dispatch(ComputeBuffer particles, ComputeBuffer previous, ComputeBuffer drawn, float alpha)
+        void Dispatch(ComputeBuffer particles, ComputeBuffer previous, ComputeBuffer drawn, float alpha, int particleBase)
         {
+            blendShader.SetInt(ParticleBaseId, particleBase);
             blendShader.SetBuffer(blendKernel, ParticlesId, particles);
             blendShader.SetBuffer(blendKernel, BlendPreviousId, previous);
             blendShader.SetBuffer(blendKernel, BlendDrawnId, drawn);
@@ -53,8 +73,9 @@ namespace LiberaFx.Unity
 
         // An exact copy, word for word (Graphics.CopyBuffer takes GraphicsBuffers, the particles are ComputeBuffers):
         // CopyParticles of LiberaParticlePayloadCopy.compute, in passes of at most 65535 groups.
-        void Copy(ComputeBuffer source, ComputeBuffer destination)
+        void Copy(ComputeBuffer source, ComputeBuffer destination, int sourceFirst)
         {
+            copyShader.SetInt(CopySourceFirstId, sourceFirst);
             copyShader.SetBuffer(copyKernel, CopySourceId, source);
             copyShader.SetBuffer(copyKernel, CopyTargetId, destination);
             copyShader.SetInt(CopyElementsId, program.capacity);
@@ -63,6 +84,28 @@ namespace LiberaFx.Unity
             {
                 copyShader.SetInt(CopyFirstId, first);
                 copyShader.Dispatch(copyKernel, (Math.Min(pass, program.capacity - first) + 63) / 64, 1, 1);
+            }
+        }
+
+        // #278: a pooled system's custom data beside the drawn particles (a system of its own draws its custom data).
+        void CopyCustom(LiberaGpuParticleResources state)
+        {
+            if (state.poolSlot == null || program.customFloatStride == 0) return;
+            var words = program.capacity * program.customFloatStride;
+            if (blendCustom == null)
+            {
+                blendCustom = new ComputeBuffer(words, 4);
+                properties?.SetBuffer("LiberaGpuCustomBuffer", blendCustom);
+            }
+            copyShader.SetInt(CopySourceFirstId, state.CustomBase);
+            copyShader.SetBuffer(copyWordsKernel, CopySourceWordsId, state.custom);
+            copyShader.SetBuffer(copyWordsKernel, CopyTargetWordsId, blendCustom);
+            copyShader.SetInt(CopyElementsId, words);
+            const int pass = 65535 * 64;
+            for (var first = 0; first < words; first += pass)
+            {
+                copyShader.SetInt(CopyFirstId, first);
+                copyShader.Dispatch(copyWordsKernel, (Math.Min(pass, words - first) + 63) / 64, 1, 1);
             }
         }
 
@@ -94,19 +137,24 @@ namespace LiberaFx.Unity
             blendKernel = blendShader.FindKernel("Blend");
             copyShader = UnityEngine.Object.Instantiate(copier);
             copyKernel = copyShader.FindKernel("CopyParticles");
+            copyWordsKernel = copyShader.FindKernel("CopyWords");
             blendPrevious = new ComputeBuffer(program.capacity, 80);
             blendDrawn = new ComputeBuffer(program.capacity, 80);
             blendPreviousValid = false;
-            Copy(resources.particles, blendDrawn);
+            FlushPooledStep(resources);
+            Copy(resources.particles, blendDrawn, resources.ParticleBase);
+            CopyCustom(resources);
             // The bindings made before the drawn particles existed read them from now on.
             properties?.SetBuffer(DrawParticlesId, blendDrawn);
+            properties?.SetInt(DrawParticleBaseId, 0);
         }
 
         void ReleaseBlend()
         {
             blendPrevious?.Release();
             blendDrawn?.Release();
-            blendPrevious = blendDrawn = null;
+            blendCustom?.Release();
+            blendPrevious = blendDrawn = blendCustom = null;
             blendPreviousValid = false;
             if (blendShader != null) DestroyOwnedObject(blendShader);
             if (copyShader != null) DestroyOwnedObject(copyShader);

@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #278 (docs/design/gpu-children.md §8) the shared GPU particle pools, the same checks as Unreal's
+    /// Libera.Runtime.GpuPoolScope and Godot's gpu_pool_scope_smoke. gpu-children-small.lfxp (draw-order fixtures; set
+    /// LIBERAFX_DRAW_ORDER_FIXTURES=DIR): 16 effects each start 4 GPU children, then 90 frames at 1/60 s, every frame's
+    /// advances inside one pool scope (what the shared effect world opens around its completions). Unbatched (every
+    /// system on buffers of its own, one dispatch each) and pooled must hold the same particle bytes, pooled with fewer
+    /// simulation dispatches and the 64 children sharing pools. Hold: one effect made and destroyed every editor update
+    /// for 2 s creates no pool chunk once the systems still retiring have their slots (the first few updates), and the
+    /// emptied chunks go after the 2 s hold. Exits the Editor (0 = pass).
+    /// </summary>
+    public static class LiberaGpuPoolVerification
+    {
+        const int Effects = 16, Children = 4, Frames = 90;
+        static string report = "";
+        static LiberaFxSpawnableAsset asset;
+        static LiberaFxUnityBindingAsset bindings;
+        static GameObject current;
+        static double started, idleStarted;
+        static int updates;
+        static long allocationsSettled;
+
+        public static void Run()
+        {
+            try
+            {
+                var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
+                Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Set LIBERAFX_DRAW_ORDER_FIXTURES.");
+                asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+                asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "gpu-children-small.lfxp")));
+                bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                Equality();
+                // The hold runs over editor updates: retired systems give their slots back a couple of updates later.
+                LiberaGpuPool.Enabled = true;
+                started = EditorApplication.timeSinceStartup;
+                updates = 0;
+                allocationsSettled = -1;
+                idleStarted = -1;
+                EditorApplication.update += Hold;
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static void Equality()
+        {
+            var unbatched = Play(false, out var unbatchedDispatches, out _);
+            var pooled = Play(true, out var pooledDispatches, out var totals);
+            report += $"{Effects} effects x {Children} children, {Frames} frames: {unbatchedDispatches} simulation dispatches unbatched, " +
+                      $"{pooledDispatches} pooled; shared GPU pools {totals.pools} ({totals.chunks} chunks), {totals.usedSlots} slots used\n";
+            Require(unbatched.Count == Effects * Children, $"Unbatched: {Effects * Children} systems read ({unbatched.Count}).");
+            Require(pooled.Count == unbatched.Count, $"Pooled: {unbatched.Count} systems read ({pooled.Count}).");
+            Require(pooledDispatches < unbatchedDispatches, "Pooled takes fewer simulation dispatches than unbatched.");
+            Require(totals.usedSlots >= Effects * Children && totals.pools * 16 <= totals.usedSlots,
+                "The children share pools across the effects.");
+            for (var i = 0; i < unbatched.Count; ++i)
+                Require(unbatched[i].SequenceEqual(pooled[i]), $"System {i}: pooled holds the same particle bytes as unbatched.");
+        }
+
+        // Every GPU system's particle bytes after the run, sorted (the order of systems is not part of the result).
+        static List<byte[]> Play(bool pooled, out long dispatches, out LiberaGpuPool.Totals totals)
+        {
+            LiberaGpuPool.Enabled = pooled;
+            var owners = new List<GameObject>();
+            var effects = new List<LiberaFxSpawnableComponent>();
+            try
+            {
+                for (var index = 0; index < Effects; ++index)
+                {
+                    var owner = new GameObject("Pool " + index);
+                    owner.transform.position = new Vector3(index % 4 * 10, 0, index / 4 * 10);
+                    owner.SetActive(false);
+                    owners.Add(owner);
+                    var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    effect.SkipUnseenDraws = false;
+                    owner.SetActive(true);
+                    Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                    effects.Add(effect);
+                }
+                var time = 0d;
+                var before = LiberaGpuPool.SimulationDispatches;
+                void Frame()
+                {
+                    time += 1.0 / 60;
+                    LiberaGpuPool.BeginScope();
+                    try
+                    {
+                        foreach (var effect in effects)
+                            Require(effect.AdvancePreview(time) == NativeResult.Ok, "Advance: " + effect.LastError);
+                    }
+                    finally { LiberaGpuPool.EndScope(); }
+                }
+                for (var child = 0; child < Children; ++child)
+                {
+                    foreach (var effect in effects)
+                        Require(effect.FireGameSignalAt("Child", effect.transform.position + new Vector3(child * 2, 0, 0)) == NativeResult.Ok,
+                            "Fire Child: " + effect.LastError);
+                    Frame();
+                }
+                for (var frame = 0; frame < Frames; ++frame) Frame();
+                dispatches = LiberaGpuPool.SimulationDispatches - before;
+                totals = LiberaGpuPool.Read();
+                var systems = new List<byte[]>();
+                foreach (var effect in effects)
+                    foreach (var gpu in effect.GetComponentsInChildren<LiberaGpuParticleRuntime>(true))
+                    {
+                        var particles = new LiberaGpuParticle[gpu.Capacity];
+                        gpu.ReadbackForDiagnostics(particles);
+                        systems.Add(MemoryMarshal.AsBytes(particles.AsSpan()).ToArray());
+                    }
+                systems.Sort((a, b) => a.AsSpan().SequenceCompareTo(b));
+                return systems;
+            }
+            finally
+            {
+                foreach (var owner in owners) Object.DestroyImmediate(owner);
+            }
+        }
+
+        static void Hold()
+        {
+            try
+            {
+                var now = EditorApplication.timeSinceStartup;
+                if (idleStarted < 0)
+                {
+                    if (current) Object.DestroyImmediate(current);
+                    current = new GameObject("Pool hold");
+                    current.SetActive(false);
+                    var effect = current.AddComponent<LiberaFxSpawnableComponent>();
+                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    effect.SkipUnseenDraws = false;
+                    current.SetActive(true);
+                    Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                    Require(effect.FireGameSignalAt("Child", Vector3.zero) == NativeResult.Ok, "Fire Child: " + effect.LastError);
+                    LiberaGpuPool.BeginScope();
+                    try { Require(effect.AdvancePreview(1.0 / 60) == NativeResult.Ok, "Advance: " + effect.LastError); }
+                    finally { LiberaGpuPool.EndScope(); }
+                    // The systems retiring (two editor updates) hold their slots: the pool settles within a few updates.
+                    if (++updates == 8) allocationsSettled = LiberaGpuPool.Read().allocations;
+                    if (now - started < 2.2 || updates < 120) return;
+                    var totals = LiberaGpuPool.Read();
+                    report += $"{updates} spawn/destroy updates: {allocationsSettled} chunk allocations after 8 updates, {totals.allocations} at the end; " +
+                              $"{totals.pools} pools, {totals.slots} slots held\n";
+                    Require(allocationsSettled > 0, "The first updates create a pool chunk.");
+                    Require(totals.allocations == allocationsSettled, "No chunk is created again while the effect comes and goes.");
+                    Object.DestroyImmediate(current);
+                    current = null;
+                    idleStarted = now;
+                    return;
+                }
+                LiberaGpuPool.Trim();
+                if (now - idleStarted < 3.5) return;
+                var idle = LiberaGpuPool.Read();
+                report += $"After the hold: {idle.pools} pools, {idle.bytes} bytes\n";
+                Require(idle.pools == 0 && idle.bytes == 0, "The emptied pool is freed after the hold.");
+                EditorApplication.update -= Hold;
+                Finish(null);
+            }
+            catch (Exception error)
+            {
+                EditorApplication.update -= Hold;
+                Finish(error);
+            }
+        }
+
+        static void Finish(Exception error)
+        {
+            if (current) Object.DestroyImmediate(current);
+            if (asset) Object.DestroyImmediate(asset);
+            if (bindings) Object.DestroyImmediate(bindings);
+            LiberaGpuPool.Enabled = true;
+            if (error != null) Debug.LogError("GPU pool verification FAILED: " + error + "\n" + report);
+            else Debug.Log(report + "PASS: Unity shared GPU pools: same particles as unbatched, fewer dispatches, held empty pools freed after 2 s");
+            EditorApplication.Exit(error == null ? 0 : 1);
+        }
+
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    }
+}

@@ -4,26 +4,28 @@ using LiberaFx.Services.Compilation;
 namespace LiberaFx.Services.Preview;
 
 /// <summary>
-/// #274 (docs/design/gpu-children.md §5): whether the instances of a Spawnable template run each GPU Particle system
-/// in one dispatch per step ("batch") or one system per instance, and why. Core decides it per program
-/// (gpu_batch::programFallback, LiberaGpuProgramInfo.batchFallback), so every engine reports the same reason.
+/// #274 / #278 (docs/design/gpu-children.md §5, §8): whether a GPU Particle system runs with the others of its program
+/// ("batch": its particles live in a slot of the shared GPU pool of its program content, any effect or package, and
+/// the pool steps once per kernel a frame) or alone, and why. Core decides it per program (gpu_batch::programFallback,
+/// LiberaGpuProgramInfo.batchFallback), so every engine reports the same reason. SlotBytes: the particles and custom
+/// data of one running system, in its pool slot when batched, else in buffers of its own.
 /// </summary>
-public sealed record GpuBatchRow(Guid TemplateId, string TemplateName, Guid SystemId, string Name, string Batch)
+public sealed record GpuBatchRow(Guid TemplateId, string TemplateName, Guid SystemId, string Name, string Batch,
+    uint Capacity = 0, uint CustomFloatStride = 0)
 {
     public bool Batched => Batch == "batch";
+
+    public long SlotBytes => (long)Capacity * 80 + (long)Capacity * CustomFloatStride * 4;
 
     /// <summary>A readable sentence for the reason (a current limit of the batch, not advice about nodes).</summary>
     public string Text => GpuBatchReport.Describe(Batch);
 
-    /// <summary>
-    /// The reason per engine: Core's reason, except where an engine does not batch yet (Unity batches GPU children from
-    /// stage 2, the pool as the particle storage: <see cref="GpuBatchReport.EngineStage1Unsupported"/>).
-    /// </summary>
+    /// <summary>The reason per engine: Core's reason on every engine (#278: Unity batches too).</summary>
     public IReadOnlyDictionary<string, string> Engines => new Dictionary<string, string>
     {
         ["unreal"] = Batch,
         ["godot"] = Batch,
-        ["unity"] = Batched ? GpuBatchReport.EngineStage1Unsupported : Batch
+        ["unity"] = Batch
     };
 }
 
@@ -60,13 +62,7 @@ public static class GpuBatchReport
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate IntPtr FallbackName(uint fallback);
 
-    /// <summary>
-    /// An engine difference, not a Core reason: the engine has no batch over a scratch pool (stage 1) and batches from
-    /// stage 2 (Unity: buffers are copied whole only, so the copies would cost more than the batch saves).
-    /// </summary>
-    public const string EngineStage1Unsupported = "engineStage1Unsupported";
-
-    /// <summary>Reason ids (Core gpu_batch::fallbackName, and the engine difference) and their texts.</summary>
+    /// <summary>Reason ids (Core gpu_batch::fallbackName) and their texts.</summary>
     public static string Describe(string batch) => batch switch
     {
         "batch" => "the instances run together, one dispatch per step",
@@ -79,7 +75,6 @@ public static class GpuBatchReport
         "particleFields" => "Particle Fields and field readback still run per instance",
         "instanceFluid" => "a texture slot reads a fluid of the instance: still per instance",
         "worldFields" => "World Field and Point Set reads still run per instance",
-        EngineStage1Unsupported => "this engine batches GPU children from stage 2 (the pool as the particle storage); per instance until then",
         _ => batch
     };
 
@@ -122,7 +117,7 @@ public static class GpuBatchReport
                         var id = new Guid(item.NodeId, bigEndian: true);
                         rows.Add(new(template.ContainerId, names.GetValueOrDefault(template.ContainerId) ?? template.ContainerId.ToString("D"),
                             id, names.GetValueOrDefault(id) ?? id.ToString("D"),
-                            Marshal.PtrToStringUTF8(name(item.BatchFallback)) ?? "unknown"));
+                            Marshal.PtrToStringUTF8(name(item.BatchFallback)) ?? "unknown", item.Capacity, item.CustomFloatStride));
                     }
                 }
                 finally

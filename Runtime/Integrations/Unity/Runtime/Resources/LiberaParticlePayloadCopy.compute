@@ -20,6 +20,7 @@ StructuredBuffer<uint4> SourceVectors;
 RWStructuredBuffer<uint4> TargetVectors;
 uint Elements;
 uint FirstElement;
+uint SourceFirst; // #278: the source's first element (a pool slot), 0 for a buffer of its own
 
 [numthreads(64, 1, 1)]
 void CopyParticles(uint3 id : SV_DispatchThreadID)
@@ -27,7 +28,7 @@ void CopyParticles(uint3 id : SV_DispatchThreadID)
     uint index = FirstElement + id.x;
     if (index < Elements)
     {
-        TargetParticles[index] = SourceParticles[index];
+        TargetParticles[index] = SourceParticles[SourceFirst + index];
     }
 }
 [numthreads(64, 1, 1)]
@@ -36,7 +37,7 @@ void CopyWords(uint3 id : SV_DispatchThreadID)
     uint index = FirstElement + id.x;
     if (index < Elements)
     {
-        TargetWords[index] = SourceWords[index];
+        TargetWords[index] = SourceWords[SourceFirst + index];
     }
 }
 [numthreads(64, 1, 1)]
@@ -45,6 +46,6 @@ void CopyVectors(uint3 id : SV_DispatchThreadID)
     uint index = FirstElement + id.x;
     if (index < Elements)
     {
-        TargetVectors[index] = SourceVectors[index];
+        TargetVectors[index] = SourceVectors[SourceFirst + index];
     }
 }

@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
                 else if (gpuProgram.IsMetaball)
                 {
                     state.MarkSubmitted();
-                    metaballSurface.Build(state.particles, renderOutputs, effectToWorld);
+                    metaballSurface.Build(state.particles, renderOutputs, effectToWorld, state.ParticleBase);
                 }
                 else
                 {

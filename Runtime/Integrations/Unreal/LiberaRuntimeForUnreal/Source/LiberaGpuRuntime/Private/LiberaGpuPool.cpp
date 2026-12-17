@@ -4,6 +4,9 @@
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/Optional.h"
+#include "Containers/Ticker.h"
 #include <atomic>
 
 namespace
@@ -13,7 +16,29 @@ constexpr uint64 kLbPoolMaximumBytes = 1024ull * 1024ull * 1024ull;
 
 // Render thread. A key may hold several pools only on a hash collision (different packets).
 TMap<uint64, TArray<TSharedPtr<FLiberaGpuPool, ESPMode::ThreadSafe>>> GLiberaGpuPools;
-std::atomic<uint64> GPoolCount{0}, GPoolSlots{0}, GPoolUsed{0}, GPoolBytes{0}, GPoolUsedBytes{0};
+std::atomic<uint64> GPoolCount{0}, GPoolSlots{0}, GPoolUsed{0}, GPoolBytes{0}, GPoolUsedBytes{0}, GPoolAllocations{0};
+double GLastTrim = 0;
+std::atomic<bool> GTrimTicker{false};
+
+// While any pool waits out its hold, the core ticker (game thread) asks the render thread to trim twice a second, so an
+// empty pool goes even when no effect plays any more.
+void EnsureTrimTicker()
+{
+    if (GTrimTicker.exchange(true)) return;
+    FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float)
+    {
+        if (GPoolCount.load() == 0) { GTrimTicker = false; return false; }
+        ENQUEUE_RENDER_COMMAND(LiberaGpuTrimPools)([](FRHICommandListImmediate& commandList) { LiberaGpuTrimPools(commandList); });
+        return true;
+    }), 0.5f);
+}
+
+void MarkUse(FLiberaGpuPool& pool, double now)
+{
+    pool.EmptySince = pool.Live == 0 ? (pool.EmptySince >= 0 ? pool.EmptySince : now) : -1;
+    const auto low = pool.Live > 0 && pool.Slots() > 1 && uint64(pool.End()) * 4 <= pool.Slots();
+    pool.LowSince = low ? (pool.LowSince >= 0 ? pool.LowSince : now) : -1;
+}
 
 void CountTotals()
 {
@@ -58,13 +83,10 @@ void Free(const TSharedPtr<FLiberaGpuPool, ESPMode::ThreadSafe>& pool, uint32 sl
     check(IsInRenderingThread());
     if (!pool->Used.IsValidIndex(int32(slot)) || !pool->Used[int32(slot)]) return;
     pool->Used[int32(slot)] = false;
-    if (--pool->Live == 0)
-        if (auto* list = GLiberaGpuPools.Find(pool->Key))
-        {
-            list->Remove(pool);
-            if (list->IsEmpty()) GLiberaGpuPools.Remove(pool->Key);
-        }
+    --pool->Live;
+    MarkUse(*pool, FPlatformTime::Seconds()); // an emptied pool stays for the hold (LiberaGpuTrimPools)
     CountTotals();
+    if (pool->EmptySince >= 0 || pool->LowSince >= 0) EnsureTrimTicker();
 }
 }
 
@@ -131,6 +153,7 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint64 key, uint32 capacity, 
         pool->CustomData = graph.ConvertToExternalBuffer(custom);
         pool->Used.SetNumZeroed(int32(grown));
         slot = int32(old);
+        ++GPoolAllocations;
     }
     else
     {
@@ -140,6 +163,7 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint64 key, uint32 capacity, 
     }
     pool->Used[slot] = true;
     ++pool->Live;
+    MarkUse(*pool, FPlatformTime::Seconds());
     CountTotals();
     return MakeShared<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>(pool, uint32(slot));
 }
@@ -148,6 +172,45 @@ void LiberaGpuClearPoolSlot(FRDGBuilder& graph, const FLiberaGpuPoolSlot& slot)
 {
     const auto& pool = *slot.Pool;
     ClearSlots(graph, pool, graph.RegisterExternalBuffer(pool.Particles), graph.RegisterExternalBuffer(pool.CustomData), slot.Slot, 1);
+}
+
+void LiberaGpuTrimPools(FRHICommandListImmediate& commandList)
+{
+    check(IsInRenderingThread());
+    const auto now = FPlatformTime::Seconds();
+    if (now - GLastTrim < 0.25) return;
+    GLastTrim = now;
+    TOptional<FRDGBuilder> graph;
+    for (auto entry = GLiberaGpuPools.CreateIterator(); entry; ++entry)
+    {
+        auto& list = entry.Value();
+        for (auto index = list.Num() - 1; index >= 0; --index)
+        {
+            auto& pool = *list[index];
+            if (pool.Live == 0 && pool.EmptySince >= 0 && now - pool.EmptySince >= kLbGpuPoolHoldSeconds)
+            {
+                list.RemoveAt(index); // the last slot holders are gone; the buffers go with the pool
+                continue;
+            }
+            if (pool.LowSince < 0 || now - pool.LowSince < kLbGpuPoolHoldSeconds) continue;
+            // Halve while a quarter or less is used: the used slots all lie below End(), so nothing moves.
+            auto size = pool.Slots();
+            while (size > 1 && uint64(pool.End()) * 4 <= size) size /= 2;
+            if (!graph) graph.Emplace(commandList);
+            auto particles = graph->CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(80, size * pool.Capacity), TEXT("LiberaGpu.PoolParticles"));
+            auto custom = graph->CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, size * pool.CustomWords), TEXT("LiberaGpu.PoolCustom"));
+            AddCopyBufferPass(*graph, particles, 0, graph->RegisterExternalBuffer(pool.Particles), 0, uint64(size) * pool.Capacity * 80);
+            AddCopyBufferPass(*graph, custom, 0, graph->RegisterExternalBuffer(pool.CustomData), 0, uint64(size) * pool.CustomWords * 4);
+            pool.Particles = graph->ConvertToExternalBuffer(particles);
+            pool.CustomData = graph->ConvertToExternalBuffer(custom);
+            pool.Used.SetNum(int32(size));
+            pool.LowSince = -1;
+            ++GPoolAllocations;
+        }
+        if (list.IsEmpty()) entry.RemoveCurrent();
+    }
+    if (graph) graph->Execute();
+    CountTotals();
 }
 
 auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity)
@@ -162,5 +225,5 @@ auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuff
 
 auto LiberaGpuReadPoolTotals() -> FLiberaGpuPoolTotals
 {
-    return {GPoolCount.load(), GPoolSlots.load(), GPoolUsed.load(), GPoolBytes.load(), GPoolUsedBytes.load()};
+    return {GPoolCount.load(), GPoolSlots.load(), GPoolUsed.load(), GPoolBytes.load(), GPoolUsedBytes.load(), GPoolAllocations.load()};
 }

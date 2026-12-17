@@ -105,16 +105,21 @@ namespace LiberaFx.Unity
                 NativeResult status;
                 fixed (SharedEffectFrame* data = frames)
                     status = PreparedNative.libera_effect_world_advance(world, data, (uint)count);
-                for (var i = 0; i < count; ++i)
+                LiberaGpuPool.BeginScope(); // #278: one GPU pool scope around the completions
+                try
                 {
-                    var instance = shared[i];
-                    var host = hosts[i];
-                    if (!instance || !instance.SharedFrameIsCurrent(host)) continue;
-                    var frame = frames[i];
-                    // Preflight errors execute nothing: each instance advances on its own then.
-                    instance.CompleteSharedFrame(host, frame.time, frame.delta,
-                        status == NativeResult.Ok ? frame.result : host.Advance(frame.time, frame.delta), count);
+                    for (var i = 0; i < count; ++i)
+                    {
+                        var instance = shared[i];
+                        var host = hosts[i];
+                        if (!instance || !instance.SharedFrameIsCurrent(host)) continue;
+                        var frame = frames[i];
+                        // Preflight errors execute nothing: each instance advances on its own then.
+                        instance.CompleteSharedFrame(host, frame.time, frame.delta,
+                            status == NativeResult.Ok ? frame.result : host.Advance(frame.time, frame.delta), count);
+                    }
                 }
+                finally { LiberaGpuPool.EndScope(); }
                 Clear(count);
             }
             for (var i = 0; i < alone.Count; ++i)

@@ -156,6 +156,7 @@ namespace LiberaFx.Unity
         {
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
             if (preparedCache != 0) PreparedNative.libera_prepared_cache_update(preparedCache);
+            LiberaGpuPool.Trim(); // #278: emptied GPU pool chunks go after their hold
             if (count == 0)
             {
                 LiberaFxCpuSpriteBatches.FlushIfDirty(); // #265: a batched draw that left still changes its batch
@@ -199,13 +200,19 @@ namespace LiberaFx.Unity
                 LiberaFxCpuSpriteBatches.Begin(valid > 1);
                 try
                 {
-                for (var i = 0; i < valid; ++i)
+                // #278: one GPU pool scope around the completions: each pool chunk steps once per kernel for all.
+                LiberaGpuPool.BeginScope();
+                try
                 {
-                    var next = ready[i]; ready[i] = default;
-                    if (!next.component || !next.component.SharedFrameIsCurrent(next.host)) continue;
-                    next.component.CompleteSharedFrame(next.host, next.time, next.delta,
-                        status == NativeResult.Ok ? frames[i].result : next.host.Advance(next.time, next.delta), valid);
+                    for (var i = 0; i < valid; ++i)
+                    {
+                        var next = ready[i]; ready[i] = default;
+                        if (!next.component || !next.component.SharedFrameIsCurrent(next.host)) continue;
+                        next.component.CompleteSharedFrame(next.host, next.time, next.delta,
+                            status == NativeResult.Ok ? frames[i].result : next.host.Advance(next.time, next.delta), valid);
+                    }
                 }
+                finally { LiberaGpuPool.EndScope(); }
                 }
                 finally { LiberaFxCpuSpriteBatches.End(); }
             }

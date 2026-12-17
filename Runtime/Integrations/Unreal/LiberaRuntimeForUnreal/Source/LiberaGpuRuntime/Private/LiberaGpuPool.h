@@ -20,14 +20,21 @@ struct FLiberaGpuPool
     TRefCountPtr<FRDGPooledBuffer> Particles, CustomData;
     TArray<bool> Used;
     int32 Live = 0;
+    // When the pool emptied, or its used slots fell to a quarter (FPlatformTime seconds; < 0: not). An empty pool is
+    // freed, a quarter-used one halved, only after kLbGpuPoolHoldSeconds of that (LiberaGpuTrimPools): a game that spawns
+    // and destroys the same effect every few frames keeps its pool.
+    double EmptySince = -1, LowSince = -1;
     // Slots allocated (Used.Num()) and the highest used slot + 1.
     auto Slots() const -> uint32 { return uint32(Used.Num()); }
     auto End() const -> uint32;
     auto SlotBytes() const -> uint64 { return uint64(Capacity) * 80 + uint64(CustomWords) * 4; }
 };
 
-// A system's slot. Its release (on any thread) frees the slot on the render thread; the pool goes when its last slot
-// does.
+// How long an empty pool, or one used to a quarter or less, is kept before it is freed or halved.
+constexpr double kLbGpuPoolHoldSeconds = 2.0;
+
+// A system's slot. Its release (on any thread) frees the slot on the render thread; an emptied pool stays for
+// kLbGpuPoolHoldSeconds (LiberaGpuTrimPools).
 struct FLiberaGpuPoolSlot
 {
     FLiberaGpuPoolSlot(TSharedPtr<FLiberaGpuPool, ESPMode::ThreadSafe> pool, uint32 slot) : Pool(MoveTemp(pool)), Slot(slot) {}
@@ -44,6 +51,10 @@ struct FLiberaGpuPoolSlot
 auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint64 key, uint32 capacity, uint32 customStride,
     const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>;
 
+// Render thread: frees the pools empty for the hold and halves the ones used to a quarter or less for it (their used
+// slots stay where they are: only free slots above the highest used one go). At most every quarter second.
+void LiberaGpuTrimPools(FRHICommandListImmediate& commandList);
+
 // Clears one slot's particles (every one dead) and custom data, as a stopped system's buffer is cleared (#258).
 void LiberaGpuClearPoolSlot(FRDGBuilder& graph, const FLiberaGpuPoolSlot& slot);
 
@@ -56,5 +67,6 @@ auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuff
 struct FLiberaGpuPoolTotals
 {
     uint64 Pools = 0, Slots = 0, UsedSlots = 0, Bytes = 0, UsedBytes = 0;
+    uint64 Allocations = 0; // pool buffers created so far (new pools, growth and shrink), a running count
 };
 auto LiberaGpuReadPoolTotals() -> FLiberaGpuPoolTotals;

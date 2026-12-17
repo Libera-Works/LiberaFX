@@ -78,7 +78,7 @@ namespace LiberaFx.Unity
             var digits = 0;
             if (sortDigitCount > 0 && TryPlan()) digits = sortDigitCount;
             RecordSort(sortKernel, DrawParticles(state), renderOutputs, sortOrder, program.capacity, gpuProgram.renderStride, position,
-                gpuProgram.SortMode, sortSize, sortCamera, digits, sortPlan, sortDigits, sortCounts);
+                gpuProgram.SortMode, sortSize, sortCamera, digits, sortPlan, sortDigits, sortCounts, DrawBase(state));
             return sortOrder;
         }
 
@@ -100,8 +100,9 @@ namespace LiberaFx.Unity
 
         internal static void RecordSort(ComputeShader kernel, ComputeBuffer particles, ComputeBuffer outputs, ComputeBuffer order,
             int capacity, int stride, int positionOffset, uint mode, int size, Vector4[] camera, int digits = 0,
-            ComputeBuffer plan = null, ComputeBuffer digitBuffer = null, ComputeBuffer counts = null)
+            ComputeBuffer plan = null, ComputeBuffer digitBuffer = null, ComputeBuffer counts = null, int particleBase = 0)
         {
+            kernel.SetInt(ParticleBaseId, particleBase); // #278: a pool slot's first particle
             if (digits > 0)
             {
                 // #226 the Cells / Buckets counting sort: Clear, Digits, Offsets, Bases, Scatter (Pass.x = blocks).

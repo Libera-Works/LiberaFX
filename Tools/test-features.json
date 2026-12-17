@@ -1418,7 +1418,7 @@
       "id": "gpu-children",
       "title": "GPU Children of One Template",
       "group": "particles",
-      "summary": "#274: the live instances of one Spawnable template that hold a GPU Particle simulate in one dispatch per step (GpuParticle Instances mode, per-instance values as data); Core decides per program why a system still runs per instance (gpu_batch::programFallback), reported by statistics and MCP gpuBatch.",
+      "summary": "#274/#278: every batchable GPU system lives in a slot of the shared GPU pool of its program content (any effect or package) and each pool steps once per kernel per frame in the shared world's scope (GpuParticle Instances mode, ParticleBase in every reader); emptied pools are held 2 s; Core decides per program why a system still runs alone (gpu_batch::programFallback), reported by statistics and MCP gpuBatch.",
       "paths": [
         "Runtime/include/liberafx/gpu/LbGpuBatch.h",
         "Runtime/Core/LbGpuBatch.cpp",
@@ -1430,6 +1430,11 @@
         "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuWorldBatch.*",
         "Runtime/Integrations/Godot/Tests/gpu_children_smoke.gd",
         "Runtime/Integrations/Godot/Tests/gpu_pool_scope_smoke.gd",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuPool.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPool.*",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPool.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Pool.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPoolVerification.cs",
         "Services/Preview/GpuBatchReport.cs",
         "Tests/DrawOrderTests.GpuChildren.cs",
         "docs/design/gpu-children.md"
@@ -1438,11 +1443,14 @@
       "tests": {
         "dotnet": ["--statistics"],
         "ctest": ["liberafx_interop_gpu_payload_tests"],
-        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap"]
+        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
+          "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool"],
+        "godot": ["gpu_children_smoke", "gpu_pool_scope_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--statistics"],
-        "unreal": ["Libera.Runtime.GpuChildren.Batched"]
+        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuPoolScope.Equal"]
       }
     },
     {

@@ -92,7 +92,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
         uint instance = LiberaSpriteInstance();
 #if defined(LIBERA_GPU_SPRITE)
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance / max(_LiberaSpriteParts, 1u);
-        LiberaSpriteGpuParticle p = _LiberaParticles[slot];
+        LiberaSpriteGpuParticle p = _LiberaParticles[_LiberaParticleBase + slot]; // #278 pool slot
         o.particleColor = p.color;
         o.custom0 = float4(p.sizeRotation.w, asfloat(p.seedAlive.z), asfloat(p.seedAlive.w), 0);
         o.particleIndex = float(slot);

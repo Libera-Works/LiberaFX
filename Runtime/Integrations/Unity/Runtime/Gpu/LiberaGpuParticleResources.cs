@@ -57,6 +57,14 @@ namespace LiberaFx.Unity
         }
 
         internal readonly ComputeBuffer particles, custom, mappings;
+        // #278: a pooled system's particles and custom data are a slot of a shared pool chunk (LiberaGpuPool.cs):
+        // particles [particleBase, particleBase + count), custom words from particleBase × custom stride. Null and 0
+        // for storage of its own.
+        internal readonly LiberaGpuPool.Slot poolSlot;
+        internal int ParticleBase => poolSlot?.ParticleBase ?? 0;
+        internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? particles.count;
+        internal int CustomBase => poolSlot == null ? 0 : poolSlot.ParticleBase * poolSlot.chunk.pool.customStride;
+        internal int CustomCount => poolSlot == null ? custom.count : Math.Max(1, poolSlot.chunk.pool.capacity * poolSlot.chunk.pool.customStride);
         // Fresh per-recording evidence, never copied/reused as a prior receipt.
         // [0..capacity): last completed pass, actual spawn-entry count.
         // [capacity].x: sticky failure. No selector or Ready status is implied.
@@ -176,8 +184,9 @@ namespace LiberaFx.Unity
 
         internal LiberaGpuParticleResources(ComputeBuffer particles, ComputeBuffer custom,
             ComputeBuffer mappings, ComputeBuffer args, Mesh quad, ComputeBuffer sprite = null,
-            ComputeBuffer executionTrace = null, LiberaGpuGenerationEpoch scopeEpoch = null)
+            ComputeBuffer executionTrace = null, LiberaGpuGenerationEpoch scopeEpoch = null, LiberaGpuPool.Slot poolSlot = null)
         {
+            this.poolSlot = poolSlot;
             this.particles = particles;
             this.custom = custom;
             this.mappings = mappings;
@@ -200,12 +209,14 @@ namespace LiberaFx.Unity
             if ((writeSealed && receipt == null) || !epoch.Capture().IsCurrent || !capturedSource.IsCurrent ||
                 !SourceIsCurrent)
                 throw new InvalidOperationException("Inactive recording requires a current legacy source or a sealed receipt owner with a current root ticket.");
+            var particleCount = ParticleCount;
+            var customCount = CustomCount;
             if (sourceDraw.sprite == null || particles.stride != 80 || custom.stride != 4 ||
                 (mappings != null && mappings.stride != 16) || sourceDraw.sprite.stride != 16)
                 throw new InvalidOperationException("Particle payload layout is not initialized.");
-            long bytes = checked((long)particles.count * 80 + (long)custom.count * 4 +
+            long bytes = checked((long)particleCount * 80 + (long)customCount * 4 +
                 (long)(mappings?.count ?? 0) * 16 + (long)sourceDraw.sprite.count * 16 + 20 +
-                (captureExecution ? ((long)particles.count + 1) * 8 + (long)particles.count * 12 + 84 : 0));
+                (captureExecution ? ((long)particleCount + 1) * 8 + (long)particleCount * 12 + 84 : 0));
             if (bytes > 128L * 1024 * 1024)
                 throw new NotSupportedException("Active and inactive particle payloads exceed the 256 MiB budget.");
             // Resolve every kernel before allocating or recording any work.
@@ -218,21 +229,21 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources pending = null;
             try
             {
-                nextParticles = new ComputeBuffer(particles.count, 80);
-                nextCustom = new ComputeBuffer(custom.count, 4);
+                nextParticles = new ComputeBuffer(particleCount, 80);
+                nextCustom = new ComputeBuffer(customCount, 4);
                 if (mappings != null) nextMappings = new ComputeBuffer(mappings.count, 16);
                 nextSprite = new ComputeBuffer(sourceDraw.sprite.count, 16);
                 if (captureExecution)
                 {
                     // Two words per slot (passes, births) + the failure flags pair (gpu-particle Trace).
-                    nextTrace = new ComputeBuffer(checked((particles.count + 1) * 2), 4);
-                    nextTrace.SetData(new uint[(particles.count + 1) * 2]);
+                    nextTrace = new ComputeBuffer(checked((particleCount + 1) * 2), 4);
+                    nextTrace.SetData(new uint[(particleCount + 1) * 2]);
                 }
                 // Mesh/args are immutable presentation inputs in this adapter.
                 // Clone them instead of sharing ownership or rewriting old args.
                 nextQuad = UnityEngine.Object.Instantiate(sourceDraw.quad);
                 nextArgs = new ComputeBuffer(1, 20, ComputeBufferType.IndirectArguments);
-                nextArgs.SetData(new uint[] {nextQuad.GetIndexCount(0), (uint)particles.count,
+                nextArgs.SetData(new uint[] {nextQuad.GetIndexCount(0), (uint)particleCount,
                     nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0});
                 pending = new LiberaGpuParticleResources(nextParticles, nextCustom, nextMappings,
                     nextArgs, nextQuad, nextSprite, nextTrace, scopeEpoch);
@@ -241,24 +252,27 @@ namespace LiberaFx.Unity
                 pending.requiresFence = true;
                 MarkSubmitted(); // This copy is also a consumer of the source.
                 pending.MarkSubmitted();
-                void Copy(int kernel, string sourceName, string targetName, ComputeBuffer from, ComputeBuffer to)
+                if (poolSlot != null && poolSlot.queued) LiberaGpuPool.Flush(poolSlot.chunk);
+                void Copy(int kernel, string sourceName, string targetName, ComputeBuffer from, ComputeBuffer to,
+                    int elements, int sourceFirst = 0)
                 {
-                    copier.SetInt("Elements", from.count);
+                    copier.SetInt("Elements", elements);
+                    copier.SetInt("SourceFirst", sourceFirst); // #278: a pool slot's first element
                     copier.SetBuffer(kernel, sourceName, from);
                     copier.SetBuffer(kernel, targetName, to);
                     // Custom storage can exceed a single dispatch's X limit.
                     const int batchElements = 65535 * 64;
-                    for (int first = 0; first < from.count; first += batchElements)
+                    for (int first = 0; first < elements; first += batchElements)
                     {
                         copier.SetInt("FirstElement", first);
-                        int count = Math.Min(batchElements, from.count - first);
+                        int count = Math.Min(batchElements, elements - first);
                         copier.Dispatch(kernel, (count + 63) / 64, 1, 1);
                     }
                 }
-                Copy(particleKernel, "SourceParticles", "TargetParticles", particles, nextParticles);
-                Copy(wordKernel, "SourceWords", "TargetWords", custom, nextCustom);
-                if (mappings != null) Copy(vectorKernel, "SourceVectors", "TargetVectors", mappings, nextMappings);
-                Copy(vectorKernel, "SourceVectors", "TargetVectors", sourceDraw.sprite, nextSprite);
+                Copy(particleKernel, "SourceParticles", "TargetParticles", particles, nextParticles, particleCount, ParticleBase);
+                Copy(wordKernel, "SourceWords", "TargetWords", custom, nextCustom, customCount, CustomBase);
+                if (mappings != null) Copy(vectorKernel, "SourceVectors", "TargetVectors", mappings, nextMappings, mappings.count);
+                Copy(vectorKernel, "SourceVectors", "TargetVectors", sourceDraw.sprite, nextSprite, sourceDraw.sprite.count);
                 return pending;
             }
             catch
@@ -313,8 +327,12 @@ namespace LiberaFx.Unity
         void Release()
         {
             verificationHost = null; // Physical retirement NEVER cancels logical Host scope.
-            particles?.Release();
-            custom?.Release();
+            if (poolSlot != null) LiberaGpuPool.Free(poolSlot); // the chunk's buffers stay with the pool
+            else
+            {
+                particles?.Release();
+                custom?.Release();
+            }
             mappings?.Release();
             executionTrace?.Release();
             receipt?.Release();

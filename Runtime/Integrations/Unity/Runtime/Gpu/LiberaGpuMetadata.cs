@@ -26,6 +26,9 @@ namespace LiberaFx.Unity
         public LiberaGpuResourceMetadata[] resources = Array.Empty<LiberaGpuResourceMetadata>();
         // #108: the GPU constraint solver after Update (LiberaGpuConstraints.cs); null when absent.
         public LiberaGpuConstraintMetadata constraints;
+        // #274 / #278: why this program cannot run with others (Core LIBERA_GPU_BATCH_FALLBACK_*; 0 = it can, so its
+        // systems live in the shared GPU pools, LiberaGpuPool.cs). Programs not read from a payload never join.
+        internal uint batchFallback = 2;
 
         public const int MaxParticles = 1000000;
         public bool AuthoredSpawnRate => hasSpawnRate;
@@ -110,6 +113,7 @@ namespace LiberaFx.Unity
                 hasSpawnRate = (info.flags & NativeDescriptions.ProgramHasSpawnRate) != 0,
                 dynamicSpawnRate = (info.flags & NativeDescriptions.ProgramDynamicSpawnRate) != 0,
                 spawnRate = (float)info.spawnRate,
+                batchFallback = info.batchFallback,
                 resources = new LiberaGpuResourceMetadata[info.resourceCount]
             };
             for (var slot = 0u; slot < info.resourceCount; ++slot)

@@ -60,6 +60,11 @@ Dictionary LiberaEffectPlayer::_test_draw_batching()
     return out;
 }
 
+void LiberaEffectPlayer::_test_trim_gpu_pools()
+{
+    gpu_runtime_detail::requestGpuPoolTrim();
+}
+
 void LiberaEffectPlayer::_test_begin_gpu_world_batch()
 {
     gpu_runtime_detail::beginGpuWorldBatch();
@@ -86,6 +91,7 @@ Dictionary LiberaEffectPlayer::_test_gpu_batch_memory()
     out["used"] = static_cast<std::int64_t>(totals.usedSlots);
     out["bytes"] = static_cast<std::int64_t>(totals.bytes);
     out["used_bytes"] = static_cast<std::int64_t>(totals.usedBytes);
+    out["allocations"] = static_cast<std::int64_t>(totals.allocations);
     return out;
 }
 

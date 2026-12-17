@@ -247,6 +247,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_dispatch_counts"), &LiberaEffectPlayer::_test_gpu_dispatch_counts);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_gpu_batching", "enabled"), &LiberaEffectPlayer::_test_set_gpu_batching);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_begin_gpu_world_batch"), &LiberaEffectPlayer::_test_begin_gpu_world_batch);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_trim_gpu_pools"), &LiberaEffectPlayer::_test_trim_gpu_pools);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_end_gpu_world_batch"), &LiberaEffectPlayer::_test_end_gpu_world_batch);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_release_gpu_world_batch"), &LiberaEffectPlayer::_test_release_gpu_world_batch);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_batch_memory"), &LiberaEffectPlayer::_test_gpu_batch_memory);

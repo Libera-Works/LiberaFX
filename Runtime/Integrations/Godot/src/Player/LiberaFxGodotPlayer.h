@@ -288,6 +288,7 @@ public:
     void _test_set_gpu_batching(bool enabled);
     // #278 prototype B (measurement only): pools across players, one world scope a frame around the players' advance.
     void _test_begin_gpu_world_batch();
+    void _test_trim_gpu_pools();
     std::int64_t _test_end_gpu_world_batch();
     void _test_release_gpu_world_batch();
     // Pool memory: this player's pools (A) or, with world = true, the world pools (B).

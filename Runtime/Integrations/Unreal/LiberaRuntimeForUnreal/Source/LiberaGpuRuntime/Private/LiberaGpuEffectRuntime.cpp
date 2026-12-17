@@ -1206,6 +1206,11 @@ void ULiberaGpuEffectRuntime::ReadGpuPoolTotals(uint64& pools, uint64& slots, ui
     usedBytes = totals.UsedBytes;
 }
 
+auto ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() -> uint64
+{
+    return LiberaGpuReadPoolTotals().Allocations;
+}
+
 bool ULiberaGpuEffectRuntime::IsGpuBatching()
 {
     return GLiberaGpuBatching;

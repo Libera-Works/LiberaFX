@@ -273,6 +273,7 @@ namespace LiberaFx.Unity
                 dynamicMode = dynamicSpawnRate >= 0, seed = emitterSeed};
             if (double.IsNaN(cpu.rate) || double.IsInfinity(cpu.rate) || cpu.rate < 0)
                 throw new NotSupportedException("Selected verification requires a finite nonnegative spawn rate.");
+            LeavePool(); // #278: selected verification copies and reads whole buffers
             var host = LiberaGpuVerificationHost.Create(selectionInputs.Capture().Revision, lifecycleEvents);
             var baseline = new SelectedFrame(resources, cpu, 0, new Bounds(cpu.position, boundsSize),
                 gameObject.layer, draws, billboardSizeScale, host, null);
