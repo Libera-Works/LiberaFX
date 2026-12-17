@@ -186,6 +186,9 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         const auto eligible = presentable && emitter.readsLodFade;
         if (eligible) lod_views::splitsByFade(key);
         groups = eligible ? lod_views::fadeVariants(key) : 1;
+        // #249: the emitter's own node, too, is culled by its box while split (ignore-culling skips the layer test).
+        if (groups > 1)
+            if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), false);
         emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
         for (auto group = 0; group < groups && node && emitter.readsLodFade; ++group)
         {
