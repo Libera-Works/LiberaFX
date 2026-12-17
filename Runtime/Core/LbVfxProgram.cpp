@@ -1,5 +1,6 @@
 // Program loading and validation for the typed program format (#144, Runtime/BYTECODE.md).
 #include "LbVfxRuntimeInternal.h"
+#include "LbCurveLut.h"
 
 namespace liberafx::vfx_program_detail
 {
@@ -19,6 +20,38 @@ inline auto readBlock(const std::uint8_t* data, std::size_t size, std::size_t& c
     if (bytes % 4 != 0 || bytes > size - cursor - 8) return false;
     out = {cursor + 8, bytes};
     cursor += 8 + bytes;
+    return true;
+}
+
+// #270 CLUT payload: empty, or u32 table count, u32 pool words, the 32-byte records, then the pool. Every table's
+// samples lie inside the pool, its unit is a normal power of two and its largest value is finite.
+inline auto validCurveLuts(const std::uint8_t* payload, std::size_t bytes, std::uint32_t& count) noexcept -> bool
+{
+    count = 0;
+    if (bytes == 0) return true;
+    if (bytes < 8) return false;
+    const auto tables = read32(payload);
+    const auto poolWords = read32(payload + 4);
+    if (tables == 0 || tables > kLbCurveLutMaxTables || poolWords > kLbCurveLutMaxWords ||
+        bytes != 8 + std::size_t{tables} * kLbCurveLutRecordSize + std::size_t{poolWords} * 4)
+        return false;
+    for (auto index = 0u; index < tables; ++index)
+    {
+        const auto* record = payload + 8 + std::size_t{index} * kLbCurveLutRecordSize;
+        const auto unitBits = read32(record + 8);
+        const auto samples = read32(record + 16);
+        const auto bits = read32(record + 20);
+        const auto first = read32(record + 24);
+        const auto lut = readCurveLut(payload, index);
+        if (samples < kLbCurveLutMinSamples || samples > kLbCurveLutMaxSamples || !curveLutBitsValid(bits) ||
+            read32(record + 28) > 1 || first > poolWords || curveLutWordCount(samples, bits, read32(record + 28) == 1) > poolWords - first ||
+            (unitBits & 0x807fffffu) != 0 || (unitBits >> 23u) == 0 || (unitBits >> 23u) == 255 ||
+            !std::isfinite(lut.timeMin) || !std::isfinite(lut.stepsPerSecond) || !(lut.stepsPerSecond > 0.0f) ||
+            !std::isfinite(lut.bias) ||
+            !std::isfinite(lut.bias + curveLutRoundToFloat(((1u << bits) - 1u) * kLbCurveLutSubSteps) * lut.unit))
+            return false;
+    }
+    count = tables;
     return true;
 }
 
@@ -168,11 +201,12 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
 
     auto cursor = kLbHeaderSize;
     auto nodes = Block{}, map = Block{}, code = Block{}, constants = Block{}, values = Block{},
-         parameters = Block{}, types = Block{}, curves = Block{};
+         parameters = Block{}, types = Block{}, curves = Block{}, curveLuts = Block{};
     if (!readBlock(data, size, cursor, "NODE", nodes) || !readBlock(data, size, cursor, "SMAP", map) ||
         !readBlock(data, size, cursor, "CODE", code) || !readBlock(data, size, cursor, "CNST", constants) ||
         !readBlock(data, size, cursor, "VALS", values) || !readBlock(data, size, cursor, "PMAP", parameters) ||
         !readBlock(data, size, cursor, "TYPE", types) || !readBlock(data, size, cursor, "CURV", curves) ||
+        !readBlock(data, size, cursor, "CLUT", curveLuts) ||
         nodes.bytes != std::size_t{count} * 16 || map.bytes != std::size_t{count} * kLbNodeRecordSize ||
         constants.bytes != std::size_t{areas.constantWords} * 4 || values.bytes % kLbValueRecordSize != 0 ||
         parameters.bytes % kLbParameterRecordSize != 0 || types.bytes % kLbTypeRecordSize != 0 ||
@@ -183,6 +217,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     auto parameterCount = static_cast<std::uint32_t>(parameters.bytes / kLbParameterRecordSize);
     auto typeCount = static_cast<std::uint32_t>(types.bytes / kLbTypeRecordSize);
     auto curveKeyCount = static_cast<std::uint32_t>(curves.bytes / kLbCurveKeySize);
+    auto curveLutCount = std::uint32_t{};
+    if (!validCurveLuts(data + curveLuts.offset, curveLuts.bytes, curveLutCount)) return Result::InvalidBinary;
 
     // Node ids: nonzero and unique.
     for (auto index = 0u; index < count; ++index)
@@ -372,9 +408,12 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             auto time = operand(1);
             auto firstKey = operand(3);
             auto keyCount = operand(4);
-            if (!expectSystem(vm::LbVmOp::Curve, 5, kLbTypeFloat) || operand(2) != index ||
+            // #270 operand 5: a CLUT table (then no keys), or kLbNoCurveLut to evaluate the keys.
+            auto table = operand(5);
+            if (!expectSystem(vm::LbVmOp::Curve, 6, kLbTypeFloat) || operand(2) != index ||
                 (time != kLbNoInput && !validSource(areas, time, 1)) || keyCount > kLbMaxCurveKeysPerInstruction ||
-                firstKey > curveKeyCount || keyCount > curveKeyCount - firstKey)
+                firstKey > curveKeyCount || keyCount > curveKeyCount - firstKey ||
+                (table != kLbNoCurveLut && (table >= curveLutCount || keyCount != 0)))
                 return Result::InvalidBinary;
             auto previousTime = -std::numeric_limits<double>::infinity();
             for (auto key = 0u; key < keyCount; ++key)
@@ -574,6 +613,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     out.parametersOffset_ = parameters.offset;
     out.typesOffset_ = types.offset;
     out.curvesOffset_ = curves.offset;
+    out.curveLutsOffset_ = curveLuts.offset;
+    out.curveLutCount_ = curveLutCount;
     out.valueWords_ = areas.valueWords;
     out.constantWords_ = areas.constantWords;
     out.valueRecordCount_ = layout.valueRecordCount;

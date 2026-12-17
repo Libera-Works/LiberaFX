@@ -246,6 +246,62 @@ After C (2026-12-17, `CpuFountain-10000`, 1 lane, interleaved): fused 0.173 ms p
 fusion off 0.188 ms (+9 %). The generic chain (Age, Lifetime, Divide, Clamp, Subtract, Compose) still pays the
 per-call setup of two built-in calls per block, so the fusion stays until D divides that setup by the chunk.
 
+<a id="f-curve-tables"></a>
+## F-Curve tables
+
+Every F-Curve becomes a table (LUT) at conversion, so every curve costs the same whatever its keys, and the CPU and the
+GPU read it with the same operations. Decisions (user, 2026-12-17):
+
+- Resolution: 512 samples over the keys' time range by default. The effect sets it, and a node may override it. Both
+  are Advanced settings.
+- A checkbox to bake tables, on by default, also Advanced. Off evaluates the keys exactly (CURV).
+- Samples are 8, 16 or 24 bit levels between the sampled minimum and maximum; 16 by default. There is no float mode,
+  because every mode must be deterministic across platforms (#144).
+- The editor bakes from its own evaluator (`FCurve.Evaluate`, weighted tangents included). Before, the runtime
+  ignored the weights and the editor drew a different curve from the one that played.
+- The editor's curve line is the table (`CurveEditorViewModel.RuntimeCurve`). A curve edit to a table curve takes the
+  full recompile, not the key delta, so the preview plays what exports.
+- Outside the keys' range the end samples hold (clamp). There is no repeat setting.
+- Steps (the end of a Constant segment, or two keys at one time) snap to the nearest sample edge (user decision,
+  2026-12-17). The sample before the edge carries a step marker and holds its value up to the edge, with no
+  interpolation across it; the sample at the edge reads the value just after the jump. The jump lands at most half a
+  sample from its key (512 samples: within 0.1 % of the curve's time range). The cost stays constant: no per-curve
+  step list and no automatic growth of the sample count; a node's **Table samples** tightens it. Markers are one bit
+  per sample after the levels, stored only when the curve has a step (CLUT flags 1, LGPK integer bit 24). The editor
+  draws the snapped edge, since it draws the table.
+
+The lookup (`GpuCurveTable.Lookup`, `LbCurveLut.h curveLutLookup`, the CurveLut section of `GpuShared/GpuInterpreterCore.lsl` (`LiberaGpuCurveLut`, op 77)):
+
+1. `q = (t - timeMin) * stepsPerSecond`, clamped to `[0, (samples - 1) * 256]`; NaN reads 0. One subtract and one
+   multiply, so nothing can fuse.
+2. `i = min(q / 256, samples - 2)`, `f = q - 256 i`: linear interpolation in 256 steps between two samples. When
+   sample `i` carries a step marker and `f < 256`, `f = 0` (the sample holds).
+3. `L = a (256 - f) + b f` in integers: exact, below 2^32 for 24-bit samples.
+4. `L` is rounded to float by integer round-to-nearest-even. The top bit comes from the converted float's exponent and
+   is corrected by an integer check, so the conversion's own rounding never matters. Below 2^24 (every 8 and 16 bit
+   table) the conversion is exact.
+5. `bias + float(L) * unit`. `unit` is a power of two, so the product is exact and a fused multiply-add gives the same
+   bits. The final add is the only rounding of 8 and 16 bit tables, and it has two terms, so nothing can be
+   reassociated. 24-bit tables round twice (L, then the add), both deterministic.
+
+`unit` is the smallest power of two with `levels * 256 * unit >= max - min`, which gives up at most one bit of level
+range. The error against the sampled curve stays within `(max - min) / (2^bits - 1)` plus one interpolation step.
+
+Format: the program's `CLUT` block (Runtime/BYTECODE.md); the Curve instruction's operand 5 names the table, or
+`0xffffffff` for the keys. Stage L1 keeps the tables per program, with equal tables stored once. L2 moves them to one
+read-only pool per package.
+
+On the GPU an F-Curve is one CurveLut instruction (LGPK opcode 77): a = time, d = the header (time min, steps per
+second, unit, bias) as a Float4 immediate, integer = samples | bits << 16, aux = the first word of the samples in the
+packet's constant pool. No engine binding changes. GPU particle F-Curves always read a table, baked from their curve
+at the effect's resolution and precision (before, a 17-sample unrolled lerp). A CPU sprite drawn on the GPU path reads
+the CPU VM's table, so both give the same bits; with the table off it unrolls the keys as before. Core's LGPK
+validators check the header, the sizes and that the samples lie inside the pool.
+
+Tests: `--gpu-core` (an F-Curve lowers to one CurveLut with its words in the pool; the effect resolution reaches GPU particles), `CpuSpriteGpuCurveTests` (the CPU sprite kernel gives the table's bits), `--curve-lut` (rounding against the IEEE conversion, sample reads, clamp, error bounds per precision,
+settings), `liberafx_curve_lut_tests` (Core and the .lsl compiled as C++ give the same bits for 8, 16 and 24 bit tables,
+words crossed, edges and NaN), and the Timeline's curve compilation (table by default, keys when off).
+
 ## Stages
 
 1. **Measure** (this page). Add counters for steps per particle by class (constant, per instance, per frame,

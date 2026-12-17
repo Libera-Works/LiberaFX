@@ -1056,6 +1056,14 @@ internal static class Program
             Console.WriteLine("Explicit conversion registry, type diagnostics, catalog and compilation checks passed.");
             return;
         }
+        if (args.Length == 1 && args[0] == "--curve-lut")
+        {
+            // #270: the F-Curve table checks and the Timeline's curve compilation (table and exact keys).
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            CurveLutTests.Run();
+            TimelineTests.Run();
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--signal-timeline")
         {
             var root = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT");
@@ -1778,6 +1786,7 @@ internal static class Program
         ProjectFileMcpTests.Run();
         Console.WriteLine("Compiled preview protocol, playback baselines and TLS transport checks passed.");
         TimelineTests.Run();
+        CurveLutTests.Run();
         PlaybackLoopTests.Run();
         if (Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY") is { Length: > 0 })
             SignalTimelineTests.Run();

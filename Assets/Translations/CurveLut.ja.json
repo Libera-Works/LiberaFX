@@ -1,0 +1,17 @@
+{
+  "CurveLut.Parameter.Mode": "テーブル",
+  "CurveLut.Parameter.Samples": "テーブルのサンプル数（0 = エフェクトの設定）",
+  "CurveLut.Parameter.Bits": "テーブルの精度",
+  "CurveLut.Choice.Effect": "エフェクトの設定",
+  "CurveLut.Choice.On": "オン",
+  "CurveLut.Choice.Off": "オフ（キーをそのまま計算）",
+  "CurveLut.Choice.Bits8": "8 ビット",
+  "CurveLut.Choice.Bits16": "16 ビット",
+  "CurveLut.Choice.Bits24": "24 ビット",
+  "CurveLut.Effect.Title": "F-Curve のテーブル",
+  "CurveLut.Effect.Enabled": "F-Curve をテーブルにする",
+  "CurveLut.Effect.Samples": "1 本あたりのサンプル数",
+  "CurveLut.Effect.Bits": "精度",
+  "CurveLut.Effect.Help": "F-Curve はテーブルで動きます。キーの数に関係なく、どの曲線も同じコストで、CPU と GPU で同じ値になります。サンプル数とビット数を増やしても、増えるのはメモリだけです。カーブの表示は、テーブルの値を見せます。",
+  "CurveLut.Effect.InvalidSamples": "サンプル数は 2 から 8192 までの整数にしてください。"
+}

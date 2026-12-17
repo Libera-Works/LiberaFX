@@ -65,6 +65,8 @@
     <Compile Include="..\..\Services\Compilation\ParticleMaterialRenderCompilation.cs" Link="Services\ParticleMaterialRenderCompilation.cs" />
     <Compile Include="..\..\Models\Graph\CommentImage.cs" Link="Models\CommentImage.cs" />
     <Compile Include="..\..\Models\Graph\FCurve.cs" Link="Models\FCurve.cs" />
+    <Compile Include="..\..\Models\Graph\FCurveLut.cs" Link="Models\FCurveLut.cs" />
+    <Compile Include="..\..\Models\Graph\CurveLutSettings.cs" Link="Models\CurveLutSettings.cs" />
     <Compile Include="..\..\Models\Graph\SignalTimeline.cs" Link="Models\SignalTimeline.cs" />
     <Compile Include="..\..\Models\Graph\GraphEnumDefinition.cs" Link="Models\GraphEnumDefinition.cs" />
     <Compile Include="..\..\Models\Graph\GraphEnumBranchSchema.cs" Link="Models\GraphEnumBranchSchema.cs" />
@@ -164,6 +166,7 @@
     <Compile Include="..\..\Services\Assets\EffectNodeAssets.cs" Link="Services\EffectNodeAssets.cs" />
     <Compile Include="..\..\Services\Assets\EffectNodeAssets.Expand.cs" Link="Services\EffectNodeAssets.Expand.cs" />
     <Compile Include="..\..\Services\Compilation\VfxProgram*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Services\Compilation\CurveLutPool.cs" Link="Services\CurveLutPool.cs" />
     <Compile Include="..\..\Services\Compilation\SpawnableGroupPackage.cs" Link="Services\SpawnableGroupPackage.cs" />
     <Compile Include="..\..\Services\Compilation\PackageCostWeight.cs" Link="Services\PackageCostWeight.cs" />
     <Compile Include="..\..\Services\Compilation\RenderTargetCompilation.cs" Link="Services\RenderTargetCompilation.cs" />

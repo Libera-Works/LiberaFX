@@ -171,6 +171,7 @@ auto customNodeProgram(const liberafx::CustomNodeDescriptor& descriptor, Default
     if (patch != nullptr) patch->typeRecord = out.size() + 8;
     block(out, "TYPE", type);
     block(out, "CURV", {});
+    block(out, "CLUT", {});
     // Enum branch metadata (empty) and logical events (none).
     out.insert(out.end(), {'L', 'F', 'E', 'B', 1, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0});
     out.insert(out.end(), {'L', 'F', 'L', 'E', 1, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0});

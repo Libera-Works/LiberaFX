@@ -1,0 +1,153 @@
+using LiberaFx.Models.Graph;
+
+/// <summary>#270: the F-Curve table (FCurveLut): the integer round to float, sample reads, the clamp, the error bound per
+/// precision and the effect/node settings. CPU/GPU bit identity is checked by the native and engine tests on top.</summary>
+internal static class CurveLutTests
+{
+    public static void Run()
+    {
+        VerifyRoundToFloat();
+        VerifySamplesAndClamp();
+        VerifyErrorBounds();
+        VerifySteps();
+        VerifySettings();
+        Console.WriteLine("F-Curve table rounding, sampling, clamp, error bounds, steps and settings checks passed.");
+    }
+
+    private static void VerifyRoundToFloat()
+    {
+        // .NET converts uint to float with round to nearest, ties to even: the integer path must agree everywhere.
+        var random = new Random(270);
+        uint[] edges = [0, 1, (1u << 24) - 1, 1u << 24, (1u << 24) + 1, (1u << 24) + 2, (1u << 24) + 3, (1u << 25) + 2,
+            (1u << 25) + 6, 0x7fffffffu, 0x80000000u, 0xffffff7fu, 0xffffff80u, 0xffffff81u, 0xffffffffu];
+        foreach (var value in edges.Concat(Enumerable.Range(0, 200000).Select(_ => (uint)random.NextInt64(0, 1L << 32))))
+        {
+            var expected = (float)value;
+            var actual = FCurveLut.RoundToFloat(value);
+            if (BitConverter.SingleToUInt32Bits(expected) != BitConverter.SingleToUInt32Bits(actual))
+                throw new InvalidOperationException($"F-Curve table rounding of {value} gave {actual:R}, not {expected:R}.");
+        }
+    }
+
+    private static FCurveSnapshot Curve(params (double Time, double Value, CurveInterpolation Interpolation)[] keys) =>
+        new(keys.Select(key => new FCurveKey(Guid.NewGuid(), key.Time, key.Value, 0, 0, key.Interpolation)).ToArray());
+
+    private static void VerifySamplesAndClamp()
+    {
+        var curve = new FCurveSnapshot([
+            new(Guid.NewGuid(), 0.5, -2, 0, 3, CurveInterpolation.Cubic),
+            new(Guid.NewGuid(), 1.5, 4, -1, 0, CurveInterpolation.Linear),
+            new(Guid.NewGuid(), 2.5, 1, 0, 0, CurveInterpolation.Linear)]);
+        foreach (var bits in new[] { 8, 16, 24 })
+        {
+            var lut = FCurveLut.Bake(curve, 64, bits);
+            for (var index = 0; index < lut.Samples; index++)
+            {
+                var time = (float)(0.5 + 2.0 * index / (lut.Samples - 1));
+                // The sample's own time may truncate to the step before it; the read is then within one step.
+                var read = lut.Lookup(time);
+                var tolerance = Math.Abs(lut.Sample(Math.Min(index + 1, lut.Samples - 1)) - lut.Sample(Math.Max(index - 1, 0))) / 256 + 1e-6;
+                if (Math.Abs(read - lut.Sample(index)) > tolerance)
+                    throw new InvalidOperationException($"F-Curve table ({bits} bit) sample {index} reads {read}, not {lut.Sample(index)}.");
+            }
+            Same(lut.Lookup(-100f), lut.Sample(0), $"{bits} bit before the range");
+            Same(lut.Lookup(0.5f), lut.Sample(0), $"{bits} bit at the first key");
+            Same(lut.Lookup(2.5f), lut.Sample(lut.Samples - 1), $"{bits} bit at the last key");
+            Same(lut.Lookup(1e30f), lut.Sample(lut.Samples - 1), $"{bits} bit after the range");
+            Same(lut.Lookup(float.NaN), lut.Sample(0), $"{bits} bit NaN time");
+            if (lut.Words.Length != FCurveLut.WordCount(64, bits))
+                throw new InvalidOperationException($"F-Curve table ({bits} bit) has {lut.Words.Length} words.");
+        }
+        // One key, and keys on one time: the table holds the value everywhere.
+        var flat = FCurveLut.Bake(Curve((1, 3.25, CurveInterpolation.Linear)));
+        Same(flat.Lookup(0f), 3.25f, "a one-key curve");
+        Same(flat.Lookup(7f), 3.25f, "a one-key curve after its key");
+    }
+
+    private static void Same(float actual, float expected, string what)
+    {
+        if (BitConverter.SingleToUInt32Bits(actual) != BitConverter.SingleToUInt32Bits(expected))
+            throw new InvalidOperationException($"F-Curve table, {what}: {actual:R}, expected {expected:R}.");
+    }
+
+    private static void VerifyErrorBounds()
+    {
+        // A linear curve: the table's linear reading has no shape error, only the level and the time step.
+        var curve = Curve((0, -1, CurveInterpolation.Linear), (2, 5, CurveInterpolation.Linear));
+        var random = new Random(271);
+        foreach (var bits in new[] { 8, 16, 24 })
+        {
+            var lut = FCurveLut.Bake(curve, FCurveLut.DefaultSamples, bits);
+            var levelSize = lut.Unit * FCurveLut.SubSteps;
+            // Half a level, at most one interpolation step (slope 3 / steps per second) and float rounding.
+            var bound = levelSize / 2 + 3.0 / lut.StepsPerSecond + 5 * 1e-7;
+            if (levelSize > 2.0 * 6 / ((1 << bits) - 1))
+                throw new InvalidOperationException($"F-Curve table ({bits} bit) level {levelSize} is coarser than twice the range per level.");
+            var worst = 0.0;
+            for (var sample = 0; sample < 20000; sample++)
+            {
+                var time = (float)(random.NextDouble() * 2);
+                worst = Math.Max(worst, Math.Abs(lut.Lookup(time) - FCurve.Evaluate(curve, time)));
+            }
+            if (worst > bound)
+                throw new InvalidOperationException($"F-Curve table ({bits} bit) error {worst} exceeds {bound}.");
+        }
+    }
+
+    // A step (a Constant key's jump, two keys at one time) lands on the sample nearest the key, as a hard edge: the
+    // table reads only the values on either side, never one in between. A curve without steps stores no markers.
+    private static void VerifySteps()
+    {
+        var constant = Curve((0, 0, CurveInterpolation.Constant), (0.3, 1, CurveInterpolation.Linear), (1, 3, CurveInterpolation.Linear));
+        var doubled = Curve((0, 0, CurveInterpolation.Linear), (0.6001, 1, CurveInterpolation.Linear),
+            (0.6001, -2, CurveInterpolation.Linear), (1, -2, CurveInterpolation.Linear));
+        foreach (var (curve, jump) in new[] { (constant, 0.3), (doubled, 0.6001) })
+            foreach (var samples in new[] { 17, 512, 2000 })
+                foreach (var bits in new[] { 8, 16, 24 })
+                {
+                    var lut = FCurveLut.Bake(curve, samples, bits);
+                    var dt = 1.0 / (samples - 1);
+                    var edge = Math.Round(jump / dt, MidpointRounding.AwayFromZero) * dt;
+                    var tolerance = lut.Unit * FCurveLut.SubSteps;
+                    var before = FCurve.Evaluate(curve, Math.BitDecrement(jump));
+                    var after = FCurve.Evaluate(curve, Math.BitIncrement(jump));
+                    if (!lut.Steps || Math.Abs(edge - jump) > dt / 2 + 1e-12)
+                        throw new InvalidOperationException($"F-Curve table ({samples}, {bits} bit): the step at {jump} is not marked.");
+                    // Just before the snapped edge: the value before the jump; at it: the value after.
+                    var held = lut.Lookup((float)edge - 1e-5f);
+                    var landed = lut.Lookup((float)edge + 1e-6f);
+                    if (Math.Abs(held - FCurve.Evaluate(curve, edge - dt)) > tolerance * 2 + 1e-6 && Math.Abs(held - before) > tolerance + 1e-6)
+                        throw new InvalidOperationException($"F-Curve table ({samples}, {bits} bit): {held} before the step at {edge}.");
+                    if (Math.Abs(landed - after) > tolerance + Math.Abs(FCurve.Evaluate(curve, edge + dt) - after) + 1e-6)
+                        throw new InvalidOperationException($"F-Curve table ({samples}, {bits} bit): {landed} after the step at {edge}.");
+                    // No value between the two sides across the held sample.
+                    var low = Math.Min(before, after) + 0.25 * Math.Abs(after - before);
+                    var high = Math.Max(before, after) - 0.25 * Math.Abs(after - before);
+                    for (var time = edge - dt; time < edge; time += dt / 64)
+                        if (lut.Lookup((float)time) is var value && value > low && value < high)
+                            throw new InvalidOperationException($"F-Curve table ({samples}, {bits} bit): {value} at {time} is between the step's sides.");
+                }
+        if (FCurveLut.Bake(Curve((0, 0, CurveInterpolation.Linear), (1, 1, CurveInterpolation.Cubic))).Steps)
+            throw new InvalidOperationException("F-Curve table: a curve without steps stores step markers.");
+    }
+
+    private static void VerifySettings()
+    {
+        var node = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.FloatFCurve, "Curve", 0, 0, "Float",
+            GraphPortCategory.Parameter, Parameters: [
+                new(CurveLutSettings.ModeParameterId, "string", System.Text.Json.JsonSerializer.SerializeToElement("off")),
+                new(CurveLutSettings.SamplesParameterId, "int", System.Text.Json.JsonSerializer.SerializeToElement(64)),
+                new(CurveLutSettings.BitsParameterId, "string", System.Text.Json.JsonSerializer.SerializeToElement("24"))]);
+        var resolved = CurveLutSettings.Default.For(node);
+        if (resolved != new CurveLutSettings(false, 64, 24))
+            throw new InvalidOperationException($"F-Curve table node overrides resolved to {resolved}.");
+        using (CurveLutSettings.Use(new CurveLutSettings(true, 128, 8)))
+        {
+            var plain = CurveLutSettings.Current.For(node with { Parameters = [] });
+            if (plain != new CurveLutSettings(true, 128, 8))
+                throw new InvalidOperationException($"F-Curve table effect defaults resolved to {plain}.");
+        }
+        if (CurveLutSettings.Current != CurveLutSettings.Default)
+            throw new InvalidOperationException("F-Curve table effect defaults outlived their scope.");
+    }
+}

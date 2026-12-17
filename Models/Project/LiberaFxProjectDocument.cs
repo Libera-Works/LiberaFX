@@ -24,6 +24,10 @@ public sealed record LiberaFxProjectDocument
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public uint? FixedSeed { get; init; }
 
+    // #270: the effect's F-Curve table defaults; missing means tables on, 512 samples, 16 bits.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CurveLutSettings? CurveLut { get; init; }
+
     // #178: the preview time range the user set, in seconds; missing means Auto (play until the effect ends).
     public PreviewTimeRange? PreviewRange { get; init; }
 

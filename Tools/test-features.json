@@ -115,6 +115,7 @@
   },
   "translations": {
     "Asset": "engine-resources",
+    "CurveLut": "vm-typed-math",
     "Dependencies": "dependency-graph",
     "Bounds": "bounds",
     "ParticleSort": "particle-sort",
@@ -566,13 +567,21 @@
         "Runtime/Core/LbVmReference.cpp",
         "Runtime/tests/DeterministicMathTests.cpp",
         "Runtime/tests/TypedMathTests.cpp",
+        "Runtime/tests/CurveLutTests.cpp",
+        "Runtime/Core/LbCurveLut.h",
+        "Models/Graph/FCurveLut.cs",
+        "Gpu/LiberaGpu.Core/GpuCurveTable.cs",
+        "Models/Graph/CurveLutSettings.cs",
+        "Services/Compilation/CurveLutPool.cs",
+        "Tests/CurveLutTests.cs",
+        "ViewModels/Panels/NodePropertiesPaneViewModel.CurveLut.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Tests/LiberaMathDeterminismTests.cpp"
       ],
       "dependsOn": [],
       "tests": {
         "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated",
-          "liberafx_gpu_math_parity_tests"],
-        "dotnet": ["--shader-sdk"],
+          "liberafx_gpu_math_parity_tests", "liberafx_curve_lut_tests"],
+        "dotnet": ["--shader-sdk", "--curve-lut"],
         "unreal": ["Libera.Runtime.MathDeterminism"]
       },
       "smoke": {

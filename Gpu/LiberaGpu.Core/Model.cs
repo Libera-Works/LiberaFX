@@ -18,6 +18,7 @@ public enum GpuOp
     Pow = 26, Sqrt = 27, Exp = 28, Log = 29, Lerp = 30, Smoothstep = 31, Remap = 32,
     Dot = 33, Cross = 34, Distance = 35, Saturate = 36,
     GradientNoise3D = 37, Fbm = 38, Turbulence = 39, CurlNoise = 40, SampleFlowMap = 41,
+    // FCurve: one CurveLut instruction (#270) reading the node's table (GpuNode.CurveTable, or Curve baked).
     GreaterThan = 42, LessThan = 43, FCurve = 44, Reroute = 45,
     ReadAttributeById = 46, ReadParticleFound = 47, Ease = 48,
     EmitterBox = 49, EmitterSphere = 50, EmitterCircle = 51,
@@ -191,20 +192,15 @@ public sealed record GpuCurveData
         return sorted[^1].Value;
     }
 
-    public (float MinTime, float MaxTime, float[] Samples) SampleTable(int count = 65)
+    /// <summary>#270: the curve baked as a table over its key range (an empty range spans one second).</summary>
+    public GpuCurveTable Table(int samples = GpuCurveTable.DefaultSamples, int bits = GpuCurveTable.DefaultBits)
     {
-        if (Keys.Count == 0) return (0f, 1f, new float[count]);
+        if (Keys.Count == 0) return GpuCurveTable.Bake(_ => 0, 0, 1, samples, bits);
         var sorted = Keys.OrderBy(k => k.Time).ToArray();
-        var minT = (float)sorted[0].Time;
-        var maxT = (float)sorted[^1].Time;
-        if (maxT <= minT) maxT = minT + 1f;
-        var samples = new float[count];
-        for (var i = 0; i < count; i++)
-        {
-            var t = minT + (maxT - minT) * i / (count - 1);
-            samples[i] = (float)Evaluate(t);
-        }
-        return (minT, maxT, samples);
+        // Jumps: the end of each Constant segment, and two keys at one time.
+        var steps = sorted.Zip(sorted.Skip(1)).Where(pair => pair.First.Interpolation == 2 || pair.Second.Time - pair.First.Time <= 1e-9)
+            .Select(pair => pair.Second.Time);
+        return GpuCurveTable.Bake(Evaluate, sorted[0].Time, sorted[^1].Time, samples, bits, steps);
     }
 }
 
@@ -222,6 +218,10 @@ public sealed record GpuNode
     public TextSpan? SourceSpan { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuCurveData? Curve { get; init; }
+    /// <summary>#270: an F-Curve node's table (a Render Graph F-Curve baked by the editor, FCurveLut); null bakes
+    /// <see cref="Curve"/> at <see cref="GpuCurveTable.Resolution"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuCurveTable? CurveTable { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<List<double>>? InputDefaults { get; init; }
 }

@@ -47,7 +47,7 @@ public static partial class GpuRenderGraph
     /// </summary>
     public static (CpuSpriteGpuProgram? Program, string? Fallback) CompileCpuSprite(GraphNodeSnapshot renderer)
     {
-        // F-Curves are CPU-only in GPU particle graphs (the GPU F-Curve is a sampled table); here they are unrolled exactly.
+        // F-Curves are CPU-only in GPU particle Render Graphs; here they read the CPU VM's table (#270) or keys.
         if (renderer.ChildGraph is { } child &&
             NodeAvailability.Problems(child, NodePlace.GpuRender, [renderer.Id])
                 .FirstOrDefault(item => GraphNodeDefinition.Find(item.Node.Kind)?.TypeName != "FloatFCurve") is { } problem)
@@ -55,8 +55,8 @@ public static partial class GpuRenderGraph
         try
         {
             var (lowered, builder, kernel) = LowerCpuSprite(renderer);
-            // Ops whose GPU meaning differs from the CPU VM's (a sampled curve, the GPU random stream).
-            if (kernel.Nodes.FirstOrDefault(node => node.Op is GpuOp.FCurve or GpuOp.Random) is { } differing)
+            // Ops whose GPU meaning differs from the CPU VM's (a curve without the CPU VM's table, the GPU random stream).
+            if (kernel.Nodes.FirstOrDefault(node => (node.Op == GpuOp.FCurve && node.CurveTable is null) || node.Op == GpuOp.Random) is { } differing)
                 return (null, $"'{differing.Op}' differs between the CPU and GPU Render Graph.");
             var attributes = ParticleAbi.Attributes
                 .Concat(builder.CpuInputs.Select(input => new AttributeDeclaration(input.Key, input.Value.Type))).ToArray();

@@ -5,8 +5,10 @@ using LiberaGpu.Core;
 namespace LiberaFx.Tests;
 
 /// <summary>
-/// #151 2b: a CPU sprite's F-Curve on the GPU sprite path evaluates its keys as the CPU VM does (evaluateCurve), in
-/// float. The lowered kernel is evaluated here in float and compared with the CPU formula in double.
+/// #151 2b: a CPU sprite's F-Curve on the GPU sprite path reads what the CPU VM reads. With the F-Curve table on (the
+/// default, #270) that is one CurveLut instruction on the same table: the same bits as GpuCurveTable.Lookup. With it
+/// off, the keys as the CPU VM evaluates them (evaluateCurve), in float: the lowered kernel is evaluated here in float
+/// and compared with the CPU formula in double.
 /// </summary>
 internal static class CpuSpriteGpuCurveTests
 {
@@ -22,7 +24,20 @@ internal static class CpuSpriteGpuCurveTests
             Key(1, 0.2, 0, 0, CurveInterpolation.Cubic)
         };
         var single = new[] { Key(0.5, 3, 0, 0, CurveInterpolation.Linear) };
+        foreach (var keys in new[] { cubic, single })
+        {
+            var renderer = CurveSprite(keys);
+            var (program, reason) = GpuRenderGraph.CompileCpuSprite(renderer);
+            Require(program is not null, $"A CPU sprite with a table F-Curve runs on the GPU sprite path ({reason}).");
+            var kernel = GpuRenderGraph.CpuSpriteKernel(renderer);
+            var table = FCurveLut.Bake(new FCurveSnapshot(keys));
+            Require(kernel.Nodes.Count(node => node.Op == GpuOp.FCurve) == 1, "A table F-Curve lowers to one CurveLut.");
+            foreach (var x in Enumerable.Range(0, 1201).Select(index => (float)(-0.1 + index * 1.2 / 1200)).Append(float.NaN))
+                Require(BitConverter.SingleToInt32Bits(Color(kernel, x)) == BitConverter.SingleToInt32Bits(table.Lookup(x)),
+                    $"Table F-Curve at {x}: the GPU kernel reads the CPU VM's table.");
+        }
         var worst = 0.0;
+        using var keysOnly = CurveLutSettings.Use(new CurveLutSettings(Enabled: false));
         foreach (var keys in new[] { cubic, single })
         {
             var renderer = CurveSprite(keys);
@@ -186,6 +201,7 @@ internal static class CpuSpriteGpuCurveTests
                 GpuOp.Select => inputs[0][0] != 0 ? inputs[1] : inputs[2],
                 GpuOp.Compose => inputs.SelectMany(input => input).ToArray(),
                 GpuOp.Component => [inputs[0][node.ComponentIndex ?? 0]],
+                GpuOp.FCurve => [node.CurveTable!.Lookup(inputs[0][0])],
                 _ => null
             };
             values[id] = result ?? [float.NaN];

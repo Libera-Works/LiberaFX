@@ -290,7 +290,8 @@ private:
     // Block offsets into bytes_ (payload starts) and counts.
     std::size_t nodeIdsOffset_ = 0, nodeMapOffset_ = 0, codeOffset_ = 0, codeBytes_ = 0;
     std::size_t constantsOffset_ = 0, valuesOffset_ = 0, parametersOffset_ = 0, typesOffset_ = 0;
-    std::size_t curvesOffset_ = 0;
+    std::size_t curvesOffset_ = 0, curveLutsOffset_ = 0;
+    std::uint32_t curveLutCount_ = 0;
     std::uint32_t valueWords_ = 0, constantWords_ = 0, valueRecordCount_ = 0, parameterCount_ = 0;
     std::uint32_t typeCount_ = 0, curveKeyCount_ = 0;
     // Work layout (bytes from the start of work).

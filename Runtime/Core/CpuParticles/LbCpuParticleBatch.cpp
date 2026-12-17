@@ -156,6 +156,7 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     };
     plan.bindings = view.bindings;
     plan.curves = view.bytes + view.curves;
+    plan.curveLuts = view.bytes + view.curveLuts;
     auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}, {}};
     // Bound inputs (io kind 0 with a root source: the Emitter Matrix rows, named Particle Inputs) are sampled once per
     // step and are the same for every particle, so their parameter words become per-step constant columns. Outputs
@@ -246,12 +247,13 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::Curve:
-            if (count != 5) return fail(F::Operation, index);
+            if (count != 6) return fail(F::Operation, index);
             step.kind = BatchStepKind::Curve;
             pure = operandWords[1] != kLbNoInput; // without an input it samples the particle's age
             if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return columns();
             step.aux = operandWords[3];
             step.auxCount = operandWords[4];
+            step.table = operandWords[5];
             if (!map.define(operandWords[0], 1, step.output)) return columns();
             break;
         case NodeKind::CustomParameter:

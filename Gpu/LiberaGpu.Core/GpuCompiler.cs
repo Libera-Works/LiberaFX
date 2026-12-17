@@ -336,7 +336,7 @@ public static class GpuCompiler
                     or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.Resource is not null ||
                 n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.CollideShape
                     or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount or GpuOp.DecomposeTransform) && n.ComponentIndex is not null ||
-                n.Op != GpuOp.FCurve && n.Curve is not null)
+                n.Op != GpuOp.FCurve && (n.Curve is not null || n.CurveTable is not null))
                 Add("Payload", "Unexpected operation payload.", n.Id);
             if (n.Op == GpuOp.WorldField)
             {
@@ -435,7 +435,15 @@ public static class GpuCompiler
             }
             if ((n.Op == GpuOp.Scalability || n.Op == GpuOp.ReadUniform && n.Uniform == GpuScalabilityLowering.TierUniform) && k.Stage == KernelStage.Render)
                 Add("ScalabilityStage", "Scalability and Quality Tier are read in Spawn and Update kernels, not in render kernels.", n.Id);
-            if (n.Op == GpuOp.FCurve)
+            if (n.Op == GpuOp.FCurve && n.CurveTable is { } curveTable)
+            {
+                // #270: a table baked by the editor (a CPU sprite's F-Curve).
+                if (n.Curve is not null || !GpuCurveTable.ValidBits(curveTable.Bits) || curveTable.Samples is < GpuCurveTable.MinSamples or > GpuCurveTable.MaxSamples ||
+                    curveTable.Words.Length != GpuCurveTable.WordCount(curveTable.Samples, curveTable.Bits) ||
+                    !float.IsFinite(curveTable.TimeMin) || !float.IsFinite(curveTable.StepsPerSecond) || !float.IsFinite(curveTable.Unit) || !float.IsFinite(curveTable.Bias))
+                    Add("Curve", "Invalid F-Curve table.", n.Id, "curve");
+            }
+            else if (n.Op == GpuOp.FCurve)
             {
                 if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||
                     n.Curve.Keys.Any(key => key is null || !double.IsFinite(key.Time) || !double.IsFinite(key.Value) ||

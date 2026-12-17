@@ -9,5 +9,96 @@
   "group": "Curve nodes",
   "portType": "Float",
   "portCategory": "Parameter",
-  "inputPorts": [{ "id": "time", "name": "Time", "portType": "Float" }]
+  "inputPorts": [
+    {
+      "id": "time",
+      "name": "Time",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "lut",
+      "name": "Table",
+      "displayNameKey": "CurveLut.Parameter.Mode",
+      "type": "string",
+      "defaultValue": "",
+      "advanced": true,
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "Effect setting",
+            "displayNameKey": "CurveLut.Choice.Effect"
+          },
+          {
+            "value": "on",
+            "name": "On",
+            "displayNameKey": "CurveLut.Choice.On"
+          },
+          {
+            "value": "off",
+            "name": "Off (exact keys)",
+            "displayNameKey": "CurveLut.Choice.Off"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lutSamples",
+      "name": "Table samples",
+      "displayNameKey": "CurveLut.Parameter.Samples",
+      "type": "int",
+      "defaultValue": 0,
+      "advanced": true,
+      "editor": {
+        "kind": "slider",
+        "minimum": 0,
+        "maximum": 8192,
+        "step": 1
+      },
+      "enabledWhen": {
+        "parameter": "lut",
+        "notEquals": "off"
+      }
+    },
+    {
+      "id": "lutBits",
+      "name": "Table precision",
+      "displayNameKey": "CurveLut.Parameter.Bits",
+      "type": "string",
+      "defaultValue": "",
+      "advanced": true,
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "Effect setting",
+            "displayNameKey": "CurveLut.Choice.Effect"
+          },
+          {
+            "value": "8",
+            "name": "8 bit",
+            "displayNameKey": "CurveLut.Choice.Bits8"
+          },
+          {
+            "value": "16",
+            "name": "16 bit",
+            "displayNameKey": "CurveLut.Choice.Bits16"
+          },
+          {
+            "value": "24",
+            "name": "24 bit",
+            "displayNameKey": "CurveLut.Choice.Bits24"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "lut",
+        "notEquals": "off"
+      }
+    }
+  ]
 }

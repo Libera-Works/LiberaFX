@@ -983,7 +983,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
 - 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).
-  - Format: `Runtime/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`, then `LFEB`,
+  - Format: `Runtime/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`/`CLUT`, then `LFEB`,
     optional `LFIO`, `LFLE`). An instruction is a 4-byte header plus 4 bytes per operand: a binary Float op is 16 bytes,
     a Move 12 (old records: 256 bytes). `LFTY` is gone; parameter types come from `PMAP`. Version stays 1; no old reader.
   - Interpreter: `Program::load` validates every block and builds into a local (a failed load leaves the caller's
@@ -1221,3 +1221,5 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     broadcast from a Float, as Pow) and so does the Render-stage validator. `--gpu-fast-math` compiles a GPU particle whose
     Update and sprite Render Graph use every Fast op and reads it through `libera_gpu_payload_read`; the GPU values are the
     canonical math references every engine checks (math probe).
+  - #270 (2026-12-17): LGPK opcode 77 CurveLut, an F-Curve table read from the constant pool (vm-speed.md, "F-Curve
+    tables"); both Core LGPK validators take it.

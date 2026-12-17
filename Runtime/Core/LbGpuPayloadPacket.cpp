@@ -4,6 +4,7 @@
 // rows their kernels accept.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
+#include "LbCurveLut.h"
 
 #include <algorithm>
 #include <cmath>
@@ -115,6 +116,19 @@ auto validConstants(const Words& words, std::uint32_t operand) noexcept -> bool
     return true;
 }
 
+// #270 CurveLut (op 77): a Float time; d = the Float4 header (time min, steps per second, unit, bias) as an immediate
+// constant; integer = samples | bits << 16 | steps << 24; aux = the first word of the samples in the constant pool,
+// all inside it (with steps, the marker words too).
+auto validCurveLut(const Words& words, std::uint32_t aux, std::uint32_t integer, std::uint32_t header) noexcept -> bool
+{
+    const auto samples = integer & 0xffffu, bits = (integer >> 16u) & 0xffu, steps = integer >> 24u;
+    if (!isConstant(header) || operandType(header) != 6 || !words.valid(header) || !validConstants(words, header) ||
+        samples < vfx_runtime_detail::kLbCurveLutMinSamples || samples > vfx_runtime_detail::kLbCurveLutMaxSamples ||
+        !vfx_runtime_detail::curveLutBitsValid(bits) || steps > 1u)
+        return false;
+    return std::uint64_t{aux} + vfx_runtime_detail::curveLutWordCount(samples, bits, steps == 1u) <= words.constantWords;
+}
+
 // The arity of a simulation opcode (operands read from registers).
 auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
 {
@@ -126,7 +140,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
         return 2;
     if (op >= 30 && op <= 32) return 3;
     if ((op >= 38 && op <= 40) || op == 66) return 4;
-    if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58) return 1;
+    if (op == 54 || op == 52 || op == 53 || op == 55 || op == 57 || op == 58 || op == 77) return 1;
     if (op == 59) return 0;
     if (op == 69) return 1;
     if (op == 56) return 3;
@@ -172,15 +186,15 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
-        // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175) and 70..76 (the
-        // Fast ops, #144; #252). #225: no Constant (0); constants are pool operands.
-        if (op == 0 || (op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 76)) || type > 6 ||
+        // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175), 70..76 (the
+        // Fast ops, #144; #252) and 77 (CurveLut, #270). #225: no Constant (0); constants are pool operands.
+        if (op == 0 || (op > 43 && op != 48 && (op < 52 || op > 59) && op != 66 && (op < 69 || op > 77)) || type > 6 ||
             instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
         const auto operands = arity(op, type);
-        // Ops 41 (Float3), 52, 53, 55, 56 and 57: d is the Float4 immediate constant.
-        const auto immediate = (op == 41 && type == 5) || op == 52 || op == 53 || op == 55 || op == 56 || op == 57;
+        // Ops 41 (Float3), 52, 53, 55, 56, 57 and 77: d is the Float4 immediate constant.
+        const auto immediate = (op == 41 && type == 5) || op == 52 || op == 53 || op == 55 || op == 56 || op == 57 || op == 77;
         for (auto j = 0u; j < 4u; ++j)
         {
             if (immediate && j == 3)
@@ -361,6 +375,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             else
                 valid = aux < 64u && selector <= 1 && type == 0;
         }
+        else if (op == 77)
+            valid = type == 0 && argType(0) == 0 && validCurveLut(words, aux, instruction.integer, args[3]);
         else if (op == 69)
             // #175 Emit Event: a Float condition; the result is unused (0).
             valid = aux == 0 && type == 0 && argType(0) == 0;
@@ -394,7 +410,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = op == 41 || (op >= 52 && op <= 59);
+        const auto usesInteger = op == 41 || (op >= 52 && op <= 59) || op == 77;
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
         if ((op == 52 || op == 53) && !validConstants(words, args[3])) return invalid("invalid field default value");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
@@ -428,7 +444,7 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 }
 
 // The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182),
-// 70..76 (the Fast ops, #144; #252);
+// 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table);
 // operands that name written register words or pool constants (#225); attribute reads 0..11, and 12.. inside the
 // customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform
 // inputs (op 2) the kernel provides.
@@ -442,11 +458,13 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
     {
         const auto instruction = decode(bytes.data(), n);
         const auto op = instruction.op, type = instruction.type, aux = instruction.aux;
-        auto references = instruction.flags == 0 && instruction.integer == 0;
+        auto references = instruction.flags == 0 && (op == 77 ? validCurveLut(words, aux, instruction.integer, instruction.args[3]) &&
+            type == 0 && operandType(instruction.args[0]) == 0 && instruction.args[1] == detail::kLbMissingRegister &&
+            instruction.args[2] == detail::kLbMissingRegister : instruction.integer == 0);
         for (const auto operand : instruction.args)
             references &= operand == detail::kLbMissingRegister || (words.valid(operand) && validConstants(words, operand));
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 76)) || !references ||
+        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 77)) || !references ||
             type > 6 ||
             (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
             (op == 1 && aux > 11 && aux + width > 12 + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))

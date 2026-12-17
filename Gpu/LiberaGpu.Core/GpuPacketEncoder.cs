@@ -32,11 +32,11 @@ public sealed class GpuEncodedKernel
     {
         GpuInstructionOpcode.SampleFlowMap => instruction.Type == GpuType.Float3,
         GpuInstructionOpcode.SampleField or GpuInstructionOpcode.FieldInside or GpuInstructionOpcode.SceneDepth
-            or GpuInstructionOpcode.SceneCollide or GpuInstructionOpcode.PointSetSample => true,
+            or GpuInstructionOpcode.SceneCollide or GpuInstructionOpcode.PointSetSample or GpuInstructionOpcode.CurveLut => true,
         _ => false
     };
 
-    internal GpuEncodedKernel(IReadOnlyList<GpuInstruction> ssa)
+    internal GpuEncodedKernel(IReadOnlyList<GpuInstruction> ssa, IReadOnlyList<GpuCurveTable>? curveTables = null)
     {
         var constants = new List<uint>();
         var pool = new Dictionary<string, uint>(StringComparer.Ordinal);
@@ -103,7 +103,9 @@ public sealed class GpuEncodedKernel
                 operand[i] = Operand(at, instruction.Type, false);
                 if (lastUse[i] < 0) Release(free, operand[i]);
             }
-            encoded.Add([(uint)instruction.Opcode | (uint)instruction.Type << 16, destination, a, b, c, d, instruction.Aux, integer]);
+            // #270: a CurveLut's Aux names the kernel's table; the packet carries the first word of its samples in the pool.
+            var aux = instruction.Opcode == GpuInstructionOpcode.CurveLut ? Pool(curveTables![(int)instruction.Aux].Words) : instruction.Aux;
+            encoded.Add([(uint)instruction.Opcode | (uint)instruction.Type << 16, destination, a, b, c, d, aux, integer]);
             sources.Add(i);
         }
         Instructions = encoded.AsReadOnly();

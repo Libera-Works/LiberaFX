@@ -128,7 +128,7 @@ struct TypedProgramWriter final {
             bytes.insert(bytes.end(), payload.begin(), payload.end());
         };
         block("NODE", ids); block("SMAP", map); block("CODE", code); block("CNST", constants);
-        block("VALS", values); block("PMAP", parameters); block("TYPE", typeBytes); block("CURV", {});
+        block("VALS", values); block("PMAP", parameters); block("TYPE", typeBytes); block("CURV", {}); block("CLUT", {});
         for (const auto* tag : {"LFEB", "LFLE"})
         {
             const auto offset = bytes.size();
@@ -497,11 +497,11 @@ private:
             return value;
         };
         const auto count = read(8);
-        // Typed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV (Runtime/BYTECODE.md).
-        const char* tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV"};
-        std::size_t offsets[8]{}, sizes[8]{};
+        // Typed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV, CLUT (Runtime/BYTECODE.md).
+        const char* tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV", "CLUT"};
+        std::size_t offsets[9]{}, sizes[9]{};
         auto cursor = std::size_t{32};
-        for (auto block = 0u; block < 8; ++block)
+        for (auto block = 0u; block < 9; ++block)
         {
             if (bytes.size() - cursor < 8 || std::memcmp(bytes.data() + cursor, tags[block], 4) != 0) return false;
             sizes[block] = read(cursor + 4);

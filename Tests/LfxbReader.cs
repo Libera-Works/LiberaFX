@@ -6,7 +6,7 @@ using LiberaFx.Services.Compilation;
 internal static class LfxbReader
 {
     public const int HeaderSize = 32;
-    private static readonly string[] Framed = ["NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV"];
+    private static readonly string[] Framed = ["NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV", "CLUT"];
 
     public static int NodeCount(byte[] bytes) => BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8));
 
@@ -31,7 +31,7 @@ internal static class LfxbReader
     /// <summary>The offset of the unframed tail (LFEB, optional LFIO, LFLE).</summary>
     public static int TailOffset(byte[] bytes)
     {
-        var (start, length) = BlockRange(bytes, "CURV");
+        var (start, length) = BlockRange(bytes, "CLUT");
         return start + length;
     }
 

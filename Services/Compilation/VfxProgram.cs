@@ -73,7 +73,8 @@ public readonly record struct VfxTableOutput(VmType Type, int Field, int AliasIn
 /// <summary>#144: a node compiled to one VM table operation (<see cref="VmOp.None"/>: outputs are aliases only).</summary>
 public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs);
 
-public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys);
+// #270: a curve evaluates its Keys exactly, or, when Lut is set, reads that table (and Keys is empty).
+public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys, LiberaGpu.Core.GpuCurveTable? Lut = null);
 
 public sealed partial class VfxProgram
 {

@@ -7,6 +7,7 @@
 #include "../LbPhaseTimers.h"
 #include "LbCpuParticlesInternal.h"
 #include "../LbVfxRuntimeValueInternal.h"
+#include "../LbCurveLut.h"
 #include "liberafx/LbVmReference.h"
 #include "LbCpuParticleBatchKernels.h"
 
@@ -299,6 +300,18 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
         case BatchStepKind::Curve:
         {
             const auto* source = step.inputCount != 0 ? plan.column(plan.inputs[step.firstInput]) : nullptr;
+            if (step.table != kLbNoCurveLut)
+            {
+                // #270: a baked table, the same float lookup as the interpreter.
+                const auto lut = readCurveLut(plan.curveLuts, step.table);
+                for (auto p = std::size_t{}; p < size; ++p)
+                {
+                    const auto sampleTime = source ? static_cast<double>(source[p]) : data.age[particles[p]];
+                    if (!std::isfinite(sampleTime)) return Result::NonFinite;
+                    out[p] = curveLutLookup(lut, static_cast<float>(sampleTime));
+                }
+                break;
+            }
             const auto* keys = plan.curves + std::size_t{step.aux} * kLbCurveKeySize;
             // #270: keys in time order (as the editor writes them) find their segment by counting the keys before
             // the sample time, the same pair the binary search finds, without its branches.

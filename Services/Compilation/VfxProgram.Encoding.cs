@@ -377,6 +377,7 @@ public sealed partial class VfxProgram
         var vals = new List<byte[]>();
         var pmap = new List<(int Node, int Slot, byte[] Record)>();
         var curves = new List<FCurveKey>();
+        var curveLuts = new CurveLutPool();
         uint Resolve(Operand operand)
         {
             if (operand.Constant >= 0) throw new InvalidOperationException();
@@ -414,10 +415,11 @@ public sealed partial class VfxProgram
                         break;
                     case VmOp.Curve:
                     {
-                        var keys = curveById[_typedInstructions[index].NodeId].Keys;
+                        var curve = curveById[_typedInstructions[index].NodeId];
                         operands.AddRange([(uint)dst, plan.Sources.Count == 0 ? NoOffset : Operand(plan.Sources[0]),
-                            (uint)index, (uint)curves.Count, (uint)keys.Length]);
-                        curves.AddRange(keys);
+                            (uint)index, (uint)curves.Count, (uint)curve.Keys.Length,
+                            curve.Lut is null ? NoOffset : curveLuts.Add(curve.Lut)]);
+                        curves.AddRange(curve.Keys);
                         break;
                     }
                     case VmOp.EnumSelect:
@@ -527,6 +529,7 @@ public sealed partial class VfxProgram
         Block("PMAP", pmap.OrderBy(item => item.Node).ThenBy(item => item.Slot).SelectMany(item => item.Record).ToArray());
         Block("TYPE", typeRecords.SelectMany(item => item).ToArray());
         Block("CURV", curveBytes);
+        Block("CLUT", curveLuts.ToBytes());
         stream.Write(CreateEnumBranchMetadata());
         stream.Write(CreateGameIoMetadata(_gameIoPorts));
         stream.Write(CreateLogicalEventMetadata());

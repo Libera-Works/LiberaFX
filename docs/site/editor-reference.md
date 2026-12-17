@@ -407,6 +407,32 @@ the interpolation supports tangents. Use **Frame all** if the keys are outside
 the visible range. This pane shares the preview playhead with the Timeline, but
 its keys produce values rather than triggering Signals.
 
+<a id="f-curve-tables"></a>
+#### F-Curve tables
+
+When the effect is converted, every F-Curve becomes a table of evenly spaced
+samples over its keys' time range. The runtime reads the table, so every curve
+costs the same however many keys it has, and the CPU and the GPU give the same
+values. The line in this pane is the table's value, which is what plays. The
+keys stay where you set them. Weighted tangents are included in the table.
+Before this change the runtime ignored them, so a weighted curve played
+differently from what this pane drew.
+
+The settings are under the effect's **F-Curve tables** card (Advanced, with
+nothing selected on the root graph): **Bake F-Curves into tables** (on by
+default), **Samples per curve** (512) and **Precision** (8, 16 or 24 bit;
+16 by default). A Float F-Curve node can override each one in its own Advanced
+parameters (**Table**, **Table samples**, **Table precision**). More samples
+and bits only use more memory: 512 samples at 16 bits are 1 KB per curve. With
+**Table** set to **Off (exact keys)** the curve evaluates its keys exactly
+instead. Before the first key and after the last key the curve holds its end
+values. A jump (the end of a Constant key, or two keys at the same time) moves
+to the nearest sample and stays a sharp jump; with 512 samples it lands within
+0.1 % of the curve's length of the key. Raise **Table samples** on the node to
+bring it closer. The line in this pane shows where it lands. F-Curves in GPU particle graphs always use a table, with the effect's
+**Samples per curve** and **Precision**. Before this change they used 17
+samples.
+
 ### Sprite Animation
 
 ![Sprite Animation with four loaded cells and a frame track](../images/sprite-animation-en.png)

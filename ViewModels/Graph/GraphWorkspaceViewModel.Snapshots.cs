@@ -37,6 +37,7 @@ public sealed partial class GraphWorkspaceViewModel
             FixedStepRate = _rootSnapshot.FixedStepRate,
             FixedStepMaxSteps = _rootSnapshot.FixedStepMaxSteps,
             FixedSeed = _rootSnapshot.FixedSeed,
+            CurveLut = _rootSnapshot.CurveLut,
             PreviewRange = _rootSnapshot.PreviewRange,
             PreviewMotion = _rootSnapshot.PreviewMotion,
             AssetId = AssetId

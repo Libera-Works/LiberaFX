@@ -2,13 +2,14 @@
 // Read-only access to a loaded Program's blocks for Core planners that decode the typed instruction stream
 // (the CPU particle batch plan, #144 stage 4). Program::load has validated every block it exposes.
 #include "LbVfxRuntimeBinaryInternal.h"
+#include "LbCurveLut.h"
 
 namespace liberafx::vfx_runtime_detail {
 struct ProgramView final {
     const std::uint8_t* bytes = nullptr;
     std::uint32_t nodeCount = 0;
     std::uint32_t flags = 0;
-    std::size_t nodeIds = 0, nodeMap = 0, code = 0, constants = 0, values = 0, parameters = 0, curves = 0;
+    std::size_t nodeIds = 0, nodeMap = 0, code = 0, constants = 0, values = 0, parameters = 0, curves = 0, curveLuts = 0;
     std::uint32_t valueWords = 0, constantWords = 0, valueRecordCount = 0, parameterCount = 0;
     std::size_t routes = 0;
     std::uint32_t routeCount = 0;
@@ -20,6 +21,8 @@ struct ProgramView final {
     auto value(std::uint32_t index) const noexcept -> ValueRecord { return readValue(bytes, values, index); }
     auto constantWord(std::uint32_t offset) const noexcept -> float { return loadFloat(bytes + constants + std::size_t{offset} * 4); }
     auto curveKeys(std::uint32_t first) const noexcept -> const std::uint8_t* { return bytes + curves + std::size_t{first} * kLbCurveKeySize; }
+    // #270: CLUT table `index` (Program::load checked it exists).
+    auto curveLut(std::uint32_t index) const noexcept -> CurveLut { return readCurveLut(bytes + curveLuts, index); }
     // The input default of a custom node input (PMAP), the same lookup the interpreter makes.
     auto findParameter(std::uint32_t nodeIndex, std::uint8_t slot, ParameterRecord& out) const noexcept -> bool
     {
@@ -50,6 +53,7 @@ struct ProgramAccess final {
         out.values = program.valuesOffset_;
         out.parameters = program.parametersOffset_;
         out.curves = program.curvesOffset_;
+        out.curveLuts = program.curveLutsOffset_;
         out.valueWords = program.valueWords_;
         out.constantWords = program.constantWords_;
         out.valueRecordCount = program.valueRecordCount_;

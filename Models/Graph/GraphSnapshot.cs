@@ -18,6 +18,8 @@ public sealed record GraphSnapshot(
     public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
     // #213 the effect's Fixed Seed (root only): every instance uses this instance seed; null = each instance its own.
     public uint? FixedSeed { get; init; }
+    // #270 the effect's F-Curve table defaults (root only, Advanced); null = CurveLutSettings.Default.
+    public CurveLutSettings? CurveLut { get; init; }
     // #178 the preview time range the user set (root only); null = Auto (play until the effect ends).
     public PreviewTimeRange? PreviewRange { get; init; }
     // #179 the preview motion (root only, saved in the .lfxproj); null = Stationary.
@@ -50,6 +52,7 @@ public sealed record GraphSnapshot(
         left.FixedStepRate == right.FixedStepRate &&
         left.FixedStepMaxSteps == right.FixedStepMaxSteps &&
         left.FixedSeed == right.FixedSeed &&
+        (left.CurveLut ?? CurveLutSettings.Default) == (right.CurveLut ?? CurveLutSettings.Default) &&
         left.PreviewRange == right.PreviewRange &&
         left.PreviewMotion == right.PreviewMotion &&
         RenderViews.Effective(left.RenderView) == RenderViews.Effective(right.RenderView) &&
@@ -90,6 +93,7 @@ public sealed record GraphSnapshot(
             left.FixedStepRate != right.FixedStepRate ||
             left.FixedStepMaxSteps != right.FixedStepMaxSteps ||
             left.FixedSeed != right.FixedSeed ||
+            (left.CurveLut ?? CurveLutSettings.Default) != (right.CurveLut ?? CurveLutSettings.Default) ||
             left.PreviewRange != right.PreviewRange ||
             left.PreviewMotion != right.PreviewMotion ||
             RenderViews.Effective(left.RenderView) != RenderViews.Effective(right.RenderView) ||

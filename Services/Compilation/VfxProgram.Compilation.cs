@@ -12,6 +12,8 @@ public sealed partial class VfxProgram
     public static VfxProgram Compile(GraphSnapshot graph, out byte[] renderConfiguration,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
     {
+        // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
+        using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(graph))))));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
@@ -69,6 +71,8 @@ public sealed partial class VfxProgram
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null,
         bool lowerGpuEmission = true)
     {
+        // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
+        using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
         graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(graph));
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);

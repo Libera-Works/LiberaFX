@@ -252,10 +252,12 @@ object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core
   Seed = SplitMix64 of the ID, the ID, Age / Life clamped to 0..1 (0 when Life is 0), the normalized Orientation
   (identity when zero), and the Particle Custom slots. No GPU Random, no plain division.
 - Time reads 0, as in the CPU evaluator, which updates at time 0.
-- F-Curves evaluate their keys exactly as the CPU VM (`evaluateCurve`: Constant, Linear or cubic Hermite per
-  segment, the same boundary rules), unrolled into arithmetic and selects, in float; not the GPU particle F-Curve's
-  sampled table. `CpuSpriteGpuCurveTests` compares the lowered kernel (evaluated in float) with the CPU formula over
-  1200 samples and the key times: worst relative error 1.8e-7, tolerance 1e-5 (the CPU-on-GPU parity tolerance).
+- F-Curves read what the CPU VM reads. With the F-Curve table on (the default, #270, vm-speed.md "F-Curve tables")
+  that is one CurveLut instruction on the same table, so the GPU gives the CPU's bits. With the table off, the keys
+  evaluate exactly as the CPU VM (`evaluateCurve`: Constant, Linear or cubic Hermite per segment, the same boundary
+  rules), unrolled into arithmetic and selects, in float. `CpuSpriteGpuCurveTests` checks the table bit for bit and
+  compares the unrolled keys (evaluated in float) with the CPU formula over 1200 samples and the key times: worst
+  relative error 1.8e-7, tolerance 1e-5 (the CPU-on-GPU parity tolerance).
 - A graph that cannot keep the CPU meaning has no `gpuRenderGraph`; `gpuRenderFallback` says why, and the draw stays
   on the CPU path: Render Particle Tangent, nodes not usable in a GPU Render Graph, and anything the GPU lowering
   rejects.

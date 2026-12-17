@@ -56,6 +56,7 @@ public static class ProjectDocumentReader
             FixedStepRate = document.FixedStepRate,
             FixedStepMaxSteps = document.FixedStepMaxSteps,
             FixedSeed = document.FixedSeed,
+            CurveLut = document.CurveLut,
             PreviewRange = document.PreviewRange,
             PreviewMotion = PreviewMotion.Normalize(document.PreviewMotion),
             ResourceIdentities = document.ResourceIdentities,

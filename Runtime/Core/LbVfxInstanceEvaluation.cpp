@@ -1,5 +1,6 @@
 // The typed interpreter (#144): a switch over table operations and system instructions.
 #include "LbVfxRuntimeInternal.h"
+#include "LbCurveLut.h"
 #include "liberafx/LbTicks.h"
 
 #include "liberafx/LbVmReference.h"
@@ -367,8 +368,12 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             const auto sampleTime =
                 operands[1] == kLbNoInput ? time_ : static_cast<double>(*operandPointer(operands[1]));
             if (!std::isfinite(sampleTime)) return Result::NonFinite;
-            auto value = evaluateCurve(bytes + program_->curvesOffset_ + std::size_t{operands[3]} * kLbCurveKeySize,
-                                       operands[4], sampleTime);
+            // #270: a baked table reads in float (operand 5); otherwise the keys evaluate in double.
+            auto value = operands[5] != kLbNoCurveLut
+                ? static_cast<double>(curveLutLookup(readCurveLut(bytes + program_->curveLutsOffset_, operands[5]),
+                                                     static_cast<float>(sampleTime)))
+                : evaluateCurve(bytes + program_->curvesOffset_ + std::size_t{operands[3]} * kLbCurveKeySize,
+                                operands[4], sampleTime);
             for (auto overrideIndex = std::size_t{}; overrideIndex < curveOverrideCount_; ++overrideIndex)
             {
                 const auto& overrideValue = curveOverrides_[overrideIndex];

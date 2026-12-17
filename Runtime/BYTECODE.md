@@ -49,7 +49,7 @@ Values in the work area and in the constant pool are aligned: Float3, Float4 and
 
 ### Blocks
 
-Blocks follow the header in this order. `NODE` through `CURV` are always present (possibly empty), each as a 4-byte
+Blocks follow the header in this order. `NODE` through `CLUT` are always present (possibly empty), each as a 4-byte
 tag, a u32 payload byte count (a multiple of 4) and the payload. `LFEB`, the optional `LFIO` and `LFLE` follow with
 their own headers, unchanged from the earlier layout; the stream ends exactly after `LFLE`.
 
@@ -63,6 +63,7 @@ their own headers, unchanged from the earlier layout; the stream ends exactly af
 | `PMAP` | parameter records, 12 bytes each (below). |
 | `TYPE` | custom and logical node types, 56 bytes each (below). |
 | `CURV` | F-Curve keys, 40 bytes each: four binary64 (time, value, in slope, out slope), interpolation byte (0 step, 1 linear, 2 cubic), seven zero bytes. Times increase strictly per curve; at most 10,000 keys per curve and 100,000 per program. |
+| `CLUT` | #270 F-Curve tables: empty, or u32 table count, u32 pool words, 32-byte records (f32 time min, f32 steps per second, f32 unit (a normal power of two), f32 bias, u32 samples (2-8192), u32 bits (8, 16 or 24), u32 first pool word, u32 flags (0, or 1: one step marker bit per sample follows the levels)), then the pool: samples packed low bits first into u32 words. The lookup is in docs/design/vm-speed.md, "F-Curve tables". |
 | `LFEB` | Enum branches, as before: enum value, Enum Select and guard records; sources are node indices. |
 | `LFIO` | Optional Game I/O ports, as before (a matrix port still names four Float4 row nodes in this stage). Flags byte 66 of a port record: bit 0 Color, bit 1 World (#144 stage 5: a World Position Float3, or a world transform Matrix such as the reserved camera and discontinuity matrices; the runtime subtracts the instance origin on input and adds it on output). |
 | `LFLE` | Logical events and every Signal route (custom Signal and logical nodes), sorted by source node and branch. |
@@ -118,7 +119,7 @@ instructions follow the table:
 | `PhaseTime` | dst | Float: time since the current phase began |
 | `CurrentPhase` | dst | Int32: the current phase index |
 | `BranchTime` | dst, guard | Float: the local clock of an enum branch guard |
-| `Curve` | dst, time, node, first key, key count | Float F-Curve sample; time is a source or `0xffffffff` for the evaluation time; node indexes curve overrides |
+| `Curve` | dst, time, node, first key, key count, table | Float F-Curve sample; time is a source or `0xffffffff` for the evaluation time; node indexes curve overrides; table is a `CLUT` table (then key count is 0) or `0xffffffff` to evaluate the keys (#270) |
 | `EnumSelect` | dst, node | Copies the selected case (record in `LFEB`; case sources are nodes, read at their first value) |
 | `CallParameter` | node, type, dst, input sources... | A custom parameter node; `dst` receives its packed outputs |
 | `CallSignal` | node, type, input sources... | A custom Signal node; its inputs are read when the Signal is dispatched |

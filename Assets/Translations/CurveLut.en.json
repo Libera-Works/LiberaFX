@@ -1,0 +1,17 @@
+{
+  "CurveLut.Parameter.Mode": "Table",
+  "CurveLut.Parameter.Samples": "Table samples (0 = effect setting)",
+  "CurveLut.Parameter.Bits": "Table precision",
+  "CurveLut.Choice.Effect": "Effect setting",
+  "CurveLut.Choice.On": "On",
+  "CurveLut.Choice.Off": "Off (exact keys)",
+  "CurveLut.Choice.Bits8": "8 bit",
+  "CurveLut.Choice.Bits16": "16 bit",
+  "CurveLut.Choice.Bits24": "24 bit",
+  "CurveLut.Effect.Title": "F-Curve tables",
+  "CurveLut.Effect.Enabled": "Bake F-Curves into tables",
+  "CurveLut.Effect.Samples": "Samples per curve",
+  "CurveLut.Effect.Bits": "Precision",
+  "CurveLut.Effect.Help": "F-Curves run as tables: every curve costs the same whatever its keys, and the CPU and the GPU give the same values. More samples and bits only cost memory. The curve view shows the table's values.",
+  "CurveLut.Effect.InvalidSamples": "Table samples must be a whole number from 2 to 8192."
+}

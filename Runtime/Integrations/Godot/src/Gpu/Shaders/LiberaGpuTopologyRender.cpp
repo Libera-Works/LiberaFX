@@ -836,6 +836,62 @@ uint LiberaGpuConstantWord(uint k)
     return lane == 0u ? row.x : lane == 1u ? row.y : lane == 2u ? row.z : row.w;
 }
 
+// BEGIN CurveLut (#270 F-Curve tables, docs/design/vm-speed.md "F-Curve tables"; compiled as C++ by
+// liberafx_curve_lut_tests): Core's curveLutLookup (Runtime/Core/LbCurveLut.h) and GpuCurveTable.Lookup operation for
+// operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
+// header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
+// multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
+// multiply-add gives the same bits.
+uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
+{
+    uint bit = index * bits;
+    uint offset = bit & 31u;
+    uint word = first + (bit >> 5u);
+    uint value = LiberaGpuConstantWord(word) >> offset;
+    if (offset + bits > 32u) value = value | (LiberaGpuConstantWord(word + 1u) << (32u - offset));
+    return value & ((1u << bits) - 1u);
+}
+
+// value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
+// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+float LiberaGpuCurveLutRound(uint value)
+{
+    if (value < 16777216u) return float(value);
+    int top = int(asuint(float(value)) >> 23u) - 127;
+    top = min(top, 31);
+    if ((value >> uint(top)) == 0u) top = top - 1;
+    uint shift = uint(top - 23);
+    uint mantissa = value >> shift;
+    uint rest = value - (mantissa << shift);
+    uint halfway = 1u << (shift - 1u);
+    if (rest > halfway || (rest == halfway && (mantissa & 1u) != 0u)) mantissa = mantissa + 1u;
+    return float(mantissa) * asfloat((127u + shift) << 23u);
+}
+
+// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
+// sample holds its value up to the next sample (a snapped step).
+float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
+{
+    uint samples = flags & 0xffffu;
+    uint bits = (flags >> 16u) & 0xffu;
+    float q = (time - header.x) * header.y;
+    q = q >= 0.0 ? q : 0.0;
+    float last = float((samples - 1u) * 256u);
+    q = q < last ? q : last;
+    uint steps = uint(q);
+    uint index = min(steps / 256u, samples - 2u);
+    uint fraction = steps - index * 256u;
+    if ((flags >> 24u) != 0u && fraction < 256u)
+    {
+        uint markers = first + ((samples * bits + 31u) >> 5u);
+        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
+    }
+    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+        LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
+    return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
+}
+// END CurveLut
+
 uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
     uint offset = (operand & 0xffffffu) + k;
@@ -917,7 +973,8 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
-        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
+)LFX"
+R"LFX(        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
         return LiberaGpuFiniteOrZero(r);
@@ -985,8 +1042,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-)LFX"
-R"LFX(    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
     {
@@ -1049,6 +1105,9 @@ R"LFX(    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c
         result = uvec4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(vec4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));
+    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
+    // constant pool, integer = samples | bits << 16 | steps << 24.
+    else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
     else if (op == 38u) result = uvec4(asuint(LiberaGpuFbm(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
     else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
@@ -1179,7 +1238,8 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     {
         float ox = x;
         x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
-        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+)LFX"
+R"LFX(        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
     }
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
 }
@@ -1256,8 +1316,7 @@ bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
     return first <= i && i <= last && last < LiberaRenderPointCount();
 }
 
-)LFX"
-R"LFX(// Render uniforms: 1 time, 13-16 view rows, 17-20 the identity draw rows, 22 quality tier, 23 projection, 24 tangent.
+// Render uniforms: 1 time, 13-16 view rows, 17-20 the identity draw rows, 22 quality tier, 23 projection, 24 tangent.
 uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
 {
     if (aux == 1u) return asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
@@ -2237,6 +2296,62 @@ uint LiberaGpuConstantWord(uint k)
     return lane == 0u ? row.x : lane == 1u ? row.y : lane == 2u ? row.z : row.w;
 }
 
+// BEGIN CurveLut (#270 F-Curve tables, docs/design/vm-speed.md "F-Curve tables"; compiled as C++ by
+// liberafx_curve_lut_tests): Core's curveLutLookup (Runtime/Core/LbCurveLut.h) and GpuCurveTable.Lookup operation for
+// operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
+// header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
+// multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
+// multiply-add gives the same bits.
+uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
+{
+    uint bit = index * bits;
+    uint offset = bit & 31u;
+    uint word = first + (bit >> 5u);
+    uint value = LiberaGpuConstantWord(word) >> offset;
+    if (offset + bits > 32u) value = value | (LiberaGpuConstantWord(word + 1u) << (32u - offset));
+    return value & ((1u << bits) - 1u);
+}
+
+// value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
+// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+float LiberaGpuCurveLutRound(uint value)
+{
+    if (value < 16777216u) return float(value);
+    int top = int(asuint(float(value)) >> 23u) - 127;
+    top = min(top, 31);
+    if ((value >> uint(top)) == 0u) top = top - 1;
+    uint shift = uint(top - 23);
+    uint mantissa = value >> shift;
+    uint rest = value - (mantissa << shift);
+    uint halfway = 1u << (shift - 1u);
+    if (rest > halfway || (rest == halfway && (mantissa & 1u) != 0u)) mantissa = mantissa + 1u;
+    return float(mantissa) * asfloat((127u + shift) << 23u);
+}
+
+// flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
+// sample holds its value up to the next sample (a snapped step).
+float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
+{
+    uint samples = flags & 0xffffu;
+    uint bits = (flags >> 16u) & 0xffu;
+    float q = (time - header.x) * header.y;
+    q = q >= 0.0 ? q : 0.0;
+    float last = float((samples - 1u) * 256u);
+    q = q < last ? q : last;
+    uint steps = uint(q);
+    uint index = min(steps / 256u, samples - 2u);
+    uint fraction = steps - index * 256u;
+    if ((flags >> 24u) != 0u && fraction < 256u)
+    {
+        uint markers = first + ((samples * bits + 31u) >> 5u);
+        if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
+    }
+    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+        LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
+    return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
+}
+// END CurveLut
+
 uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
     uint offset = (operand & 0xffffffu) + k;
@@ -2318,7 +2433,8 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         else if (op == 71u) r = LiberaMathFCos(a);
         else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
-        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
+)LFX"
+R"LFX(        else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
         else r = LiberaMathFPow(a, b);
         return LiberaGpuFiniteOrZero(r);
@@ -2386,8 +2502,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-)LFX"
-R"LFX(    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u))
     {
@@ -2450,6 +2565,9 @@ R"LFX(    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c
         result = uvec4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(vec4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));
+    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
+    // constant pool, integer = samples | bits << 16 | steps << 24.
+    else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
     else if (op == 38u) result = uvec4(asuint(LiberaGpuFbm(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
     else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
@@ -2580,7 +2698,8 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     {
         float ox = x;
         x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
-        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+)LFX"
+R"LFX(        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
     }
     return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
 }
@@ -2657,8 +2776,7 @@ bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
     return first <= i && i <= last && last < LiberaRenderPointCount();
 }
 
-)LFX"
-R"LFX(// Render uniforms: 1 time, 13-16 view rows, 17-20 the identity draw rows, 22 quality tier, 23 projection, 24 tangent.
+// Render uniforms: 1 time, 13-16 view rows, 17-20 the identity draw rows, 22 quality tier, 23 projection, 24 tangent.
 uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
 {
     if (aux == 1u) return asuint(vec4(pc.Time, 0.0, 0.0, 0.0));

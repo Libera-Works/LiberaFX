@@ -317,6 +317,24 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(FixedSeed));
     }
 
+    /// <summary>#270: the effect's F-Curve table defaults (root only, Advanced).</summary>
+    public CurveLutSettings CurveLut
+    {
+        get => _rootSnapshot.CurveLut ?? CurveLutSettings.Default;
+        set => SetRootCurveLut(value);
+    }
+
+    public void SetRootCurveLut(CurveLutSettings settings)
+    {
+        settings.Validate();
+        var before = CreateSnapshot();
+        if ((before.CurveLut ?? CurveLutSettings.Default) == settings) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
+            before with { CurveLut = settings == CurveLutSettings.Default ? null : settings },
+            LocalizationService.Shared.Get("Messages.History.CurveLut")));
+        OnPropertyChanged(nameof(CurveLut));
+    }
+
     /// <summary>#178: the preview time range the user set (seconds); null = Auto, play until the effect ends.</summary>
     public PreviewTimeRange? PreviewRange
     {

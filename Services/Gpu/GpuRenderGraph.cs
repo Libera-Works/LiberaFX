@@ -430,6 +430,15 @@ public static partial class GpuRenderGraph
         /// t = (x - left) / span, the same expression order; x at or before the first key reads its value, x at or after the
         /// last key the last value, else the segment with left &lt; x &lt;= right.
         /// </summary>
+        /// <summary>#270: an F-Curve table lookup at <paramref name="x"/> (one CurveLut instruction).</summary>
+        private string CurveTable(GpuCurveTable table, string x)
+        {
+            var id = $"r{_nodes.Count:D5}";
+            _nodes.Add(new GpuNode { Id = id, Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = [x], CurveTable = table });
+            _types[id] = GpuType.Float;
+            return id;
+        }
+
         private string CurveFromKeys(IReadOnlyList<FCurveKey> keys, string x)
         {
             if (keys.Count == 0) return Scalar(0);
@@ -642,12 +651,18 @@ public static partial class GpuRenderGraph
                     case "RadToDeg": Output(Emit(GpuOp.Mul, type, [Input("a", type), Scalar(180 / Math.PI)])); break;
                     case "PI": Output(Scalar(Math.PI)); break;
                     case "TwoPI": Output(Scalar(2 * Math.PI)); break;
-                    // #151 2b: a CPU sprite's F-Curve evaluates its keys as the CPU VM does (LbVfxRuntimeValueInternal.h
-                    // evaluateCurve), in float: no sampled table.
+                    // #151 2b: a CPU sprite's F-Curve reads what the CPU VM reads: the same table (#270, one CurveLut
+                    // instruction with the same lookup), or with the table off its keys (LbVfxRuntimeValueInternal.h
+                    // evaluateCurve), in float.
                     case "FloatFCurve" when cpuParticles:
+                    {
                         if (node.Curve is null) throw new InvalidDataException($"Node '{node.Name}' has no F-Curve data.");
-                        Output(CurveFromKeys(FCurve.ExpandWeightedCurves(node.Curve.Keys),
-                            Source("time") is { } time ? Coerce(time, GpuType.Float) : Scalar(0)));
+                        var time = Source("time") is { } source ? Coerce(source, GpuType.Float) : Scalar(0);
+                        var settings = CurveLutSettings.Current.For(node);
+                        Output(settings.Enabled ? CurveTable(FCurveLut.Bake(node.Curve, settings.Samples, settings.Bits), time)
+                            : CurveFromKeys(FCurve.ExpandWeightedCurves(node.Curve.Keys), time));
+                        break;
+                    }
                         break;
                     // #151 2b: the CPU Render Graph evaluator updates at time 0; CPU particles on the GPU path read the same.
                     case "Time" when cpuParticles: Output(Scalar(0)); break;

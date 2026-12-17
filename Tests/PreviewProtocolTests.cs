@@ -258,8 +258,21 @@ internal static partial class PreviewProtocolTests
             }
         }
         var curveDefinition = LiberaFx.Models.Graph.GraphNodeDefinition.Find(LiberaFx.Models.Graph.GraphNodeKind.FloatFCurve)!;
-        var curve = new LiberaFx.Models.Graph.GraphNodeSnapshot(Guid.NewGuid(), curveDefinition.Kind, "Curve", 0, 0,
+        // #270: a curve that runs as a table (the default) recompiles; one set to exact keys sends its keys.
+        var tableCurve = new LiberaFx.Models.Graph.GraphNodeSnapshot(Guid.NewGuid(), curveDefinition.Kind, "Curve", 0, 0,
             curveDefinition.PortType, curveDefinition.PortCategory, Curve: new LiberaFx.Models.Graph.FCurveSnapshot([]));
+        if (PackageParameterDelta.TryCreatePayload(new LiberaFx.Models.Graph.GraphSnapshot([tableCurve], []),
+                new LiberaFx.Models.Graph.GraphSnapshot([tableCurve with { Curve = new LiberaFx.Models.Graph.FCurveSnapshot(
+                    [new(Guid.NewGuid(), 0, 1, 0, 0, LiberaFx.Models.Graph.CurveInterpolation.Linear)]) }], []),
+                130, out _, supportsCurveDelta: true))
+        {
+            throw new InvalidOperationException("A table F-Curve edit must recompile, not send its keys.");
+        }
+        var curve = tableCurve with
+        {
+            Id = Guid.NewGuid(),
+            Parameters = [new(LiberaFx.Models.Graph.CurveLutSettings.ModeParameterId, "string", JsonSerializer.SerializeToElement("off"))]
+        };
         var curveBefore = new LiberaFx.Models.Graph.GraphSnapshot([curve], []);
         var curveAfter = new LiberaFx.Models.Graph.GraphSnapshot([curve with { Curve = new LiberaFx.Models.Graph.FCurveSnapshot(
             [new(Guid.NewGuid(), 0, 1, 0, 0, LiberaFx.Models.Graph.CurveInterpolation.Linear)]) }], []);

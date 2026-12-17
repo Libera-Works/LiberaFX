@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.ComponentModel;
 using System.Globalization;
 using System.Collections.ObjectModel;
@@ -73,7 +74,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
             {
                 var node = _groupNodes.FirstOrDefault(candidate => candidate.Id == target.NodeId);
                 var curve = ReferenceEquals(node, _node) ? Curve : node?.Curve;
-                var value = curve is null ? 0 : Models.Graph.FCurve.Evaluate(curve, Playback?.TimeSeconds ?? 0);
+                var value = curve is null ? 0 : RuntimeCurve(node!, curve)(Playback?.TimeSeconds ?? 0);
                 return (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
             }).ToArray();
             return rgba.Length == 4
@@ -91,7 +92,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
         {
             var node = _groupNodes.FirstOrDefault(candidate => candidate.Id == target.NodeId);
             var curve = ReferenceEquals(node, _node) ? Curve : node?.Curve;
-            var value = curve is null ? 0 : Models.Graph.FCurve.Evaluate(curve, seconds);
+            var value = curve is null ? 0 : RuntimeCurve(node!, curve)(seconds);
             return (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
         }).ToArray();
         return rgba.Length == 4 ? Color.FromArgb(rgba[3], rgba[0], rgba[1], rgba[2]) : Colors.White;
@@ -157,6 +158,28 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
             ReferenceEquals(channel.Node, _node) && _preview is not null ? _preview : channel.Node.Curve!,
             channel.Brush)).ToArray();
     public FCurveSnapshot? Curve => _preview ?? _node?.Curve;
+
+    private sealed record BakedCurve(CurveLutSettings Settings, LiberaGpu.Core.GpuCurveTable Lut);
+    private readonly ConditionalWeakTable<FCurveSnapshot, BakedCurve> _tables = new();
+
+    /// <summary>
+    /// #270: the value <paramref name="node"/>'s curve runs with at a time in seconds: its baked table when the effect and
+    /// node settings turn tables on (what the runtime reads), else the keys.
+    /// </summary>
+    public Func<double, double> RuntimeCurve(GraphNodeViewModel node, FCurveSnapshot curve)
+    {
+        CurveLutSettings settings;
+        try { settings = _graph.CurveLut.For(node.Parameters, node.Name); }
+        catch (InvalidDataException) { return time => FCurve.Evaluate(curve, time); }
+        if (!settings.Enabled) return time => FCurve.Evaluate(curve, time);
+        if (!_tables.TryGetValue(curve, out var cached) || cached.Settings != settings)
+        {
+            cached = new BakedCurve(settings, FCurveLut.Bake(curve, settings.Samples, settings.Bits));
+            _tables.AddOrUpdate(curve, cached);
+        }
+        var lut = cached.Lut;
+        return time => lut.Lookup((float)time);
+    }
     public bool HasCurve => _node?.Curve is not null;
     public bool HasKey => SelectedKey is not null;
     public IReadOnlyList<FCurveKey> SelectedKeys => Curve?.Keys.Where(key => _selectedKeyIds.Contains(key.Id)).ToArray() ?? [];

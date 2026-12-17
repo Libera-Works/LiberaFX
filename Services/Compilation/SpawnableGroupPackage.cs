@@ -127,6 +127,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
+        // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
+        using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
         // #141: the saved asset's identity, taken before the lowerings rebuild the root.
         var assetId = graph.AssetId ?? Guid.Empty;
         // #203: the effect's own dependencies (Effect nodes' content included: it is compiled into this package).

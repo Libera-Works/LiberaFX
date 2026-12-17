@@ -23,3 +23,15 @@ add_executable(liberafx_gpu_math_parity_tests tests/GpuMathParityTests.cpp)
 target_include_directories(liberafx_gpu_math_parity_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(liberafx_gpu_math_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_math_parity_tests COMMAND liberafx_gpu_math_parity_tests)
+# #270 F-Curve tables: Core's lookup (Runtime/Core/LbCurveLut.h) and the GPU's (the CurveLut section of
+# GpuShared/GpuInterpreterCore.lsl, compiled as C++ the same way as LiberaMath.lsl above) give the same bits.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl" LIBERAFX_CURVE_LUT_LSL)
+string(REGEX MATCH "// BEGIN CurveLut.*// END CurveLut" LIBERAFX_CURVE_LUT_LSL "${LIBERAFX_CURVE_LUT_LSL}")
+string(REGEX REPLACE "([0-9]+\\.[0-9]+(e[-+]?[0-9]+)?)([^0-9a-zA-Z_])" "\\1f\\3" LIBERAFX_CURVE_LUT_LSL "${LIBERAFX_CURVE_LUT_LSL}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/CurveLut.lsl.inl" "${LIBERAFX_CURVE_LUT_LSL}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl")
+add_executable(liberafx_curve_lut_tests tests/CurveLutTests.cpp)
+target_include_directories(liberafx_curve_lut_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(liberafx_curve_lut_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_curve_lut_tests COMMAND liberafx_curve_lut_tests)

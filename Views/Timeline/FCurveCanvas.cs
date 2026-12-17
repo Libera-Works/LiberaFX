@@ -79,7 +79,8 @@ public sealed class FCurveCanvas : Control
         {
             var brush = display.Brush is ISolidColorBrush solid
                 ? new ImmutableSolidColorBrush(solid.Color, solid.Opacity) : display.Brush;
-            DrawCurve(context, display.Curve, new Pen(brush, ReferenceEquals(display.Node, _model.Node) ? 2 : 1.5));
+            DrawCurve(context, display.Curve, _model.RuntimeCurve(display.Node, display.Curve),
+                new Pen(brush, ReferenceEquals(display.Node, _model.Node) ? 2 : 1.5));
         }
         var selected = ThemeSettingsService.EditorRenderBrush("CurveSelected");
         if (_model.Curve is { } curve && _model.VisibleCurves.Any(item => ReferenceEquals(item.Node, _model.Node)))
@@ -173,7 +174,8 @@ public sealed class FCurveCanvas : Control
         context.DrawText(text, point);
     }
 
-    private void DrawCurve(DrawingContext context, FCurveSnapshot curve, Pen curvePen)
+    // #270: the line is the value the curve runs with (its table, when tables are on); keys stay where they were set.
+    private void DrawCurve(DrawingContext context, FCurveSnapshot curve, Func<double, double> evaluate, Pen curvePen)
     {
         var keys = curve.Keys;
         if (keys.Count == 0) return;
@@ -200,11 +202,11 @@ public sealed class FCurveCanvas : Control
             var end = Math.Min(rightDisplayTime, rightTime);
             var count = left.Interpolation == CurveInterpolation.Linear ? 1 :
                 Math.Clamp((int)Math.Ceiling((end - start) * _scaleX / 4), 1, 2000);
-            var last = ToPoint(start, FCurve.Evaluate(curve, TimeSeconds(start)));
+            var last = ToPoint(start, evaluate(TimeSeconds(start)));
             for (var sample = 1; sample <= count; sample++)
             {
                 var displayTime = start + (end - start) * sample / count;
-                var next = ToPoint(displayTime, FCurve.Evaluate(curve, TimeSeconds(displayTime)));
+                var next = ToPoint(displayTime, evaluate(TimeSeconds(displayTime)));
                 context.DrawLine(curvePen, last, next);
                 last = next;
             }

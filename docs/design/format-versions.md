@@ -52,7 +52,7 @@ All of these follow the same rule.
 ## What a single version means for each layout
 
 - **Bytecode** has one layout:
-  - a 32-byte header, then the framed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE and CURV (#144 typed values)
+  - a 32-byte header, then the framed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV and CLUT (#144 typed values, #270 F-Curve tables)
   - then the enum branch, optional Game I/O and logical event tables (LFEB, LFIO, LFLE); LFLE carries every Signal route
 
   [Runtime/BYTECODE.md](../../Runtime/BYTECODE.md) is the layout. There is no reader for the earlier 256-byte records.

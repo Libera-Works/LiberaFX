@@ -268,11 +268,21 @@ internal static partial class Program
                     "Rotation", "fc");
                 var compiled = GpuCompiler.Compile(p);
                 var rk = compiled.RegisterKernels[0];
-                Check(rk.RegisterCount >= 2, "RegisterCount includes lowered FCurve scratch registers");
-                Check(rk.Instructions.Any(i => i.Opcode == GpuInstructionOpcode.Lerp), "Bytecode lowers FCurve via Lerp/Select");
+                // #270: one CurveLut instruction; its table words sit in the constant pool at Aux.
+                var lut = rk.Instructions.Single(i => i.Opcode == GpuInstructionOpcode.CurveLut);
+                var table = curve.Table();
+                Check(lut.Integer0 == (512u | 16u << 16) && lut.Aux == 0 && rk.CurveTables.Count == 1 && rk.CurveTables[0].SameAs(table),
+                    "FCurve lowers to one CurveLut instruction with the default table");
+                var encodedLut = rk.Encoded.Instructions.Single(i => (i[0] & 0xffff) == (uint)GpuInstructionOpcode.CurveLut);
+                Check(rk.Encoded.Constants.Skip((int)encodedLut[6]).Take(table.Words.Length).SequenceEqual(table.Words),
+                    "The table's words are in the constant pool at the encoded Aux");
+                Check(Math.Abs(table.Lookup(0.5f) - 1f) < 1e-3f && Math.Abs(table.Lookup(2f) - 0.25f) < 1e-3f, "The table matches the curve");
+                using (GpuCurveTable.UseResolution(64, 8))
+                {
+                    var small = GpuCompiler.Compile(p).RegisterKernels[0].Instructions.Single(i => i.Opcode == GpuInstructionOpcode.CurveLut);
+                    Check(small.Integer0 == (64u | 8u << 16), "The effect's table resolution and precision reach GPU particles");
+                }
                 Check(rk.SerializeLittleEndian().Length == 64 + rk.Encoded.Instructions.Count * 32 + (rk.Encoded.Constants.Count + 3) / 4 * 16, "Serialized packet length matches");
-                Check(rk.Encoded.Instructions.Count < rk.Instructions.Count && rk.RegisterWords < rk.RegisterCount,
-                    "#225: curve constants move to the pool and registers are reused");
             });
             RunExtensionTests();
             RunFastMathTwinTests();

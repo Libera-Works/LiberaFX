@@ -117,7 +117,7 @@ public sealed partial class GraphWorkspaceViewModel
                     // Root-only document state (a root edit replaces the whole snapshot).
                     after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines,
                         SortGroups = before.SortGroups, LodLevels = before.LodLevels, FixedStepRate = before.FixedStepRate,
-                        FixedStepMaxSteps = before.FixedStepMaxSteps, FixedSeed = before.FixedSeed, PreviewRange = before.PreviewRange,
+                        FixedStepMaxSteps = before.FixedStepMaxSteps, FixedSeed = before.FixedSeed, CurveLut = before.CurveLut, PreviewRange = before.PreviewRange,
                         PreviewMotion = before.PreviewMotion };
                 }
                 updatedResourceIdentities ??= _document.TakePendingResourceIdentities();

@@ -185,7 +185,8 @@ internal static class GroupExposedSchemaTests
         graph.SetGroupInstanceValue(group, new(curveItem.Id, [new(Curve: newCurve)]));
         var compiled = VfxProgram.Compile(graph.CreateSnapshot());
         if (compiled.TypedInstructions.Single(instruction => instruction.NodeId == scalarId).DefaultA[0] != 7 ||
-            !compiled.CurveInstructions.Single(instruction => instruction.NodeId == curveId).Keys.SequenceEqual(newCurve.Keys))
+            compiled.CurveInstructions.Single(instruction => instruction.NodeId == curveId).Lut is not { } instanceTable ||
+            !instanceTable.Words.SequenceEqual(FCurveLut.Bake(newCurve).Words) || instanceTable.Bias != FCurveLut.Bake(newCurve).Bias)
             throw new InvalidOperationException("Instance values did not reach compiled bytecode.");
         if (!graph.History.Undo() || graph.GetNode(locked.Id).GroupOverrides?.Count != 1 ||
             !graph.History.Redo() || graph.GetNode(locked.Id).GroupOverrides?.Count != 2)
@@ -199,7 +200,8 @@ internal static class GroupExposedSchemaTests
         var resolved = new GroupCompilationResolver([library]).Resolve(loaded.Graph);
         var resolvedProgram = VfxProgram.Compile(resolved);
         if (!resolvedProgram.TypedInstructions.Any(instruction => instruction.DefaultA[0] == 7) ||
-            !resolvedProgram.CurveInstructions.Any(instruction => instruction.Keys.SequenceEqual(newCurve.Keys)))
+            !resolvedProgram.CurveInstructions.Any(instruction =>
+                instruction.Lut is { } table && table.Words.SequenceEqual(FCurveLut.Bake(newCurve).Words)))
             throw new InvalidOperationException("Linked group resolution lost instance values.");
         library.Save(asset.Id, asset.Revision, asset.Name, asset.Graph);
         catalog.Refresh();

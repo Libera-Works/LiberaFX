@@ -286,7 +286,7 @@
     },
     {
       "id": "Curve",
-      "operands": "dst, time, node, firstKey, keyCount"
+      "operands": "dst, time, node, firstKey, keyCount, table"
     },
     {
       "id": "EnumSelect",

@@ -30,7 +30,11 @@ public enum GpuInstructionOpcode : uint
     // #175: a = Float condition; records the particle into the Events buffer (header word 14).
     EmitEvent = 69,
     // #144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow).
-    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FAtan2 = 75, FPow = 76
+    FSin = 70, FCos = 71, FTan = 72, FExp = 73, FLog = 74, FAtan2 = 75, FPow = 76,
+    // #270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table
+    // index, which the packet encoder turns into the first word of the table's samples in the constant pool;
+    // Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels).
+    CurveLut = 77
 }
 public enum GpuAttributeSlot : uint { Position = 0, Velocity = 1, Color = 2, Size = 3, Rotation = 4, Age = 5, Lifetime = 6, Alive = 7, Seed = 8, Custom0 = 9, Custom1 = 10, Custom2 = 11 }
 public enum GpuUniformSlot : uint
@@ -113,6 +117,8 @@ public sealed class CompiledRegisterKernel
     /// <summary>The compiler's SSA form: instruction i writes register i (constants included), then the stores.</summary>
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
+    /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
+    public IReadOnlyList<GpuCurveTable> CurveTables { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
         IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1)
     {
@@ -133,6 +139,7 @@ public sealed class CompiledRegisterKernel
             .ToDictionary(x => x.Id, x => x.Index, StringComparer.Ordinal);
         var instructions = new List<GpuInstruction>();
         var mappings = new List<InstructionMapping>();
+        var curveTables = new List<GpuCurveTable>();
         foreach (var n in ordered)
         {
             if (n.Op == GpuOp.Reroute)
@@ -143,36 +150,20 @@ public sealed class CompiledRegisterKernel
             uint Ref(int i) => i < n.Inputs.Count ? registers[n.Inputs[i]] : MissingRegister;
             if (n.Op == GpuOp.FCurve)
             {
-                var (minT, maxT, samples) = (n.Curve ?? GpuCurveData.DefaultLinear()).SampleTable(17);
-                uint EmitOp(GpuInstructionOpcode op, uint a, uint b = MissingRegister, uint c = MissingRegister,
-                    GpuType t = GpuType.Float, float f0 = 0f, uint? dst = null)
+                // #270: one table lookup (docs/design/vm-speed.md, "F-Curve tables"); Aux is the kernel's table index
+                // until the packet encoder places the words in the constant pool.
+                var (samples, bits) = GpuCurveTable.Resolution;
+                var table = n.CurveTable ?? (n.Curve ?? GpuCurveData.DefaultLinear()).Table(samples, bits);
+                var index = curveTables.FindIndex(existing => existing.SameAs(table));
+                if (index < 0)
                 {
-                    var r = dst ?? nextReg++;
-                    mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-                    instructions.Add(new(op, r, a, b, c, MissingRegister, t, 0, new(f0, 0, 0, 0), 0));
-                    return r;
+                    index = curveTables.Count;
+                    curveTables.Add(table);
                 }
-                var minTReg = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: minT);
-                var invSpanReg = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: 16.0f / (maxT - minT));
-                var zeroReg = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: 0f);
-                var oneReg = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: 1f);
-                var sixteenReg = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: 16f);
-                var diff = EmitOp(GpuInstructionOpcode.Sub, Ref(0), minTReg);
-                var rawScaled = EmitOp(GpuInstructionOpcode.Mul, diff, invSpanReg);
-                var scaled = EmitOp(GpuInstructionOpcode.Clamp, rawScaled, zeroReg, sixteenReg);
-                var acc = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: samples[16]);
-                for (var seg = 15; seg >= 0; seg--)
-                {
-                    var segEdge = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: seg + 1f);
-                    var cond = EmitOp(GpuInstructionOpcode.LessThan, scaled, segEdge, t: GpuType.Bool);
-                    var segStart = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: seg);
-                    var localT = EmitOp(GpuInstructionOpcode.Sub, scaled, segStart);
-                    var clampedT = EmitOp(GpuInstructionOpcode.Clamp, localT, zeroReg, oneReg);
-                    var v0 = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: samples[seg]);
-                    var v1 = EmitOp(GpuInstructionOpcode.Constant, MissingRegister, f0: samples[seg + 1]);
-                    var segVal = EmitOp(GpuInstructionOpcode.Lerp, v0, v1, clampedT);
-                    acc = EmitOp(GpuInstructionOpcode.Select, cond, segVal, acc, dst: seg == 0 ? registers[n.Id] : null);
-                }
+                mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
+                instructions.Add(new(GpuInstructionOpcode.CurveLut, registers[n.Id], Ref(0), MissingRegister, MissingRegister,
+                    MissingRegister, GpuType.Float, (uint)index, new(table.TimeMin, table.StepsPerSecond, table.Unit, table.Bias),
+                    (uint)table.Samples | (uint)table.Bits << 16 | (table.Steps ? 1u << 24 : 0u)));
                 continue;
             }
             uint AttributeSlot(string name) =>
@@ -267,7 +258,8 @@ public sealed class CompiledRegisterKernel
         var (compact, compactMappings, registerCount) = Compact(instructions, mappings);
         RegisterCount = registerCount;
         Instructions = Array.AsReadOnly(compact); Mappings = Array.AsReadOnly(compactMappings);
-        Encoded = new GpuEncodedKernel(Instructions);
+        CurveTables = curveTables.AsReadOnly();
+        Encoded = new GpuEncodedKernel(Instructions, CurveTables);
     }
 
     /// <summary>

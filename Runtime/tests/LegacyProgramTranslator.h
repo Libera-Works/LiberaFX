@@ -398,6 +398,7 @@ inline auto translateLegacyProgram(const std::vector<std::uint8_t>& legacy,
             node.code.push_back(index);
             node.code.push_back(get32(current + 224) / 40);
             node.code.push_back(get32(current + 228));
+            node.code.push_back(0xffffffffu); // #270: no curve table; the keys
         }
         else if (custom)
         {
@@ -562,6 +563,7 @@ inline auto translateLegacyProgram(const std::vector<std::uint8_t>& legacy,
     block("TYPE", typeBytes);
     block("CURV", std::vector<std::uint8_t>(legacy.begin() + static_cast<std::ptrdiff_t>(curvesOffset),
                                             legacy.begin() + static_cast<std::ptrdiff_t>(curvesOffset + curveBytes)));
+    block("CLUT", {});
     out.insert(out.end(), legacy.begin() + static_cast<std::ptrdiff_t>(metadataOffset),
                legacy.begin() + static_cast<std::ptrdiff_t>(metadataEnd));
     return out;

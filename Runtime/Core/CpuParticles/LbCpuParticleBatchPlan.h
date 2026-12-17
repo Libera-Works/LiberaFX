@@ -44,6 +44,7 @@ struct BatchStep final {
     std::uint8_t inputCount = 0;
     bool inputsFinite = false;     // #270: every input word is finite whenever the step runs (see decodeBatch)
     std::uint32_t aux = 0, auxCount = 0;
+    std::uint32_t table = 0xffffffffu; // #270: a Curve's CLUT table, or none (its keys)
 };
 
 // Signal commands of the stage entry, in dispatch order. Operations are the particle Signal operations
@@ -79,6 +80,7 @@ struct ParticleBatchPlan final {
     std::vector<float> scratch;            // columns × batchSize; constant columns are filled when built
     const CustomNodeBinding* bindings = nullptr;
     const std::uint8_t* curves = nullptr;  // the program's CURV keys
+    const std::uint8_t* curveLuts = nullptr;  // #270: the program's CLUT payload
     // Statistics for tests: lifetime-colour chains folded into one step.
     std::uint32_t fusedLifetimeColors = 0;
     // #151: every call is a particle callback or a Core built-in, so blocks may run on several threads at once (a

@@ -136,6 +136,32 @@
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
+        <!-- #270: F-Curve tables, an Advanced effect setting (closed by default). -->
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <Expander x:Name="RootCurveLutExpander" HorizontalAlignment="Stretch" IsExpanded="False">
+                <Expander.Header>
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.CurveLut.Effect.Title}" />
+                </Expander.Header>
+                <StackPanel Spacing="6">
+                    <CheckBox x:Name="RootCurveLutBox" Content="{DynamicResource Text.CurveLut.Effect.Enabled}"
+                              IsChecked="{Binding RootCurveLutEnabled, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
+                    <Grid ColumnDefinitions="*,120" ColumnSpacing="6">
+                        <TextBlock Text="{DynamicResource Text.CurveLut.Effect.Samples}" VerticalAlignment="Center" />
+                        <TextBox x:Name="RootCurveLutSamplesBox" Grid.Column="1"
+                                 Text="{Binding RootCurveLutSamples, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                 IsEnabled="{Binding CanEditRootCurveLutTable}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,120" ColumnSpacing="6">
+                        <TextBlock Text="{DynamicResource Text.CurveLut.Effect.Bits}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="RootCurveLutBitsBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding CurveLutBitChoices}" SelectedItem="{Binding RootCurveLutBits, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanEditRootCurveLutTable}" />
+                    </Grid>
+                    <TextBlock Text="{DynamicResource Text.CurveLut.Effect.Help}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </StackPanel>
+            </Expander>
+        </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />

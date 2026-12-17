@@ -713,7 +713,10 @@ public sealed partial class VfxProgram
                 if (node.Curve is null) throw new InvalidDataException($"Node '{node.Name}' has no F-Curve data.");
                 inputA = Input(node, definition, "time", 1, out inputASourceComponent, out inputAIsColor);
                 inputAWidth = inputA < 0 ? 0 : 1;
-                curveCode.Add(new VfxCurveInstruction(node.Id, FCurve.ExpandWeightedCurves(node.Curve.Keys).ToArray()));
+                var lutSettings = CurveLutSettings.Current.For(node);
+                curveCode.Add(lutSettings.Enabled
+                    ? new VfxCurveInstruction(node.Id, [], FCurveLut.Bake(node.Curve, lutSettings.Samples, lutSettings.Bits))
+                    : new VfxCurveInstruction(node.Id, FCurve.ExpandWeightedCurves(node.Curve.Keys).ToArray()));
             }
             else if (opcode is VfxOpcode.Scalar or VfxOpcode.Vector2 or VfxOpcode.Vector3 or VfxOpcode.Vector4 or VfxOpcode.Color)
             {

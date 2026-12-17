@@ -4,6 +4,7 @@
 #include "LbRenderGraphBatch.h"
 #include "../CpuParticles/LbCpuParticleBatchDecode.h"
 #include "../CpuParticles/LbCpuParticleBatchKernels.h"
+#include "../LbCurveLut.h"
 
 #include <algorithm>
 #include <cmath>
@@ -70,11 +71,12 @@ auto decodeNodes(const ProgramView& view, ColumnMap& map, ParticleBatchPlan& pla
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return Fallback::Columns;
             break;
         case NodeKind::Curve:
-            if (count != 5) return Fallback::NodeKind;
+            if (count != 6) return Fallback::NodeKind;
             step.kind = BatchStepKind::Curve;
             if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return Fallback::Columns;
             step.aux = operandWords[3];
             step.auxCount = operandWords[4];
+            step.table = operandWords[5];
             if (!map.define(operandWords[0], 1, step.output)) return Fallback::Columns;
             break;
         case NodeKind::CustomParameter:
@@ -116,6 +118,7 @@ auto decode(const RenderGraphProgram::Impl& source, RenderGraphBatch& out) -> Re
     auto& plan = batch.plan;
     plan.bindings = view.bindings;
     plan.curves = view.bytes + view.curves;
+    plan.curveLuts = view.bytes + view.curveLuts;
     auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}, {}};
     // Every constant column is refilled from the instance's defaults once per evaluate call (they hold the view,
     // draw and projection rows setView / setContext wrote), and the particle input words once per block.
@@ -265,11 +268,13 @@ auto run(RenderGraphBatch& batch, const Instance& instance, std::size_t size) no
         {
             const auto* source = step.inputCount != 0 ? plan.column(plan.inputs[step.firstInput]) : nullptr;
             const auto* keys = plan.curves + std::size_t{step.aux} * kLbCurveKeySize;
+            const auto lut = step.table != kLbNoCurveLut ? readCurveLut(plan.curveLuts, step.table) : CurveLut{};
             for (auto p = std::size_t{}; p < size; ++p)
             {
                 const auto sampleTime = source ? static_cast<double>(source[p]) : 0.0;
                 if (!std::isfinite(sampleTime)) return Result::NonFinite;
-                const auto value = static_cast<float>(evaluateCurve(keys, step.auxCount, sampleTime));
+                const auto value = step.table != kLbNoCurveLut ? curveLutLookup(lut, static_cast<float>(sampleTime))
+                    : static_cast<float>(evaluateCurve(keys, step.auxCount, sampleTime));
                 if (!std::isfinite(value)) return Result::NonFinite;
                 out[p] = value;
             }

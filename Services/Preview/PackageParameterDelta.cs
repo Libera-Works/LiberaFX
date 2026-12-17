@@ -105,6 +105,15 @@ internal static class PackageParameterDelta
             {
                 return false;
             }
+            // #270: a curve that runs as a table is baked again by a full recompile, so the preview shows what exports.
+            try
+            {
+                if ((current.CurveLut ?? CurveLutSettings.Default).For(node).Enabled) return false;
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
             try
             {
                 FCurve.Validate(change.Curve);

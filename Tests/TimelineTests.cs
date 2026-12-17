@@ -120,11 +120,23 @@ internal static class TimelineTests
 
     private static void VerifyCurveCompilation(GraphWorkspaceViewModel graph)
     {
-        var binary = VfxProgram.Compile(graph.CreateSnapshot()).ToBinary();
+        // #270: by default the curve becomes a table (CLUT) and keeps no keys.
+        var table = VfxProgram.Compile(graph.CreateSnapshot()).ToBinary();
+        var tables = LfxbReader.Block(table, "CLUT");
+        if (LfxbReader.Instruction(table, 0) is not { Op: VmOp.Curve } lutInstruction || lutInstruction.Operands[4] != 0 ||
+            lutInstruction.Operands[5] != 0 || LfxbReader.Block(table, "CURV").Length != 0 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(tables) != 1 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(tables[(8 + 16)..]) != FCurveLut.DefaultSamples ||
+            BinaryPrimitives.ReadUInt32LittleEndian(tables[(8 + 20)..]) != FCurveLut.DefaultBits)
+            throw new InvalidOperationException("F-Curve compilation did not emit a 512-sample 16-bit table.");
+        byte[] binary;
+        using (CurveLutSettings.Use(new CurveLutSettings(Enabled: false)))
+            binary = VfxProgram.Compile(graph.CreateSnapshot()).ToBinary();
         var curves = LfxbReader.Block(binary, "CURV");
         var curve = LfxbReader.Instruction(binary, 0);
         if (BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) != LiberaFx.Models.FormatVersions.VfxProgram ||
             curve is not { Op: VmOp.Curve } instruction || instruction.Operands[3] != 0 || instruction.Operands[4] != 2 ||
+            instruction.Operands[5] != 0xffffffffu || LfxbReader.Block(binary, "CLUT").Length != 0 ||
             curves.Length != 2 * 40 || Math.Abs(BinaryPrimitives.ReadDoubleLittleEndian(curves[40..]) - 1) > 1e-9)
             throw new InvalidOperationException("F-Curve compilation did not emit seconds-based curve data.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_FCURVE_TEST_BYTECODE") is { Length: > 0 } path)
