@@ -305,6 +305,20 @@ Proposed `EffectWorld` split, with no rewrite and no behaviour change:
 
 ## 8. Node packs: GPU operators as extensions (design, 2026-12-18)
 
+Issues (user, 2026-12-18):
+
+- **#294** (RC前, batch 11, after the rename): the format and engine contract only. That is `pack/op` names in graphs and
+  packages, numbers 0..1023 for the built-ins and from 1024 for packs, and the instruction-table hash in packets.
+- **#293**: everything else, at the very end of RC前.
+
+The user's answers on §10:
+
+- Project `lsl` operators get a project interpreter variant: yes.
+- CPU sides: all three are allowed (C++ twin, graph lowering, GPU-only mark).
+- Which packs are used is chosen on a settings screen. It lists the packs and DLLs found in the node folder, with one
+  checkbox per pack, like the extension DLL section of the settings. The editor's node lists follow that choice, and the
+  headless converter uses the same saved selection. This replaces the `packs.lock.json` idea.
+
 The user's request (2026-12-18):
 
 - Adding a GPU operator must not mean editing or rebuilding the converter.
@@ -489,13 +503,7 @@ pass.
 ## 10. Open questions
 
 1. ~~Naming~~: decided A, at the end of batch 10 (§6.3).
-2. ~~`GpuOperationRegistry` port data~~: replaced by node packs (§8). The user wants extension without converter
-   changes.
+2. ~~`GpuOperationRegistry` port data~~: replaced by node packs (§8).
 3. ~~Pack ids~~: decided, `<owner>.nodes.<area>` with the reserved `libera.` prefix (§8.2).
-4. Project `lsl` operators need a project interpreter variant cooked by each engine (§8.3). Is that acceptable, or
-   should project packs start with `graph` operators only? Recommendation: accept the variant, built in P3.
-5. CPU side of project operators: allow "GPU only" operators and C++ twins through the custom node ABI (§8.3)?
-   Recommendation: yes, both.
-6. The headless converter trusts pack DLLs through `packs.lock.json` in the project (§8.2). Recommendation: yes.
-7. One pack format for CPU and GPU nodes, replacing the bare "Project node definitions directory" over time?
-   Recommendation: yes, with that directory read as an implicit data-only pack.
+4. ~~Project interpreter variants, CPU sides, pack selection~~: decided (§8, top). The contract goes in #294, the rest in
+   #293.
