@@ -7,7 +7,12 @@
 namespace liberafx::cpu_particle_detail {
 auto System::reserveSlots(std::size_t needed) noexcept -> Result
 {
-    if (needed <= particleData.slots) return Result::Ok;
+    if (needed <= particleData.slots)
+    {
+        // The slots may have been reserved before the batch plans were built (package load).
+        widenUpdateBatch(particleData.slots);
+        return Result::Ok;
+    }
     if (needed > capacity) return Result::InsufficientWork;
     // Whole chunks, and at least half again the current slots, so growth events stay logarithmic.
     auto target = (needed + kLbSlotChunk - 1) / kLbSlotChunk * kLbSlotChunk;
@@ -38,12 +43,34 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         // updateBatches never allocates in a steady state (a prepared pool host's frames stay allocation-free).
         if (updateLanes.empty()) updateLanes.resize(1);
         for (auto& lane : updateLanes) lane.deaths.reserve(target);
+        // #270 D: the Update chunk widens with the slots, here where storage grows, not in a frame: a prepared pool
+        // host (every slot reserved) runs its frames at its widest chunk without allocating.
+        widenUpdateBatch(target);
     }
     catch (const std::bad_alloc&)
     {
         return Result::InsufficientWork;
     }
     return Result::Ok;
+}
+
+void System::widenUpdateBatch(std::size_t particles) noexcept
+{
+    if (!updateBatch.enabled || updateBatch.width >= updateBatch.maxWidth || particles <= updateBatch.width) return;
+    auto lanes = updateBatch.width;
+    while (lanes < updateBatch.maxWidth && lanes < particles) lanes *= 2;
+    // Out of memory keeps the current width; a lane whose blocks are still narrower is resized by updateBatches.
+    try
+    {
+        updateBatch.setWidth(lanes);
+        for (auto& lane : updateLanes)
+        {
+            lane.planReady = false;
+            lane.block.resize(lanes);
+            lane.failBlock.resize(lanes);
+        }
+    }
+    catch (const std::bad_alloc&) {}
 }
 
 auto System::memoryBytes() const noexcept -> std::uint64_t

@@ -81,19 +81,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         laneCount = static_cast<std::uint32_t>(std::max<std::size_t>(1, std::min<std::size_t>(lanes.count(), useful)));
     }
 #endif
-    // #270 D: the chunk widens with the live particles, like the particle storage (never in a steady state). Out of
-    // memory keeps the current width.
-    if (updateBatch.width < updateBatch.maxWidth && live > updateBatch.width)
-    {
-        auto lanes = updateBatch.width;
-        while (lanes < updateBatch.maxWidth && lanes < live) lanes *= 2;
-        try
-        {
-            updateBatch.setWidth(lanes);
-            for (auto& lane : updateLanes) lane.planReady = false;
-        }
-        catch (const std::bad_alloc&) {}
-    }
+    // #270 D: reserveSlots widens the chunk with the slots (live <= slots). Out of memory there keeps the width.
     // Lane state and death lists are reserved here: a lane may not allocate. Out of memory: one lane.
     try
     {

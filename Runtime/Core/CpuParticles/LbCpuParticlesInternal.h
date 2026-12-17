@@ -744,6 +744,9 @@ struct System final {
     // Makes at least `needed` (<= capacity) slots exist: grows the columns, the per-slot VMs and the active index.
     // InsufficientWork when memory runs out. A steady state never grows (LbCpuParticleSlots.cpp).
     Result reserveSlots(std::size_t needed) noexcept;
+    // #270 D: widens the Update plan (and every lane's blocks) to cover `particles`, up to its maxWidth; out of
+    // memory keeps the width. Called where storage grows, never in a frame.
+    void widenUpdateBatch(std::size_t particles) noexcept;
     // Bytes this system holds: particle columns, per-slot and shared VMs, batch plans and active indices.
     std::uint64_t memoryBytes() const noexcept;
     // The particle whose stage runs now on this thread (#151: per thread, so lanes of one system each have their own);
