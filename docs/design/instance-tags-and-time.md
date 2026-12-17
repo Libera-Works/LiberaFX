@@ -23,8 +23,10 @@ per tag.
    - **Game tags** (new): the team's game rules. Set effect-wide on the asset (its own card / field, separate from
      effect tags) **and** passed as a required tag container when an instance is created.
      Instance game tags = asset game tags ∪ creation tags. Unknown tags are ignored.
-4. **World operations by game tag**: hide display, hide and freeze, end, kill, and enumerate handles so the game
-   decides itself.
+4. **World operations by game tag**: hide display, hide and freeze, show, **stop** (one operation with an optional
+   signal name, below), and find handles so the game decides itself.
+7. **No game tag list anywhere** (user answers 2026-12-17): game tags are free-input plain strings. No project list,
+   no registry, nothing fetched from the game. Teams keep their list wherever they like (a wiki) and paste.
 5. **Render View stays exactly as today** (each scope names its view, default `Game`).
 6. **#290** (game-facing engine API) builds on the creation options (game tags + time source).
 
@@ -49,35 +51,39 @@ the resulting delta.
 
 ## Game tags
 
-- **On the asset**: a **Game Tags** card on the effect root (separate from the Field / effect tags card), a tag
-  container in the package's effect description. Tags come from the project's tag list (Gameplay Tag style, dot
-  hierarchy, no free typing), like effect tags; the two lists are separate.
+- **On the asset**: a **Game Tags** card on the effect root (separate from the Field / effect tags card), a string
+  container in the package's effect description. **Free input**, no list to pick from: a game tag may be an enum, a
+  hashed string or a Gameplay Tag on the game's side, and the game's build should not be needed to author an effect.
+  How an engine runtime maps its own tag type to these strings is the runtime's business (#290).
 - **At creation**: the creation call takes a tag container (required argument; may be empty).
 - **Instance game tags** = asset ∪ creation. Children inherit their parent's set.
 - **Never mixed with effect tags**: effect tags never match game operations, game tags never take part in World Field
   publishing / gathering. Package, C ABI and engine APIs keep them in separate fields.
-- Unknown tags (not in the runtime's tag list, or no list at all) are kept as plain strings and simply match nothing
-  the game does not ask for; no error.
+- Core compares strings (it may hash them internally). A tag the game never asks about simply matches nothing; no
+  error, no validation against any list.
 
 ## World operations by game tag
 
-All take a **tag query**: a container plus a mode, **any** (the instance has at least one of the tags) or **all**
-(it has every tag); a tag matches its children (`Battle` matches `Battle.Enemy`). Optionally an **exclude** container
-("everything except `Keep.Cutscene`").
+All take a **tag query**: a container, matched **any** by default (the instance has at least one of the tags;
+`all` is an option), plus an optional **exclude** container ("everything except `Keep.Cutscene`"). A tag matches its
+`.` children (`Battle` matches `Battle.Enemy`).
 
 | Operation | Effect | Undo |
 |---|---|---|
 | **Hide** | stop drawing; simulation continues on its delta | Show |
 | **Hide and freeze** | stop drawing and advance by 0 | Show (resumes) |
-| **End** | send the end signal (Stop): no new spawns, particles finish their lives, then the instance is released | — |
-| **Kill** | release at once, GPU buffers too (#274), no further frame | — |
+| **Stop** (signal name, optional) | empty name → kill at once (released, GPU buffers too, #274); the instance has no Signal input of that name → kill at once; it has one → send that Signal and leave the rest to the effect | — |
 | **Find** | fill an array of instance handles that match; the game then decides per handle | — |
 
 - Operations act on the instances matching at the time of the call. Hide / freeze are per-instance states, so an
   instance created afterwards is unaffected, and Show by the same query undoes them.
-- Per-handle equivalents exist (hide, freeze, end, kill one instance), so Find + per-handle calls cover any rule the
+- **Why one Stop with a signal name** (user): designers often say "just pop it, that's fine". The game passes one name
+  (for example `Stop`) for everything; an effect whose designer cares listens to that Signal (fade out, collapse, or
+  ignore it), every other effect is killed. Repeated stops while an instance is handling the signal are harmless (no
+  second send); a later stop with an empty name still kills it.
+- Per-handle equivalents exist (hide, freeze, show, stop one instance), so Find + per-handle calls cover any rule the
   game has.
-- Statistics show counts per state (hidden, frozen, ending).
+- Statistics show counts per state (hidden, frozen, stopping).
 
 ## C ABI (new)
 
@@ -103,14 +109,15 @@ typedef struct LiberaTagQuery {
 | `libera_spawnable_host_pool_acquire_with_options(pool, options, out)` | create with game tags |
 | `libera_spawnable_host_game_tags(host, ...)` | read the instance's set |
 | `libera_effect_world_find_by_game_tags(world, query, handles, capacity, outCount)` | enumerate |
-| `libera_effect_world_hide_by_game_tags` / `_freeze_` / `_show_` / `_end_` / `_kill_` `(world, query, outCount)` | operations |
-| `libera_spawnable_host_set_hidden` / `_set_frozen` / `_end` / `_kill` | per handle |
+| `libera_effect_world_hide_by_game_tags` / `_freeze_` / `_show_` `(world, query, outCount)` | display operations |
+| `libera_effect_world_stop_by_game_tags(world, query, signalName, outKilled, outSignalled)` | stop (signal or kill) |
+| `libera_spawnable_host_set_hidden` / `_set_frozen` / `_stop(host, signalName)` | per handle |
 
 Time source needs no new C ABI: the delta already passed per instance stays the only input.
 
 ## Editor, MCP, docs
 
-- Game Tags card on the effect root; project tag list gains a separate **Game tags** list.
+- Game Tags card on the effect root: free text entries (no list, no validation).
 - Preview: a "Game tags" test panel (apply hide / freeze / end / kill to preview instances).
 - MCP: read / set the asset's game tags; statistics per state.
 - Docs EN/JA: "Game tags" and "Time while paused" pages (per-engine setting names), the effect-tag / game-tag split
@@ -118,23 +125,22 @@ Time source needs no new C ABI: the delta already passed per instance stays the 
 
 ## Test plan
 
-- Native: tag union and inheritance; any / all / exclude / child matching; each operation (hide keeps simulating,
-  freeze holds bits, end finishes naturally, kill frees at once and allocates nothing in the frame); effect tags never
-  match game queries and game tags never reach World Fields.
-- .NET: card, package field, tag list split, unknown tags kept.
+- Native: tag union and inheritance; any / all / exclude / `.` child matching; hide keeps simulating, freeze holds
+  bits; stop: empty name kills, missing Signal kills, present Signal is sent once (repeat stops do not resend; a later
+  empty-name stop kills); kill frees at once and allocates nothing in the frame; effect tags never match game queries
+  and game tags never reach World Fields.
+- .NET: card, package field kept separate from effect tags, free strings round-trip.
 - Engines (Unreal 5.9, Unity 6.3, Godot 4.8): pause with each time-source setting (frozen vs running, still drawn);
   slow motion (UE dilation / Unity `timeScale` / Godot `time_scale`) scaled vs real; UE owner `CustomTimeDilation`;
-  hide / freeze / end / kill by tag (pixels 0, resource count 0, tagged-excluded effects drawn).
+  hide / freeze / stop (signal and kill) by tag (pixels 0, resource count 0, tagged-excluded effects drawn).
 
 ## Order of work
 
 1. Core: instance game tags, creation options, operations, find, C ABI, native tests.
-2. Converter / editor: Game Tags card, package field, tag list, MCP.
+2. Converter / editor: Game Tags card, package field, MCP.
 3. Engines: time-source settings, creation with tags, operations exposed (with #290), engine tests.
 4. Docs EN/JA, skills.
 
 ## Open points
 
-1. Query default: **any** with an optional exclude list (recommended) — confirm.
-2. Should "end" on an already-ending instance or "kill" during "end" be silently fine (recommended: yes, idempotent)?
-3. Game tag list location: a separate section of the existing project tag list file (recommended) or its own file.
+None (answered 2026-12-17: query default any + exclude; one Stop with a signal name; free-string tags, no list).
