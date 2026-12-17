@@ -238,6 +238,14 @@ namespace LiberaFx.Unity
             return hash;
         }
 
+        // Diagnostics: what FragmentKey hashes.
+        internal string FragmentDescription()
+        {
+            var textures = string.Join(",", Array.ConvertAll(fragmentTextures, t => t ? t.GetInstanceID().ToString() : "0"));
+            return "ops=" + (operations?.Length ?? 0) + " out=" + outputRegister + " time=" + previousTime + " tex=" + textures +
+                " main=" + (texture ? texture.GetInstanceID() : 0) + " shared=" + (sharedKey != null);
+        }
+
         internal void BindFragment(Material material)
         {
             if (model || definition.kind != "ProceduralMaterial")

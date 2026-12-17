@@ -16,6 +16,7 @@ namespace LiberaFx.Unity
     {
         internal static bool Enabled = Environment.GetEnvironmentVariable("LIBERAFX_BATCH_DRAWS") != "0";
         internal static bool Collecting { get; private set; }
+        internal static bool Diagnostics; // tests: members carry their material's description
 
         // One CPU sprite draw of one effect in a batch: its renderer's arrays and this frame's constants (valid until the
         // renderer updates again). Main thread.
@@ -46,7 +47,8 @@ namespace LiberaFx.Unity
             internal bool measure;
             internal NativeCpuSpriteGpuBox positions;
             internal double estimate = -1;
-            internal ulong key, slot;
+            internal ulong key, slot, materialKey;
+            internal string materialDescription;
             internal long serial;
             internal bool registered, shown = true;
             // Out (flush): drawn by a batch at the last build, and the world box it was drawn with.
@@ -117,8 +119,23 @@ namespace LiberaFx.Unity
         internal static ulong Mix(ulong hash, ulong value) => (hash ^ value) * 1099511628211UL;
 
         // The member's keys: slot (without the material's per-frame values) and key (everything).
+        /// <summary>Diagnostics: each registered member's keys.</summary>
+        internal static string Describe()
+        {
+            var text = "";
+            foreach (var member in members)
+                text += "member key=" + member.key.ToString("x") + " slot=" + member.slot.ToString("x") + " material=" +
+                    member.materialKey.ToString("x") + " " + member.materialDescription + " drawn=" + member.drawn +
+                    " chain=" + member.sprites.ChainKey.ToString("x") + " shader=" + (member.material ? member.material.shader.GetInstanceID() : 0) +
+                    " layer=" + member.layer + " sort=" + member.sort.order + "/" + member.sort.group + "/" + member.sort.globalOrder + "/" +
+                    member.sort.framebuffer + "/" + member.sort.mode + "/" + (member.sort.renderView?.GetHashCode() ?? 0) +
+                    " e2w=" + member.effectToWorld.ToString("R") + " proj=" + member.projection[0].ToString("R") + "," + member.projection[1].ToString("R") + "\n";
+            return text;
+        }
+
         internal static void Key(Member member, ulong materialKey)
         {
+            member.materialKey = materialKey;
             var hash = member.sprites.ChainKey;
             hash = Mix(hash, (ulong)(member.material ? member.material.shader.GetInstanceID() : 0));
             hash = Mix(hash, (ulong)member.layer);
@@ -177,7 +194,8 @@ namespace LiberaFx.Unity
             foreach (var member in members)
             {
                 member.drawn = false;
-                if (!member.shown || member.count == 0 || !member.owner || !member.owner.gameObject.activeInHierarchy) continue;
+                if (!member.shown || member.count == 0 || !member.owner || !member.owner.gameObject.activeInHierarchy ||
+                    LiberaFxSharedSimulation.HiddenByBudget(member.owner)) continue; // #233
                 if (!groups.TryGetValue(member.key, out var list))
                 {
                     list = spareLists.Count > 0 ? spareLists.Pop() : new List<Member>();

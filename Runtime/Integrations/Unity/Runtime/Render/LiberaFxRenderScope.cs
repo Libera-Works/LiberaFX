@@ -224,6 +224,15 @@ namespace LiberaFx.Unity
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);
                 }
+                // #265: draw stacks keep their own submissions (LiberaFxCpuSpriteBatches).
+                for (var i = 0; i < scope.cpuParticleRenderers.Count; ++i)
+                {
+                    var sort = prepared.cpuParticles[i].sort;
+                    var stacked = scope.ribbons.Count > 0 || scope.gpuPrograms.Count > 0;
+                    for (var j = 0; j < prepared.cpuParticles.Length && !stacked; ++j)
+                        stacked = j != i && prepared.cpuParticles[j].sort.framebuffer == sort.framebuffer && prepared.cpuParticles[j].sort.group == sort.group;
+                    scope.cpuParticleRenderers[i].Stacked = stacked;
+                }
                 return scope;
 
                 Texture Resolve(string producer, uint output)

@@ -193,6 +193,7 @@ namespace LiberaFx.Unity
             var parts = definition.spriteAnimation?.partCount ?? 1;
             if (count == 0 || parts == 0)
             {
+                LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
                 submission.enabled = false;
                 if (slotDraw != null) slotDraw.active = false;
                 return;
@@ -256,6 +257,7 @@ namespace LiberaFx.Unity
             var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
             if (own) cam = own;
             drawnOnGpu = false;
+            if (gpuSprites == null || !LiberaFxCpuSpriteGpu.Enabled) LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
             if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)
             {
                 UpdateOnGpu(host, total, parts, procedural, extraCount, cam, effectToWorld, drawMatrix);
@@ -470,6 +472,8 @@ namespace LiberaFx.Unity
             disposed = true;
             slotDraw?.Dispose();
             slotDraw = null;
+            LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
+            batchMember = null;
             modelRenderer?.Dispose();
             modelRenderer = null;
             metaballRenderer?.Dispose();

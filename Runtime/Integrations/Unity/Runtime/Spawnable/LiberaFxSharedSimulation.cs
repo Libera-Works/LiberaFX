@@ -156,7 +156,11 @@ namespace LiberaFx.Unity
         {
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
             if (preparedCache != 0) PreparedNative.libera_prepared_cache_update(preparedCache);
-            if (count == 0) return;
+            if (count == 0)
+            {
+                LiberaFxCpuSpriteBatches.FlushIfDirty(); // #265: a batched draw that left still changes its batch
+                return;
+            }
             var valid = 0;
             for (var i = 0; i < count; ++i)
             {
@@ -191,6 +195,10 @@ namespace LiberaFx.Unity
                 }
                 // Preflight errors execute nothing; fall back per instance on the
                 // owner thread. A failed instance never suppresses other effects.
+                // #265: the CPU sprites the completions draw join batches, built once after them (End).
+                LiberaFxCpuSpriteBatches.Begin();
+                try
+                {
                 for (var i = 0; i < valid; ++i)
                 {
                     var next = ready[i]; ready[i] = default;
@@ -198,6 +206,8 @@ namespace LiberaFx.Unity
                     next.component.CompleteSharedFrame(next.host, next.time, next.delta,
                         status == NativeResult.Ok ? frames[i].result : next.host.Advance(next.time, next.delta), valid);
                 }
+                }
+                finally { LiberaFxCpuSpriteBatches.End(); }
             }
             finally { running = false; }
         }

@@ -13,6 +13,7 @@
 #include <godot_cpp/variant/dictionary.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -112,12 +113,13 @@ auto registry() -> Registry&
     return value;
 }
 
-// The instance capacity rule of draw-batching.md (needed + 1/8, in steps of 64), so a growing batch does not carry a
-// power of two of empty instances.
+// The batch MultiMesh's instance capacity.
 auto capacityFor(std::uint32_t needed) -> std::uint32_t
 {
-    const auto value = std::uint64_t{std::max(needed, 1u)} + std::max(needed, 1u) / 8;
-    return static_cast<std::uint32_t>(std::max<std::uint64_t>(64, (value + 63) / 64 * 64));
+    // Powers of two, as a draw's own MultiMesh grows (the GPU sprite chain writes its instances in place).
+    auto capacity = 64u;
+    while (capacity < needed) capacity <<= 1;
+    return capacity;
 }
 
 void releaseBatch(Batch& batch)
@@ -413,6 +415,7 @@ void flush(const void* worldKey)
         if (batch.materialSource != first.material || batch.material.is_null())
         {
             // A new material with the first member's shader and parameter values (every member's agree: the key).
+            if (std::getenv("LIBERAFX_BATCH_SHARE_MATERIAL")) batch.material = first.material; else {
             batch.material.instantiate();
             batch.material->set_shader(first.material->get_shader());
             batch.material->set_render_priority(first.material->get_render_priority());
@@ -424,6 +427,7 @@ void flush(const void* worldKey)
                     const auto name = godot::StringName(godot::Dictionary(uniforms[index]).get("name", godot::String{}));
                     if (!perDraw(name)) batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
                 }
+            }
             }
             batch.materialSource = first.material;
             batch.bound = {};
@@ -653,6 +657,19 @@ auto describe(const void* worldKey) -> godot::Array
             }
         }
         entry["parameters"] = parameters;
+        if (batch->values.is_valid())
+        {
+            const auto image = batch->values->get_image();
+            entry["values_size"] = image.is_valid() ? godot::Vector2i(image->get_width(), image->get_height()) : godot::Vector2i();
+            auto head = godot::PackedFloat32Array{};
+            if (image.is_valid())
+            {
+                const auto data = image->get_data();
+                const auto* floats = reinterpret_cast<const float*>(data.ptr());
+                for (auto index = 0; index < 24 && index * 4 < data.size(); ++index) head.push_back(floats[index]);
+            }
+            entry["values_head"] = head;
+        }
         out.push_back(entry);
     }
     return out;

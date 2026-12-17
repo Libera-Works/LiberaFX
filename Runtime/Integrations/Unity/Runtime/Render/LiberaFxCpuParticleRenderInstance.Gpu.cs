@@ -70,6 +70,44 @@ namespace LiberaFx.Unity
                 estimate = gpuSprites.SizeReach(renderParticles, total, definition.drawScale, Math.Max(Axes(effectToWorld), Axes(toWorld)));
             }
             var customSlots = renderGraph.CustomSlotCount;
+            // #265: in the shared simulation's completion the draw joins its batch instead of drawing alone.
+            if (BatchesOnGpu(procedural, extraCount))
+            {
+                var member = batchMember ??= new LiberaFxCpuSpriteBatches.Member();
+                member.sprites = gpuSprites;
+                member.material = spriteMaterial.material;
+                member.prepared = definition.spriteMaterial;
+                member.quad = quad;
+                member.owner = parent;
+                member.layer = parent.gameObject.layer;
+                member.sort = definition.sort;
+                member.statistics = statistics;
+                member.particles = renderParticles;
+                member.count = total;
+                member.custom = renderCustom;
+                member.customSlots = customSlots;
+                member.randoms = procedural ? randoms : null;
+                member.materialValues = materialValues;
+                member.procedural = procedural;
+                member.view = view;
+                member.drawMatrix = drawMatrix;
+                member.effectToWorld = effectToWorld;
+                Array.Copy(gpuProjection, member.projection, 4);
+                member.drawScale = definition.drawScale;
+                member.tier = tier;
+                member.camera = cam ? cam.transform.position : Vector3.zero;
+                member.measure = measure;
+                member.positions = positions;
+                member.estimate = estimate;
+                if (procedural && LiberaFxCpuSpriteBatches.Diagnostics) member.materialDescription = spriteMaterial.procedural.FragmentDescription();
+                LiberaFxCpuSpriteBatches.Key(member, procedural ? spriteMaterial.procedural.FragmentKey()
+                    : (ulong)(uint)spriteMaterial.material.ComputeCRC());
+                LiberaFxCpuSpriteBatches.Submit(member);
+                submission.enabled = false; // the batch draws it
+                drawnOnGpu = true;
+                return;
+            }
+            LiberaFxCpuSpriteBatches.Leave(batchMember);
             gpuSprites.LodFade = renderGraph.ReadsLodFade ? FadeFor() : new Vector4(1, 1, 0, 0); // #249
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, gpuProjection,
                 drawMatrix, definition.drawScale, tier, effectToWorld);
@@ -136,6 +174,23 @@ namespace LiberaFx.Unity
                 slotDraw.active = true;
             }
             statistics?.GeometryUpload(total);
+        }
+
+        // #265: this draw's member of its batch (LiberaFxCpuSpriteBatches) while it batches.
+        private LiberaFxCpuSpriteBatches.Member batchMember;
+
+        /// <summary>#265: set by the scope: it also draws ribbons or GPU particles, or another CPU card shares this card's
+        /// Sort Group (a draw stack keeps its own submissions: a batch per card would interleave overlapping stacks).</summary>
+        internal bool Stacked;
+
+        // Whether this frame's draw joins a batch: the shared simulation is collecting, and nothing views hide per effect
+        // (LOD entry, LOD Fade) and it is not in a draw stack; a Position output carries the members' places.
+        private bool BatchesOnGpu(bool procedural, int extraCount)
+        {
+            var sort = definition.sort;
+            return LiberaFxCpuSpriteBatches.Collecting && !Stacked && slotDraw == null && extraCount == 0 && sort.order == 0 &&
+                (sort.lod == null || sort.lodEntry < 0) && !renderGraph.ReadsLodFade && submission.fadeGroup < 0 &&
+                definition.cpuSpriteGpu.slots[0] >= 0 && (!procedural || spriteMaterial.procedural != null);
         }
 
         // #249: this draw's LOD Fade (marks its entry as reading it).

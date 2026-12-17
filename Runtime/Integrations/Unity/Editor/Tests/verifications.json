@@ -41,6 +41,14 @@
       "timeoutSeconds": 600,
       "$comment": "#151 fix 2b: CPU sprites on the GPU sprite chain equal the CPU path (fountain, composition, Direct Draw sprite, CameraDustAhead), and TIMING lines for both paths."
     },
+    "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run": {
+      "env": {
+        "LIBERAFX_DRAW_BATCHING_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#265: CPU sprites of the shared simulation on the GPU sprite chain draw in batches; the batched picture equals each effect drawn alone (play mode, time stopped), batches return when switched on again."
+    },
     "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
       "env": {
         "LIBERAFX_UNITS_FIXTURES": "{fixtures}/units"
