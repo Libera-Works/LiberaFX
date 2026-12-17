@@ -92,9 +92,9 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
 
 | Engine | Decal | Soft particles |
 | --- | --- | --- |
-| Godot (mobile, forward_plus) | Pass: 30.0–30.6° against 30.0°, elongation 4.0 (the Z flip is handled) | Pass: soft 0.06 against hard 0.16 near the ground; 0.62 = 0.62 at 0.8 m |
-| Unity 6.3 URP (DBuffer) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px = the 2 × 0.5 m box at 72 px/m | Pass: soft 0.024 against hard 0.067 near the ground; 0.129 = 0.129 at 0.8 m |
-| Unreal Engine 5.9 (D3D12) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px; the engine's default deferred decal material | Pass: soft 0.145 against hard 0.396 near the ground; 0.362 = 0.362 at 0.8 m |
+| Godot (mobile, forward_plus) | Pass: 30.0–30.6° against 30.0°, elongation 4.0 (the Z flip is handled) | Pass: soft 0.168 against hard 0.402 near the ground; 0.366 = 0.366 at 0.8 m (2026-12-17, linear) |
+| Unity 6.3 URP (DBuffer) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px = the 2 × 0.5 m box at 72 px/m | Pass: soft 0.144 against hard 0.397 near the ground; 0.366 = 0.366 at 0.8 m (2026-12-17, linear) |
+| Unreal Engine 5.9 (D3D12) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px; the engine's default deferred decal material | Pass: soft 0.097 against hard 0.383 near the ground; 0.366 = 0.366 at 0.8 m (2026-12-17, linear) |
 
 The Unity check (`LiberaVisualDecalSoftVerification`) saves a URP asset and Universal Renderer under
 `Assets/LiberaFxVisualCheckUrp`, with a Decal renderer feature stored as a sub-asset of the renderer and Depth Texture
