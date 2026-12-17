@@ -408,42 +408,40 @@ auto PathIndex::query(std::size_t slot, std::uint64_t id) const noexcept -> Path
     }
     return result;
 }
-auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
+// #270: one function per particle operation (the former branches of System::invoke, unchanged), found once per
+// operation by particleOperation(); the batch runs every Call through them the same way.
+struct System::ParticleOps final
 {
-    auto& context = *static_cast<Callback*>(call.context);
-    auto& system = *context.system;
-    if (context.operation == 0x37)
-    {
-        if (std::isfinite(call.inputs[0]) && call.inputs[0] > 0.0)
-        {
-            const auto count = static_cast<std::uint64_t>(std::floor(call.inputs[0]));
-            system.triggeredBurst = static_cast<std::uint32_t>(
-                system.triggeredBurst + std::min<std::uint64_t>(UINT32_MAX - system.triggeredBurst, count));
-        }
-        call.selectedBranch = 0;
-        return Result::Ok;
-    }
-    if (context.operation == 0x36)
-    {
-        if (system.incomingCount == system.incoming.size())
-        {
-            ++system.droppedSignals; // #109: a full signal queue drops and counts the signal.
-            call.selectedBranch = 0;
-            return Result::Ok;
-        }
-        system.incoming[system.incomingCount++] = {context.node, context.stage};
-        call.selectedBranch = 0;
-        return Result::Ok;
-    }
-    if (system.currentSlot() == UINT32_MAX)
-    {
-        return Result::NotReady;
-    }
-    const auto particle = system.currentSlot();
+    static auto op0(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op1(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op2(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op3(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op5(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op6(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op7(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op8(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op9(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op10(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op11(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op12(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op13(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op14(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op15(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op16(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op17(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op18(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op19(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op20(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op21(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto op22(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+};
+
+auto System::ParticleOps::op0(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
     auto& particleData = system.particleData;
-    auto operation = context.operation;
-    if (operation == 0x6B || operation == 0x6C)
-    {
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         // Particle Path Position (Break segments). 0x6C Bool: kind 0 found.
         // 0x6B Float, segment-local: 1 index, 2 count, 3 normalized,
         // 4 distance, 5 length, 6 previous (older) ID, 7 next (newer) ID,
@@ -465,9 +463,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             path.distance, path.length, path.previousId, path.nextId, path.segmentId};
         call.outputs[0] = values[selector];
         return Result::Ok;
-    }
-    if (operation == 0x76)
-    {
+}
+
+auto System::ParticleOps::op1(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
         const auto in = [&call](unsigned input, unsigned lane) { return static_cast<double>(call.inputs[input * 4 + lane]); };
         const double position[3] = {in(0, 0), in(0, 1), in(0, 2)}, velocity[3] = {in(1, 0), in(1, 1), in(1, 2)};
@@ -480,9 +482,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         }
         call.outputs[call.outputSlots[2].offset] = static_cast<float>(response.hit);
         return Result::Ok;
-    }
-    if (operation == 0x70 || operation == 0x72 || operation == 0x75)
-    {
+}
+
+auto System::ParticleOps::op2(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         // World Field (#82 W2): selector, Field index (inputs four lanes apart).
         // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
         // 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
@@ -523,9 +529,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3]};
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
         return Result::Ok;
-    }
-    if (operation >= 0x67 && operation <= 0x69)
-    {
+}
+
+auto System::ParticleOps::op3(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         const auto selectorValue = call.inputs[8];
         if (!std::isfinite(selectorValue) || std::floor(selectorValue) != selectorValue || selectorValue < 0 ||
             selectorValue > 5)
@@ -560,8 +570,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             neighbors.nearestDistance, neighbors.complete ? 1.0 : 0.0};
         call.outputs[0] = scalars[selector];
         return Result::Ok;
-    }
-    if (operation == 0x49) {
+}
+
+auto System::ParticleOps::op4(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         // The same float steps as the graph it replaces (Age / Lifetime, Clamp 0..1, 1 - x), so both agree bit for bit.
         const auto age=static_cast<float>(particleData.age[particle]), life=static_cast<float>(particleData.life[particle]);
         if (life==0) return Result::DivideByZero;
@@ -570,18 +585,33 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.outputs[0]=call.inputs[0]; call.outputs[1]=call.inputs[4]; call.outputs[2]=call.inputs[8];
         call.outputs[3]=1.0f-std::max(0.0f,std::min(ratio,1.0f));
         return Result::Ok;
-    }
-    if (operation >= 0x5c && operation <= 0x5f) {
+}
+
+auto System::ParticleOps::op5(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         const auto row = static_cast<std::size_t>(operation - 0x5c);
         for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.deltaEmitterMatrix[row * 4 + lane]);
         return Result::Ok;
-    }
-    if (operation == 0x60) {
+}
+
+auto System::ParticleOps::op6(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         std::transform(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
         return Result::Ok;
-    }
+}
+
     // Point Sets (docs/design/point-sets-attributes.md). Inputs are four-lane slots.
-    if (operation == 0x90 || operation == 0x96) {
+auto System::ParticleOps::op7(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         const auto setIndex = call.inputs[0], domainIndex = call.inputs[4];
         if (!std::isfinite(setIndex) || !std::isfinite(domainIndex) || setIndex < 0 ||
             !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kLbDomainCount)
@@ -607,10 +637,15 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (status != Result::Ok) return status;
         point_set::encode(location, call.outputs);
         return Result::Ok;
-    }
+}
+
     // Curve Location (#105): a curve set, a value, a mode (0 u as given, 1 Sweep: effect time / duration,
     // 2 Uniform: spread over the particles spawned in this step) and the Sweep duration.
-    if (operation == 0x99) {
+auto System::ParticleOps::op8(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         const auto setIndex = call.inputs[0], mode = call.inputs[8];
         if (!std::isfinite(setIndex) || setIndex < 0 || !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) ||
             !(mode == 0 || mode == 1 || mode == 2))
@@ -642,8 +677,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (status != Result::Ok) return status;
         point_set::encode(location, call.outputs);
         return Result::Ok;
-    }
-    if ((operation >= 0x92 && operation <= 0x95) || operation == 0x9a) {
+}
+
+auto System::ParticleOps::op9(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         auto location = point_set::Location{};
         auto status = point_set::decode(call.inputs, location);
         if (status != Result::Ok) return status;
@@ -665,21 +705,34 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
         for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
         return Result::Ok;
-    }
-    if (operation == 0x97) {
+}
+
+auto System::ParticleOps::op10(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
         const auto first = static_cast<long long>(std::llround(call.inputs[0]));
         if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
         for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = particleData.custom[static_cast<std::size_t>(first) + lane][particle];
         return Result::Ok;
-    }
-    if (operation == 5)
-    {
+}
+
+auto System::ParticleOps::op11(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         call.selectedBranch = 0;
         return Result::Ok;
-    }
-    if (operation >= 0x10 && operation <= 0x18)
-    {
+}
+
+auto System::ParticleOps::op12(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         switch (operation)
         {
         case 0x10: for (auto lane=0u; lane<3; ++lane) { call.outputs[lane]=particleData.position[lane][particle]; }; break;
@@ -694,24 +747,36 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         default: return Result::InvalidArgument;
         }
         return Result::Ok;
-    }
+}
+
     // #152 Spawn Index: the particle's place among the particles spawned in this step (0, 1, ...); -1 for an older one.
-    if (operation == 0x29)
-    {
+auto System::ParticleOps::op13(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
         call.outputs[0] = index >= 0 && index < static_cast<double>(system.spawnCount) ? index : -1.0;
         return Result::Ok;
-    }
-    if (operation == 0x19)
-    {
+}
+
+auto System::ParticleOps::op14(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
         const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
         if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
         call.outputs[0] = particleData.custom[static_cast<std::size_t>(slotIndex)][particle];
         return Result::Ok;
-    }
-    if (operation == 0x6A)
-    {
+}
+
+auto System::ParticleOps::op15(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         // Typed Bool form of Read Particle By ID "found" (attr 0 only). Same
         // lookup and fallbacks as op 0x1A attr 0: an invalid, non-positive or
         // absent ID reads false, never an error. Other attributes are rejected
@@ -737,9 +802,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             call.outputs[0] = 1.0;
         }
         return Result::Ok;
-    }
-    if (operation >= 0x1A && operation <= 0x1D)
-    {
+}
+
+auto System::ParticleOps::op16(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         const auto width = operation == 0x1A ? 1u : operation == 0x1B ? 2u : operation == 0x1C ? 3u : 4u;
         for (auto lane = 0u; lane < width; ++lane) { call.outputs[lane] = 0.0; }
         // Inputs are 4-lane records: id = inputs[0], attr = inputs[4], slot = inputs[8].
@@ -778,9 +847,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         default: break;
         }
         return Result::Ok;
-    }
-    if (operation == 0x98)
-    {
+}
+
+auto System::ParticleOps::op17(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
         const auto first = static_cast<long long>(std::llround(call.inputs[0]));
         if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
@@ -789,33 +862,49 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         for (auto lane = 0u; lane < 4; ++lane) particleData.custom[static_cast<std::size_t>(first) + lane][particle] = call.inputs[4 + lane];
         call.selectedBranch = 0;
         return Result::Ok;
-    }
-    if (operation == 0xC1)
-    {
+}
+
+auto System::ParticleOps::op18(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         double records[16];
         std::copy_n(call.inputs, 16, records);
         if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
         call.selectedBranch = 0;
         return Result::Ok;
-    }
+}
+
     // #152 Emit Event: the particle as it is now becomes an event point (Event Points with Emitted events read it).
-    if (operation == 0x28)
-    {
+auto System::ParticleOps::op19(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         system.recordEventPoint(kLbEventEmitted, particle);
         call.selectedBranch = 0;
         return Result::Ok;
-    }
-    if (operation == 0x27)
-    {
+}
+
+auto System::ParticleOps::op20(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         if (!std::isfinite(call.inputs[0]) || !std::isfinite(call.inputs[4])) return Result::InvalidArgument;
         const auto slotIndex = static_cast<long long>(std::llround(call.inputs[0]));
         if (slotIndex < 0 || static_cast<std::size_t>(slotIndex) >= particleData.custom.size()) return Result::InvalidArgument;
         particleData.custom[static_cast<std::size_t>(slotIndex)][particle] = call.inputs[4];
         call.selectedBranch = 0;
         return Result::Ok;
-    }
-    if (operation >= 0x20 && operation <= 0x26)
-    {
+}
+
+auto System::ParticleOps::op21(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         if (operation == 0x20)
         {
             for (auto lane=0u; lane<3; ++lane) { particleData.position[lane][particle]=call.inputs[lane]; };
@@ -859,9 +948,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         }
         call.selectedBranch = 0;
         return Result::Ok;
-    }
-    if (operation >= 0x42 && operation <= 0x44)
-    {
+}
+
+auto System::ParticleOps::op22(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& particleData = system.particleData;
+    const auto operation = context.operation;
+    (void)particleData; (void)operation; (void)particle;
         // #213: the particle's Seed with the reserved shape sample, as the GPU's emitter shape lowering.
         const auto seed = particleSeed(system.seed, particleData.id[particle]);
         const auto index = math::kLbRandomShapeSample;
@@ -901,8 +994,69 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             }
         }
         return Result::Ok;
+}
+
+auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOperation
+{
+    if (operation == 0x6B || operation == 0x6C) return &ParticleOps::op0;
+    if (operation == 0x76) return &ParticleOps::op1;
+    if (operation == 0x70 || operation == 0x72 || operation == 0x75) return &ParticleOps::op2;
+    if (operation >= 0x67 && operation <= 0x69) return &ParticleOps::op3;
+    if (operation == 0x49) return &ParticleOps::op4;
+    if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::op5;
+    if (operation == 0x60) return &ParticleOps::op6;
+    if (operation == 0x90 || operation == 0x96) return &ParticleOps::op7;
+    if (operation == 0x99) return &ParticleOps::op8;
+    if ((operation >= 0x92 && operation <= 0x95) || operation == 0x9a) return &ParticleOps::op9;
+    if (operation == 0x97) return &ParticleOps::op10;
+    if (operation == 5) return &ParticleOps::op11;
+    if (operation >= 0x10 && operation <= 0x18) return &ParticleOps::op12;
+    if (operation == 0x29) return &ParticleOps::op13;
+    if (operation == 0x19) return &ParticleOps::op14;
+    if (operation == 0x6A) return &ParticleOps::op15;
+    if (operation >= 0x1A && operation <= 0x1D) return &ParticleOps::op16;
+    if (operation == 0x98) return &ParticleOps::op17;
+    if (operation == 0xC1) return &ParticleOps::op18;
+    if (operation == 0x28) return &ParticleOps::op19;
+    if (operation == 0x27) return &ParticleOps::op20;
+    if (operation >= 0x20 && operation <= 0x26) return &ParticleOps::op21;
+    if (operation >= 0x42 && operation <= 0x44) return &ParticleOps::op22;
+    return nullptr;
+}
+
+auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
+{
+    auto& context = *static_cast<Callback*>(call.context);
+    auto& system = *context.system;
+    if (context.operation == 0x37)
+    {
+        if (std::isfinite(call.inputs[0]) && call.inputs[0] > 0.0)
+        {
+            const auto count = static_cast<std::uint64_t>(std::floor(call.inputs[0]));
+            system.triggeredBurst = static_cast<std::uint32_t>(
+                system.triggeredBurst + std::min<std::uint64_t>(UINT32_MAX - system.triggeredBurst, count));
+        }
+        call.selectedBranch = 0;
+        return Result::Ok;
     }
-    return Result::InvalidArgument;
+    if (context.operation == 0x36)
+    {
+        if (system.incomingCount == system.incoming.size())
+        {
+            ++system.droppedSignals; // #109: a full signal queue drops and counts the signal.
+            call.selectedBranch = 0;
+            return Result::Ok;
+        }
+        system.incoming[system.incomingCount++] = {context.node, context.stage};
+        call.selectedBranch = 0;
+        return Result::Ok;
+    }
+    if (system.currentSlot() == UINT32_MAX)
+    {
+        return Result::NotReady;
+    }
+    const auto run = particleOperation(context.operation);
+    return run ? run(system, context, system.currentSlot(), call) : Result::InvalidArgument;
 }
 
 auto System::observe(void* context, const std::uint8_t nodeId[16]) noexcept -> Result

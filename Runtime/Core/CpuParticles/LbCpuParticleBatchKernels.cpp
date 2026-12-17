@@ -259,25 +259,37 @@ auto System::callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const
     }
     invocation.inputs = inputs;
     invocation.outputs = outputs;
-    for (auto p = std::size_t{}; p < size; ++p)
-    {
-        const auto slot = particles[p];
+    // #270: every per-particle Call runs through this one block loop: particles in order, the first error returned.
+    // A Core particle operation is found once per block and called directly; any other node calls its function.
+    const auto runBlock = [&](auto&& call) noexcept -> Result {
+        const float* inputColumns[kLbCustomMaxInputs];
         for (auto input = 0u; input < descriptor->inputCount; ++input)
+            inputColumns[input] = plan.column(plan.inputs[step.firstInput + input]);
+        float* outputColumns[kLbCustomMaxOutputs * 16];
+        for (auto word = 0u; word < outputWords; ++word) outputColumns[word] = plan.column(step.output + word);
+        for (auto p = std::size_t{}; p < size; ++p)
         {
-            const auto* column = plan.column(plan.inputs[step.firstInput + input]);
-            for (auto word = 0u; word < inputSlots[input].words; ++word)
-                std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * plan.width + p, sizeof(float));
+            const auto slot = particles[p];
+            for (auto input = 0u; input < descriptor->inputCount; ++input)
+                for (auto word = 0u; word < inputSlots[input].words; ++word)
+                    std::memcpy(inputs + inputSlots[input].offset + word, inputColumns[input] + std::size_t{word} * plan.width + p,
+                        sizeof(float));
+            setCurrent(slot);
+            invocation.time = particleData.age[slot];
+            invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[slot]);
+            const auto status = call(slot);
+            if (status != Result::Ok) return status;
+            if (!finiteOutputs(1, [&](std::uint32_t word, std::size_t) { return outputs[word]; })) return Result::NonFinite;
+            for (auto word = 0u; word < outputWords; ++word) std::memcpy(outputColumns[word] + p, outputs + word, sizeof(float));
         }
-        setCurrent(slot);
-        invocation.time = particleData.age[slot];
-        invocation.realInstanceAge = std::max(0.0, realTime - particleData.realStart[slot]);
-        const auto status = descriptor->function(invocation);
-        if (status != Result::Ok) return status;
-        if (!finiteOutputs(1, [&](std::uint32_t word, std::size_t) { return outputs[word]; })) return Result::NonFinite;
-        for (auto word = 0u; word < outputWords; ++word)
-            std::memcpy(plan.column(step.output + word) + p, outputs + word, sizeof(float));
-    }
-    return Result::Ok;
+        return Result::Ok;
+    };
+    const auto* callback = descriptor->function == System::invoke && descriptor->context != nullptr
+        ? static_cast<const Callback*>(descriptor->context) : nullptr;
+    if (callback != nullptr && callback->system == this)
+        if (const auto operation = particleOperation(callback->operation))
+            return runBlock([&](std::uint32_t slot) noexcept { return operation(*this, *callback, slot, invocation); });
+    return runBlock([&](std::uint32_t) noexcept { return descriptor->function(invocation); });
 }
 
 auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,

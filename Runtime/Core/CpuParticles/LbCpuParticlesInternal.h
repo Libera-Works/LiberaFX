@@ -836,6 +836,10 @@ struct System final {
     Result publish(const Io& io, const double* values, double time) noexcept;
     Result collect(Instance& instance, std::uint32_t stage, double time) noexcept;
     static Result invoke(CustomNodeInvocation& call) noexcept;
+    struct ParticleOps;
+    // #270: a particle operation's body for one particle (slot), as System::invoke runs it; nullptr when unknown.
+    using ParticleOperation = Result (*)(System&, const Callback&, std::uint32_t, CustomNodeInvocation&) noexcept;
+    static ParticleOperation particleOperation(std::uint32_t operation) noexcept;
     static Result observe(void* context, const std::uint8_t nodeId[16]) noexcept;
 };
 // Particle Field (LbCpuParticleGather.cpp): the values this system's captured points give the Particle Fields it feeds.
