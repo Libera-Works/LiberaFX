@@ -2,6 +2,7 @@
 // Argument: a package with a Game I/O input Signal "trigger" (CpuPool-gameio.lfxp).
 #include "liberafx/LbInterop.h"
 #include "liberafx/LbInteropGameTags.h"
+#include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <iostream>

@@ -64,7 +64,7 @@ void fnv(std::uint64_t& hash, const std::uint8_t* bytes, std::size_t count)
 
 auto keyOf(const Emitter& emitter) -> std::uint64_t
 {
-    auto hash = 14695981039346656037ull;
+    std::uint64_t hash = 14695981039346656037ull;
     const std::uint32_t shape[] = {emitter.capacity, emitter.customFloatStride, static_cast<std::uint32_t>(emitter.kernels.size())};
     fnv(hash, reinterpret_cast<const std::uint8_t*>(shape), sizeof(shape));
     for (const auto& kernel : emitter.kernels) fnv(hash, kernel.packet.ptr(), static_cast<std::size_t>(kernel.packet.size()));
