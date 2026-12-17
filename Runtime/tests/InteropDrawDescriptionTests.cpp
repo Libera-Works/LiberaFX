@@ -145,7 +145,7 @@ void crafted()
         "sortGroups":[{"name":"Default","globalOrder":0},{"name":"Front","globalOrder":5}],
         "cpuParticleVersion":1,"cpuParticles":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"/Game/Ribbon",
         "materials":[{"slot":0,"path":"/Game/M"}],"textures":[],"billboard":false,
-        "target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","padding":0,"extent":[1,2,3]},
+        "viewDependent":17,"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","padding":0,"extent":[1,2,3]},
         "inputs":[{"id":"width","width":1,"sourceNodeId":null,"sourceComponent":0,"defaults":[1],"materialParameter":null},
         {"id":"tint","width":4,"sourceNodeId":"22222222-2222-2222-2222-222222222222","sourceComponent":0,"defaults":[1,1,1,1],
          "materialParameter":{"name":"Tint","kind":"vector","slot":0,"association":0,"index":-1}},
@@ -180,6 +180,8 @@ void crafted()
     require(libera_render_description_draw(handle, 0, &draw) == LIBERA_OK);
     require(draw.kind == LIBERA_DRAW_RIBBON && draw.nodeId[0] == 0x11 && draw.globalOrder == 5 && draw.order == 3 &&
         draw.sortGroup == 1 && draw.boundsMode == LIBERA_DRAW_BOUNDS_FIXED && draw.boundsExtent[2] == 3);
+    // #285 the view dependence bits pass through (view rows + camera-facing ribbon).
+    require(draw.viewDependent == (LIBERA_VIEW_DEPENDENT_VIEW_ROWS | LIBERA_VIEW_DEPENDENT_RIBBON_FACING));
     require(text(libera_render_description_draw_string, handle, 0, LIBERA_DRAW_STRING_MATERIAL) == "/Game/Ribbon");
     require(listText(handle, 0, LIBERA_DRAW_LIST_MATERIALS, 0, 0) == "/Game/M");
     auto input = LiberaDrawInput{};

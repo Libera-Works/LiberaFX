@@ -102,7 +102,18 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     /* #226 Sprite / Model: the sort method (0 exact, 1 cells, 2 buckets) and its resolution (cells per axis 2..8,
        buckets 16..512; 0 for exact). */
     uint32_t sortMethod, sortResolution;
+    /* #285 why the draw depends on the camera that draws it (LIBERA_VIEW_DEPENDENT_* bits); 0 = evaluate once per step
+       and share between cameras, else evaluate once per camera that draws it (docs/design/camera-views.md). */
+    uint32_t viewDependent, reserved1;
 } LiberaDrawInfo;
+
+enum {
+    LIBERA_VIEW_DEPENDENT_VIEW_ROWS = 1,
+    LIBERA_VIEW_DEPENDENT_PROJECTION = 2,
+    LIBERA_VIEW_DEPENDENT_LOD_FADE = 4,
+    LIBERA_VIEW_DEPENDENT_SORT = 8,
+    LIBERA_VIEW_DEPENDENT_RIBBON_FACING = 16
+};
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInput {
     uint32_t structSize;

@@ -44,6 +44,8 @@ void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::ve
 
 // A Ribbon renderer entry of cpuParticles[] (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
+// #285 the draw's "viewDependent" bits (absent = 0).
+auto viewDependence(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 
 // The configuration's proceduralResources (LbDrawDescriptionProcedural.cpp): out.procedural and proceduralBytes.
 auto procedural(Reader& reader, const json::Value& root, RenderDescription& out) -> bool;

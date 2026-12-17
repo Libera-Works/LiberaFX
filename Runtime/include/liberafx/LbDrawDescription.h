@@ -30,6 +30,17 @@ namespace liberafx::gpu_payload { struct RenderProgram; }
 
 namespace liberafx::draw {
 
+// #285 why a draw depends on the camera that draws it (docs/design/camera-views.md, "Per-view evaluation"). Values
+// match the compiler's ViewDependence and LIBERA_VIEW_DEPENDENT_*. A draw with any bit is evaluated once per camera.
+enum ViewDependence : std::uint32_t {
+    kLbViewDependentViewRows = 1,     // the Render Graph reads the Render View matrix rows
+    kLbViewDependentProjection = 2,   // the Render Graph reads the Render View projection
+    kLbViewDependentLodFade = 4,      // the Render Graph reads LOD Fade (decided per camera)
+    kLbViewDependentSort = 8,         // sorted by View Depth or Distance
+    kLbViewDependentRibbonFacing = 16 // a camera-facing ribbon
+};
+inline constexpr std::uint32_t kLbViewDependentAll = 31;
+
 using Id = std::array<std::uint8_t, 16>; // compiler big-endian GUID bytes, as everywhere in packages
 
 enum class Kind : std::uint32_t {
@@ -214,6 +225,9 @@ struct Draw final {
     // gpuRenderFallback says why (the draw stays on the CPU path).
     std::optional<CpuSpriteGpuProgram> gpuRenderGraph;
     std::string gpuRenderFallback;
+    // #285 why the draw depends on the camera that draws it (ViewDependence bits, docs/design/camera-views.md
+    // "Per-view evaluation"); 0 = evaluated once per step and shared by every camera.
+    std::uint32_t viewDependent = 0;
     std::optional<std::array<Id, 4>> drawMatrix;
     std::optional<SpriteAnimation> spriteAnimation;
     std::optional<Id> proceduralTexture, proceduralMaterial, proceduralModel;

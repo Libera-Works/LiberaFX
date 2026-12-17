@@ -85,10 +85,12 @@ public static partial class CpuParticleCompilation
                 var metaballRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var metaballMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
+                var metaballGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 return (object)new CpuParticleMetaballDescriptor(system.Id, "metaball",
-                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), metaballRows,
+                    Convert.ToBase64String(metaballGraph.Binary), metaballRows,
                     isoLevel, voxelSize, maxGridResolution)
                 {
+                    ViewDependent = (uint)ViewDependenceRules.Of(metaballGraph.Inputs),
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -114,9 +116,11 @@ public static partial class CpuParticleCompilation
                     throw new InvalidDataException(DecalRenderer.ProceduralMaterialUnsupported(draw.Name));
                 if (ParticleMaterialBindings.Read(draw.Parameters).Count > 0)
                     throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
+                var decalGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 return (object)new CpuParticleDecalDescriptor(system.Id, "decal",
-                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), decalRows, maxAngle)
+                    Convert.ToBase64String(decalGraph.Binary), decalRows, maxAngle)
                 {
+                    ViewDependent = (uint)ViewDependenceRules.Of(decalGraph.Inputs),
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -147,9 +151,11 @@ public static partial class CpuParticleCompilation
                             resources?.GetInstancePath(modelSource.Id, item.Scope.Take(item.Scope.Count - 1).ToArray())
                                 ?? item.Scope.Take(item.Scope.Count - 1).ToArray(), draw.Id, flatIncoming)
                         : throw new InvalidDataException($"Model renderer '{draw.Name}' needs an Engine Model or a Procedural Model on its Model pin.");
+                var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 return (object)new CpuParticleModelDescriptor(system.Id, "model",
-                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), modelRows, payload)
+                    Convert.ToBase64String(modelGraph.Binary), modelRows, payload)
                 {
+                    ViewDependent = (uint)ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -198,6 +204,7 @@ public static partial class CpuParticleCompilation
                 inputs.Length > 0 ? inputs : null)
             {
                 FrameBlend = frameBlend,
+                ViewDependent = (uint)ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
                 SoftParticles = SpriteSoftParticles.Resolve(draw.Parameters, path, draw.Name),
                 RendererId = draw.Id,
                 Target = RenderTargets.Resolve(draw),
@@ -228,6 +235,8 @@ public static partial class CpuParticleCompilation
         /// <summary>#226 cells / buckets (particle-sort-methods.md); null = exact.</summary>
         [JsonPropertyName("sortMethod"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMethod { get; init; }
         [JsonPropertyName("sortResolution"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public uint? SortResolution { get; init; }
+        /// <summary>#285 why the draw depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+        [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -250,6 +259,8 @@ public static partial class CpuParticleCompilation
     {
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        /// <summary>#285 why the draw depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+        [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin (the engine's decal material).</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -271,6 +282,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
         [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        /// <summary>#285 why the draw depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+        [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -395,6 +408,8 @@ public static partial class CpuParticleCompilation
         /// <summary>#226 cells / buckets (particle-sort-methods.md); null = exact.</summary>
         [JsonPropertyName("sortMethod"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMethod { get; init; }
         [JsonPropertyName("sortResolution"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public uint? SortResolution { get; init; }
+        /// <summary>#285 why the draw depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+        [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
         /// <summary>

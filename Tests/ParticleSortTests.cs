@@ -42,6 +42,29 @@ public static class ParticleSortTests
         foreach (var (mode, name) in new[] { ("ViewDepth", "viewDepth"), ("Distance", "distance"), ("OldestFirst", "oldestFirst"),
                      ("YoungestFirst", "youngestFirst") })
             Require(Config(WithSort(cpu, mode)).Contains($"\"sortMode\":\"{name}\"", StringComparison.Ordinal), $"{mode} reaches the package.");
+        // #285: a View Depth / Distance sort makes the draw view-dependent (bit Sort); the age orders do not.
+        uint ViewBits(GraphSnapshot graph)
+        {
+            using var config = JsonDocument.Parse(Config(graph));
+            var draw = config.RootElement.GetProperty("cpuParticles").EnumerateArray()
+                .First(item => item.TryGetProperty("sortMode", out _) || !item.TryGetProperty("kind", out var kind) ||
+                    kind.GetString() != "ribbon");
+            return draw.TryGetProperty("viewDependent", out var bits) ? bits.GetUInt32() : 0u;
+        }
+        var unsorted = ViewBits(cpu);
+        Require((unsorted & (uint)ViewDependence.Sort) == 0, "An unsorted draw has no Sort view dependence.");
+        Require(ViewBits(WithSort(cpu, "ViewDepth")) == (unsorted | (uint)ViewDependence.Sort) &&
+            ViewBits(WithSort(cpu, "Distance")) == (unsorted | (uint)ViewDependence.Sort),
+            "View Depth and Distance sorts add the Sort view dependence (#285).");
+        Require(ViewBits(WithSort(cpu, "OldestFirst")) == unsorted && ViewBits(WithSort(cpu, "YoungestFirst")) == unsorted,
+            "Age orders do not depend on the camera.");
+        Require(ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.ViewRow, 4, 0),
+                new(Guid.Empty, RenderGraphInputSource.DrawRow, 4, 0), new(Guid.Empty, RenderGraphInputSource.ViewProjection, 4, 0),
+                new(Guid.Empty, RenderGraphInputSource.LodFade, 4, 0)], "viewDepth", ribbonCameraFacing: true) ==
+            (ViewDependence.ViewRows | ViewDependence.Projection | ViewDependence.LodFade | ViewDependence.Sort |
+             ViewDependence.RibbonFacing) &&
+            ViewDependenceRules.Of([new(Guid.Empty, RenderGraphInputSource.Particle, 3, 0)]) == ViewDependence.None,
+            "Each view input maps to its view dependence bit; particle and draw inputs to none.");
         try
         {
             Config(WithSort(cpu, "Random"));

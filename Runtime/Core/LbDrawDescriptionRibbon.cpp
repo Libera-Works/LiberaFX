@@ -104,7 +104,7 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
 {
     draw.kind = Kind::Ribbon;
     if (!reader.id(item["nodeId"], draw.nodeId)) return reader.fail(path, "missing or bad nodeId");
-    if (!reader.target(item["target"], path, draw.target) ||
+    if (!viewDependence(reader, item, path, draw) || !reader.target(item["target"], path, draw.target) ||
         !reader.bounds(item["bounds"], path, Bounds{BoundsMode::Auto, 0.5, {}, {}}, draw.bounds) ||
         !reader.optionalId(item["proceduralTexture"], path + ".proceduralTexture", draw.proceduralTexture) ||
         !reader.optionalId(item["proceduralMaterial"], path + ".proceduralMaterial", draw.proceduralMaterial) ||

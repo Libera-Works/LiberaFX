@@ -390,6 +390,7 @@ public static class RibbonRendererCompiler
         // A Ribbon with a Render Graph (Direct Draw's Ribbon card): each list or history point is evaluated as a
         // particle (position, size = width, color); the Draw Matrix (BindDrawMatrices) is its context.
         string? renderGraph = null;
+        IReadOnlyList<RenderGraphInputBinding>? renderGraphInputs = null;
         Guid[]? drawMatrixRowNodeIds = null;
         // The Ribbon renderer's own Draw Matrix (BindDrawMatrices), when connected: the Render Graph context of a
         // list / history ribbon; on a particle or Field topology it applies on top of the producer's (#92).
@@ -403,9 +404,12 @@ public static class RibbonRendererCompiler
         // no Draw Matrix draws its points as they are (no Render Graph to evaluate), as a plain point-list ribbon did.
         var customGraph = node.ChildGraph is { } own && !IsDefaultRenderGraph(node.Kind, own);
         if (particles is null && (customGraph || hasDrawMatrix) || particles is { Gpu: false })
-            renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(
-                node.ChildGraph is null ? node with { ChildGraph = DefaultRenderGraph(node) } : node,
-                resources).Binary);
+        {
+            var compiled = RenderGraphCompilation.Compile(
+                node.ChildGraph is null ? node with { ChildGraph = DefaultRenderGraph(node) } : node, resources);
+            renderGraph = Convert.ToBase64String(compiled.Binary);
+            renderGraphInputs = compiled.Inputs;
+        }
         if ((renderGraph is not null || particles is not null) && hasDrawMatrix) drawMatrixRowNodeIds = drawRows;
         // #92: a particle topology is built in effect world: the producer CPU system's Draw Matrix rows (bound by
         // CpuParticleCompilation when its Draw Matrix is connected; identity otherwise) place its particles first.
@@ -421,7 +425,10 @@ public static class RibbonRendererCompiler
             proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
             billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
-            target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false) };
+            target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false),
+            // #285 why the ribbon depends on the camera: its Render Graph's view inputs, and Camera facing.
+            viewDependent = (uint)ViewDependenceRules.Of(renderGraphInputs,
+                ribbonCameraFacing: !crossRibbon && cameraFacing) };
     }
 
     /// <summary>
