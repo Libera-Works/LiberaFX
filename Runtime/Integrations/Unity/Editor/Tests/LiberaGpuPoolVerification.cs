@@ -123,7 +123,7 @@ namespace LiberaFx.Unity.Editor
             }
             finally
             {
-                foreach (var owner in owners) Object.DestroyImmediate(owner);
+                foreach (var owner in owners) Destroy(owner);
             }
         }
 
@@ -207,7 +207,7 @@ namespace LiberaFx.Unity.Editor
             }
             finally
             {
-                foreach (var owner in owners) Object.DestroyImmediate(owner);
+                foreach (var owner in owners) Destroy(owner);
                 LiberaGpuPool.Enabled = true;
             }
         }
@@ -219,7 +219,7 @@ namespace LiberaFx.Unity.Editor
                 var now = EditorApplication.timeSinceStartup;
                 if (idleStarted < 0)
                 {
-                    if (current) Object.DestroyImmediate(current);
+                    Destroy(current);
                     current = new GameObject("Pool hold");
                     current.SetActive(false);
                     var effect = current.AddComponent<LiberaFxSpawnableComponent>();
@@ -239,7 +239,7 @@ namespace LiberaFx.Unity.Editor
                               $"{totals.pools} pools, {totals.slots} slots held\n";
                     Require(allocationsSettled > 0, "The first updates create a pool chunk.");
                     Require(totals.allocations == allocationsSettled, "No chunk is created again while the effect comes and goes.");
-                    Object.DestroyImmediate(current);
+                    Destroy(current);
                     current = null;
                     idleStarted = now;
                     return;
@@ -261,7 +261,7 @@ namespace LiberaFx.Unity.Editor
 
         static void Finish(Exception error)
         {
-            if (current) Object.DestroyImmediate(current);
+            Destroy(current);
             if (asset) Object.DestroyImmediate(asset);
             if (bindings) Object.DestroyImmediate(bindings);
             LiberaGpuPool.Enabled = true;
@@ -283,6 +283,17 @@ namespace LiberaFx.Unity.Editor
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, programs.Cast<System.Text.RegularExpressions.Match>()
                     .Select(match => new LiberaFxUnityGpuProgramBinding { nodeId = match.Groups[1].Value, sizeScale = 1 }).ToArray());
+        }
+
+        // Edit Mode runs no lifecycle callbacks of a non-ExecuteAlways MonoBehaviour: release the effect as OnDestroy does in a
+        // game (its GPU systems give their pool slots back), then destroy the object.
+        static void Destroy(GameObject owner)
+        {
+            if (!owner) return;
+            var effect = owner.GetComponent<LiberaFxSpawnableComponent>();
+            if (effect) typeof(LiberaFxSpawnableComponent).GetMethod("OnDestroy",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(effect, null);
+            Object.DestroyImmediate(owner);
         }
 
         static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
