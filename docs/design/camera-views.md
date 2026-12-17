@@ -259,6 +259,16 @@ writes the instance buffer the MultiMesh / mesh draw reads. Viewports render one
 so one shared output buffer per draw is overwritten per viewport before that viewport draws it. To be proved in a
 prototype first (open question 4).
 
+Existing alternative found while preparing the prototype: Godot already draws per camera group for #249 (LOD Fade
+per view, `Gpu/LiberaFxGodotGpuLodFade.cpp`, quality-lod.md §8.2.8). Every 3D camera that renders owns one bit of the
+reserved LOD view layers (`Render/LiberaFxGodotLodViews.h`: default layers 13..20, up to 20 cameras' worth with the
+project settings); while cameras disagree, each further group gets a variant node with its own MultiMesh and instance
+resources, shown to that group's layer bits only, and `present` runs the Render Graph and the instance pass once more
+per group. A view-dependent draw can use the same variants keyed per camera (its view rows, projection, LOD fade and
+exposure), at advance time on the main RenderingDevice: no compositor ordering question, no write into a buffer from a
+render callback, tested by `lod_view_smoke`. Cost per extra camera: one Render Graph + sort + instance pass and one
+more instance buffer; limit: the reserved layer count (8 by default).
+
 **Custom engines (C ABI).** The ABI already gives the draw's `gpuRenderGraph` and `libera_render_graph_set_view`. Add
 `libera_render_description_draw_view_dependent(draw)` (the flag and reasons) and document: a view-dependent draw is
 evaluated once per camera (`set_view` then evaluate, or the GPU chain per camera); a draw that is not can be evaluated
