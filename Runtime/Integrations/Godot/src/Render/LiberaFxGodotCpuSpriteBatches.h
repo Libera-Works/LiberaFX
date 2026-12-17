@@ -83,8 +83,9 @@ struct Collect final {
     const void* world;
 };
 // The member's batch key and batch slot (the key without the material's per-frame parameters), from its sprites,
-// material, frame and sort. The flush works them out, only while the world has two or more drawing members.
-void keys(Member& member);
+// material, frame and sort. The flush works them out, only while the world has two or more drawing members;
+// parameters false leaves out the material's parameter values (the shader and priority only).
+void keys(Member& member, bool parameters);
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);
 // Marks member's batch to rebuild (its visibility changed outside a collection). Main thread.

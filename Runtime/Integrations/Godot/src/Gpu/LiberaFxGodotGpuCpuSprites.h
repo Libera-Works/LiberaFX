@@ -127,6 +127,7 @@ public:
 
 private:
     std::shared_ptr<State> state_;
+    mutable std::uint64_t chainHash_ = 0; // the configuration never changes: hashed once
     std::array<std::shared_ptr<CpuSpriteGpuFrame>, 4> frames_; // takeFrame's recycled frames (#265: a batch holds one more)
 };
 

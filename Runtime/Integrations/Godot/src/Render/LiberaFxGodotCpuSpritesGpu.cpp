@@ -256,7 +256,7 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     member.tier = lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier));
     member.procedural = !draw.proceduralMaterial.empty();
     member.extraCount = static_cast<std::uint32_t>(draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0);
-    if (member.procedural)
+    if (member.procedural && !alone) // a member that draws itself keeps no reference: its renderer writes the array again
     {
         frame->values = renderable.particleMaterialBytes; // shared: the member lets go of its frame before writing again
         member.extras = member.extraCount ? renderable.particleExtraBytes : godot::PackedByteArray{};

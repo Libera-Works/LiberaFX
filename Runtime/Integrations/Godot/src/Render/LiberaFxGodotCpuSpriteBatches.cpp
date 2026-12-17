@@ -129,6 +129,7 @@ struct Batch final {
 struct World final {
     std::vector<std::weak_ptr<Member>> members;
     std::vector<std::shared_ptr<Member>> live; // flush scratch
+    std::unordered_map<std::uint64_t, std::uint32_t> counts; // flush scratch
     std::map<std::uint64_t, std::unique_ptr<Batch>> batches;
     bool dirty = false;
 };
@@ -206,11 +207,17 @@ Collect::~Collect()
     flush(world);
 }
 
-void keys(Member& member)
+void keys(Member& member, bool parameters)
 {
     auto hash = member.sprites ? member.sprites->chainHash() : 0;
     auto all = std::uint64_t{}, slot = std::uint64_t{};
-    materialHashes(member.material, all, slot);
+    if (parameters) materialHashes(member.material, all, slot);
+    else if (member.material.is_valid()) // the shader and priority only: what tells members apart without reading values
+    {
+        const auto shader = member.material->get_shader();
+        all = slot = mix(shader.is_valid() ? shader->get_rid().get_id() : 0,
+            static_cast<std::uint64_t>(member.material->get_render_priority() + 1024));
+    }
     hash = mix(hash, (member.procedural ? 2u : 0u) | (std::uint64_t{member.extraCount} << 8));
     hash = mix(hash, member.scenario.get_id());
     const std::int32_t order[]{member.sort.order, member.sort.group, member.sort.priority, member.sort.framebuffer ? 1 : 0,
@@ -287,10 +294,19 @@ void flush(const void* worldKey)
             return;
         }
     }
+    // Keys without the material's parameter values first (reading them costs a call each); only members that share
+    // one with another member read them (two cards of one effect differ in their chains and never do).
+    auto& counts = world.counts;
+    counts.clear();
+    for (auto& member : live)
+    {
+        keys(*member, false);
+        ++counts[member->key];
+    }
     std::map<std::uint64_t, std::vector<std::shared_ptr<Member>>> groups;
     for (auto& member : live)
     {
-        keys(*member);
+        if (counts[member->key] > 1) keys(*member, true);
         groups[member->key].push_back(member);
     }
     live.clear();

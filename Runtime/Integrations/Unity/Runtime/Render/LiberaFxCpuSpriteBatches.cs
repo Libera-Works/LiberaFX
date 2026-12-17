@@ -95,6 +95,7 @@ namespace LiberaFx.Unity
         static readonly Stack<List<Member>> spareLists = new Stack<List<Member>>();
         static readonly List<ulong> stale = new List<ulong>();
         static readonly HashSet<ulong> claimed = new HashSet<ulong>();
+        static readonly Dictionary<ulong, int> slotCounts = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, ulong> assigned = new Dictionary<ulong, ulong>();
         static readonly Dictionary<ulong, List<Vector3>> origins = new Dictionary<ulong, List<Vector3>>();
         static readonly Stack<List<Vector3>> spareOrigins = new Stack<List<Vector3>>();
@@ -238,10 +239,21 @@ namespace LiberaFx.Unity
                     return;
                 }
             }
+            // Keys without the material's values first (its CRC or fragment key costs a walk over its properties); only
+            // members that share one with another member read them (two cards of one effect differ and never do).
+            slotCounts.Clear();
             foreach (var member in members)
             {
                 if (!Draws(member)) continue;
-                Key(member, member.fragment != null ? member.fragment.FragmentKey() : (ulong)(uint)member.material.ComputeCRC());
+                Key(member, 0);
+                slotCounts.TryGetValue(member.slot, out var seen);
+                slotCounts[member.slot] = seen + 1;
+            }
+            foreach (var member in members)
+            {
+                if (!Draws(member)) continue;
+                if (slotCounts[member.slot] > 1)
+                    Key(member, member.fragment != null ? member.fragment.FragmentKey() : (ulong)(uint)member.material.ComputeCRC());
                 // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther
                 // away start another batch of the same key.
                 Vector3 origin = member.effectToWorld.GetColumn(3);

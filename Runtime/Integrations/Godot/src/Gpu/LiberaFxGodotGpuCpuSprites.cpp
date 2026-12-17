@@ -843,6 +843,7 @@ auto CpuSpriteGpu::config() const -> const CpuSpriteGpuConfig&
 
 auto CpuSpriteGpu::chainHash() const -> std::uint64_t
 {
+    if (chainHash_ != 0) return chainHash_;
     const auto& config = state_->config;
     auto hash = std::uint64_t{1469598103934665603ull};
     const auto mix = [&hash](const void* data, std::size_t bytes) {
@@ -868,7 +869,8 @@ auto CpuSpriteGpu::chainHash() const -> std::uint64_t
         mix(config.sortCenter.data(), sizeof config.sortCenter);
         mix(config.sortExtent.data(), sizeof config.sortExtent);
     }
-    return hash == 0 ? 1 : hash;
+    chainHash_ = hash == 0 ? 1 : hash;
+    return chainHash_;
 }
 
 void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& offset, std::vector<float>& segments)
