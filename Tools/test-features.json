@@ -586,7 +586,7 @@
       "dependsOn": [],
       "tests": {
         "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated",
-          "liberafx_gpu_math_parity_tests", "liberafx_curve_lut_tests"],
+          "liberafx_gpu_math_parity_tests", "liberafx_curve_lut_tests", "liberafx_interop_math_tests"],
         "dotnet": ["--shader-sdk", "--curve-lut"],
         "unreal": ["Libera.Runtime.MathDeterminism"]
       },

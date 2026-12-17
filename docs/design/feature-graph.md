@@ -469,7 +469,7 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--shader-sdk`, `--curve-lut` |
-| Native | ctest | `liberafx_deterministic_math_tests` (smoke), `liberafx_typed_math_tests` (smoke), `liberafx_vm_operations_generated`, `liberafx_gpu_math_parity_tests`, `liberafx_curve_lut_tests` |
+| Native | ctest | `liberafx_deterministic_math_tests` (smoke), `liberafx_typed_math_tests` (smoke), `liberafx_vm_operations_generated`, `liberafx_gpu_math_parity_tests`, `liberafx_curve_lut_tests`, `liberafx_interop_math_tests` |
 | Engine | Unreal | `Libera.Runtime.MathDeterminism` (smoke) |
 
 #### Large Worlds and Exact Time (`large-worlds`)
