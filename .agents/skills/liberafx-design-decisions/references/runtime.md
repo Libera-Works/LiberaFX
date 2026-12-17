@@ -8,6 +8,12 @@
 - **Measure before building**: the share of dispatch, arithmetic and memory per particle, and how many instructions an IR pass would remove, come before the IR or fusion work.
 - **F-Curves become tables at convert time** (2026-12-17): 8 / 16 / 24-bit samples, default 512 samples × 16 bit, exact integer interpolation so CPU and GPU give the same bits. Step keys snap to the nearest sample edge with a per-sample hold marker (no in-between values across a jump). Settings: the effect's Advanced card (default) with a per-node Advanced override; off = exact keys.
 
+## Shared contracts and one implementation (#291)
+
+- **C# never re-implements a value computation** (2026-12-17). When C# needs a value the runtime would compute (constant folding, preview, validation, twin tests), it calls the native Core over the C ABI. C# keeps only code emission (lowering to HLSL and other targets). *Why:* two implementations of the same math drift apart, and digest twin tests only catch part of it. This widens the constant-folding rule above to every value computation.
+- **One definition, generated declarations**: operators, types, layouts and limits are written once (feature-block definition → generated C++ headers, C ABI declarations, C# tables, engine and shader declarations). Parts not generated are cross-checked in CI (offset, stride, enum values, limits).
+- **One naming rule for the CPU and GPU converters**: `Gpu/LiberaGpu.Core` is a converter (graph → GPU code), not a runtime core, and the name must say so. A CPU-side converter from #270 (parsing, pre-folding for speed) gets the matching name. They are not compilers in the strict sense; follow the existing term "converter" (e.g. `Converter/Cpu`, `Converter/Gpu`). Pick the final name after listing what a rename touches (csproj, namespaces, Unreal export, docs, skills).
+
 ## Batching and pools
 
 - **GPU children of one template are processed together**, not per instance (#274). A group of one goes straight to the plain path.
