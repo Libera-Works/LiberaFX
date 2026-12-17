@@ -36,7 +36,10 @@ do not use a generic “current update” page. Clearly label later corrections.
 Release delivery includes publishing these notes with the session's existing
 authorization and checking the Documentation workflow/deployment. Run
 `Tools/Stage-ReleaseNotes.py <fresh-stage>` locally; CI uses its
-`--verify-rendered` mode to check the index and language links. Report the
+`--verify-rendered` mode to check the index and language links. Publishing the
+release rebuilds Pages, and the root moves to the new tag; the notes reach the
+root when their commit lands on `main`, because the root takes the notes the tag
+does not have from `main`. Report the
 version-specific Pages URL, not just the GitHub release URL. If deployment
 cannot finish, explicitly report it as pending.
 
@@ -70,4 +73,8 @@ cannot finish, explicitly report it as pending.
 
 - The Pages root is built from the latest release tag, so it matches what users downloaded; `/dev/` is built from `main` with an "unreleased" banner on every page, for reviewing and for people building from source.
 - Keep writing docs in the same commit as the code (`liberafx-docs-sync`): they appear under `/dev/` at once and at the root when a release is tagged. Never move documentation work to a separate branch to hold it back.
-- Until #288 lands, the root still follows `main`; say so if a reader asks why a page describes an unreleased feature.
+- **How it is built** (`.github/workflows/pages.yml`, `Tools/Stage-DocumentationVersion.py`): every trigger (push to `main`, a published release, manual run with an optional `release_tag`, PRs without deploying) rebuilds both versions into one Pages artifact. The root comes from the newest published release, pre-releases included. The frame always comes from `main`: `_config.yml`, the layout, includes, CSS, search script and the staging and checking scripts. The content comes from the tag: pages, `navigation.json`, images, and the node reference, written by the tag's own `Tools/Generate-NodeReference.py` from the tag's `Assets`. The release-notes index comes from `main`, and so do the notes of versions the tag does not have yet, because a release's notes are committed after its tag.
+- **Marks**: `/dev/` pages carry the EN/JA unreleased banner and `<meta name="robots" content="noindex">`. Root pages show `v<version>` and a link to `/dev/`. The single cross-version link per page has `class="version-switch"` and leads to the other version's home in the same language; every other local link must stay inside its own version. `Tools/Test-RenderedDocumentation.py --base … --channel release|dev --other-base …` checks this. There is no sitemap; a `robots.txt` under a project path does nothing, so noindex is the mechanism.
+- **Checks**: generic checks (layout, languages, links, anchors, search, release-note navigation) run on both versions. Content checks (named screenshots, anchors on particular pages, the top page's download line) run on `/dev/` only, because the tag passed its own when it was released.
+- **When an old tag no longer fits the current scripts or frame**: the job fails, nothing deploys, and the live site stays as it was. Fix it in `main` with a compatibility path that covers the latest release tag, and remove that path at the next release: only the latest tag is ever built (`version-policy`). Never move documentation to another branch to work around it.
+- **Local check of both versions**: stage the root with `python Tools/Stage-DocumentationVersion.py <fresh>/root --channel release --content-root <worktree of the tag> --version <tag>` and `/dev/` with `... <fresh>/dev --channel dev`, render each with Jekyll, and run the same `Test-RenderedDocumentation.py` and `Stage-ReleaseNotes.py --verify-rendered` commands as the workflow. In Git Bash set `MSYS_NO_PATHCONV=1`, so `/LiberaFX/...` arguments are not rewritten to Windows paths. Jekyll is not installed on the development machine. A portable Ruby with Jekyll 3.10 (the version `github-pages` uses) works when installed under the test workspace: install `jekyll --ignore-dependencies` plus its pure-Ruby dependencies, leaving out `em-websocket`, which needs a compiler. Then build through a small script that puts the gems' `lib` folders on `$LOAD_PATH` and calls `Jekyll::Commands::Build.process`.

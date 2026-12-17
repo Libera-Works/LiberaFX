@@ -70,9 +70,10 @@ If the editor stops at start with `No precompiled XAML found for LiberaFx.App`, 
 
 <p align="center">
   <a href="https://github.com/Libera-Works/LiberaFX/releases">Downloads</a> ·
-  Documentation:
+  Documentation for the latest release:
   <a href="https://libera-works.github.io/LiberaFX/" lang="en">English</a> /
-  <a href="https://libera-works.github.io/LiberaFX/ja/" lang="ja">日本語</a> ·
+  <a href="https://libera-works.github.io/LiberaFX/ja/" lang="ja">日本語</a>
+  (<a href="https://libera-works.github.io/LiberaFX/dev/">unreleased main</a>) ·
   <a href="LICENSE">MIT License</a> ·
   <a href="THIRD-PARTY-NOTICES.txt">Third-party notices</a>
 </p>

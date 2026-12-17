@@ -2,94 +2,140 @@ name: Documentation
 
 on:
   pull_request:
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
+    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Tools/Stage-DocumentationVersion.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
   push:
     branches: [main]
-    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
+    paths: ['docs/site/**', 'docs/images/afterimage-gate-editor.png', 'docs/images/sprite-animation-en.png', 'docs/images/sprite-animation-ja.png', '.github/workflows/pages.yml', 'Tools/Generate-NodeReference.py', 'Tools/Write-NodeAvailability.py', 'Tools/Stage-ReleaseNotes.py', 'Tools/Stage-Documentation.py', 'Tools/Test-RenderedDocumentation.py', 'Tools/Stage-DocumentationVersion.py', 'Assets/Nodes/**', 'Assets/Enums/**', 'Assets/Translations/**', 'Assets/Modules/manifest.json', 'Assets/Brand/LiberaFx.ico']
+  # Publishing a release (pre-releases included) moves the root to its tag (#288). The github-pages environment
+  # deploys from main only, so a release run just starts this workflow on main.
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag to build the root from (default the newest published release)
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: docs-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('docs-{0}', github.ref) || github.event_name == 'release' && 'docs-release' || 'docs-pages' }}
   cancel-in-progress: false
 
 jobs:
+  rebuild-on-main:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Rebuild the documentation from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+
+  # Two versions in one Pages artifact (#288): the root from the newest published release tag, /dev/ from main
+  # with an "unreleased" banner and noindex. Every trigger rebuilds both. Staging scripts, layout and checks come
+  # from main; the root's pages, images, Assets and node reference come from the tag
+  # (Tools/Stage-DocumentationVersion.py). When the tag no longer fits, this job fails and nothing deploys.
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
-      - name: Stage reviewed documentation
+      - name: Check out the newest published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.release_tag }}
         run: |
-          mkdir -p pages-source/{images/editor,images/math,images/diagrams,ja,_layouts,assets/css}
-          cp docs/site/_config.yml pages-source/
-          python3 Tools/Stage-Documentation.py pages-source
-          cp docs/site/_layouts/bilingual.html pages-source/_layouts/
-          cp docs/site/assets/css/liberadark.css pages-source/assets/css/
-          cp Assets/Brand/LiberaFx.ico pages-source/assets/libera-fx.ico
-          cp docs/images/{afterimage-gate-editor,sprite-animation-en,sprite-animation-ja}.png pages-source/images/
-          cp docs/site/images/editor/*.png pages-source/images/editor/
-          cp docs/site/images/math/*.png pages-source/images/math/
-          cp docs/site/images/diagrams/*.png pages-source/images/diagrams/
-          python3 Tools/Generate-NodeReference.py pages-source
-          python3 Tools/Stage-ReleaseNotes.py pages-source
+          tag="$REQUESTED"
+          if [ -z "$tag" ]; then
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft | not)][0].tag_name')
+          fi
+          case "$tag" in v[0-9]*) ;; *) echo "No published release tag found: '$tag'" >&2; exit 1 ;; esac
+          git fetch --no-tags --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
+          git worktree add --detach release-content "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Root documentation: $tag"
+      - name: Stage both versions
+        run: |
+          python3 Tools/Stage-DocumentationVersion.py pages-source --channel release \
+            --content-root release-content --version "${{ steps.release.outputs.tag }}"
+          python3 Tools/Stage-DocumentationVersion.py pages-source-dev --channel dev
       - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1
         with:
           source: ./pages-source
           destination: ./pages-output
-      - name: Verify the rendered pages
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1
+        with:
+          source: ./pages-source-dev
+          destination: ./pages-output-dev
+      - name: Verify both versions
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           trap 'echo "Documentation check failed: $BASH_COMMAND" >&2' ERR
-          for file in $(python3 Tools/Stage-Documentation.py --list-html); do
-            test -s "pages-output/$file"
-            test -s "pages-output/ja/$file"
-            for lang in en ja; do
-              rendered="pages-output/$file"
-              if [ "$lang" = ja ]; then rendered="pages-output/ja/$file"; fi
-              grep -Fq "<html lang=\"$lang\" data-bs-theme=\"dark\">" "$rendered"
-              grep -Fq 'bootstrap@5.3.3/dist/css/bootstrap.min.css' "$rendered"
-              grep -Fq 'href="/LiberaFX/assets/css/liberadark.css"' "$rendered"
-              grep -Fq 'aria-current="page"' "$rendered"
+          # Generic checks, on each version alone: layout, languages, links inside the version, search, release notes.
+          check_version() { # output base channel content-root other-base
+            out=$1; base=$2; channel=$3; content=$4; other=$5
+            for file in $(python3 Tools/Stage-Documentation.py --list-html --source-root "$content"); do
+              for lang in en ja; do
+                rendered="$out/$file"
+                if [ "$lang" = ja ]; then rendered="$out/ja/$file"; fi
+                test -s "$rendered"
+                grep -Fq "<html lang=\"$lang\" data-bs-theme=\"dark\">" "$rendered"
+                grep -Fq 'bootstrap@5.3.3/dist/css/bootstrap.min.css' "$rendered"
+                grep -Fq "href=\"$base/assets/css/liberadark.css\"" "$rendered"
+                grep -Fq 'aria-current="page"' "$rendered"
+              done
+              route="$file"
+              if [ "$file" = index.html ]; then route=""; fi
+              grep -Fq "href=\"$base/ja/$route\" hreflang=\"ja\"" "$out/$file"
+              grep -Fq "href=\"$base/$route\" hreflang=\"en\"" "$out/ja/$file"
             done
-            route="$file"
-            if [ "$file" = index.html ]; then route=""; fi
-            grep -Fq "href=\"/LiberaFX/ja/$route\" hreflang=\"ja\"" "pages-output/$file"
-            grep -Fq "href=\"/LiberaFX/$route\" hreflang=\"en\"" "pages-output/ja/$file"
-          done
-          python3 Tools/Test-RenderedDocumentation.py pages-output
-          test -s pages-output/assets/css/liberadark.css
-          # Search: Jekyll generates one index per language; every page loads the script and has the box.
-          test -s pages-output/assets/js/search.js
-          grep -Fq '"/LiberaFX/cpu-particles.html"' pages-output/search.json
-          grep -Fq '"sort-particles"' pages-output/search.json
-          grep -Fq '"/LiberaFX/ja/cpu-particles.html"' pages-output/ja/search.json
-          grep -Fq '並べ替え' pages-output/ja/search.json
+            if [ "$channel" = release ]; then
+              python3 Tools/Test-RenderedDocumentation.py "$out" --base "$base/" --channel release \
+                --version "$TAG" --other-base "$other"
+              # The top page's download line is content the tag may not have yet.
+              python3 Tools/Stage-ReleaseNotes.py "$out" --verify-rendered --base "$base" --no-top-link
+            else
+              python3 Tools/Test-RenderedDocumentation.py "$out" --base "$base/" --channel dev --other-base "$other"
+              python3 Tools/Stage-ReleaseNotes.py "$out" --verify-rendered --base "$base"
+            fi
+            test -s "$out/assets/css/liberadark.css"
+            test -s "$out/assets/js/search.js"
+            test -s "$out/assets/libera-fx.ico"
+            for lang in '' ja/; do
+              grep -Fq 'id="site-search"' "$out/${lang}index.html"
+              grep -q 'node-reference.html' "$out/${lang}index.html"
+            done
+          }
+          check_version pages-output /LiberaFX release release-content /LiberaFX/dev
+          check_version pages-output-dev /LiberaFX/dev dev . /LiberaFX
+          # Content checks on main's pages (/dev/) only: the root's tag passed its own when it was released.
+          out=pages-output-dev; base=/LiberaFX/dev
+          grep -Fq "\"$base/cpu-particles.html\"" $out/search.json
+          grep -Fq '"sort-particles"' $out/search.json
+          grep -Fq "\"$base/ja/cpu-particles.html\"" $out/ja/search.json
+          grep -Fq '並べ替え' $out/ja/search.json
           for lang in '' ja/; do
-            grep -Fq 'id="site-search"' "pages-output/${lang}index.html"
-            grep -Fq "data-index=\"/LiberaFX/${lang}search.json\"" "pages-output/${lang}cpu-particles.html"
-            grep -Fq 'src="/LiberaFX/assets/js/search.js"' "pages-output/${lang}cpu-particles.html"
+            grep -Fq "data-index=\"$base/${lang}search.json\"" "$out/${lang}cpu-particles.html"
+            grep -Fq "src=\"$base/assets/js/search.js\"" "$out/${lang}cpu-particles.html"
           done
-          python3 Tools/Stage-ReleaseNotes.py pages-output --verify-rendered
-          test -s pages-output/assets/libera-fx.ico
-          test -s pages-output/images/afterimage-gate-editor.png
-          for image in pages-source/images/editor/*.png; do
-            test -s "pages-output/images/editor/${image##*/}"
-          done
-          for image in pages-source/images/math/*.png; do
-            test -s "pages-output/images/math/${image##*/}"
-          done
-          for image in pages-source/images/diagrams/*.png; do
-            test -s "pages-output/images/diagrams/${image##*/}"
+          test -s $out/images/afterimage-gate-editor.png
+          for image in pages-source-dev/images/{editor,math,diagrams}/*.png; do
+            test -s "$out/${image#pages-source-dev/}"
           done
           for lang in en ja; do
-            rendered="pages-output/cpu-particles.html"
-            if [ "$lang" = ja ]; then rendered="pages-output/ja/cpu-particles.html"; fi
+            rendered="$out/cpu-particles.html"
+            if [ "$lang" = ja ]; then rendered="$out/ja/cpu-particles.html"; fi
             for view in root stages spawn update draw; do
               grep -Fq "images/editor/cpu-particles-$view-$lang.png" "$rendered"
             done
-            rendered="pages-output/fluid.html"
-            if [ "$lang" = ja ]; then rendered="pages-output/ja/fluid.html"; fi
+            rendered="$out/fluid.html"
+            if [ "$lang" = ja ]; then rendered="$out/ja/fluid.html"; fi
             for view in flow output; do
               grep -Fq "images/editor/fluid-2d-$view-$lang.png" "$rendered"
             done
@@ -97,33 +143,38 @@ jobs:
               grep -Fq "images/editor/fluid-2d-unity-$phase.png" "$rendered"
             done
           done
-          grep -q 'getting-started.html' pages-output/index.html
-          grep -q 'engine-integration.html' pages-output/index.html
-          grep -q 'getting-started.html' pages-output/ja/index.html
-          grep -q 'engine-integration.html' pages-output/ja/index.html
+          grep -q 'getting-started.html' $out/index.html
+          grep -q 'engine-integration.html' $out/index.html
+          grep -q 'getting-started.html' $out/ja/index.html
+          grep -q 'engine-integration.html' $out/ja/index.html
           for lang in '' ja/; do
-            grep -Fq 'id="gpu"' "pages-output/${lang}glossary.html"
-            grep -Fq 'glossary.html#gpu' "pages-output/${lang}gpu-particles.html"
-            grep -q 'node-reference.html' "pages-output/${lang}index.html"
-            grep -q 'gpu-particles.html' "pages-output/${lang}index.html"
-            grep -q 'images/editor/gpu-kernel-' "pages-output/${lang}gpu-particles.html"
-            grep -q 'procedural-resources.html' "pages-output/${lang}index.html"
-            grep -q 'images/editor/procedural-model-flow-' "pages-output/${lang}procedural-resources.html"
+            grep -Fq 'id="gpu"' "$out/${lang}glossary.html"
+            grep -Fq 'glossary.html#gpu' "$out/${lang}gpu-particles.html"
+            grep -q 'gpu-particles.html' "$out/${lang}index.html"
+            grep -q 'images/editor/gpu-kernel-' "$out/${lang}gpu-particles.html"
+            grep -q 'procedural-resources.html' "$out/${lang}index.html"
+            grep -q 'images/editor/procedural-model-flow-' "$out/${lang}procedural-resources.html"
             # Editor screenshots come in -en / -ja pairs; each language links its own.
             shot=en; [ "$lang" = ja/ ] && shot=ja
-            grep -q "images/editor/workspace-$shot.png" "pages-output/${lang}editor-reference.html"
-            grep -q "images/editor/new-document-$shot.png" "pages-output/${lang}editor-reference.html"
-            grep -q 'id="category-values"' "pages-output/${lang}node-reference.html"
-            grep -q 'id="node-sequence"' "pages-output/${lang}node-reference.html"
-            grep -q 'id="standard-modules"' "pages-output/${lang}node-reference.html"
-            if grep -Eq 'id="node-(matrixruntime|lifecycleruntime|gameioruntime)' "pages-output/${lang}node-reference.html"; then
+            grep -q "images/editor/workspace-$shot.png" "$out/${lang}editor-reference.html"
+            grep -q "images/editor/new-document-$shot.png" "$out/${lang}editor-reference.html"
+            grep -q 'id="category-values"' "$out/${lang}node-reference.html"
+            grep -q 'id="node-sequence"' "$out/${lang}node-reference.html"
+            grep -q 'id="standard-modules"' "$out/${lang}node-reference.html"
+            if grep -Eq 'id="node-(matrixruntime|lifecycleruntime|gameioruntime)' "$out/${lang}node-reference.html"; then
               exit 1
             fi
           done
+      - name: Combine the versions
+        run: |
+          test ! -e pages-output/dev
+          mkdir site
+          cp -R pages-output/. site/
+          cp -R pages-output-dev site/dev
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
-          path: ./pages-output
+          path: ./site
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

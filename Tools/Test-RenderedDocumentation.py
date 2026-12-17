@@ -1,4 +1,9 @@
-"""Check staged Jekyll output, including local images, links and heading anchors."""
+"""Check staged Jekyll output, including local images, links and heading anchors.
+
+Pages has two versions (#288): the root from the latest release tag and /dev/ from main. Check each rendered
+version alone with its --base: every local link must stay inside that version, except the one marked
+class="version-switch" link per page, which must lead to the other version's home in the same language.
+"""
 import argparse
 import json
 from html.parser import HTMLParser
@@ -17,6 +22,9 @@ class Page(HTMLParser):
         self.cards = []
         self.card_depth = 0
         self.card_title_tag = None
+        self.robots = []
+        self.switches = []
+        self.text = text
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
@@ -43,6 +51,11 @@ class Page(HTMLParser):
             self.search_input = True
         if "id" in attrs:
             self.ids.add(attrs["id"])
+        if tag == "meta" and attrs.get("name") == "robots":
+            self.robots.append(attrs.get("content", ""))
+        if tag == "a" and "version-switch" in classes:
+            self.switches.append(attrs.get("href"))
+            return
         for key in ("href", "src"):
             if attrs.get(key):
                 self.links.append(attrs[key])
@@ -56,7 +69,7 @@ class Page(HTMLParser):
                 self.card_title_tag = None
 
 
-def check_search(root, pages):
+def check_search(root, pages, base):
     """Each language has a generated search index whose links resolve, and every page has the search box."""
     errors = []
     for prefix in ("", "ja/"):
@@ -67,7 +80,7 @@ def check_search(root, pages):
         entries = json.loads(index.read_text(encoding="utf-8"))
         sections = 0
         for entry in entries:
-            target = entry["u"][len("/LiberaFX/"):] if entry["u"].startswith("/LiberaFX/") else None
+            target = entry["u"][len(base):] if entry["u"].startswith(base) else None
             if target is None or target not in pages or (prefix and not target.startswith(prefix)) or (
                     not prefix and target.startswith("ja/")):
                 errors.append(f"{prefix}search.json: page outside the site or language: {entry['u']}")
@@ -81,16 +94,52 @@ def check_search(root, pages):
         if sections < 100:
             errors.append(f"{prefix}search.json: only {sections} sections indexed")
     for name, page in pages.items():
-        expected = "/LiberaFX/ja/search.json" if name.startswith("ja/") else "/LiberaFX/search.json"
+        expected = f"{base}ja/search.json" if name.startswith("ja/") else f"{base}search.json"
         if page.search_index != expected or not page.search_input:
             errors.append(f"{name}: missing search box for {expected}")
+    return errors
+
+
+def check_version_marks(name, page, args, base):
+    """The version label or unreleased banner, noindex and the one link between the versions (#288)."""
+    errors = []
+    language = "ja/" if name.startswith("ja/") else ""
+    if not args.channel:
+        if page.switches:
+            errors.append(f"{name}: version-switch link in a site checked without --channel")
+        return errors
+    other = "/" + args.other_base.strip("/") + "/" + language
+    if [urljoin(base + name, link) for link in page.switches] != [other]:
+        errors.append(f"{name}: needs exactly one version-switch link to {other}, found {page.switches}")
+    noindex = any("noindex" in content for content in page.robots)
+    if args.channel == "dev":
+        if not noindex:
+            errors.append(f"{name}: /dev/ pages must carry <meta name=\"robots\" content=\"noindex\">")
+        if "unreleased-banner" not in page.ids:
+            errors.append(f"{name}: missing the unreleased banner")
+    else:
+        if noindex:
+            errors.append(f"{name}: release pages must stay indexable")
+        if "docs-version" not in page.ids or f"v{args.version.lstrip('v')}" not in page.text:
+            errors.append(f"{name}: missing the version label v{args.version.lstrip('v')}")
     return errors
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site", type=Path)
+    parser.add_argument("--base", default="/LiberaFX/", help="URL path the version is served at, e.g. /LiberaFX/dev/")
+    parser.add_argument("--channel", choices=("release", "dev"),
+                        help="Also check the version marks: release = version label and a /dev/ link; "
+                             "dev = unreleased banner, noindex and a link to the release")
+    parser.add_argument("--version", help="Release version the root names (with --channel release)")
+    parser.add_argument("--other-base", help="URL path of the other version (with --channel)")
     args = parser.parse_args()
+    base = "/" + args.base.strip("/") + "/"
+    if args.channel and not args.other_base:
+        parser.error("--channel needs --other-base")
+    if args.channel == "release" and not args.version:
+        parser.error("--channel release needs --version")
     root = args.site.resolve()
     pages = {p.relative_to(root).as_posix(): Page(p.read_text(encoding="utf-8")) for p in root.rglob("*.html")}
     if not pages:
@@ -105,22 +154,23 @@ def main():
         for index, card in enumerate(page.cards, 1):
             if not card["title_link"] or card["code"]:
                 errors.append(f"{name}: navigation card {index} must render a title link, not a code block")
+        errors += check_version_marks(name, page, args, base)
         for link in page.links:
-            url = urlsplit(urljoin("https://documentation.invalid/LiberaFX/" + name, link))
+            url = urlsplit(urljoin("https://documentation.invalid" + base + name, link))
             if url.netloc != "documentation.invalid" or url.scheme not in ("http", "https"):
                 continue
             path = unquote(url.path)
-            if not path.startswith("/LiberaFX/"):
+            if not path.startswith(base):
                 errors.append(f"{name}: local URL escapes site base: {link}")
                 continue
-            target = path[len("/LiberaFX/"):]
+            target = path[len(base):]
             if not target or target.endswith("/"):
                 target += "index.html"
             if not (root / target).is_file():
                 errors.append(f"{name}: missing target {link}")
             elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].ids:
                 errors.append(f"{name}: missing anchor {link}")
-    errors += check_search(root, pages)
+    errors += check_search(root, pages, base)
     if errors:
         raise SystemExit("\n".join(sorted(set(errors))))
     print(f"Verified local links, images, anchors and languages across {len(pages)} rendered pages")

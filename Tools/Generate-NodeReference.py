@@ -430,10 +430,20 @@ def render(nodes, enums, modules, language):
     return "\n".join(text)
 
 
+def use_assets(path):
+    global ASSETS
+    ASSETS = path
+    AVAILABILITY.ASSETS = path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site", type=Path, help="Staged Jekyll site directory")
-    target = parser.parse_args().site
+    parser.add_argument("--assets", type=Path, default=ASSETS,
+                        help="Assets folder of the documented checkout (a release tag's for the Pages root, #288)")
+    args = parser.parse_args()
+    target = args.site
+    use_assets(args.assets.resolve())
     nodes = [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))]
     nodes = [node for node in nodes if not (node["namespace"] == "LiberaFx" and
                                            (node["kind"].startswith(INTERNAL_PREFIXES) or node["kind"] in INTERNAL_KINDS))]

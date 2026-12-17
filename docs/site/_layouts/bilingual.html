@@ -8,10 +8,15 @@
   {% assign japanese = route | prepend: '/ja' %}
 {% endif %}
 {% if page.lang == 'ja' %}{% assign prefix = '/ja/' %}{% else %}{% assign prefix = '/' %}{% endif %}
+{% comment %} Two versions (#288): Tools/Stage-DocumentationVersion.py sets site.libera_docs. The one link
+between them has class version-switch and leads to the other version's home. {% endcomment %}
+{% assign versions = site.libera_docs %}
+{% if versions.other_base %}{% assign other_home = versions.other_base | append: prefix %}{% endif %}
 <html lang="{{ page.lang }}" data-bs-theme="dark">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% if versions.channel == 'dev' %}<meta name="robots" content="noindex">{% endif %}
     {% seo %}
     <link rel="alternate" hreflang="en" href="{{ english | absolute_url }}">
     <link rel="alternate" hreflang="ja" href="{{ japanese | absolute_url }}">
@@ -22,12 +27,28 @@
   </head>
   <body>
     <a class="visually-hidden-focusable skip-link" href="#main-content">{% if page.lang == 'ja' %}本文へ移動{% else %}Skip to content{% endif %}</a>
+    {% if versions.channel == 'dev' %}
+    <div class="unreleased-banner" id="unreleased-banner" role="note">
+      <div class="container-xxl py-2">
+        {% if page.lang == 'ja' %}まだリリースしていない内容です（main）。
+        <a class="version-switch" href="{{ other_home }}">リリース版のドキュメント →</a>
+        {% else %}This describes unreleased work (main).
+        <a class="version-switch" href="{{ other_home }}">Documentation for the latest release →</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
     <header class="site-toolbar">
       <div class="container-xxl d-flex flex-wrap align-items-center justify-content-between gap-3 py-3">
         <a class="site-brand d-inline-flex align-items-center gap-2" href="{{ prefix | relative_url }}">
           <img src="{{ '/assets/libera-fx.ico' | relative_url }}" width="32" height="32" alt="">
           {{ site.title }}
         </a>
+        {% if versions.channel == 'release' %}
+        <p class="docs-version" id="docs-version">
+          <span>v{{ versions.version }}</span>
+          <a class="version-switch" href="{{ other_home }}">{% if page.lang == 'ja' %}開発中のドキュメント（main）→{% else %}Development docs (main) →{% endif %}</a>
+        </p>
+        {% endif %}
         {% if page.lang == 'ja' %}
         <form class="site-search order-last order-md-0" id="site-search" role="search" hidden
               data-index="{{ '/ja/search.json' | relative_url }}" data-count="{0} 件見つかりました"

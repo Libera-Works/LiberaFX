@@ -1,8 +1,10 @@
 # LIBERA FX Documentation
 
-Read the user documentation in
+Read the user documentation for the latest release in
 [English](https://libera-works.github.io/LiberaFX/) or
 [Japanese](https://libera-works.github.io/LiberaFX/ja/).
+The documentation of unreleased work on `main` is under
+[/dev/](https://libera-works.github.io/LiberaFX/dev/) ([Japanese](https://libera-works.github.io/LiberaFX/dev/ja/)).
 The Markdown sources are also available on GitHub:
 [English](site/index.md) and [Japanese](site/ja/index.md).
 

@@ -14,6 +14,10 @@ Pages and release notes follow `liberafx-documentation`; this skill decides
 
 ## 1. After any change (same change, before it is called done)
 
+Docs change in the same commit as the code. They appear under Pages `/dev/` (built from `main`, with an
+"unreleased" banner) right away, and on the Pages root when the next release is published (#288). Never hold
+documentation back on a separate branch to keep it off the root.
+
 Map what changed to everything that describes it, and update all of them:
 
 | What changed | Update |
