@@ -298,9 +298,13 @@ namespace LiberaFx.Unity
                 segmentOfData = new uint[capacity];
             }
             var first = 0;
+            // Each member's origin offset from the batch's (the first member's), in the batch's effect space.
+            var toEffect = effectToWorld.inverse;
+            Vector3 batchOrigin = effectToWorld.GetColumn(3);
             for (var index = 0; index < memberCount; ++index)
             {
                 var member = members[index];
+                var offset = toEffect.MultiplyVector((Vector3)member.effectToWorld.GetColumn(3) - batchOrigin);
                 var count = member.count;
                 fixed (NativeCpuSpriteGpuInput* inputs = program.inputs)
                 fixed (NativeRenderParticle* values = member.particles)
@@ -319,7 +323,7 @@ namespace LiberaFx.Unity
                     segmentData[s + row] = member.view.GetRow(row);
                     segmentData[s + 4 + row] = member.drawMatrix.GetRow(row);
                 }
-                segmentData[s + 8] = new Vector4(0, 0, 0, member.drawScale);
+                segmentData[s + 8] = new Vector4(offset.x, offset.y, offset.z, member.drawScale);
                 segmentData[s + 9] = new Vector4(1 - member.lodFade.x, 1 - member.lodFade.y, member.lodFade.z, 0);
                 segmentData[s + 10] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), 0, 0, 0);
                 for (var particle = 0; particle < count; ++particle) segmentOfData[first + particle] = (uint)index;

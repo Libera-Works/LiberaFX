@@ -68,16 +68,17 @@ namespace LiberaFx.Unity.Editor
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", BindingFlags.NonPublic | BindingFlags.Instance)
                     .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = AtlasIdentity, texture = atlas } });
-                // Fountains along x and in depth, one turned; compositions beside them.
+                // Fountains along x and in depth, one turned; the compositions draw at the world origin, where no fountain
+                // covers them (the order between the two batches cannot change the picture). As draw_batching_smoke.gd.
                 var layout = new (string file, Vector3 position, float turn)[]
                 {
                     ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(-4, 0, 0), 0),
                     ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(0, 0, -3), 0),
                     ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(4, 0, 0), 0),
-                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(0, 0, 4), 0),
+                    ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(2.5f, 0, 5), 0),
                     ("comparison/engine-fountain-sim-1k.lfxp", new Vector3(-6, 0, -6), 40),
-                    ("particle-sprite/cpu-composition.lfxp", new Vector3(-2, 2, 2), 0),
-                    ("particle-sprite/cpu-composition.lfxp", new Vector3(2, 2, 2), 0),
+                    ("particle-sprite/cpu-composition.lfxp", new Vector3(-2, 2, 1), 0),
+                    ("particle-sprite/cpu-composition.lfxp", new Vector3(2, 2, 3), 0),
                 };
                 foreach (var (file, position, turn) in layout)
                 {
@@ -114,8 +115,9 @@ namespace LiberaFx.Unity.Editor
                 {
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out var members);
                     report += "batching on: batches=" + batches + " members=" + members + "\n" + LiberaFxCpuSpriteBatches.Describe();
-                    // The fountains and the compositions batch (by key; a turned fountain shares the effect basis).
-                    Check(batches >= 2 && batches < 7, "the draws batch (" + batches + " batches)");
+                    // One batch of the fountains (the turned one too: both fixtures simulate in world space, so its owner's
+                    // turn changes nothing the batch keys on) and one of the compositions.
+                    Check(batches == 2, "two batches (" + batches + " batches)");
                     Check(members == 7, "every draw in a batch (" + members + " members)");
                     on = Capture();
                     LiberaFxCpuSpriteBatches.Enabled = false;
@@ -133,7 +135,7 @@ namespace LiberaFx.Unity.Editor
                 if (frame == 89)
                 {
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
-                    Check(batches >= 2, "the batches return (" + batches + ")");
+                    Check(batches == 2, "the batches return (" + batches + ")");
                     Compare("on again", on, Capture());
                     Finish(null);
                 }

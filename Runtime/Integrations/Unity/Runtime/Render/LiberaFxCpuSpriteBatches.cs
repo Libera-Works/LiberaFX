@@ -87,6 +87,7 @@ namespace LiberaFx.Unity
         static readonly Dictionary<ulong, List<Member>> groups = new Dictionary<ulong, List<Member>>();
         static readonly Stack<List<Member>> spareLists = new Stack<List<Member>>();
         static readonly List<ulong> stale = new List<ulong>();
+        static readonly Dictionary<ulong, List<Vector3>> origins = new Dictionary<ulong, List<Vector3>>();
         static long serial;
         static bool dirty;
 
@@ -146,7 +147,11 @@ namespace LiberaFx.Unity
             hash = Mix(hash, (ulong)member.sort.mode);
             hash = Mix(hash, (ulong)(member.sort.renderView?.GetHashCode() ?? 0));
             hash = Mix(hash, member.procedural ? 1UL : 0UL);
-            for (var i = 0; i < 16; ++i) hash = Mix(hash, (ulong)BitConverter.SingleToInt32Bits(member.effectToWorld[i]));
+            // The effect-to-world basis (3x3), not its origin: members at other places move by their origin's offset in the
+            // batch (DrawBatch), as on Godot and Unreal.
+            for (var column = 0; column < 3; ++column)
+                for (var row = 0; row < 3; ++row)
+                    hash = Mix(hash, (ulong)BitConverter.SingleToInt32Bits(member.effectToWorld[row + column * 4]));
             hash = Mix(hash, (ulong)BitConverter.DoubleToInt64Bits(member.projection[0]));
             hash = Mix(hash, (ulong)BitConverter.DoubleToInt64Bits(member.projection[1]));
             member.slot = hash == 0 ? 1 : hash;
@@ -196,13 +201,27 @@ namespace LiberaFx.Unity
                 member.drawn = false;
                 if (!member.shown || member.count == 0 || !member.owner || !member.owner.gameObject.activeInHierarchy ||
                     LiberaFxSharedSimulation.HiddenByBudget(member.owner)) continue; // #233
-                if (!groups.TryGetValue(member.key, out var list))
+                // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther
+                // away start another batch of the same key.
+                Vector3 origin = member.effectToWorld.GetColumn(3);
+                var reach = 1000f * LiberaFxDrawSort.UnitsPerMetre(member.effectToWorld);
+                if (!origins.TryGetValue(member.key, out var anchors))
+                {
+                    anchors = new List<Vector3>();
+                    origins.Add(member.key, anchors);
+                }
+                var part = 0;
+                while (part < anchors.Count && (anchors[part] - origin).sqrMagnitude > reach * reach) ++part;
+                if (part == anchors.Count) anchors.Add(origin);
+                var groupKey = part == 0 ? member.key : Mix(member.key, (ulong)part);
+                if (!groups.TryGetValue(groupKey, out var list))
                 {
                     list = spareLists.Count > 0 ? spareLists.Pop() : new List<Member>();
-                    groups.Add(member.key, list);
+                    groups.Add(groupKey, list);
                 }
                 list.Add(member);
             }
+            origins.Clear();
             // Batches keep their resources by slot (a group whose key changed with the frame's time keeps its batch).
             var claimed = new HashSet<ulong>();
             var assigned = new Dictionary<ulong, ulong>();
