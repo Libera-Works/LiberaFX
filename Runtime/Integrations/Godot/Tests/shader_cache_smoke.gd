@@ -4,8 +4,8 @@ extends SceneTree
 # package compiles nothing. Checks, with the test hook _test_shader_cache (compiles, hits since the process started):
 # - a second player of the GPU procedural model package compiles no shader and reuses the first player's, and it draws
 #   the same picture: both are advanced 60 times by 1/60 s by hand, and the two frames match pixel for pixel;
-# - 1000 players of ElementHits (procedural textures, CPU sprites on the GPU) compile what the first one compiled and
-#   nothing more.
+# - 1000 players of ElementHits (procedural textures, CPU sprites on the GPU) compile what the first two compiled and
+#   nothing more (the second adds only the once-per-process batch shaders, #265).
 # Prints the time to create the 1000 players and the first frame after (ms; provisional, measured on a shared machine).
 # Needs a RenderingDevice: run windowed (not --headless).
 var failures := 0
@@ -94,7 +94,18 @@ func run() -> void:
 	check(launchers[0].fire_game_signal_at("HitFire", Vector3(1, 0, 0)) == 0, "launcher 0 takes a hit")
 	for frame in 10:
 		await process_frame
+	var alone: Dictionary = launchers[0].call("_test_shader_cache")
+	# #265: the first time two players' CPU sprites draw as one batch, the batch Render Graph and its values copy are
+	# compiled (once per process, shared by every batch; one player alone never batches). A second launcher's hit
+	# builds them, so the count below starts after every shader a batch of hits needs exists.
+	launchers.append(play(hits, "launcher 1"))
+	check(launchers[1].fire_game_signal_at("HitFire", Vector3(-1, 0, 0)) == 0, "launcher 1 takes a hit")
+	check(launchers[0].fire_game_signal_at("HitFire", Vector3(1, 0, 0)) == 0, "launcher 0 takes a second hit")
+	for frame in 10:
+		await process_frame
 	var one: Dictionary = launchers[0].call("_test_shader_cache")
+	print("shader_cache_smoke: a second ElementHits player (first batch of hits): compiles %d -> %d, hits %d -> %d" %
+		[alone.compiles, one.compiles, alone.hits, one.hits])
 	var start := Time.get_ticks_usec()
 	while launchers.size() < 1000:
 		launchers.append(play(hits, "launcher %d" % launchers.size()))
@@ -114,7 +125,7 @@ func run() -> void:
 	var all: Dictionary = launchers[0].call("_test_shader_cache")
 	print("shader_cache_smoke: 1000 ElementHits players: created in %.1f ms, first frame %.1f ms, frame of 1000 hits %.1f ms; compiles %d -> %d, hits %d -> %d" %
 		[create_ms, frame_ms, hit_ms, one.compiles, all.compiles, one.hits, all.hits])
-	check(int(all.compiles) == int(one.compiles), "999 more ElementHits players compile no shader (%d new)" %
+	check(int(all.compiles) == int(one.compiles), "998 more ElementHits players compile no shader (%d new)" %
 		(int(all.compiles) - int(one.compiles)))
 	if failures == 0:
 		print("SHADER CACHE SMOKE PASS")
