@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 
 /// <summary>#270: the F-Curve table (FCurveLut): the integer round to float, sample reads, the clamp, the error bound per
@@ -11,7 +13,71 @@ internal static class CurveLutTests
         VerifyErrorBounds();
         VerifySteps();
         VerifySettings();
+        VerifyCoreCurveSample();
         Console.WriteLine("F-Curve table rounding, sampling, clamp, error bounds, steps and settings checks passed.");
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeCurveKey
+    {
+        public double Time, Value, InSlope, OutSlope, InWeight, OutWeight;
+        public uint Interpolation, Reserved;
+    }
+
+    [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int libera_curve_sample(NativeCurveKey[] keys, uint keyCount, double[] times, [Out] double[] values, uint count);
+
+    /// <summary>#291: Core's authored-curve sample (libera_curve_sample) gives FCurve.Evaluate's bits, so the editor can
+    /// bake tables and preview through Core instead of its own copy. Random curves of every interpolation, weighted and
+    /// unweighted, sampled at the keys, between them and outside them; then whole tables baked both ways.</summary>
+    private static void VerifyCoreCurveSample()
+    {
+        var random = new Random(291);
+        var interpolations = new[] { CurveInterpolation.Constant, CurveInterpolation.Linear, CurveInterpolation.Cubic };
+        for (var curveIndex = 0; curveIndex < 400; curveIndex++)
+        {
+            var keys = new List<FCurveKey>();
+            var time = random.NextDouble() * 4 - 2;
+            for (var k = 0; k < random.Next(1, 9); k++)
+            {
+                var weighted = random.Next(3) == 0;
+                keys.Add(new FCurveKey(Guid.NewGuid(), time, random.NextDouble() * 20 - 10, random.NextDouble() * 8 - 4,
+                    random.NextDouble() * 8 - 4, interpolations[random.Next(3)],
+                    weighted ? 0.01 + random.NextDouble() * 0.98 : FCurve.DefaultTangentWeight,
+                    weighted ? 0.01 + random.NextDouble() * 0.98 : FCurve.DefaultTangentWeight));
+                time += 0.001 + random.NextDouble() * 2;
+            }
+            var curve = new FCurveSnapshot(keys);
+            FCurve.Validate(curve);
+            var times = keys.Select(key => key.TimeSeconds)
+                .Concat(Enumerable.Range(0, 64).Select(_ => keys[0].TimeSeconds - 1 + random.NextDouble() * (keys[^1].TimeSeconds - keys[0].TimeSeconds + 2)))
+                .ToArray();
+            var values = CoreSample(keys, times);
+            for (var i = 0; i < times.Length; i++)
+            {
+                var expected = FCurve.Evaluate(curve, times[i]);
+                if (BitConverter.DoubleToInt64Bits(expected) != BitConverter.DoubleToInt64Bits(values[i]))
+                    throw new InvalidOperationException($"Core curve sample at {times[i]:R} gave {values[i]:R}, the editor {expected:R} (curve {curveIndex}).");
+            }
+            var baked = FCurveLut.Bake(curve);
+            var viaCore = GpuCurveTable.Bake(t => CoreSample(keys, [t])[0], keys[0].TimeSeconds, keys[^1].TimeSeconds,
+                FCurveLut.DefaultSamples, FCurveLut.DefaultBits, FCurveLut.Steps(keys));
+            if (!baked.SameAs(viaCore))
+                throw new InvalidOperationException($"An F-Curve table baked through Core differs from the editor's (curve {curveIndex}).");
+        }
+    }
+
+    private static double[] CoreSample(IReadOnlyList<FCurveKey> keys, double[] times)
+    {
+        var native = keys.Select(key => new NativeCurveKey
+        {
+            Time = key.TimeSeconds, Value = key.Value, InSlope = key.InSlope, OutSlope = key.OutSlope,
+            InWeight = key.InWeight, OutWeight = key.OutWeight, Interpolation = (uint)key.Interpolation
+        }).ToArray();
+        var values = new double[times.Length];
+        if (libera_curve_sample(native, (uint)native.Length, times, values, (uint)times.Length) != 0)
+            throw new InvalidOperationException("libera_curve_sample refused a valid curve.");
+        return values;
     }
 
     private static void VerifyRoundToFloat()

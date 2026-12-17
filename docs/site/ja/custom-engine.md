@@ -50,7 +50,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `LbInteropParticleSprite.h` | スプライトアニメーションのサンプル。マテリアルのフリップブックのチャンネルも含む（`libera_particle_sprite_animation_*`） |
 | `LbInteropCpuSpriteGpu.h` | CPU スプライトをエンジンの GPU スプライトの経路で描く（#151）。描画の GPU プログラム（`libera_render_description_draw_cpu_sprite_gpu`、パケットと入力のリスト）、アップロード用の CPU パーティクルの詰め込み（`libera_cpu_sprite_gpu_pack`）、Auto バウンズのヘルパー（`libera_cpu_sprite_gpu_position_box`、`_reach`、`_size_reach`） |
 | `LbInteropRenderViews.h` | Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）と、World Field を使う側の行列（`libera_world_field_set_consumer_matrix`） |
-| `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Runtime/CMakeLists.txt` と違っています |
+| `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Runtime/CMakeLists.txt` と違っています。ツール向けに、Core 自身の値も返します。番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）です |
 | `LbInteropFluid.h` | Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
 | `LbInteropGpuLayout.h` | GPU パーティクルのレイアウトの定数と、Particle Field の格子 |
 | `LbInteropHooks.h` | どのプラットフォームでも使える実行デバッグのフックと、プロファイラーのマーカー |

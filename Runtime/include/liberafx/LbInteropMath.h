@@ -23,8 +23,61 @@ typedef struct LiberaMathDeterminismReport {
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_math_determinism_check(LiberaMathDeterminismReport* report);
 
+/* #291 (docs/design/shared-contracts.md section 4): Core's own value computations for tools. The converter and its
+   tests call these instead of re-implementing the maths, so a folded constant, a preview or a baked table gets the
+   runtime's bits. Pure functions: any thread. */
+
+/* One VM table operation (Assets/Vm/Operations.json, liberafx/LbVmOperations.generated.h). Strings are static. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaVmOperationInfo {
+    const char* id;            /* "AddF3" */
+    const char* operation;     /* "Add" */
+    uint8_t inputCount;
+    uint8_t outputCount;
+    uint8_t inputWords;        /* words of all inputs, in order */
+    uint8_t resultWords;       /* words of the result record */
+    uint8_t inputTypes[4];     /* LiberaVmType */
+    uint8_t outputTypes[4];
+    uint8_t outputOffsets[4];  /* word offset of each output in the result record */
+    uint8_t batch;
+    uint8_t reserved[3];
+} LiberaVmOperationInfo;
+
+/* The number of opcodes: table operations are 1 .. count - 1 (0 is None). */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_vm_operation_count(void);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vm_operation_info(uint16_t op, LiberaVmOperationInfo* info);
+
+/* Evaluates `op` for `lanes` independent sets of inputs, as the VM does (liberafx::vm::evaluateReference): lane p reads
+   inputWords words at inputs + p * inputWords (the inputs in order, each kLbVmTypeWords long; Int32 as its bit pattern
+   in a float word) and writes resultWords words at result + p * resultWords. Float results follow IEEE (a non-finite
+   result is returned, not refused). LIBERA_INVALID_ARGUMENT for an unknown op, a null pointer or a word count that
+   does not match the operation; LIBERA_ARITHMETIC_OVERFLOW when an Int32 operation divides by zero or overflows, with
+   *failedLane (optional) set to the first such lane and that lane's result all zero (later lanes are still written). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vm_evaluate(uint16_t op, const float* inputs,
+    uint32_t inputWords, float* result, uint32_t resultWords, uint32_t lanes, uint32_t* failedLane);
+
+/* An authored F-Curve key, as the editor stores it (weighted cubic segments included; the package holds them split
+   into unweighted keys). interpolation: 0 constant, 1 linear, 2 cubic. Weights in 0.01 .. 0.99, 1/3 is unweighted. */
+typedef struct LiberaCurveKey {
+    double time;
+    double value;
+    double inSlope;
+    double outSlope;
+    double inWeight;
+    double outWeight;
+    uint32_t interpolation;
+    uint32_t reserved;
+} LiberaCurveKey;
+
+/* The authored curve's value at each of `count` times (keys sorted by time, at most 10000). Before the first key the
+   first value, after the last the last value; a constant segment holds its left value up to (not including) the right
+   key's time. This is the evaluation the editor bakes F-Curve tables (LUT) from and previews with. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const LiberaCurveKey* keys, uint32_t keyCount,
+    const double* times, double* values, uint32_t count);
+
 #ifdef LIBERA_INTEROP_ASSERT
 LIBERA_INTEROP_ASSERT(sizeof(LiberaMathDeterminismReport) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaMathDeterminismReport) == 8);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaVmOperationInfo) == 8);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaCurveKey) == 56 && LIBERA_INTEROP_ALIGNOF(LiberaCurveKey) == 8);
 #endif
 
 #ifdef __cplusplus
