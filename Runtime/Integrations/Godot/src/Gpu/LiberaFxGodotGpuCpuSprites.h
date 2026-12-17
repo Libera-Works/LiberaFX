@@ -62,6 +62,11 @@ struct CpuSpriteGpuFrame final {
     // view, projection and instance rows above are the batch's (its first member's view for the sort camera).
     std::vector<std::shared_ptr<const CpuSpriteGpuFrame>> members;
     std::vector<float> segments;
+    // #265 Procedural Material: a member frame's particle values (LiberaParticleMaterialValues, part-major, count x
+    // parts; shared with its renderer's array, not copied). A batch frame with valueParts uploads every member's at its
+    // offset on the render thread (valuesTexture) instead of the main thread packing them into one array.
+    godot::PackedByteArray values;
+    std::uint32_t valueParts = 0;
 };
 
 // #265: a member's segment in a batch frame (GpuRenderGraphBatch Segments): 0-3 view rows, 4-7 draw rows, 8 (origin
@@ -95,6 +100,10 @@ public:
     // #285: the per-instance channel buffer the sprite kernel writes (channels 4-19, as a GPU Sprite Renderer's
     // spriteCustom), for the Render Texture slot pass. Valid after reserve; replaced when the buffers grow.
     auto instanceChannels() const -> godot::RID;
+    // #265 batches: room for count particle values (x parts) in valuesTexture (the batch's particle_material_values,
+    // written from the member frames' values on the render thread). Main thread; waits only when it grows.
+    auto reserveValues(std::uint32_t count, godot::String& error) -> Result;
+    auto valuesTexture() const -> godot::Ref<godot::Texture2DRD>;
     // How far the drawn sprites reach past the CPU position box (CpuSpriteGpuReachTracker::margin, instance space):
     // measured from the downloads, else estimate (cpuSpriteGpuSizeReach; negative when there is none); false without
     // either.
@@ -111,7 +120,7 @@ public:
     struct State;
     // #257: what the material was last given (setting a shader parameter every frame costs a name lookup); the
     // renderer sets the parameters again only when these change.
-    struct Bound final { godot::RID material, channel, slots; bool sorted = false, valid = false; } bound;
+    struct Bound final { godot::RID material, channel, slots, values; bool sorted = false, valid = false; } bound;
 
 private:
     std::shared_ptr<State> state_;

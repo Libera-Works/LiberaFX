@@ -163,6 +163,9 @@ namespace LiberaFx.Unity.Editor
         };
         static int timingCase, timingRun, timingFrame;
         static readonly double[] timingSums = new double[2];
+        // Managed bytes allocated on the main thread per measured frame, off and on (batching adds none).
+        static readonly long[] timingAllocated = new long[2];
+        static long timingAllocatedStart;
         static System.Diagnostics.Stopwatch timingClock;
         static string TimingPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "draw-batching-timing.txt");
 
@@ -227,6 +230,7 @@ namespace LiberaFx.Unity.Editor
             timingRun = 0;
             timingFrame = 0;
             timingSums[0] = timingSums[1] = 0;
+            timingAllocated[0] = timingAllocated[1] = 0;
         }
 
         // Runs: round r measures off then on (r even) or on then off; each run is a warm-up and the measured frames.
@@ -239,9 +243,14 @@ namespace LiberaFx.Unity.Editor
                 camera.Render();
                 var batching = TimingBatching(timingRun);
                 if (timingFrame == 0) LiberaFxCpuSpriteBatches.Enabled = batching;
-                if (timingFrame == TimingWarmup) timingClock = System.Diagnostics.Stopwatch.StartNew();
+                if (timingFrame == TimingWarmup)
+                {
+                    timingClock = System.Diagnostics.Stopwatch.StartNew();
+                    timingAllocatedStart = GC.GetAllocatedBytesForCurrentThread();
+                }
                 if (++timingFrame < TimingWarmup + TimingFrames) return;
                 timingSums[batching ? 1 : 0] += timingClock.Elapsed.TotalMilliseconds / (TimingFrames - 1);
+                timingAllocated[batching ? 1 : 0] += GC.GetAllocatedBytesForCurrentThread() - timingAllocatedStart;
                 var (file, count) = timingCases[timingCase];
                 if (batching)
                 {
@@ -257,7 +266,10 @@ namespace LiberaFx.Unity.Editor
                 timingFrame = 0;
                 if (++timingRun < 2 * TimingRounds) return;
                 var line = "draw_batching_timing (Unity): " + Path.GetFileNameWithoutExtension(file) + " x " + count +
-                    ": frame ms off " + (timingSums[0] / TimingRounds).ToString("F3") + " on " + (timingSums[1] / TimingRounds).ToString("F3");
+                    ": frame ms off " + (timingSums[0] / TimingRounds).ToString("F3") + " on " + (timingSums[1] / TimingRounds).ToString("F3") +
+                    "; managed bytes per frame off " + timingAllocated[0] / (TimingRounds * (TimingFrames - 1)) + " on " +
+                    timingAllocated[1] / (TimingRounds * (TimingFrames - 1));
+                Check(timingAllocated[1] <= timingAllocated[0], line + ": batching allocates nothing per frame");
                 File.AppendAllText(TimingPath, line + "\n");
                 report += line + "\n";
                 NextTimingCase();

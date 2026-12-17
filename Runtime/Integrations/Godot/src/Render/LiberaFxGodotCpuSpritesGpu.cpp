@@ -258,7 +258,7 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     member.extraCount = static_cast<std::uint32_t>(draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0);
     if (member.procedural)
     {
-        member.values = renderable.particleMaterialBytes; // copy on write: the renderable writes a new array next frame
+        frame->values = renderable.particleMaterialBytes; // shared: the member lets go of its frame before writing again
         member.extras = member.extraCount ? renderable.particleExtraBytes : godot::PackedByteArray{};
     }
     member.frame = std::move(frame);

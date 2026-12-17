@@ -117,9 +117,7 @@ struct Batch final {
     std::shared_ptr<gpu_detail::CpuSpriteGpu> sprites;
     godot::Ref<godot::ShaderMaterial> material, materialSource;
     gpu_detail::CpuSpriteGpu::Bound bound;
-    godot::Ref<godot::ImageTexture> values, extras;
-    // The packed values, kept: a new array every frame faults its pages in again (tens of MB for hundreds of members).
-    godot::PackedByteArray valueBytes;
+    godot::Ref<godot::ImageTexture> extras;
     std::uint32_t capacity = 0; // MultiMesh instances
     std::uint64_t signature = 0;
     std::uint64_t owner = 0;
@@ -166,26 +164,6 @@ void releaseBatch(Batch& batch)
 
 // The batch's values texture: every member's particle values, part-major over the batch's particles (an instance of
 // part p and batch particle i reads row p x total + i, as one draw's does).
-auto packValues(const std::vector<std::shared_ptr<Member>>& members, std::uint32_t total, std::uint32_t parts,
-    godot::PackedByteArray& out) -> bool
-{
-    constexpr auto value = sizeof(LiberaParticleMaterialValues);
-    const auto rows = procedural::particleMaterialRows(std::size_t{total} * parts);
-    out.resize(static_cast<std::int64_t>(rows * procedural::kLbParticleMaterialColumns * value));
-    auto* dst = out.ptrw();
-    auto first = std::size_t{};
-    for (const auto& member : members)
-    {
-        const auto count = std::size_t{member->frame->count};
-        if (static_cast<std::size_t>(member->values.size()) < count * parts * value) return false;
-        const auto* src = member->values.ptr();
-        for (auto part = std::size_t{}; part < parts; ++part)
-            std::memcpy(dst + (part * total + first) * value, src + part * count * value, count * value);
-        first += count;
-    }
-    return true;
-}
-
 } // namespace
 
 Member::~Member()
@@ -481,6 +459,17 @@ void flush(const void* worldKey)
         for (const auto& name : {godot::StringName("pixel_time")}) // the per-frame parameters (volatileParameter)
             batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
         auto& gpu = *batch.sprites;
+        if (first.procedural)
+        {
+            // The members' particle values go to the batch's values texture on the render thread, each from its own
+            // array at its offset (CpuSpriteGpu::reserveValues): nothing is packed here.
+            if (gpu.reserveValues(total * parts, error) != Result::Ok)
+            {
+                world.batches.erase(batchSlots[groupKey]);
+                continue;
+            }
+            frame->valueParts = parts;
+        }
         gpu.submit(batch.multiMesh.get(), frame);
         static const auto spriteData = godot::StringName("libera_sprite_data");
         static const auto slotsName = godot::StringName("libera_slots");
@@ -499,21 +488,13 @@ void flush(const void* worldKey)
             if (!batch.bound.valid || batch.bound.sorted != gpu.sorted()) batch.material->set_shader_parameter(sortedName, gpu.sorted());
             batch.bound.slots = slotsRid;
             batch.bound.sorted = gpu.sorted();
-            auto& bytes = batch.valueBytes;
-            if (!packValues(members, total, parts, bytes))
-            {
-                world.batches.erase(batchSlots[groupKey]);
-                continue;
-            }
-            const auto image = godot::Image::create_from_data(static_cast<int>(procedural::kLbParticleMaterialWidth),
-                static_cast<int>(procedural::particleMaterialRows(std::size_t{total} * parts)), false, godot::Image::FORMAT_RGBAF, bytes);
-            if (batch.values.is_null()) batch.values = godot::ImageTexture::create_from_image(image);
-            else if (batch.values->get_height() != image->get_height()) batch.values->set_image(image);
-            else batch.values->update(image);
-            batch.material->set_shader_parameter("particle_material_values", batch.values);
+            const auto values = gpu.valuesTexture();
+            if (!batch.bound.valid || batch.bound.values != values->get_rid())
+                batch.material->set_shader_parameter("particle_material_values", values);
+            batch.bound.values = values->get_rid();
             batch.material->set_shader_parameter("particle_source_count", static_cast<int>(total));
             batch.material->set_shader_parameter("particle_extra_count", static_cast<int>(first.extraCount));
-            batch.uploadBytes += static_cast<std::uint64_t>(bytes.size());
+            batch.uploadBytes += std::uint64_t{total} * parts * sizeof(LiberaParticleMaterialValues);
             if (first.extraCount)
             {
                 auto* device = server->get_rendering_device();

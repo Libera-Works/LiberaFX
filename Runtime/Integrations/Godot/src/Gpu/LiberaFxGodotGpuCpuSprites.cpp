@@ -6,6 +6,7 @@
 #include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/LbCpuSpriteGpu.h"
 #include "liberafx/LbParticleSort.h"
+#include "liberafx/LbProceduralPixel.h"
 
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>
@@ -45,6 +46,8 @@ struct Pipelines final {
     RID renderShader, renderPipeline, spriteShader, spritePipeline, channelShader, channelPipeline;
     // #265: the batch Render Graph (GpuRenderGraphBatch), compiled the first time a batch draws.
     RID batchShader, batchPipeline;
+    // #265: copies a batch's particle values (float4 words) into its values texture (6 texels a value, 256 a row).
+    RID valuesShader, valuesPipeline;
     GpuParticleSortPipelines sort;
 
     ~Pipelines()
@@ -52,8 +55,32 @@ struct Pipelines final {
         if (!device) return;
         sort.release(*device);
         for (auto* rid : {&renderPipeline, &renderShader, &spritePipeline, &spriteShader, &channelPipeline, &channelShader,
-                 &batchPipeline, &batchShader})
+                 &batchPipeline, &batchShader, &valuesPipeline, &valuesShader})
             if (rid->is_valid()) device->free_rid(*rid);
+    }
+
+    auto createValues(String& error) -> Result
+    {
+        if (valuesPipeline.is_valid()) return Result::Ok;
+        auto sourceObject = Ref<RDShaderSource>{};
+        sourceObject.instantiate();
+        sourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, R"(#version 450
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) restrict readonly buffer Values { vec4 data[]; } values;
+layout(set = 0, binding = 1, rgba32f) uniform restrict writeonly image2D target;
+layout(push_constant, std430) uniform Constants { uint texels; uint rowGroups; } constants;
+void main() {
+    uint texel = gl_GlobalInvocationID.y * constants.rowGroups * 64u + gl_GlobalInvocationID.x;
+    if (texel >= constants.texels) return;
+    imageStore(target, ivec2(int(texel % 1536u), int(texel / 1536u)), values.data[texel]);
+}
+)");
+        const auto spirv = liberafx::godot_adapter::cachedSpirv(*device, sourceObject);
+        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            return fail(error, "Godot could not compile the CPU sprite batch values copy", Result::NotReady);
+        valuesShader = device->shader_create_from_spirv(spirv, "LiberaFX CPU sprite batch values");
+        valuesPipeline = valuesShader.is_valid() ? device->compute_pipeline_create(valuesShader) : RID{};
+        return valuesPipeline.is_valid() ? Result::Ok : fail(error, "Godot could not create the CPU sprite batch values copy", Result::NotReady);
     }
 
     auto createBatch(String& error) -> Result
@@ -208,8 +235,11 @@ struct CpuSpriteGpu::State final {
     RID segments, segmentOf, batchUniforms;
     std::uint32_t segmentCapacity = 0;
     PackedByteArray segmentOfBytes; // render thread scratch
+    // #265 Procedural Material batches: the members' values (valuesCapacity values) and the texture they are copied to.
+    RID valuesBuffer, valuesImage, valuesUniforms;
+    std::uint32_t valuesCapacity = 0;
     // Main thread: the textures the material reads.
-    Ref<Texture2DRD> channelTexture, slotTexture;
+    Ref<Texture2DRD> channelTexture, slotTexture, valuesTexture;
     // Auto bounds (cpu-particle-speed.md, "Bounds"): the downloads in flight, each with the CPU position box of the
     // frame it drew, and how far the drawn sprites reached past it (written by the download callback).
     mutable std::mutex lock;
@@ -237,9 +267,83 @@ struct CpuSpriteGpu::State final {
     {
         releaseSized();
         if (device)
+        {
             for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments}) freeRid(*device, *rid);
+            releaseValues();
+        }
         segmentCapacity = 0;
         pipelines.reset();
+    }
+
+    void releaseValues()
+    {
+        if (!device) return;
+        freeRid(*device, valuesUniforms, true);
+        freeRid(*device, valuesImage);
+        freeRid(*device, valuesBuffer);
+        valuesCapacity = 0;
+    }
+
+    // #265 render thread: room for wanted particle values (powers of two) and the copy's bindings.
+    auto growValues(std::uint32_t wanted, String& error) -> Result
+    {
+        if (!device || !pipelines) return fail(error, "The CPU sprite chain is not ready", Result::NotReady);
+        if (const auto created = pipelines->createValues(error); created != Result::Ok) return created;
+        releaseValues();
+        auto size = 256u;
+        while (size < wanted) size <<= 1;
+        const auto rows = (size + 255u) / 256u;
+        if (rows > std::uint64_t(device->limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
+            return fail(error, "CPU sprite values exceed this device's texture limits", Result::InsufficientWork);
+        valuesBuffer = storage(*device, std::uint64_t{size} * sizeof(LiberaParticleMaterialValues));
+        valuesImage = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, 1536u, rows);
+        if (!valuesBuffer.is_valid() || !valuesImage.is_valid())
+            return fail(error, "Could not allocate the CPU sprite batch values", Result::InsufficientWork);
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storageUniform(0, valuesBuffer));
+        bindings.append(imageUniform(1, valuesImage));
+        valuesUniforms = device->uniform_set_create(bindings, pipelines->valuesShader, 0);
+        if (!valuesUniforms.is_valid()) return fail(error, "Could not bind the CPU sprite batch values", Result::InsufficientWork);
+        valuesCapacity = size;
+        return Result::Ok;
+    }
+
+    // #265 render thread: every member's values at its offset (part-major over the batch), then into the texture.
+    void recordValues(const CpuSpriteGpuFrame& frame)
+    {
+        constexpr auto value = std::uint32_t{sizeof(LiberaParticleMaterialValues)};
+        const auto parts = frame.valueParts, total = frame.count;
+        if (!valuesUniforms.is_valid() || std::uint64_t{total} * parts > valuesCapacity) return;
+        auto first = 0u;
+        const auto upload = [&](const CpuSpriteGpuFrame& member) {
+            const auto count = member.count;
+            if (count != 0 && static_cast<std::uint64_t>(member.values.size()) >= std::uint64_t{count} * parts * value)
+            {
+                if (parts == 1) device->buffer_update(valuesBuffer, first * value, count * value, member.values);
+                else
+                    for (auto part = 0u; part < parts; ++part) // a slice per part (the uncommon multi-part card)
+                        device->buffer_update(valuesBuffer, (part * total + first) * value, count * value,
+                            member.values.slice(std::int64_t{part} * count * value, std::int64_t{part + 1} * count * value));
+            }
+            first += count;
+        };
+        if (frame.members.empty()) upload(frame); // a batch of one draws its member's frame
+        for (const auto& member : frame.members) upload(*member);
+        const auto texels = total * parts * (value / 16u);
+        const auto groups = (texels + 63u) / 64u;
+        const auto rowGroups = std::min(groups, 65535u);
+        auto push = PackedByteArray{};
+        push.resize(16);
+        push.fill(0);
+        putWord(push.ptrw(), texels);
+        putWord(push.ptrw() + 4, rowGroups);
+        auto list = device->compute_list_begin();
+        if (list < 0) return;
+        device->compute_list_bind_compute_pipeline(list, pipelines->valuesPipeline);
+        device->compute_list_bind_uniform_set(list, valuesUniforms, 0);
+        device->compute_list_set_push_constant(list, push, 16);
+        device->compute_list_dispatch(list, rowGroups, (groups + rowGroups - 1) / rowGroups, 1);
+        device->compute_list_end();
     }
 
     // Render thread: buffers for capacity particles.
@@ -500,6 +604,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
             first += member.count;
         }
         if (first != count) return;
+        if (frame.valueParts != 0) recordValues(frame);
         device->buffer_update(segmentOf, 0, count * 4, segmentOfBytes);
         auto segmentBytes = PackedByteArray{};
         segmentBytes.resize(static_cast<std::int64_t>(frame.segments.size() * 4));
@@ -526,6 +631,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const CpuSpriteGpuFrame& 
     {
         device->buffer_update(particles, 0, static_cast<std::uint32_t>(frame.particles.size()), frame.particles);
         if (!frame.custom.is_empty()) device->buffer_update(custom, 0, static_cast<std::uint32_t>(frame.custom.size()), frame.custom);
+        if (frame.valueParts != 0) recordValues(frame); // #265 a batch of one
         // The Render Graph (gpu-render-graph Parameters): the CPU evaluator's view, draw context, size scale and tier; its
         // Time reads 0 as on the CPU.
         auto parameters = PackedByteArray{};
@@ -640,6 +746,7 @@ CpuSpriteGpu::CpuSpriteGpu(CpuSpriteGpuConfig config) : state_(std::make_shared<
     state_->config = std::move(config);
     state_->channelTexture.instantiate();
     state_->slotTexture.instantiate();
+    state_->valuesTexture.instantiate();
 }
 
 CpuSpriteGpu::~CpuSpriteGpu()
@@ -647,6 +754,7 @@ CpuSpriteGpu::~CpuSpriteGpu()
     if (!state_) return;
     state_->channelTexture->set_texture_rd_rid(RID{});
     state_->slotTexture->set_texture_rd_rid(RID{});
+    state_->valuesTexture->set_texture_rd_rid(RID{});
     auto state = state_;
     // Frees after every queued frame; a download still in flight finds the state gone and drops its rows.
     enqueue([state]() mutable {
@@ -745,6 +853,23 @@ auto CpuSpriteGpu::sorted() const -> bool
 auto CpuSpriteGpu::channelTexture() const -> Ref<Texture2DRD>
 {
     return state_->channelTexture;
+}
+
+auto CpuSpriteGpu::reserveValues(std::uint32_t count, String& error) -> Result
+{
+    if (count <= state_->valuesCapacity && state_->valuesCapacity != 0) return Result::Ok;
+    if (state_->capacity == 0) return fail(error, "The CPU sprite chain has no buffers yet", Result::NotReady);
+    state_->valuesTexture->set_texture_rd_rid(RID{});
+    auto& state = *state_;
+    const auto result = runAndWait([&state, count, &error]() { return state.growValues(count, error); }, error);
+    if (result != Result::Ok) return result;
+    state_->valuesTexture->set_texture_rd_rid(state_->valuesImage);
+    return Result::Ok;
+}
+
+auto CpuSpriteGpu::valuesTexture() const -> Ref<Texture2DRD>
+{
+    return state_->valuesTexture;
 }
 
 auto CpuSpriteGpu::slotTexture() const -> Ref<Texture2DRD>

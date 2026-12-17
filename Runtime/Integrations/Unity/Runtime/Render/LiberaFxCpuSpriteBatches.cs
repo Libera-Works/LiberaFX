@@ -95,6 +95,15 @@ namespace LiberaFx.Unity
         static readonly HashSet<ulong> claimed = new HashSet<ulong>();
         static readonly Dictionary<ulong, ulong> assigned = new Dictionary<ulong, ulong>();
         static readonly Dictionary<ulong, List<Vector3>> origins = new Dictionary<ulong, List<Vector3>>();
+        static readonly Stack<List<Vector3>> spareOrigins = new Stack<List<Vector3>>();
+        // Far to near from sortCamera, as the engine orders separate draws; ties keep submission order. One delegate
+        // (no capture), so a flush allocates nothing.
+        static Vector3 sortCamera;
+        static readonly Comparison<Member> farToNear = (a, b) =>
+        {
+            var order = (b.owner.position - sortCamera).sqrMagnitude.CompareTo((a.owner.position - sortCamera).sqrMagnitude);
+            return order != 0 ? order : a.serial.CompareTo(b.serial);
+        };
         static long serial;
         static bool dirty;
 
@@ -214,7 +223,7 @@ namespace LiberaFx.Unity
                 var reach = 1000f * LiberaFxDrawSort.UnitsPerMetre(member.effectToWorld);
                 if (!origins.TryGetValue(member.key, out var anchors))
                 {
-                    anchors = new List<Vector3>();
+                    anchors = spareOrigins.Count > 0 ? spareOrigins.Pop() : new List<Vector3>();
                     origins.Add(member.key, anchors);
                 }
                 var part = 0;
@@ -227,6 +236,11 @@ namespace LiberaFx.Unity
                     groups.Add(groupKey, list);
                 }
                 list.Add(member);
+            }
+            foreach (var anchors in origins.Values)
+            {
+                anchors.Clear();
+                spareOrigins.Push(anchors);
             }
             origins.Clear();
             // A group of one draws itself from the next frame on; the members that drew themselves this frame are only
@@ -267,12 +281,8 @@ namespace LiberaFx.Unity
             {
                 var list = pair.Value;
                 // Far to near from the first member's camera, as the engine orders separate draws; ties keep submission order.
-                var camera = list[0].camera;
-                list.Sort((a, b) =>
-                {
-                    var order = (b.owner.position - camera).sqrMagnitude.CompareTo((a.owner.position - camera).sqrMagnitude);
-                    return order != 0 ? order : a.serial.CompareTo(b.serial);
-                });
+                sortCamera = list[0].camera;
+                list.Sort(farToNear);
                 var signature = (ulong)list.Count;
                 foreach (var member in list) signature = Mix(Mix(signature, (ulong)member.GetHashCode()), (ulong)member.serial);
                 var slot = assigned[pair.Key];

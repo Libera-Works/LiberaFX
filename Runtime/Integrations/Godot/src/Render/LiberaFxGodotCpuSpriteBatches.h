@@ -49,9 +49,10 @@ struct Member final {
     draw_order::Key sort;
     double unitsPerMetre = 1;
     int tier = -1;
-    // A Procedural Material: the particle values (part-major, instances rows) and the extra custom floats.
+    // A Procedural Material (its particle values travel with its frame, CpuSpriteGpuFrame::values) and the extra
+    // custom floats.
     bool procedural = false;
-    godot::PackedByteArray values, extras;
+    godot::PackedByteArray extras;
     std::uint32_t extraCount = 0;
     std::uint64_t key = 0, slot = 0;
     std::uint64_t serial = 0;
