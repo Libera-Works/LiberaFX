@@ -199,9 +199,119 @@ Unreal can face each eye where the pass already runs per view (GPU particles): `
 
 **Limitations.** Godot keeps `Game` draws on their nodes' layers, so a view camera also sees `Game` effects unless its
 cull mask leaves those layers out; at most four non-`Game` views per process (a fifth draws into `Game`, logged).
-Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. CPU geometry is evaluated once per step for one camera per
+Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. Until #285 (Per-view evaluation, below), CPU geometry is evaluated once per step for one camera per
 scope: two cameras drawing the same view share that evaluation (camera-facing CPU sprites face the view's first
 camera).
+
+## Per-view evaluation (#285, design 2026-12-17)
+
+**Problem.** "Simulate once, draw per view" holds for the view *filter* (which scope draws into which camera), but the
+view-dependent *values* are evaluated per view only on some paths (table in "Drawing per view"). When two cameras draw
+the same view (split screen with two `Game` cameras, a mirror, a second player), CPU geometry and everything in Godot
+use the first camera's evaluation for both: camera-facing sprites and ribbons face player 1 in player 2's half,
+Camera Wrap wraps around player 1, sorting is player 1's order, the LOD fade is player 1's. The split-screen and LOD
+tests checked the filter (which draws appear where), not two cameras on one view.
+
+**Goal.** Every value that depends on the camera is evaluated for the camera that draws it, in every engine, on CPU
+and GPU, for sprites, models, decals, ribbons, metaballs and topology. Simulation, and everything that does not read
+the camera, still runs once per step. One view must not get slower (ms per frame); the cost of a second view is
+measured and reported.
+
+### What is view-dependent
+
+The per-view inputs (the "view block"; one per camera that draws the scope):
+
+| Input | Read by |
+|---|---|
+| Render View matrix rows (LFRG source `ViewRow`, GPU render uniforms 13-16) | Render View node, Facing (Camera), Camera Wrap, camera-relative math |
+| Projection (`ViewProjection`, uniform 23) | Render View Projection, orthographic facing, screen-size math |
+| LOD fade (`LodFade`, uniform 25) | already chosen per (scope, view) by the LOD bands (quality-lod.md §3.4); the value must follow |
+| Exposure (#284, new source `ViewExposure`) | the exposure node |
+| Ribbon camera facing | strip side vector (`LbRibbonFrame`, ribbon facing 1 / 2) |
+| Particle sort View Depth / Distance (`LbParticleSort`) | draw order inside a draw |
+| Camera bounds | bounds of view-relative effects (Camera Wrap, camera anchor) |
+
+A draw is **view-dependent** when its compiled graph reads any of these (`RenderGraphProgram::readsView()`,
+`readsLodFade()`, and the new `readsExposure()`; ribbon facing Camera; sort mode View Depth / Distance). The compiler
+writes one flag per draw into the package (`viewDependent`, with the reasons as bits, also in statistics and MCP).
+A draw that is not view-dependent is correct when evaluated once, so nothing changes for it — this is most models,
+decals and metaballs today.
+
+### Where the view-dependent part runs
+
+Rule: **a view-dependent draw is evaluated on a GPU chain that runs once per camera that draws it.** CPU geometry is
+never rebuilt per camera. The GPU chains already exist and already take the view as uniforms:
+
+| Renderer | Chain (exists) | Per-camera change |
+|---|---|---|
+| Sprites, GPU | gpu-render-graph → sort → sprite instances | Unreal: already per `FSceneView`. Unity: already per camera. Godot: run per viewport (below). |
+| Sprites, CPU | the same chain (#151 fix 2b: CPU sprites go through the GPU sprite path in all three engines; `CpuSpriteGpuProgram`) | Unreal: today it runs in the GPU Scene update with the CPU evaluator's one view, into a compute-written instanced primitive; it moves to the per-`FSceneView` pass the GPU sprites use. Unity: `LiberaFxCpuSpriteGpu` runs per camera like `DrawBillboards`. Godot: per viewport. |
+| Sprites, CPU, no GPU lowering (`gpuRenderFallback`) | — | today 0 of 91 shipped sprites; see open question 2 |
+| Ribbons, GPU topology | GpuTopologyRender Evaluate / Frame | Unreal: already per view on a transient copy. Unity, Godot: today once per step in place; move to per camera on a transient copy (the Unreal rule). |
+| Ribbons, CPU (particle ribbons, Direct Draw ribbon cards, Field / Point Set topology on CPU) | — | the CPU builds the strip once (positions, widths, colours, tangents, view-independent graph outputs); the camera-facing side vector and any view-reading graph part move to the GPU: either the engine ribbon vertex shader computes `side = normalize(tangent × toCamera)` from the per-view camera constant, or the strip is uploaded and drawn through the GPU topology ribbon chain. See open question 3. |
+| Models, decals, metaballs, CPU | GPU model chain (GPU models, `GpuSpriteInstances`'s model sibling) | only when view-dependent (rare): lowered like CPU sprites (`gpuRenderGraph` on the draw) and drawn through the GPU model chain per camera. |
+| Post Process | already per view | unchanged |
+
+**Godot.** Godot has no per-camera hook in the main pass today; everything is baked once per advance. Plan: a
+`CompositorEffect` on each viewport that draws LIBERA FX (callback before the transparent pass) runs the per-camera
+part of the chains with that viewport's camera (`RenderSceneData` gives the camera transform and projection) and
+writes the instance buffer the MultiMesh / mesh draw reads. Viewports render one after another on the render thread,
+so one shared output buffer per draw is overwritten per viewport before that viewport draws it. To be proved in a
+prototype first (open question 4).
+
+**Custom engines (C ABI).** The ABI already gives the draw's `gpuRenderGraph` and `libera_render_graph_set_view`. Add
+`libera_render_description_draw_view_dependent(draw)` (the flag and reasons) and document: a view-dependent draw is
+evaluated once per camera (`set_view` then evaluate, or the GPU chain per camera); a draw that is not can be evaluated
+once and shared. The minimal adapter gets a two-camera test.
+
+### Compiler split (stage 2, only if measured)
+
+Stage 1 runs the whole per-particle graph per camera on the GPU. That is correct and costs nothing for one camera.
+If the two-camera increment is large, stage 2 hoists the view-independent part of the graph: every node whose inputs
+do not reach a per-view input is evaluated once per step, its results stored per particle, and only the remaining
+nodes run per camera. The split is a general compiler transformation over the graph (dependence on the view inputs),
+the same for every node: no node patterns get special treatment.
+
+### Interactions
+
+- **VR / stereo.** The eye-pair centre stays the default (one evaluation for both eyes, see "VR / stereo"); the
+  per-camera chain makes per-eye facing available in every engine, still opt-in (`StereoFacing`).
+- **#265 (cross-effect draw batching).** A batched draw is evaluated per camera as one draw (the batch's row table per
+  camera); members culled for a camera are left out of that camera's pass. Both issues touch the Unreal per-view pass;
+  the order of landing is open question 5.
+- **#254 (visibility skip).** Unchanged: a scope is built while some camera draws it; the per-camera part runs only for
+  cameras whose filter and LOD band draw it.
+- **#284 (exposure).** Exposure is one more per-view input; it needs no extra path once this is in.
+- **Bounds.** Bounds of a view-dependent draw cover every camera that draws it (union of the per-camera boxes).
+
+### Cost rule and measurement
+
+- One camera: the same number of passes as today (ms per frame not slower), measured on the samples and the fountain
+  benchmark in all three engines.
+- Two cameras on one view: report the increment per engine (ms per frame), and per renderer kind, on a quiet machine.
+- Statistics: per frame, how many draws ran per camera and how many were shared (`viewDependent` false).
+
+### Tests
+
+- All three engines, CPU and GPU systems: two cameras on the `Game` view (split screen, opposite sides of the
+  effect). Per camera: camera-facing sprites' normals point at that camera; ribbon sides are perpendicular to that
+  camera's direction; Camera Wrap wraps around that camera; View Depth sort is back to front for that camera; LOD fade
+  is that camera's. Read back per camera (captures as in #279).
+- A draw that is not view-dependent is evaluated once (statistics counter).
+- One-camera pixels unchanged against batch/8 (captures diff).
+- Minimal adapter (C ABI): two cameras, per-camera evaluation of a view-dependent draw.
+
+### Open questions
+
+1. Name and storage of the flag: `viewDependent` with reason bits per draw in the package (recommended), or computed by
+   Core at load from the programs.
+2. A view-dependent CPU sprite whose graph cannot be lowered to the GPU (`gpuRenderFallback`): compile error naming the
+   node (recommended: no silent single-view fallback), or per-camera CPU evaluation of only the Render Graph outputs.
+3. CPU ribbons: compute the camera-facing side in each engine's ribbon vertex shader (small change, three shaders),
+   or draw CPU strips through the GPU topology ribbon chain (one path for all ribbons, larger change).
+4. Godot per-viewport hook: `CompositorEffect` per viewport (recommended, to prototype), or one MultiMesh instance per
+   camera with its own visibility layer (limited by the free layer bits).
+5. Order with #265: land the per-camera pass first and let #265 batch inside it, or the reverse.
 
 ## Later stages
 
