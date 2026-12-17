@@ -223,10 +223,16 @@ void printPhases()
 {
 #if defined(LIBERAFX_PHASE_TIMERS)
     const auto& all = liberafx::phase_timers::totals();
+    const auto callsPerFrame = [&](liberafx::phase_timers::Phase phase) {
+        return double(all.calls[static_cast<std::size_t>(phase)]) / (kFrames - kWarmupFrames);
+    };
     std::printf("  phases, ms per frame:");
     for (auto phase = std::size_t{}; phase < liberafx::phase_timers::kLbPhaseCount; ++phase)
         std::printf(" %s %.3f", liberafx::phase_timers::phaseName(phase), all.nanoseconds[phase] / 1e6 / (kFrames - kWarmupFrames));
-    std::printf("\n");
+    std::printf("\n  calls per frame: instance_evaluate %.1f evaluate_nodes %.1f instance_pump %.1f\n",
+                callsPerFrame(liberafx::phase_timers::Phase::InstanceEvaluate),
+                callsPerFrame(liberafx::phase_timers::Phase::EvaluateNodes),
+                callsPerFrame(liberafx::phase_timers::Phase::InstancePump));
 #endif
 }
 template <typename Frame> double millisecondsPerFrame(Frame frame)

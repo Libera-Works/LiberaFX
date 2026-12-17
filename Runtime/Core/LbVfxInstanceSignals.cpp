@@ -1,5 +1,8 @@
 #include "LbVfxRuntimeValueInternal.h"
 #include "liberafx/LbTicks.h"
+#include "LbPhaseTimers.h"
+
+#include <algorithm>
 
 namespace liberafx {
 using namespace vfx_runtime_detail;
@@ -573,14 +576,17 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
   }
   auto dirtyBytes =
       reinterpret_cast<std::uint8_t *>(work_) + program_->logicalDirtyOffset_;
-  auto dirty = std::array<bool, kLbMaxNodes>{};
-  auto anyDirty = false;
-  for (auto index = 0u; index < program_->nodeCount_; ++index) {
-    dirty[index] = dirtyBytes[index] != 0;
-    anyDirty = anyDirty || dirty[index];
-  }
-  if (!anyDirty) {
+  // #276: look for a dirty node before filling the flags. Every instance runs this after every evaluation and nearly
+  // none has one; zero-filling all kLbMaxNodes flags first cost about as much as the evaluation of a small graph.
+  // Only the program's nodes are read (values and nodes are checked against nodeCount_ at load).
+  const auto nodeCount = program_->nodeCount_;
+  if (std::find_if(dirtyBytes, dirtyBytes + nodeCount, [](std::uint8_t byte) { return byte != 0; }) ==
+      dirtyBytes + nodeCount) {
     return Result::Ok;
+  }
+  std::array<bool, kLbMaxNodes> dirty; // NOLINT: only [0, nodeCount) is written and read
+  for (auto index = 0u; index < nodeCount; ++index) {
+    dirty[index] = dirtyBytes[index] != 0;
   }
   // A source operand depends on a dirty node when it reads one of that node's values.
   auto readsDirty = [&](std::uint32_t operand) noexcept {
@@ -742,8 +748,12 @@ void Instance::run(void *context) noexcept {
     instance->phaseStartTime_ = instance->pendingPhaseTime_;
     instance->pendingPhase_ = 0;
   }
-  instance->result_ = instance->evaluate();
   {
+    phase_timers::Scope vmPhase{phase_timers::Phase::EvaluateVm};
+    instance->result_ = instance->evaluate();
+  }
+  {
+    phase_timers::Scope logicalPhase{phase_timers::Phase::EvaluateLogical};
     if (instance->result_ == Result::Ok) {
       for (auto logicalIndex = 0u;
            logicalIndex < instance->program_->logicalInstructionCount_;

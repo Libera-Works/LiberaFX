@@ -2,6 +2,7 @@
 #include "LbVfxRuntimeInternal.h"
 #include "LbCurveLut.h"
 #include "liberafx/LbTicks.h"
+#include "LbPhaseTimers.h"
 
 #include "liberafx/LbVmReference.h"
 
@@ -332,6 +333,9 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             }
         }
         if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) continue;
+#if defined(LIBERAFX_PHASE_TIMERS)
+        ++phase_timers::totals().calls[static_cast<std::size_t>(phase_timers::Phase::EvaluateNodes)];
+#endif
         const auto instruction = code + node.code;
         const auto header = readInstruction(instruction);
         // Little-endian hosts only (every supported target); operands are 4-byte words.

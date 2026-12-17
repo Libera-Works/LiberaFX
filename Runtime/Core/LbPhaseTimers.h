@@ -48,6 +48,11 @@ enum class Phase : std::uint8_t
     FrameEnd,         // auto-end, owner-destroy notices and finishing retired instances
     InstanceCaptures, // inside InstanceSetup: the live inputs read from the owner and applied
     SpawnCaptures,    // a new instance's captured and live inputs, read from its owner at its Spawn event
+    // #276 step 3 measure: inside InstanceEvaluate
+    EvaluateVm,       // Instance::evaluate (the node loop) run from Instance::run
+    EvaluateLogical,  // Instance::run's logical instruction pass after the node loop
+    EvaluateSignals,  // GeneratorPool::evaluate: dispatchGeneratedSignals
+    EvaluateNodes,    // calls only: nodes the node loop ran (no time)
     Count
 };
 
@@ -113,7 +118,8 @@ inline auto phaseName(std::size_t phase) noexcept -> const char*
         "host_advance", "world_advance", "system_tick", "inputs", "update", "emission", "spawn", "finish",
         "batch_values", "batch_commands", "instance_setup", "instance_cpu_step", "instance_idle", "instance_evaluate",
         "instance_pump", "cpu_group", "frame_evaluate", "frame_dispatch", "frame_pump", "frame_end",
-        "instance_captures", "spawn_captures"};
+        "instance_captures", "spawn_captures", "evaluate_vm", "evaluate_logical", "evaluate_signals",
+        "evaluate_nodes"};
     return phase < kLbPhaseCount ? names[phase] : "?";
 }
 

@@ -319,7 +319,7 @@ auto Instance::refreshTimeContext() noexcept -> Result {
   evaluatedTimeContext_ = true; pendingTimeContext_ = false;
   // Refresh only Core-owned pure values. Pausing must not execute stateful
   // parameter callbacks, integrate particles, or dispatch Signals again.
-  auto dirty = std::array<bool, kLbMaxNodes>{};
+  std::array<bool, kLbMaxNodes> dirty; // #276: only [0, nodeCount_) is written and read; no 10,000-flag fill
   for (auto index = 0u; index < program_->nodeCount_; ++index) {
     dirty[index] = isPureNode(index);
   }

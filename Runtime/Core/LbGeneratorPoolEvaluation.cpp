@@ -1,5 +1,6 @@
 #include "LbGeneratorPoolInternal.h"
 #include "liberafx/LbTicks.h"
+#include "LbPhaseTimers.h"
 
 namespace liberafx
 {
@@ -703,6 +704,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     }
     if (result == Result::Ok)
     {
+        phase_timers::Scope signalsPhase{phase_timers::Phase::EvaluateSignals};
         result = slot->instance->dispatchGeneratedSignals(
             impl_->lifecycle.instructionBudget
                 ? impl_->lifecycle.instructionBudget
