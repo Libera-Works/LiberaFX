@@ -91,6 +91,9 @@ public static partial class DrawOrderTests
         var ribbons = CameraColorRibbons(LiberaFx.Services.Samples.ParticleSamples.Create("GpuGlowTrails"), ref replaced);
         Require(replaced > 0, $"{PerViewGpuRibbonFixture} has a Ribbon renderer.");
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(ribbons with { AutoDestroyWhenIdle = false }));
+        // The GPU ribbon says its Render Graph reads the view rows and it faces the camera (#285: 1 | 16).
+        Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"viewDependent\":17", StringComparison.Ordinal),
+            $"{PerViewGpuRibbonFixture} marks its GPU ribbon view-dependent (view rows, camera facing).");
         File.WriteAllBytes(Path.Combine(directory, PerViewGpuRibbonFixture), SpawnableGroupPackageBinary.Serialize(package));
     }
 

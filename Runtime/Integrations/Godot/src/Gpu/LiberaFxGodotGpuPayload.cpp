@@ -104,6 +104,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.cameraFacing = in.cameraFacing;
     out.crossRibbon = in.crossRibbon;
     out.loop = in.loop;
+    out.viewDependent = in.viewDependent; // #285
     out.additive = in.additive;
     out.publishOnly = in.publishOnly;
     out.links = in.links;

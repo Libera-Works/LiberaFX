@@ -4,6 +4,8 @@
 // the built points are copied before the Render Graph rewrites them, the copy is evaluated with its group's value and
 // published into its own image, and its own node (the same strip mesh, a material reading that image) shows only on its
 // group's layers. Trail history and the topology build run once; the copies exist only while the cameras disagree.
+// #285: a ribbon whose Render Graph reads the camera splits the same way, one group per camera that draws it, each
+// copy evaluated with its camera's view rows and projection.
 // Split nodes are culled by their MultiMesh box instead of ignoring culling: Godot's ignore_culling also skips the
 // cameras' layer test, so every camera would draw every copy.
 #include "LiberaFxGodotGpuTopology.h"
@@ -18,6 +20,8 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+
+#include <algorithm>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
@@ -36,10 +40,8 @@ void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResource
 {
     auto* source = Object::cast_to<MultiMeshInstance3D>(ObjectDB::get_instance(topology.visualId));
     const auto key = topology.visualId;
-    const auto splits = source && draw.readsLodFade && draw.rendered() && !draw.surface() && !draw.target.renderTexture &&
+    const auto presentable = source && draw.rendered() && !draw.surface() && !draw.target.renderTexture &&
         topology.material.is_valid() && topology.multiMesh.is_valid();
-    if (splits) lod_views::splitsByFade(key);
-    const auto groups = splits ? lod_views::fadeVariants(key) : 1;
     const auto fadeOf = [key](int group) {
         const lod_views::ScopedVariant scoped(group);
         double fade[4];
@@ -47,7 +49,43 @@ void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResource
         return std::array<float, 4>{static_cast<float>(fade[0]), static_cast<float>(fade[1]), static_cast<float>(fade[2]),
             static_cast<float>(fade[3])};
     };
-    if (key != 0 && draw.readsLodFade) topology.lodFade = fadeOf(groups > 1 ? 0 : -1);
+    // #285 (camera-views.md): a Render Graph that reads the camera is evaluated once per camera that draws the ribbon:
+    // group 0 on its own node for the first camera, a copy per further camera on that camera's layer.
+    auto masks = std::vector<std::uint32_t>{};
+    auto fades = std::vector<std::array<float, 4>>{};
+    auto groups = 1;
+    topology.viewCameras.clear();
+    if (presentable && draw.perCamera())
+    {
+        auto cameras = std::vector<lod_views::CameraGroup>{};
+        lod_views::cameraGroups(key, draw.sort.viewLayer, cameras);
+        groups = std::max(1, static_cast<int>(cameras.size()));
+        for (const auto& camera : cameras)
+        {
+            topology.viewCameras.push_back(camera.camera);
+            masks.push_back(camera.mask);
+            fades.push_back(draw.readsLodFade ? std::array<float, 4>{static_cast<float>(camera.fade[0]),
+                static_cast<float>(camera.fade[1]), static_cast<float>(camera.fade[2]), static_cast<float>(camera.fade[3])}
+                : std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
+        }
+        if (groups > 1) source->set_layer_mask(masks.front());
+        else if (topology.cameraSplit && !draw.sort.levels.table)
+            source->set_layer_mask(draw.sort.viewLayer != 0 ? draw.sort.viewLayer : 1u); // as placeSortedDraws leaves it
+        topology.cameraSplit = groups > 1;
+        if (draw.readsLodFade) topology.lodFade = fades.empty() ? fadeOf(-1) : fades.front();
+    }
+    else
+    {
+        const auto splits = presentable && draw.readsLodFade;
+        if (splits) lod_views::splitsByFade(key);
+        groups = splits ? lod_views::fadeVariants(key) : 1;
+        if (key != 0 && draw.readsLodFade) topology.lodFade = fadeOf(groups > 1 ? 0 : -1);
+        for (auto group = 0; group < groups; ++group)
+        {
+            masks.push_back(lod_views::variantMask(key, group));
+            fades.push_back(group == 0 || !draw.readsLodFade ? topology.lodFade : fadeOf(group));
+        }
+    }
     // The ribbon's own node ignores culling unless it has a Fixed box, which also skips the cameras' layer test: once
     // split it is culled by its MultiMesh box (the scene-wide or Fixed one placeSortedDraws keeps), so its group's layer
     // mask takes effect.
@@ -101,8 +139,8 @@ void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResource
     for (auto index = std::size_t{}; index < topology.fadeVariants.size(); ++index)
     {
         auto& variant = topology.fadeVariants[index];
-        const auto group = static_cast<int>(index) + 1;
-        variant.lodFade = fadeOf(group);
+        const auto group = index + 1;
+        variant.lodFade = group < fades.size() ? fades[group] : topology.lodFade;
         for (const auto* name : {"topology_sim_to_host", "topology_width_to_host"})
             variant.material->set_shader_parameter(name, topology.material->get_shader_parameter(name));
         if (auto* copy = Object::cast_to<GeometryInstance3D>(ObjectDB::get_instance(variant.visualId)))
@@ -110,7 +148,7 @@ void updateTopologyFadeVariants(const GpuTopologyDraw& draw, GpuTopologyResource
             copy->set_transform(source->get_transform());
             copy->set_sorting_offset(source->get_sorting_offset());
             copy->set_visible(source->is_visible());
-            copy->set_layer_mask(lod_views::variantMask(key, group));
+            copy->set_layer_mask(group < masks.size() ? masks[group] : 0u);
             if (variant.multiMesh.is_valid() && variant.multiMesh->get_custom_aabb() != topology.multiMesh->get_custom_aabb())
                 variant.multiMesh->set_custom_aabb(topology.multiMesh->get_custom_aabb());
         }
@@ -165,14 +203,18 @@ auto recordTopologyFadeVariants(RenderingDevice& device, const GpuTopologyPipeli
     const auto ownFade = topology.lodFade;
     const auto ownUniforms = topology.renderUniforms;
     auto ok = true;
-    for (auto& variant : topology.fadeVariants)
+    auto view = frame;
+    for (auto index = std::size_t{}; index < topology.fadeVariants.size(); ++index)
     {
+        auto& variant = topology.fadeVariants[index];
+        // #285: a copy per camera reads its camera's rows (group index + 1).
+        if (index + 1 < topology.viewGroupRows.size()) useTopologyView(view, topology.viewGroupRows[index + 1]);
         if (!variant.publish.is_valid()) continue;
         const auto list = device.compute_list_begin();
         if (list < 0) { ok = false; break; }
         topology.lodFade = variant.lodFade;
         topology.renderUniforms = variant.renderUniforms;
-        recordTopologyRender(device, list, pipelines, frame, topology);
+        recordTopologyRender(device, list, pipelines, view, topology);
         device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[GpuTopologyPipelines::publish]);
         device.compute_list_bind_uniform_set(list, variant.publish, 0);
         device.compute_list_set_push_constant(list, publishPush, publishPushBytes);

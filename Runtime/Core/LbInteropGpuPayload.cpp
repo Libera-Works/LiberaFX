@@ -546,6 +546,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.textureCount = static_cast<std::uint32_t>(draw->textures.size());
     full.inputCount = static_cast<std::uint32_t>(draw->inputs.size());
     full.surfaceVertices = draw->surface() ? draw->surfaceVertices(program(payload, owner)->capacity) : 0u;
+    full.viewDependent = draw->viewDependent; // #285
     std::memcpy(full.nodeId, draw->nodeId.data(), 16);
     full.trailPoints = draw->trailPoints;
     full.subdivisions = draw->subdivisions;

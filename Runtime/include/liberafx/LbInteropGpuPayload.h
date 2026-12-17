@@ -262,6 +262,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
        _list_string); surfaceVertices is the triangle vertex capacity of an Engine Material ribbon (0 otherwise). */
     uint8_t proceduralMaterial[16];
     uint32_t materialCount, textureCount, inputCount, surfaceVertices;
+    /* #285 why the ribbon depends on the camera (LIBERA_VIEW_DEPENDENT_* bits); 0 = evaluate once and share between
+       cameras, else evaluate once per camera that draws it (docs/design/camera-views.md). */
+    uint32_t viewDependent, reserved1;
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {

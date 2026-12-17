@@ -133,7 +133,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public int Links { get; init; }
     /// <summary>#186 Loop: every strip of 3 or more points is drawn closed (its last point joins its first).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Loop { get; init; }
+    public bool Loop { get; init; }    /// <summary>#285 why the ribbon depends on the camera (ViewDependence bits); 0 = evaluated once and shared.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint ViewDependent { get; init; }
 }
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them

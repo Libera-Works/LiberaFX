@@ -12,6 +12,7 @@ namespace LiberaFx.Unity
         // surface of surfaceVertices, LiberaGpuTopologySurface).
         public string nodeId, material;
         public uint surfaceVertices;
+        public uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits
         public uint rule, trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
@@ -133,7 +134,9 @@ namespace LiberaFx.Unity
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
         /// <summary>#249: the Ribbon renderer's Render Graph reads LOD Fade; LodFade: the value its next build reads.</summary>
         internal bool ReadsLodFade => renderPass?.ReadsLodFade ?? false;
-        internal bool ReadsView => renderPass?.ReadsView ?? false; // #285 built per camera
+        // #285 evaluated per camera: the Render Graph reads the view rows or projection (Camera facing alone is the strip
+        // shader's own, per camera already).
+        internal bool ReadsView => renderPass != null && (draw.viewDependent & 3u) != 0;
         internal Vector4 LodFade = new Vector4(1, 1, 0, 0);
         internal Material Material => surface?.Material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;

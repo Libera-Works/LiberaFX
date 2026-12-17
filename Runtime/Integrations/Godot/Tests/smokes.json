@@ -2690,6 +2690,10 @@
         {
           "from": "draw-order/per-view-gpu.lfxp",
           "to": "per-view-gpu.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-ribbon.lfxp",
+          "to": "per-view-gpu-ribbon.lfxp"
         }
       ],
       "repoFiles": [],
@@ -2703,7 +2707,7 @@
       },
       "args": [],
       "timeoutSeconds": 120,
-      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) colour a sprite by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour."
+      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) and per-view-gpu-ribbon.lfxp (GPU ribbons) colour a sprite by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour."
     }
   }
 }

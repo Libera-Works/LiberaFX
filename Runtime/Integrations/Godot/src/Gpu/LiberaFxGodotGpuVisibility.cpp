@@ -51,8 +51,9 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
                     true, "gpuRibbon", emitter.nodeId.data(), topology.drawSkipped);
             topology.renderSkipped = draw.links == 0 && std::none_of(emitter.pointSetPublishes.begin(),
                 emitter.pointSetPublishes.end(), [index](const auto& publish) { return publish.topology == index; });
-            if (!draw.readsLodFade || topology.visualId == 0) continue;
-            lod_views::markFades(topology.visualId);
+            // #285: a Render Graph that reads the camera, one copy per camera that draws it (the same copies).
+            if (!draw.readsLodFade && !draw.perCamera() || topology.visualId == 0) continue;
+            if (draw.readsLodFade) lod_views::markFades(topology.visualId);
             gpu_detail::updateTopologyFadeVariants(emitter.topologyDraws[index], topology);
         }
         // #233: an effect the budget hides builds nothing either (the same Off path; it keeps simulating).

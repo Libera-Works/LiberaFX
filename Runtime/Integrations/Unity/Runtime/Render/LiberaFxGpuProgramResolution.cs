@@ -296,6 +296,7 @@ namespace LiberaFx.Unity
                 nodeId = NativeDescriptions.Guid(info.nodeId),
                 material = payload.String(NativeDescriptions.StringTopologyMaterial, program, index),
                 surfaceVertices = info.surfaceVertices,
+                viewDependent = info.viewDependent,
                 rule = info.rule, trailPoints = info.trailPoints, subdivisions = info.subdivisions, maxNeighbors = info.maxNeighbors,
                 metric = info.metric, falloff = info.falloff, aggregate = info.aggregate, passes = info.passes, uvMode = info.uvMode,
                 radius = info.radius, maxDistance = info.maxDistance, blendWeight = info.blendWeight, filterLength = info.filterLength,

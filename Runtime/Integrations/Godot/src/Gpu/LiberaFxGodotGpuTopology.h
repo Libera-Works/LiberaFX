@@ -12,6 +12,7 @@
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotRenderTarget.h"
+#include "liberafx/LbDrawDescription.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbRibbonUv.h"
 
@@ -27,6 +28,7 @@
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -73,6 +75,7 @@ struct GpuTopologyDraw {
     godot::PackedByteArray renderPacket;
     std::uint32_t renderRegisters = 0;
     bool readsLodFade = false; // #249: the Ribbon renderer's Render Graph reads LOD Fade
+    std::uint32_t viewDependent = 0; // #285 draw::ViewDependence bits; view rows / projection: evaluated per camera
     // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix.
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
@@ -84,6 +87,11 @@ struct GpuTopologyDraw {
     bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.
 
     auto custom() const -> bool { return rule == 7; }
+    // #285: its Render Graph reads the camera (view rows or projection), so each camera that draws it gets its own copy.
+    auto perCamera() const -> bool
+    {
+        return rendered() && (viewDependent & (draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection)) != 0;
+    }
     auto surface() const -> bool { return materialSource.material == "builtin:engine-material"; }
     auto rendered() const -> bool { return !renderPacket.is_empty(); }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
@@ -156,6 +164,12 @@ struct GpuTopologyResources {
     // #258: the other camera groups' copies (main thread adds and retires them; the render thread allocates and frees).
     std::vector<GpuTopologyFadeVariant> fadeVariants, retiredFadeVariants;
     bool culledByBox = false; // #258 the node no longer ignores culling (a split once happened)
+    // #285 (camera-views.md): a ribbon whose Render Graph reads the camera, while more than one camera draws it: the
+    // camera of each group (group 0 = its own node; main thread, updateTopologyFadeVariants) and their view rows + projection
+    // in effect world (updateRenderView), which its own and each copy's Render Graph read.
+    std::vector<std::uint64_t> viewCameras;
+    std::vector<std::array<float, 20>> viewGroupRows;
+    bool cameraSplit = false;
     // #254 (quality-lod.md §8.2.8), main thread: no camera's band draws the ribbon: its Trail history and build keep
     // running (Point Sets, links), its arguments, image and per-group copies are not made; renderSkipped: nothing reads
     // the built points either, so its Render Graph is not run.
@@ -197,6 +211,13 @@ struct GpuTopologyRenderFrame {
     std::array<float, 16> viewRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     std::array<float, 4> projection{0.0f, 1.5707964f, 1.0f, 0.1f};
 };
+
+// #285: one camera's view rows + projection (20 floats) as a ribbon Render Graph reads them.
+inline void useTopologyView(GpuTopologyRenderFrame& frame, const std::array<float, 20>& view)
+{
+    std::copy_n(view.begin(), 16, frame.viewRows.begin());
+    std::copy_n(view.begin() + 16, 4, frame.projection.begin());
+}
 
 // Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp; Core validates the packet): compiles the pipelines,
 // allocates one draw's buffers, records Evaluate + Frame (after the build, before Args) and frees them.

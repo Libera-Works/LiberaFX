@@ -206,6 +206,8 @@ struct TopologyDraw final {
     // #286: drawn by a Direct Draw's card: built with drawMatrix alone (identity when absent), not on top of the system's
     // Draw Matrix (one Draw Matrix per point, the drawer's).
     bool direct = false;
+    // #285 why the ribbon depends on the camera (draw::ViewDependence bits); 0 = evaluated once and shared.
+    std::uint32_t viewDependent = 0;
     // #181: the Material pin. "builtin:default-ribbon" draws with the fixed strip shader (white, Alpha / Additive);
     // "builtin:engine-material" (exactly one material) and "builtin:procedural-material" (proceduralMaterial) draw the
     // built strips as a surface with that material.

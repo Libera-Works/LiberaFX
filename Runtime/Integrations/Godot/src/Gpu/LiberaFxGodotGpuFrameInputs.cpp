@@ -153,25 +153,33 @@ static auto cameraView(SpawnableHost& host, const Camera3D& camera, std::array<f
     return Result::Ok;
 }
 
+// #285: the view rows + projection of each camera in cameras (ObjectIDs); a camera gone since the groups were made
+// draws with fallback.
+static auto groupViews(SpawnableHost& host, const std::vector<std::uint64_t>& cameras, const std::array<float, 20>& fallback,
+    std::vector<std::array<float, 20>>& out, String& error) -> Result
+{
+    out.clear();
+    for (const auto id : cameras)
+    {
+        auto view = fallback;
+        if (auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(id)))
+            if (const auto result = cameraView(host, *camera, view, error); result != Result::Ok) return result;
+        out.push_back(view);
+    }
+    return Result::Ok;
+}
+
 // The view rows of this frame: the draw's Render View camera; #285 a draw split per camera gets each group's camera
-// (emitter.viewCameras, set by updateFadeVariants), group 0's in renderRows. Without a camera the rows stay as they were.
+// (emitter.viewCameras, set by updateFadeVariants), group 0's in renderRows, and so does each GPU ribbon split per camera
+// (topology.viewCameras, updateTopologyFadeVariants). Without a camera the rows stay as they were.
 auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
 {
     emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
-    emitter.viewGroupRows.clear();
     auto view = std::array<float, 20>{};
-    for (const auto id : emitter.viewCameras)
-    {
-        auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(id));
-        if (!camera) // gone since the groups were made: this frame draws with the first group's camera
-        {
-            emitter.viewGroupRows.push_back(emitter.viewGroupRows.empty() ? view : emitter.viewGroupRows.front());
-            continue;
-        }
-        const auto result = cameraView(host, *camera, view, error);
-        if (result != Result::Ok) return result;
-        emitter.viewGroupRows.push_back(view);
-    }
+    std::copy_n(emitter.renderRows.begin(), 16, view.begin()); // rows 4-7: the draw rows, not the camera's
+    std::copy(emitter.renderProjection.begin(), emitter.renderProjection.end(), view.begin() + 16);
+    if (const auto result = groupViews(host, emitter.viewCameras, view, emitter.viewGroupRows, error); result != Result::Ok)
+        return result;
     if (!emitter.viewGroupRows.empty())
     {
         view = emitter.viewGroupRows.front();
@@ -180,12 +188,14 @@ auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root,
     {
         auto* viewport = root ? root->get_viewport() : nullptr;
         auto* camera = render_views::cameraFor(emitter.sort.view, root, viewport ? viewport->get_camera_3d() : nullptr); // #128
-        if (!camera) return Result::Ok;
-        const auto result = cameraView(host, *camera, view, error);
-        if (result != Result::Ok) return result;
+        if (camera)
+            if (const auto result = cameraView(host, *camera, view, error); result != Result::Ok) return result;
     }
     std::copy(view.begin(), view.begin() + 16, emitter.renderRows.begin());
     std::copy(view.begin() + 16, view.end(), emitter.renderProjection.begin());
+    for (auto& topology : emitter.particleResources().topologies)
+        if (const auto result = groupViews(host, topology.viewCameras, view, topology.viewGroupRows, error); result != Result::Ok)
+            return result;
     return Result::Ok;
 }
 

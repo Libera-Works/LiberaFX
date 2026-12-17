@@ -235,6 +235,9 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
     {
         const auto& draw = draws[index];
         auto& topology = resources[index];
+        // #285: a ribbon split per camera evaluates its own node's points with its first camera.
+        auto own = frame;
+        if (!topology.viewGroupRows.empty()) useTopologyView(own, topology.viewGroupRows.front());
         if (device.buffer_clear(topology.counters, 0, topology.counterWords * 4u) != OK) return false;
         auto rows = PackedByteArray{};
         if (rows.resize(48) != OK) return false;
@@ -284,12 +287,12 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             for (auto& variant : topology.fadeVariants)
                 if (device.buffer_copy(topology.points, variant.points, 0, 0, std::uint64_t{48} * topology.pointCapacity) != OK)
                     return false;
-            if (!recordTopologyFadeVariants(device, pipelines, frame, topology, publishPush, publishPushBytes)) return false;
+            if (!recordTopologyFadeVariants(device, pipelines, own, topology, publishPush, publishPushBytes)) return false;
             list = device.compute_list_begin();
             if (list < 0) return false;
         }
         // #128: the Ribbon renderer's Render Graph rewrites the built points before the arguments and the image.
-        if (draw.rendered() && !(skipped && topology.renderSkipped)) recordTopologyRender(device, list, pipelines, frame, topology);
+        if (draw.rendered() && !(skipped && topology.renderSkipped)) recordTopologyRender(device, list, pipelines, own, topology);
         if (!skipped) dispatch(Args, 0);
         if (!draw.publishOnly && !skipped) // #140: a publish-only topology is never drawn, so its image is never read
         {

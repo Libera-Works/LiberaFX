@@ -49,22 +49,6 @@ namespace LiberaFx.Unity
         /// </summary>
         internal bool ReadsLodFade => LiberaGpuProgram.ReadsUniform(words, 25, 6); // #249
 
-        /// <summary>#285: the graph reads the camera (view rows, uniforms 13-16, or its projection, 23).</summary>
-        internal bool ReadsView
-        {
-            get
-            {
-                if (words == null || words.Length < 16) return false;
-                for (var n = 0u; n < words[3] && 16 + n * 8 + 7 < words.Length; ++n)
-                {
-                    var head = words[16 + n * 8];
-                    var aux = words[16 + n * 8 + 6];
-                    if ((head & 0xffff) == 2 && (aux >= 13 && aux <= 16 || aux == 23)) return true;
-                }
-                return false;
-            }
-        }
-
         internal void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, float time, int qualityTier,
             Camera camera, Matrix4x4 effectToWorld, Vector4 lodFade)
         {

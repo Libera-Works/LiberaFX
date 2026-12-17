@@ -5,7 +5,8 @@ extends SceneTree
 # camera that draws it: red when the Render View's position X is at least 0, green below. Two SubViewports of one
 # World3D look at it from either side at once (two Game cameras, as in split screen):
 #   - each view sees its own colour (one red, the other green), on the CPU sprite (GPU sprite chain) and on the GPU
-#     Particle's sprites (RenderingDevice renderers); before #285 both showed the colour of one camera;
+#     Particle's sprites (RenderingDevice renderers) and on its GPU ribbons (per-view-gpu-ribbon.lfxp: the ribbon's Render
+#     Graph colours its strips the same way); before #285 both showed the colour of one camera;
 #   - not one pixel of the other camera's colour in either view, in any frame (a copy that ignores culling also
 #     skips the cameras' layer test and shows to both: Godot GPU variants are culled by their box);
 #   - with only one view rendering, that view still sees its own colour (no split, no copy).
@@ -46,6 +47,7 @@ func run() -> void:
 	await check(left, right, "per-view.lfxp")
 	if rendering_device:
 		await check(left, right, "per-view-gpu.lfxp")
+		await check(left, right, "per-view-gpu-ribbon.lfxp")
 	else:
 		print("OBS: no RenderingDevice: GPU Particle part skipped")
 	print("per_view_smoke: %d failure(s)" % failures)
@@ -130,8 +132,9 @@ func count(image: Image) -> Dictionary:
 	for y in range(0, image.get_height(), 2):
 		for x in range(0, image.get_width(), 2):
 			var c := image.get_pixel(x, y)
-			if c.r > 0.5 and c.g < 0.25 and c.b < 0.25:
+			# One channel well above the others: additive ribbons over the grey background are (0.3+, 1, 0.3+).
+			if c.r > 0.5 and c.r - max(c.g, c.b) > 0.4:
 				counts.red += 1
-			elif c.g > 0.5 and c.r < 0.25 and c.b < 0.25:
+			elif c.g > 0.5 and c.g - max(c.r, c.b) > 0.4:
 				counts.green += 1
 	return counts

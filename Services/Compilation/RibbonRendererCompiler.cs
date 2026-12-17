@@ -505,9 +505,14 @@ public static class RibbonRendererCompiler
         if (width < 0 || !double.IsFinite(sizeScale) || sizeScale <= 0)
             throw new InvalidDataException($"Ribbon renderer '{node.Name}' needs a width of 0 or more.");
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
+        var cameraFacing = !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean();
+        // #285 why the ribbon depends on the camera: its Render Graph's view inputs (the default graph reads none), and
+        // Camera facing (the strip shader turns it to each camera).
+        var viewBits = (uint)ViewDependenceRules.Of(renderGraph is null ? [] : RenderGraphCompilation.Lower(node).Inputs,
+            ribbonCameraFacing: cameraFacing);
         return new(node.Id, route.Rule, route.TrailPoints, route.MaxAge, route.MaxSegment, route.TailWidth, route.TailAlpha,
             route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
-            width, tint, !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean(), crossRibbon,
+            width, tint, cameraFacing, crossRibbon,
             Vector(Parameter(node, "up", definition), 3, "up"), uv.Mode, uv.GpuParams,
             // The CPU card has no Additive (CPU ribbons blend through their material); its GPU draw is Alpha.
             definition.Parameters.Any(item => item.Id == "additive") && Parameter(node, "additive", definition).GetBoolean(), sizeScale)
@@ -522,6 +527,7 @@ public static class RibbonRendererCompiler
             Target = RenderTargets.Resolve(node),
             Bounds = RendererBounds.Resolve(node, gpu: true),
             RenderGraph = renderGraph,
+            ViewDependent = viewBits,
             // #92: the Ribbon renderer's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
                 ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null,
