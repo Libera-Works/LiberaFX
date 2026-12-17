@@ -109,8 +109,17 @@ namespace LiberaFx.Unity.Editor
             const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
             var ownerType = typeof(LiberaGpuParticleRuntime).Assembly.GetType("LiberaFx.Unity.LiberaGpuParticleResources", true);
-            object NewOwner(object scope) => Activator.CreateInstance(ownerType, flags, null,
-                new object[] {null, null, null, null, null, null, null, scope}, null);
+            // The one constructor that takes a scope epoch; every other argument (buffers, mesh, pool slot) is
+            // left null, so an added optional parameter does not break this lookup.
+            var ownerConstructor = System.Linq.Enumerable.Single(ownerType.GetConstructors(flags),
+                c => Array.Exists(c.GetParameters(), p => p.Name == "scopeEpoch"));
+            var scopeIndex = Array.FindIndex(ownerConstructor.GetParameters(), p => p.Name == "scopeEpoch");
+            object NewOwner(object scope)
+            {
+                var arguments = new object[ownerConstructor.GetParameters().Length];
+                arguments[scopeIndex] = scope;
+                return ownerConstructor.Invoke(arguments);
+            }
             var root = NewOwner(null);
             var scope = ownerType.GetField("scopeEpoch", flags).GetValue(root);
             object Descendant()
