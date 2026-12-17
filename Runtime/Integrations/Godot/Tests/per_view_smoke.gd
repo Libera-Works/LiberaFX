@@ -6,6 +6,8 @@ extends SceneTree
 # World3D look at it from either side at once (two Game cameras, as in split screen):
 #   - each view sees its own colour (one red, the other green), on the CPU sprite (GPU sprite chain) and on the GPU
 #     Particle's sprites (RenderingDevice renderers); before #285 both showed the colour of one camera;
+#   - not one pixel of the other camera's colour in either view, in any frame (a copy that ignores culling also
+#     skips the cameras' layer test and shows to both: Godot GPU variants are culled by their box);
 #   - with only one view rendering, that view still sees its own colour (no split, no copy).
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(160, 120)
@@ -87,10 +89,16 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 	player.set_process(false)
 	for step in ["both", "one"]:
 		right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if step == "both" else SubViewport.UPDATE_DISABLED
-		for i in range(6):
+		# Every frame is checked: a copy shown to the wrong camera shows up as a few pixels at the growing edge.
+		for i in range(8):
 			player.advance(1.0 / 60.0)
 			await process_frame
-		await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			if step == "both" and i < 7:
+				var l := count(left.get_texture().get_image())
+				var r := count(right.get_texture().get_image())
+				if min(l.red, l.green) != 0 or min(r.red, r.green) != 0 or (l.red != 0) == (r.red != 0) and l.red + r.red != 0:
+					fail("%s frame %d: a camera sees the other camera's colour: left %s, right %s" % [file, i, str(l), str(r)])
 		var left_image := left.get_texture().get_image()
 		var a := count(left_image)
 		if step == "both":
@@ -102,14 +110,14 @@ func check(left: SubViewport, right: SubViewport, file: String) -> void:
 			var other_left: int = a.green if left_is_red else a.red
 			var own_right: int = b.green if left_is_red else b.red
 			var other_right: int = b.red if left_is_red else b.green
-			if own_left <= MIN_PIXELS or other_left > MIN_PIXELS or own_right <= MIN_PIXELS or other_right > MIN_PIXELS:
-				fail("%s: each camera sees its own colour (one red, one green): left %s, right %s" % [file, str(a), str(b)])
+			if own_left <= MIN_PIXELS or other_left != 0 or own_right <= MIN_PIXELS or other_right != 0:
+				fail("%s: each camera sees only its own colour (one red, one green, no pixel of the other): left %s, right %s" % [file, str(a), str(b)])
 			if not artifact_dir.is_empty():
 				left_image.save_png(artifact_dir.path_join("per-view.%s.left.png" % file.get_basename()))
 				right_image.save_png(artifact_dir.path_join("per-view.%s.right.png" % file.get_basename()))
 		else:
 			print("OBS: %s one camera: left %s" % [file, str(a)])
-			if a.red + a.green <= MIN_PIXELS or (a.red > MIN_PIXELS and a.green > MIN_PIXELS):
+			if a.red + a.green <= MIN_PIXELS or (a.red != 0 and a.green != 0):
 				fail("%s: alone, the left camera sees one colour: %s" % [file, str(a)])
 	right.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	player.stop()
