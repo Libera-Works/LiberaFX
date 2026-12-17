@@ -1,0 +1,62 @@
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Samples;
+
+// #270: counts what the converter IR passes do (docs/design/vm-speed.md, "Converter IR"). Compiles every particle
+// sample, every game effect template and the benchmark and comparison fixtures, and prints per group the programs, the
+// instructions, CODE words, value words, constant words, particle attribute reads and program bytes before and after
+// the passes. Usage: --vm-ir-report <new scratch folder> (the fixture writers need a folder).
+internal static class VmIrReportTool
+{
+    private sealed class Totals
+    {
+        public int Programs, Optimized, Nodes, InstructionsBefore, InstructionsAfter, CodeBefore, CodeAfter, ValuesBefore,
+            ValuesAfter, ConstantsBefore, ConstantsAfter, ReadsBefore, ReadsAfter,
+            Merged, Shared, Removed, MayFail;
+        public long BytesBefore, BytesAfter;
+
+        public void Add(VfxIrReport report)
+        {
+            Programs++;
+            if (report.Optimized) Optimized++;
+            Nodes += report.Nodes;
+            InstructionsBefore += report.InstructionsBefore; InstructionsAfter += report.InstructionsAfter;
+            CodeBefore += report.CodeWordsBefore; CodeAfter += report.CodeWordsAfter;
+            ValuesBefore += report.ValueWordsBefore; ValuesAfter += report.ValueWordsAfter;
+            ConstantsBefore += report.ConstantWordsBefore; ConstantsAfter += report.ConstantWordsAfter;
+            ReadsBefore += report.AttributeReadsBefore; ReadsAfter += report.AttributeReadsAfter;
+            BytesBefore += report.BytesBefore; BytesAfter += report.BytesAfter;
+            Merged += report.MergedReads; Shared += report.SharedValues; Removed += report.RemovedUnused;
+            MayFail += report.UnusedMayFail;
+        }
+
+        public string Row(string name) =>
+            $"{name},{Programs},{Optimized},{Nodes},{InstructionsBefore},{InstructionsAfter},{CodeBefore},{CodeAfter}," +
+            $"{ValuesBefore},{ValuesAfter},{ConstantsBefore},{ConstantsAfter},{ReadsBefore},{ReadsAfter},{BytesBefore},{BytesAfter}," +
+            $"{Merged},{Shared},{Removed},{MayFail}";
+    }
+
+    public static void Run(string directory)
+    {
+        if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
+            throw new ArgumentException("Use an absolute new scratch folder.");
+        Console.WriteLine("group,programs,optimized,nodes,instructions_before,instructions_after,code_words_before," +
+            "code_words_after,value_words_before,value_words_after,constant_words_before,constant_words_after," +
+            "attribute_reads_before,attribute_reads_after,bytes_before,bytes_after,merged_reads,shared_values," +
+            "removed_unused,unused_may_fail");
+        var all = new Totals();
+        void Group(string name, Action compile)
+        {
+            var totals = new Totals();
+            using (VfxProgram.CollectIrReports(report => { totals.Add(report); all.Add(report); })) compile();
+            Console.WriteLine(totals.Row(name));
+        }
+        foreach (var name in ParticleSamples.Names)
+            Group("sample:" + name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
+        foreach (var name in GameEffectTemplates.Names)
+            Group("template:" + name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                GameEffectTemplates.Create(name, duration: GameEffectTemplates.DefaultDuration(name)))));
+        Group("fixtures:benchmark", () => ParticleBenchmarkFixtures.Write(Path.Combine(directory, "bench")));
+        Group("fixtures:comparison", () => EngineComparisonFixtures.Write(Path.Combine(directory, "comparison")));
+        Console.WriteLine(all.Row("all"));
+    }
+}

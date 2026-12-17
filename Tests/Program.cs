@@ -94,6 +94,12 @@ internal static class Program
             ParticleBenchmarkFixtures.Write(benchmarkDirectory);
             return;
         }
+        if (args is ["--vm-ir-report", var irReportDirectory])
+        {
+            InitializeIsolatedUi();
+            VmIrReportTool.Run(irReportDirectory);
+            return;
+        }
         if (args is ["--engine-comparison-fixtures", var comparisonDirectory])
         {
             InitializeIsolatedUi();

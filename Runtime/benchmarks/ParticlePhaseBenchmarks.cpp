@@ -2,6 +2,8 @@
 // reports the mean wall time per frame of SpawnableHost::advance and, when built with LIBERAFX_PHASE_TIMERS, of each
 // phase of the step (LbPhaseTimers.h). Unlike particle_host_benchmarks the particle count may change (continuous
 // emission). Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter]
+// #270: --checksum prints, after the frames, a hash of every CPU system's particles (id, position, colour, size bits),
+// so two compiles of one effect can be compared bit for bit.
 #include "../tests/TestThreads.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "LbPhaseTimers.h"
@@ -70,17 +72,19 @@ int main(int argc, char** argv)
         }
         if (argc < 4)
             throw std::runtime_error("Usage: particle_phase_benchmarks <CPU .lfxp> <warmup frames> <frames> [--interpreter] "
-                                     "[--lanes N] [--per-lane N]");
+                                     "[--lanes N] [--per-lane N] [--checksum]");
         const auto warmup = std::stoi(argv[2]), frames = std::stoi(argv[3]);
         if (warmup < 0 || frames < 1) throw std::runtime_error("Invalid frame counts.");
         auto options = SpawnableHostOptions{};
         // #151 part 3 / #251: --lanes 1 is one thread; the default is the hardware threads, at most 8, on worker threads
         // the benchmark starts (form B of docs/design/thread-provider.md).
         auto lanes = std::min(8u, std::max(1u, std::thread::hardware_concurrency()));
+        auto checksum = false;
         for (auto index = 4; index < argc; ++index)
         {
             const auto option = std::string(argv[index]);
             if (option == "--interpreter") options.cpuParticleBatching = false;
+            else if (option == "--checksum") checksum = true;
             else if (option == "--lanes" && index + 1 < argc) lanes = static_cast<std::uint32_t>(std::stoul(argv[++index]));
             else if (option == "--per-lane" && index + 1 < argc) options.cpuParticlesPerLane = static_cast<std::uint32_t>(std::stoul(argv[++index]));
             else throw std::runtime_error("Unknown option.");
@@ -111,6 +115,34 @@ int main(int argc, char** argv)
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         }
         countAllocations = false;
+        if (checksum)
+        {
+            // FNV-1a over every system's particles in storage order (the system order of the package).
+            auto world = std::unique_ptr<CpuParticleWorld>{};
+            if (CpuParticleWorld::create(package.cpuPrograms.data(), package.cpuPrograms.size(), nullptr, 0, world) != Result::Ok)
+                throw std::runtime_error("The CPU systems cannot be listed.");
+            auto hash = std::uint64_t{14695981039346656037ull};
+            auto particles = std::size_t{};
+            for (auto index = std::size_t{}; index < world->systemCount(); ++index)
+            {
+                std::uint8_t id[16]{};
+                auto count = std::size_t{};
+                if (world->systemIdAt(index, id) != Result::Ok || host->cpuParticleCount(id, count) != Result::Ok)
+                    throw std::runtime_error("A CPU system cannot be read.");
+                for (auto particle = std::size_t{}; particle < count; ++particle)
+                {
+                    auto snapshot = CpuParticleSnapshot{};
+                    if (host->cpuParticleAt(id, particle, snapshot) != Result::Ok) throw std::runtime_error("A particle cannot be read.");
+                    snapshot.reserved = 0;
+                    unsigned char bytes[sizeof(snapshot)];
+                    std::memcpy(bytes, &snapshot, sizeof(snapshot));
+                    for (const auto byte : bytes) hash = (hash ^ byte) * 1099511628211ull;
+                }
+                particles += count;
+            }
+            std::cout << "# checksum=" << std::hex << hash << std::dec << ",systems=" << world->systemCount()
+                      << ",particles=" << particles << '\n';
+        }
         auto live = std::size_t{};
         host->cpuParticleCount(system, live);
         std::cout << std::fixed << std::setprecision(4) << "# batching=" << (options.cpuParticleBatching ? "auto" : "disabled")
