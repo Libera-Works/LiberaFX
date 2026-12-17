@@ -1,0 +1,327 @@
+# Shared contracts from one definition (#291)
+
+Status: design, stage 0 (2026-12-18). Decisions in `.agents/skills/liberafx-design-decisions/references/runtime.md`,
+"Shared contracts and one implementation".
+
+## 1. Goal
+
+Some contracts must be the same across languages and execution paths:
+
+- the operator set;
+- the GPU particle layout;
+- the packet and uniform layout;
+- limits and numeric rules.
+
+Today most of them are kept equal by hand and checked by literal-value tests. This note:
+
+1. lists where each contract lives now;
+2. proposes one definition per contract, with generated declarations, and CI cross-checks for the parts that stay
+   hand-written;
+3. removes the value computations that C# repeats (user decision 2, 2026-12-17);
+4. fixes the boundary between the GPU side and `EffectWorld`;
+5. proposes the converter names (user decision 1) with the impact of each option.
+
+User decisions (2026-12-17, issue #291):
+
+1. The CPU and GPU conversion layers follow one naming rule. They are converters (parsing, pre-folding, lowering),
+   not compilers in the strict sense; the name follows the existing term "converter" (for example `Converter/Cpu`,
+   `Converter/Gpu`). The final name is chosen after the impact list (§6).
+2. C# never re-implements a value computation. When C# needs a value the runtime computes (constant folding, preview,
+   validation, twin tests), it calls the native Core over the C ABI. C# keeps only code emission (HLSL and other
+   targets).
+3. Operators are defined in one place. The native implementation's tables, the C ABI declarations and the GPU lowering
+   table are generated from it.
+
+## 2. Inventory: where the contracts live today
+
+### 2.1 Existing single sources (keep and extend)
+
+| Definition | Generator | Outputs | Check |
+|---|---|---|---|
+| `Assets/Vm/Operations.json` (CPU VM operations × types, result records, batch eligibility, system instructions) | `Tools/Write-VmOperations.py` | `Runtime/include/liberafx/LbVmOperations.generated.h`, `Services/Compilation/VmOperations.generated.cs` | ctest `liberafx_vm_operations_generated` (`--check`) |
+| `Assets/Limits/Limits.json` (limits and the counters they drive) | `Tools/Write-LimitsHeader.py` | `Runtime/include/liberafx/LbLimits.generated.h`; the editor and MCP read the JSON | `--check` in CI |
+| `Runtime/Shared/Shaders/**/*.shader.json` + `.lsl` (Shader SDK modules) | `Tools/Converter` `shaders` command (`LiberaFx.Shaders.Backends`) | Unity `.compute`, Unreal `.usf`, Godot `Shaders/*.cpp` | `shaders --verify` |
+
+`Operations.json` already does what decision 3 asks for **on the CPU side**: the C++ opcode enum and the C# opcode table
+both come from it. The `.lsl` table was planned for #144 stage 6 and was never built.
+
+### 2.2 Operators: hand-synchronised copies
+
+| Copy | What it holds | Kept equal by |
+|---|---|---|
+| `Gpu/LiberaGpu.Core/Model.cs` `enum GpuOp` (0..76) | GPU opcode numbers, including ops that are lowered away before packets (Spring, Arrive, Scalability, Collide Shape, Transform Point/Direction) | nothing but review |
+| `Runtime/Shared/Shaders/GpuShared/GpuInterpreterCore.lsl` (`op == 19u` … `op >= 70u && op <= 76u`), `GpuParticle.lsl` (52–56), `GpuRenderGraphEval.lsl` | the same numbers as literals | engine GPU suites and `GpuMathParityTests` (math only) |
+| `Gpu/LiberaGpu.Core/GpuOperationRegistry.cs` | per-op input ports, defaults, type policy, display and DSL names | .NET tests |
+| `Assets/Vm/Operations.json` | CPU typed opcodes for the same operations under other names (`AddF3`, `FastFunction` …) | nothing links a GPU op to its CPU operation |
+
+There is no table saying "GPU `Add` (3) is CPU `Add*`". The CPU and GPU sides each have their own number space, which is
+fine. What is missing is one record per **operation** that both number spaces hang from.
+
+### 2.3 Values computed twice (C# and native)
+
+C# copies of runtime maths, all in the GPU converter project. Production converter code does not call them; only tests
+and a few constants do.
+
+| C# | Native twin | Used by |
+|---|---|---|
+| `GpuMath.cs` (guarded abs/floor/mod/pow/exp/log, Fast dispatch) | `LiberaMath.lsl` / GPU interpreter rules | `LiberaGpu.Core.Tests` (Constraint, Goal, MathNoise), `Tests/MorphColorTests.cs` |
+| `GpuShaderMath.cs` (statement-for-statement twin of `LiberaMath.lsl`, `F*` = Core `LbFastMath`) | `Runtime/Core/LbFastMath.cpp`, `LiberaMath.lsl` | `FastMathTwinTests.cs` (digests), `MathNoiseTests.cs`, `GpuMath.cs` |
+| `GpuDecompose.cs` (matrix decompose, Euler ↔ quaternion) | `Runtime/Core/LbTypedRotation.cpp` | `MathNoiseTests.cs`, `MatrixTests.cs` |
+| `GpuNoise.cs` (gradient / fractal noise) | `Runtime/Core/Noise/`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
+| `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
+| `Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
+| `Services/Compilation/WorldFieldTable.Sdf.cs`, `Services/Bake/SdfBaker.cs` | `Runtime/Core/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
+
+Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a runtime value and stays in C#.
+
+### 2.4 GPU particle and packet layout: hand-synchronised copies
+
+| Copy | Holds |
+|---|---|
+| `Runtime/include/liberafx/gpu/LbGpuParticleLayout.h` | stride 80, uniform 48 B, packet header 64 B, instruction 32 B, register and flow limits, FieldMappings rows (16, 22, 27), attribute types, uniform names and offsets |
+| `Runtime/include/liberafx/LbInteropGpuLayout.h` | the C view of the same constants (`LiberaGpuParticleLayout`) |
+| `Gpu/LiberaGpu.Core/Model.cs` (`Stride = 80`), `CompiledGpuProgram.cs` (`ParticleStride = 80`), `Services/Preview/GpuBatchReport.cs` (`* 80`) | stride |
+| `Runtime/Integrations/Unity/Runtime/**/*.cs` | 35 literal `80`s (ComputeBuffer strides, byte counts) |
+| 12 `.lsl` particle structs: `LiberaParticle` (GpuInterpreterCore) and `LiberaConstraintParticle`, `LiberaGatherParticle`, `LiberaFieldParticle`, `LiberaMetaballParticle`, `LiberaModelParticle`, `LiberaBlendParticle`, `LiberaSortParticle`, `LiberaPointSetParticle`, `LiberaReceiptParticle`, `LiberaSpriteParticle`, `LiberaTopologyParticle` | the five `float4/uint4` rows (`positionAge`, `velocityLifetime`, `color`, `sizeRotation`, `seedAlive`) |
+| `GpuParticle.lsl` `LiberaGpuDiscontinuityRow() { return 16u; }`, `LiberaGpuEmitterDeltaRow() { return 22u; }`, `slot < 12u` | FieldMappings rows, built-in attribute count |
+| C++ structs `LbGpuPointSetSource.h`, `LbTopologyCompute.h`, `LbCpuSpriteGpu.h` (`seedAlive[4]`, word comments) | the particle words |
+| `Runtime/tests/GpuContractParityTests.cpp` | the same numbers again, as literals |
+
+Godot and Unreal glue include `LbGpuParticleLayout.h` and so follow it; Unity's C# and every shader do not.
+
+## 3. The definitions
+
+### 3.1 Operators: extend `Assets/Vm/Operations.json`
+
+One file stays the operator definition. It gains a `gpu` part; no second operator file.
+
+```jsonc
+{
+  "types": [...],            // unchanged
+  "operations": [            // unchanged: CPU (operation, types) signatures → LbVmOp
+    { "operation": "Add", "signatures": [...], "gpu": "Add" }, ...
+  ],
+  "system": [...],           // unchanged
+  "gpu": {
+    // One entry per GPU opcode, in opcode order; the number is fixed by "op" (prerelease: may still be renumbered
+    // with the packet format, which stays version 1).
+    "operations": [
+      { "op": 3,  "id": "Add",  "operation": "Add",  "interpreter": true },
+      { "op": 60, "id": "Spring", "lowered": "GpuGoalLowering" },          // no interpreter opcode
+      { "op": 70, "id": "FSin", "operation": "FastFunction", "interpreter": true },
+      { "op": 52, "id": "SampleField", "system": true }                    // GPU-only instruction
+    ],
+    "reserved": [ { "op": 18, "why": "version-1 packet WriteAttribute" } ]
+  }
+}
+```
+
+- `operation` links a GPU opcode to the CPU operation group it shares semantics with. The difference tests (§5) use
+  that link to run the same vectors on both.
+- `interpreter: true` means the `.lsl` interpreter must handle the opcode. `lowered` names the C# pass that removes it
+  before packets. `system` marks GPU-only instructions (attribute reads, fields, point sets …).
+- Port lists, defaults and type policies (`GpuOperationRegistry.cs`) stay in C# for now. They are converter
+  (authoring) data, not a runtime contract: the runtime never reads them. They move only if a second reader appears.
+
+Generated from it (one generator, `Tools/Write-VmOperations.py`, extended):
+
+| Output | Content |
+|---|---|
+| `LbVmOperations.generated.h` (existing) | unchanged, plus `kLbGpuOp*` constants and a `kLbGpuOperations` table (op, id, interpreter / lowered / system) |
+| `VmOperations.generated.cs` (existing) | unchanged |
+| `Gpu/<converter>/GpuOp.generated.cs` | `enum GpuOp` (replaces the hand-written enum in `Model.cs`; same numbers) |
+| `Runtime/Shared/Shaders/GpuShared/GpuOperations.generated.lsl` | `#define`-free named constants (`static const uint kLbGpuOpAdd = 3u;` in the `.lsl` dialect) imported by `GpuInterpreterCore.lsl`, `GpuParticle.lsl`, `GpuRenderGraphEval.lsl`; the `op == 19u` literals become names |
+| C ABI | `libera_vm_operation_info` / `libera_vm_evaluate` (§4); declarations are hand-written once, the table they serve is generated |
+
+`--check` fails when any output is stale (existing ctest). A new check fails when an `interpreter: true` opcode has no
+branch in the interpreter `.lsl` (a text scan for the generated name), and when a `lowered` op reaches a packet
+(existing encoder validation, made table-driven).
+
+### 3.2 GPU particle and packet layout: `Assets/Gpu/Layout.json`
+
+```jsonc
+{
+  "particle": {
+    "rows": [
+      { "name": "positionAge",      "type": "float4" },
+      { "name": "velocityLifetime", "type": "float4" },
+      { "name": "color",            "type": "float4" },
+      { "name": "sizeRotation",     "type": "float4" },
+      { "name": "seedAlive",        "type": "uint4"  }
+    ],
+    "builtinAttributes": [ { "slot": 0, "name": "Position", "row": "positionAge", "lanes": "xyz" }, ... ]  // 12 slots
+  },
+  "constants": { "uniformBufferBytes": 48, "packetHeaderBytes": 64, "instructionBytes": 32, "kernelThreadsX": 64, ... },
+  "fieldMappings": { "rowsPerSlot": 4, "slots": 4, "discontinuityRows": 6, "emitterDeltaRows": 5 },
+  "uniforms": [ { "name": "...", "offset": 0 }, ... ]
+}
+```
+
+Generated:
+
+| Output | Replaces |
+|---|---|
+| `Runtime/include/liberafx/gpu/LbGpuLayout.generated.h` (included by `LbGpuParticleLayout.h`) | the hand-written constants; the derived ones (`kLbGpuDiscontinuityRow` …) are computed by the generator, not by hand |
+| `Runtime/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` | one `struct LiberaParticle` and the row functions; the 11 per-kernel copies use it (a kernel that names its struct differently gets a `typedef`-style alias in the dialects, or is renamed) |
+| `Gpu/<converter>/GpuLayout.generated.cs` | `Model.cs` `Stride`, `CompiledGpuProgram.ParticleStride` default, `GpuBatchReport` |
+| `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuLayout.generated.cs` | the 35 literal `80`s and the row offsets in Unity C# |
+| `LbInteropGpuLayout.h` (C ABI) | stays hand-written; its values come from the generated header, and a ctest compares the C view with the JSON |
+
+Not generated, cross-checked instead: the C++ structs that mirror particle words for CPU-side upload
+(`LbGpuPointSetSource.h`, `LbTopologyCompute.h`) get `static_assert`s against the generated offsets.
+`GpuContractParityTests.cpp` reads the JSON (path from CMake) instead of repeating literals.
+
+### 3.3 Format of every definition
+
+- JSON with comments (`.json`, read by the existing loaders), under `Assets/<Area>/`. One file per contract area.
+- Generators are Python 3 in `Tools/Write-*.py`, standard library only, deterministic output, `--check` mode.
+- Generated files carry `Generated from … by …. DO NOT EDIT.` and are committed (engines and the Unreal plugin build
+  without Python).
+
+## 4. C# calls the native Core (decision 2)
+
+New C ABI (in `LbInteropMath.h`, `Runtime/Core/LbInteropMath.cpp`):
+
+```c
+/* One VM table operation over `lanes` values in columns (as liberafx::vm::columnKernel). Ok, Invalid or NonFinite. */
+LiberaResult libera_vm_evaluate(uint16_t op, const float* const* inputs, uint32_t inputCount,
+                                float* result, uint32_t lanes, uint32_t stride, uint8_t* status);
+/* The generated table row for `op` (types, offsets, batch). */
+LiberaResult libera_vm_operation_info(uint16_t op, LiberaVmOperationInfo* info);
+/* Fast and accurate scalar functions (LbFastMath, LbDeterministicMath) by id, over arrays. */
+LiberaResult libera_math_evaluate(uint32_t function, const float* a, const float* b, float* out, uint32_t count);
+/* GPU-policy guarded ops (zero for non-finite), Decompose, noise and random streams, as the GPU contract states. */
+```
+
+- The converter and its tests reach these through one P/Invoke class next to the existing native bindings
+  (`Services/Preview` already loads `liberafx_native`).
+- Constant folding in the #270 converter IR uses `libera_vm_evaluate` (already the #270 rule).
+- C# twins (`GpuMath`, `GpuShaderMath`, `GpuDecompose`, `GpuNoise`, the value functions of `GpuRandom`) are deleted
+  once their callers move. The `.lsl` stays checked by the C++ shim (`GpuMathParityTests`) and the engine GPU suites,
+  which now compare against Core directly.
+- `FCurve.Evaluate`: the LUT bake calls Core's curve evaluation (new `libera_curve_sample`) so table and exact-keys mode
+  share one implementation. Curve editor drawing may keep its own sampling (display only) until stage 3 decides.
+- `LiberaGpu.Core.Tests` then needs the native library. It is built in every CI job that runs .NET tests; the test
+  project copies it as `LiberaFx.csproj` does.
+
+## 5. CPU / GPU difference tests over the whole operator set
+
+- The generator writes `Runtime/tests/fixtures/operator-vectors.bin` metadata: for each operation linked in
+  `Operations.json`, its types and a vector set (zero, ±0, ±1, ±min normal, subnormals, ±max, ±inf, NaN, near-π
+  multiples, integer overflow edges, a splitmix64 sample).
+- ctest runs each vector through `evaluateReference` (CPU) and the `.lsl` interpreter through the C++ shim (the
+  `GpuMathParityTests` approach, extended from math functions to opcodes), within the stated tolerances
+  (bit-equal for Fast math and integer ops).
+- Engine GPU suites run the same vectors once per engine (one packet that evaluates the table) to catch device
+  behaviour (division, subnormals).
+- Replaces the digest-only `FastMathTwinTests`.
+
+## 6. Naming (decision 1): options and impact
+
+### 6.1 What exists
+
+| Thing | Today | Role |
+|---|---|---|
+| GPU converter | `Gpu/LiberaGpu.Core/` (assembly and namespace `LiberaGpu.Core`, 43 `.cs`) | graph → GPU program, packets, HLSL lowering |
+| CPU converter | `Services/Compilation/` (75 files, namespace `LiberaFx.Services.Compilation`) inside the editor assembly `LiberaFx.csproj` | graph → `.lfxp` bytecode, package |
+| CLI | `Tools/Converter/LiberaFx.Converter.csproj` (links 197 editor files one by one; references `LiberaGpu.Core`) | the user-facing converter: projects → packages, `shaders` |
+| Unreal export | `Gpu/LiberaGpu.UnrealExport/` | GPU bundles for Unreal |
+
+The word "converter" is already the CLI's name in docs and release notes ("editor, converter and SDKs"). The new
+names must not make the CLI ambiguous.
+
+### 6.2 Impact counts (2026-12-18, `batch/10`)
+
+| Rename | Files touched | Notes |
+|---|---|---|
+| namespace / assembly `LiberaGpu.Core` | 182 `.cs` (59 in `Gpu/`), 4 csproj references, `LiberaFx.slnx` | mechanical |
+| path `Gpu/LiberaGpu.Core/` in comments | 4 `.lsl`/`.shader.json` → 42 generated engine shaders (Unity `.compute`, Unreal `.usf`, Godot `.cpp`) | regenerate with `shaders`; **engine shader text changes, so one engine run per engine** |
+| docs and skills | 19 `.md`, 2 skills, `Tools/test-features.json`, `Tools/test-impact.json`, Godot `RunGpuCanonical.ps1`, `smokes.json`, Unity `verifications.json` | test-feature ownership must follow or `-Check` fails |
+| namespace `LiberaFx.Services.Compilation` | 421 files (75 own, about 200 tests, the rest in Views, ViewModels, Models and Tools) | mechanical; only if the CPU side is renamed too |
+| moving `Services/Compilation` into its own assembly | depends on `Models.Graph`, `Services.Gpu`, `Services.Assets`, `Services.Sprite` … | a dependency split, not a rename: large |
+| CI workflows | none name the projects directly (they build the solution and run `Select-Tests`) | |
+
+### 6.3 Options
+
+**A. `Converter/Gpu` + `Converter/Cpu` folders, names `LiberaFx.Converter.Gpu` / `LiberaFx.Converter.Cpu`
+(recommended, staged).**
+
+- GPU: `Gpu/LiberaGpu.Core/` → `Converter/Gpu/` (assembly and namespace `LiberaFx.Converter.Gpu`). Its tests go to
+  `Converter/Gpu.Tests/`. The Unreal export stays in `Gpu/LiberaGpu.UnrealExport/` (an exporter, not a converter) or
+  moves to `Converter/Gpu.UnrealExport/` with it.
+- CPU: `Services/Compilation/` → `Converter/Cpu/`, namespace `LiberaFx.Converter.Cpu`. It **stays compiled into the
+  editor assembly** for now: a folder and namespace move, no dependency split. The #270 converter IR goes there.
+- CLI: stays `Tools/Converter/` (`LiberaFx.Converter`). The two layers read as parts of the converter, which is what
+  they are: the CLI is the converter run without the editor.
+- Cost: about 600 files, all mechanical, in two commits (GPU, then CPU). Engine shaders are regenerated once, so one
+  engine run per engine.
+- Later, only if needed: split `Converter/Cpu` into its own assembly.
+
+**B. GPU only, CPU later with #270.**
+
+- `Gpu/LiberaGpu.Core/` → `Converter/Gpu/` (`LiberaFx.Converter.Gpu`) now.
+- `Services/Compilation/` moves when #270's converter IR lands.
+- Cost: about 280 files now. For a while the two sides do not match, which is the confusion the decision wants gone.
+
+**C. Keep the folders, rename the assembly only.**
+
+- `LiberaGpu.Core` → `LiberaGpu.Converter`; `Services/Compilation` unchanged.
+- Cost: lowest (182 files). It does not give one naming rule across CPU and GPU, so it does not meet decision 1.
+
+Recommendation: **A**, the GPU half first, the CPU half right after, both before RC. Run them as separate commits
+from any functional change, so the diff of a stage stays readable.
+
+## 7. GPU side and `EffectWorld`: who owns what
+
+Facts (2026-12-18):
+
+- `EffectWorld` (`LbEffectWorld.cpp`, 841 lines) has no GPU code at all.
+- GPU particles run in each engine's GPU runtime:
+  - Unreal `LiberaGpuRuntime`;
+  - Unity `Runtime/Gpu`;
+  - Godot `src/Gpu`.
+- Each engine runtime gets its work from Core's engine-neutral GPU layer (`liberafx/gpu/*`, `LbGpuPayload*.cpp`,
+  `LbGpuBatch.cpp`).
+- The CI failure quoted in the issue (`Shared Core frame allocated after preparation.`) was a CPU pool-host
+  allocation. It was fixed in `eaa2c0aac` (#270), so it was not a GPU lifetime question.
+
+| Responsibility | Owner | Notes |
+|---|---|---|
+| Parse and validate GPU payloads (packets, resource / Field / renderer contracts, Render Graph bindings) | Core `liberafx/gpu` (`LbGpuPayload*`) | engines never parse the JSON (#139) |
+| Batch eligibility, pool keys, generation epochs, emitter delta, verification rules | Core `liberafx/gpu` | same answer in every engine (#274, #278) |
+| GPU buffers, textures, pools, dispatch, readback, their lifetime and release on stop / world teardown | engine GPU runtime | release at once on stop (#274 follow-up decision); one pool keyed by program content (#278) |
+| Per-frame CPU inputs the GPU reads (owner / emitter matrices, spawn rates, discontinuities, World Field GPU data, Scene Depth binding) | Core produces (`SpawnableHost`, `libera_spawnable_host_world_field_gpu_data`), engine uploads | Core never touches a GPU API |
+| Frame inputs, World Field snapshot, shared Point Sets, scheduling and threads, budget | `EffectWorld` | CPU only |
+| Contract definitions (§3) | `Assets/Vm/Operations.json`, `Assets/Gpu/Layout.json` | owned by Core; the converter and the engines consume generated output |
+
+Proposed `EffectWorld` split, with no rewrite and no behaviour change:
+
+- Move `advance` (about 300 lines) into named phases in their own files:
+  - frame inputs: `LbEffectWorldInputs.cpp`;
+  - World Field snapshot: the existing `LbWorldField*`;
+  - shared Point Sets: `LbEffectWorldPointSets.cpp`;
+  - scheduler: `LbEffectWorldSchedule.cpp`;
+  - budget: the existing `LbEffectWorldBudget.cpp`.
+- `EffectWorld` keeps the order of the phases.
+- Each new `.cpp` gets its Unreal wrapper.
+
+## 8. Stages
+
+| Stage | Content | Needs the naming decision | Tests |
+|---|---|---|---|
+| **0** | This note; decisions recorded | no | — |
+| **1a** | `Operations.json` `gpu` part; generator writes the GPU opcode table (C++ header, C# `GpuOp` replacing `Model.cs`'s enum, same numbers) | no | `--check`; .NET build proves the enum; a ctest compares the generated C++ table with the JSON |
+| **1b** | `GpuOperations.generated.lsl`, interpreter literals → names; `Assets/Gpu/Layout.json` and its outputs (C++, `.lsl` struct, C#, Unity C#) | no | `shaders --verify`; `GpuContractParityTests` reads the JSON; **engine GPU suites (3 engines)** because shader text changes |
+| **1c** | C ABI `libera_vm_evaluate`, `libera_vm_operation_info`, `libera_math_evaluate` and the P/Invoke class; move the twin tests to it; delete the C# twins | no | ctest for the ABI; the moved .NET tests |
+| **2** | Rename per §6 (GPU half, then CPU half) | **yes** | full .NET; `shaders --verify`; engine run once |
+| **3** | Operator vectors and the CPU / GPU difference tests over every linked operation (§5); `FCurve.Evaluate` and the SDF bake decided | no | new ctest; engine GPU suites |
+| **4** | `EffectWorld` phase files (§7) | no | full ctest; engine runs |
+
+Stage 1b and stage 2 both regenerate the engine shaders. If the naming decision comes early, run them as one engine
+pass.
+
+## 9. Open questions
+
+1. Naming: option A, B or C (§6.3)? Recommendation: A.
+2. `GpuOperationRegistry` port data (inputs, defaults, type policy) stays C# converter data. Recommendation: yes,
+   because the runtime never reads it.

@@ -10,7 +10,7 @@
 - **IR passes run on distribution CPU particle stages only, for now** (#270, 2026-12-18): not on root / child Effect Graph or Render Graph programs, whose parameters games edit by node and whose values the host reads by node. *Why:* merging or dropping a node there would drop its parameter record; a later step (constant move forwarding) is in docs/design/vm-speed.md.
 - **F-Curves become tables at convert time** (2026-12-17): 8 / 16 / 24-bit samples, default 512 samples × 16 bit, exact integer interpolation so CPU and GPU give the same bits. Step keys snap to the nearest sample edge with a per-sample hold marker (no in-between values across a jump). Settings: the effect's Advanced card (default) with a per-node Advanced override; off = exact keys.
 
-## Shared contracts and one implementation (#291)
+## Shared contracts and one implementation (#291, design: `docs/design/shared-contracts.md`)
 
 - **C# never re-implements a value computation** (2026-12-17). When C# needs a value the runtime would compute (constant folding, preview, validation, twin tests), it calls the native Core over the C ABI. C# keeps only code emission (lowering to HLSL and other targets). *Why:* two implementations of the same math drift apart, and digest twin tests only catch part of it. This widens the constant-folding rule above to every value computation.
 - **One definition, generated declarations**: operators, types, layouts and limits are written once (feature-block definition → generated C++ headers, C ABI declarations, C# tables, engine and shader declarations). Parts not generated are cross-checked in CI (offset, stride, enum values, limits).
