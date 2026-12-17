@@ -203,19 +203,19 @@ namespace LiberaFx.Unity
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
             ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextEvents, nextOperations;
             LiberaGpuConstraintPasses nextConstraints = null;
-            LiberaGpuPool.Slot slot = null;
+            LiberaGpuPool.Slot poolSlot = null;
             try
             {
                 nextSimulate = Instantiate(simulateSource);
                 nextRender = Instantiate(renderSource);
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
                 var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
-                slot = LiberaGpuPool.Allocate(next, registerCount);
+                poolSlot = LiberaGpuPool.Allocate(next, registerCount);
                 ComputeBuffer particles, custom;
-                if (slot != null)
+                if (poolSlot != null)
                 {
-                    particles = slot.chunk.particles;
-                    custom = slot.chunk.custom;
+                    particles = poolSlot.chunk.particles;
+                    custom = poolSlot.chunk.custom;
                 }
                 else
                 {
@@ -258,14 +258,14 @@ namespace LiberaFx.Unity
                 nextOperations.SetData(new uint[16]);
                 nextConstraints = CreateConstraintPasses(metadata);
                 created.Remove(particles); created.Remove(custom); created.Remove(args);
-                nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad, poolSlot: slot);
+                nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad, poolSlot: poolSlot);
                 nextQuad = null;
-                if (slot == null) { created.Add(particles); created.Add(custom); }
+                if (poolSlot == null) { created.Add(particles); created.Add(custom); }
                 created.Add(args);
             }
             catch
             {
-                if (slot != null) LiberaGpuPool.Free(slot);
+                if (poolSlot != null) LiberaGpuPool.Free(poolSlot);
                 foreach (var buffer in created) buffer.Release();
                 nextConstraints?.Dispose();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);

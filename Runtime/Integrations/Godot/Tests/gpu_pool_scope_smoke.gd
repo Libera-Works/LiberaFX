@@ -47,7 +47,8 @@ func run() -> void:
 	await hold()
 	if OS.get_environment("LIBERAFX_POOL_SCOPE_TIMINGS") != "0":
 		for item in [["gpu-children.lfxp", 1], ["gpu-children.lfxp", 16], ["gpu-children-small.lfxp", 1],
-				["gpu-children-small.lfxp", 16], ["gpu-children-small.lfxp", 100], ["gpu-children-small.lfxp", 500]]:
+				["gpu-children-small.lfxp", 16], ["gpu-children-small.lfxp", 100], ["gpu-children-small.lfxp", 500],
+				["gpu-children-sparse.lfxp", 1]]:
 			for mode in 2:
 				await timings(item[0], item[1], mode)
 	set_mode(1)

@@ -36,10 +36,10 @@ namespace LiberaFx.Unity.Editor
             {
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
                 Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Set LIBERAFX_DRAW_ORDER_FIXTURES.");
-                asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
-                asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "gpu-children-small.lfxp")));
-                bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                Load(Path.Combine(directory, "gpu-children-small.lfxp"));
                 Equality();
+                // Measure lock only: ms per frame (steady state, the GPU waited for each frame), unbatched against pooled.
+                if (Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_TIMINGS") == "1") Timings(directory);
                 // The hold runs over editor updates: retired systems give their slots back a couple of updates later.
                 LiberaGpuPool.Enabled = true;
                 started = EditorApplication.timeSinceStartup;
@@ -127,6 +127,91 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        static void Timings(string directory)
+        {
+            var cases = new (string file, int effects)[]
+            {
+                ("gpu-children.lfxp", 1), ("gpu-children.lfxp", 16), ("gpu-children-small.lfxp", 1), ("gpu-children-small.lfxp", 16),
+                ("gpu-children-small.lfxp", 100), ("gpu-children-small.lfxp", 500), ("gpu-children-sparse.lfxp", 1)
+            };
+            var main = asset;
+            var mainBindings = bindings;
+            try
+            {
+                foreach (var (file, count) in cases)
+                {
+                    Load(Path.Combine(directory, file));
+                    foreach (var children in new[] { 1, 4, 16 })
+                        foreach (var pooled in new[] { false, true })
+                            report += $"{file}, {count} effects x {children} children, {(pooled ? "pooled" : "unbatched")}: " +
+                                      TimeCase(count, children, pooled) + "\n";
+                    Object.DestroyImmediate(asset);
+                    Object.DestroyImmediate(bindings);
+                }
+            }
+            finally
+            {
+                asset = main;
+                bindings = mainBindings;
+            }
+        }
+
+        // Per frame: simulation dispatches and ms (advance of every effect in one pool scope, then a 1-particle readback
+        // that waits for the GPU), 120 frames after 30.
+        static string TimeCase(int count, int children, bool pooled)
+        {
+            LiberaGpuPool.Enabled = pooled;
+            var owners = new List<GameObject>();
+            var effects = new List<LiberaFxSpawnableComponent>();
+            try
+            {
+                for (var index = 0; index < count; ++index)
+                {
+                    var owner = new GameObject("Pool timing " + index);
+                    owner.SetActive(false);
+                    owners.Add(owner);
+                    var effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    effect.SkipUnseenDraws = false;
+                    owner.SetActive(true);
+                    Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                    effects.Add(effect);
+                }
+                var time = 0d;
+                var sample = new LiberaGpuParticle[1];
+                LiberaGpuParticleRuntime probe = null;
+                void Frame()
+                {
+                    time += 1.0 / 60;
+                    LiberaGpuPool.BeginScope();
+                    try
+                    {
+                        foreach (var effect in effects) effect.AdvancePreview(time);
+                    }
+                    finally { LiberaGpuPool.EndScope(); }
+                    probe ??= effects[0].GetComponentInChildren<LiberaGpuParticleRuntime>(true);
+                    if (probe != null) probe.ReadbackForDiagnostics(new LiberaGpuParticle[probe.Capacity]);
+                }
+                for (var child = 0; child < children; ++child)
+                {
+                    foreach (var effect in effects) effect.FireGameSignalAt("Child", effect.transform.position + new Vector3(child, 0, 0));
+                    Frame();
+                }
+                for (var frame = 0; frame < 30; ++frame) Frame();
+                var before = LiberaGpuPool.SimulationDispatches;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (var frame = 0; frame < 120; ++frame) Frame();
+                watch.Stop();
+                return $"per frame {(LiberaGpuPool.SimulationDispatches - before) / 120.0:F1} simulation dispatches; " +
+                       $"{watch.Elapsed.TotalMilliseconds / 120:F3} ms per frame";
+            }
+            finally
+            {
+                foreach (var owner in owners) Object.DestroyImmediate(owner);
+                LiberaGpuPool.Enabled = true;
+            }
+        }
+
         static void Hold()
         {
             try
@@ -183,6 +268,21 @@ namespace LiberaFx.Unity.Editor
             if (error != null) Debug.LogError("GPU pool verification FAILED: " + error + "\n" + report);
             else Debug.Log(report + "PASS: Unity shared GPU pools: same particles as unbatched, fewer dispatches, held empty pools freed after 2 s");
             EditorApplication.Exit(error == null ? 0 : 1);
+        }
+
+        // The package and a Unity GPU binding for each of its GPU programs (the manifest's node ids).
+        static void Load(string path)
+        {
+            var bytes = File.ReadAllBytes(path);
+            asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(bytes);
+            bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(bytes),
+                @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
+            Require(programs.Count != 0, "The package names its GPU programs: " + path);
+            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(bindings, programs.Cast<System.Text.RegularExpressions.Match>()
+                    .Select(match => new LiberaFxUnityGpuProgramBinding { nodeId = match.Groups[1].Value, sizeScale = 1 }).ToArray());
         }
 
         static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

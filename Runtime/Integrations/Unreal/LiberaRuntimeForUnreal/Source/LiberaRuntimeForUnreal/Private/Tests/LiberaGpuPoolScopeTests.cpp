@@ -145,7 +145,8 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
     }
     struct FCase { const TCHAR* File; int32 Effects; };
     auto cases = TArray<FCase>{{TEXT("gpu-children.lfxp"), 1}, {TEXT("gpu-children.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 1},
-        {TEXT("gpu-children-small.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 100}, {TEXT("gpu-children-small.lfxp"), 500}};
+        {TEXT("gpu-children-small.lfxp"), 16}, {TEXT("gpu-children-small.lfxp"), 100}, {TEXT("gpu-children-small.lfxp"), 500},
+        {TEXT("gpu-children-sparse.lfxp"), 1}};
     // A narrower run: -LiberaPoolScopeEffects=1,100,500 (small fixture), -LiberaPoolScopeChildren=1,
     // -LiberaPoolScopeModes=1,0,1,0 (0 unbatched, 1 pooled; repeats in this order).
     auto modes = TArray<ELbPoolMode>{ELbPoolMode::Unbatched, ELbPoolMode::Pooled};
