@@ -3,6 +3,7 @@
 #include "LiberaTestSkip.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "RenderingThread.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
@@ -130,9 +131,12 @@ bool FLiberaMovingHomeTest::RunTest(const FString &)
         for (auto *object : objects)
             if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState()) gpu.Add(runtime);
     };
+    // One whole game frame, render thread included: an engine frame never lets the game thread run more than a frame
+    // ahead of the GPU steps, and without the flush hundreds of queued frames made the readback depend on load.
     const auto tick = [&] {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        FlushRenderingCommands();
     };
     const auto birth = FVector(0, 1, 0);
     // During the push (age about 0.9 s): the pushed particles have left the calm path.
