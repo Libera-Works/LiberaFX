@@ -89,6 +89,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostParticleFields.cpp
     Core/LbSpawnableHostStatistics.cpp
     Core/LbSpawnableHostQualityStops.cpp
+    Core/LbSpawnableHostGameTags.cpp
     Core/LbEffectWorld.cpp
     Core/LbEffectWorldBudget.cpp Core/LbThreads.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreparedPlayback.cpp)
@@ -181,6 +182,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropMetaball.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropRuntimeProfile.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropBudget.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropGameTags.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropDrawVisibility.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropStatistics.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPostProcess.cpp)

@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnableHostPool.h"
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/LbEffectWorld.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -148,6 +149,9 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (host.operationActive) return Result::Busy;
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     auto operation=OwnerOperation(host.operationActive);
+    // #289: a released instance forgets its creation tags, hidden / frozen and Stop Signal, and leaves the effect world.
+    host.resetGameState();
+    if (host.effectWorld) host.effectWorld->forgetInstance(this);
     auto generation=std::uint64_t{};
     auto status=nextHostGeneration(generation);
     if (status!=Result::Ok) return status;

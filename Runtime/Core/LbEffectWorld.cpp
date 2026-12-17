@@ -61,6 +61,8 @@ struct EffectWorld::Impl final
     // #201: the shared Point Sets publishers put here, gathered for the readers before each advance.
     shared_points::Registry sharedPoints;
     effect_world_budget::State budget; // #233
+    // #289: every host this world advanced and that is still alive (game-tag operations); reserved to maximumEffects.
+    std::vector<SpawnableHost *> instances;
     void consume() noexcept
     {
         for (;;)
@@ -89,7 +91,11 @@ struct EffectWorld::Impl final
 EffectWorld::EffectWorld(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl))
 {
 }
-EffectWorld::~EffectWorld() = default;
+EffectWorld::~EffectWorld()
+{
+    if (impl_)
+        for (auto *host : impl_->instances) host->linkEffectWorld(nullptr);
+}
 Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<EffectWorld> &out) noexcept
 {
     out.reset();
@@ -106,6 +112,7 @@ Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<Ef
         impl->unique.resize(options.maximumEffects);
         impl->ownerIndices.resize(options.maximumEffects);
         impl->bigIndices.resize(options.maximumEffects);
+        impl->instances.reserve(options.maximumEffects);
         out.reset(new EffectWorld(std::move(impl)));
         return Result::Ok;
     }
@@ -168,6 +175,21 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
         if (!impl.unique[i]->supportsSharedExecution())
         {
             return Result::Busy;
+        }
+    }
+    // #289: the world keeps every host it advances for game-tag operations (no allocation within maximumEffects).
+    for (auto i = std::size_t{}; i < count; ++i)
+    {
+        auto *host = impl.unique[i];
+        if (host->linkedEffectWorld() == this) continue;
+        if (auto *other = host->linkedEffectWorld()) other->forgetInstance(host);
+        try
+        {
+            impl.instances.push_back(host);
+            host->linkEffectWorld(this);
+        }
+        catch (...)
+        {
         }
     }
     impl.lastEffects = count;
@@ -761,6 +783,79 @@ BudgetUsage EffectWorld::budgetUsage() const noexcept { return impl_->budget.usa
 Result EffectWorld::budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept
 {
     return effect_world_budget::groupUsage(impl_->budget, index, out);
+}
+
+// #289 (docs/design/instance-tags-and-time.md): game-tag operations.
+std::size_t EffectWorld::instanceCount() const noexcept { return impl_->instances.size(); }
+
+void EffectWorld::forgetInstance(SpawnableHost *host) noexcept
+{
+    auto &instances = impl_->instances;
+    const auto found = std::find(instances.begin(), instances.end(), host);
+    if (found == instances.end()) return;
+    *found = instances.back();
+    instances.pop_back();
+    host->linkEffectWorld(nullptr);
+}
+
+Result EffectWorld::findByGameTags(const GameTagQuery &query, SpawnableHost **hosts, std::size_t capacity,
+                                   std::size_t &count) const noexcept
+{
+    count = 0;
+    const auto &impl = *impl_;
+    if (impl.owner != std::this_thread::get_id() || impl.active) return Result::Busy;
+    if ((capacity && !hosts) || (query.tagCount && !query.tags) || (query.excludeCount && !query.exclude))
+        return Result::InvalidArgument;
+    for (auto *host : impl.instances)
+    {
+        if (!host->matchesGameTags(query)) continue;
+        if (count < capacity) hosts[count] = host;
+        ++count;
+    }
+    return Result::Ok;
+}
+
+Result EffectWorld::applyGameTagOperation(const GameTagQuery &query, GameTagOperation operation, const char *signal,
+                                          GameTagOperationResult &out) noexcept
+{
+    out = {};
+    auto &impl = *impl_;
+    if (impl.owner != std::this_thread::get_id() || impl.active) return Result::Busy;
+    if ((query.tagCount && !query.tags) || (query.excludeCount && !query.exclude)) return Result::InvalidArgument;
+    if (operation > GameTagOperation::Stop) return Result::InvalidArgument;
+    auto first = Result::Ok;
+    for (auto *host : impl.instances)
+    {
+        if (!host->matchesGameTags(query)) continue;
+        ++out.matched;
+        auto result = Result::Ok;
+        switch (operation)
+        {
+        case GameTagOperation::Hide:
+            result = host->setHidden(true);
+            break;
+        case GameTagOperation::HideAndFreeze:
+            result = host->setHidden(true);
+            if (result == Result::Ok) result = host->setFrozen(true);
+            break;
+        case GameTagOperation::Show:
+            result = host->setHidden(false);
+            if (result == Result::Ok) result = host->setFrozen(false);
+            break;
+        case GameTagOperation::Stop:
+        {
+            if (host->stopped() || host->rootFinished()) break; // already over: nothing to do
+            auto outcome = StopOutcome::Killed;
+            result = host->stopWithSignal(signal, outcome);
+            if (result == Result::Ok && outcome == StopOutcome::Killed) ++out.killed;
+            if (result == Result::Ok && outcome == StopOutcome::Signalled) ++out.signalled;
+            break;
+        }
+        }
+        // One instance's failure never stops the others; the first failure is returned.
+        if (result != Result::Ok && first == Result::Ok) first = result;
+    }
+    return first;
 }
 
 } // namespace liberafx

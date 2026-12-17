@@ -359,6 +359,14 @@ struct SpawnableHost::Impl final {
   // The report in force: Run (reason None) once the world removed its budget since it was applied.
   auto currentBudget() const noexcept -> BudgetReport;
   auto loadBudget(const json::Value &root) -> Result;
+  // #289 (instance-tags-and-time.md): the package's game tags, the instance's set (package first, then the creation
+  // tags), hidden / frozen by the game, the Stop Signal already sent, and the effect world that advanced the host.
+  std::vector<std::string> packageGameTags, gameTags;
+  bool gameHidden = false, gameFrozen = false;
+  std::string stopSignalSent;
+  EffectWorld *effectWorld = nullptr;
+  auto loadGameTags(const json::Value &root) -> Result;
+  void resetGameState() noexcept;
   struct SignalInputContext final {
     std::array<std::uint8_t, 16> typeId{};
     spawnable_host_detail::SignalInputCallbackContext callback;

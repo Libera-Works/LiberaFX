@@ -117,6 +117,18 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
     Result budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept;
     EffectWorldStats stats() const noexcept;
+    // #289 (docs/design/instance-tags-and-time.md): game-tag operations on the instances this world keeps: every host it
+    // advanced, until the host is released to a pool or destroyed. Owner thread, between advances. findByGameTags
+    // writes up to capacity hosts and sets count to every match. applyGameTagOperation acts on the hosts that match
+    // now (later instances are not affected); signal is the Stop's Signal name (null or empty: kill).
+    Result findByGameTags(const GameTagQuery &query, SpawnableHost **hosts, std::size_t capacity,
+                          std::size_t &count) const noexcept;
+    Result applyGameTagOperation(const GameTagQuery &query, GameTagOperation operation, const char *signal,
+                                 GameTagOperationResult &out) noexcept;
+    // The instances the world keeps (statistics and tests).
+    std::size_t instanceCount() const noexcept;
+    // SpawnableHost use only: a host that is released or destroyed leaves the world.
+    void forgetInstance(SpawnableHost *host) noexcept;
     // #256 async advance: the calling thread becomes the owner (Busy during an advance). An engine that advances on a
     // task claims the world on the task before advance and back on its game thread before it touches the world again;
     // the engine orders the two (the task's start and its wait). Hosts that do not support worker execution run their

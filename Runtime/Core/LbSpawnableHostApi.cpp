@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/LbEffectWorld.h"
 #include "liberafx/detail/LbJson.h"
 #include "liberafx/LbTicks.h"
 #include "LbWorldFieldFluids.h"
@@ -791,7 +792,11 @@ auto SpawnableHost::package() const noexcept -> const SpawnablePackage & {
 
 SpawnableHost::SpawnableHost(std::unique_ptr<Impl> impl) noexcept
     : impl_(std::move(impl)) {}
-SpawnableHost::~SpawnableHost() = default;
+SpawnableHost::~SpawnableHost()
+{
+  // #289: a destroyed host leaves the effect world that kept it for game-tag operations.
+  if (impl_ && impl_->effectWorld) impl_->effectWorld->forgetInstance(this);
+}
 
 auto SpawnableHost::create(SpawnablePackage package,
                            const SpawnableHostOptions &options,
@@ -862,6 +867,8 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
       // #233: the effect's budget group, priority and When over budget.
       if (root.isObject())
         if (const auto budget = impl->loadBudget(root); budget != Result::Ok) return budget;
+      // #289: the effect's game tags (the team's rules; never the effect tags of World Fields).
+      if (const auto tags = impl->loadGameTags(root); tags != Result::Ok) return tags;
     }
     out.reset(new SpawnableHost(std::move(impl)));
     return Result::Ok;

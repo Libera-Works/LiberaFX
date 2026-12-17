@@ -2106,6 +2106,26 @@
       }
     },
     {
+      "id": "game-tags",
+      "title": "Game tags",
+      "group": "particles",
+      "summary": "#289: the team's game tags (package and creation, never the effect tags of World Fields), queries (any / all / exclude, '.' children), the shared effect world's hide / hide and freeze / show / Stop with a Signal name / find, and each engine's time-source setting.",
+      "paths": [
+        "Runtime/include/liberafx/LbGameTags.h",
+        "Runtime/include/liberafx/LbInteropGameTags.h",
+        "Runtime/Core/LbSpawnableHostGameTags.cpp",
+        "Runtime/Core/LbInteropGameTags.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostGameTags.cpp",
+        "Runtime/tests/GameTagTests.cpp",
+        "Runtime/tests/InteropGameTagTests.cpp",
+        "docs/design/instance-tags-and-time.md"
+      ],
+      "dependsOn": ["runtime-host"],
+      "tests": {
+        "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"]
+      }
+    },
+    {
       "id": "world-field",
       "title": "World Field",
       "group": "fields",

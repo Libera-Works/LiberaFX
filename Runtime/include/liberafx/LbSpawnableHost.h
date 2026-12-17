@@ -4,6 +4,7 @@
 #include "liberafx/LbCpuParticles.h"
 #include "liberafx/LbCustomNodePolicy.h"
 #include "liberafx/LbEffectBudget.h"
+#include "liberafx/LbGameTags.h"
 #include "liberafx/LbGeneratorPool.h"
 #include "liberafx/LbNamedIo.h"
 #include "liberafx/LbPostProcess.h"
@@ -18,6 +19,7 @@
 #include <vector>
 
 namespace liberafx {
+class EffectWorld;
 namespace cost_timing { struct Totals; }
 
 // #271: where this host's CPU time went since setCostTiming(true), cumulative over advances (nanoseconds).
@@ -349,6 +351,27 @@ public:
     BudgetReport budget() const noexcept;
     bool budgetHidden() const noexcept;
     void applyBudget(const BudgetReport& report, BudgetEpoch epoch = {}) noexcept;
+    // #289 (docs/design/instance-tags-and-time.md): game tags, the team's game rules (never the effect tags World
+    // Fields use). The instance's set is the package's "gameTags" plus the tags the game gives when it creates the
+    // instance (setGameTags replaces those; a pool release forgets them). At most kLbMaxGameTags in all, each 1 ..
+    // kLbMaxGameTagLength bytes; a duplicate is kept once. Owner thread, between advances.
+    Result setGameTags(const char* const* tags, std::size_t count) noexcept;
+    std::size_t gameTagCount() const noexcept;
+    const char* gameTag(std::size_t index) const noexcept; // null past the end
+    bool matchesGameTags(const GameTagQuery& query) const noexcept;
+    // Hidden by the game: the engines build and draw nothing; the simulation goes on unless frozen. displayHidden():
+    // hidden by the game or by the budget (budgetHidden), what the engines ask before they build or draw.
+    Result setHidden(bool hidden) noexcept;
+    bool hidden() const noexcept;
+    bool displayHidden() const noexcept;
+    // Frozen: every advance moves effect time by 0 (as a time scale of 0) until unfrozen; it keeps drawing unless
+    // hidden. The engine's own time keeps running, so unfreezing does not catch up.
+    Result setFrozen(bool frozen) noexcept;
+    bool frozen() const noexcept;
+    // The effect world that keeps this host for game-tag operations (the last that advanced it), or null.
+    EffectWorld* linkedEffectWorld() const noexcept;
+    // Stop with an optional Signal name (GameTagOperation::Stop): see StopOutcome. NotReady once stopped or finished.
+    Result stopWithSignal(const char* signal, StopOutcome& outcome) noexcept;
     // What the instance costs the budget now: [0] 1, [1] live CPU particles of every scope, [2] the GPU particle slots
     // the engine last reported (EngineStatistics::gpuCapacity). Owner thread, between advances.
     std::array<std::uint64_t, kLbBudgetCostCount> budgetCosts() const noexcept;
@@ -416,6 +439,7 @@ public:
     bool popGameIoEvent(NamedIoEvent& out) noexcept;
     std::size_t activeCount() const noexcept;
     bool rootFinished() const noexcept;
+    bool stopped() const noexcept; // #289: stopped (Stop, or a game-tag Stop that killed it): engines release it
     bool hasCpuParticleEvents() const noexcept;
     const SpawnablePackage& package() const noexcept;
     Result cpuParticleCount(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
@@ -661,6 +685,9 @@ public:
 private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
+    // #289: the world that advanced this host (it keeps the hosts for game-tag operations); the host leaves it when it is
+    // released to a pool or destroyed.
+    void linkEffectWorld(EffectWorld* world) noexcept;
     void recordAdvanceSeconds(double seconds) noexcept; // #251: by the thread that advanced it, inside the frame
     double lastAdvanceSeconds() const noexcept;
     friend struct SpawnableHostTestAccess;

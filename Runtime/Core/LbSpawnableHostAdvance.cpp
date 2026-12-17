@@ -319,6 +319,16 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
   const auto costAdvance = cost_timing::Advance{impl_->costTiming.get()}; // #271
   impl_->valuedSignalFirings = 0; // #196: the per-frame cap counts from each advance.
   impl_->beginCpuGroupFrame(); // #264
+  // #289: a frozen host's effect time stands still (a time scale of 0 for this advance); the engine's time runs on.
+  struct FreezeScale final {
+    Impl &host;
+    double saved;
+    bool active;
+    explicit FreezeScale(Impl &value) : host(value), saved(value.timeScale), active(value.gameFrozen) {
+      if (active) host.timeScale = 0;
+    }
+    ~FreezeScale() { if (active) host.timeScale = saved; }
+  } freezeScale{*impl_};
   const auto result = impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
                                                             : advanceStepImpl(at, delta, effectWorld);
   impl_->endCpuGroupFrame();
