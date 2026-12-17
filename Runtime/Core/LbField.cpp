@@ -159,6 +159,8 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
                 segment.b = {points[i * 3 + 3], points[i * 3 + 4], points[i * 3 + 5]};
                 segment.startLength = lengthSoFar;
                 lengthSoFar += length(sub(segment.b, segment.a));
+                segment.center = scale(add(segment.a, segment.b), 0.5);
+                segment.reach = 0.5 * length(sub(segment.b, segment.a));
                 segments.push_back(segment);
             }
             first += strips[strip];
@@ -222,6 +224,9 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
         _cells = cells;
         _cellSize = cellSize;
         _totalLength = lengthSoFar;
+        _extent = 0;
+        for (const auto& s : _segments)
+            for (std::size_t axis = 0; axis < 3; ++axis) _extent = std::max({_extent, std::abs(s.a[axis]), std::abs(s.b[axis])});
         return Result::Ok;
     }
     catch (...)
@@ -269,6 +274,12 @@ auto PolylineIndex::query(const double* position, const ProximitySettings& setti
     }
     std::uint32_t nearest = 0;
     double nearestT = 0;
+    // #270: a segment is skipped when its bounding sphere lies farther than min(best, radius) by more than `slack`.
+    // Its distance then exceeds the eventual nearest distance (or the radius, when nothing is inside), so it can neither
+    // win the strict `<` nor tie with the winner: the result, the nearest segment and the budget count are unchanged.
+    // `slack` (1e-9 of the coordinates' magnitude) covers every rounding error of the bound and of `distance`, which
+    // are near 1e-15 of that magnitude.
+    const auto slack = 1e-9 * (std::max({std::abs(p[0]), std::abs(p[1]), std::abs(p[2])}) + _extent + settings.radius);
     for (auto z = lo[2]; z <= hi[2]; ++z)
         for (auto y = lo[1]; y <= hi[1]; ++y)
             for (auto x = lo[0]; x <= hi[0]; ++x)
@@ -278,6 +289,9 @@ auto PolylineIndex::query(const double* position, const ProximitySettings& setti
                 {
                     if (++visited > segmentBudget) return Result::InstructionBudgetExceeded;
                     const auto& s = _segments[_cellSegments[member]];
+                    const auto reach = std::min(best, settings.radius) + s.reach + slack;
+                    const auto toCenter = sub(p, s.center);
+                    if (dot(toCenter, toCenter) > reach * reach) continue;
                     const auto ab = sub(s.b, s.a);
                     const auto denominator = dot(ab, ab);
                     const auto t = denominator > 0 ? std::clamp(dot(sub(p, s.a), ab) / denominator, 0.0, 1.0) : 0.0;

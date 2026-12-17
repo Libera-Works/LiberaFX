@@ -1,6 +1,12 @@
 #include "liberafx/LbField.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <random>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -164,6 +170,116 @@ void proximityMatchesBruteForce()
     }
 }
 
+// #270: query() skips segments by a bounding sphere. The pre-#270 loop, rebuilt here over the exported grid (same cells,
+// same member order) with the build's double segments, must give the same bits: distance, direction, tangent, parameter
+// and inside, ties on shared vertices and the budget included.
+void proximityBitsMatchFullScan()
+{
+    using Vec = std::array<double, 3>;
+    const auto sub = [](const Vec& a, const Vec& b) { return Vec{a[0] - b[0], a[1] - b[1], a[2] - b[2]}; };
+    const auto add = [](const Vec& a, const Vec& b) { return Vec{a[0] + b[0], a[1] + b[1], a[2] + b[2]}; };
+    const auto scale = [](const Vec& a, double s) { return Vec{a[0] * s, a[1] * s, a[2] * s}; };
+    const auto dot = [](const Vec& a, const Vec& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    const auto length = [&](const Vec& a) { return std::sqrt(dot(a, a)); };
+    const auto same = [](double a, double b) { return std::memcmp(&a, &b, sizeof(double)) == 0; };
+    std::mt19937 random(270);
+    for (auto round = 0; round < 40; ++round)
+    {
+        // A lattice web (shared vertices, equal distances) or random strips, small or far from the origin.
+        const auto lattice = round % 2 == 0;
+        const auto offset = round % 4 < 2 ? 0.0 : 1000.0;
+        auto unit = std::uniform_real_distribution<double>(-3.0, 3.0);
+        std::vector<double> points;
+        std::vector<std::uint32_t> strips;
+        for (auto strip = 0; strip < 12; ++strip)
+        {
+            const auto count = 2u + random() % 9u;
+            strips.push_back(count);
+            for (auto i = 0u; i < count; ++i)
+                for (auto axis = 0; axis < 3; ++axis)
+                    points.push_back(offset + (lattice ? std::round(unit(random)) * 0.5 : unit(random)));
+        }
+        const auto cellSize = 0.25 + 0.25 * (round % 5);
+        PolylineIndex index;
+        require(index.build(points.data(), points.size() / 3, strips.data(), strips.size(), cellSize) == Result::Ok, "bits build");
+        std::vector<float> exported;
+        std::vector<std::uint32_t> cellStart, cellSegments;
+        std::array<double, 3> minimum{};
+        std::array<std::uint32_t, 3> cells{};
+        double size = 0, total = 0;
+        index.exportGrid(exported, cellStart, cellSegments, minimum, cells, size, total);
+        struct Seg { Vec a, b; double start; };
+        std::vector<Seg> segments;
+        auto lengthSoFar = 0.0;
+        for (std::size_t first = 0, strip = 0; strip < strips.size(); first += strips[strip++])
+            for (auto i = first; i + 1 < first + strips[strip]; ++i)
+            {
+                Seg s{{points[i * 3], points[i * 3 + 1], points[i * 3 + 2]}, {points[i * 3 + 3], points[i * 3 + 4], points[i * 3 + 5]}, lengthSoFar};
+                lengthSoFar += length(sub(s.b, s.a));
+                segments.push_back(s);
+            }
+        for (auto sample = 0; sample < 400; ++sample)
+        {
+            ProximitySettings settings;
+            settings.radius = 0.1 + 0.4 * (sample % 6);
+            const auto budget = sample % 7 == 0 ? std::size_t{8} : std::size_t{1} << 20;
+            Vec p{offset + unit(random), offset + unit(random), offset + unit(random)};
+            if (lattice && sample % 3 == 0)
+                for (auto& v : p) v = offset + std::round((v - offset) * 2.0) * 0.5; // on a vertex: ties
+            // The pre-#270 loop.
+            auto best = std::numeric_limits<double>::infinity();
+            std::size_t visited = 0;
+            std::uint32_t nearest = 0;
+            double nearestT = 0;
+            auto outsideGrid = false, overBudget = false;
+            std::array<std::uint32_t, 3> lo{}, hi{};
+            for (std::size_t axis = 0; axis < 3; ++axis)
+            {
+                const auto a = (p[axis] - settings.radius - minimum[axis]) / size;
+                const auto b = (p[axis] + settings.radius - minimum[axis]) / size;
+                if (b < 0 || a > double(cells[axis])) outsideGrid = true;
+                lo[axis] = std::uint32_t(std::clamp(std::floor(a), 0.0, double(cells[axis] - 1)));
+                hi[axis] = std::uint32_t(std::clamp(std::floor(b), 0.0, double(cells[axis] - 1)));
+            }
+            if (!outsideGrid)
+                for (auto z = lo[2]; z <= hi[2] && !overBudget; ++z)
+                    for (auto y = lo[1]; y <= hi[1] && !overBudget; ++y)
+                        for (auto x = lo[0]; x <= hi[0] && !overBudget; ++x)
+                        {
+                            const auto cell = (std::size_t(z) * cells[1] + y) * cells[0] + x;
+                            for (auto member = cellStart[cell]; member < cellStart[cell + 1]; ++member)
+                            {
+                                if (++visited > budget) { overBudget = true; break; }
+                                const auto& s = segments[cellSegments[member]];
+                                const auto ab = sub(s.b, s.a);
+                                const auto denominator = dot(ab, ab);
+                                const auto t = denominator > 0 ? std::clamp(dot(sub(p, s.a), ab) / denominator, 0.0, 1.0) : 0.0;
+                                const auto distance = length(sub(add(s.a, scale(ab, t)), p));
+                                if (distance < best) { best = distance; nearest = cellSegments[member]; nearestT = t; }
+                            }
+                        }
+            ProximityResult result;
+            const auto status = index.query(p.data(), settings, budget, result);
+            require((status == Result::InstructionBudgetExceeded) == overBudget, "bits budget");
+            if (overBudget) continue;
+            require(status == Result::Ok, "bits query");
+            const auto inside = !outsideGrid && best <= settings.radius;
+            require(result.inside == inside, "bits inside");
+            if (!inside) continue;
+            const auto& s = segments[nearest];
+            const auto ab = sub(s.b, s.a);
+            const auto toward = sub(add(s.a, scale(ab, nearestT)), p);
+            const auto segmentLength = length(ab);
+            const auto direction = best > 0 ? scale(toward, 1 / best) : Vec{};
+            const auto tangent = segmentLength > 0 ? scale(ab, 1 / segmentLength) : Vec{};
+            require(same(result.distance, best), "bits distance");
+            for (auto axis = 0; axis < 3; ++axis)
+                require(same(result.direction[axis], direction[axis]) && same(result.tangent[axis], tangent[axis]), "bits direction/tangent");
+            require(same(result.parameter, total > 0 ? (s.start + segmentLength * nearestT) / total : 0), "bits parameter");
+        }
+    }
+}
+
 }
 
 int main()
@@ -175,6 +291,7 @@ int main()
         planeVelocityMapsOntoAxes();
         polylineProximity();
         proximityMatchesBruteForce();
+        proximityBitsMatchFullScan();
         std::cout << "Field tests passed.\n";
         return 0;
     }

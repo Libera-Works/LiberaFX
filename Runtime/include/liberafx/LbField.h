@@ -107,6 +107,10 @@ private:
     struct Segment final {
         std::array<double, 3> a{}, b{};
         double startLength = 0;
+        // #270: midpoint and half length, a sphere holding the segment; query() skips a segment whose sphere is
+        // provably farther than the current best, which never changes the result.
+        std::array<double, 3> center{};
+        double reach = 0;
     };
     std::vector<Segment> _segments;
     std::vector<std::uint32_t> _cellStart;
@@ -115,6 +119,7 @@ private:
     std::array<std::uint32_t, 3> _cells{};
     double _cellSize = 1;
     double _totalLength = 0;
+    double _extent = 0; // #270: the largest coordinate magnitude of any segment end
 };
 
 // Samples a proximity field: picks the descriptor's semantic from the result.
