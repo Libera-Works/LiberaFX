@@ -10,6 +10,7 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
 - **Never hand-write an engine shader.**
   - Every runtime shader is a module under `Runtime/Shared/Shaders/<Module>/` (`<Module>.shader.json` plus `<Module>.lsl`). Shared code goes in `GpuShared/*.lsl`, listed in `imports`.
   - The only exceptions are engine glue that has no portable meaning (for example the Unreal GPU Scene writer `.usf`). Keep that glue thin.
+- **Where shaders ship** (2026-12-06). Fixed runtime shaders are generated into each engine plugin; shaders generated per effect travel inside the package. Compatibility goes by the **shader ABI** number written in every generated file's banner (`docs/design/shader-sdk.md`), not by exact version match: editor and plugin versions must match only when the shader ABI changes. Change the ABI number when a change breaks that contract.
 - **Declaring a module.**
   - Declare resources, constants (with `arrayLength` where needed) and kernels with their thread counts.
   - Declare one output path per backend (`unreal`, `unity`, `godot`; Godot needs `cppNamespace`/`cppSymbol`).
@@ -45,4 +46,5 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
 - **Engine binding.**
   - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
   - Unreal also needs any new opcode in `LiberaGpuEffectAssetValidation.cpp`, and `builtin:*` resource tokens are skipped in resource keys.
+  - Unreal materials that read `PerInstanceCustomData` in the pixel shader must pass it through a `VertexInterpolator` (one output, index 0); see `Procedural/LiberaProceduralMaterial.cpp`.
 - **Verification.** Prove each engine with its automation (see `liberafx-local-test-suites`), not just compilation. Compare numeric results across engines at a fixed timestep.

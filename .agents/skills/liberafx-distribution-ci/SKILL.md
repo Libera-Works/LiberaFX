@@ -13,6 +13,17 @@ description: Build, verify or publish LIBERA FX releases and prereleases, mainta
 - Third-party notices are generated, not written by hand: after any NuGet package change run `python Tools/Write-ThirdPartyNotices.py` and commit `THIRD-PARTY-NOTICES.txt` (and the Godot one). A refused license (unknown, GPL/LGPL/AGPL) stops the script; do not add it to `allowed` in `Tools/ThirdParty/manifest.json` without the user's decision.
 - Keep ordinary CI separate from distribution. The current workflow retains artifacts on manual runs; it does not create GitHub Releases, publish to registries, deploy Pages, or push SDKs elsewhere. Do not add or trigger publication without separate approval.
 
+## Lessons from past releases
+
+- **Push CI must be green before dispatching a release, and after every push.** Check `gh run list --branch main`. CI was once red for about 30 commits unnoticed; another time six failures stacked because the release gate stops at its first failure and the jobs after it are skipped, which hid a Godot link error and a Debug build failure. Reproduce a failing gate step locally from `build.yml` (switches such as `--fireworks-fixtures` take an argument, so a local script that omits it never runs them).
+- **Linux-only crashes** with no local Linux: push a temporary branch with an ASan workflow (`on: push` to that branch only), read the report, delete the branch.
+- **Unreal binary plugins**: run `Tools/Package-UnrealBinaryReleases.ps1` with a short `-WorkDirectory` (for example `subst Q: <workspace>\rel<version>\w` and `-WorkDirectory Q:/`): the default temp path goes past Windows' 260-character limit. It takes the engine lock and needs about 5 minutes for both versions. The game target catches editor-only APIs that the editor build accepts.
+- **Package from a clean worktree** at the release SHA when the main checkout has work in progress (the script packages its own repository root).
+- **Engine SDK zips hold the artifact folder's contents**, with no extra top-level folder, as earlier releases do. Upload to a draft, compare every asset's size and server digest with `SHA256SUMS.txt`, then publish.
+- **Pages copies a few images by name** (`.github/workflows/pages.yml`, the `cp docs/images/...` line and the `paths` filters): renaming or adding such an image needs that file updated.
+- Japanese pages linked with English anchors need `<a id="..."></a>`; the Documentation workflow checks rendered anchors.
+- Fixture generators refuse an existing folder: give them a new one.
+
 ## Prerelease delivery checklist
 
 1. Confirm authorization to publish, the source commit, the previous release and the worktree. Never include unrelated changes. Read the actual commit range and current CI matrix; do not copy feature or platform claims from an earlier release.
