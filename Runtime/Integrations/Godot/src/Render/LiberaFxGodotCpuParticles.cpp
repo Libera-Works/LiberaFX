@@ -219,14 +219,33 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         // #144 stage 5 … the draw itself (updateCpuParticleDraw); #249 (quality-lod.md §8.2.8) one set of render data per
         // group of cameras that see the same LOD Fade (one while they agree), each shown to its group's cameras only.
         const auto key = lodKey(renderable);
-        if (!renderable.renderTarget && !renderable.layer) lod_views::splitsByFade(key);
-        const auto groups = renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
+        // #285 (camera-views.md "Per-view evaluation"): a sprite on the GPU sprite chain whose Render Graph reads the
+        // camera, or that sorts by View Depth / Distance, gets one set of render data per camera instead, each built
+        // on the GPU with that camera's view.
+        constexpr auto kPerCamera = draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection | draw::kLbViewDependentSort;
+        const auto perCamera = (draw.viewDependent & kPerCamera) != 0 && cpuSpriteOnGpu(draw, renderable);
+        if (!renderable.renderTarget && !renderable.layer && !perCamera) lod_views::splitsByFade(key);
+        const auto groups = perCamera ? lod_views::splitsByCamera(key, draw.sort.viewLayer)
+            : renderable.renderTarget || renderable.layer ? 1 : lod_views::fadeVariants(key);
         if (renderable.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
             renderable.fadeVariants.resize(static_cast<std::size_t>(groups - 1));
         {
             const lod_views::ScopedVariant scoped(0);
             const auto result = updateCpuParticleDraw(host, scope, draw, renderable, node);
             if (result != Result::Ok) return result;
+        }
+        if (perCamera && (groups > 1 || renderable.cameraSplit))
+        {
+            // Group 0 shows to its camera only while the draw splits; after, the layers placeSortedDraws leaves it.
+            auto* server = godot::RenderingServer::get_singleton();
+            const auto mask = groups > 1 ? lod_views::variantMask(key, 0)
+                : draw.sort.levels.table ? 0u : draw.sort.viewLayer != 0 ? draw.sort.viewLayer : 1u;
+            if (mask != 0 && !renderable.skipped)
+            {
+                server->instance_set_layer_mask(renderable.instance.get(), mask);
+                if (renderable.mirrorInstance.isValid()) server->instance_set_layer_mask(renderable.mirrorInstance.get(), mask);
+            }
+            renderable.cameraSplit = groups > 1;
         }
         if (renderable.skipped)
         {
@@ -491,8 +510,12 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto projection = defaultHostProjection();
     auto* viewport = node.get_viewport();
-    // #128: a scope in another Render View evaluates for the camera that draws it.
-    if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
+    // #128: a scope in another Render View evaluates for the camera that draws it; #285 a draw split per camera, for
+    // the current group's camera.
+    auto* chosen = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr);
+    if (const auto id = lod_views::variantCamera(lodKey(renderable)))
+        if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) chosen = own;
+    if (auto* camera = chosen)
     {
         // #144 stage 5: through the placement (draw = instance x shift, instance at the sort anchor), so a far
         // effect's camera is taken relative to the anchor, not from world coordinates a million units out.

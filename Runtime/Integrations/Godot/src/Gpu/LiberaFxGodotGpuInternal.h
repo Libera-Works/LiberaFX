@@ -98,6 +98,8 @@ struct EmitterConfig {
     godot::PackedByteArray renderPacket;
     std::uint32_t renderStride = 0;
     bool readsLodFade = false; // #249: the Render Graph reads LOD Fade (render uniform 25)
+    // #285 why the renderer depends on the camera (draw::ViewDependence bits from the package).
+    std::uint32_t viewDependent = 0;
     std::array<std::uint32_t, 5> renderSlots{};
     // A GPU Model Renderer ("builtin:model") instead of the sprite: no texture of its own; its Render
     // Graph declares position, xAxis, yAxis, zAxis, scale and color (modelSlots). modelSource is its model as
@@ -366,6 +368,7 @@ struct EmitterResources {
     std::uint64_t visualId = 0;
     std::vector<GpuFadeVariant> fadeVariants;        // #249 groups 1.. of cameras (group 0 is the draw above)
     std::vector<GpuFadeVariant> retiredFadeVariants; // their device resources are freed by the next present
+    bool cameraSplit = false; // #285 the node shows to group 0's camera only (its layer mask is LIBERA's)
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
     // A GPU Metaball Renderer's surface (EmitterConfig::metaball); released by releaseMetaball.
     GpuMetaballResources metaballSurface;
@@ -445,6 +448,11 @@ struct EmitterFrame {
     std::array<float, 4> lodFade{1.0f, 1.0f, 0.0f, 0.0f};
     // §8.2.8: each group of cameras' LOD Fade (one entry while they agree; entry 0 is lodFade).
     std::vector<std::array<float, 4>> lodFadeGroups;
+    // #285: a view-dependent draw seen by more than one camera has one group per camera (the same groups as
+    // lodFadeGroups): each group's camera (ObjectID), and its view rows (16) and projection (4) from updateRenderView.
+    // Empty: one group, the draw's Render View camera (renderRows / renderProjection).
+    std::vector<std::uint64_t> viewCameras;
+    std::vector<std::array<float, 20>> viewGroupRows;
     float renderTime = 0;
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace liberafx::godot_adapter::lod_views {
 
@@ -78,6 +79,25 @@ inline auto applyLodFade(RenderGraphEvaluator& evaluator, std::uint64_t instance
     lodFade(instanceKey, fade);
     return evaluator.setLodFade(fade);
 }
+// #285 (camera-views.md "Per-view evaluation"): a view-dependent draw (its Render Graph reads the camera, or it sorts
+// by View Depth / Distance) keeps render data per camera. cameraGroups lists the cameras that draw it this frame: those
+// with a LOD view layer whose cull mask shows the draw's Render View layer (viewLayer, 0 = Game) and, for a draw
+// limited by quality / LOD (its layerMask ran this frame), whose band draws it, each with its layer bit and the LOD
+// Fade it sees. One camera: no split. A camera past the reserved layers gets no layer and so draws no per-camera
+// draw: counted (camerasWithoutLayer, statistics) and logged once.
+struct CameraGroup final {
+    std::uint64_t camera = 0; // ObjectID of the Camera3D
+    std::uint32_t mask = 0;   // its LOD view layer bit
+    double fade[4]{1, 1, 0, 0};
+};
+void cameraGroups(std::uint64_t instanceKey, std::uint32_t viewLayer, std::vector<CameraGroup>& out);
+// The same for a draw built through ScopedVariant (CPU draws): from this call on this frame its groups are its cameras
+// (fadeVariants is their count, variantMask a camera's bit while there is more than one, lodFade the current group's
+// camera's value) and variantCamera the current group's camera (0 when the draw is not split per camera).
+auto splitsByCamera(std::uint64_t instanceKey, std::uint32_t viewLayer) -> int;
+auto variantCamera(std::uint64_t instanceKey) -> std::uint64_t;
+// Rendering 3D cameras that got no LOD view layer at the last collection (0 while they fit).
+auto camerasWithoutLayer() -> int;
 // Verification: the band a camera got last for instanceKey, or levels::kLbNoPreviousBand.
 auto lastBand(std::uint64_t instanceKey, std::uint64_t cameraId) -> std::int32_t;
 

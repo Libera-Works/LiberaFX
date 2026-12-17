@@ -4,6 +4,7 @@
 // get_effect_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
 // no GPU time per effect: RenderingDevice timestamps cover whole frames (limit gpu-time-per-effect).
 #include "LiberaFxGodotPlayer.h"
+#include "../Render/LiberaFxGodotLodViews.h"
 
 #include "liberafx/LbStatistics.h"
 
@@ -111,6 +112,8 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     result["gpu_time_ms"] = statistics.engine.gpuTimeValid ? milliseconds(statistics.engine.gpuTimeNs) : -1.0;
     result["vertices"] = static_cast<int64_t>(statistics.engine.vertices);
     result["instances"] = static_cast<int64_t>(statistics.engine.instances);
+    // #285: rendering cameras past the reserved LOD view layers (they draw no camera-dependent or LOD limited draw).
+    result["cameras_without_view_layer"] = static_cast<int64_t>(lod_views::camerasWithoutLayer());
     // #263: the per-frame limit of valued signal firings (the counter signalValueRejects counts those past it).
     result["signal_values_per_frame"] = static_cast<int64_t>(playback_->packageHost->valuedSignalFiringsPerFrame());
     auto list = godot::Array{};

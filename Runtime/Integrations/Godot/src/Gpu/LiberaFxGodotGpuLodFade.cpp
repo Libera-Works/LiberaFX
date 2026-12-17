@@ -88,11 +88,17 @@ auto makeVariant(const EmitterConfig& config, EmitterResources& resources, godot
     node->set_multimesh(variant.multiMesh);
     node->set_material_override(source.get_material_override());
     node->set_cast_shadows_setting(source.get_cast_shadows_setting());
-    // Culled by its MultiMesh box (the emitter's, kept in step by updateFadeVariants), never ignore-culling: that also
-    // skips the cameras' layer test, and the copy would show to every camera.
+    if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), true);
     if (auto* parent = source.get_parent()) parent->add_child(node);
     variant.visualId = node->get_instance_id();
     return variant;
+}
+
+// #285: a group's camera as the Render Graph and the sort read it.
+void useView(Emitter& emitter, const std::array<float, 20>& view)
+{
+    std::copy(view.begin(), view.begin() + 16, emitter.renderRows.begin());
+    std::copy(view.begin() + 16, view.end(), emitter.renderProjection.begin());
 }
 
 void freeDevice(godot::RenderingDevice& device, GpuFadeVariant& variant)
@@ -140,23 +146,49 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
 {
     auto& resources = emitter.particleResources();
     const auto key = node ? static_cast<std::uint64_t>(node->get_instance_id()) : 0u;
-    const auto eligible = node && emitter.readsLodFade && !emitter.decal && !emitter.target.renderTexture &&
+    const auto presentable = node && !emitter.decal && !emitter.target.renderTexture &&
         (emitter.metaball ? resources.material.is_valid() : resources.multiMesh.is_valid());
-    if (eligible) lod_views::splitsByFade(key);
-    const auto groups = eligible ? lod_views::fadeVariants(key) : 1;
-    // The emitter's own node shows to group 0's cameras only while split: a node without a Fixed box ignores culling,
-    // which also skips the cameras' layer test, so it is culled by its MultiMesh box (the scene-wide one
-    // placeSortedDraws keeps) instead, as GPU ribbons are.
-    if (groups > 1)
-        if (auto* server = godot::RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), false);
-    emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
-    for (auto group = 0; group < groups && node && emitter.readsLodFade; ++group)
+    // #285: a draw that reads the camera (view rows, projection, a View Depth / Distance sort) splits per camera.
+    constexpr auto kPerCamera = draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection | draw::kLbViewDependentSort;
+    const auto perCamera = presentable && (emitter.viewDependent & kPerCamera) != 0;
+    emitter.viewCameras.clear();
+    auto masks = std::vector<std::uint32_t>{};
+    auto groups = 1;
+    if (perCamera)
     {
-        const lod_views::ScopedVariant scoped(group);
-        double fade[4];
-        lod_views::lodFade(key, fade);
-        for (auto lane = 0; lane < 4; ++lane)
-            emitter.lodFadeGroups[static_cast<std::size_t>(group)][static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
+        auto cameras = std::vector<lod_views::CameraGroup>{};
+        lod_views::cameraGroups(key, emitter.sort.viewLayer, cameras);
+        groups = std::max(1, static_cast<int>(cameras.size()));
+        emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
+        for (auto index = std::size_t{}; index < cameras.size(); ++index)
+        {
+            emitter.viewCameras.push_back(cameras[index].camera);
+            masks.push_back(cameras[index].mask);
+            if (emitter.readsLodFade)
+                for (auto lane = 0; lane < 4; ++lane)
+                    emitter.lodFadeGroups[index][static_cast<std::size_t>(lane)] = static_cast<float>(cameras[index].fade[lane]);
+        }
+        // Group 0 (the emitter's own node) shows to its camera only while the draw splits.
+        if (groups > 1) node->set_layer_mask(masks.front());
+        else if (resources.cameraSplit && !emitter.sort.levels.table)
+            node->set_layer_mask(emitter.sort.viewLayer != 0 ? emitter.sort.viewLayer : 1u); // as placeSortedDraws leaves it
+        resources.cameraSplit = groups > 1;
+    }
+    else
+    {
+        const auto eligible = presentable && emitter.readsLodFade;
+        if (eligible) lod_views::splitsByFade(key);
+        groups = eligible ? lod_views::fadeVariants(key) : 1;
+        emitter.lodFadeGroups.assign(static_cast<std::size_t>(groups), std::array<float, 4>{1.0f, 1.0f, 0.0f, 0.0f});
+        for (auto group = 0; group < groups && node && emitter.readsLodFade; ++group)
+        {
+            const lod_views::ScopedVariant scoped(group);
+            double fade[4];
+            lod_views::lodFade(key, fade);
+            for (auto lane = 0; lane < 4; ++lane)
+                emitter.lodFadeGroups[static_cast<std::size_t>(group)][static_cast<std::size_t>(lane)] = static_cast<float>(fade[lane]);
+        }
+        for (auto group = 0; group < groups; ++group) masks.push_back(lod_views::variantMask(key, group));
     }
     emitter.lodFade = emitter.lodFadeGroups.front();
     while (resources.fadeVariants.size() > static_cast<std::size_t>(groups - 1))
@@ -173,6 +205,7 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         if (variant.visualId == 0 && !variant.metaball)
         {
             emitter.lodFadeGroups.resize(resources.fadeVariants.size() + 1);
+            if (emitter.viewCameras.size() > emitter.lodFadeGroups.size()) emitter.viewCameras.resize(emitter.lodFadeGroups.size());
             break;
         }
         resources.fadeVariants.push_back(std::move(variant));
@@ -181,13 +214,7 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
     for (auto& variant : resources.fadeVariants)
         if (variant.metaball && variant.visualId == 0 && variant.metaballSurface.output.is_valid() && node->get_parent())
             if (auto* parent = godot::Object::cast_to<godot::Node3D>(node->get_parent()))
-            {
                 variant.visualId = attachMetaball(*parent, variant.material, variant.metaballSurface);
-                // Culled by its scene-wide box instead: ignore-culling also skips the cameras' layer test.
-                if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(godot::ObjectDB::get_instance(variant.visualId)))
-                    if (auto* server = godot::RenderingServer::get_singleton())
-                        server->instance_set_ignore_culling(copy->get_instance(), false);
-            }
     // Each group's node sits where the emitter's does and shows to its group's cameras only.
     for (auto index = std::size_t{}; index < resources.fadeVariants.size(); ++index)
         if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(
@@ -195,11 +222,7 @@ void PackageGpuRenderer::Impl::updateFadeVariants(Emitter& emitter, godot::Geome
         {
             copy->set_global_transform(node->get_global_transform());
             copy->set_visible(node->is_visible());
-            copy->set_layer_mask(lod_views::variantMask(key, static_cast<int>(index) + 1));
-            auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(copy);
-            if (instance && instance->get_multimesh().is_valid() && resources.multiMesh.is_valid() &&
-                instance->get_multimesh()->get_custom_aabb() != resources.multiMesh->get_custom_aabb())
-                instance->get_multimesh()->set_custom_aabb(resources.multiMesh->get_custom_aabb());
+            copy->set_layer_mask(index + 1 < masks.size() ? masks[index + 1] : 0u);
         }
 }
 
@@ -215,6 +238,7 @@ auto PackageGpuRenderer::Impl::recordFadeVariants(godot::RenderingDevice& device
     {
         auto& variant = resources.fadeVariants[index];
         if (index + 1 < emitter.lodFadeGroups.size()) emitter.lodFade = emitter.lodFadeGroups[index + 1];
+        if (index + 1 < emitter.viewGroupRows.size()) useView(emitter, emitter.viewGroupRows[index + 1]);
         if (variant.metaball)
         {
             if (!variant.metaballSurface.uniforms.back().is_valid())
@@ -238,13 +262,16 @@ auto PackageGpuRenderer::Impl::recordFadeVariants(godot::RenderingDevice& device
         }
         if (!emitter.model && !ensureSpriteStorage(device, emitter, variant)) return false;
         swapPresentation(resources, variant);
+        // #285 a per-camera group sorts for its own camera (the sort reads the view rows).
         ok = recordRenderGraph(device, renderPipeline, emitter) &&
+            (emitter.viewCameras.empty() || recordParticleSort(device, sortPipelines, emitter)) &&
             recordModelInstances(device, modelShader, modelPipeline, emitter) &&
             recordSpriteInstances(device, spriteShader, spritePipeline, channelShader, channelPipeline, emitter);
         swapPresentation(resources, variant);
     }
     // Group 0 again: the outputs later passes read are the emitter's own.
     emitter.lodFade = own;
+    if (!emitter.viewGroupRows.empty()) useView(emitter, emitter.viewGroupRows.front());
     return ok && recordRenderGraph(device, renderPipeline, emitter);
 }
 

@@ -1,0 +1,129 @@
+extends SceneTree
+
+# #285 per-camera evaluation (docs/design/camera-views.md "Per-view evaluation"): per-view.lfxp and per-view-gpu.lfxp of
+# CommentImageSmokeTests --draw-order-fixtures <dir> (DrawOrderTests.PerView.cs) draw one 1 m sprite coloured by the
+# camera that draws it: red when the Render View's position X is at least 0, green below. Two SubViewports of one
+# World3D look at it from either side at once (two Game cameras, as in split screen):
+#   - each view sees its own colour (one red, the other green), on the CPU sprite (GPU sprite chain) and on the GPU
+#     Particle's sprites (RenderingDevice renderers); before #285 both showed the colour of one camera;
+#   - with only one view rendering, that view still sees its own colour (no split, no copy).
+# Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
+const SIZE := Vector2i(160, 120)
+const MIN_PIXELS := 20
+var artifact_dir := ""
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func fail(message: String) -> void:
+	push_error("FAIL: " + message)
+	failures += 1
+
+
+func run() -> void:
+	artifact_dir = OS.get_environment("LIBERAFX_PIXEL_ARTIFACTS")
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("FAIL: extension library not loaded")
+			quit(1)
+			return
+	if DisplayServer.get_name() == "headless":
+		push_error("FAIL: a real display backend is required")
+		quit(1)
+		return
+	var world := World3D.new()
+	var left := view_port(world)
+	var right := view_port(world)
+	camera_in(left, -3.0)
+	camera_in(right, 3.0)
+	var rendering_device := RenderingServer.get_rendering_device() != null
+	await check(left, right, "per-view.lfxp")
+	if rendering_device:
+		await check(left, right, "per-view-gpu.lfxp")
+	else:
+		print("OBS: no RenderingDevice: GPU Particle part skipped")
+	print("per_view_smoke: %d failure(s)" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func view_port(world: World3D) -> SubViewport:
+	var viewport := SubViewport.new()
+	viewport.size = SIZE
+	viewport.world_3d = world
+	viewport.own_world_3d = false
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	return viewport
+
+
+# A camera at (x, 0, 6) looking at the owner.
+func camera_in(viewport: SubViewport, x: float) -> Camera3D:
+	var camera := Camera3D.new()
+	camera.fov = 30.0
+	camera.far = 100.0
+	viewport.add_child(camera)
+	camera.look_at_from_position(Vector3(x, 0, 6), Vector3.ZERO)
+	camera.make_current()
+	return camera
+
+
+func check(left: SubViewport, right: SubViewport, file: String) -> void:
+	var package := FileAccess.get_file_as_bytes("res://" + file)
+	if package.is_empty():
+		fail("compiler fixture res://%s is missing" % file)
+		return
+	var holder := Node3D.new()
+	left.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	if player.play_package(package) != 0 or not player.is_playing():
+		fail("%s does not play" % file)
+		holder.queue_free()
+		return
+	player.set_process(false)
+	for step in ["both", "one"]:
+		right.render_target_update_mode = SubViewport.UPDATE_ALWAYS if step == "both" else SubViewport.UPDATE_DISABLED
+		for i in range(6):
+			player.advance(1.0 / 60.0)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var left_image := left.get_texture().get_image()
+		var a := count(left_image)
+		if step == "both":
+			var right_image := right.get_texture().get_image()
+			var b := count(right_image)
+			print("OBS: %s two cameras: left %s, right %s" % [file, str(a), str(b)])
+			var left_is_red: bool = a.red > a.green
+			var own_left: int = a.red if left_is_red else a.green
+			var other_left: int = a.green if left_is_red else a.red
+			var own_right: int = b.green if left_is_red else b.red
+			var other_right: int = b.red if left_is_red else b.green
+			if own_left <= MIN_PIXELS or other_left > MIN_PIXELS or own_right <= MIN_PIXELS or other_right > MIN_PIXELS:
+				fail("%s: each camera sees its own colour (one red, one green): left %s, right %s" % [file, str(a), str(b)])
+			if not artifact_dir.is_empty():
+				left_image.save_png(artifact_dir.path_join("per-view.%s.left.png" % file.get_basename()))
+				right_image.save_png(artifact_dir.path_join("per-view.%s.right.png" % file.get_basename()))
+		else:
+			print("OBS: %s one camera: left %s" % [file, str(a)])
+			if a.red + a.green <= MIN_PIXELS or (a.red > MIN_PIXELS and a.green > MIN_PIXELS):
+				fail("%s: alone, the left camera sees one colour: %s" % [file, str(a)])
+	right.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	player.stop()
+	holder.queue_free()
+	await process_frame
+
+
+func count(image: Image) -> Dictionary:
+	var counts := {"red": 0, "green": 0}
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			var c := image.get_pixel(x, y)
+			if c.r > 0.5 and c.g < 0.25 and c.b < 0.25:
+				counts.red += 1
+			elif c.g > 0.5 and c.r < 0.25 and c.b < 0.25:
+				counts.green += 1
+	return counts

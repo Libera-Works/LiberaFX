@@ -6,6 +6,9 @@
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotCameraProjection.h"
 
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/core/object.hpp>
+
 namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
@@ -120,19 +123,12 @@ auto writeEffectValues(Emitter& emitter) -> bool
     return true;
 }
 
-// Render Graph view rows: the current camera in effect world space (the space of the draw rows),
-// by the same basis conjugation as the CPU Render Graph. Effect world is the host scene under an
-// authored draw Matrix, else the GPU root's local space. Without a camera the rows stay as they were.
-auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
+// Render Graph view rows: a camera in effect world space (the space of the draw rows), by the same basis conjugation as
+// the CPU Render Graph, then its projection (#124). Effect world is the host scene under an authored draw Matrix, else
+// the GPU root's local space.
+static auto cameraView(SpawnableHost& host, const Camera3D& camera, std::array<float, 20>& out, String& error) -> Result
 {
-    emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
-    auto* viewport = root ? root->get_viewport() : nullptr;
-    auto* camera = render_views::cameraFor(emitter.sort.view, root, viewport ? viewport->get_camera_3d() : nullptr); // #128
-    if (!camera)
-    {
-        return Result::Ok;
-    }
-    auto local = camera->get_global_transform().orthonormalized();
+    auto local = camera.get_global_transform().orthonormalized();
     auto lanes = std::array<double, 16>{};
     for (auto row = 0; row < 3; ++row)
     {
@@ -147,14 +143,49 @@ auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root,
     const auto origin = effectOriginOf(host);
     const auto converted = renderViewFromHost(host.coordinateBasis(), lanes.data(), view.data(), origin.data());
     if (converted != Result::Ok) return fail(error, "GPU Render Graph camera conversion failed", converted);
-    for (auto index = 0u; index < 16; ++index) emitter.renderRows[index] = static_cast<float>(view[index]);
-    // #124: the camera's projection in effect space.
+    for (auto index = 0u; index < 16; ++index) out[index] = static_cast<float>(view[index]);
     auto hostLens = defaultHostProjection();
-    hostProjection(camera, hostLens);
+    hostProjection(&camera, hostLens);
     auto projection = std::array<double, 4>{};
     const auto lens = renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), projection.data());
     if (lens != Result::Ok) return fail(error, "GPU Render Graph camera projection failed", lens);
-    for (auto lane = 0u; lane < 4u; ++lane) emitter.renderProjection[lane] = static_cast<float>(projection[lane]);
+    for (auto lane = 0u; lane < 4u; ++lane) out[16 + lane] = static_cast<float>(projection[lane]);
+    return Result::Ok;
+}
+
+// The view rows of this frame: the draw's Render View camera; #285 a draw split per camera gets each group's camera
+// (emitter.viewCameras, set by updateFadeVariants), group 0's in renderRows. Without a camera the rows stay as they were.
+auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
+{
+    emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
+    emitter.viewGroupRows.clear();
+    auto view = std::array<float, 20>{};
+    for (const auto id : emitter.viewCameras)
+    {
+        auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(id));
+        if (!camera) // gone since the groups were made: this frame draws with the first group's camera
+        {
+            emitter.viewGroupRows.push_back(emitter.viewGroupRows.empty() ? view : emitter.viewGroupRows.front());
+            continue;
+        }
+        const auto result = cameraView(host, *camera, view, error);
+        if (result != Result::Ok) return result;
+        emitter.viewGroupRows.push_back(view);
+    }
+    if (!emitter.viewGroupRows.empty())
+    {
+        view = emitter.viewGroupRows.front();
+    }
+    else
+    {
+        auto* viewport = root ? root->get_viewport() : nullptr;
+        auto* camera = render_views::cameraFor(emitter.sort.view, root, viewport ? viewport->get_camera_3d() : nullptr); // #128
+        if (!camera) return Result::Ok;
+        const auto result = cameraView(host, *camera, view, error);
+        if (result != Result::Ok) return result;
+    }
+    std::copy(view.begin(), view.begin() + 16, emitter.renderRows.begin());
+    std::copy(view.begin() + 16, view.end(), emitter.renderProjection.begin());
     return Result::Ok;
 }
 

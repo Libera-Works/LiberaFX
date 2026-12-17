@@ -2680,6 +2680,30 @@
       "timeoutSeconds": 120,
       "testHooks": false,
       "$comment": "#244 soft Point Set library slots: .lfxbundle extraction to the library folder (reuse, newer revision updates), the saved package lists the .lfxpts as its dependency and loads it, swap to another library, a curve refused with the reason, 256 packages on one library."
+    },
+    "per_view_smoke": {
+      "files": [
+        {
+          "from": "draw-order/per-view.lfxp",
+          "to": "per-view.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu.lfxp",
+          "to": "per-view-gpu.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 120,
+      "$comment": "#285 per-camera evaluation: per-view.lfxp (CPU sprite) and per-view-gpu.lfxp (GPU sprites, RenderingDevice renderers) colour a sprite by the camera's side; two SubViewport cameras on either side each see their own colour (red / green); one camera alone sees one colour."
     }
   }
 }

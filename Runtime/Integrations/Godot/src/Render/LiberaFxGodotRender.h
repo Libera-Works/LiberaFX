@@ -155,6 +155,7 @@ private:
         std::array<std::uint32_t, 6> renderSlots{};
         // #151 fix 2b: a sprite's Render Graph as a GPU program (Core's gpuRenderGraph); null keeps the CPU path.
         std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram> gpuProgram;
+        std::uint32_t viewDependent = 0; // #285 why the draw depends on the camera (draw::ViewDependence bits)
         // A model renderer draws modelDraw's model with its materials at each particle.
         bool model = false;
         Draw modelDraw;
@@ -248,6 +249,7 @@ private:
         std::vector<std::unique_ptr<CpuParticleRenderInstance>> fadeVariants;
         std::uint64_t fadeKey = 0;
         bool skipped = false; // this frame built nothing (off or unseen)
+        bool cameraSplit = false; // #285 split per camera: this instance shows to group 0's camera only
     };
     // #249: the key LOD and LOD Fade use for a CPU draw (its instance, or a group copy's draw).
     static auto lodKey(const CpuParticleRenderInstance& renderable) -> std::uint64_t

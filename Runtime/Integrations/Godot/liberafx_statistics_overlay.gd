@@ -38,6 +38,9 @@ func _process(delta: float) -> void:
 		lines.append("%s  CPU %.3f ms (max %.3f)  particles %d/%d  %.1f KiB  GPU %d slots %.1f KiB" % [
 			player.name, stats.cpu_ms_last, stats.cpu_ms_max, stats.cpu_particles, stats.cpu_capacity,
 			stats.cpu_bytes / 1024.0, stats.gpu_capacity, stats.gpu_bytes / 1024.0])
+		if int(stats.get("cameras_without_view_layer", 0)) > 0:
+			lines.append("    %d camera(s) past libera_fx/lod/view_layer_count draw no camera-dependent cards" %
+				int(stats.cameras_without_view_layer))
 		var counters: Dictionary = stats.counters
 		for id in counters:
 			var counter: Dictionary = counters[id]
