@@ -184,6 +184,11 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      `ShaderMaterial`, and any other material reads the MultiMesh instance data.
    - **Debug switches** (`LIBERAFX_CPU_SPRITES_GPU=0`, Unreal `CVarLiberaCpuSpritesGpu`, Godot `setCpuSpritesOnGpu`):
      they stay as the parity tests' way to run the CPU reference, not as a user setting.
+   - **CPU instance build on compute platforms: gone** (2026-12-17) for every sprite the chain takes. The GPU path
+     returns before the Render Graph evaluation, the sort and the instance writes in every engine, and allocates none of
+     their storage: Godot keeps no CPU instance array (the chain writes the MultiMesh buffer and resolves its box),
+     Unity allocates the Render Graph outputs only on the CPU path, Unreal's are per-call locals. The builders stay for
+     no-compute devices, the cases above and the parity reference.
 2. **CPU models.** Generalize `CompileCpuSprite` to every CPU renderer (`CompileCpuRenderer`: particle words uploaded,
    CPU-only inputs as custom attributes) and draw through the GPU model chain, by the route decided in §1.1.
 3. **Ribbons.** One centerline buffer (CPU ribbons upload theirs; GPU ribbons build theirs) and one shared Expand kernel

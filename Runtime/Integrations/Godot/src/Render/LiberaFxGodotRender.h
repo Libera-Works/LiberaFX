@@ -200,6 +200,7 @@ private:
         godot::Vector3 sortShift;
         bool hasPlaced = false;
         bool boundsValid = false;
+        bool instancesOnGpu = false; // #285: the last update wrote the instances on the GPU (no CPU instance array)
         // #135: the box last given to the engine for culling (instance space), read back without the server.
         godot::AABB cullBox;
         bounds::Box bounds; // The draw's package bounds (bounds.md), resolved into the instance space.

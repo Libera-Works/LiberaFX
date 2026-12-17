@@ -43,6 +43,8 @@ using render_detail::toReal;
 auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderable,
     const godot::Transform3D& instance) const -> bool
 {
+    // #285: GPU-written instances keep the box the chain resolved (updateCpuSpriteOnGpu); there is no CPU array to measure.
+    if (renderable.instancesOnGpu) return renderable.boundsValid;
     const auto& basis = instance.basis;
     const auto determinant = basis.determinant();
     if (!std::isfinite(determinant) || determinant == 0) {
@@ -410,11 +412,6 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             capacity = std::min(static_cast<std::uint32_t>(maximumParticles * std::max(std::size_t{1}, parts)),
                                 capacity * 2);
         }
-        const auto bufferSize = static_cast<std::int64_t>(capacity * instanceStride);
-        renderable.buffer.resize(bufferSize);
-        if (renderable.buffer.size() != bufferSize) {
-            return Result::InsufficientWork;
-        }
         auto* server = godot::RenderingServer::get_singleton();
         if (!server) {
             return Result::InvalidArgument;
@@ -423,6 +420,16 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
                                         godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
         renderable.capacity = capacity;
+    }
+    // #285: the CPU instance array exists only on the CPU path; on the GPU sprite chain the kernel writes the
+    // MultiMesh buffer, so the array is released (the parity test switches paths on the same renderable).
+    {
+        const auto bufferSize = static_cast<std::int64_t>(onGpu ? instanceStride : renderable.capacity * instanceStride);
+        if (onGpu ? renderable.buffer.size() > bufferSize : renderable.buffer.size() < bufferSize)
+        {
+            renderable.buffer.resize(bufferSize);
+            if (renderable.buffer.size() != bufferSize) return Result::InsufficientWork;
+        }
     }
     if (count == 0) {
         godot::RenderingServer::get_singleton()->multimesh_set_visible_instances(
@@ -540,6 +547,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     result = renderable.renderEvaluator->setView(view.data(), projection.data());
     if (result == Result::Ok) result = renderable.renderEvaluator->setContext(context, draw.drawScale);
     if (result != Result::Ok) return result;
+    renderable.instancesOnGpu = onGpu;
     if (onGpu)
     {
         // Effect world to the instance's space: through the inverse Draw Matrix into draw space, the sort shift,

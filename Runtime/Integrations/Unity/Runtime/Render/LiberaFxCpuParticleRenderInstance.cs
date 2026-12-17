@@ -226,11 +226,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("CPU particle batch cannot use a singular coordinate basis.");
             var total = (int)count;
             var customStride = renderGraph.CustomSlotCount;
-            if (renderParticles.Length < total)
-            {
-                renderParticles = new NativeRenderParticle[total];
-                renderOutputs = new double[checked(total * renderGraph.Stride)];
-            }
+            if (renderParticles.Length < total) renderParticles = new NativeRenderParticle[total];
             if (procedural && materialValues.Length < total) materialValues = new NativeCpuParticleMaterialValues[total];
             if (renderCustom.Length < total * customStride) renderCustom = new double[checked(total * customStride)];
             for (var first = 0; first < total; first += 256)
@@ -265,6 +261,9 @@ namespace LiberaFx.Unity
                 UpdateOnGpu(host, total, parts, procedural, extraCount, cam, effectToWorld, drawMatrix);
                 return;
             }
+            // #285: the Render Graph outputs and the instance arrays below exist only on the CPU path (no compute, a
+            // compiler fallback, or the parity reference); the GPU sprite chain above never allocates them.
+            if (renderOutputs.Length < total * renderGraph.Stride) renderOutputs = new double[checked(total * renderGraph.Stride)];
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
             renderGraph.SetQualityAndLodFade(host.HostQuality, definition.sort, parent); // #249
